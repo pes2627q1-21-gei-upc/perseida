@@ -3,11 +3,16 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import * as registerDeviceModule from '../api/registerDevice';
-import { clearRegisteredDeviceToken, getRegisteredDeviceToken, saveRegisteredDeviceToken } from '../deviceToken';
+import {
+  clearRegisteredDeviceToken,
+  getRegisteredDeviceToken,
+  saveRegisteredDeviceToken,
+} from '../deviceToken';
 import { saveTokens } from '../tokenStorage';
 import { useDeviceRegistration } from './useDeviceRegistration';
 
 jest.mock('expo-notifications', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories cannot import
   require('../../../../__mocks__/notifications').createNotificationsMock(),
 );
 jest.mock('expo-secure-store', () => {
@@ -110,7 +115,7 @@ describe('useDeviceRegistration (TG-73 criterion 13)', () => {
     await waitFor(() => expect(registerSpy).toHaveBeenLastCalledWith('access-1', 'fcm-token-2'));
     expect(await getRegisteredDeviceToken()).toBe('fcm-token-2');
 
-    unmount();
+    await unmount();
     expect(N.__listenerCount()).toBe(0);
   });
 

@@ -45,30 +45,38 @@ afterEach(() => {
 });
 
 describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
-  it.each(['granted', 'pending'] as const)('shows nothing when the status is %s', async (status) => {
-    await renderNotice(status);
+  it.each(['granted', 'pending'] as const)(
+    'shows nothing when the status is %s',
+    async (status) => {
+      await renderNotice(status);
 
-    expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
-    expect(screen.queryByText(i18n.t('notifications.unavailable'))).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
-  });
+      expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
+      expect(screen.queryByText(i18n.t('notifications.unavailable'))).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
 
   it.each([
     ['denied', 'notifications.denied'],
     ['unavailable', 'notifications.unavailable'],
-  ] as const)('explains the %s state, announced politely to screen readers', async (status, key) => {
-    await renderNotice(status);
+  ] as const)(
+    'explains the %s state, announced politely to screen readers',
+    async (status, key) => {
+      await renderNotice(status);
 
-    const text = screen.getByText(i18n.t(key));
-    expect(text).toBeOnTheScreen();
-    expect(hasLiveRegion(text as never)).toBe(true);
-  });
+      const text = screen.getByText(i18n.t(key));
+      expect(text).toBeOnTheScreen();
+      expect(hasLiveRegion(text as never)).toBe(true);
+    },
+  );
 
   it('opens the system settings from a named button', async () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     await renderNotice('denied');
 
-    await fireEvent.press(screen.getByRole('button', { name: i18n.t('notifications.openSettings') }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('notifications.openSettings') }),
+    );
 
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
@@ -77,7 +85,9 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
     await renderNotice('denied');
 
     for (const key of ['notifications.openSettings', 'notifications.dismiss']) {
-      const style = StyleSheet.flatten(screen.getByRole('button', { name: i18n.t(key) }).props.style);
+      const style = StyleSheet.flatten(
+        screen.getByRole('button', { name: i18n.t(key) }).props.style,
+      );
       expect(Math.max(style?.minHeight ?? 0, style?.height ?? 0)).toBeGreaterThanOrEqual(48);
     }
   });
@@ -98,7 +108,8 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
 
   it('is readable in Catalan, Spanish and English', async () => {
     for (const lang of [ca, es, en]) {
-      const notifications = (lang as unknown as Record<string, Record<string, string>>).notifications;
+      const notifications = (lang as unknown as Record<string, Record<string, string>>)
+        .notifications;
       for (const key of ['denied', 'unavailable', 'openSettings', 'dismiss']) {
         expect(typeof notifications[key]).toBe('string');
         expect(notifications[key].length).toBeGreaterThan(0);
