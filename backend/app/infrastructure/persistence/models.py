@@ -28,6 +28,9 @@ from app.infrastructure.events.tables import (  # noqa: E402, F401
     AstronomicalEventRow,
     EventSubscriptionRow,
 )
+from app.infrastructure.notifications.tables import (  # noqa: E402, F401
+    NotificationPreferenceRow,
+)
 from app.infrastructure.observation_zones.tables import (  # noqa: E402, F401
     ObservationZoneRow,
 )
