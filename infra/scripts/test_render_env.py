@@ -64,6 +64,14 @@ class CheckTest(unittest.TestCase):
         self.assertNotIn("BACKUP_DIR", exclude.group(1).split())
         self.assertIn("BACKUP_DIR", optional.group(1).split())
 
+    def test_cd_workflow_makes_spotwise_url_optional(self) -> None:
+        import re
+
+        cd = (SCRIPT.parents[2] / ".github" / "workflows" / "cd.yml").read_text(encoding="utf-8")
+        optional = re.search(r"^\s*ENV_OPTIONAL:(.*)$", cd, re.MULTILINE)
+        self.assertIsNotNone(optional)
+        self.assertIn("SPOTWISE_URL", optional.group(1).split())
+
     def test_everything_defined_passes(self) -> None:
         code, _ = run_check({"DB_PASSWORD": "x"}, {"DB_PORT": "5432"}, "DB_PASSWORD")
         self.assertEqual(code, 0)

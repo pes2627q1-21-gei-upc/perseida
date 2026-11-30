@@ -25,11 +25,13 @@ permissions: {}
 # commit), `NPM_ADMIN_PORT` usa el 81 per defecte (només a 127.0.0.1), `PORT`
 # només és del Compose local. `BACKUP_DIR` és opcional (GitHub no admet variables
 # buides): si hi ha una variable amb una ruta absoluta, es renderitza al `.env`; si
-# no, `backup-db.sh` usa el valor per defecte (`~/perseida/backups`).
+# no, `backup-db.sh` usa el valor per defecte (`~/perseida/backups`). `SPOTWISE_URL` també
+# és opcional: des del servidor s'ha d'usar l'adreça privada de Spotwise (el port NAT
+# públic no s'hi arriba des de dins) i, sense variable, l'app usa la seva URL per defecte.
 env:
   ENV_TEMPLATE: infra/.env.example
   ENV_EXCLUDE: API_IMAGE_TAG NPM_ADMIN_PORT PORT
-  ENV_OPTIONAL: BACKUP_DIR
+  ENV_OPTIONAL: BACKUP_DIR SPOTWISE_URL
   # Han d'existir però no van al `.env`: són per a la connexió SSH.
   ENV_EXTRA_REQUIRED: SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
   # Només poden ser secrets (mai variables): una variable es veuria sense

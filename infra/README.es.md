@@ -164,6 +164,7 @@ En el primer push, GitHub vincula el paquete al repositorio mediante la etiqueta
 | `JWT_SECRET` | Secreto | Clave de los JWT de sesión, como mínimo 32 caracteres (`openssl rand -hex 32`) |
 | `NASA_API_KEY` | Secreto | Clave de la API de la NASA para el APOD (<https://api.nasa.gov>) |
 | `SPOTWISE_API_TOKEN` | Secreto | Token del servicio de espacios de Spotwise para los puntos de encuentro (TG-352); Spotwise lo pasa por privado |
+| `SPOTWISE_URL` | Variable (opcional) | URL base de Spotwise. En producción, la dirección privada `http://172.16.4.42:8080`: el puerto NAT público `:40420` no es alcanzable desde dentro del servidor. Sin ella, la app usa su URL por defecto |
 | `POSTGRES_PORT` | Variable | Puerto de la base de datos |
 | `BACKUP_KEEP` | Variable | Copias de la base de datos que se conservan antes de borrar la más antigua (entero >= 1, `5`); véase *Copias de seguridad de la base de datos* |
 | `POSTGRES_HOST` | Variable | `postgres` (alias de red del servicio de base de datos) |

@@ -164,6 +164,7 @@ The first time the workflow pushes the image, GitHub links the package to the re
 | `JWT_SECRET` | Secret | Session JWT key, at least 32 characters (`openssl rand -hex 32`) |
 | `NASA_API_KEY` | Secret | NASA API key for the APOD (<https://api.nasa.gov>) |
 | `SPOTWISE_API_TOKEN` | Secret | Token of the Spotwise spaces service for the meeting points (TG-352); Spotwise hands it out privately |
+| `SPOTWISE_URL` | Variable (optional) | Spotwise base URL. In production use the private address `http://172.16.4.42:8080`: the public NAT port `:40420` is not reachable from inside the server. Without it the app uses its default URL |
 | `POSTGRES_PORT` | Variable | Database port |
 | `BACKUP_KEEP` | Variable | Database backups kept before the oldest is deleted (integer >= 1, `5`); see *Database backups* |
 | `POSTGRES_HOST` | Variable | `postgres` (network alias of the database service) |
