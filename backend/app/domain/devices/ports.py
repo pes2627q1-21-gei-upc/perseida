@@ -62,7 +62,9 @@ class PushSender(Protocol):
         A token the provider rejects is reported as INVALID_TOKEN, not raised.
 
         Raises:
-            ExternalServiceError: PUSH_UNAVAILABLE if the provider cannot be reached
-                or is not configured.
+            ExternalServiceError: PUSH_UNAVAILABLE if, in a real call, the provider
+                cannot be reached, times out, or rejects the quota or credentials.
+                Without push configured the sender does not raise: it returns
+                TRANSIENT_ERROR for every token (the API starts without push).
         """
         ...
