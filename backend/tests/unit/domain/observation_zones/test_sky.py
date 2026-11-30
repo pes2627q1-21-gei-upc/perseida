@@ -143,3 +143,10 @@ def test_tg69_c5_an_instant_out_of_range_is_rejected(at: datetime) -> None:
         check_observation_time(at, now=NOW)
 
     assert error.value.code == OBSERVATION_TIME_OUT_OF_RANGE
+
+
+def test_tg69_c2_an_hour_exactly_half_an_hour_away_still_counts() -> None:
+    forecast = _forecast((datetime(2026, 12, 1, 18, tzinfo=UTC), 10))
+
+    assert forecast.cloud_cover_at(datetime(2026, 12, 1, 18, 30, tzinfo=UTC)) == 10
+    assert forecast.cloud_cover_at(datetime(2026, 12, 1, 17, 30, tzinfo=UTC)) == 10
