@@ -1,16 +1,28 @@
-"""Observation zones and the search of the ones near a point (TG-70).
+"""Observation zones and the search of the ones near a point (TG-70), with
+their light pollution and cloud forecast (TG-69).
 
-The weather and the score of a zone (``cloudCoverage``, ``lightPollution``,
-``recommendationScore`` in the domain model) belong to TG-71.
+The score of a zone (``recommendationScore`` in the domain model) belongs to
+TG-71.
 """
 
 import math
 import uuid
+from datetime import datetime, timedelta
+from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from app.domain.observation_zones.errors import (
+    OBSERVATION_TIME_OUT_OF_RANGE,
+    OBSERVATION_ZONE_BORTLE_INVALID,
     OBSERVATION_ZONE_LATITUDE_INVALID,
     OBSERVATION_ZONE_LONGITUDE_INVALID,
     OBSERVATION_ZONE_RADIUS_INVALID,
@@ -41,19 +53,58 @@ def _location(latitude: float, longitude: float) -> Location:
     return Location(latitude=latitude, longitude=longitude)
 
 
+class LightPollution(StrEnum):
+    """How bright the night sky of a zone is, from its Bortle class (TG-69)."""
+
+    LOW = "low"  # Bortle 1-3
+    MEDIUM = "medium"  # Bortle 4-5
+    HIGH = "high"  # Bortle 6-9
+
+
 class ObservationZone(BaseModel):
-    """A place where to observe the sky."""
+    """A place where to observe the sky.
+
+    ``bortle_class`` (1 darkest, 9 brightest) is fixed per zone: the sky
+    brightness changes over years, not hours (TG-69, ADR-0036).
+    """
 
     model_config = ConfigDict(frozen=True)
 
     id: uuid.UUID
     name: ZoneName
     location: Location
+    bortle_class: int
+
+    @field_validator("bortle_class", mode="before")
+    @classmethod
+    def _check_bortle_class(cls, value: object) -> int:
+        # ``type`` and not ``isinstance``: rejects True, 3.0 and "3" too.
+        if type(value) is not int or not 1 <= value <= 9:
+            raise ValidationError(
+                OBSERVATION_ZONE_BORTLE_INVALID,
+                "The Bortle class must be an integer from 1 to 9",
+            )
+        return value
+
+    @property
+    def light_pollution(self) -> LightPollution:
+        if self.bortle_class <= 3:
+            return LightPollution.LOW
+        if self.bortle_class <= 5:
+            return LightPollution.MEDIUM
+        return LightPollution.HIGH
 
     @classmethod
-    def create(cls, *, name: str, latitude: float, longitude: float) -> Self:
+    def create(
+        cls, *, name: str, latitude: float, longitude: float, bortle_class: int
+    ) -> Self:
         """Build a new zone with a UUIDv7 (ADR-0023)."""
-        return cls(id=uuid.uuid7(), name=name, location=_location(latitude, longitude))
+        return cls(
+            id=uuid.uuid7(),
+            name=name,
+            location=_location(latitude, longitude),
+            bortle_class=bortle_class,
+        )
 
 
 class ZoneProximity(BaseModel):
@@ -82,3 +133,53 @@ class ZoneDistance(BaseModel):
 
     zone: ObservationZone
     distance_km: float
+
+
+# Open-Meteo forecasts 16 days counting today: its last hour is 23:00 UTC of
+# day 15, so now + 15 days is always covered (TG-69, criterion 5).
+MAX_FORECAST_DAYS = 15
+_HALF_HOUR = timedelta(minutes=30)
+
+
+def check_observation_time(at: datetime, *, now: datetime) -> None:
+    """Accept ``at`` from the start of the current hour to ``now`` + 15 days.
+
+    Raises:
+        ValidationError: OBSERVATION_TIME_OUT_OF_RANGE, also without a time zone.
+    """
+    current_hour = now.replace(minute=0, second=0, microsecond=0)
+    if at.tzinfo is None or not current_hour <= at <= now + timedelta(
+        days=MAX_FORECAST_DAYS
+    ):
+        raise ValidationError(
+            OBSERVATION_TIME_OUT_OF_RANGE,
+            f"The instant must be from the current hour to {MAX_FORECAST_DAYS} days",
+        )
+
+
+class HourlyCloudCover(BaseModel):
+    """Percentage of the sky covered by clouds during one hour."""
+
+    model_config = ConfigDict(frozen=True)
+
+    time: AwareDatetime
+    cloud_cover: Annotated[int, Field(ge=0, le=100)]
+
+
+class CloudForecast(BaseModel):
+    """Hourly cloud cover forecast for a place (TG-69, criterion 2)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    location: Location
+    hours: list[HourlyCloudCover]
+
+    def cloud_cover_at(self, instant: datetime) -> int | None:
+        """The cloud cover of the hour nearest to ``instant``, or None if no
+        hour of the forecast is within half an hour of it."""
+        nearest = min(
+            self.hours, key=lambda hour: abs(hour.time - instant), default=None
+        )
+        if nearest is None or abs(nearest.time - instant) > _HALF_HOUR:
+            return None
+        return nearest.cloud_cover
