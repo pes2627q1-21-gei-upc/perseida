@@ -92,8 +92,8 @@ def repo(connection: AsyncConnection) -> SqlObservationZoneRepository:
     return SqlObservationZoneRepository(factory)
 
 
-def _zone(name: str, place: dict[str, float]) -> ObservationZone:
-    return ObservationZone.create(name=name, bortle_class=3, **place)
+def _zone(name: str, place: dict[str, float], bortle_class: int = 3) -> ObservationZone:
+    return ObservationZone.create(name=name, bortle_class=bortle_class, **place)
 
 
 def _near_barcelona(radius_km: float) -> ZoneProximity:
@@ -188,3 +188,13 @@ async def test_tg70_c2_the_search_filters_by_the_spatial_index(
         SPATIAL_INDEX in line and following.strip().startswith("Index Cond:")
         for line, following in zip(plan, plan[1:], strict=False)
     ), "\n".join(plan)
+
+
+async def test_tg69_c1_a_found_zone_keeps_its_bortle_class(
+    repo: SqlObservationZoneRepository,
+) -> None:
+    await repo.save(_zone("Bright", BARCELONA, bortle_class=8))
+
+    [hit] = await repo.find_within(_near_barcelona(1))
+
+    assert hit.zone.bortle_class == 8

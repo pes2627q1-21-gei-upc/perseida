@@ -1,6 +1,7 @@
 import asyncio
 import os
 from pathlib import Path
+from types import ModuleType
 
 import asyncpg  # type: ignore[import-untyped]
 import pytest
@@ -259,3 +260,62 @@ def test_tg70_c2_migration_creates_observation_zones_and_undoes_it() -> None:
         ) == [(None,)]
     finally:
         command.upgrade(config, "head")
+
+
+def bortle_migration() -> ModuleType:
+    """The module of the migration that adds ``bortle_class`` (TG-69)."""
+    for revision in ScriptDirectory.from_config(_alembic_config()).walk_revisions():
+        if hasattr(revision.module, "BORTLE_CLASSES"):
+            return revision.module
+    raise AssertionError("no migration adds bortle_class")
+
+
+MONTSEC_ID = "01a216f3-9aea-7637-a7ce-849f35f0c0b8"
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg69_c1_migration_fills_the_bortle_class_and_undoes_it() -> None:
+    # A zone stored before the migration (as in production) gets its class.
+    config = _alembic_config()
+    migration = bortle_migration()
+    command.upgrade(config, "head")
+    command.downgrade(config, str(migration.down_revision))
+    try:
+        asyncio.run(
+            _fetch(
+                "INSERT INTO observation_zones (id, name, latitude, longitude) "
+                f"VALUES ('{MONTSEC_ID}', 'Observatori del Montsec', 42.05, 0.73) "
+                "ON CONFLICT (id) DO NOTHING"
+            )
+        )
+        command.upgrade(config, str(migration.revision))
+        assert asyncio.run(
+            _fetch(
+                f"SELECT bortle_class FROM observation_zones WHERE id = '{MONTSEC_ID}'"
+            )
+        ) == [(migration.BORTLE_CLASSES[MONTSEC_ID],)]
+        assert asyncio.run(
+            _fetch(
+                "SELECT is_nullable FROM information_schema.columns "
+                "WHERE table_name = 'observation_zones' "
+                "AND column_name = 'bortle_class'"
+            )
+        ) == [("NO",)]
+
+        command.downgrade(config, str(migration.down_revision))
+        assert (
+            asyncio.run(
+                _fetch(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'observation_zones' "
+                    "AND column_name = 'bortle_class'"
+                )
+            )
+            == []
+        )
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_fetch(f"DELETE FROM observation_zones WHERE id = '{MONTSEC_ID}'"))
