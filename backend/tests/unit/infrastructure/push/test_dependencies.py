@@ -148,3 +148,48 @@ def test_tg73_a_failing_firebase_initialization_disables_push(
     assert isinstance(sender, DisabledPushSender)
     assert len(warnings_of(caplog)) == 1
     assert PRIVATE_MARKER not in caplog.text
+
+
+def test_tg73_close_push_sender_deletes_the_firebase_app(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = object()
+    deleted: list[object] = []
+    monkeypatch.setattr(dependencies.firebase_admin, "get_app", lambda name: app)
+    monkeypatch.setattr(dependencies.firebase_admin, "delete_app", deleted.append)
+
+    dependencies.close_push_sender()
+
+    assert deleted == [app]
+
+
+def test_tg73_close_push_sender_without_an_app_does_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deleted: list[object] = []
+
+    def missing(name: str) -> None:
+        raise ValueError("no app")
+
+    monkeypatch.setattr(dependencies.firebase_admin, "get_app", missing)
+    monkeypatch.setattr(dependencies.firebase_admin, "delete_app", deleted.append)
+
+    dependencies.close_push_sender()
+
+    assert deleted == []
+
+
+def test_tg73_close_push_sender_never_raises_and_logs_a_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(app: object) -> None:
+        raise RuntimeError(PRIVATE_MARKER)
+
+    monkeypatch.setattr(dependencies.firebase_admin, "get_app", lambda name: object())
+    monkeypatch.setattr(dependencies.firebase_admin, "delete_app", broken)
+
+    with caplog.at_level(logging.DEBUG):
+        dependencies.close_push_sender()
+
+    assert len(warnings_of(caplog)) == 1
+    assert PRIVATE_MARKER not in caplog.text
