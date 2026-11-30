@@ -1,0 +1,46 @@
+---
+titol: "Sessió 2026-11-30: pantalla de zones d'observació recomanades (TG-72)"
+tipus: sessio
+estat: vigent
+data: "2026-11-30"
+us: ["TG-72"]
+font: "Taiga TG-72 (subtasques #694 a #699 i #704); contracte provisional enviat a Manel per TG-71; codi a frontend/src/features/zones"
+etiquetes: [sessio, frontend, zones]
+---
+
+# Sessió 2026-11-30 · Zones d'observació recomanades (TG-72)
+
+## Objectiu
+
+Una pantalla per esdeveniment que mostra les zones d'observació recomanades a prop de la ubicació del dispositiu, amb la puntuació i les condicions del cel, contra un contracte provisional de TG-71 (l'endpoint no existeix encara).
+
+## Què s'ha fet
+
+Tres PR apilades, cada una amb `test:` en vermell abans del `feat:` (ADR-0028):
+
+- **PR 1, `feature/TG-72-zones-api`:** client `fetchRecommendedZones` i hook `useRecommendedZones`. L'endpoint passa a privat (`authHeaders`) en una segona volta, amb el test en vermell abans.
+- **PR 2, `feature/TG-72-zones-ruta`:** `LocationMessage` compartit amb els punts de trobada, ruta oculta `zones/[eventId]`, `ZonesScreen` amb la ubicació del dispositiu, claus `zones.*` en ca/es/en i test directe de `LocationMessage`.
+- **PR 3, `feature/TG-72-zones-llistat`:** `ZoneRow`, `ZoneList` amb els estats de càrrega, buit, error i xarxa, botó «Zones per observar» a `EventSheet` i `map.tsx`.
+- **Vault:** [[frontend#Zones d'observació recomanades (TG-72)]].
+
+## Decisions preses
+
+Cap ADR nova.
+
+- **Tipus a mà del contracte provisional, no a `schema.d.ts`** (decisió de Raquel, 30/11/2026): la CI regenera `schema.d.ts` i en fa `git diff`, i `openapi.json` ha de coincidir amb el backend. L'opció d'editar el fitxer generat es va descartar.
+- **Endpoint privat** (Raquel, 30/11/2026), com `meeting-points`; pendent que Manel ho confirmi.
+- **Duplicació amb `MeetingPointsScreen` deixada** fins a veure el que diu Sonar (Raquel, 30/11/2026).
+
+## Canvis al vault
+
+- `arquitectura/frontend.md`: secció «Zones d'observació recomanades (TG-72)».
+
+## Pendent / següents passos
+
+- [ ] Manel confirma el contracte (ruta, paràmetres, unitats, `event_id` o `at`, errors, privat).
+- [ ] Tasca #704: adaptar el client al contracte real de TG-71 i provar-ho amb l'endpoint real.
+- [ ] Obrir les PR, revisió d'una altra persona, CI i Quality Gate de SonarQube Cloud.
+
+## US de Taiga
+
+- TG-72
