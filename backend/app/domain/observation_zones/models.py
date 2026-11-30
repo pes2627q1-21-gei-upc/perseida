@@ -7,7 +7,7 @@ TG-71.
 
 import math
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated, Self
 
@@ -135,22 +135,27 @@ class ZoneDistance(BaseModel):
     distance_km: float
 
 
-# Open-Meteo forecasts 16 days counting today: its last hour is 23:00 UTC of
-# day 15, so now + 15 days is always covered (TG-69, criterion 5).
+# Open-Meteo forecasts 16 days counting today (UTC): its last hour is 23:00 UTC
+# of day 15, which covers up to half an hour later (TG-69, criterion 5).
 MAX_FORECAST_DAYS = 15
 _HALF_HOUR = timedelta(minutes=30)
+_LAST_FORECAST_HOUR = timedelta(days=MAX_FORECAST_DAYS, hours=23)
 
 
 def check_observation_time(at: datetime, *, now: datetime) -> None:
-    """Accept ``at`` from the start of the current hour to ``now`` + 15 days.
+    """Accept ``at`` from the start of the current hour to ``now`` + 15 days,
+    but never past what the forecast covers (23:30 UTC of day 15).
 
     Raises:
         ValidationError: OBSERVATION_TIME_OUT_OF_RANGE, also without a time zone.
     """
     current_hour = now.replace(minute=0, second=0, microsecond=0)
-    if at.tzinfo is None or not current_hour <= at <= now + timedelta(
-        days=MAX_FORECAST_DAYS
-    ):
+    today = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    latest = min(
+        now + timedelta(days=MAX_FORECAST_DAYS),
+        today + _LAST_FORECAST_HOUR + _HALF_HOUR,
+    )
+    if at.tzinfo is None or not current_hour <= at <= latest:
         raise ValidationError(
             OBSERVATION_TIME_OUT_OF_RANGE,
             f"The instant must be from the current hour to {MAX_FORECAST_DAYS} days",

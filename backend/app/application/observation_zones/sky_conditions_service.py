@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
@@ -11,7 +11,8 @@ from app.domain.observation_zones.ports import CloudForecastSource
 from app.domain.shared.location import Location
 from app.domain.shared.ports import Cache
 
-# Open-Meteo updates its forecast every hour (TG-69, criterion 3).
+# Open-Meteo updates its forecast every hour (TG-69, criterion 3). A fresh one
+# never outlives midnight UTC, when Open-Meteo reaches one day more (criterion 5).
 FORECAST_TTL_SECONDS = 3600
 # The last good forecast, served while Open-Meteo is down (criterion 4).
 LAST_GOOD_TTL_SECONDS = 24 * 3600
@@ -36,6 +37,13 @@ def _unavailable() -> ExternalServiceError:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _fresh_ttl(now: datetime) -> int:
+    """One hour, or the seconds left until midnight UTC if fewer."""
+    today = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    left = (today + timedelta(days=1) - now).total_seconds()
+    return max(1, min(FORECAST_TTL_SECONDS, int(left)))
 
 
 class SkyConditionsService:
@@ -66,19 +74,21 @@ class SkyConditionsService:
         instant = now if at is None else at
         check_observation_time(instant, now=now)
         covers = []
-        for forecast in await self._forecasts(places):
+        for forecast in await self._forecasts(places, now):
             cover = forecast.cloud_cover_at(instant)
             if cover is None:
                 raise _unavailable()
             covers.append(cover)
         return covers
 
-    async def _forecasts(self, places: list[Location]) -> list[CloudForecast]:
+    async def _forecasts(
+        self, places: list[Location], now: datetime
+    ) -> list[CloudForecast]:
         """The cached forecasts; the missing ones in a single provider call."""
         found = {place: await self._cached(_key(place)) for place in places}
         missing = [place for place, forecast in found.items() if forecast is None]
         if missing:
-            found.update(await self._fetch(missing))
+            found.update(await self._fetch(missing, now))
         forecasts = []
         for place in places:
             forecast = found[place]
@@ -88,7 +98,7 @@ class SkyConditionsService:
         return forecasts
 
     async def _fetch(
-        self, places: list[Location]
+        self, places: list[Location], now: datetime
     ) -> dict[Location, CloudForecast | None]:
         if await self._cache.get(_UNAVAILABLE_KEY) is None:
             try:
@@ -100,14 +110,14 @@ class SkyConditionsService:
                 await self._cache.set(_UNAVAILABLE_KEY, "1", UNAVAILABLE_TTL_SECONDS)
             else:
                 for forecast in fetched:
-                    await self._save(forecast)
+                    await self._save(forecast, _fresh_ttl(now))
                 return {forecast.location: forecast for forecast in fetched}
         return {place: await self._cached(_last_good_key(place)) for place in places}
 
-    async def _save(self, forecast: CloudForecast) -> None:
+    async def _save(self, forecast: CloudForecast, ttl: int) -> None:
         value = _FORECAST.dump_json(forecast).decode()
         place = forecast.location
-        await self._cache.set(_key(place), value, FORECAST_TTL_SECONDS)
+        await self._cache.set(_key(place), value, ttl)
         await self._cache.set(_last_good_key(place), value, LAST_GOOD_TTL_SECONDS)
 
     async def _cached(self, key: str) -> CloudForecast | None:
