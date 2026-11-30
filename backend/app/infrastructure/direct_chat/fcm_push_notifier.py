@@ -2,10 +2,13 @@ import logging
 import uuid
 from typing import Protocol
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from app.application.devices.device_service import PushService
 from app.application.shared.errors import ApplicationError
 from app.domain.devices.models import PushNotification
 from app.domain.direct_chat.models import DirectMessage
+from app.infrastructure.direct_chat.user_directory import SqlSenderNameLookup
 
 logger = logging.getLogger(__name__)
 
@@ -64,3 +67,10 @@ def _shorten(text: str) -> str:
     if len(text) <= _BODY_MAX_LENGTH:
         return text
     return text[: _BODY_MAX_LENGTH - 1] + "…"
+
+
+def build_push_notifier(
+    push_service: PushService, session_factory: async_sessionmaker[AsyncSession]
+) -> FcmPushNotifier:
+    """Wire the push notifier of the direct chat (outbox and REST/WS service)."""
+    return FcmPushNotifier(push_service, SqlSenderNameLookup(session_factory))

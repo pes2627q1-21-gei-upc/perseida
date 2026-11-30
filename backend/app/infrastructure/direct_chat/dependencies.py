@@ -13,7 +13,7 @@ from app.domain.direct_chat.models import DirectMessage
 from app.infrastructure.chat.dependencies import ChatSettingsDep
 from app.infrastructure.chat.moderator import ApproveAllModerator
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
-from app.infrastructure.direct_chat.push_notifier import NoopPushNotifier
+from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.repository import (
     SqlDirectConversationRepository,
     SqlDirectMessageRepository,
@@ -48,7 +48,7 @@ def get_direct_chat_service(
         ),
         ApproveAllModerator(),
         _UnavailableBroadcaster(),
-        NoopPushNotifier(),
+        build_push_notifier(state.push_service, factory),
     )
 
 
