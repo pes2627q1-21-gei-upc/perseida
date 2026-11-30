@@ -116,6 +116,50 @@ describe('useRecommendedZones (TG-72, criterion 3)', () => {
     expect(Number(searchOf(spy, 1).get('lon'))).toBe(far.longitude);
   });
 
+  it('passes at (the observation time) to the client', async () => {
+    const spy = mockFetch(() => jsonResponse([montsec]));
+
+    const { result } = await renderHook(() => useRecommendedZones(near, '2026-12-13T21:00:00Z'), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(searchOf(spy, 0).get('at')).toBe('2026-12-13T21:00:00Z');
+  });
+
+  it('does not send at when the hook has none', async () => {
+    const spy = mockFetch(() => jsonResponse([montsec]));
+
+    const { result } = await renderHook(() => useRecommendedZones(near), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(searchOf(spy, 0).has('at')).toBe(false);
+  });
+
+  it('uses a different query key for a different at', () => {
+    const a = '2026-12-13T21:00:00Z';
+    const b = '2026-12-14T21:00:00Z';
+    expect(zoneKeys.recommended(near, a)).not.toEqual(zoneKeys.recommended(near, b));
+    expect(zoneKeys.recommended(near, a)).not.toEqual(zoneKeys.recommended(near));
+    expect(JSON.stringify(zoneKeys.recommended(near, a))).toContain(a);
+  });
+
+  it('asks again when at changes', async () => {
+    const spy = mockFetch(() => jsonResponse([montsec]));
+
+    const { result, rerender } = await renderHook(
+      ({ at }: { at: string }) => useRecommendedZones(near, at),
+      { wrapper, initialProps: { at: '2026-12-13T21:00:00Z' } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    await rerender({ at: '2026-12-14T21:00:00Z' });
+
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(searchOf(spy, 0).get('at')).toBe('2026-12-13T21:00:00Z');
+    expect(searchOf(spy, 1).get('at')).toBe('2026-12-14T21:00:00Z');
+  });
+
   it('starts asking once the position arrives', async () => {
     const spy = mockFetch(() => jsonResponse([montsec]));
 

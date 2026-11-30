@@ -73,6 +73,25 @@ describe('fetchRecommendedZones (TG-72, criterion 3)', () => {
     expect(Number(url.searchParams.get('lon'))).toBe(2.1712);
   });
 
+  it('sends at (the observation time) when it is given, besides lat and lon', async () => {
+    const spy = mockFetch(() => jsonResponse([]));
+
+    await fetchRecommendedZones({ ...near, at: '2026-12-13T21:00:00Z' });
+
+    const { url } = sent(spy);
+    expect(url.searchParams.get('at')).toBe('2026-12-13T21:00:00Z');
+    expect(Number(url.searchParams.get('lat'))).toBe(41.4045);
+    expect(Number(url.searchParams.get('lon'))).toBe(2.1712);
+  });
+
+  it('does not send at when it is not given: the forecast is for now', async () => {
+    const spy = mockFetch(() => jsonResponse([]));
+
+    await fetchRecommendedZones(near);
+
+    expect(sent(spy).url.searchParams.has('at')).toBe(false);
+  });
+
   it('does not send radius_km: the UI does not use it', async () => {
     const spy = mockFetch(() => jsonResponse([]));
 
