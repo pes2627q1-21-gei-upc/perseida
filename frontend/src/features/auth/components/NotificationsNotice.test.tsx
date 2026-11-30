@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking, StyleSheet } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,7 +57,11 @@ const hasLiveRegion = (node: { props: Record<string, unknown>; parent: unknown }
   return false;
 };
 
-// The dismissal is persisted in the in-memory SecureStore: it is the last stateful test of the file.
+// The dismissal is persisted in the in-memory SecureStore: every test starts without it.
+beforeEach(async () => {
+  await SecureStore.deleteItemAsync('perseida.notificationsNoticeDismissed');
+});
+
 afterEach(() => {
   jest.restoreAllMocks();
 });
@@ -124,9 +129,11 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
   });
 
   it('gives its children the real top inset until the stored choice is known', async () => {
+    jest.mocked(SecureStore.getItemAsync).mockReturnValueOnce(new Promise(() => undefined));
     await renderNotice('denied', NOTCH_INSETS);
 
-    expect(screen.getByTestId('probe')).toHaveTextContent('top:47');
+    expect(screen.getByTestId('probe')).toHaveTextContent('top:47 left:44 bottom:21');
+    expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
   });
 
   it('keeps the strip below the notch and clear of the sides in landscape', async () => {
@@ -161,6 +168,16 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
     }
   });
 
+  it('leaves at once, with no fade, when the person asked for reduced motion', async () => {
+    jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
+    await renderNotice('denied');
+    await act(async () => {});
+
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('notifications.dismiss') }));
+
+    expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
+  });
+
   it('closes when dismissed and does not come back on the next launch', async () => {
     const first = await renderNotice('denied');
 
@@ -172,16 +189,6 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
     first.unmount();
     await renderNotice('denied');
     await act(async () => {});
-    expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
-  });
-
-  it('leaves at once, with no fade, when the person asked for reduced motion', async () => {
-    jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
-    await renderNotice('denied');
-    await act(async () => {});
-
-    await fireEvent.press(screen.getByRole('button', { name: i18n.t('notifications.dismiss') }));
-
     expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
   });
 
