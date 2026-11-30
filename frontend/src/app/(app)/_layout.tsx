@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDeviceRegistration } from '../../features/auth/hooks/useDeviceRegistration';
 import { useSessionGuard } from '../../features/auth/hooks/useSessionGuard';
 import { useStartupLanguage } from '../../features/language';
 import {
@@ -51,6 +52,7 @@ export default function AppLayout() {
       (segments[2] === 'direct' && segments[3] === '[conversationId]'));
   const isReady = useSessionGuard();
   useStartupLanguage(isReady);
+  useDeviceRegistration(isReady);
 
   if (!isReady) {
     return null;
