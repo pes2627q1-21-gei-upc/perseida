@@ -11,6 +11,7 @@ export function useObservationTime(eventId: string): { ready: boolean; at: strin
   // If the events cannot be loaded, the zones are still worth listing: for now.
   if (!data) return { ready: isError, at: undefined };
   const startsAt = data.all.find((event) => event.id === eventId)?.starts_at;
-  const at = startsAt !== undefined && Date.parse(startsAt) > Date.now() ? startsAt : undefined;
+  const at =
+    startsAt !== undefined && Date.parse(startsAt) > new Date().getTime() ? startsAt : undefined;
   return { ready: true, at };
 }
