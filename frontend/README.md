@@ -162,6 +162,13 @@ Do **not** run `eas init` (the project is already linked through `extra.eas.proj
 | The app says Google sign-in does not work in Expo Go | You opened it in Expo Go; install the APK instead. |
 | Sign-in reaches the backend but fails there | The client id is not in the production `GOOGLE_CLIENT_IDS` yet. |
 
+## Push notifications (TG-73)
+
+Android only. After sign-in the app asks for the notification permission, gets the FCM token of the device (`expo-notifications`) and registers it at `POST /api/devices`; on sign-out it sends the token to `POST /api/auth/logout` so the server stops notifying that device. If the permission is denied or the device has no Google Play services, a dismissible notice says why and the backend is not called. Details: `obsidian_vault/arquitectura/frontend.md`.
+
+- **It does not work in Expo Go**: it needs a development build or the APK.
+- The build needs the Firebase `google-services.json` at `frontend/google-services.json` (`app.json` points to it; Git ignores it, never commit it). The release APK workflow writes it from the `GOOGLE_SERVICES_JSON_BASE64` secret (see `infra/README.md`).
+
 ## Build the release APK locally
 
 Requires JDK 17 and the Android SDK. `android/` is not versioned: it is regenerated every time.

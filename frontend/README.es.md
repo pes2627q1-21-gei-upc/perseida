@@ -162,6 +162,13 @@ npx eas-cli@latest build -p android --profile preview
 | La app dice que el login con Google no funciona en Expo Go | La abriste en Expo Go; instala el APK. |
 | El login llega al backend pero falla allí | El client id aún no está en el `GOOGLE_CLIENT_IDS` de producción. |
 
+## Notificaciones push (TG-73)
+
+Solo Android. Tras iniciar sesión, la app pide el permiso de notificaciones, obtiene el token FCM del dispositivo (`expo-notifications`) y lo registra en `POST /api/devices`; al cerrar sesión envía el token a `POST /api/auth/logout` para que el servidor deje de notificar ese dispositivo. Si el permiso se deniega o el dispositivo no tiene Google Play Services, una franja descartable explica el motivo y no se llama al backend. Detalle: `obsidian_vault/arquitectura/frontend.md`.
+
+- **No funciona en Expo Go**: hace falta una *build* de desarrollo o el APK.
+- La *build* necesita el `google-services.json` de Firebase en `frontend/google-services.json` (`app.json` apunta a él; Git lo ignora, nunca hagas commit de él). El workflow del APK de release lo escribe desde el secret `GOOGLE_SERVICES_JSON_BASE64` (ver `infra/README.md`).
+
 ## Compilar el APK de release en local
 
 Se necesita JDK 17 y el Android SDK. `android/` no se versiona: se regenera cada vez.
