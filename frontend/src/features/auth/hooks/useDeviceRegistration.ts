@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { registerDevice } from '../api/registerDevice';
 import { getRegisteredDeviceToken, saveRegisteredDeviceToken } from '../deviceToken';
@@ -24,10 +24,11 @@ async function syncToken(token: string): Promise<void> {
   }
 }
 
-async function ensurePermission(): Promise<boolean> {
+/** On a return from the settings the person already decided: it is read, never asked again. */
+async function ensurePermission(askIfNeeded: boolean): Promise<boolean> {
   const current = await Notifications.getPermissionsAsync();
   if (current.status === 'granted') return true;
-  if (!current.canAskAgain) return false;
+  if (!askIfNeeded || !current.canAskAgain) return false;
   const asked = await Notifications.requestPermissionsAsync();
   return asked.status === 'granted';
 }
@@ -35,6 +36,9 @@ async function ensurePermission(): Promise<boolean> {
 /**
  * Registers this Android device for push notifications once the session is ready (TG-73):
  * permission, FCM token, backend registration, and again whenever FCM rotates the token.
+ * While the permission is denied it is read again each time the app comes back to the
+ * foreground, so turning it on in the system settings takes effect at once. A missing FCM
+ * (`unavailable`) is not retried on focus: the settings cannot fix it; the next launch does.
  * It never throws; the status tells the UI whether to explain why there are no notifications.
  */
 export function useDeviceRegistration(enabled: boolean): DeviceRegistrationStatus {
@@ -43,26 +47,43 @@ export function useDeviceRegistration(enabled: boolean): DeviceRegistrationStatu
   useEffect(() => {
     if (!enabled || Platform.OS !== 'android') return;
     let cancelled = false;
+    let running = false;
+    let current: DeviceRegistrationStatus = 'pending';
     let subscription: { remove: () => void } | undefined;
 
-    (async () => {
+    const report = (next: DeviceRegistrationStatus) => {
+      current = next;
+      setStatus(next);
+    };
+
+    const register = async (askIfNeeded: boolean) => {
+      if (running) return;
+      running = true;
       try {
-        if (!(await ensurePermission())) {
-          if (!cancelled) setStatus('denied');
+        if (!(await ensurePermission(askIfNeeded))) {
+          if (!cancelled) report('denied');
           return;
         }
         const { data } = await Notifications.getDevicePushTokenAsync();
         await syncToken(data);
         if (cancelled) return;
-        subscription = Notifications.addPushTokenListener((next) => void syncToken(next.data));
-        setStatus('granted');
+        subscription ??= Notifications.addPushTokenListener((next) => void syncToken(next.data));
+        report('granted');
       } catch {
-        if (!cancelled) setStatus('unavailable');
+        if (!cancelled) report('unavailable');
+      } finally {
+        running = false;
       }
-    })();
+    };
+
+    void register(true);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && current === 'denied') void register(false);
+    });
 
     return () => {
       cancelled = true;
+      appState.remove();
       subscription?.remove();
     };
   }, [enabled]);
