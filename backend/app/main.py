@@ -43,6 +43,11 @@ from app.infrastructure.logging import configure_logging
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.router import router as meeting_points_router
+from app.infrastructure.observation_zones.config import OpenMeteoSettings
+from app.infrastructure.observation_zones.dependencies import (
+    build_cloud_forecast_source,
+    open_meteo_timeout,
+)
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
@@ -71,6 +76,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     nasa_settings = NasaSettings()
     events_settings = EventsSettings()
     spotwise_settings = SpotwiseSettings()
+    open_meteo_settings = OpenMeteoSettings()
     scheduler = (
         get_job_scheduler() if get_scheduler_settings().scheduler_enabled else None
     )
@@ -118,10 +124,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     httpx.AsyncClient(
                         timeout=spotwise_settings.spotwise_timeout_seconds
                     ) as spotwise_http,
+                    httpx.AsyncClient(
+                        timeout=open_meteo_timeout(open_meteo_settings)
+                    ) as open_meteo_http,
                 ):
                     # Spotwise without a token: its example answer (TG-352).
                     app.state.space_search = build_space_search(
                         spotwise_settings, spotwise_http
+                    )
+                    # Open-Meteo: cloud cover of the observation zones (TG-69).
+                    app.state.cloud_forecast_source = build_cloud_forecast_source(
+                        open_meteo_settings, open_meteo_http
                     )
                     # One instance per process: LL2 enforces its quota and
                     # Skyfield loads the ephemeris once (ADR-0031).
