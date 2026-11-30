@@ -8,7 +8,7 @@ font: "Sortida de jest i de tsc en fer el verd de StatefulGlassList (30/11/2026)
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/src/shared/ui/StatefulGlassList.test.tsx"
-commit: "79180608"
+commit: "d677eca2"
 llico: cap
 etiquetes: [error-testing, frontend, rntl]
 ---

@@ -8,7 +8,7 @@ font: "CI de les PR #183 i #184 (Quality Gate de SonarQube Cloud, 30/11/2026); r
 fase: ci-mutants
 capa: frontend
 regressio: "frontend/src/features/events/components/LocationGate.test.tsx i frontend/src/shared/ui/StatefulGlassList.test.tsx"
-commit: "afbb1587, adf8ef9f"
+commit: "692cd528, a0a95d0c, e51c3180"
 llico: cap
 etiquetes: [error-testing, frontend, duplicacio]
 ---
