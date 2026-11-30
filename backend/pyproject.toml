@@ -79,6 +79,11 @@ module = ["skyfield.*", "jplephem.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+# firebase-admin (TG-73) ships no type information.
+module = ["firebase_admin.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # mutmut ships no type information.
 module = ["mutmut.*"]
 ignore_missing_imports = true
