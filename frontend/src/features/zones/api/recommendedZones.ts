@@ -21,21 +21,26 @@ export interface RecommendedZone {
 interface RecommendedZonesClient {
   GET(
     path: '/api/observation-zones/recommended',
-    init: { params: { query: { lat: number; lon: number } }; headers: { Authorization: string } },
+    init: {
+      params: { query: { lat: number; lon: number; at?: string } };
+      headers: { Authorization: string };
+    },
   ): Promise<{ data?: RecommendedZone[]; response: Response }>;
 }
 
 /**
  * The observation zones recommended around the position, in the order of the API (TG-72).
- * The endpoint is private: it needs the session (see authHeaders).
+ * `at` (ISO 8601) is the time the forecast is for, the start of the event; without it the API
+ * uses now. The endpoint is private: it needs the session (see authHeaders).
  */
 export async function fetchRecommendedZones({
   latitude,
   longitude,
-}: Position): Promise<RecommendedZone[]> {
+  at,
+}: Position & { at?: string }): Promise<RecommendedZone[]> {
   const { data, response } = await (api as unknown as RecommendedZonesClient).GET(
     '/api/observation-zones/recommended',
-    { params: { query: { lat: latitude, lon: longitude } }, headers: await authHeaders() },
+    { params: { query: { lat: latitude, lon: longitude, at } }, headers: await authHeaders() },
   );
   // 2xx without a body: treat as an unusable response, not as a crash.
   if (!data) {

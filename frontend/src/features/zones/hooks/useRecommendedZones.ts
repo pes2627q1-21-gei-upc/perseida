@@ -7,18 +7,18 @@ import { fetchRecommendedZones, type RecommendedZone } from '../api/recommendedZ
 
 export const zoneKeys = {
   all: ['zones'] as const,
-  recommended: (position: Position | null) =>
-    [...zoneKeys.all, 'recommended', position?.latitude, position?.longitude] as const,
+  recommended: (position: Position | null, at?: string) =>
+    [...zoneKeys.all, 'recommended', position?.latitude, position?.longitude, at] as const,
 };
 
 /**
  * The recommended observation zones around the position (TG-72). Nothing is asked while there
  * is no position. Fresh for 5 minutes; a transient failure is retried once.
  */
-export function useRecommendedZones(position: Position | null) {
+export function useRecommendedZones(position: Position | null, at?: string) {
   return useQuery<RecommendedZone[], AppError>({
-    queryKey: zoneKeys.recommended(position),
-    queryFn: position ? () => fetchRecommendedZones(position) : skipToken,
+    queryKey: zoneKeys.recommended(position, at),
+    queryFn: position ? () => fetchRecommendedZones({ ...position, at }) : skipToken,
     staleTime: FIVE_MINUTES_MS,
     retry: retryOnceIfTransient,
   });
