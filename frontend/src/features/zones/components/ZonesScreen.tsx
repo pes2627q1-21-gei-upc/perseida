@@ -1,13 +1,11 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
-import { LocationMessage } from '../../events/components/LocationMessage';
-import { useDeviceLocation } from '../../events/hooks/useDeviceLocation';
+import { LocationGate } from '../../events/components/LocationGate';
+import { useGoBack } from '../../navigation/useGoBack';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 
 /**
@@ -16,38 +14,19 @@ import { useEventTitle } from '../../outings/hooks/useEventTitle';
  */
 export function ZonesScreen({ eventId }: { eventId: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
-  const { colors, spacing, typography } = useTheme();
-  const insets = useSafeAreaInsets();
+  const goBack = useGoBack();
   const [barBottom, setBarBottom] = useState(0);
   const eventTitle = useEventTitle(eventId);
-  const { status, request } = useDeviceLocation();
+  const { colors, spacing, typography } = useTheme();
 
-  // On opening, and again when the permission was given in the settings (back to `idle`).
-  useEffect(() => {
-    if (status === 'idle') void request();
-  }, [status, request]);
-
-  function goBack() {
-    // Opened from a link there is nowhere to go back to: go home instead.
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
-  }
-
-  // Visual only: the reading column under the bar, clear of the safe areas. Not mutated.
+  // Visual only: until the list comes (next PR) the title is all there is once located. Not mutated.
   // Stryker disable all
   const look = {
-    column: [
-      styles.column,
-      {
-        maxWidth: readingMaxWidth,
-        gap: spacing.md,
-        paddingTop: barBottom + spacing.md,
-        paddingBottom: insets.bottom + spacing.md,
-        paddingLeft: insets.left + spacing.md,
-        paddingRight: insets.right + spacing.md,
-      },
-    ],
+    placeholder: {
+      padding: spacing.md,
+      paddingTop: barBottom + spacing.md,
+      maxWidth: readingMaxWidth,
+    },
     eventTitle: [typography.bodyStrong, styles.center, { color: colors.text.primary }],
   };
   // Stryker restore all
@@ -60,39 +39,27 @@ export function ZonesScreen({ eventId }: { eventId: string }) {
         onBack={goBack}
         onLayout={setBarBottom}
       />
-      <View style={StyleSheet.absoluteFill}>
-        <ScrollView contentContainerStyle={look.column}>
-          {/* On glass, like the rest: straight on the sky it does not reach 4.5:1 at sunset. */}
-          {eventTitle ? (
-            <GlassPanel>
-              <Text style={look.eventTitle}>{eventTitle}</Text>
-            </GlassPanel>
-          ) : null}
-          {status === 'denied' && (
-            <LocationMessage
-              message={t('zones.location.denied')}
-              retryLabel={t('zones.location.retry')}
-            />
-          )}
-          {status === 'unavailable' && (
-            <LocationMessage
-              message={t('zones.location.unavailable')}
-              retryLabel={t('zones.location.retry')}
-              onRetry={() => void request()}
-            />
-          )}
-          {(status === 'idle' || status === 'locating') && (
-            <GlassPanel>
-              <ActivityIndicator
-                size="large"
-                color={colors.text.primary}
-                accessibilityLabel={t('zones.location.locating')}
-              />
-            </GlassPanel>
-          )}
-          {/* The list comes with the recommendations (TG-72, next PR). */}
-        </ScrollView>
-      </View>
+      <LocationGate
+        texts={{
+          denied: t('zones.location.denied'),
+          unavailable: t('zones.location.unavailable'),
+          locating: t('zones.location.locating'),
+          retry: t('zones.location.retry'),
+        }}
+        eventTitle={eventTitle}
+        barBottom={barBottom}
+      >
+        {/* The list comes with the recommendations (TG-72, next PR). */}
+        {() =>
+          eventTitle ? (
+            <View style={look.placeholder}>
+              <GlassPanel>
+                <Text style={look.eventTitle}>{eventTitle}</Text>
+              </GlassPanel>
+            </View>
+          ) : null
+        }
+      </LocationGate>
     </SkyBackground>
   );
 }
@@ -100,6 +67,5 @@ export function ZonesScreen({ eventId }: { eventId: string }) {
 // Visual styles, not mutated.
 // Stryker disable all
 const styles = StyleSheet.create({
-  column: { width: '100%', alignSelf: 'center' },
   center: { textAlign: 'center' },
 });
