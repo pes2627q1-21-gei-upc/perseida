@@ -39,6 +39,7 @@ def _problem(description: str) -> dict[str, Any]:
 
 
 _SESSION_ERRORS: dict[int | str, dict[str, Any]] = {
+    400: _problem("El cos de la petició no es pot llegir (codificació no vàlida)."),
     401: _problem(f"Sessió absent, invàlida o revocada (`{INVALID_SESSION}`)."),
     403: _problem(
         f"El compte és suspès (`{ACCOUNT_SUSPENDED}`) o esborrat (`{ACCOUNT_DELETED}`)."
