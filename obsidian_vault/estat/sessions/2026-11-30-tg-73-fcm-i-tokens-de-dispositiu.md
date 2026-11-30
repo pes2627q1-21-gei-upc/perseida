@@ -47,9 +47,9 @@ Portar notificacions push reals a Android: registre dels tokens de dispositiu, e
 
 ## Pendent / següents passos
 
-- [ ] **Humà:** crear el projecte de Firebase (app Android amb el paquet `app.perseida`) i obtenir el compte de servei i el `google-services.json`. No consta que estigui fet.
-- [ ] **Humà:** crear el secret `FCM_CREDENTIALS_JSON` (JSON del compte de servei en una sola línia) per al CD. No consta que estigui fet.
-- [ ] **Humà:** crear el secret `GOOGLE_SERVICES_JSON_BASE64` per a l'APK ([[instal-lar-app-android]] i `infra/README.md`). No consta que estigui fet.
+- [x] Projecte de Firebase `perseida-a6d24` creat (sense Analytics ni Gemini), app Android `app.perseida` registrada, `google-services.json` i clau del compte de servei descarregats; es guarden fora del repositori (30/11/2026).
+- [x] Secret de repositori `FCM_CREDENTIALS_JSON` creat amb `gh` (JSON en una sola línia). Credencials comprovades contra FCM real: un token fals dona `INVALID_TOKEN`.
+- [x] Secret de repositori `GOOGLE_SERVICES_JSON_BASE64` creat amb `gh` (base64 de `google-services.json`); l'APK el llegeix a `android-release.yml`. Pendent humà: confirmar que l'entorn `android-release` el pot llegir en una execució real.
 - [ ] **Humà:** prova real en un dispositiu Android (no funciona a Expo Go): registre, rebre un missatge del xat directe amb l'app tancada, baixa en tancar sessió i `push-test` d'admin.
 - [ ] Aprovació de les PR per una persona que no sigui l'autora.
 - [ ] Passar la US i les tasques a Done a Taiga.
