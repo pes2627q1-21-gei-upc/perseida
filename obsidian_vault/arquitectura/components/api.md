@@ -2,9 +2,9 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-11-26"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599)"
+data: "2026-11-30"
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -97,6 +97,8 @@ CORS (TG-363): `CORSMiddleware` amb orígens explícits, mai `*` (`app/infrastru
 
 Variables de `.env.example` que li afecten: `APP_ENV`, `JWT_SECRET` (mínim 32 caràcters), `GOOGLE_CLIENT_IDS` (llista separada per comes dels clients OAuth: web, Android i iOS), `ACCESS_TOKEN_MINUTES` i `REFRESH_TOKEN_DAYS` (opcionals al backend, 15 i 30; a `infra/.env.example` hi són i el CD les exigeix), `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `REDIS_HOST`, `REDIS_PORT`, `SCHEDULER_ENABLED` (per defecte `true`) i `SCHEDULER_TIMEZONE` (per defecte `UTC`; un fus desconegut falla a l'arrencada). El `.env` el renderitza el CD des dels secrets de GitHub; mai es versiona. Veure `.env.example`.
 
+FCM (TG-73): `FCM_CREDENTIALS_JSON` (opcional, secret, JSON del compte de servei en una sola línia; sense ell l'API arrenca igualment, sense push) i `FCM_TIMEOUT_SECONDS` (opcional, 10 s). Detall a [[serveis-externs#FCM]].
+
 APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca; en local val `DEMO_KEY`), i `NASA_CONNECT_TIMEOUT_SECONDS` i `NASA_TIMEOUT_SECONDS` (opcionals, 3 i 10 s). Detall a [[serveis-externs]].
 
 ## Decisions relacionades
@@ -109,6 +111,7 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0018-errors-rfc-9457-amb-codis-estables]]
 - [[0022-logging-json-global-amb-stdlib]]
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
+- [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]
 
 ## Publicacions d'esdeveniment (TG-628)
 
@@ -158,6 +161,22 @@ Els endpoints del xat directe (TG-65) són privats i requereixen sessió. Errors
 
 A `/api/ws`, `dm.send` porta `conversation_id`, `text` i `client_message_id`; l'ack correlacionat retorna `id` i `sent_at` i confirma acceptació durable, no entrega. `dm.message` comunica el missatge; `dm.typing` és efímer i no es desa. Les connexions autenticades escolten un canal intern per usuari, no una sala subscrita arbitràriament pel client. Flux i límits a [[chat]] i [[0034-outbox-xat-directe]].
 
+## Dispositius i notificacions push (TG-73)
+
+Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisió a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]; model a [[model-de-domini#Dispositiu registrat per a push (implementat)]]; proveïdor a [[serveis-externs#FCM]]. Són les rutes definitives, que substitueixen les «provisionals» de la US. Errors RFC 9457: 401 `INVALID_SESSION`, 422 `VALIDATION_ERROR`.
+
+| Endpoint | Funció |
+|---|---|
+| `POST /api/devices` | Cos `{token, platform}`; registra (o renova) el token FCM de l'usuari de la sessió. Respon 200 `{id, platform}`. Idempotent; si el token era d'un altre usuari, passa a aquest |
+| `POST /api/devices/unregister` | Cos `{token}`; esborra el token de l'usuari de la sessió. 204 sempre (idempotent: un token desconegut o d'un altre usuari també) |
+| `POST /api/auth/logout` | Cos **opcional** `{device_token}`: a més de tancar la sessió, dona de baixa aquest dispositiu. 204 sempre: un `device_token` que no és text s'ignora, i si la baixa falla o el compte és suspès o esborrat no es dona de baixa però el logout respon 204 igualment |
+| `POST /api/admin/devices/push-test` | Cos `{user_id, title, body}`; envia un push de prova a tots els dispositius d'un usuari. Només rol `admin` (`require_role`). 200 `{sent}` (0 si no té dispositius o no existeix); 403 `INSUFFICIENT_ROLE`; 503 `PUSH_UNAVAILABLE` si FCM no respon |
+
+- **Xat directe:** quan el destinatari no té cap WebSocket obert, l'outbox crida `FcmPushNotifier` ([[chat]]).
+- **Sense credencials FCM** l'API arrenca i els enviaments no arriben (`DisabledPushSender`); la `firebase_admin.App` es tanca a l'aturada del `lifespan`.
+- **Limitacions:** sense límit de dispositius per usuari ni *rate limit* (fora d'abast).
+- `PUSH_UNAVAILABLE` (503, `ExternalServiceError`) és el codi d'error d'aquest mòdul; vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
+
 ## US de Taiga relacionades
 
 - TG-36 (Imatge Docker del backend i publicació a GHCR)
@@ -176,6 +195,7 @@ A `/api/ws`, `dm.send` porta `conversation_id`, `text` i `client_message_id`; l'
 - TG-64 (xat d'esdeveniment: REST i sales del WebSocket)
 - TG-304 (Jerarquia d'errors i handler RFC 9457)
 - TG-629 (sortides d'observació creades pels usuaris)
+- TG-73 (integració amb FCM i registre de tokens de dispositiu)
 
 ## Estat d'implementació
 
@@ -192,6 +212,7 @@ A `/api/ws`, `dm.send` porta `conversation_id`, `text` i `client_message_id`; l'
 - **Publicacions d'esdeveniment (TG-628)**: implementat (`PostService`, `SqlPostRepository`, taula `posts` i els quatre endpoints).
 - **Subscripcions a esdeveniments (TG-53)**: backend implementat (`SubscriptionService`, `SqlEventSubscriptionRepository`, taula `event_subscriptions` i els tres endpoints); l'app, implementada: estrella a cada fila del llistat i pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).
+- **Dispositius i push (TG-73)**: implementat (`DeviceService`, `PushService`, `FirebasePushSender`, `FcmPushNotifier`, taula `device_registrations`, `/api/devices`, `/api/devices/unregister`, baixa opcional al logout i `/api/admin/devices/push-test`); l'app Android, implementada (vegeu [[frontend#Notificacions push i registre del dispositiu (TG-73)]]).
 - **Migracions Alembic (TG-41)**: pendent.
 - **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `event_chat_rooms` i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
 - **Resta de serveis (moderació real, purga i notificacions programades)**: planificat.
