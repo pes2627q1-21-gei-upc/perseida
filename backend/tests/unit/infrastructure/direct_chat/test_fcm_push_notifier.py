@@ -135,7 +135,7 @@ async def test_tg73_text_up_to_100_characters_is_sent_whole(
     assert spy.calls[0][1].body == text
 
 
-@pytest.mark.parametrize("length", [101, 150, 2000])
+@pytest.mark.parametrize("length", [101, 150, 1000])
 async def test_tg73_longer_text_is_cut_to_100_characters_with_an_ellipsis(
     spy: SpyPushService, names: FakeSenderNames, length: int
 ) -> None:
