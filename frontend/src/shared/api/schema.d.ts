@@ -2115,6 +2115,15 @@ export interface operations {
           'application/json': components['schemas']['DeviceResponse'];
         };
       };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
       401: {
         headers: {
@@ -2172,6 +2181,15 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
       };
       /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
       401: {
@@ -2231,6 +2249,15 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['PushTestResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
       /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
