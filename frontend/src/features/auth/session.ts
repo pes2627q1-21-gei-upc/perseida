@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { queryClient as defaultQueryClient } from '../../shared/api/queryClient';
 import { clearRegisteredDeviceToken } from './deviceToken';
+import { clearNoticeDismissed } from './noticeDismissal';
 import { clearTokens } from './tokenStorage';
 
 /**
@@ -12,7 +13,7 @@ import { clearTokens } from './tokenStorage';
  * a 401 INVALID_SESSION (US #43 tasks #232 & #233).
  */
 export async function clearSession(customQueryClient?: QueryClient): Promise<void> {
-  await Promise.all([clearTokens(), clearRegisteredDeviceToken()]);
+  await Promise.all([clearTokens(), clearRegisteredDeviceToken(), clearNoticeDismissed()]);
   const qc = customQueryClient ?? defaultQueryClient;
   qc.clear();
 }
