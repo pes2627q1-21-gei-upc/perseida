@@ -28,7 +28,8 @@ Tres PR apilades, cada una amb `test:` en vermell abans del `feat:` (ADR-0028):
 Cap ADR nova.
 
 - **Tipus a mà del contracte provisional, no a `schema.d.ts`** (decisió de Raquel, 30/11/2026): la CI regenera `schema.d.ts` i en fa `git diff`, i `openapi.json` ha de coincidir amb el backend. L'opció d'editar el fitxer generat es va descartar.
-- **Endpoint privat** (Raquel, 30/11/2026), com `meeting-points`; pendent que Manel ho confirmi.
+- **Endpoint privat** (Raquel, 30/11/2026), com `meeting-points`; Manel ho ha confirmat.
+- **Contracte de TG-71 confirmat per Manel (30/11/2026):** el paràmetre `at` (inici de l'esdeveniment, entre ara i ara + 15 dies) canvia el client, el hook i la pantalla. Un esdeveniment ja començat o fora de la llista del mapa no envia `at`; els esdeveniments carregant fan esperar; els més de 15 dies els decideix l'API (Raquel, 30/11/2026).
 - **Duplicació amb les pantalles de punts de trobada:** es va deixar primer per a després, però SonarQube va fallar la PR 2 (4,3 %) i la PR 3 (6,0 %). S'extreuen `LocationGate`, `useGoBack` i `StatefulGlassList`, amb els tests en vermell abans (Raquel, 30/11/2026). El que queda va a la tasca #706. Errors registrats a [[2026-11-30-tg-72-duplicacio-de-pantalles-germanes]] i [[2026-11-30-tg-72-tests-en-vermell-que-no-es-podien-executar]].
 
 ## Canvis al vault
@@ -37,7 +38,6 @@ Cap ADR nova.
 
 ## Pendent / següents passos
 
-- [ ] Manel confirma el contracte (ruta, paràmetres, unitats, `event_id` o `at`, errors, privat).
 - [ ] Tasca #704: adaptar el client al contracte real de TG-71 i provar-ho amb l'endpoint real.
 - [ ] Obrir les PR, revisió d'una altra persona, CI i Quality Gate de SonarQube Cloud.
 
