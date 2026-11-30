@@ -15,6 +15,9 @@ async function syncToken(token: string): Promise<void> {
     const tokens = await getTokens();
     if (!tokens) return;
     await registerDevice(tokens.accessToken, token);
+    // Signed out while the request was in flight: logout already cleared the marker, and
+    // saving it now would stop the next user of this device from registering the same token.
+    if (!(await getTokens())) return;
     await saveRegisteredDeviceToken(token);
   } catch {
     // Push is a convenience: a failed registration must never break the app.
