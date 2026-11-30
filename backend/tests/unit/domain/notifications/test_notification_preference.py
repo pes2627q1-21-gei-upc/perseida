@@ -215,9 +215,7 @@ def test_location_limits_are_accepted(latitude: float, longitude: float) -> None
 )
 def test_location_out_of_range_is_rejected(latitude: float, longitude: float) -> None:
     with pytest.raises(PydanticValidationError):
-        _create(
-            location={"latitude": latitude, "longitude": longitude}, radius_km=10
-        )
+        _create(location={"latitude": latitude, "longitude": longitude}, radius_km=10)
 
 
 # --- replace --------------------------------------------------------------------
