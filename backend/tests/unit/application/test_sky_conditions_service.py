@@ -90,6 +90,28 @@ async def test_tg69_c3_a_forecast_of_less_than_an_hour_is_not_asked_again() -> N
     assert cache.ttls[GARRAF_KEY] == 3600
 
 
+@pytest.mark.parametrize(
+    ("now", "ttl"),
+    [
+        (datetime(2026, 12, 1, 23, 40, tzinfo=UTC), 20 * 60),
+        (datetime(2026, 12, 1, 23, 0, tzinfo=UTC), 3600),
+    ],
+)
+async def test_tg69_c5_a_fresh_forecast_does_not_outlive_midnight_utc(
+    now: datetime, ttl: int
+) -> None:
+    # Review of PR #187: after midnight UTC Open-Meteo reaches one more day, and
+    # yesterday's forecast would leave the end of the 15 days without data.
+    source = FakeCloudForecastSource([_forecast(MONTSEC, 10)])
+    cache = FakeCache()
+    service = SkyConditionsService(source, cache, clock=lambda: now)
+
+    await service.cloud_cover([MONTSEC], now)
+
+    assert cache.ttls[MONTSEC_KEY] == ttl
+    assert cache.ttls[MONTSEC_LAST_KEY] == 24 * 3600
+
+
 async def test_tg69_c3_an_expired_forecast_is_asked_again() -> None:
     source = FakeCloudForecastSource([_forecast(MONTSEC, 10)])
     service, cache = _service(source)
