@@ -21,7 +21,7 @@ Portar notificacions push reals a Android: registre dels tokens de dispositiu, e
 - **Adaptador FCM:** `FirebasePushSender` (`firebase-admin` 7.7.0, `send_each_async`, trossos de 500, temps d'espera, sense reintents), `DisabledPushSender` sense credencials, `FCM_CREDENTIALS_JSON` i `FCM_TIMEOUT_SECONDS`; l'aplicació de Firebase es tanca a l'aturada del `lifespan`.
 - **Xat directe:** `FcmPushNotifier` implementa `PushNotifier` (signatura intacta) amb `SqlSenderNameLookup`; retirat el `TODO(TG-73)`.
 - **API:** `POST /api/devices`, `POST /api/devices/unregister`, baixa opcional al `POST /api/auth/logout` (`device_token`) i `POST /api/admin/devices/push-test` (admin).
-- **Frontend (Android):** `useDeviceRegistration`, `NotificationsNotice` (ca/es/en), baixa del dispositiu en tancar sessió; `expo-notifications` 58.1.6 i `googleServicesFile` a `app.json`.
+- **Frontend (Android):** `useDeviceRegistration`, `NotificationsNotice` (ca/es/en), baixa del dispositiu en tancar sessió; reavaluació del permís en tornar dels ajustos del sistema (`AppState`, només mentre és `denied`); franja sense doble *safe area*, amb *live region* sempre muntada, animació que respecta *reduce motion* i descart esborrat en tancar sessió; `expo-notifications` 58.1.6 i `googleServicesFile` a `app.json`.
 - **Infra:** l'APK escriu `google-services.json` des d'un secret abans del `prebuild`; `FCM_CREDENTIALS_JSON` a `infra/.env.example`.
 - **Documentació:** vegeu «Canvis al vault» i els README de `backend/` i `frontend/` (ca, es i en).
 

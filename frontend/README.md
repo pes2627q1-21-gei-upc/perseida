@@ -164,7 +164,7 @@ Do **not** run `eas init` (the project is already linked through `extra.eas.proj
 
 ## Push notifications (TG-73)
 
-Android only. After sign-in the app asks for the notification permission, gets the FCM token of the device (`expo-notifications`) and registers it at `POST /api/devices`; on sign-out it sends the token to `POST /api/auth/logout` so the server stops notifying that device. If the permission is denied or the device has no Google Play services, a dismissible notice says why and the backend is not called. Details: `obsidian_vault/arquitectura/frontend.md`.
+Android only. After sign-in the app asks for the notification permission, gets the FCM token of the device (`expo-notifications`) and registers it at `POST /api/devices`; on sign-out it sends the token to `POST /api/auth/logout` so the server stops notifying that device. If the permission is denied or the device has no Google Play services, a dismissible notice says why and the backend is not called. If the person turns the permission on in the system settings and comes back to the app, it is read again and the device registers at once; when FCM is unavailable it is only retried on the next launch. Closing the notice is a choice of the person: signing out forgets it. Details: `obsidian_vault/arquitectura/frontend.md`.
 
 - **It does not work in Expo Go**: it needs a development build or the APK.
 - The build needs the Firebase `google-services.json` at `frontend/google-services.json` (`app.json` points to it; Git ignores it, never commit it). The release APK workflow writes it from the `GOOGLE_SERVICES_JSON_BASE64` secret (see `infra/README.md`).
