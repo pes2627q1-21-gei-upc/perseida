@@ -271,6 +271,27 @@ jobs:
           scp -q infra/scripts/install-admin-dist.sh virtech:/opt/perseida/
           ssh virtech 'cd /opt/perseida && sh install-admin-dist.sh' < admin-dist.tar.gz
 
+      # Smoke test de la porta pública (TG-670): la petició passa per l'NAT i per NPM, com la d'un
+      # client. La pestanya Advanced de NPM no la desplega el CD i es pega a mà: si hi ha un
+      # `rate-limit.conf` antic, `GET /api/events` respon 301 sense el port i la llista de l'app no
+      # carrega, tot i que l'API estigui sana. Només avisa (el pas falla en vermell): un rollback
+      # de la imatge no arregla una configuració del proxy. No segueix redireccions a propòsit.
+      - name: Comprovar GET /api/events per la porta pública
+        shell: bash
+        env:
+          PUBLIC_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+        run: |
+          url="${PUBLIC_BASE_URL%/}/api/events"
+          code=000
+          for _ in $(seq 1 10); do
+            out="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$url" || true)"
+            code="${out%% *}"
+            [ "$code" = 200 ] && { echo "GET /api/events -> 200"; exit 0; }
+            sleep 3
+          done
+          echo "::error::GET $url respon $code ${out#* } en lloc de 200. Si és un 301, la pestanya Advanced d'NPM té un rate-limit.conf antic: torna a enganxar-lo (infra/README.md, «Proxy host»)." >&2
+          exit 1
+
       - name: Tancar la sessió de GHCR al servidor
         if: always()
         shell: bash

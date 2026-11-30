@@ -386,6 +386,7 @@ El panell només escolta a `127.0.0.1`, mai des de fora. El primer cop que hi en
 1. **Details:** domini `perseida.duckdns.org` (en local, `perseida.localhost`; no `localhost`, que NPM ja es reserva al port 443 i hi rebutja el *handshake* TLS), esquema `http`, *forward hostname* `api`, *forward port* `8000`. Activa *Block Common Exploits* i *Websockets Support*; deixa *Cache Assets* desactivat.
 2. **SSL:** el certificat d'abans, amb *Force SSL* i *HTTP/2 Support*. Deixa desactivada l'opció *HSTS* d'NPM, perquè ja l'envia `security-headers.conf`.
 3. **Advanced:** enganxa-hi `nginx-proxy-manager/security-headers.conf`, `nginx-proxy-manager/static.conf`, `nginx-proxy-manager/websocket.conf` i `nginx-proxy-manager/rate-limit.conf`, un darrere l'altre.
+   La pestanya *Advanced* no es munta ni la desplega el CD: cada cop que canvia un d'aquests quatre fitxers, torna'l a enganxar a mà (substitueix-ne el bloc, mai n'afegeixis una segona còpia: un `location` repetit fa que nginx rebutgi la configuració i el host quedi *Offline*). `http_top.conf` va a part (vegeu *Límit de peticions*). Després d'enganxar-lo, comprova que `curl.exe -s -o NUL -w "%{http_code}" https://perseida.duckdns.org:40431/api/events` respon `200`, no `301` (TG-670).
 4. **Comprova-ho** (en local, amb `-k` perquè el certificat és autosignat):
 
    ```bash
