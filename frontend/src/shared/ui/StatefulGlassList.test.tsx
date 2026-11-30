@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import { AccessibilityInfo, FlatList, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError, errorMessage } from '../errors';
@@ -70,6 +70,12 @@ async function renderList(props: Given, metrics = SAFE_AREA) {
 }
 
 const header = <Text>Capçalera</Text>;
+// RNTL 14 has no UNSAFE_*: the scroll of the states is the node that has this prop.
+function scrollPadding() {
+  const [scroll] = screen.root!.queryAll((node) => node.props.contentContainerStyle != null);
+  return StyleSheet.flatten(scroll.props.contentContainerStyle);
+}
+
 const NAMES = /^(Alfa|Beta|Gamma)$/;
 
 describe('StatefulGlassList (TG-72)', () => {
@@ -152,12 +158,14 @@ describe('StatefulGlassList (TG-72)', () => {
     expect(screen.getAllByText(NAMES)).toHaveLength(3);
   });
 
-  it.each([
+  const headerStates: [Props['status'], Partial<Props>][] = [
     ['loading', {}],
     ['error', { error: transient }],
     ['success', { items: [] }],
     ['success', { items: things }],
-  ] as const)('shows the header in the state %s', async (status, extra) => {
+  ];
+
+  it.each(headerStates)('shows the header in the state %s', async (status, extra) => {
     await renderList({ status, header, ...extra });
 
     expect(screen.getByText('Capçalera')).toBeTruthy();
@@ -266,15 +274,16 @@ describe('StatefulGlassList margins', () => {
     });
   });
 
-  it.each([
+  const stateProps: [Props['status'], Partial<Props>][] = [
     ['loading', {}],
     ['error', { error: transient }],
     ['success', { items: [] }],
-  ] as const)('keeps the %s state clear of the same margins', async (status, extra) => {
+  ];
+
+  it.each(stateProps)('keeps the %s state clear of the same margins', async (status, extra) => {
     await renderList({ status, topInset: 60, bottomInset: 80, ...extra }, metrics);
 
-    const content = screen.UNSAFE_getByType(ScrollView);
-    expect(StyleSheet.flatten(content.props.contentContainerStyle)).toMatchObject({
+    expect(scrollPadding()).toMatchObject({
       paddingTop: 60 + spacing.md,
       paddingBottom: 80 + spacing.md,
       paddingLeft: insets.left + spacing.md,
@@ -285,6 +294,8 @@ describe('StatefulGlassList margins', () => {
   it('does not nest a list inside a scroll view in the loading, error and empty states', async () => {
     await renderList({ status: 'success', items: [], header });
 
-    expect(screen.UNSAFE_queryByType(FlatList)).toBeNull();
+    // Only a FlatList takes `renderItem`: none is inside the scroll of the state.
+    expect(screen.root!.queryAll((node) => node.props.renderItem != null)).toEqual([]);
+    expect(screen.queryByLabelText(texts.listLabel)).toBeNull();
   });
 });
