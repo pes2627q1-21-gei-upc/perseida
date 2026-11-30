@@ -9,3 +9,4 @@ export { StatusPanel, type StatusPanelProps, type StatusTexts } from './StatusPa
 export { TopBar } from './TopBar';
 export { useReduceTransparency } from './useReduceTransparency';
 export { ConfirmDialog } from './ConfirmDialog';
+export { StatefulGlassList, type StatefulGlassListTexts } from './StatefulGlassList';
