@@ -30,6 +30,18 @@ def _initialize_app(credentials_info: dict[str, Any]) -> firebase_admin.App:
     )
 
 
+def close_push_sender() -> None:
+    """Delete the Firebase app at shutdown, if it exists. Never raises."""
+    try:
+        app = firebase_admin.get_app(_APP_NAME)
+    except ValueError:
+        return
+    try:
+        firebase_admin.delete_app(app)
+    except Exception as exc:
+        logger.warning("Firebase app not closed (%s)", type(exc).__name__)
+
+
 def build_push_sender(settings: PushSettings) -> PushSender:
     """Build the FCM sender, or a disabled one if there is no usable configuration.
 

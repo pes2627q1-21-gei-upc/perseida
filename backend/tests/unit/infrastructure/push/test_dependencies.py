@@ -18,16 +18,17 @@ import logging
 import uuid
 from typing import Any
 
+import firebase_admin
 import pytest
-from app.infrastructure.push.config import PushSettings
-from app.infrastructure.push.dependencies import build_push_sender
-from app.infrastructure.push.disabled_sender import DisabledPushSender
-from app.infrastructure.push.firebase_sender import FirebasePushSender
 from pydantic import SecretStr
 
 from app.application.devices.device_service import PushService
 from app.domain.devices.models import Platform, PushNotification, PushResult
 from app.infrastructure.push import dependencies
+from app.infrastructure.push.config import PushSettings
+from app.infrastructure.push.dependencies import build_push_sender
+from app.infrastructure.push.disabled_sender import DisabledPushSender
+from app.infrastructure.push.firebase_sender import FirebasePushSender
 from tests.fakes.devices import InMemoryDeviceRegistry
 
 NOTIFICATION = PushNotification(title="t", body="b")
@@ -155,8 +156,8 @@ def test_tg73_close_push_sender_deletes_the_firebase_app(
 ) -> None:
     app = object()
     deleted: list[object] = []
-    monkeypatch.setattr(dependencies.firebase_admin, "get_app", lambda name: app)
-    monkeypatch.setattr(dependencies.firebase_admin, "delete_app", deleted.append)
+    monkeypatch.setattr(firebase_admin, "get_app", lambda name: app)
+    monkeypatch.setattr(firebase_admin, "delete_app", deleted.append)
 
     dependencies.close_push_sender()
 
@@ -171,8 +172,8 @@ def test_tg73_close_push_sender_without_an_app_does_nothing(
     def missing(name: str) -> None:
         raise ValueError("no app")
 
-    monkeypatch.setattr(dependencies.firebase_admin, "get_app", missing)
-    monkeypatch.setattr(dependencies.firebase_admin, "delete_app", deleted.append)
+    monkeypatch.setattr(firebase_admin, "get_app", missing)
+    monkeypatch.setattr(firebase_admin, "delete_app", deleted.append)
 
     dependencies.close_push_sender()
 
@@ -185,8 +186,8 @@ def test_tg73_close_push_sender_never_raises_and_logs_a_warning(
     def broken(app: object) -> None:
         raise RuntimeError(PRIVATE_MARKER)
 
-    monkeypatch.setattr(dependencies.firebase_admin, "get_app", lambda name: object())
-    monkeypatch.setattr(dependencies.firebase_admin, "delete_app", broken)
+    monkeypatch.setattr(firebase_admin, "get_app", lambda name: object())
+    monkeypatch.setattr(firebase_admin, "delete_app", broken)
 
     with caplog.at_level(logging.DEBUG):
         dependencies.close_push_sender()

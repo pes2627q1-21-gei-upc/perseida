@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Depends, status
 from fastapi.security import HTTPAuthorizationCredentials
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.application.auth.errors import (
     ACCOUNT_DELETED,
@@ -74,6 +74,13 @@ class LogoutRequest(BaseModel):
             "falla per això."
         ),
     )
+
+    @field_validator("device_token", mode="before")
+    @classmethod
+    def _ignore_non_text(cls, value: object) -> str | None:
+        # The logout never fails for the token: anything that is not text is as
+        # if it were not sent (the session is revoked either way).
+        return value if isinstance(value, str) else None
 
 
 class TokenResponse(BaseModel):
@@ -203,5 +210,9 @@ async def _unregister_device(
         user = await users.get_profile(sub)
     except ApplicationError as exc:
         logger.warning("Device not unregistered on logout: %s", exc.code)
+        return
+    except Exception as exc:
+        # The session is already closed: nothing here may turn the logout into a 5xx.
+        logger.warning("Device not unregistered on logout (%s)", type(exc).__name__)
         return
     await devices.unregister_quietly(user.id, device_token)

@@ -52,7 +52,7 @@ from app.infrastructure.persistence import models  # noqa: F401  (naming convent
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
-from app.infrastructure.push.dependencies import build_push_sender
+from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
 from app.infrastructure.quiz.router import router as quiz_router
 from app.infrastructure.realtime.config import RealtimeSettings
 from app.infrastructure.realtime.router import router as realtime_router
@@ -169,8 +169,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         outbox_task.cancel()
                         with suppress(asyncio.CancelledError):
                             await outbox_task
-                        if scheduler:
-                            await scheduler.shutdown()
+                        try:
+                            if scheduler:
+                                await scheduler.shutdown()
+                        finally:
+                            # Outbox and scheduler (the sender's users) are stopped.
+                            close_push_sender()
             finally:
                 await engine.dispose()
     finally:
