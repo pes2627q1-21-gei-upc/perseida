@@ -380,6 +380,15 @@
     "quizLink": "Question of the day",
     "outingsLink": "My outings"
   },
+  "zones": {
+    "title": "Places to observe",
+    "location": {
+      "locating": "Finding your location",
+      "denied": "Without location permission we can't recommend places to observe. You can turn it on in your device settings.",
+      "unavailable": "We can't find your location. Check that location is turned on in your device.",
+      "retry": "Find my location again"
+    }
+  },
   "meetingPoints": {
     "title": "Meeting points",
     "loading": "Loading meeting points",

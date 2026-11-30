@@ -380,6 +380,15 @@
     "quizLink": "Pregunta del día",
     "outingsLink": "Mis salidas"
   },
+  "zones": {
+    "title": "Zonas para observar",
+    "location": {
+      "locating": "Buscando tu ubicación",
+      "denied": "Sin permiso de ubicación no podemos recomendarte zonas. Puedes activarlo en los ajustes del dispositivo.",
+      "unavailable": "No encontramos tu ubicación. Comprueba que la ubicación del dispositivo está activada.",
+      "retry": "Vuelve a buscar la ubicación"
+    }
+  },
   "meetingPoints": {
     "title": "Puntos de encuentro",
     "loading": "Cargando puntos de encuentro",
