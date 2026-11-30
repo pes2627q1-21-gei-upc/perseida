@@ -92,8 +92,10 @@ class AuthService:
         """
         return await self._validate(access_token, TokenType.ACCESS)
 
-    async def logout(self, token: str) -> None:
+    async def logout(self, token: str) -> str | None:
         """Revoke the whole session (access and refresh) the token belongs to.
+
+        Returns the ``sub`` of the closed session, or None if the token is invalid.
 
         Idempotent: a token that is invalid or already revoked is not an error. An
         access token that has expired (they last minutes) still closes the session:
@@ -106,8 +108,9 @@ class AuthService:
         try:
             claims = self._codec.decode(token, verify_expiry=False)
         except UnauthorizedError:
-            return
+            return None
         await self._store.revoke_session(claims.sub, claims.sid)
+        return claims.sub
 
     @staticmethod
     def _ensure_can_log_in(status: AccountStatus) -> None:
