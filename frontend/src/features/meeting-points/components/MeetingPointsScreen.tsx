@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
+import { GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
 import { LocationMessage } from '../../events/components/LocationMessage';
 import { useDeviceLocation } from '../../events/hooks/useDeviceLocation';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
