@@ -326,7 +326,8 @@
       "openHint": "Obre la fitxa de l'esdeveniment",
       "start": "Inici",
       "outings": "Sortides d'aquest esdeveniment",
-      "meetingPoints": "Punts de trobada"
+      "meetingPoints": "Punts de trobada",
+      "zones": "Zones per observar"
     },
     "status": {
       "active": "Actiu ara"
@@ -387,6 +388,23 @@
       "denied": "Sense permís d'ubicació no et podem recomanar zones. El pots activar a la configuració del dispositiu.",
       "unavailable": "No trobem la teva ubicació. Comprova que la ubicació del dispositiu està activada.",
       "retry": "Torna a buscar la ubicació"
+    },
+    "loading": "Carregant zones",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a demanar les zones",
+    "empty": "No hi ha zones recomanades a prop.",
+    "list": {
+      "label": "Zones recomanades"
+    },
+    "row": {
+      "score": "Puntuació {{score}}",
+      "cloudCoverage": "Núvols {{percent}}%",
+      "lightPollution": "Contaminació lumínica"
+    },
+    "lightPollution": {
+      "low": "Baixa",
+      "medium": "Mitjana",
+      "high": "Alta"
     }
   },
   "meetingPoints": {

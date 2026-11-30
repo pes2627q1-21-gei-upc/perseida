@@ -326,7 +326,8 @@
       "openHint": "Abre la ficha del evento",
       "start": "Inicio",
       "outings": "Salidas de este evento",
-      "meetingPoints": "Puntos de encuentro"
+      "meetingPoints": "Puntos de encuentro",
+      "zones": "Zonas para observar"
     },
     "status": {
       "active": "Activo ahora"
@@ -387,6 +388,23 @@
       "denied": "Sin permiso de ubicación no podemos recomendarte zonas. Puedes activarlo en los ajustes del dispositivo.",
       "unavailable": "No encontramos tu ubicación. Comprueba que la ubicación del dispositivo está activada.",
       "retry": "Vuelve a buscar la ubicación"
+    },
+    "loading": "Cargando zonas",
+    "retry": "Reintentar",
+    "retryHint": "Vuelve a pedir las zonas",
+    "empty": "No hay zonas recomendadas cerca.",
+    "list": {
+      "label": "Zonas recomendadas"
+    },
+    "row": {
+      "score": "Puntuación {{score}}",
+      "cloudCoverage": "Nubes {{percent}}%",
+      "lightPollution": "Contaminación lumínica"
+    },
+    "lightPollution": {
+      "low": "Baja",
+      "medium": "Media",
+      "high": "Alta"
     }
   },
   "meetingPoints": {
