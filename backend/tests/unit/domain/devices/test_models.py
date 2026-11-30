@@ -22,8 +22,8 @@ def test_limit_code_and_enums_are_fixed() -> None:
     # TG-73 criteri 1: valors estables
     assert TOKEN_MAX_LENGTH == 4096
     assert VALIDATION_ERROR == "VALIDATION_ERROR"
-    assert Platform.ANDROID == "android"
-    assert Platform.IOS == "ios"
+    assert Platform.ANDROID.value == "android"
+    assert Platform.IOS.value == "ios"
     assert {r.name for r in PushResult} == {
         "SENT",
         "INVALID_TOKEN",
