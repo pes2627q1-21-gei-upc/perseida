@@ -8,7 +8,7 @@ import {
   getRegisteredDeviceToken,
   saveRegisteredDeviceToken,
 } from '../deviceToken';
-import { saveTokens } from '../tokenStorage';
+import { clearTokens, saveTokens } from '../tokenStorage';
 import { useDeviceRegistration } from './useDeviceRegistration';
 
 jest.mock('expo-notifications', () =>
@@ -155,6 +155,19 @@ describe('useDeviceRegistration (TG-73 criterion 13)', () => {
 
     await waitFor(() => expect(registerSpy).toHaveBeenCalledTimes(1));
     expect(result.current).not.toBe('unavailable');
+    expect(await getRegisteredDeviceToken()).toBeNull();
+  });
+
+  it('does not store the token as registered when the session was closed while registering', async () => {
+    let finishRegistration: () => void = () => undefined;
+    registerSpy.mockReturnValue(new Promise<void>((resolve) => (finishRegistration = resolve)));
+
+    await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(registerSpy).toHaveBeenCalledTimes(1));
+    // The user signs out while the POST is in flight: the session is gone before it ends.
+    await clearTokens();
+    await act(async () => finishRegistration());
+
     expect(await getRegisteredDeviceToken()).toBeNull();
   });
 });
