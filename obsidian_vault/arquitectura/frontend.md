@@ -2,8 +2,8 @@
 titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
-data: "2026-11-26"
-us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65"]
+data: "2026-11-30"
+us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-73"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -343,6 +343,15 @@ L'app mai tracta una cadena externa com a codi ni com a enllaç de confiança: `
 - **Cap test a `src/app`:** Expo Router converteix cada fitxer d'aquesta carpeta en una ruta i l'empaqueta; un test allà arrossega Jest i Testing Library al paquet de l'app i el *bundler* respon 500 (va trencar la primera execució al mòbil). Els tests de pantalles van al costat de la feature (p. ex. `features/auth/components/LoginScreen.test.tsx`); `__tests__/routes.test.ts` ho vigila.
 - Jest fa servir el preset `jest-expo` (`jest.config.js`); hi ha un test de fum a `frontend/__tests__/smoke.test.ts` que també comprova la resolució de mòduls important codi de `src/`. Els tests de components i els mocks de l'API arriben amb la US #83.
 - Amb cada tag `vX.Y.Z` sobre `main`, GitHub Actions publica l'**APK** com a release de GitHub.
+
+## Notificacions push i registre del dispositiu (TG-73)
+
+Només Android; iOS (APNs) és fora d'abast. No s'usa Expo Push Service: el token és el nadiu de FCM. Decisió a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]; endpoints a [[api#Dispositius i notificacions push (TG-73)]].
+
+- **Hook `useDeviceRegistration(enabled)`** (`features/auth/hooks`; el crida `(app)/_layout.tsx` quan la sessió és llesta): demana el permís (`expo-notifications` 58.1.6), obté el token amb `getDevicePushTokenAsync`, l'envia a `POST /api/devices` (`api/registerDevice.ts`) i escolta els canvis de token (`addPushTokenListener`). No repeteix mai el mateix token: un marcador a SecureStore (`deviceToken.ts`) recorda el que ja s'ha enviat. Una fallada de registre no trenca l'app i es reintenta al pròxim arrencada.
+- **Permís denegat o sense Play Services:** el hook ho comunica (`denied` o `unavailable`) i la franja `NotificationsNotice` ho explica; **no es fa cap crida al backend**. La franja és descartable, en ca/es/en, i compleix WCAG 2.2 AA.
+- **Tancament de sessió:** `logout` envia el `device_token` a `POST /api/auth/logout` **abans** d'esborrar la sessió local, de manera que el servidor deixa d'enviar push a aquest dispositiu.
+- **No funciona a Expo Go:** cal una *build* de desenvolupament o l'APK. `app.json` apunta a `google-services.json` (ignorat per Git; no es versiona) i inclou el connector `expo-notifications`; l'APK de release l'escriu des del secret `GOOGLE_SERVICES_JSON_BASE64` abans del `prebuild` ([[0029-apk-android-a-github-releases-amb-obtainium]]).
 
 ## Distribució a Android (TG-329)
 
