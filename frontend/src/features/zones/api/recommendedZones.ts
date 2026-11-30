@@ -32,7 +32,6 @@ export async function fetchRecommendedZones({
   latitude,
   longitude,
 }: Position): Promise<RecommendedZone[]> {
-  // TODO(TG-71): provisional contract; replace with generated types when the endpoint is published
   const { data, response } = await (api as unknown as RecommendedZonesClient).GET(
     '/api/observation-zones/recommended',
     { params: { query: { lat: latitude, lon: longitude } } },
