@@ -386,6 +386,7 @@ El panel solo escucha en `127.0.0.1`, nunca desde fuera. La primera vez que entr
 1. **Details:** dominio `perseida.duckdns.org` (en local, `perseida.localhost`; no `localhost`, que NPM ya se reserva en el puerto 443 y rechaza el *handshake* TLS), esquema `http`, *forward hostname* `api`, *forward port* `8000`. Activa *Block Common Exploits* y *Websockets Support*; deja *Cache Assets* desactivado.
 2. **SSL:** el certificado de antes, con *Force SSL* y *HTTP/2 Support*. Deja desactivada la opción *HSTS* de NPM, porque ya la envía `security-headers.conf`.
 3. **Advanced:** pega `nginx-proxy-manager/security-headers.conf`, `nginx-proxy-manager/static.conf`, `nginx-proxy-manager/websocket.conf` y `nginx-proxy-manager/rate-limit.conf`, uno detrás de otro.
+   La pestaña *Advanced* no se monta ni la despliega el CD: cada vez que cambia uno de estos cuatro ficheros, vuelve a pegarlo a mano (sustituye su bloque, nunca añadas una segunda copia: un `location` repetido hace que nginx rechace la configuración y el host quede *Offline*). `http_top.conf` va aparte (véase *Límite de peticiones*). Tras pegarlo, comprueba que `curl.exe -s -o NUL -w "%{http_code}" https://perseida.duckdns.org:40431/api/events` responde `200`, no `301` (TG-670).
 4. **Compruébalo** (en local, con `-k` porque el certificado es autofirmado):
 
    ```bash

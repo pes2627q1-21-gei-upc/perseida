@@ -386,6 +386,7 @@ The panel only listens on `127.0.0.1`, never from outside. The first time you lo
 1. **Details:** domain `perseida.duckdns.org` (local: `perseida.localhost`; not `localhost`, which NPM already reserves on port 443 and rejects the TLS handshake), scheme `http`, forward hostname `api`, forward port `8000`. Turn on *Block Common Exploits* and *Websockets Support*; leave *Cache Assets* off.
 2. **SSL:** the certificate above, with *Force SSL* and *HTTP/2 Support*. Leave NPM's *HSTS* option off, because `security-headers.conf` already sends it.
 3. **Advanced:** paste `nginx-proxy-manager/security-headers.conf`, `nginx-proxy-manager/static.conf`, `nginx-proxy-manager/websocket.conf` and `nginx-proxy-manager/rate-limit.conf`, one after another.
+   The *Advanced* tab is not mounted or deployed by the CD: whenever one of these four files changes, paste it again by hand (replace its block, never add a second copy: a repeated `location` makes nginx reject the config and the host goes *Offline*). `http_top.conf` is separate (see *Request limit*). After pasting, check `curl.exe -s -o NUL -w "%{http_code}" https://perseida.duckdns.org:40431/api/events` answers `200`, not `301` (TG-670).
 4. **Check** (locally, with `-k` because the certificate is self-signed):
 
    ```bash
