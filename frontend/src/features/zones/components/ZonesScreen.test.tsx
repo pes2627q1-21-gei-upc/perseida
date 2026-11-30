@@ -339,6 +339,40 @@ describe('ZonesScreen recommended zones (TG-72)', () => {
       83 + buildTheme('dia').spacing.md,
     );
   });
+
+  describe('keeps the branches without the location clear of the floating tab bar', () => {
+    const expected = 83 + buildTheme('dia').spacing.md;
+
+    function scrollPadding() {
+      // RNTL 14 has no UNSAFE_*: the only scroll of these branches is the one with this prop.
+      const [scroll] = screen.root!.queryAll((node) => node.props.contentContainerStyle != null);
+      return StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom;
+    }
+
+    it('when the permission is denied', async () => {
+      permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
+      await renderScreen(launchEvent.id, 83);
+      await screen.findByText(t('zones.location.denied'));
+
+      expect(scrollPadding()).toBe(expected);
+    });
+
+    it('when the position is not available', async () => {
+      position.mockRejectedValueOnce(new Error('Location services are disabled'));
+      await renderScreen(launchEvent.id, 83);
+      await screen.findByText(t('zones.location.unavailable'));
+
+      expect(scrollPadding()).toBe(expected);
+    });
+
+    it('while the position is being located', async () => {
+      position.mockReturnValue(new Promise(() => undefined));
+      await renderScreen(launchEvent.id, 83);
+      await screen.findByLabelText(t('zones.location.locating'));
+
+      expect(scrollPadding()).toBe(expected);
+    });
+  });
 });
 
 describe('ZonesScreen back button (TG-72)', () => {
