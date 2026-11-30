@@ -1,13 +1,12 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { readingMaxWidth, useTheme } from '../../../shared/theme';
+import type { Position } from '../../events/distance';
+import { useTheme } from '../../../shared/theme';
 import { GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
-import { LocationMessage } from '../../events/components/LocationMessage';
-import { useDeviceLocation } from '../../events/hooks/useDeviceLocation';
+import { LocationGate } from '../../events/components/LocationGate';
+import { useGoBack } from '../../navigation/useGoBack';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 import type { MeetingPointProfile } from '../api/meetingPoints';
 import { useMeetingPoints } from '../hooks/useMeetingPoints';
@@ -21,46 +20,15 @@ import { ProfileSwitch } from './ProfileSwitch';
  */
 export function MeetingPointsScreen({ eventId }: { eventId: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack();
   const { colors, spacing, typography } = useTheme();
-  const insets = useSafeAreaInsets();
   const [barBottom, setBarBottom] = useState(0);
   const [profile, setProfile] = useState<MeetingPointProfile>('watch_party');
   const eventTitle = useEventTitle(eventId);
-  const location = useDeviceLocation();
-  const { status, request } = location;
-  // The position is only there once it is granted: until then nothing is asked.
-  const points = useMeetingPoints(profile, location.position);
 
-  // On opening, and again when the permission was given in the settings (back to `idle`).
-  useEffect(() => {
-    if (status === 'idle') void request();
-  }, [status, request]);
-
-  function goBack() {
-    // Opened from a link there is nowhere to go back to: go home instead.
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
-  }
-
-  let listStatus: 'loading' | 'error' | 'success' = 'loading';
-  if (points.isError) listStatus = 'error';
-  else if (points.isSuccess) listStatus = 'success';
-
-  // Visual only: the reading column under the bar, clear of the safe areas. Not mutated.
+  // Visual only. Not mutated.
   // Stryker disable all
   const look = {
-    column: [
-      styles.column,
-      {
-        maxWidth: readingMaxWidth,
-        gap: spacing.md,
-        paddingTop: barBottom + spacing.md,
-        paddingBottom: insets.bottom + spacing.md,
-        paddingLeft: insets.left + spacing.md,
-        paddingRight: insets.right + spacing.md,
-      },
-    ],
     eventTitle: [typography.bodyStrong, styles.center, { color: colors.text.primary }],
     header: { gap: spacing.md },
   };
@@ -68,6 +36,23 @@ export function MeetingPointsScreen({ eventId }: { eventId: string }) {
 
   // On glass, like the rest: straight on the sky it does not reach 4.5:1 at sunset.
   const title = eventTitle ? <Text style={look.eventTitle}>{eventTitle}</Text> : null;
+
+  // The list is only drawn with the position, so nothing is asked of the API until it is there.
+  const list = (position: Position) => (
+    <MeetingPointsGranted
+      profile={profile}
+      position={position}
+      barBottom={barBottom}
+      header={
+        <GlassPanel>
+          <View style={look.header}>
+            {title}
+            <ProfileSwitch value={profile} onChange={setProfile} />
+          </View>
+        </GlassPanel>
+      }
+    />
+  );
 
   return (
     <SkyBackground>
@@ -77,58 +62,53 @@ export function MeetingPointsScreen({ eventId }: { eventId: string }) {
         onBack={goBack}
         onLayout={setBarBottom}
       />
-      <View style={StyleSheet.absoluteFill}>
-        {status === 'granted' ? (
-          <MeetingPointList
-            status={listStatus}
-            points={points.data ?? []}
-            error={points.error}
-            onRetry={() => void points.refetch()}
-            topInset={barBottom}
-            header={
-              <GlassPanel>
-                <View style={look.header}>
-                  {title}
-                  <ProfileSwitch value={profile} onChange={setProfile} />
-                </View>
-              </GlassPanel>
-            }
-          />
-        ) : (
-          <ScrollView contentContainerStyle={look.column}>
-            {title ? <GlassPanel>{title}</GlassPanel> : null}
-            {status === 'denied' && (
-              <LocationMessage
-                message={t('meetingPoints.location.denied')}
-                retryLabel={t('meetingPoints.location.retry')}
-              />
-            )}
-            {status === 'unavailable' && (
-              <LocationMessage
-                message={t('meetingPoints.location.unavailable')}
-                retryLabel={t('meetingPoints.location.retry')}
-                onRetry={() => void request()}
-              />
-            )}
-            {(status === 'idle' || status === 'locating') && (
-              <GlassPanel>
-                <ActivityIndicator
-                  size="large"
-                  color={colors.text.primary}
-                  accessibilityLabel={t('meetingPoints.location.locating')}
-                />
-              </GlassPanel>
-            )}
-          </ScrollView>
-        )}
-      </View>
+      <LocationGate
+        texts={{
+          denied: t('meetingPoints.location.denied'),
+          unavailable: t('meetingPoints.location.unavailable'),
+          locating: t('meetingPoints.location.locating'),
+          retry: t('meetingPoints.location.retry'),
+        }}
+        eventTitle={eventTitle}
+        barBottom={barBottom}
+      >
+        {list}
+      </LocationGate>
     </SkyBackground>
+  );
+}
+
+function MeetingPointsGranted({
+  profile,
+  position,
+  barBottom,
+  header,
+}: {
+  profile: MeetingPointProfile;
+  position: Position;
+  barBottom: number;
+  header: ReactElement;
+}) {
+  const points = useMeetingPoints(profile, position);
+
+  let listStatus: 'loading' | 'error' | 'success' = 'loading';
+  if (points.isError) listStatus = 'error';
+  else if (points.isSuccess) listStatus = 'success';
+
+  return (
+    <MeetingPointList
+      status={listStatus}
+      points={points.data ?? []}
+      error={points.error}
+      onRetry={() => void points.refetch()}
+      topInset={barBottom}
+      header={header}
+    />
   );
 }
 
 // Visual styles, not mutated.
 // Stryker disable all
 const styles = StyleSheet.create({
-  column: { width: '100%', alignSelf: 'center' },
   center: { textAlign: 'center' },
 });
