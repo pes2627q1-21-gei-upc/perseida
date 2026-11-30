@@ -41,7 +41,7 @@ Començar l'Sprint 3 (30/11–18/12/2026): tancar TG-343, especificar les US de 
 ## Pendent / següents passos
 
 - [ ] Obrir la PR de TG-69 i que la CI hi passi els tests d'integració (PostgreSQL i Redis), que en local no es poden executar.
-- [ ] TG-71: endpoint, puntuació, registre del client d'Open-Meteo al `lifespan` i textos dels errors.
+- [ ] TG-71: endpoint, puntuació i textos dels errors (el client d'Open-Meteo ja és al `lifespan` i `SkyConditionsServiceDep` a `infrastructure/observation_zones/dependencies.py`, review de la PR #187).
 - [ ] Issue #705 (Simona): corregir el redirect del panell i afegir `https://perseida.duckdns.org:40431/admin/oauth/callback` al client web de Google Cloud.
 
 ## US de Taiga

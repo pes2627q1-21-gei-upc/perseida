@@ -55,7 +55,7 @@ Qui crida fa servir `<domini>:<id>` i `RedisCache` ho desa com `cache:<domini>:<
 | `cache:apod:unavailable:<AAAA-MM-DD\|latest>` | 15 min | `NasaApodProvider`: la crida a la NASA ha fallat i no es repeteix fins que caduqui | TG-46 |
 | `ratelimit:chat:<user_id>` | finestra (10 s per defecte, `CHAT_RATE_LIMIT_WINDOW_SECONDS`) | `RedisSendRateLimiter`: comptador de finestra fixa (script Lua `INCR` + `EXPIRE`) dels missatges de xat de l'usuari; el límit per defecte és de 10 (`CHAT_RATE_LIMIT_MESSAGES`) | TG-64 |
 | `ratelimit:dm-typing:<user_id>` | la mateixa finestra | `RedisSendRateLimiter` amb prefix `dm-typing`: límit de freqüència de `dm.typing`, separat del dels missatges | TG-65 |
-| `cache:weather:<lat>,<lon>` | 1 h | `SkyConditionsService`: previsió horària de núvols d'Open-Meteo d'una zona | TG-69 |
+| `cache:weather:<lat>,<lon>` | 1 h (com a molt fins a mitjanit UTC) | `SkyConditionsService`: previsió horària de núvols d'Open-Meteo d'una zona | TG-69 |
 | `cache:weather:last:<lat>,<lon>` | 24 h | `SkyConditionsService`: última previsió bona, servida si Open-Meteo falla | TG-69 |
 | `cache:weather:unavailable` | 15 min | `SkyConditionsService`: la crida a Open-Meteo ha fallat i no es repeteix fins que caduqui | TG-69 |
 | `chat:republished:<author_id>:<client_message_id>` | 10 s | `RedisRepublishGuard`: marca que un missatge s'ha publicat fa poc, perquè un reintent amb la mateixa clau no el torni a difondre | TG-654 |

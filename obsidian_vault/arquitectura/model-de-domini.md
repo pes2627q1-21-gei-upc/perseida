@@ -323,7 +323,7 @@ Entitat a `app/domain/observation_zones/models.py`, port a `ports.py` i codis a 
 
 Port `ObservationZoneRepository`: `save(zone)` i `find_within(near) -> list[ZoneDistance]`, de la més propera a la més llunyana (empat per `id`). L'implementa `SqlObservationZoneRepository` sobre la taula `observation_zones` ([[postgres#Taules]]). Encara no hi ha endpoint: el consumirà TG-71.
 
-TG-69: una classe de Bortle que no és un enter de 1 a 9 (també `True`, `3.0` o `"3"`) dona `OBSERVATION_ZONE_BORTLE_INVALID`, tant amb `create` com construint l'entitat directament (el loader i el repositori). `check_observation_time(at, now=)` accepta des de l'inici de l'hora actual fins a ara + 15 dies, amb zona horària; si no, `OBSERVATION_TIME_OUT_OF_RANGE`. Port `CloudForecastSource.forecasts(locations) -> list[CloudForecast]`: una previsió per lloc, en el mateix ordre i amb una sola crida (vegeu [[serveis-externs#Meteorologia i contaminació lumínica (TG-69)]]).
+TG-69: una classe de Bortle que no és un enter de 1 a 9 (també `True`, `3.0` o `"3"`) dona `OBSERVATION_ZONE_BORTLE_INVALID`, tant amb `create` com construint l'entitat directament (el loader i el repositori). `check_observation_time(at, now=)` accepta des de l'inici de l'hora actual fins a ara + 15 dies, sense passar de les 23:30 UTC del dia 15 (l'última hora de la previsió), amb zona horària; si no, `OBSERVATION_TIME_OUT_OF_RANGE`. Port `CloudForecastSource.forecasts(locations) -> list[CloudForecast]`: una previsió per lloc, en el mateix ordre i amb una sola crida (vegeu [[serveis-externs#Meteorologia i contaminació lumínica (TG-69)]]).
 
 ## Subscripció a un esdeveniment (implementat al backend)
 

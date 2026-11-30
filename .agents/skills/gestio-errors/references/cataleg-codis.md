@@ -79,7 +79,7 @@ Textos aprovats per Raquel (17/11/2026). Textos de `RATE_LIMITED`, `CHAT_INVALID
 | `OBSERVATION_ZONE_LONGITUDE_INVALID` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/observation_zones (longitud fora de [-180, 180] o NaN; TG-70, encara sense endpoint) |
 | `OBSERVATION_ZONE_RADIUS_INVALID` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/observation_zones (radi ≤ 0 km o NaN; TG-70, encara sense endpoint) |
 | `OBSERVATION_ZONE_BORTLE_INVALID` | 422 | `ValidationError` | No | (no arriba al client) | (no arriba al client) | (no arriba al client) | domain/observation_zones (classe de Bortle que no és un enter de 1 a 9; la rebutja el loader de `zones.json`, TG-69) |
-| `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | (pendent, TG-71) | (pendent, TG-71) | (pendent, TG-71) | domain/observation_zones (`check_observation_time`: instant anterior a l'hora actual, posterior a ara + 15 dies o sense zona horària; TG-69, l'exposa TG-71) |
+| `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | (pendent, TG-71) | (pendent, TG-71) | (pendent, TG-71) | domain/observation_zones (`check_observation_time`: instant anterior a l'hora actual, posterior a ara + 15 dies o a les 23:30 UTC del dia 15, o sense zona horària; TG-69, l'exposa TG-71) |
 | `OUTING_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta sortida no existeix o s'ha esborrat. | Esta salida no existe o se ha borrado. | This outing doesn't exist or was deleted. | domain/outings (application/outings) |
 | `OUTING_FORBIDDEN` | 403 | `ForbiddenError` | No | Només qui ha creat la sortida la pot canviar. | Solo quien ha creado la salida puede cambiarla. | Only the person who created the outing can change it. | domain/outings (PATCH o DELETE d'una altra persona; application/outings) |
 
@@ -179,7 +179,7 @@ Textos aprovats per la persona responsable (TG-53, 17/11/2026). `EVENT_NOT_FOUND
 | Google JWKS | Claus en memòria | `ExternalServiceError` `IDENTITY_PROVIDER_UNAVAILABLE` (503, US #44) |
 | Fonts d'esdeveniments (Launch Library 2, USNO, Skyfield, catàleg) | Es serveixen els esdeveniments desats a PostgreSQL; la font no es torna a cridar en 15 min | Igual: `EVENT_SOURCE_UNAVAILABLE` no arriba al client, mai un 5xx (TG-50, ADR-0031) |
 | Spotwise (espais) | Només dins del TTL de 5 min (per perfil i ubicació arrodonida a 3 decimals) es retorna la recomanació desada a Redis, sense cridar Spotwise. Un cop caducada no es serveix mai: no hi ha fallback amb dades caducades (decisió de la persona, TG-352) | `ExternalServiceError` `MEETING_POINTS_UNAVAILABLE` (503), mai un 500; no es desa res. També si ja s'han fet 60 crides a Spotwise en l'últim minut (límit de sortida per procés) (TG-352) |
-| Open-Meteo (núvols) | Previsió desada a Redis: 1 h fresca; si falla, l'última bona fins a 24 h, i no es torna a cridar en 15 min (TG-69, ADR-0036) | `ExternalServiceError` `WEATHER_UNAVAILABLE` (503), mai un 500; no es desa cap previsió (TG-69) |
+| Open-Meteo (núvols) | Previsió desada a Redis: 1 h fresca (com a molt fins a mitjanit UTC); si falla, l'última bona fins a 24 h, i no es torna a cridar en 15 min (TG-69, ADR-0036) | `ExternalServiceError` `WEATHER_UNAVAILABLE` (503), mai un 500; no es desa cap previsió (TG-69) |
 | Contaminació lumínica | No es consulta: classe de Bortle fixa per zona a `zones.json` (TG-69, ADR-0036) | — |
 | Altres (Kev-4B, FCM) | Pregunta a l'humà | Pregunta a l'humà |
 
