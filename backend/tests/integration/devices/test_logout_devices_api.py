@@ -3,7 +3,8 @@
 PostgreSQL and Redis for real. ``POST /api/auth/logout`` accepts an optional body
 ``{"device_token": str | None}``: the token is removed only if it belongs to the
 user of the session. The answer is always 204 and the session is always revoked, even
-if the removal fails or the token is unusable (empty, too long). Existing logout tests (no body) live in test_auth_api.py.
+if the removal fails or the token is unusable (empty, too long).
+Existing logout tests (no body) live in test_auth_api.py.
 """
 
 import logging
