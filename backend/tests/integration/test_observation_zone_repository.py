@@ -93,7 +93,7 @@ def repo(connection: AsyncConnection) -> SqlObservationZoneRepository:
 
 
 def _zone(name: str, place: dict[str, float]) -> ObservationZone:
-    return ObservationZone.create(name=name, **place)
+    return ObservationZone.create(name=name, bortle_class=3, **place)
 
 
 def _near_barcelona(radius_km: float) -> ZoneProximity:
