@@ -137,6 +137,29 @@ async def test_logout_with_an_unknown_device_token_is_a_204(
     await assert_session_is_revoked(client, account)
 
 
+@pytest.mark.parametrize(
+    "device_token",
+    [
+        pytest.param(123, id="number"),
+        pytest.param(["tok"], id="list"),
+        pytest.param({"a": 1}, id="object"),
+        pytest.param(True, id="boolean"),
+    ],
+)
+async def test_logout_with_a_device_token_of_the_wrong_type_is_the_plain_logout(
+    client: AsyncClient, device_token: object
+) -> None:
+    # TG-73 criteri 5: a non-string token is as if there were none (204, no 422)
+    account = await login(client)
+
+    response = await client.post(
+        LOGOUT, json={"device_token": device_token}, headers=account.headers
+    )
+
+    assert response.status_code == 204
+    await assert_session_is_revoked(client, account)
+
+
 async def test_a_failing_removal_does_not_break_the_logout(
     app: FastAPI,
     client: AsyncClient,
