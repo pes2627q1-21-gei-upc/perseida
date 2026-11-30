@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking, StyleSheet } from 'react-native';
 import { Text } from 'react-native';
+import * as Reanimated from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ca from '../../../../locales/ca.json';
@@ -29,7 +30,9 @@ const NOTCH_INSETS = { top: 47, left: 44, right: 44, bottom: 21 };
 
 function InsetsProbe() {
   const insets = useSafeAreaInsets();
-  return <Text testID="probe">{`top:${insets.top} left:${insets.left} bottom:${insets.bottom}`}</Text>;
+  return (
+    <Text testID="probe">{`top:${insets.top} left:${insets.left} bottom:${insets.bottom}`}</Text>
+  );
 }
 
 const tree = (status: Status, insets = SAFE_AREA.insets) => (
@@ -163,12 +166,22 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: i18n.t('notifications.dismiss') }));
 
-    await act(async () => {});
-    expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
+    // It fades out first (120 ms), then it is gone.
+    await waitFor(() => expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull());
 
     first.unmount();
     await renderNotice('denied');
     await act(async () => {});
+    expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
+  });
+
+  it('leaves at once, with no fade, when the person asked for reduced motion', async () => {
+    jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
+    await renderNotice('denied');
+    await act(async () => {});
+
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('notifications.dismiss') }));
+
     expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
   });
 
