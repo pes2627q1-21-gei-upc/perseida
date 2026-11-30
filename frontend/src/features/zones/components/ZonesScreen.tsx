@@ -8,21 +8,27 @@ import type { Position } from '../../events/distance';
 import { LocationGate } from '../../events/components/LocationGate';
 import { useGoBack } from '../../navigation/useGoBack';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
+import { useObservationTime } from '../hooks/useObservationTime';
 import { useRecommendedZones } from '../hooks/useRecommendedZones';
 import { ZoneList } from './ZoneList';
 
 /** The zones around the position, with the title of the event on top (TG-72). */
 function RecommendedZones({
   position,
+  eventId,
   eventTitle,
   barBottom,
 }: {
   position: Position;
+  eventId: string;
   eventTitle: string | undefined;
   barBottom: number;
 }) {
   const { colors, typography } = useTheme();
-  const zones = useRecommendedZones(position);
+  const { ready, at } = useObservationTime(eventId);
+  // Nothing is asked until we know if the forecast is for a time: meanwhile, the list loads.
+  const zones = useRecommendedZones(ready ? position : null, at);
+  const status = ready && zones.status !== 'pending' ? zones.status : 'loading';
 
   // On glass, like the rest: straight on the sky it does not reach 4.5:1 at sunset.
   // Visual only, not mutated.
@@ -37,7 +43,7 @@ function RecommendedZones({
 
   return (
     <ZoneList
-      status={zones.status === 'pending' ? 'loading' : zones.status}
+      status={status}
       zones={zones.data ?? []}
       error={zones.error}
       onRetry={() => void zones.refetch()}
@@ -76,7 +82,12 @@ export function ZonesScreen({ eventId }: { eventId: string }) {
         barBottom={barBottom}
       >
         {(position) => (
-          <RecommendedZones position={position} eventTitle={eventTitle} barBottom={barBottom} />
+          <RecommendedZones
+            position={position}
+            eventId={eventId}
+            eventTitle={eventTitle}
+            barBottom={barBottom}
+          />
         )}
       </LocationGate>
     </SkyBackground>

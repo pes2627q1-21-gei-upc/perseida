@@ -244,6 +244,8 @@
     "MEETING_POINTS_UNAVAILABLE": "We can't recommend places right now. Please try again in a while.",
     "NETWORK_ERROR": "No connection. Check your network and try again.",
     "NOT_FOUND": "We couldn't find what you were looking for.",
+    "OBSERVATION_TIME_OUT_OF_RANGE": "There is no forecast for this event yet.",
+    "WEATHER_UNAVAILABLE": "We can't check the weather right now. Please try again in a while.",
     "POST_FORBIDDEN": "Only the person who wrote this post can edit or delete it.",
     "POST_NOT_FOUND": "This post no longer exists.",
     "POST_TEXT_EMPTY": "Write something before posting.",
