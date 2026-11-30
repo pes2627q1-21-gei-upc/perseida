@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AppState, type AppStateStatus, Platform } from 'react-native';
 
 import * as registerDeviceModule from '../api/registerDevice';
 import {
@@ -169,5 +169,138 @@ describe('useDeviceRegistration (TG-73 criterion 13)', () => {
     await act(async () => finishRegistration());
 
     expect(await getRegisteredDeviceToken()).toBeNull();
+  });
+});
+
+describe('useDeviceRegistration: permission re-evaluated on return from the settings (TG-73)', () => {
+  let appStateListeners: ((state: AppStateStatus) => void)[];
+  let removeSpies: jest.Mock[];
+
+  beforeEach(() => {
+    appStateListeners = [];
+    removeSpies = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      appStateListeners.push(listener);
+      const remove = jest.fn(() => {
+        appStateListeners = appStateListeners.filter((l) => l !== listener);
+      });
+      removeSpies.push(remove);
+      return { remove };
+    });
+  });
+
+  const comeBackToTheApp = () =>
+    act(async () => {
+      appStateListeners.forEach((listener) => listener('active'));
+    });
+
+  it('registers the token and reports granted when the permission was turned on in the settings', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ status: 'denied', canAskAgain: false } as never);
+    const { result } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('denied'));
+
+    N.getPermissionsAsync.mockResolvedValue({ status: 'granted', canAskAgain: false } as never);
+    await comeBackToTheApp();
+
+    await waitFor(() => expect(result.current).toBe('granted'));
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+    expect(registerSpy).toHaveBeenCalledWith('access-1', 'fcm-token-1');
+    expect(N.__listenerCount()).toBe(1);
+  });
+
+  it('stays denied, never asks again and does not call the backend while the permission is still off', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ status: 'denied', canAskAgain: false } as never);
+    const { result } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('denied'));
+
+    await comeBackToTheApp();
+    await comeBackToTheApp();
+
+    expect(result.current).toBe('denied');
+    expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(N.getDevicePushTokenAsync).not.toHaveBeenCalled();
+    expect(registerSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not ask the permission on return even if the system would still allow it', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ status: 'denied', canAskAgain: true } as never);
+    N.requestPermissionsAsync.mockResolvedValue({ status: 'denied', canAskAgain: true } as never);
+    const { result } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('denied'));
+    N.requestPermissionsAsync.mockClear();
+
+    await comeBackToTheApp();
+
+    expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on return when it is already granted', async () => {
+    const { result } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('granted'));
+    N.getPermissionsAsync.mockClear();
+
+    await comeBackToTheApp();
+
+    expect(N.getPermissionsAsync).not.toHaveBeenCalled();
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+    expect(N.__listenerCount()).toBe(1);
+  });
+
+  it('does not retry on return when FCM is unavailable: the settings cannot fix it', async () => {
+    N.getDevicePushTokenAsync.mockRejectedValue(new Error('SERVICE_NOT_AVAILABLE'));
+    const { result } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('unavailable'));
+    N.getDevicePushTokenAsync.mockClear();
+
+    await comeBackToTheApp();
+
+    expect(result.current).toBe('unavailable');
+    expect(N.getDevicePushTokenAsync).not.toHaveBeenCalled();
+  });
+
+  it('ignores the app going to the background', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ status: 'denied', canAskAgain: false } as never);
+    const { result } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('denied'));
+    N.getPermissionsAsync.mockClear();
+
+    await act(async () => {
+      appStateListeners.forEach((listener) => listener('background'));
+    });
+
+    expect(N.getPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('does not register twice when it comes back twice in a row', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ status: 'denied', canAskAgain: false } as never);
+    const { result } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('denied'));
+
+    N.getPermissionsAsync.mockResolvedValue({ status: 'granted', canAskAgain: false } as never);
+    await act(async () => {
+      appStateListeners.forEach((listener) => listener('active'));
+      appStateListeners.forEach((listener) => listener('active'));
+    });
+
+    await waitFor(() => expect(result.current).toBe('granted'));
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+    expect(N.__listenerCount()).toBe(1);
+  });
+
+  it('removes the app state listener and the token listener on unmount', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ status: 'denied', canAskAgain: false } as never);
+    const { result, unmount } = await renderHook(() => useDeviceRegistration(true));
+    await waitFor(() => expect(result.current).toBe('denied'));
+    expect(appStateListeners).toHaveLength(1);
+
+    N.getPermissionsAsync.mockResolvedValue({ status: 'granted', canAskAgain: false } as never);
+    await comeBackToTheApp();
+    await waitFor(() => expect(result.current).toBe('granted'));
+
+    await unmount();
+
+    expect(removeSpies[0]).toHaveBeenCalledTimes(1);
+    expect(appStateListeners).toHaveLength(0);
+    expect(N.__listenerCount()).toBe(0);
   });
 });
