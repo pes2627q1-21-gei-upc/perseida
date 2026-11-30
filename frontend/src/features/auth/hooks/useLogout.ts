@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 
 import { AppError } from '../../../shared/errors';
 import { logout } from '../api/logout';
+import { getRegisteredDeviceToken } from '../deviceToken';
 import { clearSession } from '../session';
 import { getTokens } from '../tokenStorage';
 
@@ -22,7 +23,8 @@ export function useLogout() {
     mutationFn: async () => {
       try {
         const tokens = await getTokens();
-        if (tokens) await logout(tokens.accessToken);
+        if (tokens)
+          await logout(tokens.accessToken, (await getRegisteredDeviceToken()) ?? undefined);
       } finally {
         await clearSession(queryClient);
       }
