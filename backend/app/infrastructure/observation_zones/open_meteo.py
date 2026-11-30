@@ -49,15 +49,15 @@ def _to_domain(location: Location, forecast: _Forecast) -> CloudForecast:
     hourly = forecast.hourly
     if len(hourly.time) != len(hourly.cloud_cover):
         raise ValueError("as many hours as cloud covers are expected")
-    return CloudForecast(
-        location=location,
-        hours=[
-            # ``timezone=UTC``: the times come without an offset.
-            HourlyCloudCover(time=time.replace(tzinfo=UTC), cloud_cover=cover)
-            for time, cover in zip(hourly.time, hourly.cloud_cover, strict=True)
-            if cover is not None
-        ],
-    )
+    hours = [
+        # ``timezone=UTC``: the times come without an offset.
+        HourlyCloudCover(time=time.replace(tzinfo=UTC), cloud_cover=cover)
+        for time, cover in zip(hourly.time, hourly.cloud_cover, strict=True)
+        if cover is not None
+    ]
+    if not hours:
+        raise ValueError("no hour has a cloud cover")
+    return CloudForecast(location=location, hours=hours)
 
 
 class OpenMeteoCloudForecastClient:

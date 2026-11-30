@@ -93,6 +93,9 @@ class SkyConditionsService:
         if await self._cache.get(_UNAVAILABLE_KEY) is None:
             try:
                 fetched = await self._source.forecasts(places)
+                if any(not forecast.hours for forecast in fetched):
+                    # Never saved: it would replace the last good forecast.
+                    raise _unavailable()
             except ExternalServiceError:
                 await self._cache.set(_UNAVAILABLE_KEY, "1", UNAVAILABLE_TTL_SECONDS)
             else:
