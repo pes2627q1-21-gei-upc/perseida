@@ -102,6 +102,21 @@ async def test_tg69_c2_an_hour_without_cloud_cover_is_left_out(
     assert montsec.hours[0].time == datetime(2026, 11, 30, 1, tzinfo=UTC)
 
 
+@respx.mock
+async def test_tg69_c4_a_forecast_with_every_cloud_cover_null_is_unavailable(
+    client: OpenMeteoCloudForecastClient,
+) -> None:
+    # Review of PR #187: an empty forecast must not pass as a good one.
+    body = fixture("open_meteo_one_zone.json")
+    body["hourly"]["cloud_cover"] = [None] * len(body["hourly"]["time"])
+    respx.get(OPEN_METEO_URL).respond(json=body)
+
+    with pytest.raises(ExternalServiceError) as error:
+        await client.forecasts([MONTSEC])
+
+    assert error.value.code == WEATHER_UNAVAILABLE
+
+
 def _wrong_count() -> Any:
     return fixture("open_meteo_two_zones.json")[:1]
 

@@ -113,6 +113,21 @@ async def test_tg69_c4_if_open_meteo_fails_the_last_good_forecast_is_used() -> N
     assert cache.ttls[UNAVAILABLE_KEY] == 15 * 60
 
 
+async def test_tg69_c4_a_forecast_without_hours_keeps_the_last_good_one() -> None:
+    # Review of PR #187: an empty forecast is a failure, never saved.
+    source = FakeCloudForecastSource([_forecast(MONTSEC, 10)])
+    service, cache = _service(source)
+    await service.cloud_cover([MONTSEC], NOW)
+    last_good = cache.values[MONTSEC_LAST_KEY]
+    cache.expire(MONTSEC_KEY)
+    source.forecasts_by_place[MONTSEC] = CloudForecast(location=MONTSEC, hours=[])
+
+    assert await service.cloud_cover([MONTSEC], NOW) == [10]
+    assert cache.values[MONTSEC_LAST_KEY] == last_good
+    assert MONTSEC_KEY not in cache.values
+    assert cache.ttls[UNAVAILABLE_KEY] == 15 * 60
+
+
 async def test_tg69_c4_after_a_failure_open_meteo_waits_15_minutes() -> None:
     source = FakeCloudForecastSource([_forecast(MONTSEC, 10)])
     service, cache = _service(source)
