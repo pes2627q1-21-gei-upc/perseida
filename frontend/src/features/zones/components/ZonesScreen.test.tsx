@@ -6,7 +6,7 @@ import { AppState, type AppStateStatus, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { launchEvent, meteorShowerEvent } from '../../../../__mocks__/events';
+import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
 import { cityPark, darkValley, hillTop } from '../../../../__mocks__/zones';
 import { errorMessage } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
@@ -61,6 +61,7 @@ const received = [hillTop, cityPark, darkValley];
 let client: QueryClient;
 let fetchSpy: jest.SpyInstance;
 let recommended: () => Response | Promise<Response>;
+let upcomingEvents: () => Response | Promise<Response>;
 
 function urlOf(input: RequestInfo | URL): URL {
   if (typeof input === 'string') return new URL(input);
@@ -83,7 +84,7 @@ function grant() {
   } as Location.LocationObject);
 }
 
-async function renderScreen(eventId = launchEvent.id, tabBarHeight?: number) {
+async function renderScreen(eventId: string = launchEvent.id, tabBarHeight?: number) {
   return render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <QueryClientProvider client={client}>
@@ -100,11 +101,12 @@ beforeEach(async () => {
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   grant();
   recommended = () => jsonResponse(received);
+  upcomingEvents = () => jsonResponse([launchEvent]);
   fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const { pathname } = urlOf(input as RequestInfo);
     // The events of the map, where the title of the event is looked up.
     if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
-    if (pathname === '/api/events/upcoming') return jsonResponse([launchEvent]);
+    if (pathname === '/api/events/upcoming') return upcomingEvents();
     if (pathname === '/api/observation-zones/recommended') return recommended();
     throw new Error(`unexpected request to ${pathname}`);
   });
@@ -394,5 +396,96 @@ describe('ZonesScreen back button (TG-72)', () => {
 
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
     expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+});
+
+describe('ZonesScreen time of the forecast (TG-72)', () => {
+  /** After launchEvent and meteorShowerEvent start, before lunarEvent starts, within 15 days. */
+  const NOW = new Date('2026-11-10T12:00:00Z');
+
+  beforeEach(() => {
+    // Only the clock is fake: the timers of react-query and waitFor keep running.
+    jest.useFakeTimers({
+      now: NOW,
+      doNotFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'setImmediate',
+        'clearImmediate',
+        'nextTick',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'performance',
+        'hrtime',
+      ],
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('asks nothing of the API while the events load, and the list is loading', async () => {
+    upcomingEvents = () => new Promise<Response>(() => undefined);
+    await renderScreen(lunarEvent.id);
+    await waitFor(() => expect(position).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(zoneRequests()).toEqual([]);
+    expect(screen.getByLabelText(t('zones.loading'))).toBeTruthy();
+  });
+
+  it('asks for the forecast at the start of the event when it is still to come', async () => {
+    upcomingEvents = () => jsonResponse([lunarEvent]);
+    await renderScreen(lunarEvent.id);
+
+    await screen.findByText(darkValley.name);
+    expect(zoneRequests()).toHaveLength(1);
+    expect(zoneRequests()[0].get('at')).toBe(lunarEvent.starts_at);
+  });
+
+  it('does not send the time when the event has already started', async () => {
+    await renderScreen(meteorShowerEvent.id);
+
+    await screen.findByText(darkValley.name);
+    expect(zoneRequests()).toHaveLength(1);
+    expect(zoneRequests()[0].has('at')).toBe(false);
+  });
+
+  it('does not send the time when the event is not among the events of the map', async () => {
+    await renderScreen('not-an-event-of-the-map');
+
+    await screen.findByText(darkValley.name);
+    expect(zoneRequests()).toHaveLength(1);
+    expect(zoneRequests()[0].has('at')).toBe(false);
+  });
+
+  it('says the time is out of range, with no retry button, when the API refuses it', async () => {
+    upcomingEvents = () => jsonResponse([lunarEvent]);
+    recommended = () => problemResponse(422, 'OBSERVATION_TIME_OUT_OF_RANGE');
+    await renderScreen(lunarEvent.id);
+
+    const message = errorMessage(i18n.t, 'OBSERVATION_TIME_OUT_OF_RANGE', false);
+    expect(message).toBe(t('errors.OBSERVATION_TIME_OUT_OF_RANGE'));
+    expect(message).not.toBe('errors.OBSERVATION_TIME_OUT_OF_RANGE');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByRole('button', { name: t('zones.retry') })).toBeNull();
+  });
+
+  it('says the weather is not available, with a retry button, when the provider is down', async () => {
+    recommended = () => problemResponse(503, 'WEATHER_UNAVAILABLE');
+    await renderScreen();
+
+    const message = t('errors.WEATHER_UNAVAILABLE');
+    expect(message).not.toBe('errors.WEATHER_UNAVAILABLE');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: t('zones.retry') })).toBeTruthy();
   });
 });

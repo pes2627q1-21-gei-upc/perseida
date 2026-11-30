@@ -347,3 +347,28 @@ describe('Labels of the outing detail (TG-661)', () => {
     });
   });
 });
+
+describe('Error texts of the recommended zones (TG-72)', () => {
+  const languages = { ca, es, en } as unknown as Record<
+    'ca' | 'es' | 'en',
+    { errors: Record<string, string> }
+  >;
+
+  describe.each(['ca', 'es', 'en'] as const)('%s', (language) => {
+    it.each(['OBSERVATION_TIME_OUT_OF_RANGE', 'WEATHER_UNAVAILABLE'])(
+      'has a text for errors.%s',
+      (code) => {
+        const text = languages[language].errors[code];
+
+        expect(typeof text).toBe('string');
+        expect(text.length).toBeGreaterThan(0);
+      },
+    );
+
+    it('tells the two texts apart', () => {
+      expect(languages[language].errors.OBSERVATION_TIME_OUT_OF_RANGE).not.toBe(
+        languages[language].errors.WEATHER_UNAVAILABLE,
+      );
+    });
+  });
+});
