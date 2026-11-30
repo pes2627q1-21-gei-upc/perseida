@@ -19,7 +19,7 @@ Una pantalla per esdeveniment que mostra les zones d'observació recomanades a p
 Tres PR apilades, cada una amb `test:` en vermell abans del `feat:` (ADR-0028):
 
 - **PR 1, `feature/TG-72-zones-api`:** client `fetchRecommendedZones` i hook `useRecommendedZones`. L'endpoint passa a privat (`authHeaders`) en una segona volta, amb el test en vermell abans.
-- **PR 2, `feature/TG-72-zones-ruta`:** `LocationMessage` compartit amb els punts de trobada, ruta oculta `zones/[eventId]`, `ZonesScreen` amb la ubicació del dispositiu, claus `zones.*` en ca/es/en i test directe de `LocationMessage`.
+- **PR 2, `feature/TG-72-zones-ruta`:** `LocationMessage`, `LocationGate` i `useGoBack` compartits amb els punts de trobada, ruta oculta `zones/[eventId]`, `ZonesScreen` amb la ubicació del dispositiu, claus `zones.*` en ca/es/en i test directe de `LocationMessage`.
 - **PR 3, `feature/TG-72-zones-llistat`:** `ZoneRow`, `ZoneList` amb els estats de càrrega, buit, error i xarxa, botó «Zones per observar» a `EventSheet` i `map.tsx`.
 - **Vault:** [[frontend#Zones d'observació recomanades (TG-72)]].
 
@@ -29,7 +29,7 @@ Cap ADR nova.
 
 - **Tipus a mà del contracte provisional, no a `schema.d.ts`** (decisió de Raquel, 30/11/2026): la CI regenera `schema.d.ts` i en fa `git diff`, i `openapi.json` ha de coincidir amb el backend. L'opció d'editar el fitxer generat es va descartar.
 - **Endpoint privat** (Raquel, 30/11/2026), com `meeting-points`; pendent que Manel ho confirmi.
-- **Duplicació amb `MeetingPointsScreen` deixada** fins a veure el que diu Sonar (Raquel, 30/11/2026).
+- **Duplicació amb `MeetingPointsScreen`:** es va deixar primer per a després, però SonarQube va fallar la PR 2 (duplicació 4,3 % > 3 %). S'extreuen `LocationGate` i `useGoBack` a la PR 2, amb els seus tests en vermell abans (Raquel, 30/11/2026). El que queda va a la tasca #706.
 
 ## Canvis al vault
 
