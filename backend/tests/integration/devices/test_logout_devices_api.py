@@ -1,9 +1,9 @@
 """Logout that also unregisters the push device (TG-73, criteri 5).
 
 PostgreSQL and Redis for real. ``POST /api/auth/logout`` accepts an optional body
-``{"device_token": str}`` (1..4096): the token is removed only if it belongs to the
+``{"device_token": str | None}``: the token is removed only if it belongs to the
 user of the session. The answer is always 204 and the session is always revoked, even
-if the removal fails. Existing logout tests (no body) live in test_auth_api.py.
+if the removal fails or the token is unusable (empty, too long). Existing logout tests (no body) live in test_auth_api.py.
 """
 
 import logging
@@ -219,20 +219,22 @@ async def test_logout_without_a_valid_session_removes_nothing(
     "value",
     [pytest.param("", id="empty"), pytest.param("x" * 4097, id="too-long")],
 )
-async def test_an_invalid_device_token_in_the_body_is_a_422(
-    client: AsyncClient, value: str
+async def test_an_unusable_device_token_in_the_body_is_ignored(
+    client: AsyncClient, connection: AsyncConnection, value: str
 ) -> None:
-    # TG-73 criteri 5 i 6: same limits as the registration (1..4096)
+    # TG-73 criteri 5: a logout cannot fail because of the device token (no 422);
+    # the session is revoked and the removal is simply ignored.
     account = await login(client)
+    device_token = new_token()
+    await register(client, account, device_token)
 
     response = await client.post(
         LOGOUT, json={"device_token": value}, headers=account.headers
     )
 
-    assert response.status_code == 422
-    payload = response.json()
-    assert payload["code"] == "VALIDATION_ERROR"
-    assert "device_token" in {e["field"] for e in payload["errors"]}
+    assert response.status_code == 204
+    assert len(await rows_of_token(connection, device_token)) == 1
+    await assert_session_is_revoked(client, account)
 
 
 def test_the_openapi_exposes_the_optional_logout_body(app: FastAPI) -> None:
