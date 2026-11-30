@@ -13,16 +13,16 @@ import logging
 import uuid
 
 import pytest
-from app.infrastructure.direct_chat.fcm_push_notifier import (
-    FcmPushNotifier,
-    SenderNameLookup,
-)
 
 from app.application.devices.device_service import PushService
 from app.application.shared.errors import ExternalServiceError
 from app.domain.devices.models import Platform, PushNotification
 from app.domain.direct_chat.models import DirectMessage
 from app.domain.direct_chat.ports import PushNotifier
+from app.infrastructure.direct_chat.fcm_push_notifier import (
+    FcmPushNotifier,
+    SenderNameLookup,
+)
 from tests.fakes.devices import FakePushSender, InMemoryDeviceRegistry
 
 SENDER = uuid.uuid7()
