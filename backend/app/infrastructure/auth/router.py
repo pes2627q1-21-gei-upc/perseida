@@ -175,6 +175,8 @@ async def refresh_session(
     # The Bearer token is optional here: `{}` lets the schema accept no credentials.
     openapi_extra={"security": [{}]},
     responses={
+        400: _problem("El cos de la petició no es pot llegir (codificació no vàlida)."),
+        422: _problem("Cos de la petició incorrecte (`VALIDATION_ERROR`)."),
         503: _problem(f"No es pot revocar la sessió (`{SESSION_UNAVAILABLE}`)."),
     },
 )
