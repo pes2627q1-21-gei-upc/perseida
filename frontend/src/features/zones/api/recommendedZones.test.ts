@@ -1,8 +1,26 @@
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { AppError } from '../../../shared/errors';
+import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { fetchRecommendedZones, type RecommendedZone } from './recommendedZones';
 
-afterEach(() => jest.restoreAllMocks());
+// SecureStore is native: an in-memory store stands in for the device keychain.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+beforeEach(async () => {
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+});
+
+afterEach(async () => {
+  await clearTokens();
+  jest.restoreAllMocks();
+});
 
 function mockFetch(response: () => Response) {
   return jest.spyOn(globalThis, 'fetch').mockImplementation(async () => response());
@@ -63,12 +81,23 @@ describe('fetchRecommendedZones (TG-72, criterion 3)', () => {
     expect(sent(spy).url.searchParams.has('radius_km')).toBe(false);
   });
 
-  it('is public: it does not send the Authorization header', async () => {
+  it('sends the token of the session: the endpoint is private', async () => {
     const spy = mockFetch(() => jsonResponse([]));
 
     await fetchRecommendedZones(near);
 
-    expect(sent(spy).request.headers.get('Authorization')).toBeNull();
+    expect(sent(spy).request.headers.get('Authorization')).toBe('Bearer access-1');
+  });
+
+  it('without a stored session fails with INVALID_SESSION and does not call the API', async () => {
+    await clearTokens();
+    const spy = mockFetch(() => jsonResponse([]));
+
+    const failure = await fetchRecommendedZones(near).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ code: 'INVALID_SESSION', status: 401, retryable: false });
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('rejects with a non-retryable INVALID_RESPONSE when a 200 comes without a body', async () => {
