@@ -29,7 +29,7 @@ Cap ADR nova.
 
 - **Tipus a mà del contracte provisional, no a `schema.d.ts`** (decisió de Raquel, 30/11/2026): la CI regenera `schema.d.ts` i en fa `git diff`, i `openapi.json` ha de coincidir amb el backend. L'opció d'editar el fitxer generat es va descartar.
 - **Endpoint privat** (Raquel, 30/11/2026), com `meeting-points`; pendent que Manel ho confirmi.
-- **Duplicació amb `MeetingPointsScreen`:** es va deixar primer per a després, però SonarQube va fallar la PR 2 (duplicació 4,3 % > 3 %). S'extreuen `LocationGate` i `useGoBack` a la PR 2, amb els seus tests en vermell abans (Raquel, 30/11/2026). El que queda va a la tasca #706.
+- **Duplicació amb les pantalles de punts de trobada:** es va deixar primer per a després, però SonarQube va fallar la PR 2 (4,3 %) i la PR 3 (6,0 %). S'extreuen `LocationGate`, `useGoBack` i `StatefulGlassList`, amb els tests en vermell abans (Raquel, 30/11/2026). El que queda va a la tasca #706. Errors registrats a [[2026-11-30-tg-72-duplicacio-de-pantalles-germanes]] i [[2026-11-30-tg-72-tests-en-vermell-que-no-es-podien-executar]].
 
 ## Canvis al vault
 
