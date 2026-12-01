@@ -90,7 +90,9 @@ describe('PostItem', () => {
     await renderItem(makePost(1, { text }), false);
 
     expect(screen.getByText(text)).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
+    // The only link of the post is the name of the author (TG-669), never the text.
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link')).toHaveAccessibleName('Ana');
   });
 
   it('offers no edit or delete on the posts of other people', async () => {
