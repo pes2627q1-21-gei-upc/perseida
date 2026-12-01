@@ -1,3 +1,4 @@
+import uuid
 from typing import Protocol
 
 from app.domain.users.models import User
@@ -6,6 +7,10 @@ from app.domain.users.models import User
 class UserRepository(Protocol):
     async def get_by_google_sub(self, google_sub: str) -> User | None:
         """Return the account linked to a Google ``sub``, deleted ones included."""
+        ...
+
+    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+        """Return the account with this id, deleted ones included."""
         ...
 
     async def add(self, user: User) -> User:
