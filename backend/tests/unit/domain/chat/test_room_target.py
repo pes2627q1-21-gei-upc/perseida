@@ -38,8 +38,11 @@ def test_tg668_an_outing_target_has_the_kind_outing_and_the_id() -> None:
 
 
 def test_tg668_targets_are_values_usable_as_dictionary_keys() -> None:
-    assert RoomTarget.event(EVENT_ID) == RoomTarget.event(EVENT_ID)
-    assert hash(RoomTarget.event(EVENT_ID)) == hash(RoomTarget.event(EVENT_ID))
+    first = RoomTarget.event(EVENT_ID)
+    second = RoomTarget.event(EVENT_ID)
+
+    assert first == second
+    assert hash(first) == hash(second)
     # the same UUID as an event and as an outing are two different rooms
     assert RoomTarget.event(EVENT_ID) != RoomTarget.outing(EVENT_ID)
 
