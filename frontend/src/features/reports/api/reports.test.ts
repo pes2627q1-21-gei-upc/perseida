@@ -2,7 +2,7 @@ import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { makeReport, makeReportPage } from '../../../../__mocks__/reports';
 import { AppError } from '../../../shared/errors';
 import { saveTokens } from '../../auth/tokenStorage';
-import { listReports, resolveReport } from './reports';
+import { createReport, listReports, resolveReport } from './reports';
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -141,5 +141,80 @@ describe('resolveReport (TG-80 criteri 7)', () => {
       status: 409,
       retryable: false,
     });
+  });
+});
+
+describe('createReport (TG-80 criteri 1)', () => {
+  const CONTENT_ID = makeReport(1).content_id;
+
+  it('posts the report with the snake_case body and the session token, and returns it', async () => {
+    const created = makeReport(1, { details: 'Molesta' });
+    const calls = mockFetch(() => jsonResponse(created, 201));
+
+    await expect(
+      createReport({
+        contentType: 'post',
+        contentId: CONTENT_ID,
+        reason: 'harassment',
+        details: 'Molesta',
+      }),
+    ).resolves.toEqual(created);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url.pathname).toBe('/api/reports');
+    expect(calls[0]?.auth).toBe('Bearer access-1');
+    expect(calls[0]?.body).toEqual({
+      content_type: 'post',
+      content_id: CONTENT_ID,
+      reason: 'harassment',
+      details: 'Molesta',
+    });
+  });
+
+  it('does not send the details when there are none', async () => {
+    const calls = mockFetch(() => jsonResponse(makeReport(1), 201));
+
+    await createReport({ contentType: 'chat_message', contentId: CONTENT_ID, reason: 'spam' });
+
+    expect(calls[0]?.body).toEqual({
+      content_type: 'chat_message',
+      content_id: CONTENT_ID,
+      reason: 'spam',
+    });
+    expect(calls[0]?.body).not.toHaveProperty('details');
+  });
+
+  it('fails with a final INVALID_RESPONSE when a 2xx has no body', async () => {
+    mockFetch(() => emptyOk());
+
+    await expect(
+      createReport({ contentType: 'outing', contentId: CONTENT_ID, reason: 'other' }),
+    ).rejects.toMatchObject({
+      kind: 'http',
+      code: 'INVALID_RESPONSE',
+      status: 200,
+      retryable: false,
+    });
+  });
+
+  it.each([
+    [404, 'REPORTED_CONTENT_NOT_FOUND'],
+    [409, 'ALREADY_REPORTED'],
+    [422, 'CANNOT_REPORT_OWN_CONTENT'],
+    [422, 'REPORT_DETAILS_TOO_LONG'],
+    [422, 'VALIDATION_ERROR'],
+    [401, 'UNAUTHENTICATED'],
+  ])('turns the %s %s problem+json into an AppError with its stable code', async (status, code) => {
+    mockFetch(() => problemResponse(status, code));
+
+    const failure = await createReport({
+      contentType: 'direct_message',
+      contentId: CONTENT_ID,
+      reason: 'offensive',
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ kind: 'http', code, status, retryable: false });
   });
 });
