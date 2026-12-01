@@ -161,5 +161,55 @@ class OptionalNamesTest(unittest.TestCase):
         self.assertEqual(out, "DB_PORT='5432'\n")
 
 
+# One-line service account JSON: double quotes and literal backslash-n inside the
+# private key, no single quotes and no real line breaks (TG-73).
+FCM_JSON = (
+    '{"type": "service_account", "project_id": "perseida-test", '
+    '"private_key": "-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADAN\\n'
+    '-----END PRIVATE KEY-----\\n", "client_email": "fcm@perseida-test.iam"}'
+)
+
+
+def run_with_fcm(command: str, value: str) -> tuple[int, str, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        template = Path(tmp, ".env.example")
+        template.write_text("DB_PORT=\nFCM_CREDENTIALS_JSON=\n", encoding="utf-8")
+        env = {
+            **os.environ,
+            "ENV_TEMPLATE": str(template),
+            "ENV_SECRET_ONLY": "FCM_CREDENTIALS_JSON",
+            "SECRETS_JSON": json.dumps({"FCM_CREDENTIALS_JSON": value}),
+            "VARS_JSON": json.dumps({"DB_PORT": "5432"}),
+        }
+        done = subprocess.run(
+            [sys.executable, str(SCRIPT), command], env=env, capture_output=True
+        )
+    return (
+        done.returncode,
+        done.stdout.decode("utf-8", "replace"),
+        done.stderr.decode("utf-8", "replace"),
+    )
+
+
+class FcmCredentialsTest(unittest.TestCase):
+    def test_one_line_service_account_json_passes_check(self) -> None:
+        self.assertNotIn("\n", FCM_JSON)
+        self.assertNotIn("'", FCM_JSON)
+        code, _, err = run_with_fcm("check", FCM_JSON)
+        self.assertEqual(code, 0, err)
+
+    def test_render_keeps_the_service_account_json_intact_in_single_quotes(self) -> None:
+        code, out, err = run_with_fcm("render", FCM_JSON)
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"FCM_CREDENTIALS_JSON='{FCM_JSON}'\n", out)
+
+    def test_a_value_with_a_real_line_break_is_rejected(self) -> None:
+        multiline = FCM_JSON.replace("\\n", "\n")
+        code, _, err = run_with_fcm("check", multiline)
+        self.assertEqual(code, 1)
+        self.assertIn("FCM_CREDENTIALS_JSON", err)
+        self.assertNotIn("PRIVATE KEY", err)
+
+
 if __name__ == "__main__":
     unittest.main()

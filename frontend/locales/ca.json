@@ -511,6 +511,12 @@
     "submitHint": "Envia l'opció triada",
     "title": "Pregunta del dia"
   },
+  "notifications": {
+    "denied": "Les notificacions estan desactivades. Activa-les als ajustos per no perdre't cap esdeveniment.",
+    "dismiss": "Tanca",
+    "openSettings": "Obre els ajustos",
+    "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
+  },
   "outings": {
     "myTitle": "Les meves sortides",
     "eventTitle": "Sortides de l'esdeveniment",

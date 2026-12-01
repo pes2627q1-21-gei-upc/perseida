@@ -66,6 +66,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux|ADR-0033 Xat per esdeveniment: sala, missatge i flux]]
 - [[0034-outbox-xat-directe|ADR-0034 Outbox transaccional per al xat directe]]
 - [[0035-copies-de-seguretat-de-postgresql-al-cd|ADR-0035 Còpies de seguretat de PostgreSQL al CD]]
+- [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens|ADR-0036 Notificacions push amb FCM directe i registre de tokens]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 

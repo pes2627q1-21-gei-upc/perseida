@@ -165,6 +165,7 @@ En el primer push, GitHub vincula el paquete al repositorio mediante la etiqueta
 | `NASA_API_KEY` | Secreto | Clave de la API de la NASA para el APOD (<https://api.nasa.gov>) |
 | `SPOTWISE_API_TOKEN` | Secreto | Token del servicio de espacios de Spotwise para los puntos de encuentro (TG-352); Spotwise lo pasa por privado |
 | `SPOTWISE_URL` | Variable (opcional) | URL base de Spotwise. En producción, la dirección privada `http://172.16.4.42:8080`: el puerto NAT público `:40420` no es alcanzable desde dentro del servidor. Sin ella, la app usa su URL por defecto |
+| `FCM_CREDENTIALS_JSON` | Secreto | JSON de la cuenta de servicio de Firebase, en una sola línea, para enviar notificaciones push (TG-73); el CD (`verify-config`) lo exige; la API sola arranca sin él, con el push desactivado |
 | `POSTGRES_PORT` | Variable | Puerto de la base de datos |
 | `BACKUP_KEEP` | Variable | Copias de la base de datos que se conservan antes de borrar la más antigua (entero >= 1, `5`); véase *Copias de seguridad de la base de datos* |
 | `POSTGRES_HOST` | Variable | `postgres` (alias de red del servicio de base de datos) |
@@ -271,6 +272,17 @@ Para inspeccionar una copia sin tocar producción, restáurala en otra base de d
 
 La VM solo acepta claves (el acceso por contraseña está desactivado). Quien ya tiene acceso añade la clave **pública** de un compañero con `infra/scripts/add-team-key.sh`: pide un nombre y la clave pública, rechaza claves privadas y claves RSA de menos de 3072 bits y la añade a `authorized_keys` sin duplicar. La clave de despliegue (`SSH_PRIVATE_KEY`) es independiente de las claves personales.
 
+## Notificaciones push (Firebase, TG-73)
+
+La API envía las notificaciones push con Firebase Cloud Messaging (FCM). Configuración manual, una sola vez (no está automatizada):
+
+1. En la [consola de Firebase](https://console.firebase.google.com) crea un proyecto y añade una app **Android** con el paquete `app.perseida`.
+2. Descarga `google-services.json` de los ajustes de la app. Solo hace falta para compilar la app Android (`android.googleServicesFile` en `frontend/app.json`); **no hagas nunca commit de él** (está en `.gitignore`).
+3. En *Configuración del proyecto > Cuentas de servicio* genera una clave privada nueva (un fichero JSON). Pásala a una sola línea (p. ej. `jq -c . clave.json`) y guárdala como secreto de GitHub `FCM_CREDENTIALS_JSON`. No hagas nunca commit de ella, no la pegues en un chat ni la escribas en el vault.
+4. El `verify-config` de `cd.yml` exige el secreto; `FCM_CREDENTIALS_JSON` está en `ENV_SECRET_ONLY`, así que solo puede ser un secreto, nunca una variable.
+
+Sin el secreto (en local y en la CI) la API arranca igualmente con el push desactivado y lo registra una vez.
+
 ## App Android (APK)
 
 El workflow `.github/workflows/android-release.yml` compila, firma y publica el APK ([ADR-0029](../obsidian_vault/decisions/0029-apk-android-a-github-releases-amb-obtainium.md)).
@@ -279,7 +291,7 @@ El workflow `.github/workflows/android-release.yml` compila, firma y publica el 
 
 | Tipo | Nombre |
 |---|---|
-| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1` |
+| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1`, `GOOGLE_SERVICES_JSON_BASE64` |
 | Variable | `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` |
 
 **Crear una release:** después de fusionar la rama `release/*` en `main`, ejecuta `git tag vX.Y.Z <commit de main>` y `git push origin vX.Y.Z`.

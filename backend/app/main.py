@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.application.devices.device_service import DeviceService, PushService
 from app.infrastructure.achievements.router import router as achievements_router
 from app.infrastructure.api.correlation import CorrelationIdMiddleware
 from app.infrastructure.api.cors import add_cors
@@ -24,9 +25,12 @@ from app.infrastructure.auth.router import router as auth_router
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.chat.router import router as chat_router
+from app.infrastructure.devices.repository import SqlDeviceRegistry
+from app.infrastructure.devices.router import admin_router as devices_admin_router
+from app.infrastructure.devices.router import router as devices_router
 from app.infrastructure.direct_chat.broadcaster import DirectMessagePubSubBroadcaster
+from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
-from app.infrastructure.direct_chat.push_notifier import NoopPushNotifier
 from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.events.config import EventsSettings
 from app.infrastructure.events.launch_library import LaunchLibraryEventSource
@@ -47,6 +51,8 @@ from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.router import router as posts_router
+from app.infrastructure.push.config import PushSettings
+from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
 from app.infrastructure.quiz.router import router as quiz_router
 from app.infrastructure.realtime.config import RealtimeSettings
 from app.infrastructure.realtime.router import router as realtime_router
@@ -101,6 +107,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.auth_service = build_auth_service(
                     auth_settings, redis, client, UserAccountGateway(user_service)
                 )
+                device_registry = SqlDeviceRegistry(session_factory)
+                device_service = DeviceService(device_registry)
+                # One sender per process: the Firebase app is created once.
+                push_service = PushService(
+                    device_registry, build_push_sender(PushSettings())
+                )
+                app.state.device_service = device_service
+                app.state.push_service = push_service
                 nasa_timeout = nasa_settings.nasa_timeout_seconds
                 async with (
                     httpx.AsyncClient(
@@ -143,7 +157,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         DirectMessagePubSubBroadcaster(
                             RedisPubSub(redis), timeout_seconds=timeout
                         ),
-                        NoopPushNotifier(),
+                        build_push_notifier(push_service, session_factory),
                     )
                     outbox_task = asyncio.create_task(dispatcher.run())
                     try:
@@ -155,8 +169,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         outbox_task.cancel()
                         with suppress(asyncio.CancelledError):
                             await outbox_task
-                        if scheduler:
-                            await scheduler.shutdown()
+                        try:
+                            if scheduler:
+                                await scheduler.shutdown()
+                        finally:
+                            # Outbox and scheduler (the sender's users) are stopped.
+                            close_push_sender()
             finally:
                 await engine.dispose()
     finally:
@@ -186,6 +204,8 @@ def create_app() -> FastAPI:
     app.include_router(apod_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
+    app.include_router(devices_router, prefix="/api")
+    app.include_router(devices_admin_router, prefix="/api")
     app.include_router(realtime_router, prefix="/api")
     app.include_router(events_router, prefix="/api")
     app.include_router(subscriptions_router, prefix="/api")

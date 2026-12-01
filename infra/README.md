@@ -165,6 +165,7 @@ The first time the workflow pushes the image, GitHub links the package to the re
 | `NASA_API_KEY` | Secret | NASA API key for the APOD (<https://api.nasa.gov>) |
 | `SPOTWISE_API_TOKEN` | Secret | Token of the Spotwise spaces service for the meeting points (TG-352); Spotwise hands it out privately |
 | `SPOTWISE_URL` | Variable (optional) | Spotwise base URL. In production use the private address `http://172.16.4.42:8080`: the public NAT port `:40420` is not reachable from inside the server. Without it the app uses its default URL |
+| `FCM_CREDENTIALS_JSON` | Secret | Firebase service account JSON, on one line, to send push notifications (TG-73); required by the CD (`verify-config`); the API alone starts without it, with push disabled |
 | `POSTGRES_PORT` | Variable | Database port |
 | `BACKUP_KEEP` | Variable | Database backups kept before the oldest is deleted (integer >= 1, `5`); see *Database backups* |
 | `POSTGRES_HOST` | Variable | `postgres` (network alias of the database service) |
@@ -271,6 +272,17 @@ To inspect a backup without touching production, restore it into another databas
 
 The VM only accepts keys (password login is disabled). Everyone who has access adds a teammate's **public** key with `infra/scripts/add-team-key.sh`: it asks for a name and the public key, rejects private keys and RSA keys below 3072 bits and appends it to `authorized_keys` without duplicates. The deploy key (`SSH_PRIVATE_KEY`) is separate from personal keys.
 
+## Push notifications (Firebase, TG-73)
+
+The API sends push notifications through Firebase Cloud Messaging (FCM). One-time manual setup (it is not automated):
+
+1. In the [Firebase console](https://console.firebase.google.com) create a project and add an **Android** app with the package `app.perseida`.
+2. Download `google-services.json` from the app settings. It is needed only to build the Android app (`android.googleServicesFile` in `frontend/app.json`); **never commit it** (it is git-ignored).
+3. In *Project settings > Service accounts* generate a new private key (a JSON file). Make it a single line (e.g. `jq -c . key.json`) and store it as the GitHub secret `FCM_CREDENTIALS_JSON`. Never commit it, paste it in a chat or write it to the vault.
+4. `verify-config` in `cd.yml` requires the secret; `FCM_CREDENTIALS_JSON` is listed in `ENV_SECRET_ONLY`, so it can only be a secret, never a variable.
+
+Without the secret (local runs, CI) the API starts anyway with push disabled and logs it once.
+
 ## Android app (APK)
 
 The workflow `.github/workflows/android-release.yml` builds, signs and publishes the APK ([ADR-0029](../obsidian_vault/decisions/0029-apk-android-a-github-releases-amb-obtainium.md)).
@@ -279,7 +291,7 @@ The workflow `.github/workflows/android-release.yml` builds, signs and publishes
 
 | Type | Name |
 |---|---|
-| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1` |
+| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1`, `GOOGLE_SERVICES_JSON_BASE64` |
 | Variable | `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` |
 
 **Create a release:** after merging the `release/*` branch into `main`, run `git tag vX.Y.Z <main commit>` and `git push origin vX.Y.Z`.

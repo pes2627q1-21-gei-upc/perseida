@@ -1,3 +1,4 @@
+/* eslint-env jest */
 // Public configuration used by the API client in tests.
 process.env.EXPO_PUBLIC_API_BASE_URL = 'http://api.test';
 
@@ -21,3 +22,10 @@ timeoutManager.setTimeoutProvider({
   setInterval: (callback, delay) => unref(setInterval(callback, delay)),
   clearInterval: (timer) => clearInterval(timer),
 });
+
+// The testing library of expo-router mocks Reanimated with `react-native-reanimated/mock`, which
+// lacks useReducedMotion (the notifications notice and the sheets use it): that mock is the one
+// of the project in every test.
+jest.mock('react-native-reanimated/mock', () =>
+  jest.requireActual('./__mocks__/react-native-reanimated'),
+);

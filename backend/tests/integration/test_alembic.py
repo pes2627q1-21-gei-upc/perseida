@@ -234,6 +234,54 @@ def test_tg53_c1_migration_creates_event_subscriptions_and_undoes_it() -> None:
         command.upgrade(config, "head")
 
 
+# Columns and keys of the push devices table (TG-73, criteri 17).
+DEVICE_REGISTRATION_COLUMNS = """
+    SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull
+    FROM pg_attribute a
+    WHERE a.attrelid = 'public.device_registrations'::regclass
+      AND a.attnum > 0 AND NOT a.attisdropped
+    ORDER BY 1"""
+DEVICE_REGISTRATION_KEYS = EVENT_SUBSCRIPTION_KEYS.replace(
+    "event_subscriptions", "device_registrations"
+)
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg73_c17_migration_creates_device_registrations_and_undoes_it() -> None:
+    # TG-73 criteri 17 (ADR-0023): FK en cascada a users, UNIQUE (token);
+    # upgrade -> downgrade -> upgrade.
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    try:
+        assert asyncio.run(_fetch(DEVICE_REGISTRATION_COLUMNS)) == [
+            ("created_at", "timestamp with time zone", True),
+            ("id", "uuid", True),
+            ("platform", "text", True),
+            ("token", "text", True),
+            ("updated_at", "timestamp with time zone", True),
+            ("user_id", "uuid", True),
+        ]
+        assert asyncio.run(_fetch(DEVICE_REGISTRATION_KEYS)) == [
+            ("f", ["user_id"], "users", "c"),
+            ("u", ["token"], None, None),
+        ]
+
+        command.downgrade(config, _revision_before("device_registrations"))
+        assert asyncio.run(
+            _fetch("SELECT to_regclass('public.device_registrations')")
+        ) == [(None,)]
+
+        command.upgrade(config, "head")
+        assert asyncio.run(
+            _fetch("SELECT to_regclass('public.device_registrations')")
+        ) != [(None,)]
+    finally:
+        command.upgrade(config, "head")
+
+
 # The GiST index on the geography expression (TG-70, criteri 2).
 OBSERVATION_ZONE_INDEXES = """
     SELECT indexname, indexdef FROM pg_indexes

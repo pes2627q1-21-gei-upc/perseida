@@ -20,3 +20,8 @@ RATE_LIMITED = "RATE_LIMITED"
 # ExternalServiceError (503): the pub/sub bus (Redis) is unreachable. A message may
 # already be stored when it is raised (chat, direct chat); a retry redelivers it.
 PUBSUB_UNAVAILABLE = "PUBSUB_UNAVAILABLE"
+
+# ExternalServiceError (503): the push provider (FCM) fails in a real call (down,
+# timeout, quota or credentials). Without push configured nothing is raised: the
+# disabled sender returns TRANSIENT_ERROR per token.
+PUSH_UNAVAILABLE = "PUSH_UNAVAILABLE"
