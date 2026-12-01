@@ -151,6 +151,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     app.state.cloud_forecast_source = build_cloud_forecast_source(
                         open_meteo_settings, open_meteo_http
                     )
+                    app.state.sky_conditions_lock = asyncio.Lock()
                     # One instance per process: LL2 enforces its quota and
                     # Skyfield loads the ephemeris once (ADR-0031).
                     app.state.event_sources = [

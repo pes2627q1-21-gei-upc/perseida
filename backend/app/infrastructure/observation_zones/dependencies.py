@@ -33,8 +33,12 @@ def build_cloud_forecast_source(
 def get_sky_conditions_service(
     conn: HTTPConnection, cache: CacheDep
 ) -> SkyConditionsService:
-    # Light object over the source built in the lifespan and the Redis cache.
-    return SkyConditionsService(conn.app.state.cloud_forecast_source, cache)
+    # Light object over the source and the lock built in the lifespan, and the
+    # Redis cache. One lock per process: there is a single one (ADR-0003).
+    state = conn.app.state
+    return SkyConditionsService(
+        state.cloud_forecast_source, cache, lock=state.sky_conditions_lock
+    )
 
 
 SkyConditionsServiceDep = Annotated[

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
@@ -54,10 +55,14 @@ class SkyConditionsService:
         source: CloudForecastSource,
         cache: Cache,
         clock: Callable[[], datetime] = _now,
+        lock: asyncio.Lock | None = None,
     ) -> None:
+        """``lock`` is shared by the services of every request, so concurrent
+        requests with an empty cache make a single provider call."""
         self._source = source
         self._cache = cache
         self._clock = clock
+        self._lock = lock or asyncio.Lock()
 
     async def cloud_cover(
         self, places: list[Location], at: datetime | None = None
@@ -88,7 +93,13 @@ class SkyConditionsService:
         found = {place: await self._cached(_key(place)) for place in places}
         missing = [place for place, forecast in found.items() if forecast is None]
         if missing:
-            found.update(await self._fetch(missing, now))
+            async with self._lock:
+                # Another request may have saved them while this one waited.
+                for place in missing:
+                    found[place] = await self._cached(_key(place))
+                missing = [place for place in missing if found[place] is None]
+                if missing:
+                    found.update(await self._fetch(missing, now))
         forecasts = []
         for place in places:
             forecast = found[place]
