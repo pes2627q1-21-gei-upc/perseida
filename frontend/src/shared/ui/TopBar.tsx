@@ -12,6 +12,10 @@ interface Props {
   /** Prefix of the test ids of the bar and its panel (`<id>`, `<id>-panel`). */
   testID: string;
   onBack: () => void;
+  /** The title leads somewhere (the profile of the other user of a chat): it is a link, not the header. */
+  onTitlePress?: () => void;
+  /** Says where the title link goes; given with `onTitlePress`. */
+  titleHint?: string;
   /** Reports the height the bar covers from the top, so the list can start under it. */
   onLayout?: (bottom: number) => void;
 }
@@ -20,7 +24,7 @@ interface Props {
  * Floating glass bar of a screen (TG-52): back and screen title. It floats over the content
  * (the events map, the outings), so it is kept small.
  */
-export function TopBar({ title, testID, onBack, onLayout }: Props) {
+export function TopBar({ title, testID, onBack, onTitlePress, titleHint, onLayout }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -65,13 +69,33 @@ export function TopBar({ title, testID, onBack, onLayout }: Props) {
             >
               <CaretLeft size={theme.iconSizes.md} color={text.primary} />
             </Pressable>
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              style={[theme.typography.title, styles.title, { color: text.primary }]}
-            >
-              {title}
-            </Text>
+            {onTitlePress ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={title}
+                accessibilityHint={titleHint}
+                onPress={onTitlePress}
+                style={[styles.title, { minHeight: theme.touch.min, justifyContent: 'center' }]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    theme.typography.title,
+                    { color: text.primary, textDecorationLine: 'underline' },
+                  ]}
+                >
+                  {title}
+                </Text>
+              </Pressable>
+            ) : (
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                style={[theme.typography.title, styles.title, { color: text.primary }]}
+              >
+                {title}
+              </Text>
+            )}
           </View>
         </GlassPanel>
       </View>
