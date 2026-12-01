@@ -1,7 +1,7 @@
 import { BellSlash } from 'phosphor-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Text, View } from 'react-native';
+import { AccessibilityInfo, Linking, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -53,6 +53,13 @@ export function NotificationsNotice({ status, children }: Props) {
 
   const [leaving, setLeaving] = useState(false);
   const visible = (status === 'denied' || status === 'unavailable') && dismissed === false;
+  const message = t(status === 'denied' ? 'notifications.denied' : 'notifications.unavailable');
+
+  // Said once, when the strip appears: only the message, never the buttons. A live region that
+  // is mounted together with its text is not announced reliably, so it is announced explicitly.
+  useEffect(() => {
+    if (visible) AccessibilityInfo.announceForAccessibility(message);
+  }, [visible, message]);
 
   // 0 = hidden, 1 = shown. Short and quiet (so-i-moviment.md): a fade with a few dp of slide,
   // and nothing at all with «reduce motion».
@@ -89,54 +96,48 @@ export function NotificationsNotice({ status, children }: Props) {
 
   return (
     <>
-      {/* Mounted before there is anything to say: a live region that appears together with its
-          text is not announced by TalkBack or VoiceOver. */}
-      <View testID="notifications-live-region" accessibilityLiveRegion="polite">
-        {visible && (
-          <Animated.View
-            testID="notifications-notice"
-            style={[
-              motion,
-              {
-                paddingTop: insets.top + spacing.sm,
-                paddingLeft: insets.left + spacing.md,
-                paddingRight: insets.right + spacing.md,
-                paddingBottom: spacing.sm,
-              },
-            ]}
-          >
-            <GlassPanel>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <BellSlash size={theme.iconSizes.md} color={theme.colors.text.primary} />
-                </View>
-                <Text
-                  style={[theme.typography.body, { flex: 1, color: theme.colors.text.primary }]}
-                >
-                  {t(status === 'denied' ? 'notifications.denied' : 'notifications.unavailable')}
-                </Text>
+      {visible && (
+        <Animated.View
+          testID="notifications-notice"
+          style={[
+            motion,
+            {
+              paddingTop: insets.top + spacing.sm,
+              paddingLeft: insets.left + spacing.md,
+              paddingRight: insets.right + spacing.md,
+              paddingBottom: spacing.sm,
+            },
+          ]}
+        >
+          <GlassPanel>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <BellSlash size={theme.iconSizes.md} color={theme.colors.text.primary} />
               </View>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  justifyContent: 'flex-end',
-                  gap: spacing.sm,
-                  marginTop: spacing.sm,
-                }}
-              >
-                {status === 'denied' && (
-                  <QuietButton
-                    label={t('notifications.openSettings')}
-                    onPress={() => void Linking.openSettings()}
-                  />
-                )}
-                <QuietButton label={t('notifications.dismiss')} onPress={dismiss} />
-              </View>
-            </GlassPanel>
-          </Animated.View>
-        )}
-      </View>
+              <Text style={[theme.typography.body, { flex: 1, color: theme.colors.text.primary }]}>
+                {message}
+              </Text>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                justifyContent: 'flex-end',
+                gap: spacing.sm,
+                marginTop: spacing.sm,
+              }}
+            >
+              {status === 'denied' && (
+                <QuietButton
+                  label={t('notifications.openSettings')}
+                  onPress={() => void Linking.openSettings()}
+                />
+              )}
+              <QuietButton label={t('notifications.dismiss')} onPress={dismiss} />
+            </View>
+          </GlassPanel>
+        </Animated.View>
+      )}
       <SafeAreaInsetsContext.Provider value={visible ? { ...insets, top: 0 } : insets}>
         {children}
       </SafeAreaInsetsContext.Provider>
