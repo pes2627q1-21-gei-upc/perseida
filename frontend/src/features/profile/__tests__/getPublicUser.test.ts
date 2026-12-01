@@ -49,7 +49,12 @@ describe('getPublicUser (TG-669)', () => {
 
     const error = await getPublicUser('x').catch((err: unknown) => err);
 
-    expect(error).toMatchObject({ code: 'INVALID_RESPONSE', status: 200, retryable: false });
+    expect(error).toMatchObject({
+      kind: 'http',
+      code: 'INVALID_RESPONSE',
+      status: 200,
+      retryable: false,
+    });
   });
 
   it('without a stored session fails with INVALID_SESSION and does not call the API', async () => {

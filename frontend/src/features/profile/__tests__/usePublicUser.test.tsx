@@ -62,6 +62,18 @@ describe('usePublicUser (TG-669)', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
+  it('gives up after one retry when the failure keeps happening', async () => {
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => problemResponse(503, 'SERVICE_UNAVAILABLE'));
+    queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+
+    const { result } = await renderHook(() => usePublicUser(mockPublicUser.id), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('does not ask for anything without an id', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch');
 
