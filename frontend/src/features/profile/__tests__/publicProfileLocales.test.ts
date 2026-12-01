@@ -4,7 +4,14 @@ import es from '../../../../locales/es.json';
 
 type Tree = { [key: string]: string | Tree };
 
-const KEYS = ['loading', 'sendMessage', 'sendMessageHint', 'linkHint', 'unknownUser'] as const;
+const KEYS = [
+  'linkHint',
+  'loading',
+  'sendMessage',
+  'sendMessageHint',
+  'title',
+  'unknownUser',
+] as const;
 
 describe('public profile texts (TG-669)', () => {
   it.each([

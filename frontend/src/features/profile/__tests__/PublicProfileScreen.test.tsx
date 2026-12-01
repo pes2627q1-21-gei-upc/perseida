@@ -113,7 +113,10 @@ describe('PublicProfileScreen: what is shown (TG-669 criterion 2)', () => {
   });
 
   it('names a user without a display name, never by an id or an email', async () => {
-    mockPublic = { ...mockPublic, data: { ...mockPublicUser, display_name: null } };
+    mockPublic = {
+      ...mockPublic,
+      data: { ...mockPublicUser, display_name: null, avatar_url: null },
+    };
 
     await renderScreen();
 
