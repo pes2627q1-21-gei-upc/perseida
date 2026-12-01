@@ -1,0 +1,277 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { mockPublicUser, mockUserProfile } from '../../../../__mocks__/profile';
+import { AppError } from '../../../shared/errors';
+import i18n from '../../../shared/i18n';
+import { PublicProfileScreen } from '../components/PublicProfileScreen';
+
+const SAFE_AREA = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+
+const mockRefetch = jest.fn();
+const mockOpen = jest.fn();
+let mockPublic: Record<string, unknown>;
+let mockMe: Record<string, unknown>;
+let mockOpening: { isPending: boolean };
+
+jest.mock('../hooks/usePublicUser', () => ({
+  usePublicUser: () => mockPublic,
+}));
+jest.mock('../hooks/useUserProfile', () => ({
+  useUserProfile: () => mockMe,
+}));
+jest.mock('../../direct-chat/hooks/useDirectChat', () => ({
+  useOpenConversation: () => ({ mutateAsync: mockOpen, ...mockOpening }),
+}));
+
+const onBack = jest.fn();
+const onOpenConversation = jest.fn();
+
+async function renderScreen(userId = mockPublicUser.id) {
+  return render(
+    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+      <PublicProfileScreen
+        userId={userId}
+        onBack={onBack}
+        onOpenConversation={onOpenConversation}
+      />
+    </SafeAreaProvider>,
+  );
+}
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await i18n.changeLanguage('ca');
+  mockPublic = { data: mockPublicUser, isPending: false, isError: false, error: null };
+  mockMe = { data: mockUserProfile, isPending: false };
+  mockOpening = { isPending: false };
+  mockOpen.mockResolvedValue({ id: 'conv-1' });
+});
+
+describe('PublicProfileScreen: what is shown (TG-669 criterion 2)', () => {
+  it('names the screen and the user with headers', async () => {
+    await renderScreen();
+
+    expect(screen.getByRole('header', { name: 'Perfil' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Marta Vidal' })).toBeOnTheScreen();
+  });
+
+  it('shows since when the user is a member', async () => {
+    await renderScreen();
+
+    expect(screen.getByText(/^Membre des de 14 de març de(l)? 2026$/)).toBeOnTheScreen();
+  });
+
+  it('shows the picture if the avatar is a plain https link', async () => {
+    await renderScreen();
+
+    const photo = screen.getByTestId('public-profile-avatar-image', {
+      includeHiddenElements: true,
+    });
+    expect(photo.props.source).toEqual({ uri: 'https://example.com/marta.jpg' });
+  });
+
+  it.each([
+    ['it is not https', 'http://example.com/a.jpg'],
+    ['it is javascript:', 'javascript:alert(1)'],
+    ['there is none', null],
+  ])('shows the initial instead of the picture when %s', async (_why, avatar) => {
+    mockPublic = { ...mockPublic, data: { ...mockPublicUser, avatar_url: avatar } };
+
+    await renderScreen();
+
+    expect(
+      screen.queryByTestId('public-profile-avatar-image', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(screen.getByText('M', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('falls back to the initial if the picture does not load', async () => {
+    await renderScreen();
+
+    await fireEvent(
+      screen.getByTestId('public-profile-avatar-image', { includeHiddenElements: true }),
+      'error',
+    );
+
+    expect(
+      screen.queryByTestId('public-profile-avatar-image', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(screen.getByText('M', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('hides the decorative avatar from screen readers: the name says it all (WCAG 1.1.1)', async () => {
+    await renderScreen();
+
+    expect(screen.queryByTestId('public-profile-avatar')).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId('public-profile-avatar', { includeHiddenElements: true }),
+    ).toBeTruthy();
+  });
+
+  it('names a user without a display name, never by an id or an email', async () => {
+    mockPublic = { ...mockPublic, data: { ...mockPublicUser, display_name: null } };
+
+    await renderScreen();
+
+    expect(screen.getByRole('header', { name: 'Usuari sense nom' })).toBeOnTheScreen();
+    expect(screen.getByText('?', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.queryByText(mockPublicUser.id)).toBeNull();
+  });
+
+  it('leaves out the member line when the date is not valid', async () => {
+    mockPublic = { ...mockPublic, data: { ...mockPublicUser, created_at: 'nope' } };
+
+    await renderScreen();
+
+    expect(screen.queryByText(/Membre des de/)).toBeNull();
+  });
+
+  it('goes back with the back button of the bar', async () => {
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
+
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PublicProfileScreen: states (TG-669 criterion 4)', () => {
+  it('shows a spinner with its label while the profile loads', async () => {
+    mockPublic = { data: undefined, isPending: true, isError: false, error: null };
+
+    await renderScreen();
+
+    expect(screen.getByLabelText('Carregant el perfil...')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Enviar missatge' })).toBeNull();
+  });
+
+  it('says a missing user is not found, as an alert and with no retry', async () => {
+    mockPublic = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new AppError({ kind: 'http', code: 'USER_NOT_FOUND', status: 404, retryable: false }),
+    };
+
+    await renderScreen();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No hem trobat aquest usuari.');
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enviar missatge' })).toBeNull();
+  });
+
+  it('offers to retry a transient failure', async () => {
+    mockPublic = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
+      refetch: mockRefetch,
+    };
+
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PublicProfileScreen: send a message (TG-669 criterion 3)', () => {
+  it('offers «Enviar missatge» with a hint that names the user', async () => {
+    await renderScreen();
+
+    const button = screen.getByRole('button', { name: 'Enviar missatge' });
+    expect(button.props.accessibilityHint).toBe('Obre la conversa privada amb Marta Vidal');
+  });
+
+  it('opens or creates the conversation with that user and goes to it', async () => {
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar missatge' }));
+
+    await waitFor(() => expect(onOpenConversation).toHaveBeenCalledWith('conv-1'));
+    expect(mockOpen).toHaveBeenCalledWith(mockPublicUser.id);
+  });
+
+  it('is not offered on my own profile', async () => {
+    mockMe = { data: { ...mockUserProfile, id: mockPublicUser.id }, isPending: false };
+
+    await renderScreen();
+
+    expect(screen.getByRole('header', { name: 'Marta Vidal' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Enviar missatge' })).toBeNull();
+  });
+
+  it('is not offered until it is known whose profile it is', async () => {
+    mockMe = { data: undefined, isPending: true };
+
+    await renderScreen();
+
+    expect(screen.queryByRole('button', { name: 'Enviar missatge' })).toBeNull();
+  });
+
+  it('is busy, and ignores taps, while the conversation opens', async () => {
+    mockOpening = { isPending: true };
+
+    await renderScreen();
+
+    const button = screen.getByRole('button', { name: 'Enviar missatge' });
+    expect(button).toBeBusy();
+    await fireEvent.press(button);
+    expect(mockOpen).not.toHaveBeenCalled();
+  });
+
+  it('says why it failed, as an alert, and does not navigate', async () => {
+    mockOpen.mockRejectedValue(
+      new AppError({ kind: 'http', code: 'USER_NOT_FOUND', status: 404, retryable: false }),
+    );
+
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar missatge' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No hem trobat aquest usuari.');
+    expect(onOpenConversation).not.toHaveBeenCalled();
+  });
+
+  it('clears the old failure when it is tried again', async () => {
+    mockOpen
+      .mockRejectedValueOnce(
+        new AppError({ kind: 'http', code: 'USER_NOT_FOUND', status: 404, retryable: false }),
+      )
+      .mockResolvedValueOnce({ id: 'conv-2' });
+
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar missatge' }));
+    await screen.findByRole('alert');
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar missatge' }));
+
+    await waitFor(() => expect(onOpenConversation).toHaveBeenCalledWith('conv-2'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('falls back to a generic message for an error that is not an AppError', async () => {
+    mockOpen.mockRejectedValue(new Error('boom'));
+
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar missatge' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
+  });
+});
+
+describe('PublicProfileScreen: languages', () => {
+  it.each([
+    ['es', 'Enviar mensaje'],
+    ['en', 'Send message'],
+  ])('shows the button in %s', async (language, label) => {
+    await i18n.changeLanguage(language);
+
+    await renderScreen();
+
+    expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+  });
+});
