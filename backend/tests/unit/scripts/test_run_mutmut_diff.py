@@ -52,3 +52,44 @@ def test_un_fitxer_que_nomes_acaba_en_ports_no_s_ignora(
     assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
         "app/domain/chat/transports.py"
     ]
+
+
+def _fake_file_content(monkeypatch: pytest.MonkeyPatch, source: str) -> None:
+    monkeypatch.setattr(Path, "read_text", lambda _self, **_kwargs: source)
+
+
+def test_ignora_els_errors_de_domini_que_nomes_son_constants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Un fitxer de codis d'error no té cap funció: mutmut s'atura amb "no test case".
+    _fake_git_diff(monkeypatch, ["backend/app/domain/outings/errors.py"])
+    _fake_file_content(monkeypatch, 'OUTING_NOT_FOUND = "OUTING_NOT_FOUND"\n')
+
+    assert run_mutmut_diff.get_changed_domain_files("origin/develop") == []
+
+
+def test_conserva_els_errors_de_domini_amb_logica(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_git_diff(monkeypatch, ["backend/app/domain/shared/errors.py"])
+    _fake_file_content(
+        monkeypatch,
+        "class DomainError(Exception):\n"
+        "    def __init__(self, code: str) -> None:\n"
+        "        self.code = code\n",
+    )
+
+    assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
+        "app/domain/shared/errors.py"
+    ]
+
+
+def test_un_fitxer_que_no_es_errors_no_s_ignora_encara_que_siguin_constants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_git_diff(monkeypatch, ["backend/app/domain/outings/limits.py"])
+    _fake_file_content(monkeypatch, "MAX_OUTINGS = 50\n")
+
+    assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
+        "app/domain/outings/limits.py"
+    ]
