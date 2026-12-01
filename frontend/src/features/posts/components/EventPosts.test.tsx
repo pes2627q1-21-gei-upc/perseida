@@ -127,7 +127,7 @@ describe('EventPosts', () => {
     await fireEvent.press(await screen.findByRole('button', { name: "Carrega'n més" }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "No s'han pogut carregar més publicacions. Torna-ho a provar.",
+      "No s'han pogut carregar més resultats. Torna-ho a provar.",
     );
     expect(screen.getByText('Publicació 2')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
