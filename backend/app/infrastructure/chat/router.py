@@ -16,7 +16,7 @@ from app.domain.chat.errors import (
     CHAT_INVALID_LIMIT,
     PAGE_MAX_LIMIT,
 )
-from app.domain.chat.models import ChatMessage, EventChatRoom
+from app.domain.chat.models import ChatMessage, ChatRoom, RoomTarget
 from app.domain.events.errors import EVENT_NOT_FOUND
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
@@ -64,10 +64,12 @@ _EVENT_ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-def _room_dto(room: EventChatRoom, last: ChatMessage | None) -> ChatRoomResponse:
+def _room_dto(room: ChatRoom, last: ChatMessage | None) -> ChatRoomResponse:
     return ChatRoomResponse(
         id=room.id,
+        kind=room.kind,
         event_id=room.event_id,
+        outing_id=room.outing_id,
         created_at=room.created_at,
         last_message=(
             ChatMessageResponse.model_validate(last, from_attributes=True)
@@ -82,10 +84,11 @@ def _room_dto(room: EventChatRoom, last: ChatMessage | None) -> ChatRoomResponse
     operation_id="list_my_chat_rooms",
     response_model=list[ChatRoomResponse],
     status_code=status.HTTP_200_OK,
-    summary="Sales de xat de les teves subscripcions",
+    summary="Sales de xat de les teves subscripcions i sortides",
     description=(
         "Retorna les sales dels esdeveniments als quals està subscrita la usuària "
-        "de la sessió, ordenades pel darrer missatge (o, si no en tenen, per "
+        "de la sessió i de les sortides on participa (camp `kind`), ordenades pel "
+        "darrer missatge (o, si no en tenen, per "
         "creació) de més nou a més antic. Cada sala inclou el darrer missatge o "
         "`null`. Els esdeveniments sense sala encara no hi surten. Array buit si "
         "no n'hi ha cap."
@@ -130,7 +133,7 @@ async def open_event_chat_room(
 ) -> ChatRoomResponse:
     """Obre (o crea) la sala de l'esdeveniment."""
     user = await users.get_profile(session.sub)
-    summary = await chat.open_room(user.id, event_id)
+    summary = await chat.open_room(user.id, RoomTarget.event(event_id))
     return _room_dto(summary.room, summary.last_message)
 
 
@@ -171,7 +174,9 @@ async def list_event_chat_messages(
 ) -> ChatHistoryResponse:
     """Retorna una pàgina de l'historial."""
     user = await users.get_profile(session.sub)
-    page = await chat.history(user.id, event_id, before=before, limit=limit)
+    page = await chat.history(
+        user.id, RoomTarget.event(event_id), before=before, limit=limit
+    )
     return ChatHistoryResponse(
         messages=[
             ChatMessageResponse.model_validate(m, from_attributes=True)

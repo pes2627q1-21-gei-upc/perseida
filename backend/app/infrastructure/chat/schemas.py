@@ -1,6 +1,7 @@
-"""Public DTOs of the event chat REST API (TG-455)."""
+"""Public DTOs of the chat REST API (TG-455, rooms of outings TG-668)."""
 
 import uuid
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field
 
@@ -27,8 +28,14 @@ class ChatMessageResponse(BaseModel):
 
 class ChatRoomResponse(BaseModel):
     id: uuid.UUID = Field(description="Identificador de la sala.")
-    event_id: uuid.UUID = Field(
-        description="Esdeveniment de la sala (n'hi ha una per esdeveniment)."
+    kind: Literal["event", "outing"] = Field(
+        description="De què penja la sala: un esdeveniment o una sortida."
+    )
+    event_id: uuid.UUID | None = Field(
+        description="Esdeveniment de la sala; `null` si és d'una sortida."
+    )
+    outing_id: uuid.UUID | None = Field(
+        description="Sortida de la sala; `null` si és d'un esdeveniment."
     )
     created_at: AwareDatetime = Field(description="Instant de creació de la sala.")
     last_message: ChatMessageResponse | None = Field(
