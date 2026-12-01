@@ -41,9 +41,6 @@ export function useReportsQueue({ status, contentType }: QueueFilters) {
     initialPageParam: undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     retry: retryOnceIfTransient,
-    // Every change of the result renders again, not only the ones of the properties already read:
-    // the queue is refetched after each resolution.
-    notifyOnChangeProps: 'all',
   });
 }
 
