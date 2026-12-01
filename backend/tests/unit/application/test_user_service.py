@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -10,8 +11,9 @@ from app.application.auth.errors import (
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.application.users.user_service import UserService
+from app.domain.direct_chat.errors import USER_NOT_FOUND
 from app.domain.shared.account import AccountStatus
-from app.domain.shared.errors import ConflictError
+from app.domain.shared.errors import ConflictError, NotFoundError
 from app.domain.shared.language import Language
 from app.domain.users.models import AccountStatus as UserStatus
 from app.domain.users.models import User
@@ -237,3 +239,32 @@ async def test_update_language_only_touches_the_session_account() -> None:
 
     assert repo.users["sub-2"] == other
     assert [u.google_sub for u in repo.saved_languages] == ["sub-1"]
+
+
+async def test_public_profile_returns_the_account_by_id() -> None:
+    # TG-669 criteri: el perfil públic es consulta per id d'usuari
+    user = _existing()
+
+    found = await _service(InMemoryUserRepository(user)).get_public_profile(user.id)
+
+    assert found == user
+
+
+async def test_public_profile_of_an_unknown_id_is_user_not_found() -> None:
+    # TG-669 criteri: usuari inexistent -> 404 USER_NOT_FOUND
+    with pytest.raises(NotFoundError) as error:
+        await _service(InMemoryUserRepository(_existing())).get_public_profile(
+            uuid.uuid7()
+        )
+
+    assert error.value.code == USER_NOT_FOUND
+
+
+async def test_public_profile_of_a_deleted_account_is_user_not_found() -> None:
+    # TG-669 criteri: usuari esborrat (deleted_at) -> 404 USER_NOT_FOUND
+    user = _existing(deleted_at=NOW)
+
+    with pytest.raises(NotFoundError) as error:
+        await _service(InMemoryUserRepository(user)).get_public_profile(user.id)
+
+    assert error.value.code == USER_NOT_FOUND

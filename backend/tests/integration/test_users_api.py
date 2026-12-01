@@ -32,6 +32,7 @@ from app.application.auth.errors import (
 from app.application.devices.device_service import DeviceService
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.domain.auth.models import SessionClaims, TokenType
+from app.domain.direct_chat.errors import USER_NOT_FOUND
 from app.infrastructure.auth.google_verifier import (
     GOOGLE_CERTS_URL,
     GoogleJwksVerifier,
@@ -593,3 +594,49 @@ async def test_patch_me_ignores_extra_fields_such_as_email_and_role(
     assert response.json()["role"] == "user"
     assert await scalar(engine, "SELECT role FROM users") == "user"
     assert await scalar(engine, "SELECT email FROM users") == f"{sub}@example.test"
+
+
+async def _user_id(client: AsyncClient, sub: str) -> str:
+    tokens = (await login(client, sub)).json()
+    return str((await client.get("/api/users/me", headers=bearer(tokens))).json()["id"])
+
+
+async def test_public_profile_returns_only_public_fields_of_another_user(
+    client: AsyncClient, sub: str
+) -> None:
+    # TG-669 criteri: perfil públic sense dades privades
+    me = (await login(client, sub)).json()
+    other_id = await _user_id(client, f"{sub}-other")
+
+    response = await client.get(f"/api/users/{other_id}", headers=bearer(me))
+
+    body = response.json()
+    assert response.status_code == 200
+    assert datetime.fromisoformat(body.pop("created_at")).tzinfo is not None
+    assert body == {"id": other_id, "display_name": "Ana", "avatar_url": None}
+
+
+async def test_public_profile_requires_a_session(client: AsyncClient) -> None:
+    # TG-669 criteri: 401 sense sessió
+    response = await client.get(f"/api/users/{uuid.uuid7()}")
+
+    assert_problem(response, 401, INVALID_SESSION)
+
+
+async def test_public_profile_of_an_unknown_or_deleted_user_is_404(
+    client: AsyncClient, engine: AsyncEngine, sub: str
+) -> None:
+    # TG-669 criteri: inexistent o esborrat -> 404 USER_NOT_FOUND
+    me = (await login(client, sub)).json()
+    gone_id = await _user_id(client, f"{sub}-gone")
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE users SET deleted_at = now() WHERE id = :id"),
+            {"id": uuid.UUID(gone_id)},
+        )
+
+    deleted = await client.get(f"/api/users/{gone_id}", headers=bearer(me))
+    unknown = await client.get(f"/api/users/{uuid.uuid7()}", headers=bearer(me))
+
+    assert_problem(deleted, 404, USER_NOT_FOUND)
+    assert_problem(unknown, 404, USER_NOT_FOUND)
