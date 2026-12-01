@@ -543,6 +543,7 @@ describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
     });
 
   it('lists the room of an outing next to the events, newest message first', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([leonids]);
     answers[OUTINGS] = () => jsonResponse([myOuting]);
     answers[ROOMS] = () =>
       jsonResponse([
