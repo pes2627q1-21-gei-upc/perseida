@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Location from 'expo-location';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError } from '../../../shared/errors';
@@ -11,6 +12,17 @@ import { NotificationPreferencesScreen } from './NotificationPreferencesScreen';
 // TG-74 (task TG-677): the screen of the notification preferences, on top of the hooks of TG-676.
 jest.mock('../hooks/useNotificationPreferences');
 jest.mock('../hooks/useSaveNotificationPreferences');
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(),
+  getCurrentPositionAsync: jest.fn(),
+  getForegroundPermissionsAsync: jest.fn(),
+}));
+
+const permission = jest.mocked(Location.requestForegroundPermissionsAsync);
+const position = jest.mocked(Location.getCurrentPositionAsync);
+const BARCELONA = { latitude: 41.3874, longitude: 2.1686 };
+const useLocation = () =>
+  screen.getByRole('button', { name: t('notifications.proximity.useLocation') });
 
 const mockLoad = jest.mocked(useNotificationPreferences);
 const mockSave = jest.mocked(useSaveNotificationPreferences);
@@ -275,10 +287,70 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('TG-74 reserves an empty slot for the proximity settings (TG-678)', async () => {
-    await renderScreen();
+  describe('proximity (TG-678)', () => {
+    it('shows the proximity filter, not just a reserved slot', async () => {
+      await renderScreen();
 
-    expect(screen.getByTestId('notification-proximity-slot')).toBeOnTheScreen();
+      expect(screen.getByText(t('notifications.proximity.title'))).toBeOnTheScreen();
+      expect(useLocation()).toBeOnTheScreen();
+    });
+
+    it('enables «Desa» when the location is granted and sends it with a radius of 100 km', async () => {
+      permission.mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
+      position.mockResolvedValue({ coords: BARCELONA, timestamp: 0 } as Location.LocationObject);
+      await renderScreen();
+      expect(saveButton()).toBeDisabled();
+
+      await fireEvent.press(useLocation());
+      await waitFor(() => expect(saveButton()).not.toBeDisabled());
+      await fireEvent.press(saveButton());
+
+      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
+      expect(sent.location).toEqual({ ...BARCELONA, radius_km: 100 });
+    });
+
+    it('sends the new radius of the saved place', async () => {
+      loaded({ ...stored, location: { ...BARCELONA, radius_km: 100 } });
+      await renderScreen();
+
+      await fireEvent.press(
+        screen.getByRole('radio', { name: t('notifications.proximity.radius.500') }),
+      );
+      await fireEvent.press(saveButton());
+
+      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
+      expect(sent.location).toEqual({ ...BARCELONA, radius_km: 500 });
+    });
+
+    it('sends «location: null» after «Treu el filtre»', async () => {
+      loaded({ ...stored, location: { ...BARCELONA, radius_km: 50 } });
+      await renderScreen();
+
+      await fireEvent.press(
+        screen.getByRole('button', { name: t('notifications.proximity.clear') }),
+      );
+      expect(saveButton()).not.toBeDisabled();
+      await fireEvent.press(saveButton());
+
+      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
+      expect(sent.location).toBeNull();
+    });
+
+    it('can still be saved without a filter when the permission is denied', async () => {
+      permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
+      await renderScreen();
+
+      await fireEvent.press(useLocation());
+      expect(await screen.findByText(t('notifications.proximity.denied'))).toBeOnTheScreen();
+      expect(saveButton()).toBeDisabled();
+
+      await fireEvent(category('launch'), 'valueChange', true);
+      await fireEvent.press(saveButton());
+
+      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
+      expect(sent.location).toBeNull();
+      expect(sent.categories).toContain('launch');
+    });
   });
 
   it.each(['ca', 'es', 'en'])('TG-74 has no raw i18n key on the screen in %s', async (language) => {

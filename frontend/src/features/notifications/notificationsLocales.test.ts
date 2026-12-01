@@ -25,6 +25,16 @@ const KEYS = [
   'retry',
   'retryHint',
   'profileButton',
+  'proximity.title',
+  'proximity.useLocation',
+  'proximity.saved',
+  'proximity.clear',
+  'proximity.radiusLabel',
+  'proximity.radius.50',
+  'proximity.radius.100',
+  'proximity.radius.500',
+  'proximity.denied',
+  'proximity.unavailable',
 ];
 
 /** Reads a dotted path under `notifications`; `undefined` when it does not exist. */
