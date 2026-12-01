@@ -45,6 +45,11 @@ function bubble(item: MessageItem | PendingItem) {
   return screen.getByTestId(`chat-message-${item.key}`);
 }
 
+/** The button is hidden from the screen reader (the action «report» says it), but it is there to touch. */
+function moreActions() {
+  return screen.getByRole('button', { name: 'Més accions', includeHiddenElements: true });
+}
+
 async function sendReport(reason = 'Brossa') {
   await fireEvent.press(screen.getByRole('checkbox', { name: reason }));
   await fireEvent.press(
@@ -65,7 +70,7 @@ describe('MessageBubble, report a message of the room (TG-80 criteri 1)', () => 
     const item = messageItem();
     await renderBubble(item);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Més accions' }));
+    await fireEvent.press(moreActions());
     await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await sendReport('Assetjament');
 
@@ -81,7 +86,7 @@ describe('MessageBubble, report a message of the room (TG-80 criteri 1)', () => 
     const item = messageItem();
     await renderBubble(item, { reportType: 'direct_message' });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Més accions' }));
+    await fireEvent.press(moreActions());
     await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await sendReport();
 
@@ -144,7 +149,9 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
     const item = messageItem({ mine: true });
     await renderBubble(item);
 
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+    ).toBeNull();
     expect(bubble(item).props.accessibilityActions).toBeUndefined();
     await fireEvent(bubble(item), 'longPress');
     expect(screen.queryByTestId('confirm-dialog')).toBeNull();
@@ -156,7 +163,9 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
       const item = pendingItem(status);
       await renderBubble(item);
 
-      expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+      ).toBeNull();
       expect(bubble(item).props.accessibilityActions).toBeUndefined();
       await fireEvent(bubble(item), 'longPress');
       expect(screen.queryByTestId('confirm-dialog')).toBeNull();
@@ -170,6 +179,72 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
 
       const names = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel);
       expect(names).toEqual(status === 'failed' ? ['Reintenta', 'Descarta'] : ['Reintenta']);
+    },
+  );
+});
+
+describe('MessageBubble, one way to report for the screen reader (TG-80 criteri 1, a11y)', () => {
+  it('hides the button «Més accions» from the screen reader: the action «report» already covers it', async () => {
+    await renderBubble(messageItem());
+
+    // Without the hidden elements the button is not in the accessibility tree...
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    // ...but it is on the screen, for whoever touches it.
+    expect(moreActions()).toBeOnTheScreen();
+  });
+
+  it('still opens the menu when touched, and says the report was sent in the accessibility tree', async () => {
+    const item = messageItem();
+    await renderBubble(item);
+
+    await fireEvent.press(moreActions());
+    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
+    await sendReport();
+
+    expect(await screen.findByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
+  });
+
+  it('keeps the custom action «report» of the bubble for the screen reader', async () => {
+    const item = messageItem();
+    await renderBubble(item);
+
+    expect(bubble(item).props.accessibilityActions).toEqual([
+      { name: 'report', label: 'Denunciar' },
+    ]);
+  });
+});
+
+describe('MessageBubble, only a reportable message is pressable (TG-80 criteri 3)', () => {
+  /** A Pressable puts the responder handlers (touch feedback) on its host view; a View has none. */
+  function isPressable(item: MessageItem | PendingItem) {
+    return bubble(item).props.onStartShouldSetResponder !== undefined;
+  }
+
+  it('is pressable on a message of someone else the server already has', async () => {
+    const item = messageItem();
+    await renderBubble(item);
+
+    expect(isPressable(item)).toBe(true);
+  });
+
+  it('is a plain view on my own message of the history', async () => {
+    const item = messageItem({ mine: true });
+    await renderBubble(item);
+
+    expect(isPressable(item)).toBe(false);
+    expect(bubble(item).props.onLongPress).toBeUndefined();
+    expect(bubble(item).props.accessibilityActions).toBeUndefined();
+  });
+
+  it.each(['sending', 'failed', 'uncertain'] as const)(
+    'is a plain view on a message %s',
+    async (status) => {
+      const item = pendingItem(status);
+      await renderBubble(item);
+
+      expect(isPressable(item)).toBe(false);
+      expect(bubble(item).props.onLongPress).toBeUndefined();
+      expect(bubble(item).props.accessibilityActions).toBeUndefined();
     },
   );
 });

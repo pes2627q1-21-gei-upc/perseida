@@ -96,7 +96,9 @@ describe('DirectConversationScreen, report (TG-80 criteris 1 i 3)', () => {
   it('reports a message of the other person as a direct message, with its id', async () => {
     await renderScreen([theirs]);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Més accions' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Assetjament' }));
     await fireEvent.press(
@@ -132,12 +134,16 @@ describe('DirectConversationScreen, report (TG-80 criteris 1 i 3)', () => {
 
     expect(screen.getByText('Hola meu')).toBeOnTheScreen();
     expect(screen.getByText('Encara no enviat')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+    ).toBeNull();
   });
 
   it('puts the button only on the messages of the other person when the conversation has both', async () => {
     await renderScreen([mine, theirs]);
 
-    expect(screen.getAllByRole('button', { name: 'Més accions' })).toHaveLength(1);
+    expect(
+      screen.getAllByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+    ).toHaveLength(1);
   });
 });
