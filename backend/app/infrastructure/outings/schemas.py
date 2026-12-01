@@ -133,12 +133,20 @@ class OutingResponse(BaseModel):
     author: OutingAuthorResponse = Field(..., description="Qui ha creat la sortida")
     created_at: UtcDatetime = Field(..., description="Creació (ISO 8601, UTC)")
     updated_at: UtcDatetime = Field(..., description="Última edició (ISO 8601, UTC)")
+    is_participant: bool = Field(
+        ...,
+        description=(
+            "Si la usuària de la sessió participa en la sortida; l'autora sempre hi "
+            "participa"
+        ),
+    )
 
     @classmethod
-    def of(cls, details: OutingDetails) -> OutingResponse:
+    def of(cls, details: OutingDetails, *, is_participant: bool) -> OutingResponse:
         outing = details.outing
         fields: dict[str, Any] = outing.model_dump(exclude={"author_id"})
         fields["author"] = details.author.model_dump()
+        fields["is_participant"] = is_participant
         return cls.model_validate(fields)
 
 
