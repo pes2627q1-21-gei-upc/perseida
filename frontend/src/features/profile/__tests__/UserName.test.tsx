@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import i18n from '../../../shared/i18n';
+import { touch } from '../../../shared/theme';
 import { UserName } from '../components/UserName';
 
 const mockPush = jest.fn();
@@ -45,7 +46,7 @@ describe('UserName (TG-669 criterion 1)', () => {
     await render(<UserName userId="u-1" name="Marta Vidal" />);
 
     const link = screen.getByRole('link', { name: 'Marta Vidal' });
-    expect(link).toHaveStyle({ minHeight: 24 });
+    expect(link).toHaveStyle({ minHeight: 24, justifyContent: 'center' });
   });
 
   it('can be tapped from at least 44 pt around it, without growing the line', async () => {
@@ -53,7 +54,8 @@ describe('UserName (TG-669 criterion 1)', () => {
 
     const link = screen.getByRole('link', { name: 'Marta Vidal' });
     const slop = link.props.hitSlop as number;
-    expect(24 + 2 * slop).toBeGreaterThanOrEqual(44);
+    // The slop grows the 24 pt line to the touch minimum, no more and no less.
+    expect(24 + 2 * slop).toBe(touch.min);
   });
 
   it('is plain text, not a link, without a user id (own name, unknown author)', async () => {
