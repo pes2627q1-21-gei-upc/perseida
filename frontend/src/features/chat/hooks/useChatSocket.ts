@@ -28,7 +28,7 @@ export interface ChatSocketHandlers {
 const SEEN_IDS_LIMIT = 200;
 
 /**
- * Live chat over the shared WebSocket, in a `room` (`chat:event:<eventId>` for an event). A new `joinAttempt` leaves the room and joins it
+ * Live chat over the shared WebSocket, in a `room` (`chat:<kind>:<id>` for an event or an outing). A new `joinAttempt` leaves the room and joins it
  * again (e.g. after the server refused to join it: the connection does not retry a refused join
  * by itself).
  */

@@ -44,6 +44,8 @@ const MESSAGES_PATH = `/api/outings/${OUTING_ID}/chat/messages`;
 
 let client: QueryClient;
 let calls: { method: string; path: string }[];
+// Once she is out the server refuses what the room asks for again.
+let left = false;
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -62,10 +64,12 @@ beforeEach(async () => {
   mockSocket.rooms = [];
   mockSocket.handlers = undefined;
   calls = [];
+  left = false;
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const path = new URL(request.url).pathname;
     calls.push({ method: request.method, path });
+    if (left) return problemResponse(403, 'FORBIDDEN');
     if (request.method === 'PUT' && path === ROOM_PATH) return jsonResponse(makeOutingRoom());
     if (request.method === 'GET' && path === MESSAGES_PATH)
       return jsonResponse(makePage([makeMessage(2, { author: PAU })]));
@@ -123,6 +127,7 @@ describe('useRoomLive, the room of an outing (TG-668)', () => {
   it('on being taken out it forgets the room and the history of the outing', async () => {
     await mountRoom();
     const before = calls.length;
+    left = true;
 
     await act(async () => mockSocket.handlers?.onRevoked());
 
