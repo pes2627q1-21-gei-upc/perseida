@@ -11,7 +11,7 @@ import {
   makeRoom,
   makeSubscribedEvent,
 } from '../../../../__mocks__/chat';
-import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
+import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { colors, spacing } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -530,7 +530,7 @@ describe('ChatRoomsScreen empty state announcement', () => {
 });
 
 describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
-  const OUTINGS = '/api/outings';
+  const OUTINGS = `/api/outings/${myOuting.id}`;
   const outingRoom = (text: string, sentAt: string) =>
     makeOutingRoom({
       id: 'room-outing',
@@ -544,7 +544,7 @@ describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
 
   it('lists the room of an outing next to the events, newest message first', async () => {
     answers[SUBSCRIPTIONS] = () => jsonResponse([leonids]);
-    answers[OUTINGS] = () => jsonResponse(outingPage([myOuting]));
+    answers[OUTINGS] = () => jsonResponse(myOuting);
     answers[ROOMS] = () =>
       jsonResponse([
         roomOf(leonids, 'Vell', '2026-11-17T10:00:00Z'),
@@ -559,33 +559,40 @@ describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
     expect(roomIds()).toEqual([`chat-room-outing-${myOuting.id}`, `chat-room-${leonids.id}`]);
   });
 
-  it('chains the pages of the outings to find the title of a room on a later page', async () => {
-    answers[SUBSCRIPTIONS] = () => jsonResponse([]);
-    answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
-    let calls = 0;
-    answers[OUTINGS] = () => {
-      calls += 1;
-      return jsonResponse(calls === 1 ? outingPage([otherOuting], 'c1') : outingPage([myOuting]));
-    };
+  it('asks for the outing of each outing room, with the token, and never for the list', async () => {
+    const otherPath = `/api/outings/${otherOuting.id}`;
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[otherPath] = () => jsonResponse(otherOuting);
+    answers[ROOMS] = () =>
+      jsonResponse([
+        outingRoom('Porto te', '2026-11-19T10:00:00Z'),
+        makeOutingRoom({ id: 'room-other', outing_id: otherOuting.id }),
+      ]);
 
     await renderScreen();
 
     expect(await screen.findByText('Perseides al Montsec')).toBeOnTheScreen();
-    expect(calls).toBe(2);
+    expect(await screen.findByText('Nit de Leonides')).toBeOnTheScreen();
+    expect(requestsTo(OUTINGS)).toHaveLength(1);
+    expect(requestsTo(OUTINGS)[0]?.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(requestsTo(otherPath)).toHaveLength(1);
+    expect(requestsTo('/api/outings')).toHaveLength(0);
   });
 
-  it('asks for the outings of the session to know their titles', async () => {
-    answers[OUTINGS] = () => jsonResponse(outingPage([myOuting]));
+  it('asks for no outing at all when there is no room of an outing', async () => {
+    answers[ROOMS] = () => jsonResponse([roomOf(leonids, 'Hola', '2026-11-19T10:00:00Z')]);
 
     await renderScreen();
 
     await screen.findByText('Leonids');
-    await waitFor(() => expect(requestsTo(OUTINGS)).toHaveLength(1));
-    expect(requestsTo(OUTINGS)[0]?.headers.get('Authorization')).toBe('Bearer access-1');
+    const outingRequests = fetchSpy.mock.calls
+      .map(([input]) => new URL((input as Request).url).pathname)
+      .filter((path) => path.startsWith('/api/outings'));
+    expect(outingRequests).toEqual([]);
   });
 
   it('opens the room of the outing when its row is tapped', async () => {
-    answers[OUTINGS] = () => jsonResponse(outingPage([myOuting]));
+    answers[OUTINGS] = () => jsonResponse(myOuting);
     answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
     await renderScreen();
 
@@ -605,7 +612,7 @@ describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
 
   it('lists an outing room even when the person follows no event', async () => {
     answers[SUBSCRIPTIONS] = () => jsonResponse([]);
-    answers[OUTINGS] = () => jsonResponse(outingPage([myOuting]));
+    answers[OUTINGS] = () => jsonResponse(myOuting);
     answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
 
     await renderScreen();
