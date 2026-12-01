@@ -109,7 +109,7 @@ describe('useOutings', () => {
     const { result } = await renderHook(() => useOutings({}), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' });
+    await waitFor(() => expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' }));
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
@@ -256,7 +256,7 @@ describe('taking part in an outing (TG-668)', () => {
       await result.current.mutateAsync().catch(() => undefined);
     });
 
-    expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' });
+    await waitFor(() => expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' }));
     expect(client.getQueryState(detailKey)?.isInvalidated).toBe(false);
   });
 
@@ -268,7 +268,9 @@ describe('taking part in an outing (TG-668)', () => {
       await result.current.mutateAsync().catch(() => undefined);
     });
 
-    expect(result.current.error).toMatchObject({ code: 'OUTING_AUTHOR_CANNOT_LEAVE' });
+    await waitFor(() =>
+      expect(result.current.error).toMatchObject({ code: 'OUTING_AUTHOR_CANNOT_LEAVE' }),
+    );
     expect(client.getQueryData(roomKey)).toEqual({ id: 'room' });
   });
 });
