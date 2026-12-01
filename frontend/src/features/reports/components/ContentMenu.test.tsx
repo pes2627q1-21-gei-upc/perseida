@@ -104,8 +104,8 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
       contentId: CONTENT_ID,
       reason: 'spam',
     });
-    // The dialog is gone: the confirmation lives in the menu, which is still there, as an alert.
-    expect(screen.getByRole('alert')).toHaveTextContent('Denúncia enviada. Gràcies.');
+    // The dialog is gone: the confirmation lives in the menu, which is still there, as a live region.
+    expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
     expect(trigger()).toBeOnTheScreen();
   });
 
@@ -163,5 +163,59 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
     await fireEvent.press(trigger());
 
     expect(screen.queryByText('Denúncia enviada. Gràcies.')).toBeNull();
+  });
+});
+
+describe('ContentMenu, after the report is sent (TG-80 criteri 1)', () => {
+  async function sendReport() {
+    await openReportDialog();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+    await screen.findByText('Denúncia enviada. Gràcies.');
+  }
+
+  it('announces the confirmation with one mechanism: a polite live region, not also an alert (Android reads both twice)', async () => {
+    await renderMenu();
+    await sendReport();
+
+    const notice = screen.getByText('Denúncia enviada. Gràcies.');
+    expect(notice.props.accessibilityLiveRegion).toBe('polite');
+    expect(notice.props.accessibilityRole).toBeUndefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not open the dialog again for the same content while the confirmation is shown', async () => {
+    const menu = (request: number) => (
+      <QueryClientProvider client={client}>
+        <ContentMenu contentType="outing" contentId={CONTENT_ID} reportRequest={request} />
+      </QueryClientProvider>
+    );
+    const view = await render(menu(0));
+    await fireEvent.press(trigger());
+    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+    await screen.findByText('Denúncia enviada. Gràcies.');
+
+    // The long press or the action of the screen reader ask for the dialog again.
+    await view.rerender(menu(1));
+
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
+  });
+
+  it('never shows the option «Denunciar» together with the confirmation', async () => {
+    await renderMenu();
+    await sendReport();
+
+    await fireEvent.press(trigger());
+
+    const confirmation = screen.queryByText('Denúncia enviada. Gràcies.');
+    const option = screen.queryByRole('button', { name: 'Denunciar' });
+    expect(confirmation !== null && option !== null).toBe(false);
   });
 });
