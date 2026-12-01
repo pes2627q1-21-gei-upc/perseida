@@ -94,14 +94,15 @@ def get_changed_domain_files(base_branch: str) -> list[str] | None:
         # cos i mutmut s'atura amb "no test case for any mutant".
         if Path(clean).name == "ports.py":
             continue
+        if clean.startswith("backend/"):
+            clean = clean[len("backend/") :]
+        if not Path(clean).is_file():
+            continue
         # Un fitxer de codis d'error només amb constants tampoc no té cap funció
         # que mutar: mutmut s'atura igual amb "no test case for any mutant".
         if Path(clean).name == "errors.py" and _has_no_functions(clean):
             continue
-        if clean.startswith("backend/"):
-            clean = clean[len("backend/") :]
-        if Path(clean).is_file():
-            files.append(clean)
+        files.append(clean)
 
     return sorted(set(files))
 
