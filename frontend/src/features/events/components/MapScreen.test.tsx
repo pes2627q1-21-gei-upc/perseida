@@ -754,6 +754,25 @@ describe('Events map screen with outings (TG-646)', () => {
       expect(outingRequests(spy)).toHaveLength(3);
     });
 
+    it('stops at a page that fails: it does not ask for it again and again, and keeps the earlier ones', async () => {
+      const spy = mockPages((cursor) =>
+        cursor === 'c1'
+          ? problemResponse(500, 'INTERNAL_ERROR')
+          : jsonResponse(outingPage([myOuting], 'c1')),
+      );
+
+      await renderScreen();
+
+      // The failed page (with its single retry) shows its warning: the chain has stopped there.
+      expect(await findWarning()).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
+      const settled = outingRequests(spy).length;
+      expect(settled).toBeLessThanOrEqual(3);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+      expect(outingRequests(spy)).toHaveLength(settled);
+      const html = await waitForMapHtml((page) => page.includes(myOuting.id));
+      expect(html).toContain(myOuting.id);
+    });
+
     it('lists the outings of all the pages', async () => {
       mockPages(twoPages);
       await renderScreen();
