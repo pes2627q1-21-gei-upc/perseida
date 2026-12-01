@@ -380,6 +380,15 @@
     "quizLink": "Pregunta del dia",
     "outingsLink": "Les meves sortides"
   },
+  "zones": {
+    "title": "Zones per observar",
+    "location": {
+      "locating": "Buscant la teva ubicació",
+      "denied": "Sense permís d'ubicació no et podem recomanar zones. El pots activar a la configuració del dispositiu.",
+      "unavailable": "No trobem la teva ubicació. Comprova que la ubicació del dispositiu està activada.",
+      "retry": "Torna a buscar la ubicació"
+    }
+  },
   "meetingPoints": {
     "title": "Punts de trobada",
     "loading": "Carregant punts de trobada",
