@@ -116,6 +116,7 @@
       "title": "No access"
     },
     "reports": {
+      "detailsLabel": "Reporter's comment: {{details}}",
       "empty": "No reports match these filters.",
       "list": {
         "label": "List of reports"
@@ -130,7 +131,12 @@
       },
       "resolve": {
         "dismissed": "Dismissed",
+        "hint": "Report of {{type}} for {{reason}}",
         "reviewed": "Reviewed"
+      },
+      "resolved": {
+        "dismissed": "Report marked as dismissed.",
+        "reviewed": "Report marked as reviewed."
       },
       "retry": "Try again",
       "retryHint": "Load the reports again",
@@ -142,7 +148,6 @@
       },
       "title": "Reports",
       "type": {
-        "all": "All",
         "chat_message": "Event chat",
         "direct_message": "Direct message",
         "label": "Content type",

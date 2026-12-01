@@ -116,6 +116,7 @@
       "title": "Sense accés"
     },
     "reports": {
+      "detailsLabel": "Comentari del denunciant: {{details}}",
       "empty": "No hi ha denúncies amb aquests filtres.",
       "list": {
         "label": "Llista de denúncies"
@@ -130,7 +131,12 @@
       },
       "resolve": {
         "dismissed": "Descartada",
+        "hint": "Denúncia de {{type}} per {{reason}}",
         "reviewed": "Revisada"
+      },
+      "resolved": {
+        "dismissed": "Denúncia marcada com a descartada.",
+        "reviewed": "Denúncia marcada com a revisada."
       },
       "retry": "Torna-ho a provar",
       "retryHint": "Torna a carregar les denúncies",
@@ -142,7 +148,6 @@
       },
       "title": "Denúncies",
       "type": {
-        "all": "Totes",
         "chat_message": "Xat d'esdeveniment",
         "direct_message": "Missatge directe",
         "label": "Tipus de contingut",

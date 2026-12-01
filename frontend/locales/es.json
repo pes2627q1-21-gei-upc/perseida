@@ -116,6 +116,7 @@
       "title": "Sin acceso"
     },
     "reports": {
+      "detailsLabel": "Comentario de quien denuncia: {{details}}",
       "empty": "No hay denuncias con estos filtros.",
       "list": {
         "label": "Lista de denuncias"
@@ -130,7 +131,12 @@
       },
       "resolve": {
         "dismissed": "Descartada",
+        "hint": "Denuncia de {{type}} por {{reason}}",
         "reviewed": "Revisada"
+      },
+      "resolved": {
+        "dismissed": "Denuncia marcada como descartada.",
+        "reviewed": "Denuncia marcada como revisada."
       },
       "retry": "Inténtalo de nuevo",
       "retryHint": "Vuelve a cargar las denuncias",
@@ -142,7 +148,6 @@
       },
       "title": "Denuncias",
       "type": {
-        "all": "Todas",
         "chat_message": "Chat de evento",
         "direct_message": "Mensaje directo",
         "label": "Tipo de contenido",
