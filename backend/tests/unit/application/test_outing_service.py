@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -198,9 +199,9 @@ async def test_list_cursor_continues_after_the_last_outing_of_the_page() -> None
 async def test_list_passes_the_decoded_cursor_and_limit_to_the_repository() -> None:
     # TG-644: el servei descodifica el cursor abans de cridar el repositori
     service, repository = _service()
-    recorded: dict[str, object] = {}
+    recorded: dict[str, Any] = {}
 
-    async def spy(now: datetime, **kwargs: object) -> object:
+    async def spy(now: datetime, **kwargs: Any) -> models.OutingRepositoryPage:
         recorded.update(kwargs)
         return await original(now, **kwargs)
 
