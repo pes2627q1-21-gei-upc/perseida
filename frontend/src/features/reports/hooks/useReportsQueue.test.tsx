@@ -160,6 +160,18 @@ describe('useReportsQueue (TG-80 criteris 5 i 6)', () => {
   });
 });
 
+/**
+ * The queue as a screen reads it. TanStack Query only renders the hook again for the properties
+ * read while it runs, so `data` and `isSuccess` are read here and not later from `result.current`:
+ * the test must not depend on `notifyOnChangeProps: 'all'`.
+ */
+function useWatchedQueue() {
+  const queue = useReportsQueue({ status: 'pending' });
+  void queue.data;
+  void queue.isSuccess;
+  return queue;
+}
+
 describe('useResolveReport (TG-80 criteri 7)', () => {
   it.each(['reviewed', 'dismissed'] as const)(
     'resolves the report as %s and fetches the queue again',
@@ -172,7 +184,7 @@ describe('useResolveReport (TG-80 criteri 7)', () => {
         }
         return jsonResponse(makeReportPage(resolved ? [] : [makeReport(1)]));
       });
-      const queue = await renderHook(() => useReportsQueue({ status: 'pending' }), { wrapper });
+      const queue = await renderHook(() => useWatchedQueue(), { wrapper });
       await waitFor(() => expect(queue.result.current.isSuccess).toBe(true));
 
       const { result } = await renderHook(() => useResolveReport(), { wrapper });
@@ -210,7 +222,7 @@ describe('useResolveReport (TG-80 criteri 7)', () => {
       gets += 1;
       return jsonResponse(makeReportPage(gets === 1 ? [makeReport(1)] : []));
     });
-    const queue = await renderHook(() => useReportsQueue({ status: 'pending' }), { wrapper });
+    const queue = await renderHook(() => useWatchedQueue(), { wrapper });
     await waitFor(() => expect(queue.result.current.isSuccess).toBe(true));
 
     const { result } = await renderHook(() => useResolveReport(), { wrapper });
