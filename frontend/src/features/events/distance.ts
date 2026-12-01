@@ -1,7 +1,5 @@
 import type { Position } from '../../shared/location/position';
 
-export type { Position };
-
 /** Mean radius of the Earth, in kilometres. */
 const EARTH_RADIUS_KM = 6371;
 
