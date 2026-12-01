@@ -5,10 +5,13 @@ import type { ReactNode } from 'react';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { saveTokens } from '../../auth/tokenStorage';
+import { chatKeys } from '../../chat/hooks/useChat';
 import {
   outingKeys,
   useCreateOuting,
   useDeleteOuting,
+  useJoinOuting,
+  useLeaveOuting,
   useOuting,
   useOutings,
   useUpdateOuting,
@@ -192,5 +195,80 @@ describe('mutations refresh the outings', () => {
     });
 
     expect(client.getQueryState(listKey)?.isInvalidated).toBe(false);
+  });
+});
+
+describe('taking part in an outing (TG-668)', () => {
+  const detailKey = outingKeys.detail(myOuting.id);
+  const roomKey = chatKeys.room(myOuting.id);
+  const messagesKey = chatKeys.messages(myOuting.id);
+
+  beforeEach(() => {
+    client.setQueryData(outingKeys.list({}), [myOuting]);
+    client.setQueryData(detailKey, myOuting);
+    client.setQueryData(chatKeys.rooms, []);
+    client.setQueryData(roomKey, { id: 'room' });
+    client.setQueryData(messagesKey, { pages: [], pageParams: [] });
+  });
+
+  it('keeps the room of the chat under a key of its own', () => {
+    expect(chatKeys.room('a')).toEqual(['chat', 'room', 'a']);
+  });
+
+  it('joining sends the PUT, refreshes the outings and the list of chat rooms', async () => {
+    const spy = mockFetch(() => new Response(null, { status: 201 }));
+    const { result } = await renderHook(() => useJoinOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+
+    const request = spy.mock.calls[0][0] as Request;
+    expect(request.method).toBe('PUT');
+    expect(new URL(request.url).pathname).toBe(`/api/outings/${myOuting.id}/participation`);
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(outingKeys.list({}))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(chatKeys.rooms)?.isInvalidated).toBe(true);
+  });
+
+  it('leaving sends the DELETE, refreshes the outings and forgets the room of its chat', async () => {
+    const spy = mockFetch(() => new Response(null, { status: 204 }));
+    const { result } = await renderHook(() => useLeaveOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+
+    const request = spy.mock.calls[0][0] as Request;
+    expect(request.method).toBe('DELETE');
+    expect(new URL(request.url).pathname).toBe(`/api/outings/${myOuting.id}/participation`);
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(chatKeys.rooms)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(roomKey)).toBeUndefined();
+    expect(client.getQueryData(messagesKey)).toBeUndefined();
+  });
+
+  it('a failed join leaves everything as it was', async () => {
+    mockFetch(() => problemResponse(404, 'OUTING_NOT_FOUND'));
+    const { result } = await renderHook(() => useJoinOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync().catch(() => undefined);
+    });
+
+    expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' });
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(false);
+  });
+
+  it('a failed leave keeps the room of the chat', async () => {
+    mockFetch(() => problemResponse(409, 'OUTING_AUTHOR_CANNOT_LEAVE'));
+    const { result } = await renderHook(() => useLeaveOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync().catch(() => undefined);
+    });
+
+    expect(result.current.error).toMatchObject({ code: 'OUTING_AUTHOR_CANNOT_LEAVE' });
+    expect(client.getQueryData(roomKey)).toEqual({ id: 'room' });
   });
 });
