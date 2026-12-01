@@ -13,9 +13,9 @@ from app.application.auth.errors import (
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
 )
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
-from app.domain.direct_chat.errors import USER_NOT_FOUND
 from app.domain.users.models import AccountStatus, User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service

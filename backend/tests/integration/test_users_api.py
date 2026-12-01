@@ -30,9 +30,9 @@ from app.application.auth.errors import (
     INVALID_SESSION,
 )
 from app.application.devices.device_service import DeviceService
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.domain.auth.models import SessionClaims, TokenType
-from app.domain.direct_chat.errors import USER_NOT_FOUND
 from app.infrastructure.auth.google_verifier import (
     GOOGLE_CERTS_URL,
     GoogleJwksVerifier,

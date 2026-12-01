@@ -8,10 +8,10 @@ from app.application.auth.errors import (
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
 )
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.application.users.user_service import UserService
-from app.domain.direct_chat.errors import USER_NOT_FOUND
 from app.domain.shared.account import AccountStatus
 from app.domain.shared.errors import ConflictError, NotFoundError
 from app.domain.shared.language import Language
