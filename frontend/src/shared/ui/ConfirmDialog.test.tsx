@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import { colors } from '../theme';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -94,6 +95,35 @@ describe('ConfirmDialog', () => {
     await renderDialog();
 
     expect(screen.getByRole('button', { name: 'Esborra' }).props.accessibilityState.busy).toBe(
+      false,
+    );
+  });
+
+  it('shows what the screen puts inside it (a form), between the message and the buttons (TG-80)', async () => {
+    await renderDialog({ children: <Text>Motius de la denúncia</Text> });
+
+    expect(screen.getByText('Motius de la denúncia')).toBeOnTheScreen();
+  });
+
+  it('shows no extra content by default', async () => {
+    await renderDialog();
+
+    expect(screen.queryByText('Motius de la denúncia')).toBeNull();
+  });
+
+  it('cannot be confirmed while confirmDisabled is set, and says so (TG-80)', async () => {
+    const { onConfirm } = await renderDialog({ confirmDisabled: true });
+
+    const confirm = screen.getByRole('button', { name: 'Esborra' });
+    expect(confirm.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('can be confirmed by default', async () => {
+    await renderDialog();
+
+    expect(screen.getByRole('button', { name: 'Esborra' }).props.accessibilityState.disabled).toBe(
       false,
     );
   });
