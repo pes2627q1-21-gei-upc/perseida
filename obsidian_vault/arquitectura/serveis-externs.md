@@ -2,9 +2,9 @@
 titol: "Serveis externs"
 tipus: arquitectura
 estat: vigent
-data: "2026-11-22"
-us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352"]
-font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10)"
+data: "2026-11-30"
+us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73"]
+font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30)"
 etiquetes: [arquitectura, integracions, nasa, google, fcm, esdeveniments]
 ---
 
@@ -49,7 +49,7 @@ Fonts i regles a [[0031-fonts-d-esdeveniments-sota-demanda]]. Implementat fins a
 
 - **Launch Library 2:** `GET https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=100&mode=normal` (`LAUNCH_LIBRARY_URL`, opcional, només https), sense clau. Client `LaunchLibraryEventSource` a `app/infrastructure/events/launch_library.py`, amb un `httpx.AsyncClient` propi creat al `lifespan` (timeout de connexió de 3 s i de 10 s per operació, `EVENTS_CONNECT_TIMEOUT_SECONDS` i `EVENTS_TIMEOUT_SECONDS`); sense reintents.
 - **Frescor:** marca `cache:events:launch_library_2` d'1 h a [[redis]]; si la crida falla, la marca dura 15 min i es serveixen els esdeveniments de [[postgres]].
-- **Quota:** com a molt una crida per hora per procés, encara que Redis estigui caigut o hi hagi peticions concurrents (el límit gratuït és de 15 per hora). Una crida refusada per la quota no és una fallada: torna els llançaments de l'última crida, perquè una consulta concurrent també els desi.
+- **Quota:** no hi ha límit propi d'enviaments, ni de dispositius per usuari, ni *rate limit* (limitació assumida, fora d'abast; vegeu l'ADR). Un error de quota de FCM arriba com a error per token i es tracta com a transitori (el token es conserva).
 - **Fixture:** `backend/tests/fixtures/launch_library_2_upcoming.json`, amb dos llançaments reals (10/11/2026, retallats als camps que es llegeixen) i dos d'incomplets.
 
 - **USNO:** `GET https://aa.usno.navy.mil/api/eclipses/solar/year?year=<any>` per a l'any en curs i el següent, sense clau, amb el mateix client HTTP i timeouts que Launch Library 2. Client `UsnoSolarEclipseSource` (`usno.py`). Si falla un dels dos anys, falla la font. Fixtures: `usno_solar_eclipses_2026.json` i `_2027.json` (reals, 10/11/2026).
@@ -65,7 +65,18 @@ El client inicia OAuth2 + PKCE amb Google; el backend valida el token de Google 
 
 ## FCM
 
-Notificacions push cap a l'app; les programades les dispara l'APScheduler de l'[[api]]. Les preferències es configuren per tipus, data i proximitat.
+Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]. Les programades les dispara l'APScheduler de l'[[api]]; el xat directe (TG-65) ja hi envia ([[chat]]).
+
+- **Llibreria:** `firebase-admin` **7.7.0** (versió fixada a `backend/pyproject.toml`). Crida l'API HTTP v1 de FCM amb `messaging.send_each_async`, un missatge per token, en trossos de com a màxim 500 (el límit de FCM per lot). No s'usa Expo Push Service.
+- **Adaptador:** `FirebasePushSender` (`app/infrastructure/push/firebase_sender.py`), darrere el port `PushSender`; una sola `firebase_admin.App` creada al `lifespan` ([[0017-injeccio-de-dependencies-i-services-singleton]]) i tancada a l'aturada.
+- **Credencials:** `FCM_CREDENTIALS_JSON`, el JSON del compte de servei de Firebase **en una sola línia** (`SecretStr`: no surt a cap `repr`, log ni traça; només es desembolcalla en crear l'aplicació). En producció ve del secret de GitHub `FCM_CREDENTIALS_JSON` i el CD el renderitza al `.env`; mai es versiona. Sense credencials, o amb un JSON invàlid o que no és un compte de servei, el backend arrenca igualment amb `DisabledPushSender`, que no envia res (retorna `TRANSIENT_ERROR` per a cada token) i deixa **un sol avís** en arrencar.
+- **Temps d'espera:** `FCM_TIMEOUT_SECONDS` (10 s per defecte, `asyncio.wait_for` a cada lot). **Sense reintents:** el push és best effort i el missatge següent ja ho torna a provar.
+- **Quota:** FCM no publica una quota per defecte que ens afecti a aquesta escala; els errors de quota arriben com a error per token (`QuotaExceededError`) i es tracten com a transitoris. No hi ha límit propi d'enviaments ni de dispositius per usuari (fora d'abast; vegeu l'ADR).
+- **Resultat per token:** enviat → `SENT`; `UNREGISTERED` o `INVALID_ARGUMENT` → `INVALID_TOKEN` (el token és mort i `PushService` el **purga**); qualsevol altre error per token (quota, servidor, credencials, `SENDER_ID_MISMATCH`) → `TRANSIENT_ERROR` (el token es conserva).
+- **Si FCM cau:** una crida sencera que falla, caduca o trenca l'SDK llança `ExternalServiceError` amb el codi `PUSH_UNAVAILABLE` (503 a l'endpoint de prova d'admin). Al xat directe `FcmPushNotifier` l'atrapa i només deixa un avís al log: el missatge ja és desat i la push mai fa fallar l'enviament.
+- **Seguretat als logs:** mai un token complet (s'hi posen els últims 6 caràcters) ni les credencials ni el text d'error de l'SDK, que podria citar el token.
+- **Avís conegut:** `messaging.Message(token=…)` emet un `DeprecationWarning` a `firebase-admin` 7.7; caldrà migrar a `fid` més endavant (fora d'abast de TG-73).
+- **Cap xarxa en tests:** els tests injecten un `send_each` fals; mai es crida FCM de veritat.
 
 ## Equips d'altres grups
 

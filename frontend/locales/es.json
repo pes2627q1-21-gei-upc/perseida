@@ -511,6 +511,12 @@
     "submitHint": "Envía la opción elegida",
     "title": "Pregunta del día"
   },
+  "notifications": {
+    "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
+    "dismiss": "Cerrar",
+    "openSettings": "Abrir los ajustes",
+    "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
+  },
   "outings": {
     "myTitle": "Mis salidas",
     "eventTitle": "Salidas del evento",

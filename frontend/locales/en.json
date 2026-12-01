@@ -511,6 +511,12 @@
     "submitHint": "Sends the chosen option",
     "title": "Question of the day"
   },
+  "notifications": {
+    "denied": "Notifications are turned off. Turn them on in settings so you never miss an event.",
+    "dismiss": "Close",
+    "openSettings": "Open settings",
+    "unavailable": "We can't turn on notifications on this device right now."
+  },
   "outings": {
     "myTitle": "My outings",
     "eventTitle": "Event outings",

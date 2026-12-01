@@ -291,7 +291,7 @@ The workflow `.github/workflows/android-release.yml` builds, signs and publishes
 
 | Type | Name |
 |---|---|
-| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1` |
+| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1`, `GOOGLE_SERVICES_JSON_BASE64` |
 | Variable | `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` |
 
 **Create a release:** after merging the `release/*` branch into `main`, run `git tag vX.Y.Z <main commit>` and `git push origin vX.Y.Z`.

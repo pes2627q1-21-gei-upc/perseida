@@ -331,6 +331,30 @@ The API does not start without `NASA_API_KEY`. In production it comes from the `
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | Spotwise base URL (Spotwise serves HTTP only) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Timeout of each request (recommended by Spotwise) |
 
+## Push notifications (FCM, TG-73)
+
+The API sends push notifications to Android devices through Firebase Cloud Messaging with `firebase-admin` 7.7.0 (decision: `obsidian_vault/decisions/0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens.md`; provider: `obsidian_vault/arquitectura/serveis-externs.md`). The app registers the FCM token of each device; the direct chat is the first consumer (when the recipient has no open WebSocket).
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/devices` | Body `{token, platform}` (`android` or `ios`). Registers or renews the device token of the session user; answers 200 `{id, platform}`. Idempotent: if the token belonged to another user it moves to this one |
+| `POST /api/devices/unregister` | Body `{token}`. Removes the token; 204 always (an unknown token, or another user's, also answers 204) |
+| `POST /api/auth/logout` | Optional body `{device_token}`: besides closing the session it unregisters that device. Always 204: a `device_token` that is not text is ignored, and if the unregistration fails the device is not removed (it goes by `google_sub`, so a suspended or deleted account is unregistered too) but the logout still answers 204 |
+| `POST /api/admin/devices/push-test` | Body `{user_id, title, body}`. Sends a test push to all the user's devices. Admin role only: 200 `{sent}`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE` if FCM does not answer |
+
+All of them need a session (401 `INVALID_SESSION`) and validate the body (422 `VALIDATION_ERROR`).
+
+- A token that FCM reports as dead (`UNREGISTERED` or `INVALID_ARGUMENT`) is purged; any other per-token error (quota, server, credentials) keeps it. Calls are sent in chunks of 500, with a timeout and no retries (best effort).
+- A direct-chat push has the sender's display name as title (`Perseida` if unknown), the text cut to 100 characters as body, and `conversation_id` as data.
+- Without `FCM_CREDENTIALS_JSON`, or with an invalid JSON, the API starts anyway with a sender that sends nothing and logs one warning.
+- Logs never carry a whole token (only the last 6 characters) or the credentials.
+- Not covered (out of scope): a limit of devices per user, rate limiting, iOS (APNs).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FCM_CREDENTIALS_JSON` | (empty: push disabled) | Firebase service account JSON **on a single line**. Secret: never commit it. In production it comes from the `FCM_CREDENTIALS_JSON` GitHub secret |
+| `FCM_TIMEOUT_SECONDS` | `10` | Timeout of each call to FCM |
+
 ## Daily quiz
 
 One astrophysics question per UTC day, the same for everyone, in Catalan, Spanish or English (TG-60). Contract: `obsidian_vault/arquitectura/contracte-quiz.md`.
@@ -489,7 +513,7 @@ The service checks participation, blocking, text, idempotency, rate limit and mo
 
 **Durability.** PostgreSQL commits the message and its outbox entry in one transaction. A dispatcher started with the app retries pending entries after a failed publication; delivery is at least once, so clients deduplicate by stable message id. A completed block before dispatch cancels publication of a pending entry while preserving history. Redis failure at the rate limiter rejects a new send before persistence; a publication failure or timeout after acceptance leaves the outbox pending. These semantics and their difference from the original literal TG-65 criterion are recorded in [ADR-0034](../obsidian_vault/decisions/0034-outbox-xat-directe.md), currently proposed.
 
-`CHAT_RATE_LIMIT_MESSAGES` and `CHAT_RATE_LIMIT_WINDOW_SECONDS` configure the message limit (defaults 10 per 10 seconds), using the shared chat counter. Typing uses a separate Redis counter with the same configured limit and window. `REDIS_SOCKET_TIMEOUT_SECONDS` (default 2) bounds the combined Redis publication for a direct message. Redis `PUBLISH` returns the number of recipient-channel subscribers at publication time: when it is zero, the dispatcher calls `PushNotifier`. This is an instantaneous estimate, not a delivery receipt. `NoopPushNotifier` performs no notification and is best effort; **TODO(TG-73)**: replace it with real push support, without adding FCM here.
+`CHAT_RATE_LIMIT_MESSAGES` and `CHAT_RATE_LIMIT_WINDOW_SECONDS` configure the message limit (defaults 10 per 10 seconds), using the shared chat counter. Typing uses a separate Redis counter with the same configured limit and window. `REDIS_SOCKET_TIMEOUT_SECONDS` (default 2) bounds the combined Redis publication for a direct message. Redis `PUBLISH` returns the number of recipient-channel subscribers at publication time: when it is zero, the dispatcher calls `PushNotifier`. This is an instantaneous estimate, not a delivery receipt. The push is sent by `FcmPushNotifier` (TG-73, see [Push notifications](#push-notifications-fcm-tg-73)); it is best effort and never fails the send.
 
 ## Testing and quality
 

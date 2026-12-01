@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { queryClient } from '../../shared/api/queryClient';
 import { clearSession } from './session';
+import * as SecureStore from 'expo-secure-store';
 import { getTokens, saveTokens } from './tokenStorage';
 
 // SecureStore is native: mock store stands in for device keychain
@@ -42,5 +43,27 @@ describe('clearSession helper (#232)', () => {
     await clearSession(customQc);
 
     expect(customQc.getQueryData(['custom-key'])).toBeUndefined();
+  });
+
+  it('TG-73: forgets that the notifications notice was closed, so the next person sees it', async () => {
+    await SecureStore.setItemAsync('perseida.notificationsNoticeDismissed', '1');
+
+    await clearSession();
+
+    expect(await SecureStore.getItemAsync('perseida.notificationsNoticeDismissed')).toBeNull();
+  });
+  it('TG-73: the push markers failing to clear never keep the session alive', async () => {
+    const real = jest.mocked(SecureStore.deleteItemAsync).getMockImplementation();
+    jest.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key: string) => {
+      if (key === 'perseida.deviceToken' || key === 'perseida.notificationsNoticeDismissed') {
+        throw new Error('secure store unavailable');
+      }
+      return real?.(key);
+    });
+
+    await expect(clearSession()).resolves.toBeUndefined();
+
+    expect(await getTokens()).toBeNull();
+    expect(queryClient.getQueryData(['test-query'])).toBeUndefined();
   });
 });
