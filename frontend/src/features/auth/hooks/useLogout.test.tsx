@@ -196,4 +196,24 @@ describe('useLogout with a registered device (TG-73 criterion 15)', () => {
     expect(await getRegisteredDeviceToken()).toBeNull();
     expect(mockReplace).toHaveBeenCalledWith(UNCONFIRMED);
   });
+  it('still closes the session on the server when the device marker cannot be read (web)', async () => {
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    const secureStore = jest.requireMock('expo-secure-store');
+    const real = secureStore.getItemAsync.getMockImplementation();
+    secureStore.getItemAsync.mockImplementation(async (key: string) => {
+      if (key === 'perseida.deviceToken') throw new Error('secure store unavailable');
+      return real?.(key);
+    });
+
+    await signOut();
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe('http://api.test/api/auth/logout');
+    expect(request.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(await request.text()).toBe('');
+    expect(await getTokens()).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith('/login');
+  });
 });
