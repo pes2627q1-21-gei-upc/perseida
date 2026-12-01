@@ -68,6 +68,8 @@ from app.infrastructure.push.dependencies import build_push_sender, close_push_s
 from app.infrastructure.quiz.router import router as quiz_router
 from app.infrastructure.realtime.config import RealtimeSettings
 from app.infrastructure.realtime.router import router as realtime_router
+from app.infrastructure.reports.router import admin_router as reports_admin_router
+from app.infrastructure.reports.router import router as reports_router
 from app.infrastructure.scheduler.dependencies import (
     get_job_scheduler,
     get_scheduler_settings,
@@ -242,6 +244,8 @@ def create_app() -> FastAPI:
     app.include_router(achievements_router, prefix="/api")
     app.include_router(outings_router, prefix="/api")
     app.include_router(posts_router, prefix="/api")
+    app.include_router(reports_router, prefix="/api")
+    app.include_router(reports_admin_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
