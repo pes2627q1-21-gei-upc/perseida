@@ -153,6 +153,15 @@ Textos aprovats per la persona responsable (TG-53, 17/11/2026). `EVENT_NOT_FOUND
 |---|---|---|---|---|---|---|---|
 | `MEETING_POINTS_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | Ara no podem recomanar locals. Torna-ho a provar d'aquí a una estona. | Ahora no podemos recomendar locales. Vuelve a intentarlo en un rato. | We can't recommend places right now. Please try again in a while. | application/meeting_points (constant; `SpotwiseSpaceClient` la llança si Spotwise no respon en 5 s, no s'hi pot connectar, respon 4xx/5xx o un cos que no és una llista JSON) |
 
+## Codis de les zones recomanades (TG-71, TG-72)
+
+Els defineix el backend de TG-71 (`GET /api/observation-zones/recommended`, encara no publicat a `develop`); el client de TG-72 ja els tradueix (`frontend/locales/`, clau `errors.<CODE>`).
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | Encara no hi ha previsió per a aquest esdeveniment. | Todavía no hay previsión para este evento. | There is no forecast for this event yet. | application/observation_zones (TG-71; `at` fora de l'interval ara..ara + 15 dies; el client no reintenta, TG-72) |
+| `WEATHER_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona. | Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato. | We can't check the weather right now. Please try again in a while. | application/observation_zones (TG-71; sense previsió ni cap desada; el client mostra el missatge amb reintent, TG-72) |
+
 ## Taula plantilla
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
