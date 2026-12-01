@@ -3,7 +3,7 @@ titol: "Serveis externs"
 tipus: arquitectura
 estat: vigent
 data: "2026-11-30"
-us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73"]
+us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69"]
 font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30)"
 etiquetes: [arquitectura, integracions, nasa, google, fcm, esdeveniments]
 ---
@@ -15,7 +15,7 @@ Serveis de tercers que Perseida no reimplementa. L'API els consulta des del back
 | Servei | Ús | Qui hi accedeix |
 |---|---|---|
 | NASA Open APIs | APOD (imatge astronòmica del dia), NeoWs (objectes propers a la Terra) | API |
-| Meteorologia i contaminació lumínica | Dades per a la recomanació de zones d'observació (juntament amb PostGIS) | API |
+| Open-Meteo | Previsió horària de núvols de les zones d'observació (TG-69) | API |
 | Google Identity | Inici de sessió: OAuth2 + PKCE; validació de tokens via JWKS | App (OAuth2 + PKCE), API (JWKS) |
 | Firebase Cloud Messaging (FCM) | Notificacions push | API |
 | Launch Library 2 (The Space Devs) | Llançaments de coets (esdeveniments `launch`) | API |
@@ -55,9 +55,14 @@ Fonts i regles a [[0031-fonts-d-esdeveniments-sota-demanda]]. Implementat fins a
 - **USNO:** `GET https://aa.usno.navy.mil/api/eclipses/solar/year?year=<any>` per a l'any en curs i el següent, sense clau, amb el mateix client HTTP i timeouts que Launch Library 2. Client `UsnoSolarEclipseSource` (`usno.py`). Si falla un dels dos anys, falla la font. Fixtures: `usno_solar_eclipses_2026.json` i `_2027.json` (reals, 10/11/2026).
 - **Skyfield i catàleg:** no criden cap servei extern; són càlculs i dades del repositori (vegeu [[0031-fonts-d-esdeveniments-sota-demanda]]).
 
-## Meteorologia i contaminació lumínica
+## Meteorologia i contaminació lumínica (TG-69)
 
-Les fonts concretes no estan fixades als documents consultats: només es parla d'«APIs meteorològiques i de contaminació lumínica». La recomanació de zones combina aquestes dades amb la ubicació de l'esdeveniment i consultes de proximitat PostGIS ([[postgres]]).
+Decisió a [[0037-fonts-de-meteorologia-i-contaminacio-luminica]]. La recomanació de zones (TG-71) combina aquestes dades amb la proximitat de PostGIS ([[postgres]]).
+
+- **Open-Meteo:** `GET https://api.open-meteo.com/v1/forecast?latitude=<lat1,lat2,…>&longitude=<lon1,lon2,…>&hourly=cloud_cover&forecast_days=16&timezone=UTC` (`OPEN_METEO_URL`, opcional, només https), sense clau. Una sola crida per a totes les zones; la resposta és una llista (un objecte per a una sola zona). Client `OpenMeteoCloudForecastClient` (`app/infrastructure/observation_zones/open_meteo.py`), port `CloudForecastSource`. Timeout de connexió de 3 s i de 10 s per a tota la crida, amb `asyncio.timeout` perquè els de httpx són per fase (`OPEN_METEO_CONNECT_TIMEOUT_SECONDS`, `OPEN_METEO_TIMEOUT_SECONDS`); sense reintents. El `lifespan` obre un sol `httpx.AsyncClient`, hi construeix el client (`app.state.cloud_forecast_source`) i crea l'`asyncio.Lock` (`app.state.sky_conditions_lock`) amb què les peticions concurrents amb la cache buida fan una sola crida; `SkyConditionsServiceDep` (`dependencies.py`) en fa el service per petició ([[0017-injeccio-de-dependencies-i-services-singleton]]). Una hora sense `cloud_cover` es descarta; un error HTTP, un timeout, un cos que no és JSON, un nombre de previsions diferent del de zones, hores que no són UTC o una nuvolositat fora de 0–100 són `WEATHER_UNAVAILABLE`.
+- **Cache i fallades:** `SkyConditionsService` (`app/application/observation_zones/`) desa cada previsió 1 h (com a molt fins a mitjanit UTC) i una còpia de 24 h; una previsió sense cap hora amb núvols és una fallada i no es desa; si Open-Meteo falla, serveix la còpia i no el torna a cridar en 15 min; sense cap previsió que cobreixi l'instant, 503 `WEATHER_UNAVAILABLE` (claus a [[redis]]).
+- **Fixtures:** `backend/tests/fixtures/open_meteo_two_zones.json` (Montsec i Garraf) i `open_meteo_one_zone.json` (Montsec), respostes reals del 30/11/2026 amb un dia d'hores.
+- **Contaminació lumínica:** no es consulta cap servei. Cada zona porta una classe de Bortle fixa a `zones.json`, llegida al visor públic de [lightpollutionmap.info](https://www.lightpollutionmap.info) (World Atlas 2015); la seva API demana una clau.
 
 ## Google Identity
 

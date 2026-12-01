@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from app.domain.observation_zones.errors import OBSERVATION_ZONE_BORTLE_INVALID
+from app.domain.shared.errors import ValidationError as DomainValidationError
 from app.infrastructure.observation_zones import load_zones
 from app.infrastructure.observation_zones.load_zones import read_zones
 
@@ -66,6 +68,57 @@ def test_tg70_c5_a_zone_out_of_range_fails_the_load(tmp_path: Path) -> None:
 
     with pytest.raises(ValidationError):
         read_zones(bad)
+
+
+def test_tg69_c1_every_zone_has_a_bortle_class_read_on_the_light_pollution_map() -> (
+    None
+):
+    entries = json.loads(ZONES.read_text(encoding="utf-8"))
+
+    for entry in entries:
+        assert type(entry["bortle_class"]) is int, entry["name"]
+        assert entry["bortle_source_url"].startswith(
+            "https://www.lightpollutionmap.info/"
+        ), entry["name"]
+    assert all(1 <= zone.bortle_class <= 9 for zone in read_zones(ZONES))
+
+
+def test_tg69_c1_a_zone_with_a_bortle_class_out_of_range_fails_the_load(
+    tmp_path: Path,
+) -> None:
+    bad = tmp_path / "zones.json"
+    bad.write_text(
+        json.dumps(
+            [
+                {
+                    "id": str(uuid.uuid7()),
+                    "name": "Too bright",
+                    "latitude": 41.4,
+                    "longitude": 2.2,
+                    "bortle_class": 10,
+                    "source_url": "https://example.org",
+                    "bortle_source_url": "https://www.lightpollutionmap.info/",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DomainValidationError) as error:
+        read_zones(bad)
+
+    assert error.value.code == OBSERVATION_ZONE_BORTLE_INVALID
+
+
+def test_tg69_c1_the_migration_fills_the_zones_with_the_classes_of_the_file() -> None:
+    # The migration cannot read zones.json (it changes); both must agree.
+    from tests.integration.test_alembic import bortle_migration
+
+    entries = json.loads(ZONES.read_text(encoding="utf-8"))
+
+    assert {
+        entry["id"]: entry["bortle_class"] for entry in entries
+    } == bortle_migration().BORTLE_CLASSES
 
 
 async def test_tg70_c5_main_loads_the_file_in_one_transaction_and_disposes(
