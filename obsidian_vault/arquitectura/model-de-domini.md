@@ -3,7 +3,7 @@ titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-01"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668"]
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80"]
 font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
@@ -55,7 +55,7 @@ Classes del diagrama UML de la incepció 2 (§7), agrupades pels seus quatre paq
 
 | Classe | Atributs |
 |---|---|
-| `ContentReport` | `reportId: ID`, `status: String`, `createdAt: DateTime` |
+| `ContentReport` | `reportId: ID`, `status: String`, `createdAt: DateTime`; implementat a TG-80: vegeu [[#Denúncia de contingut (implementat)]] |
 | `Notification` | `notificationId: ID`, `notificationType: String`, `scheduledAt: DateTime` |
 | `NotificationPreference` | `preferenceId: ID`, `eventType: String`, `dateCriteria: String`, `proximityCriteria: String` |
 
@@ -172,6 +172,22 @@ Mòdul `app/{domain,application,infrastructure}/devices/` (TG-73). Decisió a [[
 - **Serveis:** `DeviceService` (`register`, `unregister` i `unregister_quietly`, que el tancament de sessió fa servir i que no propaga errors) i `PushService.send_to_user`, que envia a tots els tokens de l'usuari, **purga** els `INVALID_TOKEN` i conserva els `TRANSIENT_ERROR`. Contracte per a les notificacions programades (#75): `PushSender.send` i `DeviceRegistry.tokens_of`.
 - **Persistència:** taula `device_registrations` (migració `c4e8a1d7b392`): `id` `UUID` amb `uuidv7()`, `user_id` amb FK a `users` `ON DELETE CASCADE` i índex, `token` `UNIQUE`, `CHECK` sobre `platform` i `created_at`/`updated_at` `timestamptz` ([[0023-convencions-del-model-de-dades]]).
 - **Esborrat de compte:** els dispositius cauen per `CASCADE` només amb l'esborrat real de la fila d'usuari.
+
+## Denúncia de contingut (implementat)
+
+Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona denuncia un missatge del xat d'esdeveniment, un missatge directe, una sortida o una publicació; un moderador o administrador revisa la cua des del panell. Resoldre només canvia l'estat: ocultar el contingut és una US a part (TG-740).
+
+| Entitat | Camps | Notes |
+|---|---|---|
+| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia |
+
+- **Enums:** `ReportedContentType` (`chat_message`, `direct_message`, `outing`, `post`; no hi ha `event`: un esdeveniment no es denuncia), `ReportReason` (`spam`, `harassment`, `offensive`, `other`) i `ReportStatus` (`pending`, `reviewed`, `dismissed`).
+- **Regles:** `details` s'ometen si queden buits i fan com a màxim 500 caràcters (`REPORT_DETAILS_TOO_LONG`). No es pot denunciar el contingut propi (`CANNOT_REPORT_OWN_CONTENT`, 422) ni dues vegades el mateix (`ALREADY_REPORTED`, 409). Només es resol una denúncia pendent: `resolve(pending)` és invàlid (`INVALID_REPORT_RESOLUTION`) i una ja resolta dona `REPORT_ALREADY_RESOLVED` (409).
+- **Excerpt:** `content_excerpt` és una còpia del text del contingut en el moment de denunciar, de fins a 500 caràcters (el tall el fa `create()`). No segueix les edicions ni els esborrats posteriors. Per a una sortida és el títol, més la descripció si n'hi ha. Privadesa: d'un missatge directe només es desa el missatge denunciat, no la conversa.
+- **Ports:** `ContentReportRepository` (`add`, `get`, `update`, `list_reports`) i `ReportableContent.find(content_type, content_id, reporter_id)`, que retorna `ReportedContent(author_id, excerpt)` o `None`. Un missatge directe d'una conversa on la denunciant no participa dona el mateix `None` que un contingut inexistent: 404 `REPORTED_CONTENT_NOT_FOUND`, indistingible.
+- **Servei:** `ReportService` (`create_report`, `list_reports`, `resolve_report`); la resolució queda al log amb l'id de la denúncia, l'estat nou i el moderador.
+- **Persistència:** taula `content_reports` (migració `b7f4a2c9e815`): `id` amb `uuidv7()`, `reporter_id` amb FK a `users` `ON DELETE CASCADE`, `content_id` **sense FK** (apunta a quatre taules), `CHECK` sobre `content_type`, `reason` i `status`, `UNIQUE(reporter_id, content_type, content_id)` (cobreix la cursa de dues denúncies idèntiques) i índex `(status, created_at, id)` per a la cua ([[0023-convencions-del-model-de-dades]]). L'`UPDATE` de resoldre afegeix `AND status = 'pending'` perquè, de dues resolucions simultànies, es mantingui la primera.
+- **Cua:** de la denúncia més antiga a la més nova, amb cursor opac `(created_at, id)` i filtres per estat (per defecte `pending`) i tipus.
 
 ## Esdeveniment astronòmic (implementat)
 

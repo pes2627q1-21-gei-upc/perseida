@@ -3,7 +3,7 @@ titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-01"
-us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669"]
+us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -313,11 +313,29 @@ SPA amb React Native Web: gestió i suspensió d'usuaris, supervisió d'esdeveni
 ### Esquelet i accessibilitat (TG-77, #587 i #588)
 
 - **Marc de totes les pàgines:** `AdminShell` (`features/admin/components`) va al layout `(admin)/panel/_layout.tsx`, dins del guardià (`AdminGate` → `AdminShell` → `Slot`). Pinta l'escena de cel i llac de `SkyBackground` (sense la pluja de Perseides del login), una barra de vidre a dalt amb el nom «Perseida» (no es tradueix) i el `LogoutButton`, i la pàgina a sota amb scroll i amplada màxima d'escriptori (`breakpoints.desktop`, 1280 px). Les seccions futures el hereten sense repetir-lo.
-- **Inici i seccions:** `PanelHome` mostra el missatge de benvinguda (`admin.home.welcome`, fix i sense el nom de la persona) com a títol de la pantalla i una targeta per cada entrada de `PANEL_SECTIONS` (`features/admin/panelSections.ts`). La llista és **buida a propòsit**: cada US (TG-78 usuaris, TG-79 supervisió i mètriques, TG-80 denúncies) hi afegeix `{ href, titleKey }` i la seva ruta a `src/app/(admin)/panel/`; la targeta surt sola.
+- **Inici i seccions:** `PanelHome` mostra el missatge de benvinguda (`admin.home.welcome`, fix i sense el nom de la persona) com a títol de la pantalla i una targeta per cada entrada de `PANEL_SECTIONS` (`features/admin/panelSections.ts`). Cada US (TG-78 usuaris, TG-79 supervisió i mètriques; TG-80 denúncies ja hi és) hi afegeix `{ href, titleKey }` i la seva ruta a `src/app/(admin)/panel/`; la targeta surt sola.
 - **Accessibilitat (WCAG 2.2 AA):** un enllaç «Salta al contingut» és el primer que arriba el teclat, invisible fins que té el focus, i mou el focus a la pàgina (`moveFocusTo`, `src/shared/a11y`, que a la web, sense `sendAccessibilityEvent`, fa `focus()` a l'element). La barra és una regió `banner` i la pàgina una `main`, totes dues amb nom (`admin.topBar.label` i `admin.main.label`). L'avís de «Sense accés» és una regió `polite`. Les targetes i l'enllaç de salt mostren l'anell de focus (`colors.focusRing`) amb `onFocus`/`onBlur`. Sense límit d'escala del text (`maxFontSizeMultiplier`), decidit amb la persona responsable.
 - **Textos:** `admin.*` a `ca`, `es` i `en` (`home`, `main`, `noAccess`, `skipToContent`, `topBar`); un test comprova que l'inici, la barra i «Sense accés» surten sencers als tres idiomes i que canviar d'idioma amb la pantalla oberta canvia el text.
-- **No comprovat encara:** el focus visible dels botons compartits (`QuietButton` i `GelButton` no dibuixen anell propi), el contrast mesurat sobre el pitjor fons i la prova amb un lector de pantalla real.
+- **No comprovat encara:** el contrast mesurat sobre el pitjor fons i la prova amb un lector de pantalla real. L'anell de focus de `QuietButton`, `GelChip` i `GelSegmented` ja existeix (TG-80); `GelButton` encara no en dibuixa.
 - **Publicació:** el CD compila el panell i el deixa a `admin_dist` ([[nginx-proxy-manager]], TG-77 #589).
+
+### Denúncies: cua del panell (TG-80)
+
+- **Pàgina:** targeta «Denúncies» a `PANEL_SECTIONS` i ruta `(admin)/panel/reports.tsx`, que exporta `ReportsQueue` (`features/reports/components`, amb `ReportFilters` i `ReportRow`). Només hi entren `admin` i `moderator` (`AdminGate`).
+- **Dades:** `features/reports/api/reports.ts` (`listReports`, `resolveReport`, `createReport`) i els hooks `useReportsQueue` (`useInfiniteQuery`, el cursor és el `next_cursor`) i `useResolveReport`, que torna a demanar la cua en acabar, també si el servidor la rebutja (un 409 o 404 vol dir que la fila en pantalla és vella). API a [[api#Denúncies de contingut (TG-80)]].
+- **Filtres:** estat (`GelSegmented`, per defecte pendents) i tipus (`GelChip` dins d'un grup; prémer el xip seleccionat el desmarca).
+- **Accions i estats:** «Revisada» i «Descartada» només a les files pendents, amb tots els botons ocupats mentre hi ha una resolució en marxa; càrrega, buit i error amb `StatusPanel`; l'error en resoldre és una alerta inline (no hi ha cap component Toast); l'èxit s'anuncia en una regió viva i el focus va al títol.
+- **Superfície:** opaca (`glassSolid`), sense `BlurView` nou, com `PanelHome`; escriptori en files amb columnes i mòbil en targetes. El text denunciat i el comentari de la denunciant es renderitzen com a text pla, amb l'etiqueta «Comentari del denunciant».
+- **Accessibilitat:** els botons compartits `QuietButton`, `GelChip` i `GelSegmented` mostren ara l'anell de focus del tema (`focusRingShadow`, WCAG 2.4.7); això resol el punt «no comprovat encara» de l'esquelet.
+- **Textos:** `admin.reports.*` i `errors.*` a ca, es i en.
+
+### Denúncies: acció «Denunciar» a l'app (TG-80)
+
+- **`ContentMenu`** (`features/reports/components`): un `GelIconButton` «⋯» («Més accions») que obre un petit panell opac amb «Denunciar», el qual munta el `ReportDialog`. Després d'enviar, mostra l'avís «Denúncia enviada. Gràcies.» en una regió viva (i `useAnnounceOnIos`).
+- **`ReportDialog`:** sobre `ConfirmDialog` (ampliat amb `children`, desplaçables i amb alçada màxima, i `confirmDisabled`). Motius com a `GelChip` d'elecció única i un camp opcional de detalls de fins a 500 caràcters; «Denunciar» desactivat fins triar motiu. Els errors (`ALREADY_REPORTED`, `REPORTED_CONTENT_NOT_FOUND`, `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG`) surten dins el diàleg, que es manté obert amb l'estat conservat.
+- **On surt:** publicacions (`PostItem`), sortides (`OutingDetailScreen`), missatges de xat d'esdeveniment i directes (`MessageBubble`; `reportType` tria el tipus). Mai al contingut propi, mentre no se sap qui és la sessió, ni als missatges pendents, fallits o incerts.
+- **Xat:** la bombolla denunciable és un `Pressable` amb pulsació llarga i l'acció d'accessibilitat `report`; el «⋯» és visible però amagat del lector de pantalla, perquè l'acció ja el cobreix.
+- **Límits coneguts:** els motius són `GelChip` amb rol `checkbox` (no hi ha variant `radio`), no es gestiona explícitament el retorn del focus en tancar el diàleg i no s'ha provat amb TalkBack ni VoiceOver.
 
 ## Estructura planificada
 
