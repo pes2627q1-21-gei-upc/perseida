@@ -1,5 +1,6 @@
 """SkyConditionsService: Open-Meteo forecast, cache and fallbacks (TG-69)."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -14,7 +15,10 @@ from app.domain.observation_zones.models import CloudForecast, HourlyCloudCover
 from app.domain.shared.errors import ValidationError
 from app.domain.shared.location import Location
 from tests.fakes.cache import FakeCache
-from tests.fakes.observation_zones import FakeCloudForecastSource
+from tests.fakes.observation_zones import (
+    FakeCloudForecastSource,
+    SlowCloudForecastSource,
+)
 
 NOW = datetime(2026, 12, 1, 18, 20, tzinfo=UTC)
 MONTSEC = Location(latitude=42.051897, longitude=0.729644)
@@ -217,3 +221,41 @@ async def test_tg69_c5_an_instant_out_of_range_does_not_call_open_meteo(
 
     assert error.value.code == OBSERVATION_TIME_OUT_OF_RANGE
     assert source.calls == []
+
+
+async def test_tg69_c3_concurrent_requests_with_an_empty_cache_make_one_call() -> None:
+    # Review of PR #187: without a shared lock, each request called Open-Meteo.
+    source = SlowCloudForecastSource([_forecast(MONTSEC, 10)])
+    cache = FakeCache()
+    lock = asyncio.Lock()
+    # One service per request, sharing the lock, as SkyConditionsServiceDep does.
+    services = [
+        SkyConditionsService(source, cache, clock=lambda: NOW, lock=lock)
+        for _ in range(3)
+    ]
+
+    covers = await asyncio.gather(
+        *(service.cloud_cover([MONTSEC], NOW) for service in services)
+    )
+
+    assert covers == [[10], [10], [10]]
+    assert source.calls == [[MONTSEC]]
+
+
+async def test_tg69_c4_requests_waiting_for_a_failed_call_do_not_call_again() -> None:
+    source = SlowCloudForecastSource([_forecast(MONTSEC, 10)])
+    source.failing = True
+    cache = FakeCache()
+    lock = asyncio.Lock()
+    services = [
+        SkyConditionsService(source, cache, clock=lambda: NOW, lock=lock)
+        for _ in range(2)
+    ]
+
+    results = await asyncio.gather(
+        *(service.cloud_cover([MONTSEC], NOW) for service in services),
+        return_exceptions=True,
+    )
+
+    assert all(isinstance(result, ExternalServiceError) for result in results)
+    assert source.calls == [[MONTSEC]]

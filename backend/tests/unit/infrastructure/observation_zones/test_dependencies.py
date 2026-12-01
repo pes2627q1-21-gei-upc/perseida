@@ -1,8 +1,9 @@
 """Wiring of the sky conditions (TG-69, review of PR #187, ADR-0017)."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
@@ -20,9 +21,31 @@ from app.infrastructure.observation_zones.dependencies import (
     open_meteo_timeout,
 )
 from tests.fakes.cache import FakeCache
-from tests.fakes.observation_zones import FakeCloudForecastSource
+from tests.fakes.observation_zones import (
+    FakeCloudForecastSource,
+    SlowCloudForecastSource,
+)
 
 MONTSEC = Location(latitude=42.051897, longitude=0.729644)
+
+
+def _conn(source: FakeCloudForecastSource) -> Any:
+    """The request: the source and the lock that the lifespan leaves."""
+    state = SimpleNamespace(
+        cloud_forecast_source=source, sky_conditions_lock=asyncio.Lock()
+    )
+    return SimpleNamespace(app=SimpleNamespace(state=state))
+
+
+def _forecast(cover: int) -> CloudForecast:
+    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    return CloudForecast(
+        location=MONTSEC,
+        hours=[
+            HourlyCloudCover(time=now + timedelta(hours=hour), cloud_cover=cover)
+            for hour in range(2)
+        ],
+    )
 
 
 def _settings(monkeypatch: pytest.MonkeyPatch, **env: str) -> OpenMeteoSettings:
@@ -62,21 +85,21 @@ async def test_tg69_c6_the_source_calls_the_configured_url(
 
 
 async def test_tg69_the_service_uses_the_source_built_in_the_lifespan() -> None:
-    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
-    forecast = CloudForecast(
-        location=MONTSEC,
-        hours=[
-            HourlyCloudCover(time=now + timedelta(hours=hour), cloud_cover=40)
-            for hour in range(2)
-        ],
-    )
-    source = FakeCloudForecastSource([forecast])
-    conn = SimpleNamespace(
-        app=SimpleNamespace(state=SimpleNamespace(cloud_forecast_source=source))
-    )
+    source = FakeCloudForecastSource([_forecast(40)])
 
-    service = get_sky_conditions_service(cast(Any, conn), FakeCache())
+    service = get_sky_conditions_service(_conn(source), FakeCache())
 
     assert isinstance(service, SkyConditionsService)
     assert await service.cloud_cover([MONTSEC]) == [40]
+    assert source.calls == [[MONTSEC]]
+
+
+async def test_tg69_c3_the_services_of_concurrent_requests_share_the_lock() -> None:
+    # Review of PR #187: one Open-Meteo call for requests that arrive together.
+    source = SlowCloudForecastSource([_forecast(40)])
+    conn, cache = _conn(source), FakeCache()
+    services = [get_sky_conditions_service(conn, cache) for _ in range(3)]
+
+    await asyncio.gather(*(service.cloud_cover([MONTSEC]) for service in services))
+
     assert source.calls == [[MONTSEC]]
