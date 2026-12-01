@@ -63,3 +63,34 @@ class FakeOutingRepository:
             outings=[self._details(outing) for outing in page],
             next_cursor=next_cursor,
         )
+
+
+class FakeOutingParticipants:
+    """In-memory OutingParticipants (TG-668): who joined which outing.
+
+    A second ``add`` of the same ``(user_id, outing_id)`` keeps the first one.
+    """
+
+    def __init__(self) -> None:
+        self.joined: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
+
+    async def add(
+        self, user_id: uuid.UUID, outing_id: uuid.UUID, joined_at: datetime
+    ) -> bool:
+        key = (user_id, outing_id)
+        if key in self.joined:
+            return False
+        self.joined[key] = joined_at
+        return True
+
+    async def remove(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> None:
+        self.joined.pop((user_id, outing_id), None)
+
+    async def is_participant(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> bool:
+        return (user_id, outing_id) in self.joined
+
+    async def participating(
+        self, user_id: uuid.UUID, outing_ids: Iterable[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        wanted = set(outing_ids)
+        return {outing for owner, outing in self.joined if owner == user_id} & wanted
