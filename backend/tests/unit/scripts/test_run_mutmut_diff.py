@@ -93,3 +93,22 @@ def test_un_fitxer_que_no_es_errors_no_s_ignora_encara_que_siguin_constants(
     assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
         "app/domain/outings/limits.py"
     ]
+
+
+def test_llegeix_el_fitxer_d_errors_amb_la_ruta_relativa_a_backend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # La CI executa l'script des de backend/: la ruta del diff porta el prefix
+    # `backend/` i s'ha de treure abans de llegir el fitxer.
+    _fake_git_diff(monkeypatch, ["backend/app/domain/outings/errors.py"])
+    read: list[Path] = []
+
+    def fake_read_text(self: Path, **_kwargs: object) -> str:
+        read.append(self)
+        return 'OUTING_NOT_FOUND = "OUTING_NOT_FOUND"\n'
+
+    monkeypatch.setattr(Path, "read_text", fake_read_text)
+
+    run_mutmut_diff.get_changed_domain_files("origin/develop")
+
+    assert read == [Path("app/domain/outings/errors.py")]
