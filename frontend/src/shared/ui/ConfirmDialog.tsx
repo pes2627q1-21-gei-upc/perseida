@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { readingMaxWidth, useTheme } from '../theme';
 import { GelButton } from './GelButton';
@@ -23,6 +23,9 @@ interface Props {
   children?: ReactNode;
 }
 
+/** Share of the window height the content may take; the buttons always stay below it. */
+const CONTENT_MAX_HEIGHT_RATIO = 0.5;
+
 /**
  * Asks before something that cannot be undone. A glass panel over a veil, in a Modal so it
  * works on every platform (`Alert.alert` does nothing on the web): the system sends the focus
@@ -41,6 +44,7 @@ export function ConfirmDialog({
   children,
 }: Props) {
   const { colors, spacing, typography } = useTheme();
+  const { height } = useWindowDimensions();
 
   return (
     <Modal
@@ -65,7 +69,15 @@ export function ConfirmDialog({
                 {title}
               </Text>
               <Text style={[typography.body, { color: colors.text.primary }]}>{message}</Text>
-              {children}
+              {children && (
+                <ScrollView
+                  testID="confirm-dialog-content"
+                  style={{ maxHeight: height * CONTENT_MAX_HEIGHT_RATIO }}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {children}
+                </ScrollView>
+              )}
               <View style={[styles.actions, { gap: spacing.sm }]}>
                 <QuietButton label={cancelLabel} onPress={onCancel} />
                 <GelButton
