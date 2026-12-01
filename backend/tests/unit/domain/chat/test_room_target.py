@@ -53,7 +53,7 @@ def test_tg668_a_target_is_frozen() -> None:
 
 def test_tg668_a_target_of_another_kind_does_not_exist() -> None:
     with pytest.raises(PydanticValidationError):
-        RoomTarget(kind="group", ref_id=EVENT_ID)  # type: ignore[arg-type]
+        RoomTarget(kind="group", ref_id=EVENT_ID)
 
 
 def test_tg668_the_websocket_room_of_a_target_is_derived_from_its_kind() -> None:
