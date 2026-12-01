@@ -12,6 +12,7 @@ import {
 export const chatKeys = {
   all: ['chat'] as const,
   rooms: ['chat', 'rooms'] as const,
+  room: (id: string) => [...chatKeys.all, 'room', id] as const,
   messages: (eventId: string) => [...chatKeys.all, 'messages', eventId] as const,
 };
 

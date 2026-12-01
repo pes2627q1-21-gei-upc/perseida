@@ -8,10 +8,13 @@ import {
 import { useEffect } from 'react';
 
 import type { AppError } from '../../../shared/errors';
+import { chatKeys } from '../../chat/hooks/useChat';
 import {
   createOuting,
   deleteOuting,
   getOuting,
+  joinOuting,
+  leaveOuting,
   listOutings,
   type Outing,
   type OutingChanges,
@@ -95,5 +98,39 @@ export function useDeleteOuting() {
   return useMutation<void, AppError, string>({
     mutationFn: deleteOuting,
     onSuccess: refresh,
+  });
+}
+
+/**
+ * Taking part in an outing changes who can be in its chat: the outings and the list of chat
+ * rooms (the room of the outing is there or not) are read again.
+ */
+function useRefreshAfterMembership() {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshOutings();
+  return async () => {
+    await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: chatKeys.rooms })]);
+  };
+}
+
+export function useJoinOuting(id: string) {
+  const refresh = useRefreshAfterMembership();
+  return useMutation<void, AppError, void>({
+    mutationFn: () => joinOuting(id),
+    onSuccess: refresh,
+  });
+}
+
+/** Leaving also forgets the room and the history of the chat that was open: they are not hers. */
+export function useLeaveOuting(id: string) {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshAfterMembership();
+  return useMutation<void, AppError, void>({
+    mutationFn: () => leaveOuting(id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: chatKeys.room(id) });
+      queryClient.removeQueries({ queryKey: chatKeys.messages(id) });
+      return refresh();
+    },
   });
 }

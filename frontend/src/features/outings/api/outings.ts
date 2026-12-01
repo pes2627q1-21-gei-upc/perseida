@@ -61,6 +61,22 @@ export async function updateOuting(id: string, changes: OutingChanges): Promise<
   return data;
 }
 
+/** Takes the person of the session into the outing (idempotent; the answer has no body). */
+export async function joinOuting(id: string): Promise<void> {
+  await api.PUT('/api/outings/{outing_id}/participation', {
+    params: { path: { outing_id: id } },
+    headers: await authHeaders(),
+  });
+}
+
+/** Takes her out of it (idempotent). The author cannot: OUTING_AUTHOR_CANNOT_LEAVE (409). */
+export async function leaveOuting(id: string): Promise<void> {
+  await api.DELETE('/api/outings/{outing_id}/participation', {
+    params: { path: { outing_id: id } },
+    headers: await authHeaders(),
+  });
+}
+
 export async function deleteOuting(id: string): Promise<void> {
   await api.DELETE('/api/outings/{outing_id}', {
     params: { path: { outing_id: id } },

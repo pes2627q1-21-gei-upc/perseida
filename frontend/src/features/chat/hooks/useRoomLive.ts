@@ -21,7 +21,7 @@ function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
  */
 export function useRoomLive(id: string, kind: RoomKind = 'event') {
   const room = useQuery<ChatRoom, AppError>({
-    queryKey: [...chatKeys.all, 'room', id],
+    queryKey: chatKeys.room(id),
     queryFn: () => ensureRoom(id, kind),
     retry: retryOnceIfTransient,
   });
