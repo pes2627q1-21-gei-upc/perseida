@@ -43,6 +43,7 @@ from app.infrastructure.logging import configure_logging
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.router import router as meeting_points_router
+from app.infrastructure.notifications.router import router as notifications_router
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
@@ -186,6 +187,7 @@ def create_app() -> FastAPI:
     app.include_router(apod_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
+    app.include_router(notifications_router, prefix="/api")
     app.include_router(realtime_router, prefix="/api")
     app.include_router(events_router, prefix="/api")
     app.include_router(subscriptions_router, prefix="/api")

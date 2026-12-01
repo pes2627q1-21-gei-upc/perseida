@@ -59,6 +59,9 @@ POSTS_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "422", "5xx"]
 # Filters the schema accepts can still be a declared 422 together: a range of more
 # than 90 days, ``from`` after ``to`` or lat without lon (TG-51).
 EVENTS_LIST_EXPECTED_STATUSES = ["2xx", "422", "429", "5xx"]
+# "At least one lead time when there are categories" links two fields and the schema
+# cannot say so: a valid body still answers a declared 422 (TG-74).
+NOTIFICATION_PREFERENCES_EXPECTED_STATUSES = ["2xx", "401", "403", "422", "5xx"]
 POSTS_OPERATIONS = (
     "POST /api/events/{event_id}/posts",
     "GET /api/events/{event_id}/posts",
@@ -162,6 +165,16 @@ def api_schema() -> Iterator[Any]:
                         "checks": {
                             "positive_data_acceptance": {
                                 "expected-statuses": OUTING_EXPECTED_STATUSES
+                            }
+                        },
+                    },
+                    {
+                        "include-name": "PUT /api/users/me/notification-preferences",
+                        "checks": {
+                            "positive_data_acceptance": {
+                                "expected-statuses": (
+                                    NOTIFICATION_PREFERENCES_EXPECTED_STATUSES
+                                )
                             }
                         },
                     },

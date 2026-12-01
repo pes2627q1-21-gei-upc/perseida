@@ -186,11 +186,13 @@ forbidden_modules = [
 ]
 [[tool.importlinter.contracts]]
 # TG-74: the notification preferences keep their own category enum (a test checks it
-# against EventCategory); Location lives in app.domain.shared. TG-75 will add
-# app.application.notifications here.
+# against EventCategory); Location lives in app.domain.shared.
 name = "The notifications do not import other features"
 type = "forbidden"
-source_modules = ["app.domain.notifications"]
+source_modules = [
+    "app.domain.notifications",
+    "app.application.notifications",
+]
 forbidden_modules = [
     "app.domain.achievements",
     "app.domain.apod",

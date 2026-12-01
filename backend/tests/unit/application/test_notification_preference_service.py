@@ -2,11 +2,11 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from app.application.notifications.notification_preference_service import (
     NotificationPreferenceService,
 )
-
 from app.domain.notifications.models import (
     LeadTime,
     NotificationCategory,
@@ -132,7 +132,7 @@ async def test_tg74_replace_replaces_the_existing_one_keeping_id_and_created_at(
 
 async def test_tg74_replace_is_idempotent() -> None:
     repository = FakeNotificationPreferenceRepository()
-    values = {
+    values: dict[str, Any] = {
         "categories": [NotificationCategory.LUNAR],
         "lead_times": [LeadTime.SEVEN_DAYS],
         "location": BARCELONA,
