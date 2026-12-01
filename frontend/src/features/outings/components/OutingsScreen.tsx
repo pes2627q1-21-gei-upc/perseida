@@ -40,10 +40,20 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
                 topInset={topInset}
                 onSelect={(id) => router.push(`/outings/${id}`)}
                 onEndReached={() => {
-                  if (outings.hasNextPage && !outings.isFetchingNextPage)
+                  if (
+                    outings.hasNextPage &&
+                    !outings.isFetchingNextPage &&
+                    !outings.isFetchNextPageError
+                  )
                     void outings.fetchNextPage();
                 }}
                 loadingMore={outings.isFetchingNextPage}
+                loadMoreError={outings.isFetchNextPageError ? outings.error.code : undefined}
+                onRetryMore={
+                  outings.isFetchNextPageError && outings.error.retryable
+                    ? () => void outings.fetchNextPage()
+                    : undefined
+                }
               />
             )}
             {rows?.length === 0 && (
@@ -53,7 +63,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
               />
             )}
             {outings.isPending && <OutingsStatus state="loading" />}
-            {outings.isError && (
+            {outings.isError && !rows && (
               <OutingsStatus
                 state="error"
                 code={outings.error.code}
@@ -61,7 +71,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
               />
             )}
           </View>
-          {outings.isSuccess && (
+          {rows && (
             <View
               style={[
                 styles.actions,
