@@ -2,7 +2,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Warning, WarningCircle } from 'phosphor-react-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  type AccessibilityActionEvent,
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -175,7 +183,18 @@ export function MessageBubble({
   const mine = item.kind === 'pending' || item.mine;
   // Only a message of someone else that the server already has can be reported: it has an id.
   const reportableId = item.kind === 'message' && !item.mine ? item.message.id : undefined;
-  const reportActions = [{ name: 'report', label: t('reports.menu.report') }];
+  // Only a reportable message is pressable: a long press or a custom action of a screen reader
+  // reach the same dialog as the button. The others are plain views.
+  const Bubble = reportableId ? Pressable : View;
+  const reportProps = reportableId
+    ? {
+        onLongPress: () => setReportRequest((count) => count + 1),
+        accessibilityActions: [{ name: 'report', label: t('reports.menu.report') }],
+        onAccessibilityAction: (event: AccessibilityActionEvent) => {
+          if (event.nativeEvent.actionName === 'report') setReportRequest((count) => count + 1);
+        },
+      }
+    : {};
   const surface = bubbleSurface(theme.colors, mine, reduceTransparency);
   const styles = createStyles(theme, surface, reduceTransparency);
   const you = t('chat.you');
@@ -221,23 +240,13 @@ export function MessageBubble({
           </ActionSurface>
         )
       }
-      <Pressable
+      <Bubble
         ref={bubble}
         testID={`chat-message-${item.key}`}
         accessible
         accessibilityLabel={label}
         accessibilityState={{ busy: sending }}
-        // A long press or a custom action of a screen reader reach the same dialog as the button.
-        onLongPress={reportableId ? () => setReportRequest((count) => count + 1) : undefined}
-        accessibilityActions={reportableId ? reportActions : undefined}
-        onAccessibilityAction={
-          reportableId
-            ? (event) => {
-                if (event.nativeEvent.actionName === 'report')
-                  setReportRequest((count) => count + 1);
-              }
-            : undefined
-        }
+        {...reportProps}
         {...webFocusable}
         style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOthers]}
       >
@@ -252,12 +261,13 @@ export function MessageBubble({
             <Text style={styles.statusText}>{t('chat.message.sending')}</Text>
           </View>
         )}
-      </Pressable>
+      </Bubble>
       {reportableId && (
         <ContentMenu
           contentType={reportType}
           contentId={reportableId}
           reportRequest={reportRequest}
+          hiddenFromScreenReader
         />
       )}
       {item.kind === 'pending' && problem !== '' && (
