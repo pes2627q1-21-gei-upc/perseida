@@ -13,7 +13,6 @@ from app.domain.devices.ports import DeviceRegistry, PushSender
 
 logger = logging.getLogger(__name__)
 
-_VISIBLE_TOKEN_CHARS = 6
 
 
 class DeviceService:
@@ -53,12 +52,10 @@ class DeviceService:
         try:
             await self._registry.unregister_by_google_sub(google_sub, token.strip())
         except Exception as exc:
-            # Never the whole token in the logs: only its last characters.
-            tail = token.strip()[-_VISIBLE_TOKEN_CHARS:]
+            # Nothing of the token in the log: it comes from the request, so even its
+            # last characters would be user-controlled text in a log line.
             logger.warning(
-                "Could not unregister the device ...%s on logout: %s",
-                tail,
-                type(exc).__name__,
+                "Could not unregister a device on logout: %s", type(exc).__name__
             )
 
 
