@@ -1,9 +1,10 @@
 import uuid
 
-from sqlalchemy import Select, exists, or_, select, true
+from sqlalchemy import Select, exists, select, true, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 from sqlmodel import col, tuple_
 
 from app.application.chat.errors import CHAT_ROOM_NOT_FOUND
@@ -212,8 +213,8 @@ class SqlChatRepository:
 
     async def list_rooms_of(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:
         # One query: the rooms of the events the user follows and of the outings she
-        # takes part in and, per room,
-        # its latest message through a LATERAL that reads the history index.
+        # takes part in and, per room, its latest message through a LATERAL that
+        # reads the history index.
         last = (
             select(ChatMessageRow)
             .where(col(ChatMessageRow.room_id) == col(ChatRoomRow.id))
@@ -221,13 +222,23 @@ class SqlChatRepository:
             .limit(1)
             .lateral("last_message")
         )
-        subscribed = exists().where(
-            col(EventSubscriptionRow.event_id) == col(ChatRoomRow.event_id),
-            col(EventSubscriptionRow.user_id) == user_id,
-        )
-        participating = exists().where(
-            col(OutingParticipantRow.outing_id) == col(ChatRoomRow.outing_id),
-            col(OutingParticipantRow.user_id) == user_id,
+        # The source is the rooms of the user, found from her subscriptions and
+        # participations (PK/FK indexes), not a filter over every room. Aliases
+        # keep the subqueries from correlating with the outer ``chat_rooms``.
+        event_rooms, outing_rooms = aliased(ChatRoomRow), aliased(ChatRoomRow)
+        own_rooms = union_all(
+            select(col(event_rooms.id))
+            .join(
+                EventSubscriptionRow,
+                col(EventSubscriptionRow.event_id) == col(event_rooms.event_id),
+            )
+            .where(col(EventSubscriptionRow.user_id) == user_id),
+            select(col(outing_rooms.id))
+            .join(
+                OutingParticipantRow,
+                col(OutingParticipantRow.outing_id) == col(outing_rooms.outing_id),
+            )
+            .where(col(OutingParticipantRow.user_id) == user_id),
         )
         statement = (
             select(
@@ -245,7 +256,7 @@ class SqlChatRepository:
             .select_from(ChatRoomRow)
             .outerjoin(last, true())
             .outerjoin(UserRow, col(UserRow.id) == last.c.author_id)
-            .where(or_(subscribed, participating))
+            .where(col(ChatRoomRow.id).in_(own_rooms))
             .order_by(
                 last.c.sent_at.desc().nulls_last(),
                 col(ChatRoomRow.created_at).desc(),
