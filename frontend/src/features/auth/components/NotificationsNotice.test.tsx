@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Linking, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
@@ -82,27 +82,40 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
     ['denied', 'notifications.denied'],
     ['unavailable', 'notifications.unavailable'],
   ] as const)(
-    'explains the %s state, announced politely to screen readers',
+    'explains the %s state and announces only the message to screen readers',
     async (status, key) => {
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+
       await renderNotice(status);
 
-      const text = screen.getByText(i18n.t(key));
-      expect(text).toBeOnTheScreen();
-      expect(hasLiveRegion(text as never)).toBe(true);
+      expect(screen.getByText(i18n.t(key))).toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(i18n.t(key));
     },
   );
 
-  it('keeps the live region mounted before the message appears, so screen readers announce it', async () => {
+  it('announces the message once when it appears, never the buttons', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     const view = await renderNotice('pending');
-    const region = screen.getByTestId('notifications-live-region');
-    expect(region.props.accessibilityLiveRegion).toBe('polite');
-    expect(screen.queryByText(i18n.t('notifications.denied'))).toBeNull();
+    expect(announce).not.toHaveBeenCalled();
 
     await view.rerender(tree('denied'));
+    await view.rerender(tree('denied'));
 
-    expect(screen.getByTestId('notifications-live-region')).toBe(region);
-    expect(screen.getByText(i18n.t('notifications.denied'))).toBeOnTheScreen();
-    expect(hasLiveRegion(screen.getByText(i18n.t('notifications.denied')) as never)).toBe(true);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(i18n.t('notifications.denied'));
+    for (const button of screen.getAllByRole('button')) {
+      expect(hasLiveRegion(button as never)).toBe(false);
+    }
+  });
+
+  it('does not announce anything when the strip stays hidden', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await SecureStore.setItemAsync('perseida.notificationsNoticeDismissed', '1');
+
+    await renderNotice('denied');
+
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it('reads message, then "Open settings", then "Close"', async () => {
