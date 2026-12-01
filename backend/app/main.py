@@ -63,6 +63,7 @@ from app.infrastructure.scheduler.dependencies import (
 )
 from app.infrastructure.scheduler.jobs import register_jobs
 from app.infrastructure.streaks.router import router as streaks_router
+from app.infrastructure.supervision.router import router as supervision_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
 from app.infrastructure.users.router import router as users_router
@@ -219,6 +220,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router, prefix="/api")
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
+    app.include_router(supervision_router, prefix="/api")
     install_openapi_cleanup(app)
     return app
 

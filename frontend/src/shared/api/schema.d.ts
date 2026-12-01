@@ -756,6 +756,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/metrics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mètriques d'ús (administració)
+     * @description Xifres agregades de la plataforma: usuaris, actius, registres nous i activitat dels últims 7 i 30 dies. Es calculen com a molt cada 5 minuts.
+     */
+    get: operations['get_usage_metrics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Esdeveniments publicats (administració)
+     * @description Llista els esdeveniments amb les seves subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc, paginats per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Es pot filtrar per categoria i per dies d'inici (UTC, tots dos inclosos).
+     */
+    get: operations['list_supervised_events'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1719,6 +1759,70 @@ export interface components {
        */
       current_count: number;
     };
+    /** SupervisedEventPageResponse */
+    SupervisedEventPageResponse: {
+      /**
+       * Items
+       * @description De l'inici més tardà al més primerenc
+       */
+      items: components['schemas']['SupervisedEventResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /** SupervisedEventResponse */
+    SupervisedEventResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      id: string;
+      /**
+       * Title
+       * @description Títol
+       */
+      title: string;
+      /**
+       * Category
+       * @description Categoria de l'esdeveniment
+       */
+      category: string;
+      /**
+       * Source
+       * @description Font de les dades
+       */
+      source: string;
+      /**
+       * Starts At
+       * Format: date-time
+       * @description Inici (UTC)
+       */
+      starts_at: string;
+      /**
+       * Ends At
+       * Format: date-time
+       * @description Final (UTC)
+       */
+      ends_at: string;
+      /**
+       * Subscriptions
+       * @description Subscripcions
+       */
+      subscriptions: number;
+      /**
+       * Posts
+       * @description Publicacions
+       */
+      posts: number;
+      /**
+       * Outings
+       * @description Sortides
+       */
+      outings: number;
+    };
     /** TokenResponse */
     TokenResponse: {
       /**
@@ -1758,6 +1862,40 @@ export interface components {
       /** @description Nou idioma preferit */
       preferred_language: components['schemas']['Language'];
     };
+    /** UsageMetricsResponse */
+    UsageMetricsResponse: {
+      /**
+       * Generated At
+       * Format: date-time
+       * @description Moment del càlcul (UTC)
+       */
+      generated_at: string;
+      /**
+       * Total Users
+       * @description Comptes actius no esborrats
+       */
+      total_users: number;
+      /**
+       * Active Today
+       * @description Usuaris amb inici de sessió o ratxa avui (dia UTC)
+       */
+      active_today: number;
+      /**
+       * Active Last 7 Days
+       * @description Usuaris amb inici de sessió o ratxa en els últims 7 dies
+       */
+      active_last_7_days: number;
+      /** @description Registres nous */
+      new_users: components['schemas']['WindowCountsResponse'];
+      /** @description Subscripcions a esdeveniments */
+      subscriptions: components['schemas']['WindowCountsResponse'];
+      /** @description Publicacions */
+      posts: components['schemas']['WindowCountsResponse'];
+      /** @description Sortides creades */
+      outings: components['schemas']['WindowCountsResponse'];
+      /** @description Missatges de xat (sales i xat directe) */
+      chat_messages: components['schemas']['WindowCountsResponse'];
+    };
     /** UserResponse */
     UserResponse: {
       /**
@@ -1790,6 +1928,19 @@ export interface components {
        * @description Data d'alta del compte (UTC)
        */
       created_at: string;
+    };
+    /** WindowCountsResponse */
+    WindowCountsResponse: {
+      /**
+       * Last 7 Days
+       * @description Últims 7 dies
+       */
+      last_7_days: number;
+      /**
+       * Last 30 Days
+       * @description Últims 30 dies
+       */
+      last_30_days: number;
     };
   };
   responses: never;
@@ -4514,6 +4665,120 @@ export interface operations {
         };
       };
       /** @description Spotwise no respon o falla (`MEETING_POINTS_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_usage_metrics: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les mètriques del moment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UsageMetricsResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_supervised_events: {
+    parameters: {
+      query?: {
+        /** @description Categoria de l'esdeveniment */
+        category?: ('lunar' | 'solar' | 'meteor_shower' | 'launch') | null;
+        /** @description Primer dia d'inici (YYYY-MM-DD, UTC) */
+        starts_from?: string | null;
+        /** @description Últim dia d'inici (YYYY-MM-DD, UTC) */
+        starts_to?: string | null;
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Esdeveniments per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina d'esdeveniments. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SupervisedEventPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`SUPERVISION_INVALID_CURSOR`), rang de dates invertit (`SUPERVISION_INVALID_RANGE`) o paràmetres mal formats (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
