@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TopBar } from './TopBar';
@@ -28,7 +28,9 @@ describe('TopBar title (TG-669)', () => {
     const onTitlePress = jest.fn();
     await renderBar({ onTitlePress, titleHint: 'Obre el perfil de Laia' });
 
-    const link = screen.getByRole('link', { name: 'Laia' });
+    // The header stays, with the link inside it (WCAG 1.3.1).
+    const header = screen.getByRole('header');
+    const link = within(header).getByRole('link', { name: 'Laia' });
     expect(link.props.accessibilityHint).toBe('Obre el perfil de Laia');
     await fireEvent.press(link);
 

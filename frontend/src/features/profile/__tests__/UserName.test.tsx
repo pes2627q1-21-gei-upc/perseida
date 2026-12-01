@@ -48,6 +48,14 @@ describe('UserName (TG-669 criterion 1)', () => {
     expect(link).toHaveStyle({ minHeight: 24 });
   });
 
+  it('can be tapped from at least 44 pt around it, without growing the line', async () => {
+    await render(<UserName userId="u-1" name="Marta Vidal" />);
+
+    const link = screen.getByRole('link', { name: 'Marta Vidal' });
+    const slop = link.props.hitSlop as number;
+    expect(24 + 2 * slop).toBeGreaterThanOrEqual(44);
+  });
+
   it('is plain text, not a link, without a user id (own name, unknown author)', async () => {
     await render(<UserName name="Tu" />);
 
