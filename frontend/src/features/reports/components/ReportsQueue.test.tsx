@@ -162,11 +162,11 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
     await renderQueue();
 
     const row = (await screen.findAllByTestId('report-row'))[0];
-    expect(row).toHaveTextContent('Sortida');
-    expect(row).toHaveTextContent('Assetjament');
-    expect(row).toHaveTextContent('Insisteix cada dia');
-    expect(row).toHaveTextContent('Sortida a la muntanya');
-    expect(row).toHaveTextContent(formatEventDateTime(report.created_at, 'ca'));
+    expect(row).toHaveTextContent('Sortida', { exact: false });
+    expect(row).toHaveTextContent('Assetjament', { exact: false });
+    expect(row).toHaveTextContent('Insisteix cada dia', { exact: false });
+    expect(row).toHaveTextContent('Sortida a la muntanya', { exact: false });
+    expect(row).toHaveTextContent(formatEventDateTime(report.created_at, 'ca'), { exact: false });
   });
 
   it('shows no details when the reporter gave none', async () => {
@@ -174,8 +174,8 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
     await renderQueue();
 
     const row = (await screen.findAllByTestId('report-row'))[0];
-    expect(row).not.toHaveTextContent('null');
-    expect(row).toHaveTextContent('Contingut denunciat 1');
+    expect(row).not.toHaveTextContent('null', { exact: false });
+    expect(row).toHaveTextContent('Contingut denunciat 1', { exact: false });
   });
 
   it('keeps the order of the API, oldest first', async () => {
@@ -184,8 +184,8 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
 
     const rows = await screen.findAllByTestId('report-row');
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent('Contingut denunciat 1');
-    expect(rows[2]).toHaveTextContent('Contingut denunciat 3');
+    expect(rows[0]).toHaveTextContent('Contingut denunciat 1', { exact: false });
+    expect(rows[2]).toHaveTextContent('Contingut denunciat 3', { exact: false });
   });
 });
 
