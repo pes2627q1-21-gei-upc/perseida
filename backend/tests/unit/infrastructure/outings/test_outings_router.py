@@ -30,7 +30,7 @@ from tests.fakes.auth import (
     InMemorySessionStore,
 )
 from tests.fakes.events import FakeEventRepository
-from tests.fakes.outings import FakeOutingRepository
+from tests.fakes.outings import FakeOutingParticipants, FakeOutingRepository
 from tests.fakes.users import InMemoryUserRepository
 
 PROBLEM_JSON = "application/problem+json"
@@ -74,7 +74,10 @@ async def _client(
         InMemoryUserRepository(ME)
     )
     app.dependency_overrides[get_outing_service] = lambda: OutingService(
-        repo, FakeEventRepository([]), lambda: NOW
+        repo,
+        FakeEventRepository([]),
+        lambda: NOW,
+        participants=FakeOutingParticipants(),
     )
     tokens = await auth.login("google-id-token")
     async with AsyncClient(
