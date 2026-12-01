@@ -137,6 +137,7 @@ export function DirectConversationScreen({
         onLoadOlder={live.loadOlder}
         onRetry={(id) => void live.retry(id)}
         onDiscard={live.discard}
+        reportType="direct_message"
       />
     );
   }
