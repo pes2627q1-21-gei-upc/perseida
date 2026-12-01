@@ -613,7 +613,11 @@ async def test_public_profile_returns_only_public_fields_of_another_user(
     body = response.json()
     assert response.status_code == 200
     assert datetime.fromisoformat(body.pop("created_at")).tzinfo is not None
-    assert body == {"id": other_id, "display_name": "Ana", "avatar_url": None}
+    assert body == {
+        "id": other_id,
+        "display_name": "Ana",
+        "avatar_url": "https://example.com/ana.png",
+    }
 
 
 async def test_public_profile_requires_a_session(client: AsyncClient) -> None:
