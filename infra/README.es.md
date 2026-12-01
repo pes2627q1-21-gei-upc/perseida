@@ -58,7 +58,7 @@ flowchart TB
   4. Publica el **APK** del frontend en una release de GitHub.
 - Versionado: SemVer a partir de `0.1.0`, una release por sprint, automatizado por el pipeline.
 - Rollback: automático cuando falla el healthcheck, manual con `deploy.sh --rollback <tag>` (véase *Despliegue en producción (CD)* más abajo).
-- El repositorio también contiene una automatización que desbloquea tareas de Taiga (`.github/workflows/taiga-unblock.yml`).
+- El repositorio también contiene una automatización que desbloquea US, tareas e issues de Taiga (`.github/workflows/taiga-unblock.yml`, cada 15 minutos): desmarca el elemento cuando todos los `#N` de su nota de bloqueo (`Bloquejada per: #31, #33`) están cerrados. Formato y detalle en `obsidian_vault/convencions/definition-of-done.md`.
 
 ## GHCR — Permisos y visibilidad del paquete
 

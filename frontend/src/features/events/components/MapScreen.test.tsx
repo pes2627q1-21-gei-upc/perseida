@@ -321,11 +321,35 @@ describe('Events map screen', () => {
     expect(path).toBe(`/meeting-points/${launchEvent.id}`);
   });
 
+  it('opens the zones of the event from its summary (TG-72)', async () => {
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.sheet.zones') }));
+
+    // The route is /zones/<eventId>, given as a path or as a pathname with params.
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    const [target] = mockRouter.push.mock.calls[0] as [
+      string | { pathname: string; params: { eventId: string } },
+    ];
+    const path =
+      typeof target === 'string'
+        ? target
+        : target.pathname.replace('[eventId]', target.params.eventId);
+    expect(path).toBe(`/zones/${launchEvent.id}`);
+  });
+
   // Found trying the app on a phone (TG-352): the sheet is a Modal, so it must not cover the
   // screen just opened; changed requirement of the person: coming back, the sheet is there again.
   it.each([
     ['the outings', 'events.sheet.outings'],
     ['the meeting points', 'events.sheet.meetingPoints'],
+    ['the zones', 'events.sheet.zones'],
   ])(
     'hides the summary while %s are shown, and shows it again coming back (TG-352)',
     async (_, key) => {
