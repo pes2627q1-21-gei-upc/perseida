@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
@@ -16,6 +16,10 @@ interface Props {
   topInset?: number;
   /** Opens the outing the person taps. */
   onSelect: (id: string) => void;
+  /** The end of the list was reached: the next page can be asked for (TG-644). */
+  onEndReached?: () => void;
+  /** The next page is on its way: a loading indicator closes the list. */
+  loadingMore?: boolean;
 }
 
 /** One outing: title, when it starts and who organises it. It goes on glass, as one button. */
@@ -53,8 +57,16 @@ function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void })
 }
 
 /** List of outings (TG-629): the ones of a person or the ones of an event. */
-export function OutingList({ outings, label, topInset = 0, onSelect }: Props) {
-  const { spacing } = useTheme();
+export function OutingList({
+  outings,
+  label,
+  topInset = 0,
+  onSelect,
+  onEndReached,
+  loadingMore = false,
+}: Props) {
+  const { t } = useTranslation();
+  const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -68,7 +80,17 @@ export function OutingList({ outings, label, topInset = 0, onSelect }: Props) {
           <OutingRow outing={item} onPress={() => onSelect(item.id)} />
         </GlassPanel>
       )}
-      ListFooterComponent={<View style={{ height: insets.bottom }} />}
+      onEndReached={onEndReached}
+      ListFooterComponent={
+        <View style={{ height: insets.bottom }}>
+          {loadingMore && (
+            <ActivityIndicator
+              color={colors.text.primary}
+              accessibilityLabel={t('outings.loading')}
+            />
+          )}
+        </View>
+      }
       contentContainerStyle={[
         styles.content,
         {

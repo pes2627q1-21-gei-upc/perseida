@@ -1,4 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type UseInfiniteQueryResult,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import type { AppError } from '../../../shared/errors';
 import {
@@ -10,6 +17,7 @@ import {
   type OutingChanges,
   type OutingDraft,
   type OutingFilter,
+  type OutingPage,
   updateOuting,
 } from '../api/outings';
 
@@ -24,13 +32,30 @@ function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
   return failureCount < 1 && error.retryable;
 }
 
-/** The future outings of the filter. Online only. */
+/** The future outings of the filter, one page per cursor (TG-644). Online only. */
 export function useOutings(filter: OutingFilter) {
-  return useQuery<Outing[], AppError>({
+  return useInfiniteQuery<
+    OutingPage,
+    AppError,
+    { pages: OutingPage[]; pageParams: (string | undefined)[] },
+    ReturnType<typeof outingKeys.list>,
+    string | undefined
+  >({
     queryKey: outingKeys.list(filter),
-    queryFn: () => listOutings(filter),
+    queryFn: ({ pageParam }) => listOutings(filter, pageParam),
+    initialPageParam: undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     retry: retryOnceIfTransient,
   });
+}
+
+/** Chains the next pages until there are none (the map shows every outing). A failed page stops the chain. */
+export function useLoadAllPages(query: UseInfiniteQueryResult<unknown, AppError>) {
+  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query;
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
+    // `data` is a dependency: a page can arrive without `hasNextPage` or `isFetching` changing.
+  }, [data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 }
 
 export function useOuting(id: string) {

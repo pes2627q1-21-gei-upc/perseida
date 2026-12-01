@@ -4,6 +4,7 @@ import { AppError } from '../../../shared/errors';
 import { authHeaders } from '../../auth/authHeaders';
 
 export type Outing = components['schemas']['OutingResponse'];
+export type OutingPage = components['schemas']['OutingPageResponse'];
 export type OutingDraft = components['schemas']['OutingCreate'];
 export type OutingChanges = components['schemas']['OutingUpdate'];
 
@@ -19,9 +20,12 @@ function invalidResponse(status: number): AppError {
 }
 
 /** Every outings endpoint needs a session (TG-629 criterion 4): see authHeaders. */
-export async function listOutings({ mine, eventId }: OutingFilter): Promise<Outing[]> {
+export async function listOutings(
+  { mine, eventId }: OutingFilter,
+  cursor?: string,
+): Promise<OutingPage> {
   const { data, response } = await api.GET('/api/outings', {
-    params: { query: { mine, event_id: eventId } },
+    params: { query: { mine, event_id: eventId, cursor } },
     headers: await authHeaders(),
   });
   if (!data) throw invalidResponse(response.status);

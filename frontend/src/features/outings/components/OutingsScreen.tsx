@@ -21,6 +21,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
   const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const outings = useOutings(eventId ? { eventId } : { mine: true });
+  const rows = outings.data?.pages.flatMap((page) => page.outings);
 
   function create() {
     if (eventId) router.push({ pathname: '/outings/new', params: { eventId } });
@@ -32,15 +33,20 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
       {(topInset) => (
         <View style={styles.fill}>
           <View style={styles.fill}>
-            {outings.data && outings.data.length > 0 && (
+            {rows && rows.length > 0 && (
               <OutingList
-                outings={outings.data}
+                outings={rows}
                 label={t('outings.list.label')}
                 topInset={topInset}
                 onSelect={(id) => router.push(`/outings/${id}`)}
+                onEndReached={() => {
+                  if (outings.hasNextPage && !outings.isFetchingNextPage)
+                    void outings.fetchNextPage();
+                }}
+                loadingMore={outings.isFetchingNextPage}
               />
             )}
-            {outings.data?.length === 0 && (
+            {rows?.length === 0 && (
               <OutingsStatus
                 state="empty"
                 message={t(eventId ? 'outings.empty.event' : 'outings.empty.mine')}
