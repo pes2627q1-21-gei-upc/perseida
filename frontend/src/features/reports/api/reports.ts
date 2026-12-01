@@ -7,7 +7,6 @@ export type Report = components['schemas']['ReportResponse'];
 export type ReportPage = components['schemas']['ReportPageResponse'];
 export type ReportStatus = components['schemas']['ReportStatus'];
 export type ReportedContentType = components['schemas']['ReportedContentType'];
-export type ReportReason = components['schemas']['ReportReason'];
 
 /** What the moderator can resolve a pending report as. */
 export type ResolvedStatus = Exclude<ReportStatus, 'pending'>;
