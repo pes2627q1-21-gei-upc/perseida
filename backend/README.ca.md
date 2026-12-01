@@ -293,7 +293,7 @@ L'API envia notificacions push als dispositius Android amb Firebase Cloud Messag
 |---|---|
 | `POST /api/devices` | Cos `{token, platform}` (`android` o `ios`). Registra o renova el token del dispositiu de l'usuari de la sessió; respon 200 `{id, platform}`. Idempotent: si el token era d'un altre usuari, passa a aquest |
 | `POST /api/devices/unregister` | Cos `{token}`. Esborra el token; 204 sempre (un token desconegut o d'un altre usuari també respon 204) |
-| `POST /api/auth/logout` | Cos opcional `{device_token}`: a més de tancar la sessió, dona de baixa aquest dispositiu. Sempre 204: un `device_token` que no és text s'ignora, i si la baixa falla o el compte és suspès o esborrat no es dona de baixa, però el logout respon 204 igualment |
+| `POST /api/auth/logout` | Cos opcional `{device_token}`: a més de tancar la sessió, dona de baixa aquest dispositiu. Sempre 204: un `device_token` que no és text s'ignora, i si la baixa falla no es dona de baixa (va per `google_sub` i no depèn de l'estat del compte: un compte suspès o esborrat també es dona de baixa), però el logout respon 204 igualment |
 | `POST /api/admin/devices/push-test` | Cos `{user_id, title, body}`. Envia un push de prova a tots els dispositius de l'usuari. Només rol admin: 200 `{sent}`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE` si FCM no respon |
 
 Tots exigeixen sessió (401 `INVALID_SESSION`) i validen el cos (422 `VALIDATION_ERROR`).

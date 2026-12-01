@@ -293,7 +293,7 @@ La API envía notificaciones push a los dispositivos Android con Firebase Cloud 
 |---|---|
 | `POST /api/devices` | Cuerpo `{token, platform}` (`android` o `ios`). Registra o renueva el token del dispositivo del usuario de la sesión; responde 200 `{id, platform}`. Idempotente: si el token era de otro usuario, pasa a este |
 | `POST /api/devices/unregister` | Cuerpo `{token}`. Borra el token; 204 siempre (un token desconocido o de otro usuario también responde 204) |
-| `POST /api/auth/logout` | Cuerpo opcional `{device_token}`: además de cerrar la sesión, da de baja este dispositivo. Siempre 204: un `device_token` que no es texto se ignora, y si la baja falla o la cuenta está suspendida o borrada no se da de baja, pero el logout responde 204 igualmente |
+| `POST /api/auth/logout` | Cuerpo opcional `{device_token}`: además de cerrar la sesión, da de baja este dispositivo. Siempre 204: un `device_token` que no es texto se ignora, y si la baja falla no se da de baja (va por `google_sub`, así que una cuenta suspendida o borrada también se da de baja), pero el logout responde 204 igualmente |
 | `POST /api/admin/devices/push-test` | Cuerpo `{user_id, title, body}`. Envía un push de prueba a todos los dispositivos del usuario. Solo rol admin: 200 `{sent}`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE` si FCM no responde |
 
 Todos exigen sesión (401 `INVALID_SESSION`) y validan el cuerpo (422 `VALIDATION_ERROR`).

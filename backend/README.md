@@ -339,7 +339,7 @@ The API sends push notifications to Android devices through Firebase Cloud Messa
 |---|---|
 | `POST /api/devices` | Body `{token, platform}` (`android` or `ios`). Registers or renews the device token of the session user; answers 200 `{id, platform}`. Idempotent: if the token belonged to another user it moves to this one |
 | `POST /api/devices/unregister` | Body `{token}`. Removes the token; 204 always (an unknown token, or another user's, also answers 204) |
-| `POST /api/auth/logout` | Optional body `{device_token}`: besides closing the session it unregisters that device. Always 204: a `device_token` that is not text is ignored, and if the unregistration fails or the account is suspended or deleted the device is not removed but the logout still answers 204 |
+| `POST /api/auth/logout` | Optional body `{device_token}`: besides closing the session it unregisters that device. Always 204: a `device_token` that is not text is ignored, and if the unregistration fails the device is not removed (it goes by `google_sub`, so a suspended or deleted account is unregistered too) but the logout still answers 204 |
 | `POST /api/admin/devices/push-test` | Body `{user_id, title, body}`. Sends a test push to all the user's devices. Admin role only: 200 `{sent}`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE` if FCM does not answer |
 
 All of them need a session (401 `INVALID_SESSION`) and validate the body (422 `VALIDATION_ERROR`).

@@ -169,7 +169,7 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 |---|---|
 | `POST /api/devices` | Cos `{token, platform}`; registra (o renova) el token FCM de l'usuari de la sessió. Respon 200 `{id, platform}`. Idempotent; si el token era d'un altre usuari, passa a aquest |
 | `POST /api/devices/unregister` | Cos `{token}`; esborra el token de l'usuari de la sessió. 204 sempre (idempotent: un token desconegut o d'un altre usuari també) |
-| `POST /api/auth/logout` | Cos **opcional** `{device_token}`: a més de tancar la sessió, dona de baixa aquest dispositiu. 204 sempre: un `device_token` que no és text s'ignora, i si la baixa falla o el compte és suspès o esborrat no es dona de baixa però el logout respon 204 igualment |
+| `POST /api/auth/logout` | Cos **opcional** `{device_token}`: a més de tancar la sessió, dona de baixa aquest dispositiu. 204 sempre: un `device_token` que no és text s'ignora, i si la baixa falla no es dona de baixa (va per `google_sub` i no depèn de l'estat del compte: un compte suspès o esborrat també es dona de baixa) però el logout respon 204 igualment |
 | `POST /api/admin/devices/push-test` | Cos `{user_id, title, body}`; envia un push de prova a tots els dispositius d'un usuari. Només rol `admin` (`require_role`). 200 `{sent}` (0 si no té dispositius o no existeix); 403 `INSUFFICIENT_ROLE`; 503 `PUSH_UNAVAILABLE` si FCM no respon |
 
 - **Xat directe:** quan el destinatari no té cap WebSocket obert, l'outbox crida `FcmPushNotifier` ([[chat]]).

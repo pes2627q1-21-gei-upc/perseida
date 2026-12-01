@@ -28,7 +28,7 @@ El contracte només s'havia provat amb textos (un `device_token` buit o massa ll
 
 ## Correcció
 
-Un validador `before` a l'esquema del logout ignora qualsevol `device_token` que no és text (`867388e2`); si la baixa falla o el compte és suspès o esborrat tampoc no es dona de baixa, i el logout respon 204 igualment.
+Un validador `before` a l'esquema del logout ignora qualsevol `device_token` que no és text (`867388e2`); si la baixa falla tampoc no es dona de baixa (després, la baixa va per `google_sub` i també es fa amb un compte suspès o esborrat), i el logout respon 204 igualment.
 
 ## Test de regressió
 
