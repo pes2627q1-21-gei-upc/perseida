@@ -194,6 +194,7 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
 
   return (
     <Animated.View style={[styles.column, mine ? styles.mine : styles.others, enter]}>
+      {/* Stryker disable next-line ConditionalExpression: `item.kind` only narrows the type; `author` is never set for a pending item. */}
       {author !== undefined && item.kind === 'message' && (
         // A link cannot live inside the bubble, which is read as one element: it goes above it,
         // on the glass of the rows so it is legible over the whole scene (WCAG 1.4.3).

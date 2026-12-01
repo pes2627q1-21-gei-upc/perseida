@@ -41,6 +41,7 @@ export function ProfileScreen() {
   const roleKey = data ? `profile.role.${data.role}` : '';
   const roleText = data && i18n.exists(roleKey) ? t(roleKey) : '';
 
+  // Stryker disable next-line StringLiteral: only read once `data` exists, so the fallback never shows.
   const memberSince = data ? memberSinceDate(data.created_at, i18n.language) : '';
 
   const errorText =

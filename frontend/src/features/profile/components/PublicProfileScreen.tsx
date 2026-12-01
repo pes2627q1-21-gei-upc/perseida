@@ -61,6 +61,7 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
   const name = user?.display_name ?? t('profile.public.unknownUser');
   // Only plain https avatars reach <Image> (ADR-0024); anything else shows the initial.
   const photo = photoFailed ? null : safeHttpsUrl(user?.avatar_url);
+  // Stryker disable next-line StringLiteral: only read once `user` exists, so the fallback never shows.
   const memberSince = user ? memberSinceDate(user.created_at, i18n.language) : '';
   // `me.data` is required on purpose: until it is known whose profile this is, the button stays
   // hidden, so it is never offered on my own profile for a moment (nor if my session fails).

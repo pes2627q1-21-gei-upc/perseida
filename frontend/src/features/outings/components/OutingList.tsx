@@ -55,6 +55,7 @@ function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void })
   }
 
   return (
+    // Stryker disable next-line ObjectLiteral: spacing only.
     <View style={{ gap: spacing.xs }}>
       <Pressable
         accessibilityRole="button"
@@ -69,6 +70,7 @@ function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void })
         ) : null}
       </Pressable>
       {/* A link cannot live inside the button of the row (TG-669): it goes below it. */}
+      {/* Stryker disable next-line ArrayDeclaration,ObjectLiteral: spacing only. */}
       <View style={[styles.author, { columnGap: spacing.xs }]}>
         <Text style={[typography.caption, { color: colors.text.secondary }]}>
           {t('outings.detail.author')}:
@@ -162,5 +164,6 @@ const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
   moreError: { alignItems: 'center' },
   moreErrorText: { textAlign: 'center' },
+  // Stryker disable next-line ObjectLiteral,StringLiteral: layout only.
   author: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
 });
