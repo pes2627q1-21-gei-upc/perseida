@@ -1,6 +1,5 @@
 """POST /api/auth/google, POST /api/auth/refresh and CurrentSessionDep. TG-44."""
 
-import uuid
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock
 

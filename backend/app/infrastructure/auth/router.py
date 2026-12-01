@@ -1,4 +1,3 @@
-import logging
 from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Depends, status
@@ -13,17 +12,11 @@ from app.application.auth.errors import (
     INVALID_SESSION,
     SESSION_UNAVAILABLE,
 )
-from app.application.devices.device_service import DeviceService
-from app.application.shared.errors import ApplicationError
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
-from app.application.users.user_service import UserService
 from app.domain.auth.models import SessionTokens
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import BEARER, AuthServiceDep
 from app.infrastructure.devices.dependencies import DeviceServiceDep
-from app.infrastructure.users.dependencies import UserServiceDep
-
-logger = logging.getLogger(__name__)
 
 # Generous for a JWT (about 1 KB), small enough to refuse payloads that exhaust memory.
 MAX_TOKEN_LENGTH = 4096
@@ -189,7 +182,6 @@ async def refresh_session(
 )
 async def logout(
     service: AuthServiceDep,
-    users: UserServiceDep,
     devices: DeviceServiceDep,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
     body: LogoutRequest | None = None,
@@ -199,20 +191,4 @@ async def logout(
         return
     sub = await service.logout(credentials.credentials)
     if sub is not None and body is not None and body.device_token is not None:
-        await _unregister_device(users, devices, sub, body.device_token)
-
-
-async def _unregister_device(
-    users: UserService, devices: DeviceService, sub: str, device_token: str
-) -> None:
-    """Best effort: the session is already closed and the logout must not fail."""
-    try:
-        user = await users.get_profile(sub)
-    except ApplicationError as exc:
-        logger.warning("Device not unregistered on logout: %s", exc.code)
-        return
-    except Exception as exc:
-        # The session is already closed: nothing here may turn the logout into a 5xx.
-        logger.warning("Device not unregistered on logout (%s)", type(exc).__name__)
-        return
-    await devices.unregister_quietly(user.id, device_token)
+        await devices.unregister_quietly_by_google_sub(sub, body.device_token)

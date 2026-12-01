@@ -9,6 +9,7 @@ from sqlmodel import col
 from app.domain.devices.models import DeviceRegistration, Platform
 from app.infrastructure.devices.tables import DeviceRegistrationRow
 from app.infrastructure.persistence.errors import database_errors
+from app.infrastructure.users.tables import UserIdentityRow
 
 
 class SqlDeviceRegistry:
@@ -53,6 +54,22 @@ class SqlDeviceRegistry:
         statement = delete(DeviceRegistrationRow).where(
             col(DeviceRegistrationRow.token) == token,
             col(DeviceRegistrationRow.user_id) == user_id,
+        )
+        with database_errors():
+            async with self._session_factory() as session:
+                await session.execute(statement)
+                await session.commit()
+
+    async def unregister_by_google_sub(self, google_sub: str, token: str) -> None:
+        # The account status is deliberately not filtered: a suspended or deleted
+        # account can still drop its device on logout.
+        owner = select(col(UserIdentityRow.user_id)).where(
+            col(UserIdentityRow.provider) == "google",
+            col(UserIdentityRow.subject) == google_sub,
+        )
+        statement = delete(DeviceRegistrationRow).where(
+            col(DeviceRegistrationRow.token) == token,
+            col(DeviceRegistrationRow.user_id).in_(owner),
         )
         with database_errors():
             async with self._session_factory() as session:

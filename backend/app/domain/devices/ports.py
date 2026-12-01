@@ -34,6 +34,17 @@ class DeviceRegistry(Protocol):
         """
         ...
 
+    async def unregister_by_google_sub(self, google_sub: str, token: str) -> None:
+        """Delete the token if it belongs to the user with this Google ``sub``.
+
+        Idempotent and independent of the account status, so a suspended or deleted
+        account can still drop its device on logout; unknown values are ignored.
+
+        Raises:
+            ExternalServiceError: DATABASE_UNAVAILABLE if the database is unavailable.
+        """
+        ...
+
     async def tokens_of(self, user_id: uuid.UUID) -> list[str]:
         """Return the tokens of every device of the user.
 

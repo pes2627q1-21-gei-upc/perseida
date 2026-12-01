@@ -20,6 +20,8 @@ class InMemoryDeviceRegistry:
         self.by_token: dict[str, DeviceRegistration] = {}
         self.fail = False
         self.purged: list[list[str]] = []
+        # Google ``sub`` of each user, for ``unregister_by_google_sub``.
+        self.user_subs: dict[uuid.UUID, str] = {}
 
     def _check(self) -> None:
         if self.fail:
@@ -48,6 +50,12 @@ class InMemoryDeviceRegistry:
         self._check()
         existing = self.by_token.get(token.strip())
         if existing is not None and existing.user_id == user_id:
+            del self.by_token[existing.token]
+
+    async def unregister_by_google_sub(self, google_sub: str, token: str) -> None:
+        self._check()
+        existing = self.by_token.get(token.strip())
+        if existing is not None and self.user_subs.get(existing.user_id) == google_sub:
             del self.by_token[existing.token]
 
     async def tokens_of(self, user_id: uuid.UUID) -> list[str]:

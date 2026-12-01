@@ -43,10 +43,15 @@ class DeviceService:
         """
         await self._registry.unregister(user_id, token.strip())
 
-    async def unregister_quietly(self, user_id: uuid.UUID, token: str) -> None:
-        """Remove the token on logout; a failure is logged and never raised."""
+    async def unregister_quietly_by_google_sub(
+        self, google_sub: str, token: str
+    ) -> None:
+        """Remove the token of the user with this Google ``sub`` on logout.
+
+        A failure is logged and never raised: the session is already closed.
+        """
         try:
-            await self.unregister(user_id, token)
+            await self._registry.unregister_by_google_sub(google_sub, token.strip())
         except Exception as exc:
             # Never the whole token in the logs: only its last characters.
             tail = token.strip()[-_VISIBLE_TOKEN_CHARS:]
