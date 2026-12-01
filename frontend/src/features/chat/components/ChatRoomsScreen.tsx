@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useMySubscriptions } from '../../events/hooks/useSubscriptions';
 import { useRooms } from '../hooks/useChat';
-import { useOutings } from '../../outings/hooks/useOutings';
+import { useLoadAllPages, useOutings } from '../../outings/hooks/useOutings';
 import { buildRoomList, roomEntryId, roomEntryPath } from '../roomList';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { ActionSurface } from './ActionSurface';
@@ -33,11 +33,16 @@ export function ChatRoomsScreen() {
   const rooms = useRooms();
   // Only to give the rooms of outings a title: if it fails the rows keep a generic one.
   const outings = useOutings({});
+  useLoadAllPages(outings);
   const [refreshing, setRefreshing] = useState(false);
 
+  const allOutings = useMemo(
+    () => outings.data?.pages.flatMap((page) => page.outings),
+    [outings.data],
+  );
   const entries =
     subscriptions.data && rooms.data
-      ? buildRoomList(subscriptions.data, rooms.data, outings.data)
+      ? buildRoomList(subscriptions.data, rooms.data, allOutings)
       : undefined;
   const error = subscriptions.error ?? rooms.error;
   const fetching = subscriptions.isFetching || rooms.isFetching;
