@@ -709,7 +709,7 @@ async def test_is_participant_depends_on_who_asks_in_the_list(
     other = await login_headers(client, "Cesc")
 
     def flag(listed: Response) -> bool:
-        listing: list[dict[str, Any]] = listed.json()
+        listing: list[dict[str, Any]] = listed.json()["outings"]
         mine = next(o for o in listing if o["id"] == created["id"])
         return bool(mine["is_participant"])
 
