@@ -107,18 +107,38 @@ async def test_unregister_does_not_remove_the_token_of_another_user(
     assert await registry.tokens_of(BOB) == [TOKEN]
 
 
-async def test_unregister_quietly_removes_the_token(
+async def test_unregister_quietly_by_google_sub_removes_the_token(
     service: DeviceService, registry: InMemoryDeviceRegistry
 ) -> None:
-    # TG-73 criteri 4: baixa en el logout
+    # TG-73 criteri 4: baixa en el logout, identificant l'usuari pel google_sub
+    registry.user_subs[ALICE] = "sub-alice"
     await service.register(ALICE, TOKEN, Platform.ANDROID)
 
-    await service.unregister_quietly(ALICE, TOKEN)
+    await service.unregister_quietly_by_google_sub("sub-alice", f"  {TOKEN} ")
 
     assert registry.by_token == {}
 
 
-async def test_unregister_quietly_tolerates_a_failing_registry(
+async def test_unregister_quietly_by_google_sub_keeps_the_token_of_another_user(
+    service: DeviceService, registry: InMemoryDeviceRegistry
+) -> None:
+    # TG-73 criteri 4: només s'esborra el token del propietari
+    registry.user_subs[ALICE] = "sub-alice"
+    registry.user_subs[BOB] = "sub-bob"
+    await service.register(BOB, TOKEN, Platform.ANDROID)
+
+    await service.unregister_quietly_by_google_sub("sub-alice", TOKEN)
+
+    assert await registry.tokens_of(BOB) == [TOKEN]
+
+
+async def test_unregister_quietly_by_google_sub_ignores_an_unknown_token(
+    service: DeviceService,
+) -> None:
+    await service.unregister_quietly_by_google_sub("sub-alice", "never-registered")
+
+
+async def test_unregister_quietly_by_google_sub_tolerates_a_failing_registry(
     service: DeviceService,
     registry: InMemoryDeviceRegistry,
     caplog: pytest.LogCaptureFixture,
@@ -127,6 +147,7 @@ async def test_unregister_quietly_tolerates_a_failing_registry(
     registry.fail = True
 
     with caplog.at_level(logging.WARNING):
-        await service.unregister_quietly(ALICE, TOKEN)  # must not raise
+        await service.unregister_quietly_by_google_sub("sub-alice", TOKEN)  # no raise
 
     assert TOKEN not in caplog.text  # criteri 9: mai el token complet als logs
+    assert TOKEN[-6:] in caplog.text

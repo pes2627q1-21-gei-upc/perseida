@@ -242,6 +242,98 @@ async def test_tg73_c4_unregister_of_an_unknown_token_does_nothing(
     assert await _count(engine, COUNT_OF_USER, user=user.id) == 1
 
 
+async def test_tg73_c4_unregister_by_google_sub_deletes_the_token_of_the_owner(
+    registry: SqlDeviceRegistry,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    user, token = await _user(sessions), _token()
+    await registry.register(user.id, token, Platform.IOS)
+
+    await registry.unregister_by_google_sub(user.google_sub, token)
+
+    assert await _count(engine, COUNT_OF_TOKEN, token=token) == 0
+
+
+async def test_tg73_c4_unregister_by_google_sub_ignores_the_token_of_another_user(
+    registry: SqlDeviceRegistry,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    owner, other = await _user(sessions), await _user(sessions)
+    token = _token()
+    await registry.register(owner.id, token, Platform.ANDROID)
+
+    await registry.unregister_by_google_sub(other.google_sub, token)
+
+    assert await _count(engine, COUNT_OF_TOKEN, token=token) == 1
+
+
+async def test_tg73_c4_unregister_by_google_sub_keeps_the_other_tokens_of_the_user(
+    registry: SqlDeviceRegistry,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    user, gone, kept = await _user(sessions), _token(), _token()
+    await registry.register(user.id, gone, Platform.ANDROID)
+    await registry.register(user.id, kept, Platform.ANDROID)
+
+    await registry.unregister_by_google_sub(user.google_sub, gone)
+
+    assert await registry.tokens_of(user.id) == [kept]
+
+
+async def test_tg73_c4_unregister_by_google_sub_of_unknown_values_does_nothing(
+    registry: SqlDeviceRegistry,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    user, token = await _user(sessions), _token()
+    await registry.register(user.id, token, Platform.ANDROID)
+
+    await registry.unregister_by_google_sub(user.google_sub, _token())
+    await registry.unregister_by_google_sub(f"{PREFIX}-no-such-sub", token)
+
+    assert await _count(engine, COUNT_OF_USER, user=user.id) == 1
+
+
+@pytest.mark.parametrize("status", ["suspended", "banned"])
+async def test_tg73_c5_unregister_by_google_sub_ignores_the_account_status(
+    registry: SqlDeviceRegistry,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+    status: str,
+) -> None:
+    user, token = await _user(sessions), _token()
+    await registry.register(user.id, token, Platform.ANDROID)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE users SET status = :status WHERE id = :user"),
+            {"status": status, "user": user.id},
+        )
+
+    await registry.unregister_by_google_sub(user.google_sub, token)
+
+    assert await _count(engine, COUNT_OF_TOKEN, token=token) == 0
+
+
+async def test_tg73_c5_unregister_by_google_sub_works_for_a_deleted_account(
+    registry: SqlDeviceRegistry,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    user, token = await _user(sessions), _token()
+    await registry.register(user.id, token, Platform.ANDROID)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE users SET deleted_at = now() WHERE id = :user"),
+            {"user": user.id},
+        )
+
+    await registry.unregister_by_google_sub(user.google_sub, token)
+
+    assert await _count(engine, COUNT_OF_TOKEN, token=token) == 0
+
+
 async def test_tg73_c7_purge_deletes_only_the_given_tokens_of_any_user(
     registry: SqlDeviceRegistry,
     sessions: async_sessionmaker[AsyncSession],

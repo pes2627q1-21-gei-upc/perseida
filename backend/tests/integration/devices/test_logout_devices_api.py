@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.application.auth.errors import INVALID_SESSION
@@ -121,6 +122,26 @@ async def test_logout_does_not_remove_the_device_token_of_another_user(
     rows = await rows_of_token(connection, device_token)
     assert [r["user_id"] for r in rows] == [await user_id_of(connection, ana)]
     await assert_session_is_revoked(client, berta)
+
+
+async def test_logout_of_a_suspended_account_still_removes_the_device(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # TG-73 criteri 5: the removal goes by google_sub, not by the account status
+    account = await login(client)
+    device_token = new_token()
+    await register(client, account, device_token)
+    await connection.execute(
+        text("UPDATE users SET status = 'suspended' WHERE email = :email"),
+        {"email": account.email},
+    )
+
+    response = await client.post(
+        LOGOUT, json={"device_token": device_token}, headers=account.headers
+    )
+
+    assert response.status_code == 204
+    assert await rows_of_token(connection, device_token) == []
 
 
 async def test_logout_with_an_unknown_device_token_is_a_204(
