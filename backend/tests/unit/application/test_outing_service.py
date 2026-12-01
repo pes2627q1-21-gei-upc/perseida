@@ -4,8 +4,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.application.outings.outing_service import OutingService
+from app.application.shared.cursor import encode_cursor
 from app.application.shared.errors import ForbiddenError
 from app.domain.events.models import AstronomicalEvent, EventCategory
+from app.domain.outings import models
 from app.domain.outings.errors import (
     OUTING_EVENT_NOT_FOUND,
     OUTING_FORBIDDEN,
@@ -115,9 +117,10 @@ async def test_list_returns_the_upcoming_outings_sorted_by_start() -> None:
         update={"starts_at": NOW - timedelta(hours=1)}
     )
 
-    listed = await service.list_upcoming()
+    page = await service.list_upcoming()
 
-    assert [details.outing.id for details in listed] == [sooner, later]
+    assert [details.outing.id for details in page.outings] == [sooner, later]
+    assert page.next_cursor is None
 
 
 async def test_list_filters_by_event() -> None:
@@ -126,9 +129,9 @@ async def test_list_filters_by_event() -> None:
     linked = await _create(service, event_id=PERSEIDS.id)
     await _create(service)
 
-    listed = await service.list_upcoming(event_id=PERSEIDS.id)
+    page = await service.list_upcoming(event_id=PERSEIDS.id)
 
-    assert [details.outing.id for details in listed] == [linked]
+    assert [details.outing.id for details in page.outings] == [linked]
 
 
 async def test_list_filters_by_author() -> None:
@@ -137,9 +140,108 @@ async def test_list_filters_by_author() -> None:
     mine = await _create(service, author=BIEL)
     await _create(service)
 
-    listed = await service.list_upcoming(author_id=BIEL.id)
+    page = await service.list_upcoming(author_id=BIEL.id)
 
-    assert [details.outing.id for details in listed] == [mine]
+    assert [details.outing.id for details in page.outings] == [mine]
+
+
+# --- pagination (TG-644) --------------------------------------------------------
+
+
+async def test_list_with_a_limit_returns_that_many_and_a_next_cursor() -> None:
+    # TG-644: pàgina de `limit` sortides amb el cursor de la següent
+    service, _ = _service()
+    ids = [await _create(service, starts_in=timedelta(hours=h)) for h in (1, 2, 3)]
+
+    page = await service.list_upcoming(limit=2)
+
+    assert [details.outing.id for details in page.outings] == ids[:2]
+    assert isinstance(page.next_cursor, str)
+
+
+async def test_list_default_limit_is_20() -> None:
+    # TG-644: sense `limit`, 20 per pàgina
+    service, _ = _service()
+    for hour in range(1, 23):
+        await _create(service, starts_in=timedelta(hours=hour))
+
+    page = await service.list_upcoming()
+
+    assert len(page.outings) == 20
+    assert page.next_cursor is not None
+
+
+async def test_list_last_page_has_no_next_cursor() -> None:
+    # TG-644: si no en queden més, next_cursor és None (també amb límit exacte)
+    service, _ = _service()
+    for hour in (1, 2):
+        await _create(service, starts_in=timedelta(hours=hour))
+
+    page = await service.list_upcoming(limit=2)
+
+    assert len(page.outings) == 2
+    assert page.next_cursor is None
+
+
+async def test_list_cursor_continues_after_the_last_outing_of_the_page() -> None:
+    # TG-644: el cursor de la pàgina 1 porta a la pàgina 2 sense repetir
+    service, _ = _service()
+    ids = [await _create(service, starts_in=timedelta(hours=h)) for h in (1, 2, 3)]
+
+    first = await service.list_upcoming(limit=2)
+    second = await service.list_upcoming(limit=2, cursor=first.next_cursor)
+
+    assert [details.outing.id for details in second.outings] == ids[2:]
+    assert second.next_cursor is None
+
+
+async def test_list_passes_the_decoded_cursor_and_limit_to_the_repository() -> None:
+    # TG-644: el servei descodifica el cursor abans de cridar el repositori
+    service, repository = _service()
+    recorded: dict[str, object] = {}
+
+    async def spy(now: datetime, **kwargs: object) -> object:
+        recorded.update(kwargs)
+        return await original(now, **kwargs)
+
+    original = repository.list_upcoming
+    repository.list_upcoming = spy  # type: ignore[method-assign]
+    at = NOW + timedelta(hours=5)
+    outing_id = uuid.uuid7()
+
+    await service.list_upcoming(limit=7, cursor=encode_cursor(at, outing_id))
+
+    assert recorded["limit"] == 7
+    assert recorded["after"] == models.OutingCursor(starts_at=at, id=outing_id)
+
+
+async def test_list_filters_are_kept_across_pages() -> None:
+    # TG-644: els filtres es respecten en cada pàgina
+    service, _ = _service()
+    mine = [
+        await _create(service, author=BIEL, starts_in=timedelta(hours=h))
+        for h in (1, 3, 5)
+    ]
+    await _create(service, starts_in=timedelta(hours=2))
+
+    first = await service.list_upcoming(author_id=BIEL.id, limit=2)
+    second = await service.list_upcoming(
+        author_id=BIEL.id, limit=2, cursor=first.next_cursor
+    )
+
+    ids = [d.outing.id for d in first.outings + second.outings]
+    assert ids == mine
+
+
+@pytest.mark.parametrize("cursor", ["", "not-a-cursor", "e30"])
+async def test_list_with_an_invalid_cursor_is_a_validation_error(cursor: str) -> None:
+    # TG-644: cursor mal format -> 422 INVALID_CURSOR
+    service, _ = _service()
+
+    with pytest.raises(ValidationError) as error:
+        await service.list_upcoming(cursor=cursor)
+
+    assert error.value.code == "INVALID_CURSOR"
 
 
 async def test_get_returns_the_outing_with_its_author() -> None:
