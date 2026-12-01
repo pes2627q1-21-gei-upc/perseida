@@ -16,6 +16,7 @@ export const myOuting = {
   },
   created_at: '2099-07-01T10:00:00Z',
   updated_at: '2099-07-01T10:00:00Z',
+  is_participant: true,
 } as const;
 
 export const otherOuting = {
