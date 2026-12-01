@@ -15,8 +15,11 @@ import { PostForm } from './PostForm';
 interface Props {
   eventId: string;
   post: Post;
-  /** The post is from the session owner: only then it can be edited or deleted (criteria 3-4). */
-  own: boolean;
+  /**
+   * The post is from the session owner (true: it can be edited or deleted) or from someone else
+   * (false: it can be reported). Undefined while the owner is not known: no actions at all.
+   */
+  own: boolean | undefined;
 }
 
 type Mode = 'view' | 'edit' | 'confirmDelete';
@@ -96,7 +99,7 @@ export function PostItem({ eventId, post, own }: Props) {
         </Text>
       )}
 
-      {!own && (
+      {own === false && (
         <View style={styles.report}>
           <ContentMenu contentType="post" contentId={post.id} />
         </View>
