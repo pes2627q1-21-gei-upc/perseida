@@ -27,7 +27,9 @@ def build_cloud_forecast_source(
     settings: OpenMeteoSettings, http: httpx.AsyncClient
 ) -> CloudForecastSource:
     """Called once, in the lifespan (TG-69, ADR-0037)."""
-    return OpenMeteoCloudForecastClient(http, settings.open_meteo_url)
+    return OpenMeteoCloudForecastClient(
+        http, settings.open_meteo_url, settings.open_meteo_timeout_seconds
+    )
 
 
 def get_sky_conditions_service(

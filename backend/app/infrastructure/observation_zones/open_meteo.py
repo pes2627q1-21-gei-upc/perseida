@@ -5,6 +5,7 @@ latitudes and longitudes go comma separated, and the answer is a list (an
 object for a single place).
 """
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -22,6 +23,8 @@ logger = logging.getLogger(__name__)
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 # Open-Meteo's maximum: today and the next 15 days (TG-69, criterion 5).
 _FORECAST_DAYS = 16
+# The whole call, connection included (OPEN_METEO_TIMEOUT_SECONDS).
+_TIMEOUT_SECONDS = 10.0
 
 
 class _Hourly(BaseModel):
@@ -64,9 +67,15 @@ class OpenMeteoCloudForecastClient:
     """CloudForecastSource over Open-Meteo. No retries: the service caches the
     last good forecast and spaces the calls after a failure."""
 
-    def __init__(self, http: httpx.AsyncClient, url: str = OPEN_METEO_URL) -> None:
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        url: str = OPEN_METEO_URL,
+        timeout_seconds: float = _TIMEOUT_SECONDS,
+    ) -> None:
         self._http = http
         self._url = url
+        self._timeout_seconds = timeout_seconds
 
     async def forecasts(self, locations: list[Location]) -> list[CloudForecast]:
         if not locations:
@@ -79,7 +88,10 @@ class OpenMeteoCloudForecastClient:
             "timezone": "UTC",
         }
         try:
-            response = await self._http.get(self._url, params=params)
+            # httpx's timeouts apply to each phase (connect, each read...), so a
+            # slow trickle could exceed them; this bounds the whole call.
+            async with asyncio.timeout(self._timeout_seconds):
+                response = await self._http.get(self._url, params=params)
             response.raise_for_status()
             body: Any = response.json()
             answers = body if isinstance(body, list) else [body]
@@ -91,6 +103,6 @@ class OpenMeteoCloudForecastClient:
                 _to_domain(place, _Forecast.model_validate(answer))
                 for place, answer in zip(locations, answers, strict=True)
             ]
-        except (httpx.HTTPError, ValueError) as error:
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
             # Pydantic's ValidationError and JSONDecodeError are ValueErrors.
             raise _unavailable(repr(error)) from error
