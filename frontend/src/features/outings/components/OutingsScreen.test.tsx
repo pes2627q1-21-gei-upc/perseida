@@ -251,6 +251,19 @@ describe('OutingsScreen when the next page fails (TG-644)', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/outings/new');
   });
 
+  it('offers no retry when the error is final, and keeps the list and the new outing button', async () => {
+    answerNext(() => problemResponse(401, 'INVALID_SESSION'));
+    await renderScreen();
+    await screen.findByText(myOuting.title);
+    await fireEvent(screen.getByLabelText('Llista de sortides'), 'endReached');
+
+    await screen.findByRole('alert', {}, { timeout: 5000 });
+
+    expect(screen.queryByRole('button', RETRY)).toBeNull();
+    expect(screen.getByText(myOuting.title)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Crea una sortida' })).toBeOnTheScreen();
+  });
+
   it('asks again only for the page that failed, with the same cursor', async () => {
     await failNextPage();
     const before = requestsTo('/api/outings').length;
