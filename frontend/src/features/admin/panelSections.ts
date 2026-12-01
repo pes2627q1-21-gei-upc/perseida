@@ -7,8 +7,10 @@ export interface PanelSection {
 }
 
 /**
- * Sections of the panel. Empty on purpose: each user story adds its own entry here (and its
- * route in `src/app/(admin)/panel/`): users (TG-78), supervision and metrics (TG-79) and
- * reports (TG-80).
+ * Sections of the panel. Each user story adds its own entry here (and its route in
+ * `src/app/(admin)/panel/`): supervision and metrics (TG-79); users (TG-78) and reports
+ * (TG-80) still to come.
  */
-export const PANEL_SECTIONS: readonly PanelSection[] = [];
+export const PANEL_SECTIONS: readonly PanelSection[] = [
+  { href: '/panel/supervision', titleKey: 'admin.supervision.title' },
+];

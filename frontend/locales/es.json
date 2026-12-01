@@ -116,6 +116,50 @@
       "title": "Sin acceso"
     },
     "skipToContent": "Salta al contenido",
+    "supervision": {
+      "backHome": "Vuelve al inicio del panel",
+      "events": {
+        "allCategories": "Todas",
+        "categoryLabel": "Categoría",
+        "empty": "No hay ningún evento con estos filtros.",
+        "loadMore": "Cargar más",
+        "loading": "Cargando los eventos...",
+        "outings_one": "{{count}} salida",
+        "outings_other": "{{count}} salidas",
+        "period": {
+          "all": "Todos",
+          "next30": "Próximos 30 días",
+          "next90": "Próximos 90 días",
+          "past30": "Últimos 30 días"
+        },
+        "periodLabel": "Periodo",
+        "posts_one": "{{count}} publicación",
+        "posts_other": "{{count}} publicaciones",
+        "retryHint": "Vuelve a cargar los eventos",
+        "subscriptions_one": "{{count}} suscripción",
+        "subscriptions_other": "{{count}} suscripciones",
+        "title": "Eventos publicados"
+      },
+      "metrics": {
+        "activeLast7Days": "Activos los últimos 7 días",
+        "activeToday": "Activos hoy",
+        "chat_messages": "Mensajes de chat",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Últimos 30 días",
+        "last7Days": "Últimos 7 días",
+        "loading": "Cargando las métricas...",
+        "new_users": "Registros nuevos",
+        "outings": "Salidas creadas",
+        "posts": "Publicaciones",
+        "retryHint": "Vuelve a cargar las métricas",
+        "subscriptions": "Suscripciones a eventos",
+        "title": "Métricas de uso",
+        "totalUsers": "Usuarios",
+        "updatedAt": "Datos de las {{time}}. Se actualizan cada 5 minutos."
+      },
+      "retry": "Vuelve a intentarlo",
+      "title": "Supervisión"
+    },
     "topBar": {
       "label": "Barra superior del panel"
     }
@@ -277,7 +321,9 @@
     "CANNOT_MESSAGE_SELF": "No puedes enviarte mensajes a ti mismo.",
     "CONVERSATION_NOT_FOUND": "Esta conversación no existe.",
     "USER_BLOCKED": "Ahora no puedes enviar mensajes en esta conversación.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
+    "SUPERVISION_INVALID_CURSOR": "No se han podido cargar más eventos. Vuelve a cargar la lista.",
+    "SUPERVISION_INVALID_RANGE": "La fecha final no puede ser anterior a la inicial."
   },
   "events": {
     "category": {
