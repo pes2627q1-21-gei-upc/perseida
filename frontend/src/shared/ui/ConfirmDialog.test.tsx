@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 
 import { colors } from '../theme';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -126,5 +126,42 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Esborra' }).props.accessibilityState.disabled).toBe(
       false,
     );
+  });
+});
+
+describe('ConfirmDialog, long content (TG-80, text size and keyboard)', () => {
+  /** Reads the height of the window the same way the dialog does. */
+  function WindowHeight({ onHeight }: { onHeight: (height: number) => void }) {
+    onHeight(useWindowDimensions().height);
+    return null;
+  }
+
+  it('scrolls what the screen puts inside it, with a height limited by the window', async () => {
+    let windowHeight = 0;
+    await renderDialog({
+      children: (
+        <>
+          <Text>Motius de la denúncia</Text>
+          <WindowHeight onHeight={(height) => (windowHeight = height)} />
+        </>
+      ),
+    });
+
+    const scroll = screen.getByTestId('confirm-dialog-content');
+    expect(within(scroll).getByText('Motius de la denúncia')).toBeOnTheScreen();
+    const { maxHeight } = StyleSheet.flatten(scroll.props.style);
+    expect(typeof maxHeight).toBe('number');
+    expect(maxHeight as number).toBeGreaterThan(0);
+    expect(maxHeight as number).toBeLessThan(windowHeight);
+  });
+
+  it('keeps both buttons outside the scrollable part, so they are never covered', async () => {
+    await renderDialog({ children: <Text>Motius de la denúncia</Text> });
+
+    const scroll = screen.getByTestId('confirm-dialog-content');
+    expect(within(scroll).queryByRole('button', { name: 'Esborra' })).toBeNull();
+    expect(within(scroll).queryByRole('button', { name: 'Cancel·la' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Cancel·la' })).toBeOnTheScreen();
   });
 });
