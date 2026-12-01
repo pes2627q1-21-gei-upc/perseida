@@ -1,6 +1,6 @@
 import unittest
 
-from taiga_unblock import find_unblockable, parse_blockers
+from taiga_unblock import collect_items, find_unblockable, parse_blockers
 
 
 def item(ref, closed=False, blocked_by=None, manual=False):
@@ -92,6 +92,12 @@ class FindUnblockableTest(unittest.TestCase):
         items = [item(1), item(2, closed=True)]
         unblockable, dangling = find_unblockable(items, index(items))
         self.assertEqual((unblockable, dangling), ([], []))
+
+
+class CollectItemsTest(unittest.TestCase):
+    def test_stories_tasks_and_issues_are_tagged_with_their_endpoint(self):
+        items = collect_items([item(1)], [item(2)], [item(3)])
+        self.assertEqual([(kind, i["ref"]) for kind, i in items], [("userstories", 1), ("tasks", 2), ("issues", 3)])
 
 
 if __name__ == "__main__":
