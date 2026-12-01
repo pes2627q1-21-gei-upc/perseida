@@ -10,7 +10,7 @@ interface Props {
   report: Report;
   /** Desktop: the fields go in columns of a list; on a phone they stack as a card. */
   wide: boolean;
-  /** This report is being resolved: its buttons are announced as busy and ignore taps. */
+  /** A report is being resolved: the buttons are announced as busy and ignore taps. */
   busy: boolean;
   onResolve: (reportId: string, status: ResolvedStatus) => void;
 }
@@ -23,27 +23,38 @@ interface Props {
 export function ReportRow({ report, wide, busy, onResolve }: Props) {
   const { t, i18n } = useTranslation();
   const styles = rowStyles(useTheme(), wide);
+  const type = t(`admin.reports.type.${report.content_type}`);
+  const reason = t(`admin.reports.reason.${report.reason}`);
+  // Two identical buttons on every row: the hint says which report each one is for (WCAG 2.5.3).
+  const resolveHint = t('admin.reports.resolve.hint', { type, reason });
 
   return (
     <View testID="report-row" role="listitem" style={styles.row}>
       <View style={styles.kind}>
-        <Text style={styles.strong}>{t(`admin.reports.type.${report.content_type}`)}</Text>
-        <Text style={styles.secondary}>{t(`admin.reports.reason.${report.reason}`)}</Text>
+        <Text style={styles.strong}>{type}</Text>
+        <Text style={styles.secondary}>{reason}</Text>
       </View>
       <View style={styles.body}>
         <Text style={styles.primary}>{report.content_excerpt}</Text>
-        {report.details !== null && <Text style={styles.secondary}>{report.details}</Text>}
+        {report.details !== null && (
+          // Labelled, so the comment of the reporter is not told apart from the excerpt by style alone.
+          <Text style={styles.secondary}>
+            {t('admin.reports.detailsLabel', { details: report.details })}
+          </Text>
+        )}
       </View>
       <Text style={styles.date}>{formatEventDateTime(report.created_at, i18n.language)}</Text>
       {report.status === 'pending' && (
         <View style={styles.actions}>
           <QuietButton
             label={t('admin.reports.resolve.reviewed')}
+            accessibilityHint={resolveHint}
             busy={busy}
             onPress={() => onResolve(report.id, 'reviewed')}
           />
           <QuietButton
             label={t('admin.reports.resolve.dismissed')}
+            accessibilityHint={resolveHint}
             busy={busy}
             onPress={() => onResolve(report.id, 'dismissed')}
           />
@@ -67,9 +78,13 @@ function rowStyles({ spacing, colors, typography, radii }: Theme, wide: boolean)
       borderColor: colors.surface.glassBorder,
       backgroundColor: colors.surface.glassSolid,
     },
-    kind: { gap: spacing.xs, ...(wide && { width: 180 }) },
+    kind: { gap: spacing.xs, ...(wide && { flexBasis: spacing.xxl * 4 }) },
     body: { gap: spacing.xs, ...(wide && { flex: 1 }) },
-    date: { ...typography.caption, color: colors.text.secondary, ...(wide && { width: 150 }) },
+    date: {
+      ...typography.caption,
+      color: colors.text.secondary,
+      ...(wide && { flexBasis: spacing.xxl * 3 }),
+    },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     strong: { ...typography.bodyStrong, color: colors.text.primary },
     primary: { ...typography.body, color: colors.text.primary },

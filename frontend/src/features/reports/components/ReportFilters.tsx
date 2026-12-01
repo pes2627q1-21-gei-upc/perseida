@@ -23,38 +23,43 @@ interface Props {
 
 /**
  * Filters of the queue (TG-80 criteri 5): the status as a choice of one (radio buttons) and the
- * type of content as chips (checkboxes), «Totes» being no filter. On a solid surface: the
- * controls are quiet text and a thin rim, so they need an opaque ground under them.
+ * type of content as chips (checkboxes) in a named group; pressing the chosen chip again leaves
+ * no type, which is every type. The controls are quiet text and a thin rim, so the page puts
+ * them on a solid surface.
  */
 export function ReportFilters({ status, contentType, onStatusChange, onContentTypeChange }: Props) {
   const { t } = useTranslation();
   const styles = filterStyles(useTheme());
 
   return (
-    <View style={styles.panel}>
-      <GelSegmented
-        kind="choice"
-        accessibilityLabel={t('admin.reports.status.label')}
-        value={status}
-        onChange={onStatusChange}
-        options={STATUSES.map((value) => ({
-          value,
-          label: t(`admin.reports.status.${value}`),
-        }))}
-      />
-      <View style={styles.chips}>
-        <Text style={styles.chipsLabel}>{t('admin.reports.type.label')}</Text>
-        <GelChip
-          label={t('admin.reports.type.all')}
-          selected={contentType === undefined}
-          onPress={() => onContentTypeChange(undefined)}
+    <View style={styles.filters}>
+      <View style={styles.segmented}>
+        <GelSegmented
+          kind="choice"
+          accessibilityLabel={t('admin.reports.status.label')}
+          value={status}
+          onChange={onStatusChange}
+          options={STATUSES.map((value) => ({
+            value,
+            label: t(`admin.reports.status.${value}`),
+          }))}
         />
+      </View>
+      <View
+        accessibilityRole="group"
+        accessibilityLabel={t('admin.reports.type.label')}
+        style={styles.chips}
+      >
+        {/* The group already has this name for a screen reader: the text is only for the eyes. */}
+        <Text aria-hidden style={styles.chipsLabel}>
+          {t('admin.reports.type.label')}
+        </Text>
         {CONTENT_TYPES.map((value) => (
           <GelChip
             key={value}
             label={t(`admin.reports.type.${value}`)}
             selected={contentType === value}
-            onPress={() => onContentTypeChange(value)}
+            onPress={() => onContentTypeChange(contentType === value ? undefined : value)}
           />
         ))}
       </View>
@@ -64,16 +69,11 @@ export function ReportFilters({ status, contentType, onStatusChange, onContentTy
 
 // Purely visual styles, left out of mutation testing on purpose (convencions/testing.md).
 // Stryker disable all
-function filterStyles({ spacing, colors, typography, radii }: Theme) {
+function filterStyles({ spacing, colors, typography }: Theme) {
   return {
-    panel: {
-      gap: spacing.md,
-      padding: spacing.md,
-      borderRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.surface.glassBorder,
-      backgroundColor: colors.surface.glassSolid,
-    },
+    filters: { gap: spacing.md },
+    // Three segments would stretch across a whole desktop row: they keep a reasonable width.
+    segmented: { maxWidth: spacing.xxl * 10 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     chipsLabel: { ...typography.bodyStrong, color: colors.text.secondary },
   } as const;
