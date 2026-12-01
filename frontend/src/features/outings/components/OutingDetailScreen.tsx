@@ -96,7 +96,7 @@ export function OutingDetailScreen({ id }: { id: string }) {
                   }}
                   // Who the person is must be known: the author is never offered to leave.
                   membership={
-                    me.isPending
+                    !me.isSuccess
                       ? undefined
                       : {
                           busy: join.isPending || leave.isPending,
