@@ -149,5 +149,8 @@ async def test_unregister_quietly_by_google_sub_tolerates_a_failing_registry(
     with caplog.at_level(logging.WARNING):
         await service.unregister_quietly_by_google_sub("sub-alice", TOKEN)  # no raise
 
-    assert TOKEN not in caplog.text  # criteri 9: mai el token complet als logs
-    assert TOKEN[-6:] in caplog.text
+    # Criteri 9: mai el token complet als logs. Aquí tampoc cap fragment: el token ve
+    # de la petició (SonarCloud S5145, injecció de log) i la classe de l'error basta.
+    assert TOKEN not in caplog.text
+    assert TOKEN[-6:] not in caplog.text
+    assert "ExternalServiceError" in caplog.text
