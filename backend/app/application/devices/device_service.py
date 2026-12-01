@@ -14,7 +14,6 @@ from app.domain.devices.ports import DeviceRegistry, PushSender
 logger = logging.getLogger(__name__)
 
 
-
 class DeviceService:
     """Register and unregister the push devices of a user."""
 
