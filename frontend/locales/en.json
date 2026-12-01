@@ -482,6 +482,13 @@
     },
     "loading": "Loading profile...",
     "memberSince": "Member since {{date}}",
+    "public": {
+      "linkHint": "Opens the profile of {{name}}",
+      "loading": "Loading the profile...",
+      "sendMessage": "Send message",
+      "sendMessageHint": "Opens the private conversation with {{name}}",
+      "unknownUser": "User without a name"
+    },
     "retry": "Try again",
     "retryHint": "Reload profile details",
     "role": {
