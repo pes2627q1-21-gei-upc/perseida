@@ -18,7 +18,7 @@ import { GelButton, GlassPanel } from '../../../shared/ui';
 import type { Outing } from '../api/outings';
 import { formatDateTime } from '../formatOuting';
 import { useEventTitle } from '../hooks/useEventTitle';
-import { UserName } from '../../profile';
+import { UserName } from '../../profile/components/UserName';
 
 interface Props {
   outings: Outing[];

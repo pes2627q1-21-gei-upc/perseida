@@ -6,7 +6,7 @@ import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
-import { UserName } from '../../profile';
+import { UserName } from '../../profile/components/UserName';
 import type { Post } from '../api/posts';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { PostForm } from './PostForm';

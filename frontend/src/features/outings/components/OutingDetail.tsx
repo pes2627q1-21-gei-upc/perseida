@@ -6,7 +6,7 @@ import { GelButton, QuietButton } from '../../../shared/ui';
 import type { Outing } from '../api/outings';
 import { formatCoordinate, formatDateTime } from '../formatOuting';
 import { useEventTitle } from '../hooks/useEventTitle';
-import { UserName } from '../../profile';
+import { UserName } from '../../profile/components/UserName';
 
 interface Props {
   outing: Outing;

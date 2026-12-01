@@ -20,7 +20,7 @@ import type { MessageItem, PendingItem } from '../chatItems';
 import { dateTimeFormat } from '../dateFormat';
 import { rowSurface } from '../rowSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
-import { UserName } from '../../profile';
+import { UserName } from '../../profile/components/UserName';
 import { ActionSurface } from './ActionSurface';
 
 interface Props {

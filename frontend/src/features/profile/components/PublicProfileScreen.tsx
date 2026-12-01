@@ -62,6 +62,8 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
   // Only plain https avatars reach <Image> (ADR-0024); anything else shows the initial.
   const photo = photoFailed ? null : safeHttpsUrl(user?.avatar_url);
   const memberSince = user ? memberSinceDate(user.created_at, i18n.language) : '';
+  // `me.data` is required on purpose: until it is known whose profile this is, the button stays
+  // hidden, so it is never offered on my own profile for a moment (nor if my session fails).
   const canMessage = user !== undefined && me.data !== undefined && me.data.id !== user.id;
 
   let content;
