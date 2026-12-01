@@ -1,8 +1,10 @@
-"""Desmarca a Taiga les US i tasques "Blocked" quan tots els elements que les bloquegen estan tancats.
+"""Desmarca a Taiga les US, tasques i issues "Blocked" quan tots els elements que les bloquegen estan tancats.
 
 Convenció: un element bloquejat (US o tasca) té `is_blocked = true` i una `blocked_note` amb el format
-"Bloquejada per: #31, #33". Les referències (`#N`) poden ser d'una US o d'una tasca: a Taiga comparteixen
-numeració dins del projecte. Els elements bloquejats amb una nota diferent (bloqueig manual) no es toquen.
+"Bloquejada per: #31, #33". També s'accepta sense dos punts, en majúscules o amb «només» ("Bloquejada només
+per la tasca #437 de #64"). Es desbloqueja quan estan tancats tots els `#N` de la nota, també els de context.
+Les referències (`#N`) poden ser d'una US, una tasca o una issue: a Taiga comparteixen numeració dins del projecte.
+Els elements bloquejats amb una nota que no comença així (bloqueig manual) no es toquen.
 Un element bloquejador es considera resolt quan el seu estat és tancat (`is_closed`: Done i Archived a les
 US; Cerrada a les tasques).
 
@@ -22,7 +24,7 @@ import urllib.request
 
 BASE_URL = os.environ.get("TAIGA_URL", "https://api.taiga.io").rstrip("/")
 API = f"{BASE_URL}/api/v1"
-NOTE_PREFIX = "Bloquejada per:"
+NOTE_PREFIX = re.compile(r"\s*bloquejada\s+(?:només\s+)?per\b", re.IGNORECASE)
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 
 
@@ -43,9 +45,9 @@ def request(method, path, token=None, body=None, headers=None):
 
 
 def parse_blockers(note):
-    if not note or not note.strip().startswith(NOTE_PREFIX):
+    if not note or not NOTE_PREFIX.match(note):
         return None
-    refs = [int(ref) for ref in re.findall(r"#(\d+)", note)]
+    refs = list(dict.fromkeys(int(ref) for ref in re.findall(r"#(\d+)", note)))
     return refs or None  # sense referències no és una nota vàlida: no la toquem
 
 
@@ -81,8 +83,13 @@ def main():
     project = request("GET", f"/projects/by_slug?slug={slug}", token)
     stories = request("GET", f"/userstories?project={project['id']}", token, headers=no_pagination)
     tasks = request("GET", f"/tasks?project={project['id']}", token, headers=no_pagination)
+    issues = request("GET", f"/issues?project={project['id']}", token, headers=no_pagination)
 
-    items = [("userstories", story) for story in stories] + [("tasks", task) for task in tasks]
+    items = (
+        [("userstories", story) for story in stories]
+        + [("tasks", task) for task in tasks]
+        + [("issues", issue) for issue in issues]
+    )
     by_ref = {item["ref"]: item for _, item in items}
     endpoint = {item["ref"]: kind for kind, item in items}
 

@@ -55,6 +55,11 @@ class FindUnblockableTest(unittest.TestCase):
         self.assertEqual([(i["ref"], b) for i, b in unblockable], [(218, [276])])
         self.assertEqual(dangling, [])
 
+    def test_task_blocked_by_closed_issue_is_unblocked(self):
+        items = [item(672, closed=True), item(454, blocked_by=[672])]
+        unblockable, _ = find_unblockable(items, index(items))
+        self.assertEqual([(i["ref"], b) for i, b in unblockable], [(454, [672])])
+
     def test_story_blocked_by_closed_task_is_unblocked(self):
         items = [item(304, closed=True), item(44, blocked_by=[304])]
         unblockable, _ = find_unblockable(items, index(items))
