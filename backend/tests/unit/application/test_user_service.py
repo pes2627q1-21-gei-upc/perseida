@@ -268,3 +268,21 @@ async def test_public_profile_of_a_deleted_account_is_user_not_found() -> None:
         await _service(InMemoryUserRepository(user)).get_public_profile(user.id)
 
     assert error.value.code == USER_NOT_FOUND
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        pytest.param(UserStatus.SUSPENDED, id="suspended"),
+        pytest.param(UserStatus.BANNED, id="banned"),
+    ],
+)
+async def test_public_profile_of_a_suspended_or_banned_account_is_visible(
+    status: UserStatus,
+) -> None:
+    # TG-669 decisió: només l'esborrat s'oculta; suspès/banejat es veu com qualsevol
+    user = _existing(status=status)
+
+    found = await _service(InMemoryUserRepository(user)).get_public_profile(user.id)
+
+    assert found == user
