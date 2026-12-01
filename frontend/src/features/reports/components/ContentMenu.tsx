@@ -12,6 +12,11 @@ import { ReportDialog } from './ReportDialog';
 interface Props {
   contentType: ReportedContentType;
   contentId: string;
+  /**
+   * Another way to ask for the dialog (long press, a custom action of a screen reader): each
+   * time the number grows the dialog opens, and the confirmation still lands in this menu.
+   */
+  reportRequest?: number;
 }
 
 /**
@@ -20,12 +25,19 @@ interface Props {
  * accepted the menu says so as an alert, until the person opens it again. The dialog is mounted
  * only while it is open, so a list of many items costs nothing until someone reports one.
  */
-export function ContentMenu({ contentType, contentId }: Props) {
+export function ContentMenu({ contentType, contentId, reportRequest = 0 }: Props) {
   const { t } = useTranslation();
   const { colors, iconSizes, radii, spacing, typography } = useTheme();
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [sent, setSent] = useState(false);
+  // React: «storing information from previous renders» (no effect, no extra render).
+  const [lastRequest, setLastRequest] = useState(reportRequest);
+  if (reportRequest !== lastRequest) {
+    setLastRequest(reportRequest);
+    setOpen(false);
+    setReporting(true);
+  }
   const sentMessage = t('reports.sent');
   useAnnounceOnIos(sent ? sentMessage : undefined);
 
