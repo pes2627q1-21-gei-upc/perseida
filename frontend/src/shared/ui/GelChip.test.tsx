@@ -1,5 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
+
+import { colors, focusRingShadow } from '../theme';
 import { touch } from '../theme/layout';
 import { GelChip } from './GelChip';
 import * as ui from './index';
@@ -67,5 +70,30 @@ describe('GelChip (TG-51, criterion 9)', () => {
 
   it('is exported by the shared UI kit', () => {
     expect(ui.GelChip).toBe(GelChip);
+  });
+
+  // Keyboard focus (WCAG 2.4.7, TG-80 review): the ring of the theme, also on a chosen chip,
+  // which already has the shadow of the gel.
+  describe('focus ring', () => {
+    const ring = expect.stringContaining(focusRingShadow(colors.dia.focusRing));
+    const shadow = () =>
+      StyleSheet.flatten(
+        screen.getByRole('checkbox', { name: 'Lluna' }).props.style as StyleProp<ViewStyle>,
+      )?.boxShadow;
+
+    it.each([false, true])(
+      'shows the focus ring when the keyboard reaches it, and drops it on leaving (selected: %s)',
+      async (selected) => {
+        await render(<GelChip label="Lluna" selected={selected} onPress={jest.fn()} />);
+        const chip = screen.getByRole('checkbox', { name: 'Lluna' });
+        expect(shadow()).not.toEqual(ring);
+
+        await fireEvent(chip, 'focus');
+        expect(shadow()).toEqual(ring);
+
+        await fireEvent(chip, 'blur');
+        expect(shadow()).not.toEqual(ring);
+      },
+    );
   });
 });
