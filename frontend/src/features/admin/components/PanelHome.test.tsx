@@ -44,12 +44,16 @@ describe('PanelHome (TG-77 criteri 6)', () => {
     expect(screen.getByRole('header', { name: WELCOME })).toBeOnTheScreen();
   });
 
-  it('has no sections yet: TG-78, TG-79 and TG-80 add theirs to PANEL_SECTIONS', async () => {
-    expect(PANEL_SECTIONS).toEqual([]);
+  it('TG-79 shows the supervision section; TG-78 and TG-80 will add theirs', async () => {
+    expect(PANEL_SECTIONS).toEqual([
+      { href: '/panel/supervision', titleKey: 'admin.supervision.title' },
+    ]);
 
     await renderHome();
 
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('link', { name: 'Supervisió' }));
+    expect(mockPush).toHaveBeenCalledWith('/panel/supervision');
   });
 
   describe('with sections registered by other user stories', () => {
