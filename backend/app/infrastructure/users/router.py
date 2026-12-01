@@ -10,8 +10,8 @@ from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
+    USER_NOT_FOUND,
 )
-from app.domain.direct_chat.errors import USER_NOT_FOUND
 from app.domain.shared.language import Language
 from app.domain.users.models import Role, User
 from app.infrastructure.api.schemas import ProblemDetails

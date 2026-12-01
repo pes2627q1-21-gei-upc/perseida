@@ -7,11 +7,11 @@ import pytest
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.application.shared.cursor import encode_cursor
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.domain.direct_chat.errors import (
     CANNOT_MESSAGE_SELF,
     CONVERSATION_NOT_FOUND,
     USER_BLOCKED,
-    USER_NOT_FOUND,
     VALIDATION_ERROR,
 )
 from app.domain.direct_chat.models import DirectConversation, DirectMessage

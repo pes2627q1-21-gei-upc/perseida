@@ -3,6 +3,7 @@ from app.application.shared.error_codes import (
     ACCOUNT_SUSPENDED,
     DATABASE_UNAVAILABLE,
     INVALID_SESSION,
+    USER_NOT_FOUND,
 )
 
 # Re-exported for the chat and the session; it lives in application.shared.
@@ -13,7 +14,6 @@ from app.domain.direct_chat.errors import (
     CONVERSATION_NOT_FOUND,
     DIRECT_IDEMPOTENCY_CONFLICT,
     USER_BLOCKED,
-    USER_NOT_FOUND,
 )
 from app.domain.realtime.models import Frame, FrameType
 from app.domain.shared.moderation import CHAT_MESSAGE_REJECTED as CHAT_MESSAGE_REJECTED

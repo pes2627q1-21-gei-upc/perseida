@@ -1,5 +1,5 @@
-# Codes raised by more than one feature (auth and users). The error class decides the
-# HTTP status; each feature re-exports them from its own ``errors`` module.
+# Codes raised by more than one feature (auth, users, direct chat). The error class
+# decides the HTTP status; each feature re-exports them from its own ``errors`` module.
 
 # UnauthorizedError (401)
 INVALID_SESSION = "INVALID_SESSION"
@@ -9,6 +9,10 @@ ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED"
 ACCOUNT_DELETED = "ACCOUNT_DELETED"
 # The account is active but its role is not one the route requires (require_role).
 INSUFFICIENT_ROLE = "INSUFFICIENT_ROLE"
+
+# NotFoundError (404): the user looked up (public profile, direct chat) does not exist
+# or was deleted.
+USER_NOT_FOUND = "USER_NOT_FOUND"
 
 # ExternalServiceError (503): PostgreSQL is unreachable (connection refused, closed
 # or lost). Repositories map connection failures to this code.

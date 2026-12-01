@@ -6,9 +6,9 @@ from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
+    USER_NOT_FOUND,
 )
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
-from app.domain.direct_chat.errors import USER_NOT_FOUND
 from app.domain.shared.account import AccountStatus
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.language import Language
