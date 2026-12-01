@@ -106,7 +106,12 @@ async def direct_history(
 
 
 @router.post(
-    "/direct-conversations/{conversation_id}/read", status_code=204, responses=_ERRORS
+    "/direct-conversations/{conversation_id}/read",
+    status_code=204,
+    responses={
+        **_ERRORS,
+        400: _problem("Invalid request body encoding (HTTP_400)."),
+    },
 )
 async def mark_direct_read(
     conversation_id: uuid.UUID,

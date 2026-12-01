@@ -8,13 +8,13 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0e12f3af5139"
-down_revision: str | None = "5b8d2f6e9a14"
+down_revision: str | None = "c3e7a1d94b62"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 # The classes of zones.json when this migration was written, read on
 # lightpollutionmap.info (World Atlas 2015) on 30/11/2026. They fill the zones
-# already stored; the loader keeps them up to date afterwards (ADR-0036).
+# already stored; the loader keeps them up to date afterwards (ADR-0037).
 BORTLE_CLASSES = {
     "01a216f3-9aea-7637-a7ce-849f35f0c0b8": 3,  # Observatori del Montsec
     "01a216f3-9aea-7637-a7ce-84a0525e2af0": 3,  # Parc Astronòmic Montsec

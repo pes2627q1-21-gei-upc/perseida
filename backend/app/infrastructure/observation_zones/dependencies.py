@@ -26,7 +26,7 @@ def open_meteo_timeout(settings: OpenMeteoSettings) -> httpx.Timeout:
 def build_cloud_forecast_source(
     settings: OpenMeteoSettings, http: httpx.AsyncClient
 ) -> CloudForecastSource:
-    """Called once, in the lifespan (TG-69, ADR-0036)."""
+    """Called once, in the lifespan (TG-69, ADR-0037)."""
     return OpenMeteoCloudForecastClient(http, settings.open_meteo_url)
 
 

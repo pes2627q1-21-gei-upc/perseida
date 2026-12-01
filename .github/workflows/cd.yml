@@ -25,16 +25,18 @@ permissions: {}
 # commit), `NPM_ADMIN_PORT` usa el 81 per defecte (només a 127.0.0.1), `PORT`
 # només és del Compose local. `BACKUP_DIR` és opcional (GitHub no admet variables
 # buides): si hi ha una variable amb una ruta absoluta, es renderitza al `.env`; si
-# no, `backup-db.sh` usa el valor per defecte (`~/perseida/backups`).
+# no, `backup-db.sh` usa el valor per defecte (`~/perseida/backups`). `SPOTWISE_URL` també
+# és opcional: des del servidor s'ha d'usar l'adreça privada de Spotwise (el port NAT
+# públic no s'hi arriba des de dins) i, sense variable, l'app usa la seva URL per defecte.
 env:
   ENV_TEMPLATE: infra/.env.example
   ENV_EXCLUDE: API_IMAGE_TAG NPM_ADMIN_PORT PORT
-  ENV_OPTIONAL: BACKUP_DIR
+  ENV_OPTIONAL: BACKUP_DIR SPOTWISE_URL
   # Han d'existir però no van al `.env`: són per a la connexió SSH.
   ENV_EXTRA_REQUIRED: SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
   # Només poden ser secrets (mai variables): una variable es veuria sense
   # emmascarar als logs públics.
-  ENV_SECRET_ONLY: SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER JWT_SECRET NASA_API_KEY SPOTWISE_API_TOKEN
+  ENV_SECRET_ONLY: SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER JWT_SECRET NASA_API_KEY SPOTWISE_API_TOKEN FCM_CREDENTIALS_JSON
 
 jobs:
   # Falla abans de tocar el servidor si falta algun secret o variable requerit.
@@ -270,6 +272,27 @@ jobs:
         run: |
           scp -q infra/scripts/install-admin-dist.sh virtech:/opt/perseida/
           ssh virtech 'cd /opt/perseida && sh install-admin-dist.sh' < admin-dist.tar.gz
+
+      # Smoke test de la porta pública (TG-670): la petició passa per l'NAT i per NPM, com la d'un
+      # client. La pestanya Advanced de NPM no la desplega el CD i es pega a mà: si hi ha un
+      # `rate-limit.conf` antic, `GET /api/events` respon 301 sense el port i la llista de l'app no
+      # carrega, tot i que l'API estigui sana. Només avisa (el pas falla en vermell): un rollback
+      # de la imatge no arregla una configuració del proxy. No segueix redireccions a propòsit.
+      - name: Comprovar GET /api/events per la porta pública
+        shell: bash
+        env:
+          PUBLIC_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+        run: |
+          url="${PUBLIC_BASE_URL%/}/api/events"
+          code=000
+          for _ in $(seq 1 10); do
+            out="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$url" || true)"
+            code="${out%% *}"
+            [ "$code" = 200 ] && { echo "GET /api/events -> 200"; exit 0; }
+            sleep 3
+          done
+          echo "::error::GET $url respon $code ${out#* } en lloc de 200. Si és un 301, la pestanya Advanced d'NPM té un rate-limit.conf antic: torna a enganxar-lo (infra/README.md, «Proxy host»)." >&2
+          exit 1
 
       - name: Tancar la sessió de GHCR al servidor
         if: always()

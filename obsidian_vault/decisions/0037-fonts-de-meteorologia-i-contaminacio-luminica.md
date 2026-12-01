@@ -8,7 +8,7 @@ font: "Taiga: US TG-69 i TG-71 (criteris d'acceptació); decisions de Manel (30/
 etiquetes: [adr, integracions, meteorologia, contaminacio-luminica, zones-observacio, redis]
 ---
 
-# ADR-0036 · Fonts de meteorologia i contaminació lumínica de les zones d'observació
+# ADR-0037 · Fonts de meteorologia i contaminació lumínica de les zones d'observació
 
 ## Context
 

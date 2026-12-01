@@ -244,6 +244,8 @@
     "MEETING_POINTS_UNAVAILABLE": "Ahora no podemos recomendar locales. Vuelve a intentarlo en un rato.",
     "NETWORK_ERROR": "No hay conexión. Comprueba la red e inténtalo de nuevo.",
     "NOT_FOUND": "No se ha encontrado lo que buscas.",
+    "OBSERVATION_TIME_OUT_OF_RANGE": "Todavía no hay previsión para este evento.",
+    "WEATHER_UNAVAILABLE": "Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato.",
     "POST_FORBIDDEN": "Solo quien ha escrito esta publicación puede editarla o borrarla.",
     "POST_NOT_FOUND": "Esta publicación ya no existe.",
     "POST_TEXT_EMPTY": "Escribe algo antes de publicar.",
@@ -326,7 +328,8 @@
       "openHint": "Abre la ficha del evento",
       "start": "Inicio",
       "outings": "Salidas de este evento",
-      "meetingPoints": "Puntos de encuentro"
+      "meetingPoints": "Puntos de encuentro",
+      "zones": "Zonas para observar"
     },
     "status": {
       "active": "Activo ahora"
@@ -379,6 +382,32 @@
     "mapLink": "Mapa de eventos",
     "quizLink": "Pregunta del día",
     "outingsLink": "Mis salidas"
+  },
+  "zones": {
+    "title": "Zonas para observar",
+    "location": {
+      "locating": "Buscando tu ubicación",
+      "denied": "Sin permiso de ubicación no podemos recomendarte zonas. Puedes activarlo en los ajustes del dispositivo.",
+      "unavailable": "No encontramos tu ubicación. Comprueba que la ubicación del dispositivo está activada.",
+      "retry": "Vuelve a buscar la ubicación"
+    },
+    "loading": "Cargando zonas",
+    "retry": "Reintentar",
+    "retryHint": "Vuelve a pedir las zonas",
+    "empty": "No hay zonas recomendadas cerca.",
+    "list": {
+      "label": "Zonas recomendadas"
+    },
+    "row": {
+      "score": "Puntuación {{score}}",
+      "cloudCoverage": "Nubes {{percent}}%",
+      "lightPollution": "Contaminación lumínica"
+    },
+    "lightPollution": {
+      "low": "Baja",
+      "medium": "Media",
+      "high": "Alta"
+    }
   },
   "meetingPoints": {
     "title": "Puntos de encuentro",
@@ -510,6 +539,12 @@
     "submit": "Envía la respuesta",
     "submitHint": "Envía la opción elegida",
     "title": "Pregunta del día"
+  },
+  "notifications": {
+    "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
+    "dismiss": "Cerrar",
+    "openSettings": "Abrir los ajustes",
+    "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
   },
   "outings": {
     "myTitle": "Mis salidas",

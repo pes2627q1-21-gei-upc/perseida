@@ -1,4 +1,4 @@
-"""Hourly cloud cover forecasts from Open-Meteo (TG-69, ADR-0036).
+"""Hourly cloud cover forecasts from Open-Meteo (TG-69, ADR-0037).
 
 Open-Meteo needs no API key and forecasts many places in a single call: the
 latitudes and longitudes go comma separated, and the answer is a list (an

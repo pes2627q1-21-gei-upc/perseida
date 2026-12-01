@@ -28,13 +28,13 @@ Començar l'Sprint 3 (30/11–18/12/2026): tancar TG-343, especificar les US de 
 
 ## Decisions preses
 
-- [[0036-fonts-de-meteorologia-i-contaminacio-luminica]]: Open-Meteo per als núvols, classe de Bortle fixa per zona, horitzó d'ara + 15 dies i 503 `WEATHER_UNAVAILABLE` sense cap previsió desada.
+- [[0037-fonts-de-meteorologia-i-contaminacio-luminica]]: Open-Meteo per als núvols, classe de Bortle fixa per zona, horitzó d'ara + 15 dies i 503 `WEATHER_UNAVAILABLE` sense cap previsió desada.
 - Puntuació de TG-71: 50 % cel net, 35 % foscor i 15 % proximitat (Manel).
 - Dates fixades per la Scrum Master, Simona: PR de TG-69 l'1/12 i de TG-71 el 4/12.
 
 ## Canvis al vault
 
-- Nova [[0036-fonts-de-meteorologia-i-contaminacio-luminica]] i enllaç a l'índex.
+- Nova [[0037-fonts-de-meteorologia-i-contaminacio-luminica]] i enllaç a l'índex.
 - [[serveis-externs]], [[redis]], [[postgres]] i [[model-de-domini]] amb Open-Meteo, les claus `cache:weather:*`, la columna `bortle_class` i el model de la previsió.
 - Catàleg de codis de la skill `gestio-errors`: `OBSERVATION_ZONE_BORTLE_INVALID`, `OBSERVATION_TIME_OUT_OF_RANGE` i `WEATHER_UNAVAILABLE` (els textos ca/es/en de les dues últimes, a TG-71).
 

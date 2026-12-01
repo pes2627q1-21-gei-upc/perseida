@@ -111,6 +111,8 @@ export default function MapScreen() {
 
   const showMeetingPoints = (eventId: string) => router.push(`/meeting-points/${eventId}`);
 
+  const showZones = (eventId: string) => router.push(`/zones/${eventId}`);
+
   function goBack() {
     // Opened from a link there is nowhere to go back to: go home instead.
     if (router.canGoBack()) router.back();
@@ -158,6 +160,7 @@ export default function MapScreen() {
             onClose={closeSheet}
             onShowOutings={showOutings}
             onShowMeetingPoints={showMeetingPoints}
+            onShowZones={showZones}
             onOpenOuting={openOuting}
           />
         )}
@@ -171,6 +174,7 @@ export default function MapScreen() {
           onClose={closeSheet}
           onShowOutings={showOutings}
           onShowMeetingPoints={showMeetingPoints}
+          onShowZones={showZones}
           onOpenOuting={openOuting}
         />
       )}

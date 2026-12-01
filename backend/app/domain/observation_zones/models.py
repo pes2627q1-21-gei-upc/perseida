@@ -65,7 +65,7 @@ class ObservationZone(BaseModel):
     """A place where to observe the sky.
 
     ``bortle_class`` (1 darkest, 9 brightest) is fixed per zone: the sky
-    brightness changes over years, not hours (TG-69, ADR-0036).
+    brightness changes over years, not hours (TG-69, ADR-0037).
     """
 
     model_config = ConfigDict(frozen=True)

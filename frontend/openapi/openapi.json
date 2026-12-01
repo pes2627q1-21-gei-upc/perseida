@@ -282,11 +282,48 @@
           "auth"
         ],
         "summary": "Tancament de sessió",
-        "description": "Revoca la sessió sencera (access i refresh token) a la qual pertany el token `Bearer`. És idempotent: amb un token caducat, ja revocat, invàlid o sense token també respon 204.",
+        "description": "Revoca la sessió sencera (access i refresh token) a la qual pertany el token `Bearer`. És idempotent: amb un token caducat, ja revocat, invàlid o sense token també respon 204. Opcionalment, `device_token` dona també de baixa aquest dispositiu de les notificacions push (si és de l'usuari de la sessió); si la baixa falla, el logout igualment respon 204.",
         "operationId": "logout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Sessió tancada."
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cos de la petició incorrecte (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "503": {
             "description": "No es pot revocar la sessió (`SESSION_UNAVAILABLE`).",
@@ -433,6 +470,422 @@
           },
           "503": {
             "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/users/me/notification-preferences": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Preferències de notificació de l'usuari autenticat",
+        "description": "Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, retorna els valors per defecte (totes les categories, 1 dia abans i sense ubicació) sense crear res.",
+        "operationId": "get_notification_preferences",
+        "responses": {
+          "200": {
+            "description": "Les preferències de notificació.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferenceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error intern del servidor (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Substitueix les preferències de notificació",
+        "description": "Desa les preferències de l'usuari de la sessió. Substitueix tot el que hi havia (no es fusiona) i és idempotent. Sense categories, les notificacions queden apagades.",
+        "operationId": "replace_notification_preferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferenceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Les preferències desades.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferenceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error intern del servidor (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa de seguretat del domini, `NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE` o `NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/devices": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Registre d'un dispositiu per a notificacions push",
+        "description": "Registra (o renova) el token FCM del dispositiu de l'usuari de la sessió. És idempotent: repetir-lo no duplica res. Si el token era d'un altre usuari, passa a ser d'aquest.",
+        "operationId": "register_device",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "El registre: identificador i plataforma.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dades mal formades (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/devices/unregister": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Baixa d'un dispositiu de les notificacions push",
+        "description": "Esborra el token FCM de l'usuari de la sessió. És idempotent: un token desconegut o d'un altre usuari també respon 204.",
+        "operationId": "unregister_device",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnregisterDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Dispositiu donat de baixa."
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dades mal formades (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/devices/push-test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Push de prova a un usuari (admin)",
+        "description": "Envia una notificació de prova a tots els dispositius d'un usuari. Un usuari sense dispositius o inexistent respon `sent: 0`.",
+        "operationId": "push_test_device",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Quants dispositius l'han rebut.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dades mal formades (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "El proveïdor de push no respon (`PUSH_UNAVAILABLE`), no es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3023,6 +3476,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid request body encoding (HTTP_400).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -3666,6 +4129,26 @@
         "title": "ConversationOverview",
         "description": "One row of the conversation list of a user."
       },
+      "DeviceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador del registre"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform",
+            "description": "Sistema del dispositiu"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform"
+        ],
+        "title": "DeviceResponse"
+      },
       "DirectConversationResponse": {
         "properties": {
           "id": {
@@ -3982,6 +4465,34 @@
         "title": "Language",
         "description": "The languages of the app. Shared by several features (users, quiz)."
       },
+      "LeadTime": {
+        "type": "string",
+        "enum": [
+          "1h",
+          "1d",
+          "7d"
+        ],
+        "title": "LeadTime",
+        "description": "How long before an event the notification is sent."
+      },
+      "LogoutRequest": {
+        "properties": {
+          "device_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Token",
+            "description": "Token FCM d'aquest dispositiu. Si és de l'usuari de la sessió, també se'n dona de baixa. Un valor inutilitzable s'ignora: el logout no falla per això."
+          }
+        },
+        "type": "object",
+        "title": "LogoutRequest"
+      },
       "MarkDirectReadRequest": {
         "properties": {
           "last_message_id": {
@@ -4111,6 +4622,134 @@
           "open_now"
         ],
         "title": "MeetingPointResponse"
+      },
+      "NotificationCategory": {
+        "type": "string",
+        "enum": [
+          "lunar",
+          "solar",
+          "meteor_shower",
+          "launch"
+        ],
+        "title": "NotificationCategory",
+        "description": "Kinds of event a user can be notified about. Same values as\n``EventCategory``; an architecture test keeps them in sync, so this feature does\nnot import the events one."
+      },
+      "NotificationLocationBody": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "examples": [
+              41.3874
+            ]
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "examples": [
+              2.1686
+            ]
+          },
+          "radius_km": {
+            "type": "integer",
+            "maximum": 20000.0,
+            "minimum": 1.0,
+            "title": "Radius Km",
+            "description": "Radi en quilòmetres, d'1 a 20000",
+            "examples": [
+              50
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "radius_km"
+        ],
+        "title": "NotificationLocationBody",
+        "description": "A point and a radius: the three values go together."
+      },
+      "NotificationPreferenceResponse": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationCategory"
+            },
+            "type": "array",
+            "title": "Categories",
+            "description": "Categories d'esdeveniment de les quals es vol rebre avisos, sense repetits; buida vol dir notificacions apagades"
+          },
+          "lead_times": {
+            "items": {
+              "$ref": "#/components/schemas/LeadTime"
+            },
+            "type": "array",
+            "title": "Lead Times",
+            "description": "Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationLocationBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "lead_times",
+          "location"
+        ],
+        "title": "NotificationPreferenceResponse"
+      },
+      "NotificationPreferenceUpdate": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationCategory"
+            },
+            "type": "array",
+            "title": "Categories",
+            "description": "Categories d'esdeveniment de les quals es vol rebre avisos, sense repetits; buida vol dir notificacions apagades"
+          },
+          "lead_times": {
+            "items": {
+              "$ref": "#/components/schemas/LeadTime"
+            },
+            "type": "array",
+            "title": "Lead Times",
+            "description": "Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationLocationBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "categories",
+          "lead_times"
+        ],
+        "title": "NotificationPreferenceUpdate"
       },
       "OpenDirectConversationRequest": {
         "properties": {
@@ -4413,6 +5052,15 @@
         "title": "OutingUpdate",
         "description": "Only the fields sent change. ``event_id: null`` unlinks the event and\n``place: null`` clears the place; the other fields may be left out but never be\nnull."
       },
+      "Platform": {
+        "type": "string",
+        "enum": [
+          "android",
+          "ios"
+        ],
+        "title": "Platform",
+        "description": "Operating system of the device that receives the push notifications."
+      },
       "PlugLevel": {
         "type": "string",
         "enum": [
@@ -4599,6 +5247,53 @@
         "title": "ProblemDetails",
         "description": "RFC 9457 error body, as built by ``problem_response``."
       },
+      "PushTestRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id",
+            "description": "Usuari destinatari de la prova"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Title",
+            "description": "Títol del push"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Body",
+            "description": "Cos del push"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "title",
+          "body"
+        ],
+        "title": "PushTestRequest"
+      },
+      "PushTestResponse": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sent",
+            "description": "Dispositius als quals s'ha enviat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent"
+        ],
+        "title": "PushTestResponse"
+      },
       "QuizAnswerRequest": {
         "properties": {
           "date": {
@@ -4751,6 +5446,28 @@
         ],
         "title": "RefreshRequest"
       },
+      "RegisterDeviceRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Token",
+            "description": "Token FCM del dispositiu"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform",
+            "description": "Sistema del dispositiu"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "platform"
+        ],
+        "title": "RegisterDeviceRequest"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -4827,6 +5544,23 @@
           "expires_in"
         ],
         "title": "TokenResponse"
+      },
+      "UnregisterDeviceRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Token",
+            "description": "Token FCM del dispositiu a donar de baixa"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "UnregisterDeviceRequest"
       },
       "UpdateUserRequest": {
         "properties": {

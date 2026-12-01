@@ -285,6 +285,30 @@ La API no arranca sin `NASA_API_KEY`. En producción viene del secret de GitHub 
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise solo sirve HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Tiempo de espera de cada petición (el que recomienda Spotwise) |
 
+## Notificaciones push (FCM, TG-73)
+
+La API envía notificaciones push a los dispositivos Android con Firebase Cloud Messaging y `firebase-admin` 7.7.0 (decisión: `obsidian_vault/decisions/0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens.md`; proveedor: `obsidian_vault/arquitectura/serveis-externs.md`). La app registra el token FCM de cada dispositivo; el chat directo es el primer consumidor (cuando el destinatario no tiene ningún WebSocket abierto).
+
+| Endpoint | Qué hace |
+|---|---|
+| `POST /api/devices` | Cuerpo `{token, platform}` (`android` o `ios`). Registra o renueva el token del dispositivo del usuario de la sesión; responde 200 `{id, platform}`. Idempotente: si el token era de otro usuario, pasa a este |
+| `POST /api/devices/unregister` | Cuerpo `{token}`. Borra el token; 204 siempre (un token desconocido o de otro usuario también responde 204) |
+| `POST /api/auth/logout` | Cuerpo opcional `{device_token}`: además de cerrar la sesión, da de baja este dispositivo. Siempre 204: un `device_token` que no es texto se ignora, y si la baja falla no se da de baja (va por `google_sub`, así que una cuenta suspendida o borrada también se da de baja), pero el logout responde 204 igualmente |
+| `POST /api/admin/devices/push-test` | Cuerpo `{user_id, title, body}`. Envía un push de prueba a todos los dispositivos del usuario. Solo rol admin: 200 `{sent}`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE` si FCM no responde |
+
+Todos exigen sesión (401 `INVALID_SESSION`) y validan el cuerpo (422 `VALIDATION_ERROR`).
+
+- Un token que FCM declara muerto (`UNREGISTERED` o `INVALID_ARGUMENT`) se purga; cualquier otro error por token (cuota, servidor, credenciales) lo conserva. Los envíos van en trozos de 500, con tiempo de espera y sin reintentos (best effort).
+- Un push del chat directo lleva como título el nombre del remitente (`Perseida` si no se encuentra), como cuerpo el texto cortado a 100 caracteres y como datos `conversation_id`.
+- Sin `FCM_CREDENTIALS_JSON`, o con un JSON inválido, la API arranca igualmente con un enviador que no envía nada y deja un solo aviso en el log.
+- Los logs nunca llevan un token completo (solo los últimos 6 caracteres) ni las credenciales.
+- No cubierto (fuera de alcance): límite de dispositivos por usuario, *rate limit*, iOS (APNs).
+
+| Variable | Por defecto | Significado |
+|---|---|---|
+| `FCM_CREDENTIALS_JSON` | (vacía: push desactivado) | JSON de la cuenta de servicio de Firebase **en una sola línea**. Secreto: nunca hagas commit de él. En producción viene del secret de GitHub `FCM_CREDENTIALS_JSON` |
+| `FCM_TIMEOUT_SECONDS` | `10` | Tiempo de espera de cada llamada a FCM |
+
 ## Quiz diario
 
 Una pregunta de astrofísica por día UTC, la misma para todos, en catalán, castellano o inglés (TG-60). Contrato: `obsidian_vault/arquitectura/contracte-quiz.md`.
