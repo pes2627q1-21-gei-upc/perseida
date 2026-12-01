@@ -208,9 +208,11 @@ ANY_ID = str(uuid.uuid7())
         ("GET", f"{OUTINGS}/{ANY_ID}"),
         ("PATCH", f"{OUTINGS}/{ANY_ID}"),
         ("DELETE", f"{OUTINGS}/{ANY_ID}"),
+        ("PUT", f"{OUTINGS}/{ANY_ID}/participation"),
+        ("DELETE", f"{OUTINGS}/{ANY_ID}/participation"),
     ],
     # ANY_ID changes on every import: the ids must not depend on it (xdist).
-    ids=["create", "list", "get", "patch", "delete"],
+    ids=["create", "list", "get", "patch", "delete", "join", "leave"],
 )
 async def test_every_endpoint_requires_a_session(
     client: AsyncClient, method: str, path: str
@@ -418,7 +420,8 @@ async def test_get_returns_the_detail_with_the_author(client: AsyncClient) -> No
     response = await client.get(f"{OUTINGS}/{created['id']}", headers=biel)
 
     assert response.status_code == 200
-    assert response.json() == created
+    # TG-668: is_participant is relative to who asks (Biel has not joined)
+    assert response.json() == {**created, "is_participant": False}
 
 
 async def test_get_of_an_unknown_outing_is_404(client: AsyncClient) -> None:
@@ -657,3 +660,150 @@ async def test_patch_of_the_location_alone_clears_the_place(
 
     assert response.json()["place"] is None
     assert fetched.json()["place"] is None
+
+
+# --- TG-668 (PR 3): participants ------------------------------------------------
+
+OUTING_AUTHOR_CANNOT_LEAVE = "OUTING_AUTHOR_CANNOT_LEAVE"
+
+
+def _participation(outing: dict[str, Any]) -> str:
+    return f"{OUTINGS}/{outing['id']}/participation"
+
+
+async def test_create_makes_the_author_a_participant(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+
+    created = await _create(client, anna)
+
+    assert created["is_participant"] is True
+    assert (await client.get(f"{OUTINGS}/{created['id']}", headers=anna)).json()[
+        "is_participant"
+    ] is True
+
+
+async def test_join_is_201_then_200_and_the_outing_shows_it(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+
+    first = await client.put(_participation(created), headers=biel)
+    again = await client.put(_participation(created), headers=biel)
+
+    assert first.status_code == 201
+    assert again.status_code == 200
+    assert first.content == b"" and again.content == b""
+    seen = await client.get(f"{OUTINGS}/{created['id']}", headers=biel)
+    assert seen.json()["is_participant"] is True
+
+
+async def test_is_participant_depends_on_who_asks_in_the_list(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+    await client.put(_participation(created), headers=biel)
+    other = await login_headers(client, "Cesc")
+
+    def flag(listed: Response) -> bool:
+        return next(o for o in listed.json() if o["id"] == created["id"])[
+            "is_participant"
+        ]
+
+    assert flag(await client.get(OUTINGS, headers=biel)) is True
+    assert flag(await client.get(OUTINGS, headers=anna)) is True
+    assert flag(await client.get(OUTINGS, headers=other)) is False
+
+
+async def test_patch_response_carries_is_participant(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    created = await _create(client, anna)
+
+    response = await client.patch(
+        f"{OUTINGS}/{created['id']}", json={"title": "Nou títol"}, headers=anna
+    )
+
+    assert response.status_code == 200
+    assert response.json()["is_participant"] is True
+
+
+async def test_leave_is_204_and_idempotent(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+    await client.put(_participation(created), headers=biel)
+
+    first = await client.delete(_participation(created), headers=biel)
+    again = await client.delete(_participation(created), headers=biel)
+
+    assert first.status_code == 204
+    assert again.status_code == 204
+    seen = await client.get(f"{OUTINGS}/{created['id']}", headers=biel)
+    assert seen.json()["is_participant"] is False
+
+
+async def test_the_author_cannot_leave_her_own_outing(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    created = await _create(client, anna)
+
+    response = await client.delete(_participation(created), headers=anna)
+
+    assert_problem(response, 409, OUTING_AUTHOR_CANNOT_LEAVE)
+    seen = await client.get(f"{OUTINGS}/{created['id']}", headers=anna)
+    assert seen.json()["is_participant"] is True
+
+
+async def test_the_author_joining_again_is_200(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    created = await _create(client, anna)
+
+    response = await client.put(_participation(created), headers=anna)
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+async def test_participation_of_an_unknown_outing_is_404(
+    client: AsyncClient, method: str
+) -> None:
+    headers = await login_headers(client)
+
+    response = await client.request(
+        method, f"{OUTINGS}/{uuid.uuid7()}/participation", headers=headers
+    )
+
+    assert_problem(response, 404, OUTING_NOT_FOUND)
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+async def test_participation_with_a_malformed_id_is_422(
+    client: AsyncClient, method: str
+) -> None:
+    headers = await login_headers(client)
+
+    response = await client.request(
+        method, f"{OUTINGS}/not-a-uuid/participation", headers=headers
+    )
+
+    assert response.status_code == 422
+
+
+async def test_deleting_the_outing_removes_its_participants(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+    await client.put(_participation(created), headers=biel)
+
+    deleted = await client.delete(f"{OUTINGS}/{created['id']}", headers=anna)
+
+    assert deleted.status_code == 204
+    left = await connection.execute(
+        text("SELECT count(*) FROM outing_participants WHERE outing_id = :id"),
+        {"id": uuid.UUID(created["id"])},
+    )
+    assert left.scalar_one() == 0
