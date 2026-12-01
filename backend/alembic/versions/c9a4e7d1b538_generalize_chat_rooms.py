@@ -21,20 +21,24 @@ _OLD = "event_chat_rooms"
 _NEW = "chat_rooms"
 _MESSAGE_FK_OLD = "fk_chat_messages_room_id_event_chat_rooms"
 _MESSAGE_FK_NEW = "fk_chat_messages_room_id_chat_rooms"
-# (old name, new name) of the constraints of the table that are only renamed.
-_RENAMES = (
-    ("pk_event_chat_rooms", "pk_chat_rooms"),
-    ("uq_event_chat_rooms_event_id", "uq_chat_rooms_event_id"),
-    (
-        "fk_event_chat_rooms_event_id_astronomical_events",
-        "fk_chat_rooms_event_id_astronomical_events",
-    ),
+# Constraints of the table that are only renamed (literal statements: the
+# migrations build no SQL from strings).
+_RENAME_UP = (
+    "ALTER TABLE chat_rooms RENAME CONSTRAINT pk_event_chat_rooms TO pk_chat_rooms",
+    "ALTER TABLE chat_rooms RENAME CONSTRAINT uq_event_chat_rooms_event_id"
+    " TO uq_chat_rooms_event_id",
+    "ALTER TABLE chat_rooms RENAME CONSTRAINT"
+    " fk_event_chat_rooms_event_id_astronomical_events"
+    " TO fk_chat_rooms_event_id_astronomical_events",
 )
-
-
-def _rename_constraints(table: str, pairs: Sequence[tuple[str, str]]) -> None:
-    for old, new in pairs:
-        op.execute(f'ALTER TABLE {table} RENAME CONSTRAINT "{old}" TO "{new}"')
+_RENAME_DOWN = (
+    "ALTER TABLE chat_rooms RENAME CONSTRAINT pk_chat_rooms TO pk_event_chat_rooms",
+    "ALTER TABLE chat_rooms RENAME CONSTRAINT uq_chat_rooms_event_id"
+    " TO uq_event_chat_rooms_event_id",
+    "ALTER TABLE chat_rooms RENAME CONSTRAINT"
+    " fk_chat_rooms_event_id_astronomical_events"
+    " TO fk_event_chat_rooms_event_id_astronomical_events",
+)
 
 
 def _message_fk(name: str, table: str) -> None:
@@ -46,7 +50,8 @@ def _message_fk(name: str, table: str) -> None:
 def upgrade() -> None:
     op.drop_constraint(_MESSAGE_FK_OLD, "chat_messages", type_="foreignkey")
     op.rename_table(_OLD, _NEW)
-    _rename_constraints(_NEW, _RENAMES)
+    for statement in _RENAME_UP:
+        op.execute(statement)
     op.alter_column(_NEW, "event_id", existing_type=sa.Uuid(), nullable=True)
     op.add_column(_NEW, sa.Column("outing_id", sa.Uuid(), nullable=True))
     op.create_unique_constraint(op.f("uq_chat_rooms_outing_id"), _NEW, ["outing_id"])
@@ -69,12 +74,13 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_constraint(_MESSAGE_FK_NEW, "chat_messages", type_="foreignkey")
     # Rooms of outings have no place in the old schema; their messages go with them.
-    op.execute(f"DELETE FROM {_NEW} WHERE outing_id IS NOT NULL")
+    op.execute("DELETE FROM chat_rooms WHERE outing_id IS NOT NULL")
     op.drop_constraint(op.f("ck_chat_rooms_exactly_one_target"), _NEW, type_="check")
     op.drop_constraint("fk_chat_rooms_outing_id_outings", _NEW, type_="foreignkey")
     op.drop_constraint("uq_chat_rooms_outing_id", _NEW, type_="unique")
     op.drop_column(_NEW, "outing_id")
-    _rename_constraints(_NEW, [(new, old) for old, new in _RENAMES])
+    for statement in _RENAME_DOWN:
+        op.execute(statement)
     op.rename_table(_NEW, _OLD)
     # After the rename, so that PostgreSQL names the NOT NULL after the old table.
     op.alter_column(_OLD, "event_id", existing_type=sa.Uuid(), nullable=False)
