@@ -2,7 +2,7 @@ import type { Icon } from 'phosphor-react-native';
 import { Chats, House, Planet, Trophy, User } from 'phosphor-react-native';
 
 export type TabRouteName = 'index' | 'events' | 'chat' | 'gamification' | 'profile';
-export type HiddenRouteName = 'map' | 'apod' | 'quiz';
+export type HiddenRouteName = 'map' | 'apod' | 'quiz' | 'notification-preferences';
 export type HiddenNestedRouteName =
   | 'meeting-points/[eventId]'
   | 'outings/index'
@@ -57,7 +57,12 @@ export const TAB_CONFIG: readonly TabItem[] = [
   },
 ] as const;
 
-export const HIDDEN_ROUTES: readonly HiddenRouteName[] = ['map', 'apod', 'quiz'] as const;
+export const HIDDEN_ROUTES: readonly HiddenRouteName[] = [
+  'map',
+  'apod',
+  'quiz',
+  'notification-preferences',
+] as const;
 
 /**
  * Hidden routes inside a folder of the (app) group with no layout of its own (TG-352): declared

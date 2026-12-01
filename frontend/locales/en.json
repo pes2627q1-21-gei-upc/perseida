@@ -512,9 +512,32 @@
     "title": "Question of the day"
   },
   "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Meteor showers",
+      "launch": "Launches"
+    },
+    "categoriesTitle": "What you want to get",
     "denied": "Notifications are turned off. Turn them on in settings so you never miss an event.",
     "dismiss": "Close",
+    "leadTimes": {
+      "1h": "1 hour before",
+      "1d": "1 day before",
+      "7d": "7 days before"
+    },
+    "leadTimesTitle": "When we let you know",
+    "loadingLabel": "Loading notification preferences",
+    "noCategoriesHint": "Turn on at least one category to choose when we let you know.",
     "openSettings": "Open settings",
+    "profileButton": "Notifications",
+    "retry": "Try again",
+    "retryHint": "Reloads the preferences",
+    "save": "Save",
+    "saveError": "We could not save your preferences. Please try again.",
+    "saved": "Preferences saved",
+    "saving": "Saving…",
+    "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now."
   },
   "outings": {

@@ -512,9 +512,32 @@
     "title": "Pregunta del día"
   },
   "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Lluvia de meteoros",
+      "launch": "Lanzamientos"
+    },
+    "categoriesTitle": "Qué quieres recibir",
     "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
     "dismiss": "Cerrar",
+    "leadTimes": {
+      "1h": "1 hora antes",
+      "1d": "1 día antes",
+      "7d": "7 días antes"
+    },
+    "leadTimesTitle": "Cuándo te avisamos",
+    "loadingLabel": "Cargando las preferencias de notificación",
+    "noCategoriesHint": "Activa al menos una categoría para elegir cuándo te avisamos.",
     "openSettings": "Abrir los ajustes",
+    "profileButton": "Notificaciones",
+    "retry": "Volver a intentarlo",
+    "retryHint": "Vuelve a cargar las preferencias",
+    "save": "Guardar",
+    "saveError": "No hemos podido guardar las preferencias. Vuelve a intentarlo.",
+    "saved": "Preferencias guardadas",
+    "saving": "Guardando…",
+    "title": "Notificaciones",
     "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
   },
   "outings": {

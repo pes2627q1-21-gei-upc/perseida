@@ -512,9 +512,32 @@
     "title": "Pregunta del dia"
   },
   "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Pluja de meteors",
+      "launch": "Llançaments"
+    },
+    "categoriesTitle": "Què vols rebre",
     "denied": "Les notificacions estan desactivades. Activa-les als ajustos per no perdre't cap esdeveniment.",
     "dismiss": "Tanca",
+    "leadTimes": {
+      "1h": "1 hora abans",
+      "1d": "1 dia abans",
+      "7d": "7 dies abans"
+    },
+    "leadTimesTitle": "Quan t'avisem",
+    "loadingLabel": "Carregant les preferències de notificació",
+    "noCategoriesHint": "Activa almenys una categoria per triar quan t'avisem.",
     "openSettings": "Obre els ajustos",
+    "profileButton": "Notificacions",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar les preferències",
+    "save": "Desa",
+    "saveError": "No hem pogut desar les preferències. Torna-ho a provar.",
+    "saved": "Preferències desades",
+    "saving": "Desant…",
+    "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
   },
   "outings": {
