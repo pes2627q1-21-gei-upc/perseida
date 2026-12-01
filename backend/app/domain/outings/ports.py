@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Protocol
 
@@ -51,4 +52,30 @@ class EventLookup(Protocol):
 
     async def exists(self, event_id: uuid.UUID) -> bool:
         """Return whether an event with ``event_id`` is stored."""
+        ...
+
+
+class OutingParticipants(Protocol):
+    """Who takes part in which outing (TG-668). The author is one of them."""
+
+    async def add(
+        self, user_id: uuid.UUID, outing_id: uuid.UUID, joined_at: datetime
+    ) -> bool:
+        """Add the participant; return whether it is new. A second call for the
+        same pair keeps the first ``joined_at`` and returns False."""
+        ...
+
+    async def remove(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> None:
+        """Remove the participant; nothing happens if it was not one."""
+        ...
+
+    async def is_participant(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> bool:
+        """Return whether ``user_id`` takes part in ``outing_id``."""
+        ...
+
+    async def participating(
+        self, user_id: uuid.UUID, outing_ids: Iterable[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        """Return, in one query, the ids of ``outing_ids`` that ``user_id`` takes
+        part in."""
         ...
