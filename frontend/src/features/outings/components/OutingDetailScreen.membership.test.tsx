@@ -218,7 +218,6 @@ describe('OutingDetailScreen, leaving the outing (TG-668)', () => {
 
   it('says why the organiser cannot leave, if the server refuses it', async () => {
     leave = () => problemResponse(409, 'OUTING_AUTHOR_CANNOT_LEAVE');
-    me = () => problemResponse(401, 'INVALID_SESSION');
     await renderScreen();
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Surt de la sortida' }));
@@ -260,5 +259,18 @@ describe('OutingDetailScreen, the author (TG-668)', () => {
     expect(screen.queryByRole('button', { name: 'Surt de la sortida' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Xat de la sortida' })).toBeNull();
     answer.answer(jsonResponse(AUTHOR));
+  });
+
+  it('shows no button to take part if it cannot be known who the person is', async () => {
+    me = () => problemResponse(401, 'INVALID_SESSION');
+    outing = { is_participant: true };
+    await renderScreen();
+
+    await screen.findByRole('header', { name: myOuting.title });
+    await waitFor(() => expect(requests('GET', '/api/users/me')).toHaveLength(1));
+
+    expect(screen.queryByRole('button', { name: 'Surt de la sortida' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Xat de la sortida' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Apunta-m'hi" })).toBeNull();
   });
 });
