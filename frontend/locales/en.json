@@ -487,6 +487,7 @@
       "loading": "Loading the profile...",
       "sendMessage": "Send message",
       "sendMessageHint": "Opens the private conversation with {{name}}",
+      "title": "Profile",
       "unknownUser": "User without a name"
     },
     "retry": "Try again",

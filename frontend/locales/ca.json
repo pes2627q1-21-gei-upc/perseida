@@ -487,6 +487,7 @@
       "loading": "Carregant el perfil...",
       "sendMessage": "Enviar missatge",
       "sendMessageHint": "Obre la conversa privada amb {{name}}",
+      "title": "Perfil",
       "unknownUser": "Usuari sense nom"
     },
     "retry": "Torna-ho a provar",
