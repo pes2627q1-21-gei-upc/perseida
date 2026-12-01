@@ -18,6 +18,9 @@ from app.infrastructure.chat.tables import (  # noqa: E402, F401
     ChatMessageRow,
     EventChatRoomRow,
 )
+from app.infrastructure.devices.tables import (  # noqa: E402, F401
+    DeviceRegistrationRow,
+)
 from app.infrastructure.direct_chat.tables import (  # noqa: E402, F401
     DirectConversationRow,
     DirectMessageOutboxRow,

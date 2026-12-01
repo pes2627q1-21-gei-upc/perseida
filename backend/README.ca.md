@@ -285,6 +285,30 @@ L'API no arrenca sense `NASA_API_KEY`. En producció ve del secret de GitHub `NA
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise només serveix HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Temps d'espera de cada petició (el que recomana Spotwise) |
 
+## Notificacions push (FCM, TG-73)
+
+L'API envia notificacions push als dispositius Android amb Firebase Cloud Messaging i `firebase-admin` 7.7.0 (decisió: `obsidian_vault/decisions/0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens.md`; proveïdor: `obsidian_vault/arquitectura/serveis-externs.md`). L'app registra el token FCM de cada dispositiu; el xat directe és el primer consumidor (quan el destinatari no té cap WebSocket obert).
+
+| Endpoint | Què fa |
+|---|---|
+| `POST /api/devices` | Cos `{token, platform}` (`android` o `ios`). Registra o renova el token del dispositiu de l'usuari de la sessió; respon 200 `{id, platform}`. Idempotent: si el token era d'un altre usuari, passa a aquest |
+| `POST /api/devices/unregister` | Cos `{token}`. Esborra el token; 204 sempre (un token desconegut o d'un altre usuari també respon 204) |
+| `POST /api/auth/logout` | Cos opcional `{device_token}`: a més de tancar la sessió, dona de baixa aquest dispositiu. Sempre 204: un `device_token` que no és text s'ignora, i si la baixa falla no es dona de baixa (va per `google_sub` i no depèn de l'estat del compte: un compte suspès o esborrat també es dona de baixa), però el logout respon 204 igualment |
+| `POST /api/admin/devices/push-test` | Cos `{user_id, title, body}`. Envia un push de prova a tots els dispositius de l'usuari. Només rol admin: 200 `{sent}`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE` si FCM no respon |
+
+Tots exigeixen sessió (401 `INVALID_SESSION`) i validen el cos (422 `VALIDATION_ERROR`).
+
+- Un token que FCM declara mort (`UNREGISTERED` o `INVALID_ARGUMENT`) es purga; qualsevol altre error per token (quota, servidor, credencials) el conserva. Els enviaments van en trossos de 500, amb temps d'espera i sense reintents (best effort).
+- Un push del xat directe porta com a títol el nom del remitent (`Perseida` si no es troba), com a cos el text tallat a 100 caràcters i com a dades `conversation_id`.
+- Sense `FCM_CREDENTIALS_JSON`, o amb un JSON invàlid, l'API arrenca igualment amb un enviador que no envia res i deixa un sol avís al log.
+- Els logs mai porten un token complet (només els últims 6 caràcters) ni les credencials.
+- No cobert (fora d'abast): límit de dispositius per usuari, *rate limit*, iOS (APNs).
+
+| Variable | Per defecte | Significat |
+|---|---|---|
+| `FCM_CREDENTIALS_JSON` | (buida: push desactivat) | JSON del compte de servei de Firebase **en una sola línia**. Secret: mai en facis commit. En producció ve del secret de GitHub `FCM_CREDENTIALS_JSON` |
+| `FCM_TIMEOUT_SECONDS` | `10` | Temps d'espera de cada crida a FCM |
+
 ## Quiz diari
 
 Una pregunta d'astrofísica per dia UTC, la mateixa per a tothom, en català, castellà o anglès (TG-60). Contracte: `obsidian_vault/arquitectura/contracte-quiz.md`.

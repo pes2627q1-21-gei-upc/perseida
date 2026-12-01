@@ -95,7 +95,7 @@ export interface paths {
     put?: never;
     /**
      * Tancament de sessió
-     * @description Revoca la sessió sencera (access i refresh token) a la qual pertany el token `Bearer`. És idempotent: amb un token caducat, ja revocat, invàlid o sense token també respon 204.
+     * @description Revoca la sessió sencera (access i refresh token) a la qual pertany el token `Bearer`. És idempotent: amb un token caducat, ja revocat, invàlid o sense token també respon 204. Opcionalment, `device_token` dona també de baixa aquest dispositiu de les notificacions push (si és de l'usuari de la sessió); si la baixa falla, el logout igualment respon 204.
      */
     post: operations['logout'];
     delete?: never;
@@ -146,6 +146,66 @@ export interface paths {
      */
     put: operations['replace_notification_preferences'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/devices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Registre d'un dispositiu per a notificacions push
+     * @description Registra (o renova) el token FCM del dispositiu de l'usuari de la sessió. És idempotent: repetir-lo no duplica res. Si el token era d'un altre usuari, passa a ser d'aquest.
+     */
+    post: operations['register_device'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/devices/unregister': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Baixa d'un dispositiu de les notificacions push
+     * @description Esborra el token FCM de l'usuari de la sessió. És idempotent: un token desconegut o d'un altre usuari també respon 204.
+     */
+    post: operations['unregister_device'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/devices/push-test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Push de prova a un usuari (admin)
+     * @description Envia una notificació de prova a tots els dispositius d'un usuari. Un usuari sense dispositius o inexistent respon `sent: 0`.
+     */
+    post: operations['push_test_device'];
     delete?: never;
     options?: never;
     head?: never;
@@ -895,6 +955,17 @@ export interface components {
        */
       created_at: string;
     };
+    /** DeviceResponse */
+    DeviceResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador del registre
+       */
+      id: string;
+      /** @description Sistema del dispositiu */
+      platform: components['schemas']['Platform'];
+    };
     /** DirectConversationResponse */
     DirectConversationResponse: {
       /**
@@ -1077,6 +1148,14 @@ export interface components {
      * @enum {string}
      */
     LeadTime: '1h' | '1d' | '7d';
+    /** LogoutRequest */
+    LogoutRequest: {
+      /**
+       * Device Token
+       * @description Token FCM d'aquest dispositiu. Si és de l'usuari de la sessió, també se'n dona de baixa. Un valor inutilitzable s'ignora: el logout no falla per això.
+       */
+      device_token?: string | null;
+    };
     /** MarkDirectReadRequest */
     MarkDirectReadRequest: {
       /**
@@ -1379,6 +1458,12 @@ export interface components {
       event_id?: string | null;
     };
     /**
+     * Platform
+     * @description Operating system of the device that receives the push notifications.
+     * @enum {string}
+     */
+    Platform: 'android' | 'ios';
+    /**
      * PlugLevel
      * @enum {string}
      */
@@ -1483,6 +1568,33 @@ export interface components {
        */
       errors?: components['schemas']['FieldError'][];
     };
+    /** PushTestRequest */
+    PushTestRequest: {
+      /**
+       * User Id
+       * Format: uuid
+       * @description Usuari destinatari de la prova
+       */
+      user_id: string;
+      /**
+       * Title
+       * @description Títol del push
+       */
+      title: string;
+      /**
+       * Body
+       * @description Cos del push
+       */
+      body: string;
+    };
+    /** PushTestResponse */
+    PushTestResponse: {
+      /**
+       * Sent
+       * @description Dispositius als quals s'ha enviat
+       */
+      sent: number;
+    };
     /** QuizAnswerRequest */
     QuizAnswerRequest: {
       /**
@@ -1574,6 +1686,16 @@ export interface components {
        */
       refresh_token: string;
     };
+    /** RegisterDeviceRequest */
+    RegisterDeviceRequest: {
+      /**
+       * Token
+       * @description Token FCM del dispositiu
+       */
+      token: string;
+      /** @description Sistema del dispositiu */
+      platform: components['schemas']['Platform'];
+    };
     /**
      * Role
      * @enum {string}
@@ -1622,6 +1744,14 @@ export interface components {
        * @example 900
        */
       expires_in: number;
+    };
+    /** UnregisterDeviceRequest */
+    UnregisterDeviceRequest: {
+      /**
+       * Token
+       * @description Token FCM del dispositiu a donar de baixa
+       */
+      token: string;
     };
     /** UpdateUserRequest */
     UpdateUserRequest: {
@@ -1895,7 +2025,11 @@ export interface operations {
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['LogoutRequest'] | null;
+      };
+    };
     responses: {
       /** @description Sessió tancada. */
       204: {
@@ -1903,6 +2037,24 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cos de la petició incorrecte (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
       };
       /** @description No es pot revocar la sessió (`SESSION_UNAVAILABLE`). */
       503: {
@@ -2155,6 +2307,211 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  register_device: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RegisterDeviceRequest'];
+      };
+    };
+    responses: {
+      /** @description El registre: identificador i plataforma. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DeviceResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  unregister_device: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UnregisterDeviceRequest'];
+      };
+    };
+    responses: {
+      /** @description Dispositiu donat de baixa. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  push_test_device: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PushTestRequest'];
+      };
+    };
+    responses: {
+      /** @description Quants dispositius l'han rebut. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PushTestResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El proveïdor de push no respon (`PUSH_UNAVAILABLE`), no es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -3917,6 +4274,15 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Invalid request body encoding (HTTP_400). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
       };
       /** @description Sessió absent, invàlida o revocada (INVALID_SESSION). */
       401: {

@@ -186,6 +186,12 @@ def api_schema() -> Iterator[Any]:
                             }
                         },
                     },
+                    {
+                        # By design (TG-73): a device_token that is not text is
+                        # ignored, never rejected: the logout cannot fail for it.
+                        "include-name": "POST /api/auth/logout",
+                        "checks": {"negative_data_rejection": {"enabled": False}},
+                    },
                     *(
                         {
                             "include-name": name,

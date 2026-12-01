@@ -29,7 +29,7 @@ class FakeAccountGateway:
     """Returns a fixed status. Records the identities it was asked about."""
 
     def __init__(self, status: AccountStatus = AccountStatus.ACTIVE) -> None:
-        self._status = status
+        self.status = status
         self.asked: list[GoogleIdentity] = []
         self.languages: list[str | None] = []
 
@@ -38,7 +38,7 @@ class FakeAccountGateway:
     ) -> AccountStatus:
         self.asked.append(identity)
         self.languages.append(language)
-        return self._status
+        return self.status
 
 
 class InMemorySessionStore:
