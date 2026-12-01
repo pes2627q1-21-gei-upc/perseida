@@ -7,6 +7,7 @@ import { makeMessage, makeOutingRoom, makePage, OUTING_ID, PAU } from '../../../
 import { mockUserProfile } from '../../../../__mocks__/profile';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
+import { outingKeys } from '../../outings/hooks/useOutings';
 import { chatKeys } from './useChat';
 import type { ChatSocketHandlers } from './useChatSocket';
 import { useRoomLive } from './useRoomLive';
@@ -108,5 +109,35 @@ describe('useRoomLive, the room of an outing (TG-668)', () => {
     await act(async () => mockSocket.handlers?.onRevoked());
 
     expect(result.current.revoked).toBe(true);
+  });
+
+  it('on being taken out it also reads the outings again: she is no longer in it', async () => {
+    client.setQueryData(outingKeys.detail(OUTING_ID), { id: OUTING_ID, is_participant: true });
+    await mountRoom();
+
+    await act(async () => mockSocket.handlers?.onRevoked());
+
+    expect(client.getQueryState(outingKeys.detail(OUTING_ID))?.isInvalidated).toBe(true);
+  });
+
+  it('on being taken out it forgets the room and the history of the outing', async () => {
+    await mountRoom();
+    const before = calls.length;
+
+    await act(async () => mockSocket.handlers?.onRevoked());
+
+    expect(client.getQueryData(chatKeys.room(OUTING_ID))).toBeUndefined();
+    expect(client.getQueryData(chatKeys.messages(OUTING_ID))).toBeUndefined();
+    expect(before).toBeGreaterThan(0);
+  });
+
+  it('an event room taken out keeps the outings alone', async () => {
+    client.setQueryData(outingKeys.detail('x'), { id: 'x' });
+    const hook = await renderHook(() => useRoomLive(OUTING_ID.replace('2', '3')), { wrapper });
+    await waitFor(() => expect(hook.result.current.isLoading).toBe(false)).catch(() => undefined);
+
+    await act(async () => mockSocket.handlers?.onRevoked());
+
+    expect(client.getQueryState(outingKeys.detail('x'))?.isInvalidated).toBe(false);
   });
 });
