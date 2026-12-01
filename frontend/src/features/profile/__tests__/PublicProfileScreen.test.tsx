@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { mockPublicUser, mockUserProfile } from '../../../../__mocks__/profile';
@@ -180,6 +181,86 @@ describe('PublicProfileScreen: states (TG-669 criterion 4)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
 
     expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PublicProfileScreen: error details (TG-669 criterion 4)', () => {
+  it('says what the retry button does, in the words of the profile', async () => {
+    mockPublic = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
+      refetch: mockRefetch,
+    };
+
+    await renderScreen();
+
+    const retry = screen.getByRole('button', { name: 'Torna-ho a provar' });
+    expect(retry.props.accessibilityHint).toBe('Torna a carregar les dades del perfil');
+  });
+
+  it('falls back to the generic error, with no retry, for a failure that is not an AppError', async () => {
+    mockPublic = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: null,
+      refetch: mockRefetch,
+    };
+
+    await renderScreen();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+  });
+});
+
+describe('PublicProfileScreen: layout that follows the device', () => {
+  /** Closest ancestor whose flattened style has the property. */
+  function styleOfAncestor(
+    node: ReturnType<typeof screen.getByTestId>,
+    prop: 'style' | 'contentContainerStyle',
+    key: string,
+  ) {
+    let current = node.parent;
+    while (current) {
+      const value = (
+        StyleSheet.flatten(current.props[prop]) as Record<string, unknown> | undefined
+      )?.[key];
+      if (value !== undefined) return value;
+      current = current.parent;
+    }
+    return undefined;
+  }
+
+  it('starts the content under the floating bar, wherever the bar ends', async () => {
+    await renderScreen();
+
+    await fireEvent(screen.getByTestId('public-profile-top-bar'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 12, width: 390, height: 56 } },
+    });
+
+    const avatar = screen.getByTestId('public-profile-avatar', { includeHiddenElements: true });
+    expect(styleOfAncestor(avatar, 'style', 'paddingTop')).toBe(68);
+  });
+
+  it('leaves room under the content for the home indicator', async () => {
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{ ...SAFE_AREA, insets: { ...SAFE_AREA.insets, bottom: 34 } }}
+      >
+        <PublicProfileScreen
+          userId={mockPublicUser.id}
+          onBack={onBack}
+          onOpenConversation={onOpenConversation}
+        />
+      </SafeAreaProvider>,
+    );
+
+    const avatar = screen.getByTestId('public-profile-avatar', { includeHiddenElements: true });
+    // theme.spacing.lg (24) on top of the inset
+    expect(styleOfAncestor(avatar, 'contentContainerStyle', 'paddingBottom')).toBe(34 + 24);
   });
 });
 
