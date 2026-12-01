@@ -31,6 +31,7 @@ Començar l'Sprint 3 (30/11–18/12/2026): tancar TG-343, especificar les US de 
 - [[0037-fonts-de-meteorologia-i-contaminacio-luminica]]: Open-Meteo per als núvols, classe de Bortle fixa per zona, horitzó d'ara + 15 dies i 503 `WEATHER_UNAVAILABLE` sense cap previsió desada.
 - Puntuació de TG-71: 50 % cel net, 35 % foscor i 15 % proximitat (Manel).
 - Dates fixades per la Scrum Master, Simona: PR de TG-69 l'1/12 i de TG-71 el 4/12.
+- Review d'oorbea a la PR #187 (1/12): lock compartit perquè les peticions concurrents facin una sola crida a Open-Meteo i 10 s per a tota la crida, no per fase (Manel). La PR passa a l'[[0037-fonts-de-meteorologia-i-contaminacio-luminica|ADR-0037]] perquè develop ja tenia l'ADR-0036.
 
 ## Canvis al vault
 
