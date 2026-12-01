@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { errorMessage, isAppError } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { ConfirmDialog } from '../../../shared/ui';
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
-import { useDeleteOuting, useOuting } from '../hooks/useOutings';
+import { useDeleteOuting, useJoinOuting, useLeaveOuting, useOuting } from '../hooks/useOutings';
 import { OutingDetail } from './OutingDetail';
 import { OutingsFrame, ScrollColumn } from './OutingsFrame';
 import { OutingsStatus } from './OutingsStatus';
@@ -18,10 +19,18 @@ interface Failure {
   retryable: boolean;
 }
 
+function toFailure(error: unknown): Failure {
+  return isAppError(error)
+    ? { code: error.code, retryable: error.retryable }
+    : { code: 'GENERIC_FINAL', retryable: false };
+}
+
 /**
  * One outing (TG-629): its detail and, for its author only, the buttons to edit it and to
  * delete it, asking first. Who the author is comes from the session, not from the screen:
  * until it is known nobody gets the buttons, and the server has the last word (403).
+ * Anybody can take part in it (TG-668): join, leave (not the author) and open its chat, which
+ * only those who are in have. What happened is said under the outing, to be read out.
  */
 export function OutingDetailScreen({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -30,8 +39,13 @@ export function OutingDetailScreen({ id }: { id: string }) {
   const outing = useOuting(id);
   const me = useCurrentUser();
   const remove = useDeleteOuting();
+  const join = useJoinOuting(id);
+  const leave = useLeaveOuting(id);
   const [confirming, setConfirming] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [notice, setNotice] = useState<'joined' | 'left' | null>(null);
+  const noticeText = notice ? t(`outings.detail.${notice}`) : undefined;
+  useAnnounceOnIos(noticeText);
   const isAuthor = Boolean(outing.data && me.data && me.data.id === outing.data.author.id);
 
   async function confirmDelete() {
@@ -43,11 +57,24 @@ export function OutingDetailScreen({ id }: { id: string }) {
       else router.replace('/outings');
     } catch (error) {
       setConfirming(false);
-      setFailure(
-        isAppError(error)
-          ? { code: error.code, retryable: error.retryable }
-          : { code: 'GENERIC_FINAL', retryable: false },
-      );
+      setFailure(toFailure(error));
+    }
+  }
+
+  // Two quick taps are one: the button only turns busy once the mutation has told it so.
+  const changing = useRef(false);
+  async function changeMembership(change: 'joined' | 'left') {
+    if (changing.current) return;
+    changing.current = true;
+    setFailure(null);
+    setNotice(null);
+    try {
+      await (change === 'joined' ? join : leave).mutateAsync();
+      setNotice(change);
+    } catch (error) {
+      setFailure(toFailure(error));
+    } finally {
+      changing.current = false;
     }
   }
 
@@ -64,9 +91,29 @@ export function OutingDetailScreen({ id }: { id: string }) {
                   onEdit={() => router.push(`/outings/${id}/edit`)}
                   onDelete={() => {
                     setFailure(null);
+                    setNotice(null);
                     setConfirming(true);
                   }}
+                  // Who the person is must be known: the author is never offered to leave.
+                  membership={
+                    me.isPending
+                      ? undefined
+                      : {
+                          busy: join.isPending || leave.isPending,
+                          onJoin: () => void changeMembership('joined'),
+                          onLeave: () => void changeMembership('left'),
+                          onOpenChat: () => router.push(`/chat/outing/${id}`),
+                        }
+                  }
                 />
+                {noticeText ? (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[typography.body, { color: colors.text.primary }]}
+                  >
+                    {noticeText}
+                  </Text>
+                ) : null}
                 {failure ? (
                   <Text
                     accessibilityRole="alert"
