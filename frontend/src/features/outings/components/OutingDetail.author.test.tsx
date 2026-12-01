@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { colors, typography } from '../../../shared/theme';
 import type { Outing } from '../api/outings';
 import { OutingDetail } from './OutingDetail';
 
@@ -39,5 +41,29 @@ describe('OutingDetail: the organiser is a link to their profile (TG-669 criteri
 
     expect(screen.getByText('Raquel')).toBeOnTheScreen();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('OutingDetail: how the organiser is shown (TG-669)', () => {
+  it.each([
+    ['a link', false],
+    ['plain text', true],
+  ])('shows the name as %s in the body type and the primary colour', async (_how, isAuthor) => {
+    await renderDetail(myOuting, isAuthor);
+
+    expect(screen.getByText('Raquel')).toHaveStyle({
+      ...typography.body,
+      color: colors.dia.text.primary,
+    });
+  });
+
+  it('keeps the link as wide as its name, not stretched across the row', async () => {
+    await renderDetail(myOuting, false);
+
+    const link = screen.getByRole('link', { name: 'Raquel' });
+    // The wrapper of the value is the parent of the link: it aligns to the start.
+    expect(StyleSheet.flatten(link.parent?.props.style)).toMatchObject({
+      alignItems: 'flex-start',
+    });
   });
 });
