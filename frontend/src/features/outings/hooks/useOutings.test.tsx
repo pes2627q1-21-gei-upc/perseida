@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { saveTokens } from '../../auth/tokenStorage';
 import {
   outingKeys,
@@ -62,12 +62,42 @@ describe('outingKeys', () => {
 
 describe('useOutings', () => {
   it('loads the outings of the filter', async () => {
-    mockFetch(() => jsonResponse([myOuting, otherOuting]));
+    mockFetch(() => jsonResponse(outingPage([myOuting, otherOuting])));
 
     const { result } = await renderHook(() => useOutings({ mine: true }), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual([myOuting, otherOuting]);
+    expect(result.current.data?.pages).toEqual([outingPage([myOuting, otherOuting])]);
+    expect(result.current.hasNextPage).toBe(false);
+  });
+
+  it('asks for the next page with the cursor of the last one (TG-644)', async () => {
+    const spy = mockFetch(() => jsonResponse(outingPage([myOuting], 'c1')));
+    const { result } = await renderHook(() => useOutings({ mine: true }), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+    spy.mockImplementation(async () => jsonResponse(outingPage([otherOuting])));
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
+    expect(result.current.data?.pages.flatMap((page) => page.outings)).toEqual([
+      myOuting,
+      otherOuting,
+    ]);
+    const second = spy.mock.calls[1][0] as Request;
+    expect(new URL(second.url).searchParams.get('cursor')).toBe('c1');
+    expect(new URL(second.url).searchParams.get('mine')).toBe('true');
+  });
+
+  it('has no next page when the last one comes with a null cursor (TG-644)', async () => {
+    mockFetch(() => jsonResponse(outingPage([myOuting], null)));
+
+    const { result } = await renderHook(() => useOutings({}), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.hasNextPage).toBe(false);
   });
 
   it('exposes the AppError of a failure and does not retry a final one', async () => {
