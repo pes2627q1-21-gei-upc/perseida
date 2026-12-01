@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { deferredResponse, pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { makeReport, makeReportPage } from '../../../../__mocks__/reports';
 import { touch } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -136,8 +136,11 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
     expect(screen.getByRole('radio', { name: 'Pendents', checked: true })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Revisades', checked: false })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Descartades', checked: false })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Totes', checked: true })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Sortida', checked: false })).toBeTruthy();
+    // No type chosen is every type: no chip is selected and there is no «Totes» chip.
+    expect(screen.queryByRole('checkbox', { name: 'Totes' })).toBeNull();
+    for (const name of ["Xat d'esdeveniment", 'Missatge directe', 'Sortida', 'Publicació']) {
+      expect(screen.getByRole('checkbox', { name, checked: false })).toBeTruthy();
+    }
   });
 
   it('names the filters and the list for screen readers', async () => {
@@ -149,6 +152,17 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
       'radiogroup',
     );
     expect(screen.getByLabelText('Llista de denúncies').props.accessibilityRole).toBe('list');
+  });
+
+  it('groups the type chips under the name «Tipus de contingut» (WCAG 1.3.1)', async () => {
+    mockApi(() => jsonResponse(makeReportPage([makeReport(1)])));
+    await renderQueue();
+    await screen.findByText(/Contingut denunciat 1/);
+
+    const group = screen.getByLabelText('Tipus de contingut');
+
+    expect(group.props.accessibilityRole).toBe('group');
+    expect(within(group).getAllByRole('checkbox')).toHaveLength(4);
   });
 
   it('shows in each row the type, the reason, the details, the excerpt and the date', async () => {
@@ -167,6 +181,30 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
     expect(row).toHaveTextContent('Insisteix cada dia', { exact: false });
     expect(row).toHaveTextContent('Sortida a la muntanya', { exact: false });
     expect(row).toHaveTextContent(formatEventDateTime(report.created_at, 'ca'), { exact: false });
+  });
+
+  it('labels the comment of the reporter, so it is told apart from the excerpt without colour (WCAG 1.4.1)', async () => {
+    const report = makeReport(1, {
+      details: 'Insisteix cada dia',
+      content_excerpt: 'Sortida a la muntanya',
+    });
+    mockApi(() => jsonResponse(makeReportPage([report])));
+    await renderQueue();
+
+    const row = (await screen.findAllByTestId('report-row'))[0]!;
+
+    expect(within(row).getByText('Comentari del denunciant: Insisteix cada dia')).toBeTruthy();
+    // The excerpt is the reported text itself: it carries no label.
+    expect(within(row).getByText('Sortida a la muntanya')).toBeTruthy();
+  });
+
+  it('has no label of the comment when the reporter gave none', async () => {
+    mockApi(() => jsonResponse(makeReportPage([makeReport(1, { details: null })])));
+    await renderQueue();
+
+    const row = (await screen.findAllByTestId('report-row'))[0]!;
+
+    expect(within(row).queryByText(/Comentari del denunciant/)).toBeNull();
   });
 
   it('shows no details when the reporter gave none', async () => {
@@ -229,7 +267,22 @@ describe('ReportsQueue filters (TG-80 criteri 5)', () => {
     expect(screen.queryByRole('button', { name: 'Descartada' })).toBeNull();
   });
 
-  it('filters by type, keeps the status and goes back to every type with «Totes»', async () => {
+  it('selects one type at a time: choosing another chip moves the filter to it', async () => {
+    const calls = mockApi(() => jsonResponse(makeReportPage([makeReport(1)])));
+    await renderQueue();
+    await screen.findByText(/Contingut denunciat 1/);
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Sortida' }));
+    await waitFor(() => expect(listCalls(calls)).toHaveLength(2));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Publicació' }));
+
+    await waitFor(() => expect(listCalls(calls)).toHaveLength(3));
+    expect(listCalls(calls)[2]?.url.searchParams.get('content_type')).toBe('post');
+    expect(screen.getByRole('checkbox', { name: 'Publicació', checked: true })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Sortida', checked: false })).toBeTruthy();
+  });
+
+  it('filters by type, keeps the status and goes back to every type by pressing the chip again', async () => {
     const calls = mockApi(() => jsonResponse(makeReportPage([makeReport(1)])));
     await renderQueue();
     await screen.findByText(/Contingut denunciat 1/);
@@ -243,14 +296,13 @@ describe('ReportsQueue filters (TG-80 criteri 5)', () => {
     expect(filtered?.get('status')).toBe('reviewed');
     expect(filtered?.get('content_type')).toBe('direct_message');
     expect(screen.getByRole('checkbox', { name: 'Missatge directe', checked: true })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Totes', checked: false })).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Totes' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Missatge directe' }));
 
     await waitFor(() => expect(listCalls(calls)).toHaveLength(4));
     expect(listCalls(calls)[3]?.url.searchParams.get('status')).toBe('reviewed');
     expect(listCalls(calls)[3]?.url.searchParams.has('content_type')).toBe(false);
-    expect(screen.getByRole('checkbox', { name: 'Totes', checked: true })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Missatge directe', checked: false })).toBeTruthy();
   });
 
   it.each([
@@ -355,6 +407,135 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await waitFor(() => expect(screen.queryByText(/Contingut denunciat 2/)).toBeNull());
     expect(patchCalls(calls)[0]?.url.pathname).toBe(`${QUEUE_PATH}/${makeReport(2).id}`);
     expect(screen.getByText(/Contingut denunciat 1/)).toBeTruthy();
+  });
+
+  it('gives each resolve button the report it is for as a hint, so it is not just «Revisada» (WCAG 2.5.3)', async () => {
+    queueThatResolves([
+      makeReport(1, { content_type: 'outing', reason: 'harassment' }),
+      makeReport(2, { content_type: 'post', reason: 'spam' }),
+    ]);
+    await renderQueue();
+    const rows = await screen.findAllByTestId('report-row');
+
+    const hint = (row: number, name: string) =>
+      within(rows[row]!).getByRole('button', { name }).props.accessibilityHint;
+
+    expect(hint(0, 'Revisada')).toBe('Denúncia de Sortida per Assetjament');
+    expect(hint(0, 'Descartada')).toBe('Denúncia de Sortida per Assetjament');
+    expect(hint(1, 'Revisada')).toBe('Denúncia de Publicació per Brossa');
+    expect(hint(1, 'Descartada')).toBe('Denúncia de Publicació per Brossa');
+  });
+
+  it('keeps every resolve button busy while a report is being resolved, and frees them afterwards', async () => {
+    const patch = deferredResponse();
+    let remaining = [makeReport(1), makeReport(2)];
+    mockApi(({ method }) => {
+      if (method === 'PATCH') {
+        remaining = remaining.slice(1);
+        return patch.response;
+      }
+      return jsonResponse(makeReportPage(remaining));
+    });
+    await renderQueue();
+    const rows = await screen.findAllByTestId('report-row');
+
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+
+    // One resolution at a time: also the buttons of the other row wait.
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: 'Revisada', busy: true })).toHaveLength(2);
+    });
+    expect(screen.getAllByRole('button', { name: 'Descartada', busy: true })).toHaveLength(2);
+    for (const button of screen.getAllByRole('button', { name: /^(Revisada|Descartada)$/ })) {
+      expect(button).toBeDisabled();
+    }
+
+    patch.answer(jsonResponse({ ...makeReport(1), status: 'reviewed' }));
+
+    await waitFor(() => expect(screen.queryByText(/Contingut denunciat 1/)).toBeNull());
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Revisada', busy: false })).toBeTruthy();
+    });
+    expect(screen.getByRole('button', { name: 'Descartada', busy: false })).toBeTruthy();
+  });
+
+  it.each([
+    ['Revisada', 'Denúncia marcada com a revisada.'],
+    ['Descartada', 'Denúncia marcada com a descartada.'],
+  ])('«%s» announces the result in a polite live region (WCAG 4.1.3)', async (name, text) => {
+    queueThatResolves();
+    await renderQueue();
+    const rows = await screen.findAllByTestId('report-row');
+    expect(screen.queryByText(/Denúncia marcada com a/)).toBeNull();
+
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name }));
+
+    const message = await screen.findByText(text);
+    expect(message).toHaveProp('accessibilityLiveRegion', 'polite');
+  });
+
+  it('does not announce a resolution that failed: the error is told instead', async () => {
+    queueThatResolves(undefined, { status: 409, code: 'REPORT_ALREADY_RESOLVED' });
+    await renderQueue();
+    const rows = await screen.findAllByTestId('report-row');
+
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/Denúncia marcada com a/)).toBeNull();
+  });
+
+  it.each([
+    ['status', () => screen.getByRole('radio', { name: 'Revisades' })],
+    ['type', () => screen.getByRole('checkbox', { name: 'Sortida' })],
+  ])('drops the announcement when the %s filter changes', async (_filter, control) => {
+    queueThatResolves();
+    await renderQueue();
+    const rows = await screen.findAllByTestId('report-row');
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+    await screen.findByText('Denúncia marcada com a revisada.');
+
+    await fireEvent.press(control());
+
+    await waitFor(() => expect(screen.queryByText(/Denúncia marcada com a/)).toBeNull());
+  });
+
+  describe('focus after resolving (WCAG 2.4.3)', () => {
+    type Target = { props: { accessibilityRole?: string } };
+    let send: jest.SpyInstance;
+    /** The calls that moved the focus; other announcements of the screen do not count. */
+    const focusTargets = () =>
+      send.mock.calls
+        .filter((call: unknown[]) => call[1] === 'focus')
+        .map((call: unknown[]) => call[0] as Target);
+
+    beforeEach(() => {
+      send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    });
+
+    it('moves the focus to the title or the list of the page once the report is resolved, because the pressed button leaves', async () => {
+      queueThatResolves();
+      await renderQueue();
+      const rows = await screen.findAllByTestId('report-row');
+      expect(focusTargets()).toHaveLength(0);
+
+      await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+
+      await waitFor(() => expect(focusTargets()).toHaveLength(1));
+      // The ref is the instance of the element, not the one a query returns: checked by its props.
+      expect(['header', 'list']).toContain(focusTargets()[0]!.props.accessibilityRole);
+    });
+
+    it('leaves the focus where it is when the resolution fails', async () => {
+      queueThatResolves(undefined, { status: 403, code: 'INSUFFICIENT_ROLE' });
+      await renderQueue();
+      const rows = await screen.findAllByTestId('report-row');
+
+      await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Descartada' }));
+
+      await screen.findByRole('alert');
+      expect(focusTargets()).toHaveLength(0);
+    });
   });
 
   it('tells an already resolved report (409) in a toast and keeps the list', async () => {
