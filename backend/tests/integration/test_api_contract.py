@@ -52,6 +52,8 @@ APOD_EXPECTED_STATUSES = ["2xx", "3xx", "401", "403", "404", "409", "422", "429"
 QUIZ_ANSWER_EXPECTED_STATUSES = ["2xx", "401", "403", "409", "422", "5xx"]
 # A valid outing body still answers 422 (an event that does not exist, a start in
 # the past) or 404 and 403 (another id, another author): the schema cannot say so.
+# GET /api/outings also answers 422 INVALID_CURSOR for a string that the API did not
+# issue as a cursor (TG-644).
 OUTING_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "422", "5xx"]
 # A string the schema accepts can still be blank once trimmed (POST_TEXT_EMPTY) or
 # not be a cursor issued by the API (INVALID_CURSOR): both are a declared 422 (TG-628).
@@ -151,6 +153,14 @@ def api_schema() -> Iterator[Any]:
                     },
                     {
                         "include-name": "POST /api/outings",
+                        "checks": {
+                            "positive_data_acceptance": {
+                                "expected-statuses": OUTING_EXPECTED_STATUSES
+                            }
+                        },
+                    },
+                    {
+                        "include-name": "GET /api/outings",
                         "checks": {
                             "positive_data_acceptance": {
                                 "expected-statuses": OUTING_EXPECTED_STATUSES
