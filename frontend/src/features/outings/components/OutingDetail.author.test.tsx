@@ -6,7 +6,7 @@ import { OutingDetail } from './OutingDetail';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock('../../events/hooks/useEvents', () => ({ useMapEvents: () => ({ data: [] }) }));
+jest.mock('../../events/hooks/useEvents', () => ({ useMapEvents: () => ({ data: { all: [] } }) }));
 
 async function renderDetail(outing: Outing, isAuthor: boolean) {
   await render(

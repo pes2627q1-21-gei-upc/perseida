@@ -44,7 +44,7 @@ describe('OutingList', () => {
     const when = formatDateTime(myOuting.starts_at, 'ca');
     expect(screen.getByText(myOuting.title)).toBeOnTheScreen();
     expect(screen.getAllByText(when)).toHaveLength(2);
-    expect(screen.getByText('Organitza:', { exact: false })).toBeOnTheScreen();
+    expect(screen.getAllByText('Organitza:')).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Raquel' })).toBeOnTheScreen();
   });
 

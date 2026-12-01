@@ -6,7 +6,7 @@ import { OutingList } from './OutingList';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock('../../events/hooks/useEvents', () => ({ useMapEvents: () => ({ data: [] }) }));
+jest.mock('../../events/hooks/useEvents', () => ({ useMapEvents: () => ({ data: { all: [] } }) }));
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
