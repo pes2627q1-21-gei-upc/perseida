@@ -29,7 +29,8 @@ from app.domain.chat.models import (
     ChatAuthor,
     ChatCursor,
     ChatMessage,
-    EventChatRoom,
+    ChatRoom,
+    RoomTarget,
 )
 from app.domain.chat.ports import ChatRepository
 from app.domain.events.errors import EVENT_NOT_FOUND
@@ -57,7 +58,7 @@ PREFIX = "chat-repo"
 DELETE_OWN_ROWS = (
     text(
         "DELETE FROM chat_messages WHERE room_id IN"
-        " (SELECT id FROM event_chat_rooms WHERE event_id IN"
+        " (SELECT id FROM chat_rooms WHERE event_id IN"
         " (SELECT id FROM astronomical_events WHERE external_id LIKE :prefix))"
     ),
     text(
@@ -65,7 +66,7 @@ DELETE_OWN_ROWS = (
         " (SELECT id FROM users WHERE email LIKE :prefix)"
     ),
     text(
-        "DELETE FROM event_chat_rooms WHERE event_id IN"
+        "DELETE FROM chat_rooms WHERE event_id IN"
         " (SELECT id FROM astronomical_events WHERE external_id LIKE :prefix)"
     ),
     text(
@@ -79,10 +80,8 @@ DELETE_OWN_ROWS = (
     text("DELETE FROM users WHERE email LIKE :prefix"),
     text("DELETE FROM astronomical_events WHERE external_id LIKE :prefix"),
 )
-COUNT_ROOMS_OF_EVENT = text(
-    "SELECT count(*) FROM event_chat_rooms WHERE event_id = :event"
-)
-COUNT_ROOMS = text("SELECT count(*) FROM event_chat_rooms")
+COUNT_ROOMS_OF_EVENT = text("SELECT count(*) FROM chat_rooms WHERE event_id = :event")
+COUNT_ROOMS = text("SELECT count(*) FROM chat_rooms")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -175,7 +174,7 @@ async def _subscribe(
 
 
 def _message(
-    room: EventChatRoom,
+    room: ChatRoom,
     author: User,
     sent_at: datetime,
     body: str = "Hola",
@@ -193,8 +192,8 @@ def _message(
 
 async def _room_with(
     repo: ChatRepository, sessions: async_sessionmaker[AsyncSession]
-) -> EventChatRoom:
-    return await repo.get_or_create_room((await _event(sessions)).id)
+) -> ChatRoom:
+    return await repo.get_or_create_room(RoomTarget.event((await _event(sessions)).id))
 
 
 async def _count(
@@ -211,8 +210,8 @@ async def test_tg448_c1_get_or_create_room_returns_the_same_room_each_time(
 ) -> None:
     event = await _event(sessions)
 
-    first = await repo.get_or_create_room(event.id)
-    second = await repo.get_or_create_room(event.id)
+    first = await repo.get_or_create_room(RoomTarget.event(event.id))
+    second = await repo.get_or_create_room(RoomTarget.event(event.id))
 
     assert first == second
     assert first.event_id == event.id
@@ -227,7 +226,7 @@ async def test_tg448_c1_concurrent_requests_end_up_with_a_single_room(
     event = await _event(sessions)
 
     rooms = await asyncio.gather(
-        *(repo.get_or_create_room(event.id) for _ in range(10))
+        *(repo.get_or_create_room(RoomTarget.event(event.id)) for _ in range(10))
     )
 
     assert len({room.id for room in rooms}) == 1
@@ -240,7 +239,7 @@ async def test_tg448_c2_get_or_create_room_of_a_missing_event_is_not_found(
     before = await _count(engine, COUNT_ROOMS)
 
     with pytest.raises(NotFoundError) as error:
-        await repo.get_or_create_room(uuid.uuid7())
+        await repo.get_or_create_room(RoomTarget.event(uuid.uuid7()))
 
     assert error.value.code == EVENT_NOT_FOUND
     assert await _count(engine, COUNT_ROOMS) == before
@@ -253,9 +252,9 @@ async def test_tg448_c2_require_event_checks_existence_without_creating_a_room(
 ) -> None:
     event = await _event(sessions)
 
-    await repo.require_event(event.id)
+    await repo.require_target(RoomTarget.event(event.id))
     with pytest.raises(NotFoundError) as error:
-        await repo.require_event(uuid.uuid7())
+        await repo.require_target(RoomTarget.event(uuid.uuid7()))
 
     assert error.value.code == EVENT_NOT_FOUND
     assert await _count(engine, COUNT_ROOMS_OF_EVENT, event=event.id) == 0
@@ -331,7 +330,9 @@ async def test_tg448_add_message_to_a_room_that_does_not_exist_is_not_found(
     repo: ChatRepository, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
     author = await _user(sessions)
-    ghost = EventChatRoom(id=uuid.uuid7(), event_id=uuid.uuid7(), created_at=NOW)
+    ghost = ChatRoom(
+        id=uuid.uuid7(), event_id=uuid.uuid7(), outing_id=None, created_at=NOW
+    )
 
     with pytest.raises(NotFoundError) as error:
         await repo.add_message(_message(ghost, author, NOW))
@@ -417,11 +418,11 @@ async def test_tg448_c7_rooms_of_a_user_are_by_last_message_and_only_subscribed(
     for event in (old_event, new_event, silent_event):
         await _subscribe(sessions, me, event)
     await _subscribe(sessions, other, not_mine)
-    old_room = await repo.get_or_create_room(old_event.id)
-    new_room = await repo.get_or_create_room(new_event.id)
-    silent_room = await repo.get_or_create_room(silent_event.id)
-    await repo.get_or_create_room(not_subscribed.id)
-    other_room = await repo.get_or_create_room(not_mine.id)
+    old_room = await repo.get_or_create_room(RoomTarget.event(old_event.id))
+    new_room = await repo.get_or_create_room(RoomTarget.event(new_event.id))
+    silent_room = await repo.get_or_create_room(RoomTarget.event(silent_event.id))
+    await repo.get_or_create_room(RoomTarget.event(not_subscribed.id))
+    other_room = await repo.get_or_create_room(RoomTarget.event(not_mine.id))
     old_last = _message(old_room, me, NOW + timedelta(minutes=1), "old")
     new_first = _message(new_room, other, NOW + timedelta(minutes=2), "first")
     new_last = _message(new_room, me, NOW + timedelta(minutes=3), "last")
@@ -448,9 +449,9 @@ async def test_tg448_c7_rooms_without_messages_go_last_newest_room_first(
     for event in (talking_event, first_event, second_event):
         await _subscribe(sessions, me, event)
     # The talking room is created last, yet it has the only message.
-    first = await repo.get_or_create_room(first_event.id)
-    second = await repo.get_or_create_room(second_event.id)
-    talking = await repo.get_or_create_room(talking_event.id)
+    first = await repo.get_or_create_room(RoomTarget.event(first_event.id))
+    second = await repo.get_or_create_room(RoomTarget.event(second_event.id))
+    talking = await repo.get_or_create_room(RoomTarget.event(talking_event.id))
     await repo.add_message(_message(talking, me, NOW))
 
     summaries = await repo.list_rooms_of(me.id)
@@ -493,7 +494,7 @@ INSERT_RAW_MESSAGE = text(
 
 
 async def _insert_raw(
-    engine: AsyncEngine, room: EventChatRoom, author: User, length: int
+    engine: AsyncEngine, room: ChatRoom, author: User, length: int
 ) -> None:
     # Straight into the table, bypassing the domain.
     async with engine.begin() as connection:
@@ -772,7 +773,7 @@ async def test_tg469_rooms_of_a_user_carry_the_name_of_the_last_author(
     me, other = await _user(sessions, "Ada"), await _user(sessions, "Bob")
     event = await _event(sessions)
     await _subscribe(sessions, me, event)
-    room = await repo.get_or_create_room(event.id)
+    room = await repo.get_or_create_room(RoomTarget.event(event.id))
     await repo.add_message(_message(room, me, NOW, "primer"))
     await repo.add_message(_message(room, other, NOW + timedelta(seconds=1), "ultim"))
 
@@ -788,7 +789,7 @@ async def test_tg469_rooms_last_message_author_name_is_null_without_display_name
     me = await _user(sessions, None)
     event = await _event(sessions)
     await _subscribe(sessions, me, event)
-    room = await repo.get_or_create_room(event.id)
+    room = await repo.get_or_create_room(RoomTarget.event(event.id))
     await repo.add_message(_message(room, me, NOW, "hola"))
 
     [summary] = await repo.list_rooms_of(me.id)

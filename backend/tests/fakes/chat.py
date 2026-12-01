@@ -7,8 +7,9 @@ from app.domain.chat.models import (
     ChatCursor,
     ChatMessage,
     ChatRepositoryPage,
+    ChatRoom,
     ChatRoomSummary,
-    EventChatRoom,
+    RoomTarget,
 )
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.moderation import ModerationResult
@@ -18,7 +19,13 @@ class ChatFakes:
     def __init__(self) -> None:
         self.user = uuid.uuid7()
         self.event = uuid.uuid7()
-        self.room = EventChatRoom.create(event_id=self.event)
+        self.outing = uuid.uuid7()
+        self.room = ChatRoom.create(target=RoomTarget.event(self.event))
+        # TG-668: the room of an outing, with the same flows as the one of the event
+        self.outing_room = ChatRoom.create(target=RoomTarget.outing(self.outing))
+        self.participant = True
+        # The fake lists the room of the outing only once a test says it exists.
+        self.outing_room_listed = False
         self.calls: list[str] = []
         self.messages: list[ChatMessage] = []
         self.published: list[str] = []
@@ -39,16 +46,26 @@ class ChatFakes:
         self.calls.append("subscription")
         return self.subscribed and user_id == self.user and event_id == self.event
 
-    async def get_or_create_room(self, event_id: uuid.UUID) -> EventChatRoom:
+    async def is_participant(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> bool:
+        self.calls.append("participant")
+        return self.participant and user_id == self.user and outing_id == self.outing
+
+    def _missing_error(self, target: RoomTarget) -> NotFoundError:
+        return NotFoundError(
+            "EVENT_NOT_FOUND" if target.kind == "event" else "OUTING_NOT_FOUND"
+        )
+
+    async def get_or_create_room(self, target: RoomTarget) -> ChatRoom:
         self.calls.append("room")
         if self.missing:
-            raise NotFoundError("EVENT_NOT_FOUND")
-        return self.room
+            raise self._missing_error(target)
+        return self.room if target.kind == "event" else self.outing_room
 
-    async def require_event(self, event_id: uuid.UUID) -> None:
-        self.calls.append("event")
+    async def require_target(self, target: RoomTarget) -> None:
+        # The label is the kind: "event" as before, "outing" for TG-668.
+        self.calls.append(target.kind)
         if self.missing:
-            raise NotFoundError("EVENT_NOT_FOUND")
+            raise self._missing_error(target)
 
     async def hit(self, user_id: uuid.UUID) -> bool:
         self.calls.append("rate")
@@ -129,8 +146,9 @@ class ChatFakes:
         )
 
     async def list_rooms_of(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:
-        return (
-            [ChatRoomSummary(room=self.room)]
-            if user_id == self.user and self.subscribed
-            else []
-        )
+        if user_id != self.user:
+            return []
+        rooms = [ChatRoomSummary(room=self.room)] if self.subscribed else []
+        if self.outing_room_listed and self.participant:
+            rooms.append(ChatRoomSummary(room=self.outing_room))
+        return rooms
