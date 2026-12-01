@@ -1,11 +1,5 @@
 import type { NotificationPreferences } from './api/notificationPreferences';
 
-export const defaultPreferenceDraft: NotificationPreferences = {
-  categories: ['lunar', 'solar', 'meteor_shower', 'launch'],
-  lead_times: ['1d'],
-  location: null,
-};
-
 const sameSet = (a: string[], b: string[]) =>
   a.length === b.length && a.every((item) => b.includes(item));
 

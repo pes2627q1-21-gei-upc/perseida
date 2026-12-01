@@ -1,4 +1,4 @@
-import { defaultPreferenceDraft, hasUnsavedChanges } from './preferenceDraft';
+import { hasUnsavedChanges } from './preferenceDraft';
 
 const place = { latitude: 41.3874, longitude: 2.1686, radius_km: 50 };
 const saved = {
@@ -6,19 +6,6 @@ const saved = {
   lead_times: ['1h', '1d'] as ('1h' | '1d')[],
   location: place,
 };
-
-describe('defaultPreferenceDraft (TG-74)', () => {
-  it('has the 4 categories, lead time 1d and no location', () => {
-    expect([...defaultPreferenceDraft.categories].sort()).toEqual([
-      'launch',
-      'lunar',
-      'meteor_shower',
-      'solar',
-    ]);
-    expect(defaultPreferenceDraft.lead_times).toEqual(['1d']);
-    expect(defaultPreferenceDraft.location).toBeNull();
-  });
-});
 
 describe('hasUnsavedChanges (TG-74)', () => {
   it('is false for the same values', () => {
