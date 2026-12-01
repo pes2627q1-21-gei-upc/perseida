@@ -33,6 +33,7 @@ import {
 } from '../../../shared/ui';
 import { arrivedKeys, type ChatListItem } from '../chatItems';
 import { useMySubscriptions } from '../../events/hooks/useSubscriptions';
+import { useOuting } from '../../outings/hooks/useOutings';
 import { useRoomLive } from '../hooks/useRoomLive';
 import { rowSurface } from '../rowSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
@@ -226,30 +227,35 @@ function RoomCard({
 }
 
 /**
- * The room of an event (TG-469, US TG-64): the sky, a floating glass bar with the title of the
+ * The room of an event (TG-469, US TG-64) or of an outing (TG-668): the sky, a floating glass bar with the title of the
  * event and the way back, the messages over the sky and the composer as a glass capsule at the
  * bottom, kept above the keyboard. The page only orchestrates: the room lives in useRoomLive,
  * whose reload also joins the live room again after a refused join. A message that did not go
  * through stays in its bubble, with its reason, to retry or discard it there.
  * Taken out of the room (or refused), it explains why and offers the way back, with no composer.
  */
-export function ChatRoomScreen({ eventId }: { eventId: string }) {
+export function ChatRoomScreen(props: { eventId: string } | { outingId: string }) {
+  const outingId = 'outingId' in props ? props.outingId : undefined;
+  const eventId = 'eventId' in props ? props.eventId : undefined;
+  const roomId = outingId ?? (eventId as string);
   const { t } = useTranslation();
   const router = useRouter();
   const theme = useTheme();
   const { colors, iconSizes, spacing } = theme;
   const insets = useSafeAreaInsets();
   const styles = createStyles(theme, useReduceTransparency());
-  const live = useRoomLive(eventId);
+  const live = useRoomLive(roomId, outingId ? 'outing' : 'event');
   const subscriptions = useMySubscriptions();
+  const outing = useOuting(roomId, outingId !== undefined);
   const keyboardShown = useKeyboardShown();
   const composerField = useRef<ComponentRef<typeof TextInput>>(null);
   const arrival = useArrivalNotice(live.items);
   const [barBottom, setBarBottom] = useState(0);
   const [noticeHeight, setNoticeHeight] = useState(0);
 
-  const title =
-    subscriptions.data?.find((event) => event.id === eventId)?.title ?? t('chat.room.title');
+  const title = outingId
+    ? (outing.data?.title ?? t('chat.room.outingTitle'))
+    : (subscriptions.data?.find((event) => event.id === eventId)?.title ?? t('chat.room.title'));
   const revoked = live.revoked || live.error?.code === FORBIDDEN;
   const error = revoked ? null : live.error;
   const canWrite = !revoked && !error;
@@ -290,7 +296,7 @@ export function ChatRoomScreen({ eventId }: { eventId: string }) {
       <View style={[styles.center, underBar]}>
         <RoomCard
           live
-          text={t('chat.room.revoked')}
+          text={t(outingId ? 'chat.room.outingRevoked' : 'chat.room.revoked')}
           icon={<ChatCircleSlash size={iconSizes.lg} color={colors.text.primary} />}
           styles={styles}
         >

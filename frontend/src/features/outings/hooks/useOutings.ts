@@ -58,10 +58,12 @@ export function useLoadAllPages(query: UseInfiniteQueryResult<unknown, AppError>
   }, [data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 }
 
-export function useOuting(id: string) {
+/** `enabled` is false when the id is not the one of an outing (e.g. the room of an event). */
+export function useOuting(id: string, enabled = true) {
   return useQuery<Outing, AppError>({
     queryKey: outingKeys.detail(id),
     queryFn: () => getOuting(id),
+    enabled,
     retry: retryOnceIfTransient,
   });
 }
