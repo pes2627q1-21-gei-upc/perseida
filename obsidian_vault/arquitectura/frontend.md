@@ -298,11 +298,20 @@ SPA amb React Native Web: gestió i suspensió d'usuaris, supervisió d'esdeveni
 ### Esquelet i accessibilitat (TG-77, #587 i #588)
 
 - **Marc de totes les pàgines:** `AdminShell` (`features/admin/components`) va al layout `(admin)/panel/_layout.tsx`, dins del guardià (`AdminGate` → `AdminShell` → `Slot`). Pinta l'escena de cel i llac de `SkyBackground` (sense la pluja de Perseides del login), una barra de vidre a dalt amb el nom «Perseida» (no es tradueix) i el `LogoutButton`, i la pàgina a sota amb scroll i amplada màxima d'escriptori (`breakpoints.desktop`, 1280 px). Les seccions futures el hereten sense repetir-lo.
-- **Inici i seccions:** `PanelHome` mostra el missatge de benvinguda (`admin.home.welcome`, fix i sense el nom de la persona) com a títol de la pantalla i una targeta per cada entrada de `PANEL_SECTIONS` (`features/admin/panelSections.ts`). La llista és **buida a propòsit**: cada US (TG-78 usuaris, TG-79 supervisió i mètriques, TG-80 denúncies) hi afegeix `{ href, titleKey }` i la seva ruta a `src/app/(admin)/panel/`; la targeta surt sola.
+- **Inici i seccions:** `PanelHome` mostra el missatge de benvinguda (`admin.home.welcome`, fix i sense el nom de la persona) com a títol de la pantalla i una targeta per cada entrada de `PANEL_SECTIONS` (`features/admin/panelSections.ts`). Cada US (TG-78 usuaris, TG-79 supervisió i mètriques, TG-80 denúncies) hi afegeix `{ href, titleKey }` i la seva ruta a `src/app/(admin)/panel/`; la targeta surt sola. De moment només hi ha la de TG-79.
 - **Accessibilitat (WCAG 2.2 AA):** un enllaç «Salta al contingut» és el primer que arriba el teclat, invisible fins que té el focus, i mou el focus a la pàgina (`moveFocusTo`, `src/shared/a11y`, que a la web, sense `sendAccessibilityEvent`, fa `focus()` a l'element). La barra és una regió `banner` i la pàgina una `main`, totes dues amb nom (`admin.topBar.label` i `admin.main.label`). L'avís de «Sense accés» és una regió `polite`. Les targetes i l'enllaç de salt mostren l'anell de focus (`colors.focusRing`) amb `onFocus`/`onBlur`. Sense límit d'escala del text (`maxFontSizeMultiplier`), decidit amb la persona responsable.
 - **Textos:** `admin.*` a `ca`, `es` i `en` (`home`, `main`, `noAccess`, `skipToContent`, `topBar`); un test comprova que l'inici, la barra i «Sense accés» surten sencers als tres idiomes i que canviar d'idioma amb la pantalla oberta canvia el text.
 - **No comprovat encara:** el focus visible dels botons compartits (`QuietButton` i `GelButton` no dibuixen anell propi), el contrast mesurat sobre el pitjor fons i la prova amb un lector de pantalla real.
 - **Publicació:** el CD compila el panell i el deixa a `admin_dist` ([[nginx-proxy-manager]], TG-77 #589).
+
+### Supervisió i mètriques (TG-79)
+
+Ruta `/panel/supervision` (`src/app/(admin)/panel/supervision.tsx` → `SupervisionScreen`); codi a `src/features/admin/supervision/`; API a [[api#Supervisió del panell (TG-79)]].
+
+- **Dades:** `getUsageMetrics` i `listSupervisedEvents` passen per `withSession`. `useUsageMetrics` (`staleTime` de 5 minuts, el mateix que la cache del servidor) i `useSupervisedEvents` (`useInfiniteQuery` amb el `next_cursor` de l'API), tots dos amb un reintent si l'error és transitori.
+- **Mètriques:** usuaris, actius avui i en 7 dies, i els recomptes de 7 i 30 dies sobre superfícies sòlides dins del vidre. Cada xifra es llegeix amb el seu nom («Usuaris: 1.234», `Intl.NumberFormat` de l'idioma). Peu amb l'hora de les dades.
+- **Esdeveniments:** filtres de categoria (claus `events.category.*`) i de període amb `GelSegmented` de tipus `choice`; els períodes (`period.ts`: tots, últims 30 dies, propers 30 i propers 90) es tradueixen a dies UTC. Cada fila es llegeix sencera: títol, categoria, data UTC i comptadors amb plural. «Carrega'n més» mentre hi ha cursor i un text quan cap esdeveniment no coincideix.
+- **Estats i textos:** `StatusPanel` per a càrrega i error (reintent només si és transitori); textos `admin.supervision.*` i els codis `SUPERVISION_*` a `errors` en ca/es/en.
 
 ## Estructura planificada
 

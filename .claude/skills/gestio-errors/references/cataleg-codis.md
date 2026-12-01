@@ -162,6 +162,15 @@ Els defineix el backend de TG-71 (`GET /api/observation-zones/recommended`, enca
 | `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | Encara no hi ha previsió per a aquest esdeveniment. | Todavía no hay previsión para este evento. | There is no forecast for this event yet. | application/observation_zones (TG-71; `at` fora de l'interval ara..ara + 15 dies; el client no reintenta, TG-72) |
 | `WEATHER_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona. | Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato. | We can't check the weather right now. Please try again in a while. | application/observation_zones (TG-71; sense previsió ni cap desada; el client mostra el missatge amb reintent, TG-72) |
 
+## Codis de la supervisió del panell (TG-79)
+
+Textos pendents d'aprovació a la review de la PR de TG-79. Clau i18n `errors.<CODE>` als tres idiomes.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `SUPERVISION_INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més esdeveniments. Torna a carregar la llista. | No se han podido cargar más eventos. Vuelve a cargar la lista. | More events could not be loaded. Reload the list. | application/supervision (`cursor` de `GET /api/admin/events` que l'API no ha donat) |
+| `SUPERVISION_INVALID_RANGE` | 422 | `ValidationError` | No | La data final no pot ser anterior a la inicial. | La fecha final no puede ser anterior a la inicial. | The end date can't be before the start date. | domain/supervision (`starts_to` anterior a `starts_from`) |
+
 ## Taula plantilla
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |

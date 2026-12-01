@@ -177,6 +177,15 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Limitacions:** sense límit de dispositius per usuari ni *rate limit* (fora d'abast).
 - `PUSH_UNAVAILABLE` (503, `ExternalServiceError`) és el codi d'error d'aquest mòdul; vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
 
+## Supervisió del panell (TG-79)
+
+Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-79)]]). Només rols `admin` i `moderator` (`require_role`): la resta rep 403 `INSUFFICIENT_ROLE`. Codi a `app/*/supervision`; el domini i l'aplicació no importen cap altra feature (contracte d'import-linter), i el repositori (infraestructura) llegeix les taules d'usuaris, ràtxes, esdeveniments, subscripcions, publicacions, sortides i xats.
+
+| Endpoint | Funció |
+|---|---|
+| `GET /api/admin/metrics` | Xifres agregades: usuaris (comptes `active` no esborrats), actius avui i en els últims 7 dies (inici de sessió o ratxa, dia UTC), registres nous, subscripcions, publicacions, sortides i missatges de xat (sales i directe) dels últims 7 i 30 dies. Cache a Redis de 5 minuts (`supervision:metrics`). Cap dada personal |
+| `GET /api/admin/events` | Esdeveniments amb el nombre de subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc i paginats per cursor (`limit` 1-100, 20 per defecte). Filtres: `category` i `starts_from`/`starts_to` (dies UTC, tots dos inclosos). 422 `SUPERVISION_INVALID_CURSOR` o `SUPERVISION_INVALID_RANGE` |
+
 ## US de Taiga relacionades
 
 - TG-36 (Imatge Docker del backend i publicació a GHCR)
@@ -213,6 +222,7 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Subscripcions a esdeveniments (TG-53)**: backend implementat (`SubscriptionService`, `SqlEventSubscriptionRepository`, taula `event_subscriptions` i els tres endpoints); l'app, implementada: estrella a cada fila del llistat i pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).
 - **Dispositius i push (TG-73)**: implementat (`DeviceService`, `PushService`, `FirebasePushSender`, `FcmPushNotifier`, taula `device_registrations`, `/api/devices`, `/api/devices/unregister`, baixa opcional al logout i `/api/admin/devices/push-test`); l'app Android, implementada (vegeu [[frontend#Notificacions push i registre del dispositiu (TG-73)]]).
+- **Supervisió del panell (TG-79)**: implementat (`SupervisionService`, `SqlSupervisionRepository`, `/api/admin/metrics` i `/api/admin/events`); el panell, implementat (secció «Supervisió»).
 - **Migracions Alembic (TG-41)**: pendent.
 - **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `event_chat_rooms` i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
 - **Resta de serveis (moderació real, purga i notificacions programades)**: planificat.
