@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -44,9 +44,7 @@ function requestsTo(path: string) {
 /** The events of the rows (their titles) answer a list; everything else, the given page. */
 function answerWith(page: () => Promise<Response> | Response) {
   return async (input: RequestInfo | URL) =>
-    new URL((input as Request).url).pathname.startsWith('/api/events')
-      ? jsonResponse([])
-      : page();
+    new URL((input as Request).url).pathname.startsWith('/api/events') ? jsonResponse([]) : page();
 }
 
 async function renderScreen(props: { eventId?: string } = {}) {
@@ -205,6 +203,87 @@ describe('OutingsScreen pagination (TG-644)', () => {
     await fireEvent(list(), 'endReached');
 
     expect(requestsTo('/api/outings')).toHaveLength(2);
+  });
+});
+
+describe('OutingsScreen when the next page fails (TG-644)', () => {
+  const thirdOuting = {
+    ...otherOuting,
+    id: '01a19288-a3f6-7576-a37b-8929dd7f4010',
+    title: 'Tercera',
+  };
+  const RETRY = { name: 'Torna-ho a provar' };
+
+  /** The first page has the cursor `c1`; the page asked with it answers with the given one. */
+  function answerNext(next: () => Promise<Response> | Response) {
+    fetchSpy.mockImplementation(async (input) =>
+      answerWith(() =>
+        new URL((input as Request).url).searchParams.get('cursor') === 'c1'
+          ? next()
+          : jsonResponse(outingPage([myOuting, otherOuting], 'c1')),
+      )(input),
+    );
+  }
+
+  async function failNextPage() {
+    answerNext(() => problemResponse(503, 'SESSION_UNAVAILABLE'));
+    await renderScreen();
+    await screen.findByText(myOuting.title);
+    await fireEvent(screen.getByLabelText('Llista de sortides'), 'endReached');
+    return screen.findByRole('alert', {}, { timeout: 5000 });
+  }
+
+  it('keeps the list and the new outing button, with the error at the foot of the list', async () => {
+    const alert = await failNextPage();
+
+    expect(within(screen.getByLabelText('Llista de sortides')).getByRole('alert')).toBe(alert);
+    expect(screen.getByText(myOuting.title)).toBeOnTheScreen();
+    expect(screen.getByText(otherOuting.title)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Crea una sortida' })).toBeOnTheScreen();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('keeps the new outing button working', async () => {
+    await failNextPage();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Crea una sortida' }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/outings/new');
+  });
+
+  it('asks again only for the page that failed, with the same cursor', async () => {
+    await failNextPage();
+    const before = requestsTo('/api/outings').length;
+    answerNext(() => jsonResponse(outingPage([thirdOuting])));
+
+    await fireEvent.press(screen.getByRole('button', RETRY));
+
+    await screen.findByText(thirdOuting.title);
+    const retried = requestsTo('/api/outings').slice(before);
+    expect(retried).toHaveLength(1);
+    expect(new URL(retried[0].url).searchParams.get('cursor')).toBe('c1');
+  });
+
+  it('shows the new rows and drops the error row when the retry works', async () => {
+    await failNextPage();
+    answerNext(() => jsonResponse(outingPage([thirdOuting])));
+
+    await fireEvent.press(screen.getByRole('button', RETRY));
+
+    expect(await screen.findByText(thirdOuting.title)).toBeOnTheScreen();
+    expect(screen.getByText(myOuting.title)).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', RETRY)).toBeNull();
+  });
+
+  it('keeps the full-screen error panel when the first page is the one that fails', async () => {
+    fetchSpy.mockImplementation(async () => problemResponse(503, 'SESSION_UNAVAILABLE'));
+
+    await renderScreen();
+
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Llista de sortides')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Crea una sortida' })).toBeNull();
   });
 });
 
