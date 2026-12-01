@@ -1,6 +1,7 @@
 import {
   type UseInfiniteQueryResult,
   useInfiniteQuery,
+  useQueries,
   useMutation,
   useQuery,
   useQueryClient,
@@ -59,6 +60,21 @@ export function useLoadAllPages(query: UseInfiniteQueryResult<unknown, AppError>
     if (hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
     // `data` is a dependency: a page can arrive without `hasNextPage` or `isFetching` changing.
   }, [data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+}
+
+/**
+ * The outings with these ids, each read by its own detail (the cache of useOuting): only the
+ * ones that could be read are returned, in the order of the ids. Nothing is asked for with no ids.
+ */
+export function useOutingsById(ids: string[]): Outing[] {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: outingKeys.detail(id),
+      queryFn: () => getOuting(id),
+      retry: retryOnceIfTransient,
+    })),
+    combine: (results) => results.flatMap((result) => (result.data ? [result.data] : [])),
+  });
 }
 
 /** `enabled` is false when the id is not the one of an outing (e.g. the room of an event). */

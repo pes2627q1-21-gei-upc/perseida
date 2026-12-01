@@ -9,7 +9,7 @@ import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useMySubscriptions } from '../../events/hooks/useSubscriptions';
 import { useRooms } from '../hooks/useChat';
-import { useLoadAllPages, useOutings } from '../../outings/hooks/useOutings';
+import { useOutingsById } from '../../outings/hooks/useOutings';
 import { buildRoomList, roomEntryId, roomEntryPath } from '../roomList';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { ActionSurface } from './ActionSurface';
@@ -31,18 +31,20 @@ export function ChatRoomsScreen() {
   const tabBarInset = useTabBarInset();
   const subscriptions = useMySubscriptions();
   const rooms = useRooms();
-  // Only to give the rooms of outings a title: if it fails the rows keep a generic one.
-  const outings = useOutings({});
-  useLoadAllPages(outings);
+  // Only to give the rooms of outings a title: if one fails its row keeps a generic one.
+  const outingIds = useMemo(
+    () =>
+      rooms.data?.flatMap((room) =>
+        room.kind === 'outing' && room.outing_id ? [room.outing_id] : [],
+      ) ?? [],
+    [rooms.data],
+  );
+  const outings = useOutingsById(outingIds);
   const [refreshing, setRefreshing] = useState(false);
 
-  const allOutings = useMemo(
-    () => outings.data?.pages.flatMap((page) => page.outings),
-    [outings.data],
-  );
   const entries =
     subscriptions.data && rooms.data
-      ? buildRoomList(subscriptions.data, rooms.data, allOutings)
+      ? buildRoomList(subscriptions.data, rooms.data, outings)
       : undefined;
   const error = subscriptions.error ?? rooms.error;
   const fetching = subscriptions.isFetching || rooms.isFetching;
