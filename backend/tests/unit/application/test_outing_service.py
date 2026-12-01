@@ -19,7 +19,7 @@ from app.domain.outings.models import OutingAuthor, OutingChanges
 from app.domain.shared.errors import NotFoundError, ValidationError
 from app.domain.shared.location import Location
 from tests.fakes.events import FakeEventRepository
-from tests.fakes.outings import FakeOutingRepository
+from tests.fakes.outings import FakeOutingParticipants, FakeOutingRepository
 
 NOW = datetime(2026, 11, 17, 10, 0, tzinfo=UTC)
 ANNA = OutingAuthor(id=uuid.uuid7(), display_name="Anna", avatar_url=None)
@@ -37,7 +37,12 @@ PERSEIDS = AstronomicalEvent(
 
 def _service() -> tuple[OutingService, FakeOutingRepository]:
     repository = FakeOutingRepository([ANNA, BIEL])
-    service = OutingService(repository, FakeEventRepository([PERSEIDS]), lambda: NOW)
+    service = OutingService(
+        repository,
+        FakeEventRepository([PERSEIDS]),
+        lambda: NOW,
+        participants=FakeOutingParticipants(),
+    )
     return service, repository
 
 
