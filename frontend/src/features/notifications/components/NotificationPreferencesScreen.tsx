@@ -11,6 +11,7 @@ import { useNotificationPreferences } from '../hooks/useNotificationPreferences'
 import { useSaveNotificationPreferences } from '../hooks/useSaveNotificationPreferences';
 import { hasUnsavedChanges } from '../preferenceDraft';
 import { NotificationPreferencesStatus } from './NotificationPreferencesStatus';
+import { ProximityField } from './ProximityField';
 
 const CATEGORIES = ['lunar', 'solar', 'meteor_shower', 'launch'] as const;
 const LEAD_TIMES = ['1h', '1d', '7d'] as const;
@@ -121,8 +122,12 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
           </View>
         </GlassPanel>
 
-        {/* Reserved for the proximity settings (TG-678). */}
-        <View testID="notification-proximity-slot" />
+        <GlassPanel>
+          <ProximityField
+            value={draft.location}
+            onChange={(location) => change({ ...draft, location })}
+          />
+        </GlassPanel>
 
         {save.isError && (
           <Text accessibilityRole="alert" style={styles.error}>

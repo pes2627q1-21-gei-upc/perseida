@@ -531,6 +531,20 @@
     "noCategoriesHint": "Turn on at least one category to choose when we let you know.",
     "openSettings": "Open settings",
     "profileButton": "Notifications",
+    "proximity": {
+      "title": "Near me",
+      "useLocation": "Use my location",
+      "saved": "Location saved",
+      "clear": "Remove the filter",
+      "radiusLabel": "Distance radius",
+      "radius": {
+        "50": "50 km",
+        "100": "100 km",
+        "500": "500 km"
+      },
+      "denied": "We do not have permission to see where you are. For this filter, turn on location in your device settings. You can still save your preferences.",
+      "unavailable": "We cannot tell where you are right now. Check that location is on for your device and try again."
+    },
     "retry": "Try again",
     "retryHint": "Reloads the preferences",
     "save": "Save",

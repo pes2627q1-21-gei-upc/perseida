@@ -41,7 +41,7 @@ describe('ProximityField (TG-74)', () => {
       await render(<ProximityField value={null} onChange={jest.fn()} />);
 
       expect(useLocation()).toBeOnTheScreen();
-      expect(screen.queryByRole('radiogroup')).toBeNull();
+      expect(screen.queryByLabelText(t('notifications.proximity.radiusLabel'))).toBeNull();
       expect(screen.queryByRole('button', { name: t('notifications.proximity.clear') })).toBeNull();
     });
 
@@ -103,9 +103,10 @@ describe('ProximityField (TG-74)', () => {
     it('shows the radius selector with 50, 100 and 500 km, the saved one selected', async () => {
       await render(<ProximityField value={{ ...SAVED, radius_km: 500 }} onChange={jest.fn()} />);
 
+      // RNTL 14 does not see the GelSegmented container by role (it is not `accessible`).
       expect(
-        screen.getByRole('radiogroup', { name: t('notifications.proximity.radiusLabel') }),
-      ).toBeOnTheScreen();
+        screen.getByLabelText(t('notifications.proximity.radiusLabel')).props.accessibilityRole,
+      ).toBe('radiogroup');
       expect(screen.getAllByRole('radio')).toHaveLength(3);
       expect(radius(50)).not.toBeChecked();
       expect(radius(100)).not.toBeChecked();

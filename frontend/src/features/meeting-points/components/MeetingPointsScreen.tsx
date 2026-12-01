@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
-import { useDeviceLocation } from '../../events/hooks/useDeviceLocation';
+import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 import type { MeetingPointProfile } from '../api/meetingPoints';
 import { useMeetingPoints } from '../hooks/useMeetingPoints';

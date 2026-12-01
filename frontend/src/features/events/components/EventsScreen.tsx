@@ -28,7 +28,7 @@ import { useTabBarInset } from '../../navigation/useTabBarInset';
 import type { EventCategory, EventSearchFilters, SearchRange } from '../api/getEvents';
 import { type ClassifiedEvent, statusOn } from '../classifyEvents';
 import { distanceKm } from '../distance';
-import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
 import { useEventSearch } from '../hooks/useEventSearch';
 import { useMySubscriptions, useToggleSubscription } from '../hooks/useSubscriptions';
 import { EventRow } from './EventRow';

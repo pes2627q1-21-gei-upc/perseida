@@ -531,6 +531,20 @@
     "noCategoriesHint": "Activa al menos una categoría para elegir cuándo te avisamos.",
     "openSettings": "Abrir los ajustes",
     "profileButton": "Notificaciones",
+    "proximity": {
+      "title": "Cerca de mí",
+      "useLocation": "Usar mi ubicación",
+      "saved": "Ubicación guardada",
+      "clear": "Quitar el filtro",
+      "radiusLabel": "Radio de distancia",
+      "radius": {
+        "50": "50 km",
+        "100": "100 km",
+        "500": "500 km"
+      },
+      "denied": "No tenemos permiso para ver dónde estás. Si quieres este filtro, activa la ubicación en los ajustes del dispositivo. Puedes guardar las preferencias igualmente.",
+      "unavailable": "Ahora mismo no podemos saber dónde estás. Comprueba que la ubicación del dispositivo esté activada e inténtalo de nuevo."
+    },
     "retry": "Volver a intentarlo",
     "retryHint": "Vuelve a cargar las preferencias",
     "save": "Guardar",
