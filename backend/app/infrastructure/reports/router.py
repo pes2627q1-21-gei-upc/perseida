@@ -6,7 +6,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, status
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
-from app.application.reports.report_service import INVALID_CURSOR
 from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
@@ -16,6 +15,7 @@ from app.application.shared.error_codes import (
 from app.domain.reports.errors import (
     ALREADY_REPORTED,
     CANNOT_REPORT_OWN_CONTENT,
+    INVALID_CURSOR,
     REPORT_ALREADY_RESOLVED,
     REPORT_DETAILS_MAX_LENGTH,
     REPORT_DETAILS_TOO_LONG,

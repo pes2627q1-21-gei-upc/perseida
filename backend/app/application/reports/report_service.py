@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from app.application.shared.cursor import decode_cursor, encode_cursor
 from app.domain.reports.errors import (
     CANNOT_REPORT_OWN_CONTENT,
+    INVALID_CURSOR,
     REPORT_NOT_FOUND,
     REPORTED_CONTENT_NOT_FOUND,
 )
@@ -21,7 +22,6 @@ from app.domain.shared.errors import BusinessRuleViolation, NotFoundError
 
 logger = logging.getLogger(__name__)
 
-INVALID_CURSOR = "INVALID_CURSOR"
 MAX_PAGE_SIZE = 50
 
 

@@ -18,11 +18,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.application.auth.errors import INVALID_SESSION
-from app.application.reports.report_service import INVALID_CURSOR
 from app.application.shared.error_codes import INSUFFICIENT_ROLE
 from app.domain.reports.errors import (
     ALREADY_REPORTED,
     CANNOT_REPORT_OWN_CONTENT,
+    INVALID_CURSOR,
     REPORT_ALREADY_RESOLVED,
     REPORT_DETAILS_TOO_LONG,
     REPORT_NOT_FOUND,
