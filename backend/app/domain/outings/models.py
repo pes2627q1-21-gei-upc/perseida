@@ -222,3 +222,21 @@ class OutingDetails(BaseModel):
 
     outing: Outing
     author: OutingAuthor
+
+
+class OutingCursor(BaseModel):
+    """Exclusive position in the outings, ordered by ``starts_at`` and ``id``."""
+
+    model_config = ConfigDict(frozen=True)
+
+    starts_at: AwareDatetime
+    id: uuid.UUID
+
+
+class OutingRepositoryPage(BaseModel):
+    """A page of outings; ``next_cursor`` is None on the last page."""
+
+    model_config = ConfigDict(frozen=True)
+
+    outings: list[OutingDetails]
+    next_cursor: OutingCursor | None = None

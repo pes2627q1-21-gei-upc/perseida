@@ -2,6 +2,9 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from pydantic import BaseModel, ConfigDict
+
+from app.application.shared.cursor import decode_cursor, encode_cursor
 from app.application.shared.errors import ForbiddenError
 from app.domain.outings.errors import (
     OUTING_EVENT_NOT_FOUND,
@@ -11,12 +14,24 @@ from app.domain.outings.errors import (
 from app.domain.outings.models import (
     Outing,
     OutingChanges,
+    OutingCursor,
     OutingDetails,
     OutingPlace,
 )
 from app.domain.outings.ports import EventLookup, OutingRepository
 from app.domain.shared.errors import NotFoundError, ValidationError
 from app.domain.shared.location import Location
+
+INVALID_CURSOR = "INVALID_CURSOR"
+
+
+class OutingPage(BaseModel):
+    """A page of outings with the opaque cursor of the next one."""
+
+    model_config = ConfigDict(frozen=True)
+
+    outings: list[OutingDetails]
+    next_cursor: str | None = None
 
 
 def _utc_now() -> datetime:
@@ -73,10 +88,32 @@ class OutingService:
         *,
         event_id: uuid.UUID | None = None,
         author_id: uuid.UUID | None = None,
-    ) -> list[OutingDetails]:
-        """Return the outings that have not started, sorted by start."""
-        return await self._repository.list_upcoming(
-            self._now(), event_id=event_id, author_id=author_id
+        cursor: str | None = None,
+        limit: int = 20,
+    ) -> OutingPage:
+        """Return a page of the outings that have not started, sorted by start.
+
+        Raises:
+            ValidationError: ``cursor`` is malformed (``INVALID_CURSOR``).
+        """
+        after = None
+        if cursor is not None:
+            starts_at, outing_id = decode_cursor(cursor, INVALID_CURSOR)
+            after = OutingCursor(starts_at=starts_at, id=outing_id)
+        page = await self._repository.list_upcoming(
+            self._now(),
+            after=after,
+            limit=limit,
+            event_id=event_id,
+            author_id=author_id,
+        )
+        return OutingPage(
+            outings=page.outings,
+            next_cursor=(
+                encode_cursor(page.next_cursor.starts_at, page.next_cursor.id)
+                if page.next_cursor is not None
+                else None
+            ),
         )
 
     async def get(self, outing_id: uuid.UUID) -> OutingDetails:
