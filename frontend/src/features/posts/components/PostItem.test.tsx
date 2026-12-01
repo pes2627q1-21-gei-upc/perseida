@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
@@ -18,6 +18,12 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
   };
 });
+
+// The call to the API of reports has its own tests: here it is the boundary.
+const mockCreateReport = jest.fn();
+jest.mock('../../reports/api/reports', () => ({
+  createReport: (...args: unknown[]) => mockCreateReport(...args),
+}));
 
 let client: QueryClient;
 
@@ -53,6 +59,8 @@ async function renderItem(post: Post, own: boolean) {
 
 beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  mockCreateReport.mockReset();
+  mockCreateReport.mockResolvedValue({});
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
 });
 
@@ -200,5 +208,35 @@ describe('PostItem', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Esborra' }));
 
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+  });
+});
+
+describe('PostItem, report (TG-80 criteris 1 i 3)', () => {
+  it('offers «Més accions» on the post of someone else and reports it as a post', async () => {
+    const post = makePost(1);
+    await renderItem(post, false);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Més accions' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
+    expect(screen.getByRole('header', { name: 'Denuncia aquest contingut' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Contingut ofensiu' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+
+    await waitFor(() => expect(mockCreateReport).toHaveBeenCalledTimes(1));
+    expect(mockCreateReport.mock.calls[0]?.[0]).toMatchObject({
+      contentType: 'post',
+      contentId: post.id,
+      reason: 'offensive',
+    });
+    expect(await screen.findByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
+  });
+
+  it('offers no way to report the own post of the person', async () => {
+    await renderItem(makePost(1), true);
+
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
   });
 });
