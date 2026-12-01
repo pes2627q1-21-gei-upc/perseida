@@ -41,6 +41,14 @@ function requestsTo(path: string) {
     .filter((request) => new URL(request.url).pathname === path);
 }
 
+/** The events of the rows (their titles) answer a list; everything else, the given page. */
+function answerWith(page: () => Promise<Response> | Response) {
+  return async (input: RequestInfo | URL) =>
+    new URL((input as Request).url).pathname.startsWith('/api/events')
+      ? jsonResponse([])
+      : page();
+}
+
 async function renderScreen(props: { eventId?: string } = {}) {
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
@@ -57,7 +65,7 @@ beforeEach(async () => {
   mockRouter.canGoBack.mockReturnValue(true);
   fetchSpy = jest
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => jsonResponse(outingPage([myOuting, otherOuting])));
+    .mockImplementation(answerWith(() => jsonResponse(outingPage([myOuting, otherOuting]))));
 });
 
 afterEach(async () => {
@@ -128,9 +136,11 @@ describe('OutingsScreen pagination (TG-644)', () => {
   /** The first page has a cursor; the one asked with it is `next`. */
   function answerPages(next: () => Promise<Response> | Response) {
     fetchSpy.mockImplementation(async (input) =>
-      new URL((input as Request).url).searchParams.get('cursor') === 'c1'
-        ? next()
-        : jsonResponse(outingPage([myOuting, otherOuting], 'c1')),
+      answerWith(() =>
+        new URL((input as Request).url).searchParams.get('cursor') === 'c1'
+          ? next()
+          : jsonResponse(outingPage([myOuting, otherOuting], 'c1')),
+      )(input),
     );
   }
 
@@ -246,7 +256,7 @@ describe('OutingsScreen errors and navigation', () => {
     fetchSpy.mockImplementationOnce(async () => problemResponse(503, 'SESSION_UNAVAILABLE'));
     await renderScreen();
     await screen.findByRole('alert');
-    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([myOuting])));
+    fetchSpy.mockImplementation(answerWith(() => jsonResponse(outingPage([myOuting]))));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
 
