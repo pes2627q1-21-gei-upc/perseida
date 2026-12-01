@@ -29,8 +29,9 @@ describe('TopBar title (TG-669)', () => {
     await renderBar({ onTitlePress, titleHint: 'Obre el perfil de Laia' });
 
     // The header stays, with the link inside it (WCAG 1.3.1).
-    // Not an accessibility element itself (it would hide the link), so it is found by its props.
-    const header = screen.UNSAFE_getByProps({ accessibilityRole: 'header' });
+    // Not an accessibility element itself (it would hide the link), so it is found by its test id.
+    const header = screen.getByTestId('bar-title');
+    expect(header.props.accessibilityRole).toBe('header');
     const link = within(header).getByRole('link', { name: 'Laia' });
     expect(link.props.accessibilityHint).toBe('Obre el perfil de Laia');
     await fireEvent.press(link);
