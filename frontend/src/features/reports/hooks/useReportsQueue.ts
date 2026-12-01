@@ -47,12 +47,15 @@ export function useReportsQueue({ status, contentType }: QueueFilters) {
   });
 }
 
-/** Resolves a report; then the queue is fetched again, because the server decides what is left. */
+/**
+ * Resolves a report; then the queue is fetched again, because the server decides what is left
+ * (also after a refusal: a 409 or 404 means the row on screen is stale).
+ */
 export function useResolveReport() {
   const queryClient = useQueryClient();
   return useMutation<Report, AppError, { reportId: string; status: ResolvedStatus }>({
     mutationFn: ({ reportId, status }) => resolveReport(reportId, status),
-    onSuccess: () => {
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: reportKeys.all });
     },
   });
