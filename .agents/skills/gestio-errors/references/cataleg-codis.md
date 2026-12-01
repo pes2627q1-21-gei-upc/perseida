@@ -137,7 +137,7 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `POST_FORBIDDEN` | 403 | `ForbiddenError` | No | Només qui ha escrit aquesta publicació la pot editar o esborrar. | Solo quien ha escrito esta publicación puede editarla o borrarla. | Only the person who wrote this post can edit or delete it. | application/posts |
 | `POST_TEXT_EMPTY` | 422 | `ValidationError` | No | Escriu alguna cosa abans de publicar. | Escribe algo antes de publicar. | Write something before posting. | domain/posts |
 | `POST_TEXT_TOO_LONG` | 422 | `ValidationError` | No | El text pot tenir com a màxim 1.000 caràcters. | El texto puede tener como máximo 1.000 caracteres. | The text can be at most 1,000 characters long. | domain/posts |
-| `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més publicacions. Torna-ho a provar. | No se han podido cargar más publicaciones. Vuelve a intentarlo. | More posts could not be loaded. Try again. | application/posts |
+| `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més resultats. Torna-ho a provar. | No se han podido cargar más resultados. Vuelve a intentarlo. | More results could not be loaded. Try again. | application/posts, application/outings (TG-644) |
 
 ## Codis de les subscripcions a esdeveniments (TG-53)
 

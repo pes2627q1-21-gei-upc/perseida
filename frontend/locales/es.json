@@ -237,7 +237,7 @@
     "GOOGLE_SIGN_IN_UNAVAILABLE": "El inicio de sesión con Google aún no está disponible.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google no está disponible ahora mismo. Vuelve a intentarlo en un rato.",
     "INTERNAL_ERROR": "Algo ha salido mal. Inténtalo de nuevo.",
-    "INVALID_CURSOR": "No se han podido cargar más publicaciones. Vuelve a intentarlo.",
+    "INVALID_CURSOR": "No se han podido cargar más resultados. Vuelve a intentarlo.",
     "INVALID_GOOGLE_TOKEN": "No hemos podido verificar tu cuenta de Google. Vuelve a iniciar sesión.",
     "INVALID_RESPONSE": "Algo ha salido mal. No se ha podido cargar el contenido.",
     "INVALID_SESSION": "Tu sesión ha caducado. Vuelve a iniciar sesión.",

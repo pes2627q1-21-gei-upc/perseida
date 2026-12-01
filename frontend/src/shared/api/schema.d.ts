@@ -515,7 +515,7 @@ export interface paths {
     };
     /**
      * Sortides que encara no han començat
-     * @description Retorna les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`).
+     * @description Retorna una pàgina de les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`). Per demanar la pàgina següent, envia el `next_cursor` de la resposta com a `cursor`; és `null` a l'última pàgina.
      */
     get: operations['list_outings'];
     put?: never;
@@ -1343,6 +1343,19 @@ export interface components {
        * @description Esdeveniment astronòmic relacionat; null si no n'hi ha
        */
       event_id?: string | null;
+    };
+    /** OutingPageResponse */
+    OutingPageResponse: {
+      /**
+       * Outings
+       * @description Les sortides de la pàgina
+       */
+      outings: components['schemas']['OutingResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; null a l'última
+       */
+      next_cursor: string | null;
     };
     /**
      * OutingPlaceBody
@@ -3172,6 +3185,10 @@ export interface operations {
         event_id?: string | null;
         /** @description Només les sortides de la usuària de la sessió. */
         mine?: boolean;
+        /** @description Sortides per pàgina (1-50). */
+        limit?: number;
+        /** @description `next_cursor` de la pàgina anterior; sense ell, la primera. */
+        cursor?: string | null;
       };
       header?: never;
       path?: never;
@@ -3179,13 +3196,13 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Les sortides futures; buit si no n'hi ha cap. */
+      /** @description Una pàgina de sortides futures i el cursor de la següent; sense sortides si no n'hi ha cap. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['OutingResponse'][];
+          'application/json': components['schemas']['OutingPageResponse'];
         };
       };
       /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
@@ -3206,7 +3223,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Paràmetre invàlid (`VALIDATION_ERROR`). */
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-50 (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;

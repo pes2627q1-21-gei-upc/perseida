@@ -39,3 +39,8 @@ export const libraryOuting = {
   location: { latitude: 41.3815, longitude: 2.169 },
   place: { name: 'Biblioteca Sant Pau - Santa Creu', address: 'Carrer del Carme, 47' },
 } as const;
+
+/** A page of the outings list (TG-644): the rows and the cursor of the next page, if any. */
+export function outingPage(outings: readonly object[], nextCursor: string | null = null) {
+  return { outings, next_cursor: nextCursor };
+}

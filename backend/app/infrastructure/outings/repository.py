@@ -2,15 +2,17 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, delete, select, update
+from sqlalchemy import Select, delete, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.outings.models import (
     Outing,
     OutingAuthor,
+    OutingCursor,
     OutingDetails,
     OutingPlace,
+    OutingRepositoryPage,
 )
 from app.domain.shared.location import Location
 from app.infrastructure.outings.tables import OutingRow
@@ -105,15 +107,32 @@ class SqlOutingRepository:
         self,
         now: datetime,
         *,
+        after: OutingCursor | None = None,
+        limit: int,
         event_id: uuid.UUID | None = None,
         author_id: uuid.UUID | None = None,
-    ) -> list[OutingDetails]:
+    ) -> OutingRepositoryPage:
         query = _with_author().where(col(OutingRow.starts_at) >= now)
+        if after is not None:
+            # Row comparison: PostgreSQL can use the (starts_at, id) order, so deep
+            # pages do not read the rows before the cursor.
+            query = query.where(
+                tuple_(col(OutingRow.starts_at), col(OutingRow.id))
+                > tuple_(after.starts_at, after.id)
+            )
         if event_id is not None:
             query = query.where(col(OutingRow.event_id) == event_id)
         if author_id is not None:
             query = query.where(col(OutingRow.author_id) == author_id)
-        query = query.order_by(col(OutingRow.starts_at), col(OutingRow.id))
+        # One more row than asked tells whether there is a next page.
+        query = query.order_by(col(OutingRow.starts_at), col(OutingRow.id)).limit(
+            limit + 1
+        )
         async with self._session_factory() as session:
-            result = await session.execute(query)
-            return [_to_details(row, author) for row, author in result.all()]
+            rows = (await session.execute(query)).all()
+        outings = [_to_details(row, author) for row, author in rows[:limit]]
+        next_cursor = None
+        if len(rows) > limit:
+            last = outings[-1].outing
+            next_cursor = OutingCursor(starts_at=last.starts_at, id=last.id)
+        return OutingRepositoryPage(outings=outings, next_cursor=next_cursor)

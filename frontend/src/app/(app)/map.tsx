@@ -21,7 +21,7 @@ import { useMapEvents } from '../../features/events/hooks/useEvents';
 import { useIsWide } from '../../features/events/useIsWide';
 import type { Outing } from '../../features/outings/api/outings';
 import { describeOuting } from '../../features/outings/formatOuting';
-import { useOutings } from '../../features/outings/hooks/useOutings';
+import { useLoadAllPages, useOutings } from '../../features/outings/hooks/useOutings';
 import { errorMessage } from '../../shared/errors';
 import { SkyBackground } from '../../shared/ui';
 
@@ -50,10 +50,14 @@ export default function MapScreen() {
   const [barBottom, setBarBottom] = useState(0);
   const { data, error: eventsError, isFetching, refetch } = useMapEvents();
   const outingsQuery = useOutings(ALL_OUTINGS);
+  useLoadAllPages(outingsQuery);
   const wide = useIsWide();
   const mapLayer = hiddenLayerProps(view === 'list', Platform.OS);
 
-  const outings = outingsQuery.data ?? NO_OUTINGS;
+  const outings = useMemo(
+    () => outingsQuery.data?.pages.flatMap((page) => page.outings) ?? NO_OUTINGS,
+    [outingsQuery.data],
+  );
   const onlyOutings = filter === 'outings';
   const withOutings = onlyOutings || filter === 'all';
   const events = data ? filterEvents(data, filter) : NO_EVENTS;

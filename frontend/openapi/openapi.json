@@ -1980,7 +1980,7 @@
           "outings"
         ],
         "summary": "Sortides que encara no han començat",
-        "description": "Retorna les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`).",
+        "description": "Retorna una pàgina de les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`). Per demanar la pàgina següent, envia el `next_cursor` de la resposta com a `cursor`; és `null` a l'última pàgina.",
         "operationId": "list_outings",
         "security": [
           {
@@ -2018,19 +2018,47 @@
               "title": "Mine"
             },
             "description": "Només les sortides de la usuària de la sessió."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Sortides per pàgina (1-50).",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Sortides per pàgina (1-50)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior; sense ell, la primera.",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior; sense ell, la primera."
           }
         ],
         "responses": {
           "200": {
-            "description": "Les sortides futures; buit si no n'hi ha cap.",
+            "description": "Una pàgina de sortides futures i el cursor de la següent; sense sortides si no n'hi ha cap.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OutingResponse"
-                  },
-                  "title": "Response List Outings"
+                  "$ref": "#/components/schemas/OutingPageResponse"
                 }
               }
             }
@@ -2066,7 +2094,7 @@
             }
           },
           "422": {
-            "description": "Paràmetre invàlid (`VALIDATION_ERROR`).",
+            "description": "Cursor invàlid (`INVALID_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-50 (`VALIDATION_ERROR`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4873,6 +4901,37 @@
           "location"
         ],
         "title": "OutingCreate"
+      },
+      "OutingPageResponse": {
+        "properties": {
+          "outings": {
+            "items": {
+              "$ref": "#/components/schemas/OutingResponse"
+            },
+            "type": "array",
+            "title": "Outings",
+            "description": "Les sortides de la pàgina"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor opac de la pàgina següent; null a l'última"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outings",
+          "next_cursor"
+        ],
+        "title": "OutingPageResponse"
       },
       "OutingPlaceBody": {
         "properties": {
