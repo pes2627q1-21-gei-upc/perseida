@@ -128,19 +128,22 @@ describe('ReportDialog, sending (TG-80 criteri 1)', () => {
     ['Assetjament', 'harassment'],
     ['Contingut ofensiu', 'offensive'],
     ['Altre motiu', 'other'],
-  ])('sends the reason «%s» as %s with the type and the id of the content', async (label, reason) => {
-    await renderDialog('chat_message');
-    await choose(label);
+  ])(
+    'sends the reason «%s» as %s with the type and the id of the content',
+    async (label, reason) => {
+      await renderDialog('chat_message');
+      await choose(label);
 
-    await fireEvent.press(confirmButton());
+      await fireEvent.press(confirmButton());
 
-    await waitFor(() => expect(mockCreateReport).toHaveBeenCalledTimes(1));
-    expect(mockCreateReport.mock.calls[0]?.[0]).toMatchObject({
-      contentType: 'chat_message',
-      contentId: CONTENT_ID,
-      reason,
-    });
-  });
+      await waitFor(() => expect(mockCreateReport).toHaveBeenCalledTimes(1));
+      expect(mockCreateReport.mock.calls[0]?.[0]).toMatchObject({
+        contentType: 'chat_message',
+        contentId: CONTENT_ID,
+        reason,
+      });
+    },
+  );
 
   it('sends the details when the person wrote them', async () => {
     await renderDialog();
