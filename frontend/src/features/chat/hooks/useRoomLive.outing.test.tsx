@@ -3,13 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import {
-  makeMessage,
-  makeOutingRoom,
-  makePage,
-  OUTING_ID,
-  PAU,
-} from '../../../../__mocks__/chat';
+import { makeMessage, makeOutingRoom, makePage, OUTING_ID, PAU } from '../../../../__mocks__/chat';
 import { mockUserProfile } from '../../../../__mocks__/profile';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
