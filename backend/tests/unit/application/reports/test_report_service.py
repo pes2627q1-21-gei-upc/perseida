@@ -233,6 +233,32 @@ async def test_resolve_report_twice_is_a_conflict(
     assert repo.reports[pending.id].status is ReportStatus.reviewed
 
 
+async def test_resolve_report_lets_the_conflict_of_a_lost_race_through(
+    repo: FakeContentReportRepository,
+    content: FakeReportableContent,
+) -> None:
+    # TG-80 criteri 7: a second moderator read the report as pending, but the
+    # stored one was resolved in between; the repository's compare-and-set raises
+    # the 409 and the service must not swallow it nor turn it into a 500.
+    pending = await _seed(repo, 0)
+
+    class RacedRepository(FakeContentReportRepository):
+        async def get(self, report_id: uuid.UUID) -> ContentReport | None:
+            stale = await super().get(report_id)
+            # Another moderator resolves it right after this read.
+            self.reports[report_id] = pending.resolve(ReportStatus.reviewed)
+            return stale
+
+    raced = RacedRepository([pending])
+    service = ReportService(raced, content)
+
+    with pytest.raises(ConflictError) as exc:
+        await service.resolve_report(pending.id, ReportStatus.dismissed, MODERATOR_ID)
+
+    assert exc.value.code == REPORT_ALREADY_RESOLVED
+    assert raced.reports[pending.id].status is ReportStatus.reviewed
+
+
 # --- Llistat de la cua de revisió ---
 
 

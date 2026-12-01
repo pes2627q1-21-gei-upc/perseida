@@ -1,6 +1,10 @@
 import uuid
 
-from app.domain.reports.errors import ALREADY_REPORTED
+from app.domain.reports.errors import (
+    ALREADY_REPORTED,
+    REPORT_ALREADY_RESOLVED,
+    REPORT_NOT_FOUND,
+)
 from app.domain.reports.models import (
     ContentReport,
     ReportCursor,
@@ -9,15 +13,18 @@ from app.domain.reports.models import (
     ReportRepositoryPage,
     ReportStatus,
 )
-from app.domain.shared.errors import ConflictError
+from app.domain.shared.errors import ConflictError, NotFoundError
 
 
 class FakeContentReportRepository:
     """In-memory ContentReportRepository for unit testing.
 
     Mirrors the port contract: a second report of the same content by the same
-    reporter raises ``ConflictError(ALREADY_REPORTED)``, and listings go oldest
-    first with an exclusive cursor.
+    reporter raises ``ConflictError(ALREADY_REPORTED)``, ``update`` is a
+    compare-and-set that only persists the resolution of a stored report that is
+    still pending (``ConflictError(REPORT_ALREADY_RESOLVED)`` if it is already
+    resolved, ``NotFoundError(REPORT_NOT_FOUND)`` if it does not exist), and
+    listings go oldest first with an exclusive cursor.
     """
 
     def __init__(self, reports: list[ContentReport] | None = None) -> None:
@@ -42,6 +49,11 @@ class FakeContentReportRepository:
         return self.reports.get(report_id)
 
     async def update(self, report: ContentReport) -> ContentReport:
+        stored = self.reports.get(report.id)
+        if stored is None:
+            raise NotFoundError(REPORT_NOT_FOUND, f"Report {report.id} does not exist")
+        if stored.status is not ReportStatus.pending:
+            raise ConflictError(REPORT_ALREADY_RESOLVED, "Report is already resolved")
         self.reports[report.id] = report
         return report
 

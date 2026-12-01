@@ -21,7 +21,11 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.domain.reports.errors import ALREADY_REPORTED
+from app.domain.reports.errors import (
+    ALREADY_REPORTED,
+    REPORT_ALREADY_RESOLVED,
+    REPORT_NOT_FOUND,
+)
 from app.domain.reports.models import (
     ContentReport,
     ReportCursor,
@@ -29,7 +33,7 @@ from app.domain.reports.models import (
     ReportReason,
     ReportStatus,
 )
-from app.domain.shared.errors import ConflictError
+from app.domain.shared.errors import ConflictError, NotFoundError
 from app.domain.users.models import User
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.reports.repository import SqlContentReportRepository
@@ -195,6 +199,62 @@ async def test_update_persists_the_resolution(
     assert fetched.status is ReportStatus.reviewed
     # Nothing else changed: the excerpt is a snapshot.
     assert fetched.model_copy(update={"status": ReportStatus.pending}) == report
+
+
+async def test_update_of_an_already_resolved_report_is_a_conflict(
+    repo: SqlContentReportRepository, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-80 criteri 7: only a pending report can be resolved; the update is a
+    # compare-and-set on the stored status, so a stale copy cannot overwrite it.
+    reporter = await _user(sessions)
+    pending = await repo.add(_report(reporter))
+    await repo.update(pending.resolve(ReportStatus.reviewed))
+
+    with pytest.raises(ConflictError) as error:
+        await repo.update(pending.resolve(ReportStatus.dismissed))
+
+    assert error.value.code == REPORT_ALREADY_RESOLVED
+    fetched = await repo.get(pending.id)
+    assert fetched is not None
+    assert fetched.status is ReportStatus.reviewed
+
+
+async def test_update_of_a_report_that_was_never_added_is_not_found(
+    repo: SqlContentReportRepository, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    reporter = await _user(sessions)
+    ghost = _report(reporter)
+
+    with pytest.raises(NotFoundError) as error:
+        await repo.update(ghost.resolve(ReportStatus.reviewed))
+
+    assert error.value.code == REPORT_NOT_FOUND
+
+
+async def test_two_concurrent_resolutions_of_the_same_report_keep_the_first(
+    repo: SqlContentReportRepository, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-80 criteri 7: two moderators read the report as pending and resolve it at
+    # once; the get-then-update of a service would let the last one win in silence.
+    # The status condition of the UPDATE decides: the loser is a 409, not an overwrite.
+    reporter = await _user(sessions)
+    pending = await repo.add(_report(reporter))
+
+    results = await asyncio.gather(
+        repo.update(pending.resolve(ReportStatus.reviewed)),
+        repo.update(pending.resolve(ReportStatus.dismissed)),
+        return_exceptions=True,
+    )
+
+    winners = [r for r in results if isinstance(r, ContentReport)]
+    losers = [r for r in results if isinstance(r, BaseException)]
+    assert len(winners) == 1
+    assert len(losers) == 1
+    assert isinstance(losers[0], ConflictError)
+    assert losers[0].code == REPORT_ALREADY_RESOLVED
+    fetched = await repo.get(pending.id)
+    assert fetched is not None
+    assert fetched.status is winners[0].status
 
 
 # --- UNIQUE: criteri 3 --------------------------------------------------------------
