@@ -8,9 +8,6 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from app.infrastructure.outings.participant_repository import (
-    SqlOutingParticipantRepository,
-)
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
@@ -24,6 +21,9 @@ from alembic import command
 from app.domain.outings.models import Outing
 from app.domain.shared.location import Location
 from app.domain.users.models import User
+from app.infrastructure.outings.participant_repository import (
+    SqlOutingParticipantRepository,
+)
 from app.infrastructure.outings.repository import SqlOutingRepository
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.repository import SqlUserRepository
