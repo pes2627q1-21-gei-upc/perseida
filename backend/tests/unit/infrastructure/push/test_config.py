@@ -3,8 +3,9 @@
 from typing import Any
 
 import pytest
-from app.infrastructure.push.config import PushSettings
 from pydantic import SecretStr, ValidationError
+
+from app.infrastructure.push.config import PushSettings
 
 
 def settings(**values: Any) -> PushSettings:

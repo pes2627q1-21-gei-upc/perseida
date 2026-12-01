@@ -11,13 +11,13 @@ import logging
 from typing import Any
 
 import pytest
-from app.infrastructure.push.firebase_sender import FirebasePushSender
 from firebase_admin import exceptions, messaging
 
 from app.application.shared.error_codes import PUSH_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.devices.models import PushNotification, PushResult
 from app.domain.devices.ports import PushSender
+from app.infrastructure.push.firebase_sender import FirebasePushSender
 
 APP: Any = object()
 NOTIFICATION = PushNotification(
