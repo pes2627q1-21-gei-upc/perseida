@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { useTheme } from '../../../shared/theme';
-import { GelIconButton, GlassPanel, QuietButton } from '../../../shared/ui';
+import { GelIconButton, QuietButton } from '../../../shared/ui';
 import type { ReportedContentType } from '../api/reports';
 import { ReportDialog } from './ReportDialog';
 
@@ -17,15 +17,25 @@ interface Props {
    * time the number grows the dialog opens, and the confirmation still lands in this menu.
    */
   reportRequest?: number;
+  /**
+   * Hides the «Més accions» button from the screen reader, which already has another way to
+   * report (a custom action of the item). The button stays on the screen to touch.
+   */
+  hiddenFromScreenReader?: boolean;
 }
 
 /**
  * «Més accions» of a piece of content of someone else (TG-80): a round button that opens a small
  * panel with the only option, «Denunciar», which opens the report dialog. Once the report is
- * accepted the menu says so as an alert, until the person opens it again. The dialog is mounted
+ * accepted the menu says so in a live region, until the person opens it again. The dialog is mounted
  * only while it is open, so a list of many items costs nothing until someone reports one.
  */
-export function ContentMenu({ contentType, contentId, reportRequest = 0 }: Props) {
+export function ContentMenu({
+  contentType,
+  contentId,
+  reportRequest = 0,
+  hiddenFromScreenReader = false,
+}: Props) {
   const { t } = useTranslation();
   const { colors, iconSizes, radii, spacing, typography } = useTheme();
   const [open, setOpen] = useState(false);
@@ -36,38 +46,52 @@ export function ContentMenu({ contentType, contentId, reportRequest = 0 }: Props
   if (reportRequest !== lastRequest) {
     setLastRequest(reportRequest);
     setOpen(false);
-    setReporting(true);
+    // Once reported, asking again does not open the dialog for the same content.
+    if (!sent) setReporting(true);
   }
   const sentMessage = t('reports.sent');
   useAnnounceOnIos(sent ? sentMessage : undefined);
 
   return (
     <View style={[styles.column, { gap: spacing.sm }]}>
-      <GelIconButton
-        label={t('reports.menu.trigger')}
-        icon={<DotsThree size={iconSizes.md} color={colors.gel.text} weight="bold" />}
-        onPress={() => {
-          setSent(false);
-          setOpen((current) => !current);
-        }}
-      />
+      <View
+        accessibilityElementsHidden={hiddenFromScreenReader}
+        importantForAccessibility={hiddenFromScreenReader ? 'no-hide-descendants' : 'auto'}
+      >
+        <GelIconButton
+          label={t('reports.menu.trigger')}
+          icon={<DotsThree size={iconSizes.md} color={colors.gel.text} weight="bold" />}
+          onPress={() => {
+            setSent(false);
+            setOpen((current) => !current);
+          }}
+        />
+      </View>
       {open && (
-        <GlassPanel>
-          <View style={{ gap: spacing.sm }}>
-            <QuietButton
-              label={t('reports.menu.report')}
-              onPress={() => {
-                setOpen(false);
-                setReporting(true);
-              }}
-            />
-            <QuietButton label={t('reports.menu.close')} onPress={() => setOpen(false)} />
-          </View>
-        </GlassPanel>
+        <View
+          style={[
+            styles.panel,
+            {
+              gap: spacing.sm,
+              backgroundColor: colors.surface.glassSolid,
+              borderColor: colors.surface.glassBorder,
+              borderRadius: radii.md,
+              padding: spacing.sm,
+            },
+          ]}
+        >
+          <QuietButton
+            label={t('reports.menu.report')}
+            onPress={() => {
+              setOpen(false);
+              setReporting(true);
+            }}
+          />
+          <QuietButton label={t('reports.menu.close')} onPress={() => setOpen(false)} />
+        </View>
       )}
       {sent && (
         <Text
-          accessibilityRole="alert"
           accessibilityLiveRegion="polite"
           style={[
             typography.caption,
@@ -99,5 +123,6 @@ export function ContentMenu({ contentType, contentId, reportRequest = 0 }: Props
 
 const styles = StyleSheet.create({
   column: { alignItems: 'flex-start' },
+  panel: { borderWidth: 1 },
   notice: { borderWidth: 1, overflow: 'hidden' },
 });
