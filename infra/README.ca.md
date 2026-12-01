@@ -165,6 +165,7 @@ En el primer push, GitHub vincula el paquet al repositori mitjançant l'etiqueta
 | `NASA_API_KEY` | Secret | Clau de l'API de la NASA per a l'APOD (<https://api.nasa.gov>) |
 | `SPOTWISE_API_TOKEN` | Secret | Token del servei d'espais de Spotwise per als punts de trobada (TG-352); Spotwise el passa per privat |
 | `SPOTWISE_URL` | Variable (opcional) | URL base de Spotwise. A producció, l'adreça privada `http://172.16.4.42:8080`: el port NAT públic `:40420` no s'hi arriba des de dins del servidor. Sense ella, l'app usa la seva URL per defecte |
+| `FCM_CREDENTIALS_JSON` | Secret | JSON del compte de servei de Firebase, en una sola línia, per enviar notificacions push (TG-73); el CD (`verify-config`) l'exigeix; l'API sola arrenca sense ell, amb el push desactivat |
 | `POSTGRES_PORT` | Variable | Port de la base de dades |
 | `BACKUP_KEEP` | Variable | Còpies de la base de dades que es conserven abans d'esborrar la més antiga (enter >= 1, `5`); vegeu *Còpies de seguretat de la base de dades* |
 | `POSTGRES_HOST` | Variable | `postgres` (àlies de xarxa del servei de base de dades) |
@@ -270,6 +271,17 @@ Per inspeccionar una còpia sense tocar producció, restaura-la en una altra bas
 ### Accés SSH de l'equip
 
 La VM només accepta claus (l'accés per contrasenya està desactivat). Qui ja hi té accés afegeix la clau **pública** d'un company amb `infra/scripts/add-team-key.sh`: demana un nom i la clau pública, rebutja claus privades i claus RSA de menys de 3072 bits i l'afegeix a `authorized_keys` sense duplicar. La clau de desplegament (`SSH_PRIVATE_KEY`) és independent de les claus personals.
+
+## Notificacions push (Firebase, TG-73)
+
+L'API envia les notificacions push amb Firebase Cloud Messaging (FCM). Configuració manual, una sola vegada (no està automatitzada):
+
+1. A la [consola de Firebase](https://console.firebase.google.com) crea un projecte i afegeix-hi una app **Android** amb el paquet `app.perseida`.
+2. Baixa `google-services.json` dels ajustos de l'app. Només cal per compilar l'app Android (`android.googleServicesFile` a `frontend/app.json`); **no en facis mai commit** (està a `.gitignore`).
+3. A *Configuració del projecte > Comptes de servei* genera una clau privada nova (un fitxer JSON). Passa-la a una sola línia (p. ex. `jq -c . clau.json`) i desa-la com a secret de GitHub `FCM_CREDENTIALS_JSON`. No en facis mai commit, no l'enganxis en cap xat ni l'escriguis al vault.
+4. El `verify-config` de `cd.yml` exigeix el secret; `FCM_CREDENTIALS_JSON` és a `ENV_SECRET_ONLY`, així que només pot ser un secret, mai una variable.
+
+Sense el secret (en local i a la CI) l'API arrenca igualment amb el push desactivat i ho registra una vegada.
 
 ## App Android (APK)
 

@@ -37,6 +37,7 @@ from sqlalchemy.ext.asyncio import (
 from alembic import command
 from app.application.auth.auth_service import AuthService, SessionDurations
 from app.application.auth.errors import INVALID_SESSION
+from app.application.devices.device_service import PushService
 from app.domain.chat.errors import CHAT_INVALID_CURSOR, CHAT_INVALID_LIMIT
 from app.infrastructure.auth.google_verifier import (
     GOOGLE_CERTS_URL,
@@ -45,11 +46,13 @@ from app.infrastructure.auth.google_verifier import (
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
 from app.main import create_app
 from tests.factories.google import CLIENT_ID, KEY, jwk, token
+from tests.fakes.devices import FakePushSender
 from tests.integration.isolation import row_counts
 
 pytestmark = pytest.mark.skipif(
@@ -158,6 +161,10 @@ async def app(
         application.state.redis = redis
         application.state.cache_default_ttl_seconds = 60
         application.state.user_service = users
+        # The direct chat service is built with a push notifier over these (TG-73).
+        application.state.push_service = PushService(
+            SqlDeviceRegistry(factory), FakePushSender()
+        )
         application.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),
             JwtTokenCodec("s" * 40),

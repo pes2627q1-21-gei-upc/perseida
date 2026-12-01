@@ -29,6 +29,7 @@ from app.application.auth.errors import (
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
 )
+from app.application.devices.device_service import DeviceService
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.domain.auth.models import SessionClaims, TokenType
 from app.infrastructure.auth.google_verifier import (
@@ -39,6 +40,7 @@ from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
@@ -98,6 +100,10 @@ async def client(
     async with httpx.AsyncClient() as google:
         app: FastAPI = create_app()
         app.state.user_service = users
+        # The logout may unregister a push device (TG-73).
+        app.state.device_service = DeviceService(
+            SqlDeviceRegistry(async_sessionmaker(engine, expire_on_commit=False))
+        )
         app.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),
             JwtTokenCodec("i" * 40),

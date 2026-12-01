@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from app.domain.direct_chat.models import DirectMessage
 from app.domain.realtime.models import direct_user_channel
-from app.infrastructure.direct_chat.push_notifier import NoopPushNotifier
+from app.infrastructure.direct_chat.fcm_push_notifier import FcmPushNotifier
 from app.main import create_app
 from tests.integration.chat.test_chat_ws import (
     Harness,
@@ -107,15 +107,15 @@ def test_tg65_two_instances_deliver_privately_and_retry_idempotently(
     dm_env: Harness, second_instance: Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: queue.Queue[tuple[uuid.UUID, uuid.UUID]] = queue.Queue()
-    original = NoopPushNotifier.notify
+    original = FcmPushNotifier.notify
 
     async def observe(
-        self: NoopPushNotifier, recipient: uuid.UUID, message: DirectMessage
+        self: FcmPushNotifier, recipient: uuid.UUID, message: DirectMessage
     ) -> None:
         calls.put((recipient, message.id))
         await original(self, recipient, message)
 
-    monkeypatch.setattr(NoopPushNotifier, "notify", observe)
+    monkeypatch.setattr(FcmPushNotifier, "notify", observe)
     for name in ("sender", "recipient", "outsider"):
         dm_env.login(name)
     conversation = open_conversation(dm_env, "sender", "recipient")
@@ -144,19 +144,19 @@ def test_tg65_two_instances_deliver_privately_and_retry_idempotently(
         assert calls.empty()
 
 
-def test_tg65_remote_offline_recipient_triggers_noop_push(
+def test_tg65_remote_offline_recipient_triggers_push(
     dm_env: Harness, second_instance: Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: queue.Queue[tuple[uuid.UUID, uuid.UUID]] = queue.Queue()
-    original = NoopPushNotifier.notify
+    original = FcmPushNotifier.notify
 
     async def observe(
-        self: NoopPushNotifier, recipient: uuid.UUID, message: DirectMessage
+        self: FcmPushNotifier, recipient: uuid.UUID, message: DirectMessage
     ) -> None:
         calls.put((recipient, message.id))
         await original(self, recipient, message)
 
-    monkeypatch.setattr(NoopPushNotifier, "notify", observe)
+    monkeypatch.setattr(FcmPushNotifier, "notify", observe)
     dm_env.login("sender")
     dm_env.login("recipient")
     conversation = open_conversation(dm_env, "sender", "recipient")
