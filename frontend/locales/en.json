@@ -144,7 +144,8 @@
     "noMessages": "No messages yet",
     "unknownAuthor": "A Perseida user",
     "list": {
-      "label": "Chat rooms"
+      "label": "Chat rooms",
+      "outing": "Outing"
     },
     "empty": {
       "message": "You haven't subscribed to any event yet. Subscribe to one to chat with the community.",
@@ -185,7 +186,9 @@
         "connecting": "Connecting to the chat…",
         "reconnecting": "The connection was lost. You can send once it is back.",
         "closed": "There is no connection to the chat."
-      }
+      },
+      "outingTitle": "Outing chat",
+      "outingRevoked": "You are no longer part of this outing. Join it to write in this chat again."
     }
   },
   "common": {
@@ -277,7 +280,8 @@
     "CANNOT_MESSAGE_SELF": "You can't message yourself.",
     "CONVERSATION_NOT_FOUND": "This conversation doesn't exist.",
     "USER_BLOCKED": "You can't send messages in this conversation right now.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it."
   },
   "events": {
     "category": {
@@ -576,7 +580,12 @@
       "where": "Place",
       "event": "Event",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "join": "Join",
+      "leave": "Leave the outing",
+      "chat": "Outing chat",
+      "joined": "You joined the outing.",
+      "left": "You left the outing."
     },
     "delete": {
       "title": "Delete this outing?",

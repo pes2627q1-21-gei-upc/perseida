@@ -144,7 +144,8 @@
     "noMessages": "Encara no hi ha missatges",
     "unknownAuthor": "Una usuària de Perseida",
     "list": {
-      "label": "Sales de xat"
+      "label": "Sales de xat",
+      "outing": "Sortida"
     },
     "empty": {
       "message": "Encara no t'has subscrit a cap esdeveniment. Subscriu-te'n a un per xerrar amb la comunitat.",
@@ -185,7 +186,9 @@
         "connecting": "Connectant amb el xat…",
         "reconnecting": "S'ha perdut la connexió. Podràs enviar quan es recuperi.",
         "closed": "No hi ha connexió amb el xat."
-      }
+      },
+      "outingTitle": "Xat de la sortida",
+      "outingRevoked": "Ja no formes part d'aquesta sortida. Apunta-t'hi per tornar a escriure en aquest xat."
     }
   },
   "common": {
@@ -277,7 +280,8 @@
     "CANNOT_MESSAGE_SELF": "No et pots enviar missatges a tu mateix.",
     "CONVERSATION_NOT_FOUND": "Aquesta conversa no existeix.",
     "USER_BLOCKED": "Ara no pots enviar missatges en aquesta conversa.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la."
   },
   "events": {
     "category": {
@@ -576,7 +580,12 @@
       "where": "Lloc",
       "event": "Esdeveniment",
       "edit": "Edita",
-      "delete": "Esborra"
+      "delete": "Esborra",
+      "join": "Apunta-m'hi",
+      "leave": "Surt de la sortida",
+      "chat": "Xat de la sortida",
+      "joined": "T'has apuntat a la sortida.",
+      "left": "Has deixat la sortida."
     },
     "delete": {
       "title": "Vols esborrar aquesta sortida?",

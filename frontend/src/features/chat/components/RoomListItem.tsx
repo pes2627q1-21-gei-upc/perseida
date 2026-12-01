@@ -65,7 +65,11 @@ export function RoomListItem({ entry, now, onPress }: Props) {
     ? `${lastMessage.authorName ?? t('chat.unknownAuthor')}: ${lastMessage.text}`
     : t('chat.noMessages');
   const time = lastMessage ? formatMessageTime(lastMessage.sentAt, now, i18n.language) : undefined;
-  const label = [entry.title, preview, time].filter(Boolean).join(', ');
+  const isOuting = entry.kind === 'outing';
+  const title = entry.title ?? t('chat.room.outingTitle');
+  const kindLabel = isOuting ? t('chat.list.outing') : undefined;
+  const label = [kindLabel, title, preview, time].filter(Boolean).join(', ');
+  const testID = isOuting ? `chat-room-outing-${entry.outingId}` : `chat-room-${entry.eventId}`;
 
   const content = (
     <>
@@ -76,10 +80,11 @@ export function RoomListItem({ entry, now, onPress }: Props) {
         pointerEvents="none"
         style={styles.highlight}
       />
-      <EventOrb category={entry.category} active={false} />
+      <EventOrb category={entry.category ?? 'outing'} active={false} />
       <View style={styles.text}>
+        {kindLabel !== undefined && <Text style={styles.kind}>{kindLabel}</Text>}
         <View style={styles.head}>
-          <Text style={styles.title}>{entry.title}</Text>
+          <Text style={styles.title}>{title}</Text>
           {time !== undefined && <Text style={styles.time}>{time}</Text>}
         </View>
         <Text numberOfLines={2} style={styles.preview}>
@@ -93,7 +98,7 @@ export function RoomListItem({ entry, now, onPress }: Props) {
     <Animated.View style={enter}>
       {onPress ? (
         <Pressable
-          testID={`chat-room-${entry.eventId}`}
+          testID={testID}
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={onPress}
@@ -102,12 +107,7 @@ export function RoomListItem({ entry, now, onPress }: Props) {
           {content}
         </Pressable>
       ) : (
-        <View
-          testID={`chat-room-${entry.eventId}`}
-          accessible
-          accessibilityLabel={label}
-          style={styles.row}
-        >
+        <View testID={testID} accessible accessibilityLabel={label} style={styles.row}>
           {content}
         </View>
       )}
@@ -134,6 +134,7 @@ function createStyles(
       gap: spacing.sm,
     },
     title: { ...typography.bodyStrong, flex: 1, color: colors.text.primary },
+    kind: { ...typography.caption, color: colors.text.secondary },
     time: { ...typography.caption, color: colors.text.secondary },
     preview: { ...typography.body, color: colors.text.secondary },
     highlight: {
