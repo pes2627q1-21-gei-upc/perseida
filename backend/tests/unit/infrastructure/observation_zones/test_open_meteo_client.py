@@ -6,6 +6,7 @@ Observatori del Garraf, ``open_meteo_one_zone.json`` for the Montsec alone
 (Open-Meteo answers an object, not a list, for a single place).
 """
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -182,6 +183,26 @@ async def test_tg69_c4_a_timeout_is_weather_unavailable(
 
     with pytest.raises(ExternalServiceError) as error:
         await client.forecasts([MONTSEC])
+
+    assert error.value.code == WEATHER_UNAVAILABLE
+
+
+async def _answers_after_a_second(request: httpx.Request) -> httpx.Response:
+    # httpx's timeouts are per phase: a server that trickles the answer
+    # passes them all. Here no phase times out at all (respx's transport).
+    await asyncio.sleep(1)
+    return httpx.Response(200, json=fixture("open_meteo_one_zone.json"))
+
+
+@respx.mock
+async def test_tg69_c4_the_whole_call_has_a_time_limit() -> None:
+    # Review of PR #187: the 10 s are for the whole call, not for each phase.
+    respx.get(OPEN_METEO_URL).mock(side_effect=_answers_after_a_second)
+
+    async with httpx.AsyncClient() as http:
+        client = OpenMeteoCloudForecastClient(http, timeout_seconds=0.05)
+        with pytest.raises(ExternalServiceError) as error:
+            await client.forecasts([MONTSEC])
 
     assert error.value.code == WEATHER_UNAVAILABLE
 

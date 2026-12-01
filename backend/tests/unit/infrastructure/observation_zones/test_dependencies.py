@@ -9,9 +9,11 @@ import httpx
 import pytest
 import respx
 
+from app.application.observation_zones.errors import WEATHER_UNAVAILABLE
 from app.application.observation_zones.sky_conditions_service import (
     SkyConditionsService,
 )
+from app.application.shared.errors import ExternalServiceError
 from app.domain.observation_zones.models import CloudForecast, HourlyCloudCover
 from app.domain.shared.location import Location
 from app.infrastructure.observation_zones.config import OpenMeteoSettings
@@ -20,6 +22,7 @@ from app.infrastructure.observation_zones.dependencies import (
     get_sky_conditions_service,
     open_meteo_timeout,
 )
+from app.infrastructure.observation_zones.open_meteo import OPEN_METEO_URL
 from tests.fakes.cache import FakeCache
 from tests.fakes.observation_zones import (
     FakeCloudForecastSource,
@@ -82,6 +85,25 @@ async def test_tg69_c6_the_source_calls_the_configured_url(
             await source.forecasts([MONTSEC])
 
     assert route.call_count == 1
+
+
+@respx.mock
+async def test_tg69_c6_the_source_limits_the_whole_call_to_the_configured_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def answers_after_a_second(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(1)
+        return httpx.Response(500)
+
+    respx.get(OPEN_METEO_URL).mock(side_effect=answers_after_a_second)
+    settings = _settings(monkeypatch, OPEN_METEO_TIMEOUT_SECONDS="0.05")
+
+    async with httpx.AsyncClient() as http:
+        source = build_cloud_forecast_source(settings, http)
+        with pytest.raises(ExternalServiceError) as error:
+            await asyncio.wait_for(source.forecasts([MONTSEC]), timeout=0.5)
+
+    assert error.value.code == WEATHER_UNAVAILABLE
 
 
 async def test_tg69_the_service_uses_the_source_built_in_the_lifespan() -> None:
