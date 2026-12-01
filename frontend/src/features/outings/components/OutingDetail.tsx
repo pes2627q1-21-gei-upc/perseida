@@ -6,6 +6,7 @@ import { GelButton, QuietButton } from '../../../shared/ui';
 import type { Outing } from '../api/outings';
 import { formatCoordinate, formatDateTime } from '../formatOuting';
 import { useEventTitle } from '../hooks/useEventTitle';
+import { UserName } from '../../profile';
 
 interface Props {
   outing: Outing;
@@ -15,12 +16,27 @@ interface Props {
   onDelete: () => void;
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({
+  label,
+  value,
+  userId,
+}: {
+  label: string;
+  value: string;
+  /** The value is the name of this user: it links to their profile (TG-669). */
+  userId?: string;
+}) {
   const { colors, spacing, typography } = useTheme();
   return (
     <View style={{ gap: spacing.xs }}>
       <Text style={[typography.caption, { color: colors.text.secondary }]}>{label}</Text>
-      <Text style={[typography.body, { color: colors.text.primary }]}>{value}</Text>
+      <View style={styles.value}>
+        <UserName
+          userId={userId}
+          name={value}
+          textStyle={[typography.body, { color: colors.text.primary }]}
+        />
+      </View>
     </View>
   );
 }
@@ -72,6 +88,8 @@ export function OutingDetail({ outing, isAuthor, onEdit, onDelete }: Props) {
       <DetailRow
         label={t('outings.detail.author')}
         value={outing.author.display_name ?? t('outings.detail.unknownAuthor')}
+        // My own name is plain text: there is no one else's profile to visit.
+        userId={isAuthor ? undefined : outing.author.id}
       />
       {isAuthor ? (
         <View style={[styles.actions, { gap: spacing.sm }]}>
@@ -84,5 +102,6 @@ export function OutingDetail({ outing, isAuthor, onEdit, onDelete }: Props) {
 }
 
 const styles = StyleSheet.create({
+  value: { alignItems: 'flex-start' },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap' },
 });

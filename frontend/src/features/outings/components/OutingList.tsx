@@ -18,6 +18,7 @@ import { GelButton, GlassPanel } from '../../../shared/ui';
 import type { Outing } from '../api/outings';
 import { formatDateTime } from '../formatOuting';
 import { useEventTitle } from '../hooks/useEventTitle';
+import { UserName } from '../../profile';
 
 interface Props {
   outings: Outing[];
@@ -42,9 +43,8 @@ function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void })
   const { t, i18n } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const when = formatDateTime(outing.starts_at, i18n.language);
-  const author = `${t('outings.detail.author')}: ${
-    outing.author.display_name ?? t('outings.detail.unknownAuthor')
-  }`;
+  const authorName = outing.author.display_name ?? t('outings.detail.unknownAuthor');
+  const author = `${t('outings.detail.author')}: ${authorName}`;
   const eventTitle = useEventTitle(outing.event_id);
   // The title is looked up among the events of the map: if it is not known, only that there is one.
   let event: string | null = null;
@@ -55,19 +55,31 @@ function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void })
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[outing.title, when, author, event].filter(Boolean).join(', ')}
-      onPress={onPress}
-      style={({ pressed }) => [{ gap: spacing.xs, opacity: pressed ? 0.7 : 1 }]}
-    >
-      <Text style={[typography.bodyStrong, { color: colors.text.primary }]}>{outing.title}</Text>
-      <Text style={[typography.caption, { color: colors.text.secondary }]}>{when}</Text>
-      <Text style={[typography.caption, { color: colors.text.secondary }]}>{author}</Text>
-      {event ? (
-        <Text style={[typography.caption, { color: colors.text.secondary }]}>{event}</Text>
-      ) : null}
-    </Pressable>
+    <View style={{ gap: spacing.xs }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[outing.title, when, author, event].filter(Boolean).join(', ')}
+        onPress={onPress}
+        style={({ pressed }) => [{ gap: spacing.xs, opacity: pressed ? 0.7 : 1 }]}
+      >
+        <Text style={[typography.bodyStrong, { color: colors.text.primary }]}>{outing.title}</Text>
+        <Text style={[typography.caption, { color: colors.text.secondary }]}>{when}</Text>
+        {event ? (
+          <Text style={[typography.caption, { color: colors.text.secondary }]}>{event}</Text>
+        ) : null}
+      </Pressable>
+      {/* A link cannot live inside the button of the row (TG-669): it goes below it. */}
+      <View style={[styles.author, { columnGap: spacing.xs }]}>
+        <Text style={[typography.caption, { color: colors.text.secondary }]}>
+          {t('outings.detail.author')}:
+        </Text>
+        <UserName
+          userId={outing.author.id}
+          name={authorName}
+          textStyle={[typography.caption, { color: colors.text.secondary }]}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -150,4 +162,5 @@ const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
   moreError: { alignItems: 'center' },
   moreErrorText: { textAlign: 'center' },
+  author: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
 });
