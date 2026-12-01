@@ -13,7 +13,12 @@ import { clearTokens } from './tokenStorage';
  * a 401 INVALID_SESSION (US #43 tasks #232 & #233).
  */
 export async function clearSession(customQueryClient?: QueryClient): Promise<void> {
-  await Promise.all([clearTokens(), clearRegisteredDeviceToken(), clearNoticeDismissed()]);
+  // The push markers are a convenience: failing to clear one never keeps the session alive.
+  await Promise.all([
+    clearTokens(),
+    clearRegisteredDeviceToken().catch(() => undefined),
+    clearNoticeDismissed().catch(() => undefined),
+  ]);
   const qc = customQueryClient ?? defaultQueryClient;
   qc.clear();
 }
