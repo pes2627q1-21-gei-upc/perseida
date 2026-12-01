@@ -16,7 +16,7 @@ from app.infrastructure.achievements.tables import (  # noqa: E402, F401
 )
 from app.infrastructure.chat.tables import (  # noqa: E402, F401
     ChatMessageRow,
-    EventChatRoomRow,
+    ChatRoomRow,
 )
 from app.infrastructure.devices.tables import (  # noqa: E402, F401
     DeviceRegistrationRow,
