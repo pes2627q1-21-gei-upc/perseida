@@ -84,7 +84,7 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
   ] as const)(
     'explains the %s state and announces only the message to screen readers',
     async (status, key) => {
-      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
 
       await renderNotice(status);
 
@@ -95,7 +95,7 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
   );
 
   it('announces the message once when it appears, never the buttons', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
     const view = await renderNotice('pending');
     expect(announce).not.toHaveBeenCalled();
 
@@ -110,7 +110,7 @@ describe('NotificationsNotice (TG-73 criteria 14 and 15)', () => {
   });
 
   it('does not announce anything when the strip stays hidden', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
     await SecureStore.setItemAsync('perseida.notificationsNoticeDismissed', '1');
 
     await renderNotice('denied');
