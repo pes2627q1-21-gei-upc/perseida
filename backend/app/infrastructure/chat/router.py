@@ -18,6 +18,7 @@ from app.domain.chat.errors import (
 )
 from app.domain.chat.models import ChatMessage, ChatRoom, RoomTarget
 from app.domain.events.errors import EVENT_NOT_FOUND
+from app.domain.outings.errors import OUTING_NOT_FOUND
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
 from app.infrastructure.chat.dependencies import ChatServiceDep
@@ -61,6 +62,14 @@ _EVENT_ERRORS: dict[int | str, dict[str, Any]] = {
         f"L'esdeveniment no existeix (`{EVENT_NOT_FOUND}`) o no té sala "
         f"(`{CHAT_ROOM_NOT_FOUND}`)."
     ),
+}
+_OUTING_ERRORS: dict[int | str, dict[str, Any]] = {
+    **_SESSION_ERRORS,
+    403: _problem(
+        f"No participes a la sortida (`FORBIDDEN`), o el compte és suspès "
+        f"(`{ACCOUNT_SUSPENDED}`) o esborrat (`{ACCOUNT_DELETED}`)."
+    ),
+    404: _problem(f"La sortida no existeix (`{OUTING_NOT_FOUND}`)."),
 }
 
 
@@ -176,6 +185,85 @@ async def list_event_chat_messages(
     user = await users.get_profile(session.sub)
     page = await chat.history(
         user.id, RoomTarget.event(event_id), before=before, limit=limit
+    )
+    return ChatHistoryResponse(
+        messages=[
+            ChatMessageResponse.model_validate(m, from_attributes=True)
+            for m in page.messages
+        ],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.put(
+    "/outings/{outing_id}/chat/room",
+    operation_id="open_outing_chat_room",
+    response_model=ChatRoomResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Obre la sala de xat d'una sortida",
+    description=(
+        "Retorna la sala de la sortida, i la crea si encara no existeix. És "
+        "idempotent: sempre respon 200 amb la mateixa sala. Inclou el darrer "
+        "missatge o `null` si encara no en té. Cal participar a la sortida (l'autora "
+        "sempre hi participa); si no, 403 i no es crea res."
+    ),
+    response_description="La sala de la sortida.",
+    responses={
+        **_OUTING_ERRORS,
+        422: _problem("Identificador de sortida invàlid."),
+    },
+)
+async def open_outing_chat_room(
+    outing_id: uuid.UUID,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    chat: ChatServiceDep,
+) -> ChatRoomResponse:
+    """Obre (o crea) la sala de la sortida."""
+    user = await users.get_profile(session.sub)
+    summary = await chat.open_room(user.id, RoomTarget.outing(outing_id))
+    return _room_dto(summary.room, summary.last_message)
+
+
+@router.get(
+    "/outings/{outing_id}/chat/messages",
+    operation_id="list_outing_chat_messages",
+    response_model=ChatHistoryResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Historial de xat d'una sortida",
+    description=(
+        "Retorna una pàgina de l'historial, del missatge més nou al més antic. "
+        f"`limit` va de 1 a {PAGE_MAX_LIMIT} (per defecte {PAGE_MAX_LIMIT}). "
+        "`before` és el `next_cursor` de la pàgina anterior; `next_cursor` és "
+        "`null` quan no hi ha missatges més antics. Cal participar a la sortida. "
+        "Crea la sala si encara no existeix."
+    ),
+    response_description="Una pàgina de missatges.",
+    responses={
+        **_OUTING_ERRORS,
+        422: _problem(
+            f"`limit` fora de rang (`{CHAT_INVALID_LIMIT}`), cursor invàlid "
+            f"(`{CHAT_INVALID_CURSOR}`) o identificador de sortida invàlid."
+        ),
+    },
+)
+async def list_outing_chat_messages(
+    outing_id: uuid.UUID,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    chat: ChatServiceDep,
+    before: Annotated[
+        str | None, Query(description="Cursor de la pàgina anterior (opac).")
+    ] = None,
+    # No ge/le here on purpose: the service answers CHAT_INVALID_LIMIT.
+    limit: Annotated[
+        int, Query(description=f"Missatges per pàgina (1 a {PAGE_MAX_LIMIT}).")
+    ] = PAGE_MAX_LIMIT,
+) -> ChatHistoryResponse:
+    """Retorna una pàgina de l'historial."""
+    user = await users.get_profile(session.sub)
+    page = await chat.history(
+        user.id, RoomTarget.outing(outing_id), before=before, limit=limit
     )
     return ChatHistoryResponse(
         messages=[
