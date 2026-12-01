@@ -2,8 +2,8 @@
 titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
-data: "2026-11-30"
-us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73"]
+data: "2026-12-01"
+us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -280,6 +280,18 @@ La pantalla és `ChatRoomScreen` (`features/chat/components/`), a la ruta `src/a
   - El handshake del WebSocket només valida el token (ADR-0030); el 403 `ACCOUNT_*` el donen els handlers en enviar.
   - Una primera obertura costa una petició extra de l'historial si ja havia arribat abans de l'ack del `subscribe`.
 - **A comprovar al dispositiu (pendent):** teclat a iOS (`padding`) i a Android (redimensionament de la finestra); l'ordre de lectura de VoiceOver i TalkBack a la llista invertida; que TalkBack torni a llegir la regió viva tornada a muntar; el cost de les ombres en llistes llargues a Android; i que amb una mida de lletra per sobre d'1,4 aprox. les etiquetes curtes de la barra facin salt de línia.
+
+### Xat de sortida i participació (TG-668)
+
+Client de [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; la sala és la del xat d'esdeveniment, amb un altre objectiu.
+
+- **Ruta:** `/(app)/chat/outing/[outingId]` (fitxer prim que munta `ChatRoomScreen outingId=`); el `_layout` hi amaga la barra de pestanyes, com a la sala d'un esdeveniment.
+- **API i hooks:** `ensureRoom(id, kind)` i `fetchMessages(id, before, kind)` trien l'endpoint d'esdeveniment o de sortida; `useRoomLive(id, kind)` obre la sala i s'uneix a `chat:<kind>:<id>`. `useJoinOuting` i `useLeaveOuting` (`features/outings`) criden `PUT` i `DELETE /api/outings/{id}/participation` i després refresquen les sortides i la llista de sales; deixar-la oblida també la sala i l'historial oberts.
+- **Pantalla de la sala:** `ChatRoomScreen` accepta `eventId` o `outingId`; el títol d'una sortida és el de la sortida (`useOuting`) i, si perds l'accés (sala revocada), el text és `chat.room.outingRevoked`.
+- **Llista de xats:** `buildRoomList(events, rooms, outings)` barreja les sales d'esdeveniments subscrits i de sortides on es participa; cada fila té `kind` (`event` o `outing`), `roomEntryId` (`<kind>:<id>`) i `roomEntryPath` (la ruta de la sala). Una fila de sortida sense la sortida carregada té `title: null`. `RoomListItem` distingeix visualment el xat d'una sortida.
+- **Pantalla d'una sortida:** `OutingDetail` rep `membership` i mostra «Apunta't» (no participant), «Deixa-la» (participant que no és l'autora) i «Xat» (participant). L'autora mai veu «Deixa-la». El resultat s'anuncia sota la sortida en una regió viva; un doble toc compta com un (`OUTING_AUTHOR_CANNOT_LEAVE` té text als tres idiomes).
+- **Nom d'autor als missatges i a les sortides:** `UserName` enllaça al perfil públic (TG-669) també des de les files de sortida.
+- **Contracte:** `openapi.json` i `schema.d.ts` regenerats; `ChatRoom` té `kind` i `outing_id`.
 
 ## Mode offline
 

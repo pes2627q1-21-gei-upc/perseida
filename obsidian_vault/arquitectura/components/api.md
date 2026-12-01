@@ -3,8 +3,8 @@ titol: "Component: api"
 tipus: component
 estat: vigent
 data: "2026-12-01"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026)"
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -77,6 +77,10 @@ Privats, amb sessió; l'usuària s'obté de la sessió com a `GET /api/users/me`
 | `GET /api/outings/{id}` | Detall amb l'autora (`id`, `display_name`, `avatar_url`); `404 OUTING_NOT_FOUND` |
 | `PATCH /api/outings/{id}` | Només l'autora (`403 OUTING_FORBIDDEN`). Canvien només els camps enviats; només `event_id` i `place` poden ser null. Canviar `location` sense `place` esborra el `place` (TG-661) |
 | `DELETE /api/outings/{id}` | Només l'autora; `204` |
+| `PUT /api/outings/{id}/participation` | Apunta la usuària de la sessió a la sortida (TG-668). Idempotent: `201` si és nova, `200` si ja hi participava (l'autora sempre hi participa); sense cos. `404 OUTING_NOT_FOUND` |
+| `DELETE /api/outings/{id}/participation` | Deixa la sortida; idempotent, `204` també si no hi participava. `409 OUTING_AUTHOR_CANNOT_LEAVE` si és l'autora. Anuncia la sala de xat perduda pel canal de revocació. `404 OUTING_NOT_FOUND` |
+
+Tota resposta de sortida porta `is_participant` (si la usuària de la sessió hi participa); `GET /api/outings` el calcula amb una sola consulta per pàgina. Els endpoints de xat d'una sortida són `PUT /api/outings/{outing_id}/chat/room` i `GET /api/outings/{outing_id}/chat/messages` ([[#Xat d'esdeveniment (TG-64)]]; decisió a [[0038-xat-per-sortida-sala-generalitzada-i-participants]]).
 
 Codis de `422`: `VALIDATION_ERROR` (format: rang de la ubicació, data sense zona, camp que no pot ser null), `OUTING_TITLE_EMPTY`, `OUTING_TITLE_TOO_LONG`, `OUTING_DESCRIPTION_TOO_LONG`, `OUTING_PLACE_INVALID`, `OUTING_ENDS_BEFORE_START`, `OUTING_STARTS_IN_PAST` i `OUTING_EVENT_NOT_FOUND`. A la llista, un `limit` fora de 1 a 50 és `VALIDATION_ERROR` i un cursor mal format és `INVALID_CURSOR`, el mateix codi dels posts (TG-644; cap codi nou). La longitud dels textos la mira només el domini, un cop netejats, perquè l'app rebi el codi concret (decisió de Raquel, 17/11/2026).
 
@@ -141,10 +145,12 @@ Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`). Només subscripto
 
 | Endpoint | Què fa |
 |---|---|
-| `GET /api/chat/rooms` | Sales dels esdeveniments subscrits amb el darrer missatge |
+| `GET /api/chat/rooms` | Sales dels esdeveniments subscrits i, des de TG-668, de les sortides on es participa, amb el darrer missatge. `ChatRoomResponse` porta `kind` (`event` o `outing`) i `outing_id`, i `event_id` pot ser `null` (canvi de contracte) |
+| `PUT /api/outings/{outing_id}/chat/room` | Obre (o crea) la sala d'una sortida; idempotent, 200. `403 FORBIDDEN` si no s'hi participa; `404 OUTING_NOT_FOUND` |
+| `GET /api/outings/{outing_id}/chat/messages` | Historial paginat d'una sortida (`before`, `limit` 1 a 50); cal participar-hi. Mateixos 422 que el d'esdeveniment |
 | `PUT /api/events/{event_id}/chat/room` | Obre (o crea) la sala; idempotent, 200. 404 `EVENT_NOT_FOUND` |
 | `GET /api/events/{event_id}/chat/messages` | Historial paginat per cursor opac (`before`, `limit` 1 a 50). 422 `CHAT_INVALID_LIMIT` o `CHAT_INVALID_CURSOR` |
-| `WS /api/ws`, sala `chat:event:<event_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` |
+| `WS /api/ws`, sala `chat:event:<event_id>` o `chat:outing:<outing_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` |
 
 Variables opcionals: `CHAT_RATE_LIMIT_MESSAGES`, `CHAT_RATE_LIMIT_WINDOW_SECONDS` i `CHAT_MESSAGE_MAX_LENGTH` (vegeu [[chat]]).
 
