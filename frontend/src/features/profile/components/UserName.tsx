@@ -16,12 +16,12 @@ interface Props {
 /**
  * The name of a user in a chat, a post or an outing (TG-669): a link to their public profile.
  * Underlined, so it is not told apart by colour alone (WCAG 1.4.1), and with a target of at
- * least 24 px (WCAG 2.5.8) that grows with `hitSlop`.
+ * least 24 px (WCAG 2.5.8) that grows with `hitSlop` to the touch minimum.
  */
 export function UserName({ userId, name, textStyle, testID }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { iconSizes, spacing } = useTheme();
+  const { iconSizes, touch } = useTheme();
 
   if (userId === undefined) return <Text style={textStyle}>{name}</Text>;
 
@@ -31,7 +31,8 @@ export function UserName({ userId, name, textStyle, testID }: Props) {
       accessibilityRole="link"
       accessibilityLabel={name}
       accessibilityHint={t('profile.public.linkHint', { name })}
-      hitSlop={spacing.sm}
+      // The target is 24 px tall in the line; the slop takes the tappable area to touch.min (44-48).
+      hitSlop={(touch.min - iconSizes.md) / 2}
       onPress={() => router.push({ pathname: '/users/[id]', params: { id: userId } })}
       // iconSizes.md is 24: the minimum target of WCAG 2.5.8.
       style={{ minHeight: iconSizes.md, justifyContent: 'center' }}

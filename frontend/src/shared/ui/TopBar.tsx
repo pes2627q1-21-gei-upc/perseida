@@ -70,23 +70,26 @@ export function TopBar({ title, testID, onBack, onTitlePress, titleHint, onLayou
               <CaretLeft size={theme.iconSizes.md} color={text.primary} />
             </Pressable>
             {onTitlePress ? (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={title}
-                accessibilityHint={titleHint}
-                onPress={onTitlePress}
-                style={[styles.title, { minHeight: theme.touch.min, justifyContent: 'center' }]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    theme.typography.title,
-                    { color: text.primary, textDecorationLine: 'underline' },
-                  ]}
+              // The header stays, with the link inside it (WCAG 1.3.1).
+              <View testID={`${testID}-title`} accessibilityRole="header" style={styles.title}>
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={title}
+                  accessibilityHint={titleHint}
+                  onPress={onTitlePress}
+                  style={{ minHeight: theme.touch.min, justifyContent: 'center' }}
                 >
-                  {title}
-                </Text>
-              </Pressable>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      theme.typography.title,
+                      { color: text.primary, textDecorationLine: 'underline' },
+                    ]}
+                  >
+                    {title}
+                  </Text>
+                </Pressable>
+              </View>
             ) : (
               <Text
                 accessibilityRole="header"
