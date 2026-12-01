@@ -202,4 +202,25 @@ describe('useResolveReport (TG-80 criteri 7)', () => {
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).code).toBe('REPORT_ALREADY_RESOLVED');
   });
+
+  it('fetches the queue again when the server refuses the resolution (409), so the stale row goes', async () => {
+    let gets = 0;
+    const calls = mockFetch(({ method }) => {
+      if (method === 'PATCH') return problemResponse(409, 'REPORT_ALREADY_RESOLVED');
+      gets += 1;
+      return jsonResponse(makeReportPage(gets === 1 ? [makeReport(1)] : []));
+    });
+    const queue = await renderHook(() => useReportsQueue({ status: 'pending' }), { wrapper });
+    await waitFor(() => expect(queue.result.current.isSuccess).toBe(true));
+
+    const { result } = await renderHook(() => useResolveReport(), { wrapper });
+    await act(async () => {
+      await result.current
+        .mutateAsync({ reportId: REPORT_ID, status: 'reviewed' })
+        .catch(() => undefined);
+    });
+
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2));
+    await waitFor(() => expect(queue.result.current.data?.pages[0]?.items).toEqual([]));
+  });
 });
