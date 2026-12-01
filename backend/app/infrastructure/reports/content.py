@@ -1,0 +1,93 @@
+import uuid
+from typing import Any
+
+from sqlalchemy import Select, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlmodel import col
+
+from app.domain.reports.models import ReportedContent, ReportedContentType
+from app.infrastructure.chat.tables import ChatMessageRow
+from app.infrastructure.direct_chat.tables import (
+    DirectConversationRow,
+    DirectMessageRow,
+)
+from app.infrastructure.outings.tables import OutingRow
+from app.infrastructure.persistence.errors import database_errors
+from app.infrastructure.posts.tables import PostRow
+
+# Every statement selects the author first and then the texts of the excerpt.
+_Lookup = Select[*tuple[Any, ...]]
+
+
+def _chat_message(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
+    return select(col(ChatMessageRow.author_id), col(ChatMessageRow.text)).where(
+        col(ChatMessageRow.id) == content_id
+    )
+
+
+def _direct_message(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
+    # Only the two people of the conversation see the message: for anyone else it
+    # does not exist (the same answer as an id that was never used).
+    return (
+        select(col(DirectMessageRow.sender_id), col(DirectMessageRow.text))
+        .join(
+            DirectConversationRow,
+            col(DirectConversationRow.id) == col(DirectMessageRow.conversation_id),
+        )
+        .where(
+            col(DirectMessageRow.id) == content_id,
+            or_(
+                col(DirectConversationRow.user_a_id) == reporter_id,
+                col(DirectConversationRow.user_b_id) == reporter_id,
+            ),
+        )
+    )
+
+
+def _outing(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
+    return select(
+        col(OutingRow.author_id), col(OutingRow.title), col(OutingRow.description)
+    ).where(col(OutingRow.id) == content_id)
+
+
+def _post(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
+    return select(col(PostRow.user_id), col(PostRow.text)).where(
+        col(PostRow.id) == content_id
+    )
+
+
+_LOOKUPS = {
+    ReportedContentType.chat_message: _chat_message,
+    ReportedContentType.direct_message: _direct_message,
+    ReportedContentType.outing: _outing,
+    ReportedContentType.post: _post,
+}
+
+
+class SqlReportableContent:
+    """Finds a reportable content in the tables of the features that own it.
+
+    One primary-key lookup per call. The adapter returns the whole text; cutting
+    the excerpt is the report's job.
+    """
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def find(
+        self,
+        content_type: ReportedContentType,
+        content_id: uuid.UUID,
+        reporter_id: uuid.UUID,
+    ) -> ReportedContent | None:
+        statement = _LOOKUPS[content_type](content_id, reporter_id)
+        with database_errors():
+            async with self._session_factory() as session:
+                record = (await session.execute(statement)).one_or_none()
+        if record is None:
+            return None
+        author_id, *texts = tuple(record)
+        # An outing has a title and maybe a description (empty if it has none).
+        return ReportedContent(
+            author_id=author_id, excerpt="\n\n".join(text for text in texts if text)
+        )
