@@ -29,11 +29,15 @@ Cap ADR nova. Decisions de Raquel:
 - Un `limit` fora de rang és `VALIDATION_ERROR` (422) i un cursor invàlid és `INVALID_CURSOR`, el codi dels posts: no cal cap codi ni text nou.
 - El peu de càrrega de la pàgina següent reutilitza la clau `outings.loading`.
 - Els tests d'integració (Postgres) i de contracte es verifiquen a la CI.
+- Revisió d'arquitectura: si falla la pàgina següent, fila de reintent al peu de la llista (no el panell de pantalla completa); peu de càrrega amb espai propi i anunci per a lectors de pantalla; el mapa no té indicador de càrrega parcial.
+- L'índex compost `(starts_at, id)` (i `(event_id, starts_at, id)`, `(author_id, starts_at, id)`) es deixa per a un ticket de rendiment: no és bloquejant amb el volum actual i no hi ha `EXPLAIN` que ho justifiqui.
 
 ## Pendent / següents passos
 
 - [ ] Veure en verd a la CI els tests d'integració i de contracte; la consulta SQL (comparació de tupla amb `limit + 1`) no s'ha executat contra Postgres en local.
-- [ ] `ix_outings_starts_at` és un índex només de `starts_at`, no de `(starts_at, id)`; si cal un recorregut complet per índex, caldria una migració (no demanada).
+- [ ] Ticket de rendiment: `ix_outings_starts_at` és només de `starts_at`; amb molt volum, índexs compostos amb `id` (migració) després d'un `EXPLAIN`.
+- [ ] Deute baix: `INVALID_CURSOR` és un literal a posts i a sortides (moure'l a `error_codes`); cada refetch del mapa demana les N pàgines.
+- [ ] Sense prova en dispositiu: anunci d'iOS, regió viva a TalkBack/VoiceOver, contrast i layout del peu.
 - [ ] Mutation del frontend: 42 mutants instrumentats; el score el dona la CI.
 - [ ] PR cap a `develop` quan Raquel ho demani.
 
