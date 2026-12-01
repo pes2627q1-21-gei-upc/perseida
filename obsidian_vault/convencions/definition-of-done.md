@@ -51,7 +51,7 @@ Bloquejada per: #31, #33
 ```
 
 - Els `#N` són referències de Taiga i poden ser d'una US, d'una tasca o d'una issue (comparteixen numeració dins del projecte).
-- Una automatització (`.github/workflows/taiga-unblock.yml`, cada 15 minuts) desmarca l'element quan **tots** els `#N` de la nota estan tancats (`is_closed`: Done, Archived o Closed). Si la nota cita un `#N` només com a context, també l'ha de tenir tancat per desbloquejar.
+- Una automatització (`.github/workflows/taiga-unblock.yml`, cada 15 minuts) desmarca l'element quan **tots** els `#N` de la nota estan tancats (estat tancat, `is_closed`). Si la nota cita un `#N` només com a context, també l'ha de tenir tancat per desbloquejar; per això a la nota només hi van referències de Taiga, mai números de PR de GitHub ni d'altres coses amb `#`.
 - El prefix s'accepta sense dos punts, en majúscules o amb «només» (`Bloquejada només per la tasca #437`); no cal escriure'l així, però el format de dalt és el recomanat.
 - Una nota que no comença per «Bloquejada per» (p. ex. «Esperant el client») és un bloqueig manual i l'automatització no el toca.
 - Si un `#N` no existeix, l'element continua bloquejat i el log del workflow ho avisa.

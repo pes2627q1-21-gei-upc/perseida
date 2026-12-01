@@ -51,6 +51,15 @@ def parse_blockers(note):
     return refs or None  # sense referències no és una nota vàlida: no la toquem
 
 
+def collect_items(stories, tasks, issues):
+    """Uneix US, tasques i issues amb l'endpoint de cadascuna: comparteixen numeració (`ref`) al projecte."""
+    return (
+        [("userstories", story) for story in stories]
+        + [("tasks", task) for task in tasks]
+        + [("issues", issue) for issue in issues]
+    )
+
+
 def find_unblockable(items, by_ref):
     """Retorna els elements bloquejats que es poden desbloquejar, i els que tenen referències inexistents.
 
@@ -85,11 +94,7 @@ def main():
     tasks = request("GET", f"/tasks?project={project['id']}", token, headers=no_pagination)
     issues = request("GET", f"/issues?project={project['id']}", token, headers=no_pagination)
 
-    items = (
-        [("userstories", story) for story in stories]
-        + [("tasks", task) for task in tasks]
-        + [("issues", issue) for issue in issues]
-    )
+    items = collect_items(stories, tasks, issues)
     by_ref = {item["ref"]: item for _, item in items}
     endpoint = {item["ref"]: kind for kind, item in items}
 
@@ -99,7 +104,7 @@ def main():
         print(f"#{item['ref']}: referències inexistents {missing}, es manté bloquejada")
 
     for item, blockers in unblockable:
-        print(f"#{item['ref']} {item['subject']}: desbloquejada (resolts: {blockers})")
+        print(f"#{item['ref']} {item['subject']}: desbloquejada (resolts: {blockers}; nota: {item['blocked_note']!r})")
         if not DRY_RUN:
             request(
                 "PATCH",
