@@ -128,6 +128,30 @@ export interface paths {
     patch: operations['update_current_user'];
     trace?: never;
   };
+  '/api/users/me/notification-preferences': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Preferències de notificació de l'usuari autenticat
+     * @description Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, retorna els valors per defecte (totes les categories, 1 dia abans i sense ubicació) sense crear res.
+     */
+    get: operations['get_notification_preferences'];
+    /**
+     * Substitueix les preferències de notificació
+     * @description Desa les preferències de l'usuari de la sessió. Substitueix tot el que hi havia (no es fusiona) i és idempotent. Sense categories, les notificacions queden apagades.
+     */
+    put: operations['replace_notification_preferences'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/devices': {
     parameters: {
       query?: never;
@@ -1118,6 +1142,12 @@ export interface components {
      * @enum {string}
      */
     Language: 'ca' | 'es' | 'en';
+    /**
+     * LeadTime
+     * @description How long before an event the notification is sent.
+     * @enum {string}
+     */
+    LeadTime: '1h' | '1d' | '7d';
     /** LogoutRequest */
     LogoutRequest: {
       /**
@@ -1190,6 +1220,66 @@ export interface components {
        * @description Si és obert ara; null si no se'n sap l'horari
        */
       open_now: boolean | null;
+    };
+    /**
+     * NotificationCategory
+     * @description Kinds of event a user can be notified about. Same values as
+     *     ``EventCategory``; an architecture test keeps them in sync, so this feature does
+     *     not import the events one.
+     * @enum {string}
+     */
+    NotificationCategory: 'lunar' | 'solar' | 'meteor_shower' | 'launch';
+    /**
+     * NotificationLocationBody
+     * @description A point and a radius: the three values go together.
+     */
+    NotificationLocationBody: {
+      /**
+       * Latitude
+       * @example 41.3874
+       */
+      latitude: number;
+      /**
+       * Longitude
+       * @example 2.1686
+       */
+      longitude: number;
+      /**
+       * Radius Km
+       * @description Radi en quilòmetres, d'1 a 20000
+       * @example 50
+       */
+      radius_km: number;
+    };
+    /** NotificationPreferenceResponse */
+    NotificationPreferenceResponse: {
+      /**
+       * Categories
+       * @description Categories d'esdeveniment de les quals es vol rebre avisos, sense repetits; buida vol dir notificacions apagades
+       */
+      categories: components['schemas']['NotificationCategory'][];
+      /**
+       * Lead Times
+       * @description Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories
+       */
+      lead_times: components['schemas']['LeadTime'][];
+      /** @description Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc */
+      location: components['schemas']['NotificationLocationBody'] | null;
+    };
+    /** NotificationPreferenceUpdate */
+    NotificationPreferenceUpdate: {
+      /**
+       * Categories
+       * @description Categories d'esdeveniment de les quals es vol rebre avisos, sense repetits; buida vol dir notificacions apagades
+       */
+      categories: components['schemas']['NotificationCategory'][];
+      /**
+       * Lead Times
+       * @description Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories
+       */
+      lead_times: components['schemas']['LeadTime'][];
+      /** @description Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc */
+      location?: components['schemas']['NotificationLocationBody'] | null;
     };
     /** OpenDirectConversationRequest */
     OpenDirectConversationRequest: {
@@ -2075,6 +2165,140 @@ export interface operations {
       };
       /** @description Cos de la petició invàlid (`VALIDATION_ERROR`). */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_notification_preferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les preferències de notificació. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationPreferenceResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error intern del servidor (`INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  replace_notification_preferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NotificationPreferenceUpdate'];
+      };
+    };
+    responses: {
+      /** @description Les preferències desades. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationPreferenceResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa de seguretat del domini, `NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE` o `NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE`. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error intern del servidor (`INTERNAL_ERROR`). */
+      500: {
         headers: {
           [name: string]: unknown;
         };
