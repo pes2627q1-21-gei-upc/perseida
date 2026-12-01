@@ -3,8 +3,8 @@ titol: "Definition of Ready i Definition of Done"
 tipus: convencio
 estat: vigent
 data: "2026-10-28"
-us: ["TG-85", "TG-353", "TG-359", "TG-657"]
-font: "memòria §2.1, §2.4.3; TG-359; TG-657"
+us: ["TG-85", "TG-353", "TG-359", "TG-657", "TG-672"]
+font: "memòria §2.1, §2.4.3; TG-359; TG-657; TG-672"
 etiquetes: [convencio, dod, dor, scrum, taiga]
 ---
 
@@ -41,6 +41,22 @@ Subtasques:
 | NEEDS INFO | No es pot avançar fins que s'aclareixi algun aspecte. |
 
 US (no unificats amb els de les tasques): New, Ready, In progress, Ready for test, Done i Archived. Archived vol dir que es deixa de banda de moment.
+
+## Bloquejos a Taiga
+
+Quan una US, una tasca o una issue depèn d'una altra, es marca com a bloquejada (`is_blocked`) i la nota de bloqueig segueix aquest format:
+
+```text
+Bloquejada per: #31, #33
+```
+
+- Els `#N` són referències de Taiga i poden ser d'una US, d'una tasca o d'una issue (comparteixen numeració dins del projecte).
+- Una automatització (`.github/workflows/taiga-unblock.yml`, cada 15 minuts) desmarca l'element quan **tots** els `#N` de la nota estan tancats (`is_closed`: Done, Archived o Closed). Si la nota cita un `#N` només com a context, també l'ha de tenir tancat per desbloquejar.
+- El prefix s'accepta sense dos punts, en majúscules o amb «només» (`Bloquejada només per la tasca #437`); no cal escriure'l així, però el format de dalt és el recomanat.
+- Una nota que no comença per «Bloquejada per» (p. ex. «Esperant el client») és un bloqueig manual i l'automatització no el toca.
+- Si un `#N` no existeix, l'element continua bloquejat i el log del workflow ho avisa.
+
+Origen: [[2026-12-01-tg-672-taiga-unblock]] (TG-672): el desbloqueig exigia l'etiqueta exacta i no desbloquejava les tasques amb notes en prosa.
 
 ## Com es comprova
 

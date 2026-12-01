@@ -58,7 +58,7 @@ flowchart TB
   4. Publish the frontend **APK** in a GitHub release.
 - Versioning: SemVer starting at `0.1.0`, one release per sprint, automated by the pipeline.
 - Rollback: automatic when the healthcheck fails, manual with `deploy.sh --rollback <tag>` (see *Production deployment (CD)* below).
-- The repository also contains an automation that unblocks Taiga tasks (`.github/workflows/taiga-unblock.yml`).
+- The repository also contains an automation that unblocks Taiga user stories, tasks and issues (`.github/workflows/taiga-unblock.yml`, every 15 minutes): it clears the block when every `#N` in its block note (`Bloquejada per: #31, #33`) is closed. Format and details in `obsidian_vault/convencions/definition-of-done.md`.
 
 ## GHCR — Package permissions and visibility
 
