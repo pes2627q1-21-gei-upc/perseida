@@ -75,14 +75,14 @@ beforeEach(async () => {
 afterEach(() => jest.clearAllMocks());
 
 describe('NotificationPreferencesScreen (TG-74)', () => {
-  it('TG-74 shows the title as a heading', () => {
-    renderScreen();
+  it('TG-74 shows the title as a heading', async () => {
+    await renderScreen();
 
     expect(screen.getByRole('header', { name: t('notifications.title') })).toBeOnTheScreen();
   });
 
-  it('TG-74 shows one switch per category, on for the saved ones and off for the rest', () => {
-    renderScreen();
+  it('TG-74 shows one switch per category, on for the saved ones and off for the rest', async () => {
+    await renderScreen();
 
     expect(category('lunar')).toBeChecked();
     expect(category('solar')).toBeChecked();
@@ -90,46 +90,46 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(category('launch')).not.toBeChecked();
   });
 
-  it('TG-74 gives every switch a touch target of at least 48 pt', () => {
-    renderScreen();
+  it('TG-74 gives every switch a touch target of at least 48 pt', async () => {
+    await renderScreen();
 
     for (const name of CATEGORIES) {
       expect(category(name)).toHaveStyle({ minHeight: 48 });
     }
   });
 
-  it('TG-74 shows the lead times as multi-select chips, the saved ones selected', () => {
-    renderScreen();
+  it('TG-74 shows the lead times as multi-select chips, the saved ones selected', async () => {
+    await renderScreen();
 
     expect(leadTime('1h')).not.toBeChecked();
     expect(leadTime('1d')).toBeChecked();
     expect(leadTime('7d')).not.toBeChecked();
   });
 
-  it('TG-74 lets the person select several lead times', () => {
-    renderScreen();
+  it('TG-74 lets the person select several lead times', async () => {
+    await renderScreen();
 
-    fireEvent.press(leadTime('1h'));
-    fireEvent.press(leadTime('7d'));
+    await fireEvent.press(leadTime('1h'));
+    await fireEvent.press(leadTime('7d'));
 
     expect(leadTime('1h')).toBeChecked();
     expect(leadTime('1d')).toBeChecked();
     expect(leadTime('7d')).toBeChecked();
   });
 
-  it('TG-74 toggles a category with its switch', () => {
-    renderScreen();
+  it('TG-74 toggles a category with its switch', async () => {
+    await renderScreen();
 
-    fireEvent(category('launch'), 'valueChange', true);
+    await fireEvent(category('launch'), 'valueChange', true);
     expect(category('launch')).toBeChecked();
 
-    fireEvent(category('lunar'), 'valueChange', false);
+    await fireEvent(category('lunar'), 'valueChange', false);
     expect(category('lunar')).not.toBeChecked();
   });
 
-  it('TG-74 disables the lead times with an explanation when no category is on', () => {
+  it('TG-74 disables the lead times with an explanation when no category is on', async () => {
     loaded({ ...stored, categories: [] });
-    renderScreen();
+    await renderScreen();
 
     for (const name of LEAD_TIMES) {
       expect(leadTime(name)).toBeDisabled();
@@ -137,42 +137,42 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(screen.getByText(t('notifications.noCategoriesHint'))).toBeOnTheScreen();
   });
 
-  it('TG-74 disables the lead times as soon as the last category is turned off', () => {
+  it('TG-74 disables the lead times as soon as the last category is turned off', async () => {
     loaded({ ...stored, categories: ['lunar'] });
-    renderScreen();
+    await renderScreen();
     expect(leadTime('1d')).not.toBeDisabled();
     expect(screen.queryByText(t('notifications.noCategoriesHint'))).toBeNull();
 
-    fireEvent(category('lunar'), 'valueChange', false);
+    await fireEvent(category('lunar'), 'valueChange', false);
 
     expect(leadTime('1d')).toBeDisabled();
     expect(screen.getByText(t('notifications.noCategoriesHint'))).toBeOnTheScreen();
   });
 
-  it('TG-74 keeps «Desa» disabled while nothing has changed', () => {
-    renderScreen();
+  it('TG-74 keeps «Desa» disabled while nothing has changed', async () => {
+    await renderScreen();
 
     expect(saveButton()).toBeDisabled();
   });
 
-  it('TG-74 enables «Desa» after a change and disables it again when the change is undone', () => {
-    renderScreen();
+  it('TG-74 enables «Desa» after a change and disables it again when the change is undone', async () => {
+    await renderScreen();
 
-    fireEvent(category('launch'), 'valueChange', true);
+    await fireEvent(category('launch'), 'valueChange', true);
     expect(saveButton()).not.toBeDisabled();
 
-    fireEvent(category('launch'), 'valueChange', false);
+    await fireEvent(category('launch'), 'valueChange', false);
     expect(saveButton()).toBeDisabled();
   });
 
-  it('TG-74 saves the draft, with the location the API gave, when «Desa» is pressed', () => {
+  it('TG-74 saves the draft, with the location the API gave, when «Desa» is pressed', async () => {
     const place = { latitude: 41.3874, longitude: 2.1686, radius_km: 50 };
     loaded({ ...stored, location: place });
-    renderScreen();
-    fireEvent(category('launch'), 'valueChange', true);
-    fireEvent.press(leadTime('7d'));
+    await renderScreen();
+    await fireEvent(category('launch'), 'valueChange', true);
+    await fireEvent.press(leadTime('7d'));
 
-    fireEvent.press(saveButton());
+    await fireEvent.press(saveButton());
 
     expect(mutate).toHaveBeenCalledTimes(1);
     const sent = mutate.mock.calls[0][0] as NotificationPreferences;
@@ -181,31 +181,34 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(sent.location).toEqual(place);
   });
 
-  it('TG-74 shows the saving state and does not allow a second save meanwhile', () => {
+  it('TG-74 shows the saving state and does not allow a second save meanwhile', async () => {
     saveState = { ...saveState, isPending: true };
     mockSaveHook();
-    renderScreen();
-    fireEvent(category('launch'), 'valueChange', true);
+    await renderScreen();
+    await fireEvent(category('launch'), 'valueChange', true);
 
     expect(screen.getByText(t('notifications.saving'))).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: t('notifications.saving') })).toBeDisabled();
   });
 
-  it('TG-74 announces the saved state in a polite live region, with no timer', () => {
+  it('TG-74 announces the saved state in a polite live region, with no timer', async () => {
     jest.useFakeTimers();
-    saveState = { ...saveState, isSuccess: true };
-    mockSaveHook();
-    renderScreen();
+    try {
+      saveState = { ...saveState, isSuccess: true };
+      mockSaveHook();
+      await renderScreen();
 
-    const saved = screen.getByText(t('notifications.saved'));
-    expect(saved).toBeOnTheScreen();
-    expect(saved.props.accessibilityLiveRegion).toBe('polite');
+      const saved = screen.getByText(t('notifications.saved'));
+      expect(saved).toBeOnTheScreen();
+      expect(saved.props.accessibilityLiveRegion).toBe('polite');
 
-    act(() => {
-      jest.advanceTimersByTime(60_000);
-    });
-    expect(screen.getByText(t('notifications.saved'))).toBeOnTheScreen();
-    jest.useRealTimers();
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(screen.getByText(t('notifications.saved'))).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('TG-74 hides the saved state when the person changes something again', async () => {
@@ -217,24 +220,24 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
       reset,
       ...saveState,
     } as unknown as ReturnType<typeof useSaveNotificationPreferences>);
-    renderScreen();
+    await renderScreen();
     expect(screen.getByText(t('notifications.saved'))).toBeOnTheScreen();
 
-    fireEvent(category('launch'), 'valueChange', true);
+    await fireEvent(category('launch'), 'valueChange', true);
 
     await waitFor(() => expect(reset).toHaveBeenCalled());
   });
 
-  it('TG-74 shows a translated alert when saving fails and keeps the draft', () => {
+  it('TG-74 shows a translated alert when saving fails and keeps the draft', async () => {
     saveState = {
       ...saveState,
       isError: true,
       error: new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
     };
     mockSaveHook();
-    renderScreen();
-    fireEvent(category('launch'), 'valueChange', true);
-    fireEvent.press(leadTime('7d'));
+    await renderScreen();
+    await fireEvent(category('launch'), 'valueChange', true);
+    await fireEvent.press(leadTime('7d'));
 
     expect(screen.getByRole('alert')).toHaveTextContent(t('notifications.saveError'));
     expect(category('launch')).toBeChecked();
@@ -242,7 +245,7 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(saveButton()).not.toBeDisabled();
   });
 
-  it('TG-74 shows the loading state until the preferences arrive', () => {
+  it('TG-74 shows the loading state until the preferences arrive', async () => {
     mockLoad.mockReturnValue({
       data: undefined,
       isPending: true,
@@ -250,13 +253,13 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
       error: null,
       refetch,
     } as unknown as ReturnType<typeof useNotificationPreferences>);
-    renderScreen();
+    await renderScreen();
 
     expect(screen.getByLabelText(t('notifications.loadingLabel'))).toBeOnTheScreen();
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('TG-74 shows the error of the load with «Torna-ho a provar», and retrying refetches', () => {
+  it('TG-74 shows the error of the load with «Torna-ho a provar», and retrying refetches', async () => {
     mockLoad.mockReturnValue({
       data: undefined,
       isPending: false,
@@ -264,23 +267,23 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
       error: new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
       refetch,
     } as unknown as ReturnType<typeof useNotificationPreferences>);
-    renderScreen();
+    await renderScreen();
 
     expect(screen.queryByRole('switch')).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: t('notifications.retry') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('notifications.retry') }));
 
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('TG-74 reserves an empty slot for the proximity settings (TG-678)', () => {
-    renderScreen();
+  it('TG-74 reserves an empty slot for the proximity settings (TG-678)', async () => {
+    await renderScreen();
 
     expect(screen.getByTestId('notification-proximity-slot')).toBeOnTheScreen();
   });
 
   it.each(['ca', 'es', 'en'])('TG-74 has no raw i18n key on the screen in %s', async (language) => {
     await i18n.changeLanguage(language);
-    renderScreen();
+    await renderScreen();
 
     expect(screen.queryByText(/notifications\./)).toBeNull();
     expect(screen.getByRole('header', { name: t('notifications.title') })).toBeOnTheScreen();

@@ -14,25 +14,25 @@ function renderStatus(ui: React.JSX.Element) {
 }
 
 describe('NotificationPreferencesStatus (TG-74)', () => {
-  it('shows the translated loading label', () => {
-    renderStatus(<NotificationPreferencesStatus state="loading" />);
+  it('shows the translated loading label', async () => {
+    await renderStatus(<NotificationPreferencesStatus state="loading" />);
 
     expect(screen.getByLabelText(i18n.t('notifications.loadingLabel'))).toBeOnTheScreen();
   });
 
-  it('shows the message of the error code and a retry button when it can be retried', () => {
+  it('shows the message of the error code and a retry button when it can be retried', async () => {
     const onRetry = jest.fn();
-    renderStatus(
+    await renderStatus(
       <NotificationPreferencesStatus state="error" code="NETWORK_ERROR" onRetry={onRetry} />,
     );
 
     expect(screen.getByRole('alert')).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: i18n.t('notifications.retry') }));
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('notifications.retry') }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('gives the retry button its translated hint', () => {
-    renderStatus(
+  it('gives the retry button its translated hint', async () => {
+    await renderStatus(
       <NotificationPreferencesStatus state="error" code="NETWORK_ERROR" onRetry={jest.fn()} />,
     );
 
@@ -42,8 +42,8 @@ describe('NotificationPreferencesStatus (TG-74)', () => {
     );
   });
 
-  it('shows no retry button without onRetry', () => {
-    renderStatus(<NotificationPreferencesStatus state="error" code="SESSION_EXPIRED" />);
+  it('shows no retry button without onRetry', async () => {
+    await renderStatus(<NotificationPreferencesStatus state="error" code="SESSION_EXPIRED" />);
 
     expect(screen.queryByRole('button')).toBeNull();
   });
