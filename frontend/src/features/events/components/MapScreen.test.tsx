@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
-import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import MapScreen from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
@@ -513,7 +513,9 @@ describe('Events map screen', () => {
 // TG-646 (TG-52): the outings on the map, next to the events.
 describe('Events map screen with outings (TG-646)', () => {
   /** Events as in the rest of the file, plus the outings route of the API. */
-  function mockApi(outings: () => Response | Promise<Response> = () => jsonResponse([myOuting])) {
+  function mockApi(
+    outings: () => Response | Promise<Response> = () => jsonResponse(outingPage([myOuting])),
+  ) {
     jest.restoreAllMocks();
     const events = mockEventsApi();
     const base = events.getMockImplementation()!;
@@ -603,7 +605,7 @@ describe('Events map screen with outings (TG-646)', () => {
   });
 
   it('lists the events and then the outings in the list view with the All filter (TG-52)', async () => {
-    mockApi(() => jsonResponse([myOuting, otherOuting]));
+    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 
@@ -619,7 +621,7 @@ describe('Events map screen with outings (TG-646)', () => {
   });
 
   it('lists only the outings in the list view with the Outings filter (TG-52)', async () => {
-    mockApi(() => jsonResponse([myOuting, otherOuting]));
+    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 
@@ -645,7 +647,7 @@ describe('Events map screen with outings (TG-646)', () => {
   });
 
   it('opens the summary of an outing from the list, with the button to its page (TG-52)', async () => {
-    mockApi(() => jsonResponse([otherOuting]));
+    mockApi(() => jsonResponse(outingPage([otherOuting])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(otherOuting.id));
     await fireEvent.press(screen.getByRole('radio', { name: 'Sortides' }));
@@ -662,7 +664,7 @@ describe('Events map screen with outings (TG-646)', () => {
   });
 
   it('hides the summary of the outing while its page is shown, and shows it again coming back (TG-352)', async () => {
-    mockApi(() => jsonResponse([otherOuting]));
+    mockApi(() => jsonResponse(outingPage([otherOuting])));
     const view = await renderScreen();
     await waitForMapHtml((page) => page.includes(otherOuting.id));
     await act(() =>
@@ -702,6 +704,66 @@ describe('Events map screen with outings (TG-646)', () => {
 
     expect(await screen.findByText(lunarEvent.title)).toBeTruthy();
     expect(await findWarning()).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
+  });
+
+  describe('outings in several pages (TG-644)', () => {
+    /** The events as in the rest of the file; the caller answers the outings by cursor. */
+    function mockPages(answer: (cursor: string | null) => Response) {
+      const spy = mockApi();
+      const base = spy.getMockImplementation()!;
+      spy.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlOf(input);
+        if (url.pathname !== '/api/outings') return base(input, init);
+        return answer(url.searchParams.get('cursor'));
+      });
+      return spy;
+    }
+
+    const twoPages = (cursor: string | null) =>
+      cursor === 'c1'
+        ? jsonResponse(outingPage([otherOuting]))
+        : jsonResponse(outingPage([myOuting], 'c1'));
+
+    it('asks for every page and puts the outings of all of them on the map', async () => {
+      const spy = mockPages(twoPages);
+
+      await renderScreen();
+
+      await waitForMapHtml((page) => page.includes(myOuting.id) && page.includes(otherOuting.id));
+      const requests = outingRequests(spy);
+      expect(requests).toHaveLength(2);
+      expect(requests[0].searchParams.has('cursor')).toBe(false);
+      expect(requests[1].searchParams.get('cursor')).toBe('c1');
+    });
+
+    it('follows the cursors until there is none: three pages, three requests', async () => {
+      const third = {
+        ...otherOuting,
+        id: '01a19288-a3f6-7576-a37b-8929dd7f4009',
+        title: 'Tercera',
+      };
+      const spy = mockPages((cursor) => {
+        if (cursor === 'c2') return jsonResponse(outingPage([third]));
+        if (cursor === 'c1') return jsonResponse(outingPage([otherOuting], 'c2'));
+        return jsonResponse(outingPage([myOuting], 'c1'));
+      });
+
+      await renderScreen();
+
+      await waitForMapHtml((page) => page.includes(third.id));
+      expect(outingRequests(spy)).toHaveLength(3);
+    });
+
+    it('lists the outings of all the pages', async () => {
+      mockPages(twoPages);
+      await renderScreen();
+      await waitForMapHtml((page) => page.includes(otherOuting.id));
+
+      await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
+
+      expect(await screen.findByText(myOuting.title)).toBeTruthy();
+      expect(await screen.findByText(otherOuting.title)).toBeTruthy();
+    });
   });
 
   describe('state with the All filter while the outings are still loading (TG-52)', () => {
@@ -745,7 +807,9 @@ describe('Events map screen with outings (TG-646)', () => {
       const spy = mockEventsApi({ active: () => problemResponse(500, 'INTERNAL_ERROR') });
       const base = spy.getMockImplementation()!;
       spy.mockImplementation(async (input, init) =>
-        urlOf(input).pathname === '/api/outings' ? jsonResponse([myOuting]) : base(input, init),
+        urlOf(input).pathname === '/api/outings'
+          ? jsonResponse(outingPage([myOuting]))
+          : base(input, init),
       );
       await renderScreen();
 
@@ -780,7 +844,7 @@ describe('Events map screen with outings (TG-646)', () => {
   });
 
   it('says so when there are no outings with the Outings filter', async () => {
-    mockApi(() => jsonResponse([]));
+    mockApi(() => jsonResponse(outingPage([])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(launchEvent.id));
 
@@ -791,7 +855,7 @@ describe('Events map screen with outings (TG-646)', () => {
   });
 
   it('opens the summary of the outing the user taps, with the button to its page (criterion 3)', async () => {
-    mockApi(() => jsonResponse([myOuting, otherOuting]));
+    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 

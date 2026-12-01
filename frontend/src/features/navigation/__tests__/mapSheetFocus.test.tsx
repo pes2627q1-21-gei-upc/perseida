@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
-import { otherOuting } from '../../../../__mocks__/outings';
+import { otherOuting, outingPage } from '../../../../__mocks__/outings';
 import AppLayout from '../../../app/(app)/_layout';
 import MapRoute from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
@@ -88,7 +88,7 @@ beforeEach(() => {
     const { pathname } = urlOf(input as RequestInfo);
     if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
     if (pathname === '/api/events/upcoming') return jsonResponse([launchEvent, lunarEvent]);
-    if (pathname === '/api/outings') return jsonResponse([otherOuting]);
+    if (pathname === '/api/outings') return jsonResponse(outingPage([otherOuting]));
     throw new Error(`unexpected request to ${pathname}`);
   });
 });

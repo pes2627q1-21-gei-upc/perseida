@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { saveTokens } from '../../auth/tokenStorage';
 import { OutingsScreen } from './OutingsScreen';
@@ -57,7 +57,7 @@ beforeEach(async () => {
   mockRouter.canGoBack.mockReturnValue(true);
   fetchSpy = jest
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => jsonResponse([myOuting, otherOuting]));
+    .mockImplementation(async () => jsonResponse(outingPage([myOuting, otherOuting])));
 });
 
 afterEach(async () => {
@@ -94,7 +94,7 @@ describe('OutingsScreen of the person', () => {
   });
 
   it('says there are no outings yet', async () => {
-    fetchSpy.mockImplementation(async () => jsonResponse([]));
+    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([])));
 
     await renderScreen();
 
@@ -118,6 +118,86 @@ describe('OutingsScreen of the person', () => {
   });
 });
 
+describe('OutingsScreen pagination (TG-644)', () => {
+  const thirdOuting = {
+    ...otherOuting,
+    id: '01a19288-a3f6-7576-a37b-8929dd7f4010',
+    title: 'Tercera',
+  };
+
+  /** The first page has a cursor; the one asked with it is `next`. */
+  function answerPages(next: () => Promise<Response> | Response) {
+    fetchSpy.mockImplementation(async (input) =>
+      new URL((input as Request).url).searchParams.get('cursor') === 'c1'
+        ? next()
+        : jsonResponse(outingPage([myOuting, otherOuting], 'c1')),
+    );
+  }
+
+  function list() {
+    return screen.getByLabelText('Llista de sortides');
+  }
+
+  it('asks for the next page with its cursor when the list reaches the end', async () => {
+    answerPages(() => jsonResponse(outingPage([thirdOuting])));
+    await renderScreen();
+    await screen.findByText(myOuting.title);
+
+    await fireEvent(list(), 'endReached');
+
+    expect(await screen.findByText(thirdOuting.title)).toBeOnTheScreen();
+    const requests = requestsTo('/api/outings');
+    expect(requests).toHaveLength(2);
+    expect(new URL(requests[1].url).searchParams.get('cursor')).toBe('c1');
+    expect(new URL(requests[1].url).searchParams.get('mine')).toBe('true');
+  });
+
+  it('keeps the rows of the first page when the next arrives', async () => {
+    answerPages(() => jsonResponse(outingPage([thirdOuting])));
+    await renderScreen();
+    await screen.findByText(myOuting.title);
+
+    await fireEvent(list(), 'endReached');
+
+    await screen.findByText(thirdOuting.title);
+    expect(screen.getByText(myOuting.title)).toBeOnTheScreen();
+    expect(screen.getByText(otherOuting.title)).toBeOnTheScreen();
+  });
+
+  it('asks for nothing more at the end of the list when there is no next page', async () => {
+    await renderScreen();
+    await screen.findByText(myOuting.title);
+
+    await fireEvent(list(), 'endReached');
+
+    expect(requestsTo('/api/outings')).toHaveLength(1);
+  });
+
+  it('shows a loading indicator while the next page comes and hides it after', async () => {
+    answerPages(() => pending.neverAnswered());
+    await renderScreen();
+    await screen.findByText(myOuting.title);
+    expect(screen.queryByLabelText('Carregant sortides')).toBeNull();
+
+    await fireEvent(list(), 'endReached');
+
+    expect(await screen.findByLabelText('Carregant sortides')).toBeOnTheScreen();
+    expect(screen.getByText(myOuting.title)).toBeOnTheScreen();
+  });
+
+  it('does not ask for the same page twice while it is on its way', async () => {
+    answerPages(() => pending.neverAnswered());
+    await renderScreen();
+    await screen.findByText(myOuting.title);
+
+    await fireEvent(list(), 'endReached');
+    await screen.findByLabelText('Carregant sortides');
+    await fireEvent(list(), 'endReached');
+
+    expect(requestsTo('/api/outings')).toHaveLength(2);
+  });
+});
+
 describe('OutingsScreen of an event', () => {
   it('has the title of the screen and asks for the outings of the event', async () => {
     await renderScreen({ eventId: 'event-1' });
@@ -130,7 +210,7 @@ describe('OutingsScreen of an event', () => {
   });
 
   it('says there are no outings for the event yet', async () => {
-    fetchSpy.mockImplementation(async () => jsonResponse([]));
+    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([])));
 
     await renderScreen({ eventId: 'event-1' });
 
@@ -166,7 +246,7 @@ describe('OutingsScreen errors and navigation', () => {
     fetchSpy.mockImplementationOnce(async () => problemResponse(503, 'SESSION_UNAVAILABLE'));
     await renderScreen();
     await screen.findByRole('alert');
-    fetchSpy.mockImplementation(async () => jsonResponse([myOuting]));
+    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([myOuting])));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
 
