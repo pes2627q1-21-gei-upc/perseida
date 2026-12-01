@@ -1,7 +1,13 @@
-import { makeMessage, makeRoom, makeSubscribedEvent } from '../../../__mocks__/chat';
+import {
+  makeMessage,
+  makeOutingRoom,
+  makeRoom,
+  makeSubscribedEvent,
+} from '../../../__mocks__/chat';
+import { myOuting, otherOuting } from '../../../__mocks__/outings';
 import type { ChatRoom } from './api/chat';
 import type { SubscribedEvent } from './roomList';
-import { buildRoomList } from './roomList';
+import { buildRoomList, roomEntryId, roomEntryPath } from './roomList';
 
 // The mocks are plain objects with the shape of the API; the types are the contract.
 const event = (n: number, overrides: Record<string, unknown> = {}) =>
@@ -24,6 +30,7 @@ describe('buildRoomList (TG-469)', () => {
 
     expect(rest).toEqual([]);
     expect(entry).toEqual({
+      kind: 'event',
       eventId: e.id,
       title: e.title,
       startsAt: '2026-12-05T10:00:00Z',
@@ -133,5 +140,118 @@ describe('buildRoomList (TG-469)', () => {
     const list = buildRoomList([second, first], []);
 
     expect(list.map((entry) => entry.eventId)).toEqual([first.id, second.id]);
+  });
+});
+
+const outingRoom = (outingId: string, lastMessage: unknown = null) =>
+  makeOutingRoom({
+    id: `room-${outingId}`,
+    outing_id: outingId,
+    last_message: lastMessage,
+  }) as ChatRoom;
+
+describe('buildRoomList, the rooms of outings (TG-668)', () => {
+  it('lists the room of an outing with its title and start, next to the events', () => {
+    const e = event(1, { starts_at: '2026-12-05T10:00:00Z' });
+    const last = message(1, '2026-11-18T09:30:00Z', { text: 'Ens veiem a les 8' });
+
+    const list = buildRoomList([e], [room(e.id), outingRoom(myOuting.id, last)], [
+      myOuting,
+    ] as never);
+
+    expect(list).toHaveLength(2);
+    expect(list[0]).toEqual({
+      kind: 'outing',
+      outingId: myOuting.id,
+      title: myOuting.title,
+      startsAt: myOuting.starts_at,
+      lastMessage: {
+        authorName: 'Laia',
+        text: 'Ens veiem a les 8',
+        sentAt: '2026-11-18T09:30:00Z',
+      },
+    });
+    expect(list[1]).toMatchObject({ kind: 'event', eventId: e.id });
+  });
+
+  it('has no title for an outing it does not know, and starts at the creation of the room', () => {
+    const [entry] = buildRoomList([], [outingRoom(otherOuting.id)], []);
+
+    expect(entry).toEqual({
+      kind: 'outing',
+      outingId: otherOuting.id,
+      title: null,
+      startsAt: '2026-11-17T09:00:00Z',
+    });
+  });
+
+  it('does not need the outings to be given', () => {
+    expect(buildRoomList([], [outingRoom(myOuting.id)])).toHaveLength(1);
+  });
+
+  it('keeps an outing room whose event the person is not subscribed to', () => {
+    const list = buildRoomList([], [outingRoom(myOuting.id)], [myOuting] as never);
+
+    expect(list.map((entry) => entry.outingId)).toEqual([myOuting.id]);
+  });
+
+  it('does not mix the room of an outing with the room of an event with the same id', () => {
+    const e = event(1);
+
+    const list = buildRoomList(
+      [e],
+      [outingRoom(e.id, message(1, '2026-11-18T09:30:00Z')), room(e.id)],
+    );
+
+    const eventEntry = list.find((entry) => entry.kind === 'event');
+    expect(eventEntry?.lastMessage).toBeUndefined();
+  });
+
+  it('sorts the outings with the events by their last message', () => {
+    const e = event(1);
+
+    const list = buildRoomList(
+      [e],
+      [
+        room(e.id, message(1, '2026-11-17T10:00:00Z')),
+        outingRoom(myOuting.id, message(2, '2026-11-19T10:00:00Z')),
+      ],
+      [myOuting] as never,
+    );
+
+    expect(list.map((entry) => entry.kind)).toEqual(['outing', 'event']);
+  });
+
+  it('puts an outing without messages by its start among the events without messages', () => {
+    const early = event(1, { starts_at: '2099-08-10T00:00:00Z' });
+    const late = event(2, { starts_at: '2099-08-14T00:00:00Z' });
+
+    const list = buildRoomList(
+      [late, early],
+      [outingRoom(myOuting.id)], // starts 2099-08-12
+      [myOuting] as never,
+    );
+
+    expect(list.map((entry) => entry.eventId ?? entry.outingId)).toEqual([
+      early.id,
+      myOuting.id,
+      late.id,
+    ]);
+  });
+});
+
+describe('roomEntryId and roomEntryPath (TG-668)', () => {
+  it('identify an event row and open its room', () => {
+    const [entry] = buildRoomList([event(1)], []);
+
+    expect(roomEntryId(entry!)).toBe(`event:${entry!.eventId}`);
+    expect(roomEntryPath(entry!)).toBe(`/chat/${entry!.eventId}`);
+  });
+
+  it('identify an outing row and open its room', () => {
+    const [entry] = buildRoomList([], [outingRoom(myOuting.id)]);
+
+    expect(roomEntryId(entry!)).toBe(`outing:${myOuting.id}`);
+    expect(roomEntryPath(entry!)).toBe(`/chat/outing/${myOuting.id}`);
   });
 });
