@@ -511,6 +511,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
 
     beforeEach(() => {
       send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+      send.mockClear();
     });
 
     it('moves the focus to the title or the list of the page once the report is resolved, because the pressed button leaves', async () => {
