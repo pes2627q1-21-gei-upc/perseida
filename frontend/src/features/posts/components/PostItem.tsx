@@ -7,6 +7,7 @@ import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
+import { ContentMenu } from '../../reports/components/ContentMenu';
 import type { Post } from '../api/posts';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { PostForm } from './PostForm';
@@ -95,6 +96,12 @@ export function PostItem({ eventId, post, own }: Props) {
         </Text>
       )}
 
+      {!own && (
+        <View style={styles.report}>
+          <ContentMenu contentType="post" contentId={post.id} />
+        </View>
+      )}
+
       {own && mode === 'view' && (
         <View style={[styles.actions, { gap: spacing.md }]}>
           <QuietButton
@@ -146,5 +153,6 @@ export function PostItem({ eventId, post, own }: Props) {
 const styles = StyleSheet.create({
   card: { borderWidth: 1 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' },
+  report: { alignItems: 'flex-end' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
 });
