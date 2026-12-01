@@ -129,6 +129,15 @@ describe('useOuting', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(myOuting);
   });
+
+  it('does not ask for anything while it is disabled (TG-668)', async () => {
+    const spy = mockFetch(() => jsonResponse(myOuting));
+
+    const { result } = await renderHook(() => useOuting(myOuting.id, false), { wrapper });
+
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(spy).not.toHaveBeenCalled();
+  });
 });
 
 describe('mutations refresh the outings', () => {

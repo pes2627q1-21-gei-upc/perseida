@@ -151,7 +151,7 @@ describe('ChatRoomScreen: bar (TG-469, US TG-64 criteri 14)', () => {
   it('opens the live room of its event', async () => {
     await renderScreen();
 
-    expect(useRoomLive).toHaveBeenCalledWith(EVENT_ID);
+    expect(useRoomLive).toHaveBeenCalledWith(EVENT_ID, 'event');
   });
 
   it('has the title of the event as its header', async () => {
