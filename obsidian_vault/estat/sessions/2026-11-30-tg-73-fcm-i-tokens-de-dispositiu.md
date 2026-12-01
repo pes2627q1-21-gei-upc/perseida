@@ -55,7 +55,7 @@ Portar notificacions push reals a Android: registre dels tokens de dispositiu, e
 - [ ] Passar la US i les tasques a Done a Taiga.
 - [ ] Notificacions programades (#75): usaran `PushSender.send` i `DeviceRegistry.tokens_of`.
 - [ ] Migrar `Message.token` a `fid` quan `firebase-admin` ho exigeixi.
-- [ ] Afegir `PUSH_UNAVAILABLE` al catàleg de codis de la skill `gestio-errors` (`.agents/skills/gestio-errors/references/cataleg-codis.md`, amb `sync-skills`); no s'ha fet en aquesta tasca.
+- [x] `PUSH_UNAVAILABLE` afegit al catàleg de codis de la skill `gestio-errors` (`.agents/skills/gestio-errors/references/cataleg-codis.md`, amb `sync-skills`).
 
 ## US de Taiga
 
