@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check } from 'phosphor-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '../theme';
+import { focusRingShadow, useTheme } from '../theme';
 
 /** Same limit as GelButton: the highlight never lightens the body under the text. */
 const HIGHLIGHT_HEIGHT = '46%';
@@ -22,7 +23,12 @@ interface Props {
  */
 export function GelChip({ label, selected, onPress, disabled = false, testID }: Props) {
   const theme = useTheme();
-  const { gel, surface, text } = theme.colors;
+  const { gel, surface, text, focusRing } = theme.colors;
+  const [focused, setFocused] = useState(false);
+  // Keyboard focus ring (WCAG 2.4.7) first, then the shadow of the gel when chosen.
+  const shadows = [focused && focusRingShadow(focusRing), selected && `0 4px 12px ${gel.rim}99`]
+    .filter(Boolean)
+    .join(', ');
   const color = selected ? gel.text : text.primary;
 
   return (
@@ -33,6 +39,8 @@ export function GelChip({ label, selected, onPress, disabled = false, testID }: 
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       style={{
         minHeight: theme.touch.min,
         borderRadius: theme.radii.pill,
@@ -40,7 +48,7 @@ export function GelChip({ label, selected, onPress, disabled = false, testID }: 
         borderColor: selected ? gel.rim : surface.glassBorder,
         overflow: 'hidden',
         opacity: disabled ? 0.6 : 1,
-        boxShadow: selected ? `0 4px 12px ${gel.rim}99` : undefined,
+        boxShadow: shadows || undefined,
       }}
     >
       {({ pressed }) => (
