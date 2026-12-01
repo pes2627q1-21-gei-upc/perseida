@@ -214,3 +214,30 @@ async def test_public_profile_with_a_malformed_id_is_422() -> None:
         )
 
     _assert_problem(response, 422, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        pytest.param(
+            {"status": AccountStatus.SUSPENDED}, ACCOUNT_SUSPENDED, id="suspended"
+        ),
+        pytest.param({"status": AccountStatus.BANNED}, ACCOUNT_SUSPENDED, id="banned"),
+        pytest.param(
+            {"deleted_at": datetime(2026, 10, 1, tzinfo=UTC)},
+            ACCOUNT_DELETED,
+            id="deleted",
+        ),
+    ],
+)
+async def test_public_profile_of_an_unusable_caller_is_403(
+    overrides: dict[str, object], code: str
+) -> None:
+    # TG-669 review: el sol·licitant suspès/banejat/esborrat no veu cap perfil
+    other = _other()
+    async for client, token in _client(_user(**overrides), other):
+        response = await client.get(
+            f"/api/users/{other.id}", headers={"Authorization": f"Bearer {token}"}
+        )
+
+    _assert_problem(response, 403, code)

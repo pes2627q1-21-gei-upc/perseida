@@ -644,3 +644,33 @@ async def test_public_profile_of_an_unknown_or_deleted_user_is_404(
 
     assert_problem(deleted, 404, USER_NOT_FOUND)
     assert_problem(unknown, 404, USER_NOT_FOUND)
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "code"),
+    [
+        ("status", "'suspended'", ACCOUNT_SUSPENDED),
+        ("status", "'banned'", ACCOUNT_SUSPENDED),
+        ("deleted_at", "now()", ACCOUNT_DELETED),
+    ],
+)
+async def test_public_profile_of_an_unusable_caller_is_a_403(
+    client: AsyncClient,
+    engine: AsyncEngine,
+    sub: str,
+    column: str,
+    value: str,
+    code: str,
+) -> None:
+    # TG-669 review: l'estat de qui fa la crida es comprova com a /users/me
+    me = (await login(client, sub)).json()
+    other_id = await _user_id(client, f"{sub}-other")
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(f"UPDATE users SET {column} = {value} WHERE id <> :id"),  # noqa: S608
+            {"id": uuid.UUID(other_id)},
+        )
+
+    response = await client.get(f"/api/users/{other_id}", headers=bearer(me))
+
+    assert_problem(response, 403, code)

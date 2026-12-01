@@ -37,6 +37,11 @@ def _existing(**overrides: object) -> User:
     return user.model_copy(update=overrides)
 
 
+def _caller(**overrides: object) -> User:
+    user = User.create(google_sub="caller", email="caller@example.test")
+    return user.model_copy(update=overrides)
+
+
 async def test_first_access_creates_the_account_from_the_google_profile() -> None:
     # TG-137 / US #45 criteri 2
     repo = InMemoryUserRepository()
@@ -245,7 +250,9 @@ async def test_public_profile_returns_the_account_by_id() -> None:
     # TG-669 criteri: el perfil públic es consulta per id d'usuari
     user = _existing()
 
-    found = await _service(InMemoryUserRepository(user)).get_public_profile(user.id)
+    found = await _service(InMemoryUserRepository(_caller(), user)).get_public_profile(
+        "caller", user.id
+    )
 
     assert found == user
 
@@ -253,8 +260,8 @@ async def test_public_profile_returns_the_account_by_id() -> None:
 async def test_public_profile_of_an_unknown_id_is_user_not_found() -> None:
     # TG-669 criteri: usuari inexistent -> 404 USER_NOT_FOUND
     with pytest.raises(NotFoundError) as error:
-        await _service(InMemoryUserRepository(_existing())).get_public_profile(
-            uuid.uuid7()
+        await _service(InMemoryUserRepository(_caller())).get_public_profile(
+            "caller", uuid.uuid7()
         )
 
     assert error.value.code == USER_NOT_FOUND
@@ -265,7 +272,9 @@ async def test_public_profile_of_a_deleted_account_is_user_not_found() -> None:
     user = _existing(deleted_at=NOW)
 
     with pytest.raises(NotFoundError) as error:
-        await _service(InMemoryUserRepository(user)).get_public_profile(user.id)
+        await _service(InMemoryUserRepository(_caller(), user)).get_public_profile(
+            "caller", user.id
+        )
 
     assert error.value.code == USER_NOT_FOUND
 
@@ -283,6 +292,43 @@ async def test_public_profile_of_a_suspended_or_banned_account_is_visible(
     # TG-669 decisió: només l'esborrat s'oculta; suspès/banejat es veu com qualsevol
     user = _existing(status=status)
 
-    found = await _service(InMemoryUserRepository(user)).get_public_profile(user.id)
+    found = await _service(InMemoryUserRepository(_caller(), user)).get_public_profile(
+        "caller", user.id
+    )
 
     assert found == user
+
+
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        pytest.param(
+            {"status": UserStatus.SUSPENDED}, ACCOUNT_SUSPENDED, id="suspended"
+        ),
+        pytest.param({"status": UserStatus.BANNED}, ACCOUNT_SUSPENDED, id="banned"),
+        pytest.param({"deleted_at": NOW}, ACCOUNT_DELETED, id="deleted"),
+    ],
+)
+async def test_public_profile_of_an_unusable_caller_is_forbidden(
+    overrides: dict[str, object], code: str
+) -> None:
+    # TG-669 review: l'estat de qui fa la crida es comprova com a /users/me
+    target = _existing()
+    repo = InMemoryUserRepository(_caller(**overrides), target)
+
+    with pytest.raises(ForbiddenError) as error:
+        await _service(repo).get_public_profile("caller", target.id)
+
+    assert error.value.code == code
+
+
+async def test_public_profile_of_an_unknown_caller_is_an_invalid_session() -> None:
+    # TG-669 review: sessió sense compte -> INVALID_SESSION
+    target = _existing()
+
+    with pytest.raises(UnauthorizedError) as error:
+        await _service(InMemoryUserRepository(target)).get_public_profile(
+            "ghost", target.id
+        )
+
+    assert error.value.code == INVALID_SESSION
