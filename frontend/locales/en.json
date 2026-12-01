@@ -306,6 +306,10 @@
     "QUIZ_QUESTION_MISMATCH": "This is no longer today's question.",
     "REPORT_ALREADY_RESOLVED": "This report has already been resolved.",
     "REPORT_NOT_FOUND": "This report no longer exists.",
+    "ALREADY_REPORTED": "You have already reported this content.",
+    "REPORTED_CONTENT_NOT_FOUND": "This content no longer exists.",
+    "CANNOT_REPORT_OWN_CONTENT": "You cannot report your own content.",
+    "REPORT_DETAILS_TOO_LONG": "Details cannot be longer than 500 characters.",
     "SESSION_UNAVAILABLE": "We can't check your session right now. Please try again in a while.",
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
@@ -636,6 +640,22 @@
     "saving": "Saving…",
     "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now."
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancel",
+      "confirm": "Report",
+      "details": "Details (optional)",
+      "message": "The moderation team will review it.",
+      "reasonsLabel": "Reason for the report",
+      "title": "Report this content"
+    },
+    "menu": {
+      "close": "Close menu",
+      "report": "Report",
+      "trigger": "More actions"
+    },
+    "sent": "Report sent. Thank you."
   },
   "outings": {
     "myTitle": "My outings",
