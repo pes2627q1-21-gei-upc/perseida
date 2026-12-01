@@ -140,3 +140,12 @@ class OutingResponse(BaseModel):
         fields: dict[str, Any] = outing.model_dump(exclude={"author_id"})
         fields["author"] = details.author.model_dump()
         return cls.model_validate(fields)
+
+
+class OutingPageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    outings: list[OutingResponse] = Field(..., description="Les sortides de la pàgina")
+    next_cursor: str | None = Field(
+        ..., description="Cursor opac de la pàgina següent; null a l'última"
+    )
