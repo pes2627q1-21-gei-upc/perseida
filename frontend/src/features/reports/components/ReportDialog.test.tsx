@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { makeReport } from '../../../../__mocks__/reports';
 import { AppError } from '../../../shared/errors';
@@ -85,6 +86,23 @@ describe('ReportDialog, what it shows (TG-80 criteri 1)', () => {
     const field = screen.getByLabelText('Detalls (opcional)');
     expect(field.props.maxLength).toBe(500);
     expect(field.props.value ?? '').toBe('');
+  });
+
+  it('shows the focus ring on the details field while it has the focus (WCAG 2.4.7)', async () => {
+    await renderDialog();
+    const border = () => {
+      const style = StyleSheet.flatten(screen.getByLabelText('Detalls (opcional)').props.style);
+      return { width: style.borderWidth, color: style.borderColor };
+    };
+    const resting = border();
+
+    await fireEvent(screen.getByLabelText('Detalls (opcional)'), 'focus');
+    const focused = border();
+    expect(focused.width).toBeGreaterThan(resting.width);
+    expect(focused.color).not.toBe(resting.color);
+
+    await fireEvent(screen.getByLabelText('Detalls (opcional)'), 'blur');
+    expect(border()).toEqual(resting);
   });
 
   it('has the buttons «Denunciar» and «Cancel·la»', async () => {
