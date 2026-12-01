@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 
 import { readingMaxWidth, useTheme } from '../theme';
@@ -16,6 +17,10 @@ interface Props {
   onCancel: () => void;
   /** The action is in progress: the confirm button is announced as busy and ignores taps. */
   busy?: boolean;
+  /** What the dialog still needs from the person (e.g. a choice): the confirm button is disabled. */
+  confirmDisabled?: boolean;
+  /** A form or a list, between the message and the buttons. */
+  children?: ReactNode;
 }
 
 /**
@@ -32,6 +37,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy = false,
+  confirmDisabled = false,
+  children,
 }: Props) {
   const { colors, spacing, typography } = useTheme();
 
@@ -58,9 +65,15 @@ export function ConfirmDialog({
                 {title}
               </Text>
               <Text style={[typography.body, { color: colors.text.primary }]}>{message}</Text>
+              {children}
               <View style={[styles.actions, { gap: spacing.sm }]}>
                 <QuietButton label={cancelLabel} onPress={onCancel} />
-                <GelButton label={confirmLabel} onPress={onConfirm} busy={busy} />
+                <GelButton
+                  label={confirmLabel}
+                  onPress={onConfirm}
+                  busy={busy}
+                  disabled={confirmDisabled}
+                />
               </View>
             </View>
           </GlassPanel>
