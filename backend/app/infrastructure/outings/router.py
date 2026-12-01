@@ -334,4 +334,4 @@ async def leave_outing(
     service: OutingServiceDep,
 ) -> None:
     user = await users.get_profile(session.sub)
-    await service.leave(user.id, outing_id)
+    await service.leave(user.id, outing_id, google_sub=session.sub)

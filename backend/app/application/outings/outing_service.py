@@ -1,3 +1,5 @@
+import json
+import logging
 import uuid
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
@@ -5,7 +7,7 @@ from datetime import UTC, datetime
 from pydantic import BaseModel, ConfigDict
 
 from app.application.shared.cursor import decode_cursor, encode_cursor
-from app.application.shared.errors import ForbiddenError
+from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.outings.errors import (
     OUTING_AUTHOR_CANNOT_LEAVE,
     OUTING_EVENT_NOT_FOUND,
@@ -24,8 +26,12 @@ from app.domain.outings.ports import (
     OutingParticipants,
     OutingRepository,
 )
+from app.domain.realtime.models import chat_outing_room, room_revocation_channel
 from app.domain.shared.errors import ConflictError, NotFoundError, ValidationError
 from app.domain.shared.location import Location
+from app.domain.shared.ports import PubSub
+
+logger = logging.getLogger(__name__)
 
 INVALID_CURSOR = "INVALID_CURSOR"
 
@@ -58,11 +64,13 @@ class OutingService:
         now: Callable[[], datetime] = _utc_now,
         *,
         participants: OutingParticipants,
+        pubsub: PubSub,
     ) -> None:
         self._repository = repository
         self._events = events
         self._now = now
         self._participants = participants
+        self._pubsub = pubsub
 
     async def create(
         self,
@@ -177,8 +185,13 @@ class OutingService:
         await self.get(outing_id)
         return await self._participants.add(user_id, outing_id, self._now())
 
-    async def leave(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> None:
+    async def leave(
+        self, user_id: uuid.UUID, outing_id: uuid.UUID, *, google_sub: str
+    ) -> None:
         """Stop ``user_id`` taking part in an outing; idempotent.
+
+        ``google_sub`` is the subject of the user's session: the chat room of the
+        outing is dropped from her open sockets (best effort).
 
         Raises:
             NotFoundError: there is no such outing.
@@ -190,6 +203,13 @@ class OutingService:
                 OUTING_AUTHOR_CANNOT_LEAVE, "The author cannot leave her outing"
             )
         await self._participants.remove(user_id, outing_id)
+        try:
+            await self._pubsub.publish(
+                room_revocation_channel(google_sub),
+                json.dumps({"room": chat_outing_room(outing_id)}),
+            )
+        except ExternalServiceError:
+            logger.warning("Could not announce the lost chat room of an outing")
 
     async def participating(
         self, user_id: uuid.UUID, outing_ids: Iterable[uuid.UUID]
