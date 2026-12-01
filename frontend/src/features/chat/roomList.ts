@@ -1,18 +1,35 @@
 import type { EventCategory } from '../events/api/getEvents';
-import type { ChatRoom } from './api/chat';
+import type { Outing } from '../outings/api/outings';
+import type { ChatRoom, RoomKind } from './api/chat';
 import type { AstronomicalEvent } from '../events/api/getEvents';
 
 /** An event the user follows: the rooms of the chat list are theirs (TG-469). */
 export type SubscribedEvent = AstronomicalEvent;
 
-/** One row of the chat list: a subscribed event and what was said last in its room. */
+/**
+ * One row of the chat list: the room of a subscribed event or of an outing the person takes
+ * part in (TG-668), and what was said last in it. An event row has `eventId` and `category`; an
+ * outing row has `outingId`, and a `title` of `null` while the outing is not known.
+ */
 export interface RoomListEntry {
-  eventId: string;
-  title: string;
+  kind: RoomKind;
+  eventId?: string;
+  outingId?: string;
+  title: string | null;
   startsAt: string;
-  category: EventCategory;
+  category?: EventCategory;
   /** Absent while the room does not exist yet or nobody has written in it. */
   lastMessage?: { authorName: string | null; text: string; sentAt: string };
+}
+
+/** What identifies a row in the list: an event and an outing may never share it. */
+export function roomEntryId(entry: RoomListEntry): string {
+  return `${entry.kind}:${entry.outingId ?? entry.eventId}`;
+}
+
+/** Where a row leads: the route of the room of its event or of its outing. */
+export function roomEntryPath(entry: RoomListEntry): string {
+  return entry.kind === 'outing' ? `/chat/outing/${entry.outingId}` : `/chat/${entry.eventId}`;
 }
 
 /** Instants are compared as instants: ISO texts with different offsets do not sort as text. */
@@ -25,28 +42,51 @@ function compareEntries(a: RoomListEntry, b: RoomListEntry): number {
   }
   if (a.lastMessage) return -1;
   if (b.lastMessage) return 1;
-  return instant(a.startsAt) - instant(b.startsAt) || a.eventId.localeCompare(b.eventId);
+  return instant(a.startsAt) - instant(b.startsAt) || roomEntryId(a).localeCompare(roomEntryId(b));
 }
 
 /**
- * Crosses the events the person is subscribed to with the rooms of the chat (TG-469). The
- * subscriptions decide what is listed: a room of an event she is not subscribed to is left
- * out, and a subscribed event without a room yet still has its row.
+ * Crosses the events the person is subscribed to with the rooms of the chat (TG-469), and adds
+ * the rooms of the outings she takes part in (TG-668). The subscriptions decide which events are
+ * listed: a room of an event she is not subscribed to is left out, and a subscribed event
+ * without a room yet still has its row. The server only sends the rooms of outings she is in, so
+ * each of them is listed; `outings` only gives them a title and a start.
  */
-export function buildRoomList(events: SubscribedEvent[], rooms: ChatRoom[]): RoomListEntry[] {
-  const lastByEvent = new Map(rooms.map((room) => [room.event_id, room.last_message]));
-  return events
-    .map((event): RoomListEntry => {
-      const last = lastByEvent.get(event.id);
+export function buildRoomList(
+  events: SubscribedEvent[],
+  rooms: ChatRoom[],
+  outings: Outing[] = [],
+): RoomListEntry[] {
+  const lastByEvent = new Map(
+    rooms.filter((room) => room.kind === 'event').map((room) => [room.event_id, room.last_message]),
+  );
+  const outingsById = new Map(outings.map((outing) => [outing.id, outing]));
+  const eventEntries = events.map((event): RoomListEntry => {
+    const last = lastByEvent.get(event.id);
+    return {
+      kind: 'event',
+      eventId: event.id,
+      title: event.title,
+      startsAt: event.starts_at,
+      category: event.category,
+      ...(last && { lastMessage: lastMessage(last) }),
+    };
+  });
+  const outingEntries = rooms
+    .filter((room) => room.kind === 'outing' && room.outing_id)
+    .map((room): RoomListEntry => {
+      const outing = outingsById.get(room.outing_id as string);
       return {
-        eventId: event.id,
-        title: event.title,
-        startsAt: event.starts_at,
-        category: event.category,
-        ...(last && {
-          lastMessage: { authorName: last.author.name, text: last.text, sentAt: last.sent_at },
-        }),
+        kind: 'outing',
+        outingId: room.outing_id as string,
+        title: outing?.title ?? null,
+        startsAt: outing?.starts_at ?? room.created_at,
+        ...(room.last_message && { lastMessage: lastMessage(room.last_message) }),
       };
-    })
-    .sort(compareEntries);
+    });
+  return [...eventEntries, ...outingEntries].sort(compareEntries);
+}
+
+function lastMessage(last: NonNullable<ChatRoom['last_message']>) {
+  return { authorName: last.author.name, text: last.text, sentAt: last.sent_at };
 }
