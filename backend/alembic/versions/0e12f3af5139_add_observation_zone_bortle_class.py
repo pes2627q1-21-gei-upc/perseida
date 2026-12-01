@@ -1,4 +1,9 @@
-"""Add the Bortle class to the observation zones (TG-69)."""
+"""Add the Bortle class to the observation zones (TG-69).
+
+It fills the 9 zones that existed when it was written (TG-69 criterion) and then
+makes the column NOT NULL: a database with any other zone fails the upgrade
+there, rather than leaving a zone without a class.
+"""
 
 import uuid
 from collections.abc import Sequence
