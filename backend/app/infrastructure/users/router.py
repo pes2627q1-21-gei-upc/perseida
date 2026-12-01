@@ -154,5 +154,6 @@ async def get_public_user(
     user_id: uuid.UUID, session: CurrentSessionDep, service: UserServiceDep
 ) -> PublicUserResponse:
     """Retorna el perfil públic d'un usuari."""
-    del session  # only requires a valid session
-    return PublicUserResponse.from_user(await service.get_public_profile(user_id))
+    return PublicUserResponse.from_user(
+        await service.get_public_profile(session.sub, user_id)
+    )

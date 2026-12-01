@@ -92,14 +92,19 @@ class UserService:
         await self._users.save_preferred_language(updated)
         return updated
 
-    async def get_public_profile(self, user_id: uuid.UUID) -> User:
+    async def get_public_profile(self, google_sub: str, user_id: uuid.UUID) -> User:
         """Return an account by id for the public profile.
 
-        Suspended and banned accounts are visible like any other.
+        The caller (``google_sub`` of the session) must be a usable account.
+        Suspended and banned accounts being looked up are visible like any other.
 
         Raises:
+            UnauthorizedError: INVALID_SESSION if the session points to no account.
+            ForbiddenError: ACCOUNT_SUSPENDED (suspended or banned) or
+                ACCOUNT_DELETED, about the caller.
             NotFoundError: USER_NOT_FOUND if the account does not exist or is deleted.
         """
+        await self._get_active(google_sub)
         user = await self._users.get_by_id(user_id)
         if user is None or user.account_status is AccountStatus.DELETED:
             raise NotFoundError(USER_NOT_FOUND, "The user does not exist")
