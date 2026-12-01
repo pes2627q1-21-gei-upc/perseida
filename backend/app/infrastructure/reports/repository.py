@@ -5,7 +5,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.domain.reports.errors import ALREADY_REPORTED, REPORT_NOT_FOUND
+from app.domain.reports.errors import (
+    ALREADY_REPORTED,
+    REPORT_ALREADY_RESOLVED,
+    REPORT_NOT_FOUND,
+)
 from app.domain.reports.models import (
     ContentReport,
     ReportCursor,
@@ -77,18 +81,27 @@ class SqlContentReportRepository:
         return None if row is None else _to_domain(row)
 
     async def update(self, report: ContentReport) -> ContentReport:
+        # Compare-and-set: only a pending row is resolved, so of two concurrent
+        # resolutions the first one wins and the second sees no row to update.
         statement = (
             update(ContentReportRow)
-            .where(col(ContentReportRow.id) == report.id)
+            .where(
+                col(ContentReportRow.id) == report.id,
+                col(ContentReportRow.status) == ReportStatus.pending.value,
+            )
             .values(status=report.status.value)
             .returning(ContentReportRow)
         )
         with database_errors():
             async with self._session_factory() as session, session.begin():
                 row = (await session.execute(statement)).scalar_one_or_none()
-        if row is None:
+        if row is not None:
+            return _to_domain(row)
+        if await self.get(report.id) is None:
             raise NotFoundError(REPORT_NOT_FOUND, f"Report {report.id} does not exist")
-        return _to_domain(row)
+        raise ConflictError(
+            REPORT_ALREADY_RESOLVED, f"Report {report.id} is already resolved"
+        )
 
     async def list_reports(
         self,

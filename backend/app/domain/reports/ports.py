@@ -28,7 +28,14 @@ class ContentReportRepository(Protocol):
         ...
 
     async def update(self, report: ContentReport) -> ContentReport:
-        """Persist the changes of an existing report."""
+        """Persist the resolution of a report, only if it is still pending.
+
+        Compare-and-set: of two concurrent resolutions the first one is kept.
+
+        Raises:
+            NotFoundError: ``REPORT_NOT_FOUND`` if the report does not exist.
+            ConflictError: ``REPORT_ALREADY_RESOLVED`` if it is no longer pending.
+        """
         ...
 
     async def list_reports(
