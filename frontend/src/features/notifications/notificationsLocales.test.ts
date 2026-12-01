@@ -1,0 +1,64 @@
+import ca from '../../../locales/ca.json';
+import en from '../../../locales/en.json';
+import es from '../../../locales/es.json';
+
+// TG-74 (task TG-677): the texts of the notification preferences screen, in the three languages.
+const locales = { ca, es, en };
+
+const KEYS = [
+  'title',
+  'categoriesTitle',
+  'categories.lunar',
+  'categories.solar',
+  'categories.meteor_shower',
+  'categories.launch',
+  'leadTimesTitle',
+  'leadTimes.1h',
+  'leadTimes.1d',
+  'leadTimes.7d',
+  'noCategoriesHint',
+  'save',
+  'saving',
+  'saved',
+  'saveError',
+  'loadingLabel',
+  'retry',
+  'retryHint',
+  'profileButton',
+];
+
+/** Reads a dotted path under `notifications`; `undefined` when it does not exist. */
+function text(locale: object, key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+      (locale as Record<string, unknown>).notifications,
+    );
+}
+
+describe('texts of the notification preferences (TG-74)', () => {
+  it.each(Object.entries(locales))('%s has every key the screen uses, not empty', (_l, locale) => {
+    const bad = KEYS.filter((key) => {
+      const value = text(locale, key);
+      return typeof value !== 'string' || value.trim() === '';
+    });
+
+    expect(bad).toEqual([]);
+  });
+
+  it.each([
+    ['ca', ca, 'Pluja de meteors'],
+    ['es', es, 'Lluvia de meteoros'],
+  ])('%s names the meteor showers correctly', (_l, locale, name) => {
+    expect(text(locale, 'categories.meteor_shower')).toBe(name);
+  });
+
+  it.each([
+    ['ca', ca, 'Notificacions'],
+    ['es', es, 'Notificaciones'],
+    ['en', en, 'Notifications'],
+  ])('%s has the text of the profile button', (_l, locale, name) => {
+    expect(text(locale, 'profileButton')).toBe(name);
+  });
+});

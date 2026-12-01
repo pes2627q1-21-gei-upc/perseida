@@ -43,6 +43,7 @@ describe('navigationConfig (TG-385 #388)', () => {
   it('defines hidden sub-routes that must not appear in tab bar', () => {
     expect(HIDDEN_ROUTES).toContain('map');
     expect(HIDDEN_ROUTES).toContain('apod');
+    expect(HIDDEN_ROUTES).toContain('notification-preferences'); // TG-74
   });
 
   it('declares every route of the (app) group as a tab or as a hidden route', () => {
