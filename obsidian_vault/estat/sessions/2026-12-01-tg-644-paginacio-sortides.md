@@ -32,6 +32,14 @@ Cap ADR nova. Decisions de Raquel:
 - Revisió d'arquitectura: si falla la pàgina següent, fila de reintent al peu de la llista (no el panell de pantalla completa); peu de càrrega amb espai propi i anunci per a lectors de pantalla; el mapa no té indicador de càrrega parcial.
 - L'índex compost `(starts_at, id)` (i `(event_id, starts_at, id)`, `(author_id, starts_at, id)`) es deixa per a un ticket de rendiment: no és bloquejant amb el volum actual i no hi ha `EXPLAIN` que ho justifiqui.
 
+## Errors trobats
+
+- [[2026-12-01-tg-644-mock-de-sortides-sense-esdeveniments]]
+- [[2026-12-01-tg-644-espia-de-test-sense-tipus-per-a-mypy]]
+- [[2026-12-01-tg-644-reintent-sense-timeout-al-test-d-error-de-pagina]]
+- [[2026-12-01-tg-644-error-de-pagina-tapava-la-llista]]
+- [[2026-12-01-tg-644-peu-de-carrega-solapat-i-mut]]
+
 ## Pendent / següents passos
 
 - [ ] Veure en verd a la CI els tests d'integració i de contracte; la consulta SQL (comparació de tupla amb `limit + 1`) no s'ha executat contra Postgres en local.
