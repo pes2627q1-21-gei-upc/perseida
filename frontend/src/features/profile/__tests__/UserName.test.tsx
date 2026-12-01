@@ -1,0 +1,64 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import i18n from '../../../shared/i18n';
+import { UserName } from '../components/UserName';
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+
+beforeEach(async () => {
+  mockPush.mockClear();
+  await i18n.changeLanguage('ca');
+});
+
+describe('UserName (TG-669 criterion 1)', () => {
+  it('is a link named after the user, with a hint that says where it goes', async () => {
+    await render(<UserName userId="u-1" name="Marta Vidal" />);
+
+    const link = screen.getByRole('link', { name: 'Marta Vidal' });
+    expect(link.props.accessibilityHint).toBe('Obre el perfil de Marta Vidal');
+    expect(screen.getByText('Marta Vidal')).toBeOnTheScreen();
+  });
+
+  it('opens the public profile of that user when pressed', async () => {
+    await render(<UserName userId="u-1" name="Marta Vidal" />);
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Marta Vidal' }));
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/users/[id]', params: { id: 'u-1' } });
+  });
+
+  it('is underlined, so the link is not told apart by colour alone (WCAG 1.4.1)', async () => {
+    await render(<UserName userId="u-1" name="Marta Vidal" />);
+
+    expect(screen.getByText('Marta Vidal')).toHaveStyle({ textDecorationLine: 'underline' });
+  });
+
+  it('keeps the text style of the place where it is used', async () => {
+    await render(<UserName userId="u-1" name="Marta Vidal" textStyle={{ fontSize: 31 }} />);
+
+    expect(screen.getByText('Marta Vidal')).toHaveStyle({ fontSize: 31 });
+  });
+
+  it('has a target of at least 24 CSS px (WCAG 2.5.8)', async () => {
+    await render(<UserName userId="u-1" name="Marta Vidal" />);
+
+    const link = screen.getByRole('link', { name: 'Marta Vidal' });
+    expect(link).toHaveStyle({ minHeight: 24 });
+  });
+
+  it('is plain text, not a link, without a user id (own name, unknown author)', async () => {
+    await render(<UserName name="Tu" />);
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Tu')).toBeOnTheScreen();
+    expect(screen.getByText('Tu')).not.toHaveStyle({ textDecorationLine: 'underline' });
+  });
+
+  it('passes its test id to the link', async () => {
+    await render(<UserName userId="u-1" name="Marta" testID="who" />);
+
+    expect(screen.getByTestId('who')).toBeOnTheScreen();
+  });
+});
