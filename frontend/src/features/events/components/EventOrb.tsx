@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Moon, RocketLaunch, ShootingStar, Sun, Tent } from 'phosphor-react-native';
+import { Binoculars, Moon, RocketLaunch, ShootingStar, Sun } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../../../shared/theme';
@@ -11,8 +11,8 @@ const ICONS = {
   solar: Sun,
   meteor_shower: ShootingStar,
   launch: RocketLaunch,
-  // The outings of the chat list (TG-668) wear the same orb with a tent.
-  outing: Tent,
+  // The outings of the chat list (TG-668) wear the binoculars of their marker on the map.
+  outing: Binoculars,
 };
 
 interface Props {
