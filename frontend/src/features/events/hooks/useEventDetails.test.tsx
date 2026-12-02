@@ -69,13 +69,20 @@ describe('roundCoords', () => {
 describe('useEventDetails', () => {
   it('starts loading and then returns the sheet in the language of the app', async () => {
     await act(() => i18n.changeLanguage('es'));
-    const fetchSpy = jest
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async () => jsonResponse(lunarDetails));
+    // The fetch waits for the test, so the pending state cannot be missed on a slow machine.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await gate;
+      return jsonResponse(lunarDetails);
+    });
 
     const { result } = await renderHook(() => useEventDetails(EVENT_ID), { wrapper });
 
     expect(result.current.isPending).toBe(true);
+    release();
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(lunarDetails);
     const url = requestedUrl(fetchSpy);
