@@ -13,6 +13,7 @@ from app.domain.events.models import AstronomicalEvent, EventCategory
 from app.domain.events.technical_data import (
     EventDetails,
     LaunchTechnicalData,
+    ActivityPeriod,
     LunarTechnicalData,
     MeteorShowerTechnicalData,
     SolarEclipseLocal,
@@ -25,7 +26,6 @@ from tests.factories.events import make_event
 from tests.fakes.event_details import (
     FakeExplanationCatalog,
     FakeLunarCalculator,
-    FakeMeteorShowerCatalog,
     FakeSolarEclipseLocal,
 )
 from tests.fakes.events import FakeEventRepository
@@ -40,13 +40,11 @@ ECLIPSE_TITLE = "Total Solar Eclipse of 12 August 2026"
 class Setup:
     def __init__(self, *events: AstronomicalEvent) -> None:
         self.lunar = FakeLunarCalculator()
-        self.meteors = FakeMeteorShowerCatalog()
         self.solar = FakeSolarEclipseLocal(LOCAL)
         self.explanations = FakeExplanationCatalog()
         self.service = EventDetailsService(
             FakeEventRepository(events),
             self.lunar,
-            self.meteors,
             self.solar,
             self.explanations,
         )
@@ -95,7 +93,6 @@ async def test_tg55_c7_the_explanation_is_curated_never_the_source_title(
     setup.service = EventDetailsService(
         FakeEventRepository([source]),
         setup.lunar,
-        setup.meteors,
         setup.solar,
         JsonExplanationCatalog(),
     )
@@ -223,20 +220,27 @@ async def test_tg55_c8_a_failing_calculation_gives_an_empty_lunar_sheet(
 # meteor shower
 
 
-async def test_tg55_c5_a_meteor_shower_takes_its_data_from_the_catalog() -> None:
-    leonids = MeteorShowerTechnicalData(zhr=15, radiant_constellation="Leo")
-    shower = event(EventCategory.METEOR_SHOWER, "Leonids 2026")
+async def test_tg55_c5_a_meteor_shower_takes_its_data_from_the_stored_event() -> None:
+    leonids = MeteorShowerTechnicalData(
+        zhr=15,
+        peak=date(2026, 11, 17),
+        period=ActivityPeriod(start=date(2026, 11, 6), end=date(2026, 11, 30)),
+        radiant_constellation="Leo",
+    )
+    shower = event(
+        EventCategory.METEOR_SHOWER,
+        "Leonids 2026",
+        technical_data=leonids.model_dump(mode="json"),
+    )
     setup = Setup(shower)
-    setup.meteors.showers = {"Leonids 2026": leonids}
 
     details = await setup.service.get(shower.id, Language.EN)
 
     assert details.technical_data == leonids
-    assert setup.meteors.asked == ["Leonids 2026"]
     assert setup.explanations.asked == [("meteor_shower", Language.EN)]
 
 
-async def test_tg55_c5_a_shower_missing_from_the_catalog_has_an_empty_sheet() -> None:
+async def test_tg55_c5_a_shower_without_stored_data_has_an_empty_sheet() -> None:
     shower = event(EventCategory.METEOR_SHOWER, "Unknown 2026")
     setup = Setup(shower)
 
@@ -245,14 +249,19 @@ async def test_tg55_c5_a_shower_missing_from_the_catalog_has_an_empty_sheet() ->
     assert details.technical_data == MeteorShowerTechnicalData()
 
 
-async def test_tg55_c8_a_failing_catalog_gives_an_empty_meteor_sheet() -> None:
-    shower = event(EventCategory.METEOR_SHOWER, "Leonids 2026")
+async def test_tg55_c8_shower_data_that_does_not_validate_is_discarded_with_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    shower = event(
+        EventCategory.METEOR_SHOWER, "Leonids 2026", technical_data={"zhr": ["bad"]}
+    )
     setup = Setup(shower)
-    setup.meteors.error = OSError("file gone")
 
-    details = await setup.service.get(shower.id, Language.EN)
+    with caplog.at_level(logging.WARNING):
+        details = await setup.service.get(shower.id, Language.EN)
 
     assert details.technical_data == MeteorShowerTechnicalData()
+    assert "Discarded meteor shower technical data" in caplog.text
 
 
 # solar eclipse

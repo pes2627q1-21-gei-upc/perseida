@@ -23,7 +23,6 @@ from tests.factories.events import make_event
 from tests.fakes.event_details import (
     FakeExplanationCatalog,
     FakeLunarCalculator,
-    FakeMeteorShowerCatalog,
     FakeSolarEclipseLocal,
 )
 from tests.fakes.events import FakeEventRepository
@@ -36,7 +35,12 @@ LAUNCH = make_event(
     technical_data={"rocket_name": "Falcon 9 Block 5"},
 )
 MOON = make_event(AT, category=EventCategory.LUNAR, title="Full Moon")
-SHOWER = make_event(AT, category=EventCategory.METEOR_SHOWER, title="Leonids 2026")
+SHOWER = make_event(
+    AT,
+    category=EventCategory.METEOR_SHOWER,
+    title="Leonids 2026",
+    technical_data=MeteorShowerTechnicalData(zhr=15).model_dump(mode="json"),
+)
 ECLIPSE = make_event(
     AT,
     category=EventCategory.SOLAR,
@@ -54,9 +58,6 @@ class Fakes:
         self.service = EventDetailsService(
             FakeEventRepository([LAUNCH, MOON, SHOWER, ECLIPSE]),
             FakeLunarCalculator(LunarTechnicalData(illumination_pct=100.0)),
-            FakeMeteorShowerCatalog(
-                {"Leonids 2026": MeteorShowerTechnicalData(zhr=15)}
-            ),
             self.solar,
             self.explanations,
         )

@@ -32,7 +32,6 @@ from app.infrastructure.events.launch_library import (
     LaunchLibraryEventSource,
 )
 from app.infrastructure.events.meteor_catalog import MeteorShowerCatalogSource
-from app.infrastructure.events.meteor_details import CatalogMeteorShowers
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.events.skyfield_lunar import SkyfieldLunarCalculator
 from app.infrastructure.events.tables import AstronomicalEventRow
@@ -139,7 +138,6 @@ async def client(
         service = EventDetailsService(
             SqlEventRepository(sessions),
             SkyfieldLunarCalculator(),
-            CatalogMeteorShowers(MeteorShowerCatalogSource()),
             UsnoSolarEclipseLocal(usno_http, FakeCache()),
             JsonExplanationCatalog(),
         )

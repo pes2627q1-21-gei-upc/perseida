@@ -4,7 +4,6 @@ from datetime import date, datetime
 from app.domain.events.technical_data import (
     Explanation,
     LunarTechnicalData,
-    MeteorShowerTechnicalData,
     SolarEclipseLocal,
 )
 from app.domain.shared.language import Language
@@ -30,25 +29,6 @@ class FakeLunarCalculator:
         if self.error is not None:
             raise self.error
         return self.result
-
-
-class FakeMeteorShowerCatalog:
-    """``MeteorShowerCatalog`` over ``showers`` (title -> data)."""
-
-    def __init__(
-        self,
-        showers: dict[str, MeteorShowerTechnicalData] | None = None,
-        error: Exception | None = None,
-    ) -> None:
-        self.showers = showers or {}
-        self.error = error
-        self.asked: list[str] = []
-
-    async def technical_data_of(self, title: str) -> MeteorShowerTechnicalData | None:
-        self.asked.append(title)
-        if self.error is not None:
-            raise self.error
-        return self.showers.get(title)
 
 
 class FakeSolarEclipseLocal:
