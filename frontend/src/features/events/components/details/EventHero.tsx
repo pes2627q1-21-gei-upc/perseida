@@ -1,4 +1,5 @@
 import { Calendar, CircleIcon, MapPin } from 'phosphor-react-native';
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../../shared/theme';
@@ -14,8 +15,11 @@ interface Props {
   categoryLabel: string;
   /** "Active now" in the language of the app, or `null` when the event is not happening. */
   activeLabel: string | null;
-  whenText: string;
+  /** `null` when the event is not among the ones of the app's lists: there is no time to tell. */
+  whenText: string | null;
   whereText: string | null;
+  /** The heading of the page: the page puts the focus there when it opens (web). */
+  titleRef?: Ref<ComponentRef<typeof Text>>;
 }
 
 /** The orb of the hero is twice the marker of the map: the biggest light of the screen. */
@@ -33,6 +37,7 @@ export function EventHero({
   activeLabel,
   whenText,
   whereText,
+  titleRef,
 }: Props) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -42,7 +47,7 @@ export function EventHero({
     <GlassPanel>
       <View style={styles.hero}>
         <EventOrb category={category} active={activeLabel !== null} size={HERO_ORB} />
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text ref={titleRef} accessibilityRole="header" style={styles.title}>
           {title}
         </Text>
         <View style={styles.chips}>
@@ -56,19 +61,25 @@ export function EventHero({
             </View>
           )}
         </View>
-        <View style={styles.divider} />
-        <View style={styles.meta}>
-          <View style={styles.row}>
-            <Calendar size={iconSizes.sm} color={colors.text.secondary} />
-            <Text style={styles.rowText}>{whenText}</Text>
-          </View>
-          {whereText !== null && (
-            <View style={styles.row}>
-              <MapPin size={iconSizes.sm} color={colors.text.secondary} />
-              <Text style={styles.rowText}>{whereText}</Text>
+        {(whenText !== null || whereText !== null) && (
+          <View testID="hero-meta" style={styles.metaBlock}>
+            <View style={styles.divider} />
+            <View style={styles.meta}>
+              {whenText !== null && (
+                <View style={styles.row}>
+                  <Calendar size={iconSizes.sm} color={colors.text.secondary} />
+                  <Text style={styles.rowText}>{whenText}</Text>
+                </View>
+              )}
+              {whereText !== null && (
+                <View style={styles.row}>
+                  <MapPin size={iconSizes.sm} color={colors.text.secondary} />
+                  <Text style={styles.rowText}>{whereText}</Text>
+                </View>
+              )}
             </View>
-          )}
-        </View>
+          </View>
+        )}
       </View>
     </GlassPanel>
   );
@@ -98,6 +109,7 @@ function createStyles({ colors, radii, spacing, typography }: Theme) {
       backgroundColor: colors.surface.onGlass,
     },
     chipText: { ...typography.bodyStrong, color: colors.text.primary },
+    metaBlock: { alignSelf: 'stretch', gap: spacing.md },
     divider: {
       alignSelf: 'stretch',
       height: 1,
