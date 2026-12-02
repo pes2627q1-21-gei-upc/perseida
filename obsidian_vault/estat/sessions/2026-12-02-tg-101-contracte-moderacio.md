@@ -16,10 +16,10 @@ Fixar el contracte HTTP de `moderation` (tasca 1 de 7 de TG-101) i documentar la
 
 ## Què s'ha fet
 
-- Tests del contracte en vermell a `infra/moderation/` (commits `b718b1f2` i `37305858`).
-- Implementació del contracte (amb classificadors injectables, sense models) al directori de treball, encara sense commit en escriure aquesta nota.
-- CI: job `moderation` a `.github/workflows/ci.yml`, cobertura enviada a `sonar` i `infra/moderation` afegit a `sonar-project.properties` (sense commit). Vegeu [[qualitat]].
-- `infra/moderation/README.md` (sense commit).
+- Contracte amb TDD a `infra/moderation/`: tests en vermell (`b718b1f2`, `37305858`), documentació (`04d06858`), implementació amb classificadors injectables (`e0894f89`), CI (`f380531c`) i tests de la revisió (`1f4abb69`).
+- Correccions de la revisió, encara sense commit en escriure aquesta nota (la persona les commiteja com a `fix`): límit de 16384 bytes al cos de text (`TEXT_TOO_LARGE`), `NOT_FOUND` i `METHOD_NOT_ALLOWED` en `problem+json`, cos no interpretable com a 422, sortida del model de tipus erroni com a 500 i final del procés amb qualsevol `BaseException` a la càrrega. Contracte actualitzat a [[moderation]].
+- **113 tests en verd en local.** Encara no hi ha cap execució de la CI a GitHub.
+- CI: job `moderation` a `.github/workflows/ci.yml`, amb la cobertura enviada a `sonar`. Vegeu [[qualitat]].
 - Documentació al vault i als `README` de l'arrel.
 - Revisió de la documentació, corregida: `README` d'arrel encara amb Kev-4B; a l'ADR, política i caràcter provisional de les xifres de text i composició del conjunt d'imatges; models marcats com a previstos als diagrames; CI de moderació documentada.
 - No hi ha models, Dockerfile, compose ni client al backend; el xat continua amb `ApproveAllModerator`.
@@ -37,13 +37,14 @@ Fixar el contracte HTTP de `moderation` (tasca 1 de 7 de TG-101) i documentar la
 
 ## Pendent / següents passos
 
-- [ ] Fer commit de la implementació del contracte i de la CI; no consta cap execució de la CI a GitHub.
-- [ ] Afegir `moderation` als checks requerits del ruleset de `develop`.
+- [ ] Commitejar les correccions de la revisió i executar la CI a GitHub.
+- [ ] `moderation` és fora dels checks requerits del ruleset de `develop`.
+- [ ] Tasca 2/7: convertir a `float` la puntuació de numpy abans de retornar-la; el servei només accepta `int` o `float` (un `numpy.float32` donaria 500).
 - [ ] Resta de tasques de TG-101: models, imatge, compose i client del backend.
-- [ ] Acceptar ADR-0041 a la PR.
+- [ ] ADR-0041 continua `proposada`: acceptar-la a la PR.
 - [ ] Validar la qualitat (conjunt revisat, TG-104; fotos reals) i el límit de memòria amb Docker.
 - [ ] Verificar la llicència de Falconsai i el temps d'espera de 10 s.
-- [ ] Decidir la integració asíncrona al xat i el procés de revisió humana (TG-81).
+- [ ] Decidir l'encaix amb el xat síncron d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] i el procés de revisió humana (TG-81).
 
 ## US de Taiga
 

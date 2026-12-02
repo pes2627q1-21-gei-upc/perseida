@@ -34,7 +34,7 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 | `POST /evaluate/text` | `{"text": ...}`, màxim 1000 caràcters | `{"verdict": "allow" o "flagged", "category": string o null}` |
 | `POST /evaluate/image` | bytes de la imatge en cru | `{"verdict": "allow" o "flagged", "score": número}` |
 
-Un text buit, només amb espais o un cos amb camps extra és un 422.
+Un text buit, només amb espais, un cos amb camps extra o un cos que no es pot interpretar és un 422. El cos de `/evaluate/text` admet com a màxim 16384 bytes; en superar-los es deixa de llegir i respon 413.
 
 Errors en `problem+json` mínim, **sense `correlation_id`** (a diferència de [[0018-errors-rfc-9457-amb-codis-estables]]):
 
@@ -43,10 +43,13 @@ Errors en `problem+json` mínim, **sense `correlation_id`** (a diferència de [[
 | `VALIDATION_ERROR` | 422 |
 | `UNREADABLE_IMAGE` | 400 |
 | `IMAGE_TOO_LARGE` | 413 |
+| `TEXT_TOO_LARGE` | 413 |
+| `NOT_FOUND` | 404 |
+| `METHOD_NOT_ALLOWED` | 405 (amb la capçalera `Allow`) |
 | `MODEL_NOT_READY` | 503 |
 | `INTERNAL_ERROR` | 500 |
 
-Si la càrrega d'un model falla, el procés acaba.
+Una sortida del model de tipus erroni o una puntuació fora de rang és un `INTERNAL_ERROR`, mai un `allow`. Qualsevol `BaseException` durant la càrrega o l'escalfament acaba el procés.
 
 ## Configuració
 
