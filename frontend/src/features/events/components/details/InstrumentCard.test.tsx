@@ -138,4 +138,33 @@ describe('InstrumentCard', () => {
       'tabular-nums',
     ]);
   });
+
+  it('writes the caption under the reading, hidden from the screen reader like the rest', async () => {
+    await render(
+      <InstrumentCard
+        label="Durada"
+        valueText="4 min"
+        unitText={null}
+        caption="No és el temps de totalitat"
+        a11yLabel="Durada: 4 min, No és el temps de totalitat"
+      />,
+    );
+
+    expect(screen.queryByText('No és el temps de totalitat')).toBeNull();
+    expect(screen.getByText('No és el temps de totalitat', HIDDEN)).toBeOnTheScreen();
+  });
+
+  it('has no caption line without a caption', async () => {
+    await render(
+      <InstrumentCard
+        label="Durada"
+        valueText="4 min"
+        unitText={null}
+        caption={null}
+        a11yLabel="Durada: 4 min"
+      />,
+    );
+
+    expect(screen.queryByTestId('instrument-caption', HIDDEN)).toBeNull();
+  });
 });
