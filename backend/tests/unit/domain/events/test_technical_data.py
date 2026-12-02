@@ -10,6 +10,10 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
+from pydantic import ValidationError as PydanticValidationError
+
+from app.domain.events.models import EventCategory
 from app.domain.events.technical_data import (
     ActivityPeriod,
     EventDetails,
@@ -20,10 +24,6 @@ from app.domain.events.technical_data import (
     SolarEclipseLocal,
     SolarEclipseTechnicalData,
 )
-from pydantic import BaseModel
-from pydantic import ValidationError as PydanticValidationError
-
-from app.domain.events.models import EventCategory
 from app.domain.shared.errors import ValidationError
 
 LOGGER = "app.domain.events.technical_data"
@@ -192,7 +192,7 @@ def test_tg55_c8_an_unknown_solar_eclipse_type_is_discarded(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.WARNING, logger=LOGGER):
-        data = SolarEclipseTechnicalData(eclipse_type="spectacular")  # type: ignore[arg-type]
+        data = SolarEclipseTechnicalData(eclipse_type="spectacular")
 
     assert data.eclipse_type is None
     assert len(caplog.records) == 1
