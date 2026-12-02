@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from jplephem.exceptions import OutOfRangeError
-from skyfield import eclipselib
+from skyfield import almanac, eclipselib
 from skyfield.errors import EphemerisRangeError
 
 from app.domain.events.technical_data import Apsis, LunarTechnicalData
@@ -69,6 +69,8 @@ class SkyfieldLunarCalculator:
             distance_km=distance_km,
             angular_diameter_arcmin=math.degrees(diameter) * 60,
             apsis=_apsis(distance_km),
+            # Moon minus Sun ecliptic longitude in [0, 180): the phase grows.
+            waxing=float(almanac.moon_phase(eph, time).degrees) < 180,
             **self._eclipse(moment),
         )
 

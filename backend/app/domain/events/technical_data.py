@@ -122,6 +122,8 @@ class LunarTechnicalData(_DiscardingData):
     distance_km: float | None = None
     angular_diameter_arcmin: float | None = None
     apsis: Apsis | None = None
+    # True from new to full moon (the lit part grows), False from full to new.
+    waxing: bool | None = None
     eclipse_type: str | None = None
     umbral_magnitude: float | None = None
     penumbral_magnitude: float | None = None

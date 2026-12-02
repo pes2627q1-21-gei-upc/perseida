@@ -152,6 +152,13 @@ class LunarTechnicalDataResponse(BaseModel):
     apsis: Literal["perigee", "apogee"] | None = Field(
         ..., description="`perigee` o `apogee` si la Lluna hi és a prop; si no, null"
     )
+    waxing: bool | None = Field(
+        ...,
+        description=(
+            "true si la Lluna creix (de nova a plena), false si minva (de plena "
+            "a nova); null si no es pot calcular"
+        ),
+    )
     eclipse_type: str | None = Field(
         ...,
         description=(
@@ -311,6 +318,7 @@ DETAILS_EXAMPLES: list[dict[str, Any]] = [
             "distance_km": 363300.0,
             "angular_diameter_arcmin": 32.9,
             "apsis": None,
+            "waxing": True,
             "eclipse_type": None,
             "umbral_magnitude": None,
             "penumbral_magnitude": None,
