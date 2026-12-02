@@ -35,7 +35,7 @@ export function UserName({ userId, name, textStyle, testID }: Props) {
       hitSlop={(touch.min - iconSizes.md) / 2}
       onPress={() => router.push({ pathname: '/users/[id]', params: { id: userId } })}
       // iconSizes.md is 24: the minimum target of WCAG 2.5.8.
-      style={{ minHeight: iconSizes.md, justifyContent: 'center' }}
+      style={{ minHeight: iconSizes.md, minWidth: iconSizes.md, justifyContent: 'center' }}
     >
       <Text style={[textStyle, { textDecorationLine: 'underline' }]}>{name}</Text>
     </Pressable>
