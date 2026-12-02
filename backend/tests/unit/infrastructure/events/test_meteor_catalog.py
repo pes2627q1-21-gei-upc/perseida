@@ -72,7 +72,7 @@ def test_tg50_c5_the_catalog_stays_fresh_for_a_day() -> None:
     assert source.ttl_seconds == 24 * 3600
 
 
-async def test_tg55_every_draft_carries_the_validated_technical_data_of_its_entry() -> None:
+async def test_tg55_every_draft_carries_the_technical_data_of_its_entry() -> None:
     drafts = await MeteorShowerCatalogSource().fetch()
     entries = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
 
