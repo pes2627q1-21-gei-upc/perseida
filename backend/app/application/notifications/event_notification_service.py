@@ -161,23 +161,36 @@ class EventNotificationService:
         candidate: ReminderCandidate,
         lead_time: LeadTime,
     ) -> tuple[int, int]:
-        """Return ``(sent, failed)``: both 0 when another run claimed it first."""
+        """Return ``(sent, failed)``: both 0 when another run claimed it first. A send that
+        reaches no device counts as failed."""
         user_id = candidate.user_id
         if not await self._log.claim(user_id, event.id, lead_time, DeliveryStatus.SENT):
             return 0, 0
         try:
-            await self._push.send_to_user(
+            reached = await self._push.send_to_user(
                 user_id, build_reminder(event, lead_time, candidate.language)
             )
         except Exception as exc:
-            logger.warning(
-                "Event reminder failed",
-                extra={
-                    "event_id": str(event.id),
-                    "lead_time": lead_time.value,
-                    "error": type(exc).__name__,
-                },
-            )
-            await self._log.mark_failed(user_id, event.id, lead_time)
+            await self._fail(event, user_id, lead_time, type(exc).__name__)
+            return 0, 1
+        if reached == 0:
+            await self._fail(event, user_id, lead_time, "NoDevicesReached")
             return 0, 1
         return 1, 0
+
+    async def _fail(
+        self,
+        event: AstronomicalEvent,
+        user_id: uuid.UUID,
+        lead_time: LeadTime,
+        reason: str,
+    ) -> None:
+        logger.warning(
+            "Event reminder failed",
+            extra={
+                "event_id": str(event.id),
+                "lead_time": lead_time.value,
+                "error": reason,
+            },
+        )
+        await self._log.mark_failed(user_id, event.id, lead_time)
