@@ -53,6 +53,9 @@ from app.infrastructure.observation_zones.dependencies import (
     build_cloud_forecast_source,
     open_meteo_timeout,
 )
+from app.infrastructure.observation_zones.router import (
+    router as observation_zones_router,
+)
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
@@ -235,6 +238,7 @@ def create_app() -> FastAPI:
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
     app.include_router(supervision_router, prefix="/api")
+    app.include_router(observation_zones_router, prefix="/api")
     install_openapi_cleanup(app)
     return app
 

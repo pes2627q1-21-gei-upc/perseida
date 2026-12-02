@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel } from '../../../shared/ui';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
-import type { Position } from '../distance';
-import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import type { Position } from '../../../shared/location/position';
+import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
 import { LocationMessage } from './LocationMessage';
 
 export interface LocationGateTexts {

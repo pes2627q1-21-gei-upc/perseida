@@ -34,3 +34,13 @@ export function problemResponse(status: number, code: string) {
     'application/problem+json',
   );
 }
+
+export type PublicUser = components['schemas']['PublicUserResponse'];
+
+/** What GET /api/users/{id} returns: only the public data of another user. */
+export const mockPublicUser: PublicUser = {
+  id: '01a19288-a3f6-7576-a37b-8926ca81b9aa',
+  display_name: 'Marta Vidal',
+  avatar_url: 'https://example.com/marta.jpg',
+  created_at: '2026-03-14T09:15:00Z',
+};

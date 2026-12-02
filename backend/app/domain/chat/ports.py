@@ -5,29 +5,30 @@ from app.domain.chat.models import (
     ChatCursor,
     ChatMessage,
     ChatRepositoryPage,
+    ChatRoom,
     ChatRoomSummary,
-    EventChatRoom,
+    RoomTarget,
 )
 
 
 class ChatRepository(Protocol):
     """Durable storage of the rooms and their messages (PostgreSQL)."""
 
-    async def require_event(self, event_id: uuid.UUID) -> None:
-        """Check event existence without creating a room.
+    async def require_target(self, target: RoomTarget) -> None:
+        """Check the existence of the event or outing without creating a room.
 
         Raises:
-            NotFoundError: if the event does not exist.
+            NotFoundError: EVENT_NOT_FOUND or OUTING_NOT_FOUND.
         """
         ...
 
-    async def get_or_create_room(self, event_id: uuid.UUID) -> EventChatRoom:
-        """Return the room of ``event_id``, creating it if it has none.
+    async def get_or_create_room(self, target: RoomTarget) -> ChatRoom:
+        """Return the room of ``target``, creating it if it has none.
 
         Two requests at once end up with the same room.
 
         Raises:
-            NotFoundError: if the event does not exist.
+            NotFoundError: if the event or outing does not exist.
         """
         ...
 
@@ -60,8 +61,8 @@ class ChatRepository(Protocol):
         ...
 
     async def list_rooms_of(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:
-        """Return the rooms of the events ``user_id`` is subscribed to, each
-        with its latest message."""
+        """Return the rooms of the events ``user_id`` is subscribed to and of the
+        outings they take part in, each with its latest message."""
         ...
 
 
@@ -94,4 +95,12 @@ class EventSubscriptions(Protocol):
 
     async def is_subscribed(self, user_id: uuid.UUID, event_id: uuid.UUID) -> bool:
         """Return whether ``user_id`` is subscribed to ``event_id``."""
+        ...
+
+
+class OutingParticipation(Protocol):
+    """Who takes part in which outing (TG-668)."""
+
+    async def is_participant(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> bool:
+        """Return whether ``user_id`` takes part in ``outing_id``."""
         ...

@@ -5,7 +5,7 @@ import { AppState, type AppStateStatus, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { buildTheme, readingMaxWidth } from '../../../shared/theme';
-import type { Position } from '../distance';
+import type { Position } from '../../../shared/location/position';
 import { LocationGate } from './LocationGate';
 
 jest.mock('expo-location', () => ({

@@ -30,7 +30,7 @@ KEYS = """
       AND k.contype IN ('f', 'u')
     ORDER BY 1, 2"""
 # The table names are constants of this module, never user input.
-ROOM_KEYS = KEYS.format(table="event_chat_rooms")
+ROOM_KEYS = KEYS.format(table="chat_rooms")
 MESSAGE_KEYS = KEYS.format(table="chat_messages")
 MESSAGE_INDEXES = """
     SELECT indexdef FROM pg_indexes
@@ -41,9 +41,12 @@ def test_tg448_c1_room_is_unique_per_event_and_cascades_from_the_event() -> None
     config = _alembic_config()
     command.upgrade(config, "head")
 
+    # TG-668: the table is ``chat_rooms`` and the room may hang from an outing
     assert asyncio.run(_fetch(ROOM_KEYS)) == [
         ("f", ["event_id"], "astronomical_events", "c"),
+        ("f", ["outing_id"], "outings", "c"),
         ("u", ["event_id"], None, None),
+        ("u", ["outing_id"], None, None),
     ]
 
 
@@ -53,7 +56,7 @@ def test_tg448_c2_messages_cascade_from_the_room_and_the_author() -> None:
 
     assert asyncio.run(_fetch(MESSAGE_KEYS)) == [
         ("f", ["author_id"], "users", "c"),
-        ("f", ["room_id"], "event_chat_rooms", "c"),
+        ("f", ["room_id"], "chat_rooms", "c"),
         # TG-654: one idempotency key per author (the contract grew, not shrank)
         ("u", ["author_id", "client_message_id"], None, None),
     ]

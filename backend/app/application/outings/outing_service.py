@@ -1,12 +1,15 @@
+import json
+import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
 
 from app.application.shared.cursor import decode_cursor, encode_cursor
-from app.application.shared.errors import ForbiddenError
+from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.outings.errors import (
+    OUTING_AUTHOR_CANNOT_LEAVE,
     OUTING_EVENT_NOT_FOUND,
     OUTING_FORBIDDEN,
     OUTING_NOT_FOUND,
@@ -18,9 +21,17 @@ from app.domain.outings.models import (
     OutingDetails,
     OutingPlace,
 )
-from app.domain.outings.ports import EventLookup, OutingRepository
-from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.outings.ports import (
+    EventLookup,
+    OutingParticipants,
+    OutingRepository,
+)
+from app.domain.realtime.models import chat_outing_room, room_revocation_channel
+from app.domain.shared.errors import ConflictError, NotFoundError, ValidationError
 from app.domain.shared.location import Location
+from app.domain.shared.ports import PubSub
+
+logger = logging.getLogger(__name__)
 
 INVALID_CURSOR = "INVALID_CURSOR"
 
@@ -42,6 +53,8 @@ class OutingService:
     """Observation outings created by users (TG-629).
 
     Anyone with a session reads them; only the author edits or deletes one.
+    Anyone may join an outing and leave it again (TG-668); the author is a
+    participant from the start and cannot leave.
     """
 
     def __init__(
@@ -49,10 +62,15 @@ class OutingService:
         repository: OutingRepository,
         events: EventLookup,
         now: Callable[[], datetime] = _utc_now,
+        *,
+        participants: OutingParticipants,
+        pubsub: PubSub,
     ) -> None:
         self._repository = repository
         self._events = events
         self._now = now
+        self._participants = participants
+        self._pubsub = pubsub
 
     async def create(
         self,
@@ -80,7 +98,8 @@ class OutingService:
             now=self._now(),
         )
         await self._check_event(event_id)
-        await self._repository.add(outing)
+        # One transaction: an outing never exists without its author taking part.
+        await self._repository.add_with_author_participant(outing)
         return await self.get(outing.id)
 
     async def list_upcoming(
@@ -153,6 +172,50 @@ class OutingService:
         """
         await self._own_outing(user_id, outing_id)
         await self._repository.delete(outing_id)
+
+    async def join(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> bool:
+        """Make ``user_id`` a participant of an outing; idempotent.
+
+        Returns:
+            Whether the user was not a participant yet.
+
+        Raises:
+            NotFoundError: there is no such outing.
+        """
+        await self.get(outing_id)
+        return await self._participants.add(user_id, outing_id, self._now())
+
+    async def leave(
+        self, user_id: uuid.UUID, outing_id: uuid.UUID, *, google_sub: str
+    ) -> None:
+        """Stop ``user_id`` taking part in an outing; idempotent.
+
+        ``google_sub`` is the subject of the user's session: the chat room of the
+        outing is dropped from her open sockets (best effort).
+
+        Raises:
+            NotFoundError: there is no such outing.
+            ConflictError: ``user_id`` is its author.
+        """
+        details = await self.get(outing_id)
+        if details.outing.author_id == user_id:
+            raise ConflictError(
+                OUTING_AUTHOR_CANNOT_LEAVE, "The author cannot leave her outing"
+            )
+        await self._participants.remove(user_id, outing_id)
+        try:
+            await self._pubsub.publish(
+                room_revocation_channel(google_sub),
+                json.dumps({"room": chat_outing_room(outing_id)}),
+            )
+        except ExternalServiceError:
+            logger.warning("Could not announce the lost chat room of an outing")
+
+    async def participating(
+        self, user_id: uuid.UUID, outing_ids: Iterable[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        """Return which of ``outing_ids`` ``user_id`` takes part in, in one query."""
+        return await self._participants.participating(user_id, outing_ids)
 
     async def _own_outing(
         self, user_id: uuid.UUID, outing_id: uuid.UUID

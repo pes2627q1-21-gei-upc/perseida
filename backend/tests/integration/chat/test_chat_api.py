@@ -77,7 +77,7 @@ INSERT_SUBSCRIPTION = text(
     " VALUES (:id, :user_id, :event_id, :created_at)"
 )
 INSERT_ROOM = text(
-    "INSERT INTO event_chat_rooms (id, event_id, created_at)"
+    "INSERT INTO chat_rooms (id, event_id, created_at)"
     " VALUES (:id, :event_id, :created_at)"
 )
 INSERT_MESSAGE = text(
@@ -86,7 +86,7 @@ INSERT_MESSAGE = text(
     " VALUES (:id, :room_id, :author_id, :client_message_id, :body, :sent_at)"
 )
 COUNT_ROOMS_OF_EVENT = text(
-    "SELECT count(*) FROM event_chat_rooms WHERE event_id = :event_id"
+    "SELECT count(*) FROM chat_rooms WHERE event_id = :event_id"
 )
 
 

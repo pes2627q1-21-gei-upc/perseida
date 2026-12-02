@@ -578,6 +578,30 @@ export interface paths {
     patch: operations['update_outing'];
     trace?: never;
   };
+  '/api/outings/{outing_id}/participation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Apunta't a una sortida
+     * @description Fa que la usuària de la sessió participi en la sortida. És idempotent: si ja hi participava (l'autora sempre hi participa) respon 200 i no canvia res. Resposta sense cos.
+     */
+    put: operations['join_outing'];
+    post?: never;
+    /**
+     * Deixa una sortida
+     * @description Treu la usuària de la sessió dels participants de la sortida. És idempotent: respon 204 també si no hi participava. L'autora no pot deixar la seva sortida; l'ha d'esborrar.
+     */
+    delete: operations['leave_outing'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/events/{event_id}/posts': {
     parameters: {
       query?: never;
@@ -634,8 +658,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Sales de xat de les teves subscripcions
-     * @description Retorna les sales dels esdeveniments als quals està subscrita la usuària de la sessió, ordenades pel darrer missatge (o, si no en tenen, per creació) de més nou a més antic. Cada sala inclou el darrer missatge o `null`. Els esdeveniments sense sala encara no hi surten. Array buit si no n'hi ha cap.
+     * Sales de xat de les teves subscripcions i sortides
+     * @description Retorna les sales dels esdeveniments als quals està subscrita la usuària de la sessió i de les sortides on participa (camp `kind`), ordenades pel darrer missatge (o, si no en tenen, per creació) de més nou a més antic. Cada sala inclou el darrer missatge o `null`. Els esdeveniments sense sala encara no hi surten. Array buit si no n'hi ha cap.
      */
     get: operations['list_my_chat_rooms'];
     put?: never;
@@ -678,6 +702,46 @@ export interface paths {
      * @description Retorna una pàgina de l'historial, del missatge més nou al més antic. `limit` va de 1 a 50 (per defecte 50). `before` és el `next_cursor` de la pàgina anterior; `next_cursor` és `null` quan no hi ha missatges més antics. Cal estar subscrita a l'esdeveniment. Crea la sala si encara no existeix.
      */
     get: operations['list_event_chat_messages'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/outings/{outing_id}/chat/room': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Obre la sala de xat d'una sortida
+     * @description Retorna la sala de la sortida, i la crea si encara no existeix. És idempotent: sempre respon 200 amb la mateixa sala. Inclou el darrer missatge o `null` si encara no en té. Cal participar a la sortida (l'autora sempre hi participa); si no, 403 i no es crea res.
+     */
+    put: operations['open_outing_chat_room'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/outings/{outing_id}/chat/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Historial de xat d'una sortida
+     * @description Retorna una pàgina de l'historial, del missatge més nou al més antic. `limit` va de 1 a 50 (per defecte 50). `before` és el `next_cursor` de la pàgina anterior; `next_cursor` és `null` quan no hi ha missatges més antics. Cal participar a la sortida. Crea la sala si encara no existeix.
+     */
+    get: operations['list_outing_chat_messages'];
     put?: never;
     post?: never;
     delete?: never;
@@ -808,6 +872,26 @@ export interface paths {
      * @description Llista els esdeveniments amb les seves subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc, paginats per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Es pot filtrar per categoria i per dies d'inici (UTC, tots dos inclosos).
      */
     get: operations['list_supervised_events'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/observation-zones/recommended': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Zones d'observació recomanades
+     * @description Zones d'observació dins del radi, amb la nuvolositat a l'hora `at` (ara, si no s'indica), la contaminació lumínica i una puntuació de 0 a 100: `round(0,50 · (100 − núvols) + 0,35 · (9 − Bortle) / 8 · 100 + 0,15 · (1 − distància / radi) · 100)`, arrodonida cap amunt a partir de 0,5. Ordenades per puntuació descendent; empat per distància i per `id`.
+     */
+    get: operations['list_recommended_observation_zones'];
     put?: never;
     post?: never;
     delete?: never;
@@ -966,11 +1050,21 @@ export interface components {
        */
       id: string;
       /**
-       * Event Id
-       * Format: uuid
-       * @description Esdeveniment de la sala (n'hi ha una per esdeveniment).
+       * Kind
+       * @description De què penja la sala: un esdeveniment o una sortida.
+       * @enum {string}
        */
-      event_id: string;
+      kind: 'event' | 'outing';
+      /**
+       * Event Id
+       * @description Esdeveniment de la sala; `null` si és d'una sortida.
+       */
+      event_id: string | null;
+      /**
+       * Outing Id
+       * @description Sortida de la sala; `null` si és d'un esdeveniment.
+       */
+      outing_id: string | null;
       /**
        * Created At
        * Format: date-time
@@ -1208,6 +1302,12 @@ export interface components {
      * @enum {string}
      */
     LeadTime: '1h' | '1d' | '7d';
+    /**
+     * LightPollution
+     * @description How bright the night sky of a zone is, from its Bortle class (TG-69).
+     * @enum {string}
+     */
+    LightPollution: 'low' | 'medium' | 'high';
     /** LogoutRequest */
     LogoutRequest: {
       /**
@@ -1490,6 +1590,11 @@ export interface components {
        * @description Última edició (ISO 8601, UTC)
        */
       updated_at: string;
+      /**
+       * Is Participant
+       * @description Si la usuària de la sessió participa en la sortida; l'autora sempre hi participa
+       */
+      is_participant: boolean;
     };
     /**
      * OutingUpdate
@@ -1774,6 +1879,47 @@ export interface components {
       options: string[];
       /** @description Resultat de l'usuari, o null si encara no ha respost */
       result: components['schemas']['QuizResultResponse'] | null;
+    };
+    /** RecommendedZoneResponse */
+    RecommendedZoneResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador (UUIDv7) de la zona
+       */
+      id: string;
+      /**
+       * Name
+       * @description Nom de la zona
+       */
+      name: string;
+      /**
+       * Latitude
+       * @description Latitud de la zona (WGS 84)
+       */
+      latitude: number;
+      /**
+       * Longitude
+       * @description Longitud de la zona (WGS 84)
+       */
+      longitude: number;
+      /**
+       * Distance Km
+       * @description Distància en km des de la ubicació de la petició
+       */
+      distance_km: number;
+      /**
+       * Cloud Coverage
+       * @description Percentatge de cel cobert a l'hora `at`
+       */
+      cloud_coverage: number;
+      /** @description Contaminació lumínica segons la classe de Bortle */
+      light_pollution: components['schemas']['LightPollution'];
+      /**
+       * Recommendation Score
+       * @description Puntuació de 0 a 100; com més alta, millor per observar
+       */
+      recommendation_score: number;
     };
     /** RefreshRequest */
     RefreshRequest: {
@@ -3789,6 +3935,154 @@ export interface operations {
       };
     };
   };
+  join_outing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de la sortida */
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ja hi participaves; no canvia res. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Participació creada. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  leave_outing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de la sortida */
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ja no hi participes. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'autora no pot deixar la seva sortida (`OUTING_AUTHOR_CANNOT_LEAVE`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
   list_event_posts: {
     parameters: {
       query?: {
@@ -4289,6 +4583,145 @@ export interface operations {
         };
       };
       /** @description `limit` fora de rang (`CHAT_INVALID_LIMIT`), cursor invàlid (`CHAT_INVALID_CURSOR`) o identificador d'esdeveniment invàlid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  open_outing_chat_room: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La sala de la sortida. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatRoomResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No participes a la sortida (`FORBIDDEN`), o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador de sortida invàlid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_outing_chat_messages: {
+    parameters: {
+      query?: {
+        /** @description Cursor de la pàgina anterior (opac). */
+        before?: string | null;
+        /** @description Missatges per pàgina (1 a 50). */
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de missatges. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatHistoryResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No participes a la sortida (`FORBIDDEN`), o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `limit` fora de rang (`CHAT_INVALID_LIMIT`), cursor invàlid (`CHAT_INVALID_CURSOR`) o identificador de sortida invàlid. */
       422: {
         headers: {
           [name: string]: unknown;
@@ -4907,6 +5340,71 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_recommended_observation_zones: {
+    parameters: {
+      query: {
+        /** @description Latitud de la usuària (WGS 84). */
+        lat: number;
+        /** @description Longitud de la usuària (WGS 84). */
+        lon: number;
+        /** @description Radi de cerca en km. */
+        radius_km?: number;
+        /** @description Hora de l'observació (ISO 8601 amb zona), d'ara a ara + 15 dies; per defecte, ara. */
+        at?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les zones recomanades; buit si no n'hi ha cap al radi. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecommendedZoneResponse'][];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre absent o fora de rang (`VALIDATION_ERROR`), o `at` anterior a l'hora actual o posterior a 15 dies (`OBSERVATION_TIME_OUT_OF_RANGE`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Open-Meteo no respon i no hi ha previsió desada (`WEATHER_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;

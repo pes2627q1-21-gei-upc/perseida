@@ -78,4 +78,4 @@ La US #64 demana un xat per a cada esdeveniment astronòmic, en temps real, nom�
 
 ## Enllaços
 
-[[0004-arquitectura-hexagonal-i-tdd-al-domini]] · [[0005-redis-nomes-com-a-cache-lazy]] · [[0006-postgresql-postgis-font-de-veritat]] · [[0018-errors-rfc-9457-amb-codis-estables]] · [[0023-convencions-del-model-de-dades]] · [[0028-tdd-estricte-i-politica-de-testing-avancada]] · [[0030-protocol-websocket-i-revocacio-per-pub-sub]] · [[chat]] · [[model-de-domini]] · [[redis]] · [[moderation]] · [[api]]
+[[0004-arquitectura-hexagonal-i-tdd-al-domini]] · [[0005-redis-nomes-com-a-cache-lazy]] · [[0006-postgresql-postgis-font-de-veritat]] · [[0018-errors-rfc-9457-amb-codis-estables]] · [[0023-convencions-del-model-de-dades]] · [[0028-tdd-estricte-i-politica-de-testing-avancada]] · [[0030-protocol-websocket-i-revocacio-per-pub-sub]] · [[0038-xat-per-sortida-sala-generalitzada-i-participants]] (generalitza la sala a les sortides) · [[chat]] · [[model-de-domini]] · [[redis]] · [[moderation]] · [[api]]

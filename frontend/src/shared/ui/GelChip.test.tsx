@@ -46,6 +46,25 @@ describe('GelChip (TG-51, criterion 9)', () => {
     expect(screen.getByTestId('chip-lunar')).toBeTruthy();
   });
 
+  it('does not report the press when it is disabled, and announces it', async () => {
+    const onPress = jest.fn();
+    await render(<GelChip label="Lluna" selected={false} onPress={onPress} disabled />);
+    const chip = screen.getByRole('checkbox', { name: 'Lluna' });
+
+    await fireEvent.press(chip);
+
+    expect(onPress).not.toHaveBeenCalled();
+    expect(chip.props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('is not disabled by default', async () => {
+    await render(<GelChip label="Lluna" selected={false} onPress={jest.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Lluna' }).props.accessibilityState.disabled).toBe(
+      false,
+    );
+  });
+
   it('is exported by the shared UI kit', () => {
     expect(ui.GelChip).toBe(GelChip);
   });

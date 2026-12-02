@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../../shared/theme';
 import { GelButton } from '../../../shared/ui';
+import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { useOutings } from '../hooks/useOutings';
 import { OutingList } from './OutingList';
 import { OutingsFrame } from './OutingsFrame';
@@ -20,6 +21,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
   const router = useRouter();
   const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
+  const me = useCurrentUser();
   const outings = useOutings(eventId ? { eventId } : { mine: true });
   const rows = outings.data?.pages.flatMap((page) => page.outings);
 
@@ -37,6 +39,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
               <OutingList
                 outings={rows}
                 label={t('outings.list.label')}
+                currentUserId={me.data?.id}
                 topInset={topInset}
                 onSelect={(id) => router.push(`/outings/${id}`)}
                 onEndReached={() => {

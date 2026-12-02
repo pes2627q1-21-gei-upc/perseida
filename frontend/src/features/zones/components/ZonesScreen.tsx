@@ -4,7 +4,7 @@ import { StyleSheet, Text } from 'react-native';
 
 import { useTheme } from '../../../shared/theme';
 import { GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
-import type { Position } from '../../events/distance';
+import type { Position } from '../../../shared/location/position';
 import { LocationGate } from '../../events/components/LocationGate';
 import { useGoBack } from '../../navigation/useGoBack';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';

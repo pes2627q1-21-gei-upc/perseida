@@ -197,7 +197,8 @@
     "noMessages": "Encara no hi ha missatges",
     "unknownAuthor": "Una usuària de Perseida",
     "list": {
-      "label": "Sales de xat"
+      "label": "Sales de xat",
+      "outing": "Sortida"
     },
     "empty": {
       "message": "Encara no t'has subscrit a cap esdeveniment. Subscriu-te'n a un per xerrar amb la comunitat.",
@@ -238,7 +239,9 @@
         "connecting": "Connectant amb el xat…",
         "reconnecting": "S'ha perdut la connexió. Podràs enviar quan es recuperi.",
         "closed": "No hi ha connexió amb el xat."
-      }
+      },
+      "outingTitle": "Xat de la sortida",
+      "outingRevoked": "Ja no formes part d'aquesta sortida. Apunta-t'hi per tornar a escriure en aquest xat."
     }
   },
   "common": {
@@ -298,6 +301,11 @@
     "NETWORK_ERROR": "No hi ha connexió. Comprova la xarxa i torna-ho a provar.",
     "NOT_FOUND": "No s'ha trobat el que busques.",
     "OBSERVATION_TIME_OUT_OF_RANGE": "Encara no hi ha previsió per a aquest esdeveniment.",
+    "NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED": "Has triat una categoria més d'un cop.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED": "Has triat una antelació més d'un cop.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED": "Tria almenys quan t'avisem.",
+    "NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE": "Cal la ubicació i el radi alhora.",
+    "NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE": "El radi ha d'estar entre 1 i 20.000 km.",
     "WEATHER_UNAVAILABLE": "Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona.",
     "POST_FORBIDDEN": "Només qui ha escrit aquesta publicació la pot editar o esborrar.",
     "POST_NOT_FOUND": "Aquesta publicació ja no existeix.",
@@ -332,7 +340,8 @@
     "USER_BLOCKED": "Ara no pots enviar missatges en aquesta conversa.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
     "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
-    "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial."
+    "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la."
   },
   "events": {
     "category": {
@@ -537,6 +546,14 @@
     },
     "loading": "Carregant el perfil...",
     "memberSince": "Membre des de {{date}}",
+    "public": {
+      "linkHint": "Obre el perfil de {{name}}",
+      "loading": "Carregant el perfil...",
+      "sendMessage": "Enviar missatge",
+      "sendMessageHint": "Obre la conversa privada amb {{name}}",
+      "title": "Perfil",
+      "unknownUser": "Usuari sense nom"
+    },
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les dades del perfil",
     "role": {
@@ -596,9 +613,46 @@
     "title": "Pregunta del dia"
   },
   "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Pluja de meteors",
+      "launch": "Llançaments"
+    },
+    "categoriesTitle": "Què vols rebre",
     "denied": "Les notificacions estan desactivades. Activa-les als ajustos per no perdre't cap esdeveniment.",
     "dismiss": "Tanca",
+    "leadTimes": {
+      "1h": "1 hora abans",
+      "1d": "1 dia abans",
+      "7d": "7 dies abans"
+    },
+    "leadTimesTitle": "Quan t'avisem",
+    "loadingLabel": "Carregant les preferències de notificació",
+    "noCategoriesHint": "Activa almenys una categoria per triar quan t'avisem.",
+    "noLeadTimesHint": "Tria almenys quan t'avisem per poder desar.",
     "openSettings": "Obre els ajustos",
+    "profileButton": "Notificacions",
+    "proximity": {
+      "title": "Prop meu",
+      "useLocation": "Fes servir la meva ubicació",
+      "saved": "Ubicació desada",
+      "clear": "Treu el filtre",
+      "radiusLabel": "Radi de distància",
+      "radius": {
+        "50": "50 km",
+        "100": "100 km",
+        "500": "500 km"
+      },
+      "denied": "No tenim permís per veure on ets. Si vols aquest filtre, activa la ubicació als ajustos del dispositiu. Pots desar les preferències igualment.",
+      "unavailable": "Ara mateix no podem saber on ets. Comprova que la ubicació del dispositiu estigui activada i torna-ho a provar."
+    },
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar les preferències",
+    "save": "Desa",
+    "saved": "Preferències desades",
+    "saving": "Desant…",
+    "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
   },
   "outings": {
@@ -623,7 +677,12 @@
       "where": "Lloc",
       "event": "Esdeveniment",
       "edit": "Edita",
-      "delete": "Esborra"
+      "delete": "Esborra",
+      "join": "Apunta-m'hi",
+      "leave": "Surt de la sortida",
+      "chat": "Xat de la sortida",
+      "joined": "T'has apuntat a la sortida.",
+      "left": "Has deixat la sortida."
     },
     "delete": {
       "title": "Vols esborrar aquesta sortida?",

@@ -1,5 +1,6 @@
 import type { Icon } from 'phosphor-react-native';
-import { User, Users } from 'phosphor-react-native';
+import { Bell, User, Users } from 'phosphor-react-native';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,17 +9,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, SkyBackground } from '../../../shared/ui';
+import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { AchievementProgressSection, AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
 import { LanguageMenu } from '../../language';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useUserProfile } from '../hooks/useUserProfile';
+import { memberSinceDate } from '../memberSince';
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const { data, isLoading, isError, error, refetch } = useUserProfile();
@@ -40,12 +43,8 @@ export function ProfileScreen() {
   const roleKey = data ? `profile.role.${data.role}` : '';
   const roleText = data && i18n.exists(roleKey) ? t(roleKey) : '';
 
-  // Intl throws RangeError on an invalid date: then the line is left out, not the whole screen.
-  const createdAt = data ? new Date(data.created_at) : null;
-  const memberSince =
-    createdAt && !Number.isNaN(createdAt.getTime())
-      ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(createdAt)
-      : '';
+  // Stryker disable next-line StringLiteral: only read once `data` exists, so the fallback never shows.
+  const memberSince = data ? memberSinceDate(data.created_at, i18n.language) : '';
 
   const errorText =
     error instanceof AppError
@@ -172,6 +171,18 @@ export function ProfileScreen() {
               ))}
 
               <View style={styles.logout}>
+                <QuietButton
+                  label={t('notifications.profileButton')}
+                  onPress={() => router.push('/notification-preferences')}
+                  icon={
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <Bell size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                    </View>
+                  }
+                />
                 <LogoutButton />
               </View>
             </>

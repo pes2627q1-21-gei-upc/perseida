@@ -2,8 +2,8 @@
 titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
-data: "2026-11-30"
-us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73"]
+data: "2026-12-01"
+us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -281,6 +281,25 @@ La pantalla és `ChatRoomScreen` (`features/chat/components/`), a la ruta `src/a
   - Una primera obertura costa una petició extra de l'historial si ja havia arribat abans de l'ack del `subscribe`.
 - **A comprovar al dispositiu (pendent):** teclat a iOS (`padding`) i a Android (redimensionament de la finestra); l'ordre de lectura de VoiceOver i TalkBack a la llista invertida; que TalkBack torni a llegir la regió viva tornada a muntar; el cost de les ombres en llistes llargues a Android; i que amb una mida de lletra per sobre d'1,4 aprox. les etiquetes curtes de la barra facin salt de línia.
 
+### Xat de sortida i participació (TG-668)
+
+Client de [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; la sala és la del xat d'esdeveniment, amb un altre objectiu.
+
+- **Ruta:** `/(app)/chat/outing/[outingId]` (fitxer prim que munta `ChatRoomScreen outingId=`); el `_layout` hi amaga la barra de pestanyes, com a la sala d'un esdeveniment.
+- **API i hooks:** `ensureRoom(id, kind)` i `fetchMessages(id, before, kind)` trien l'endpoint d'esdeveniment o de sortida; `useRoomLive(id, kind)` obre la sala i s'uneix a `chat:<kind>:<id>`. `useJoinOuting` i `useLeaveOuting` (`features/outings`) criden `PUT` i `DELETE /api/outings/{id}/participation` i després refresquen les sortides i la llista de sales; deixar-la oblida també la sala i l'historial oberts.
+- **Pantalla de la sala:** `ChatRoomScreen` accepta `eventId` o `outingId`; el títol d'una sortida és el de la sortida (`useOuting`) i, si perds l'accés (sala revocada), el text és `chat.room.outingRevoked`.
+- **Llista de xats:** `buildRoomList(events, rooms, outings)` barreja les sales d'esdeveniments subscrits i de sortides on es participa (`ChatRoomsScreen` resol els títols de les sortides amb `useOutingsById`: una petició de detall per sala, que comparteix la memòria cau de `useOuting`); cada fila té `kind` (`event` o `outing`), `roomEntryId` (`<kind>:<id>`) i `roomEntryPath` (la ruta de la sala). Una fila de sortida sense la sortida carregada té `title: null`. `RoomListItem` distingeix visualment el xat d'una sortida.
+- **Pantalla d'una sortida:** `OutingDetail` rep `membership` i mostra «Apunta-m'hi» (no participant), «Surt de la sortida» (participant que no és l'autora) i «Xat de la sortida» (participant). L'autora mai veu «Surt de la sortida». El resultat s'anuncia sota la sortida en una regió viva; un doble toc compta com un (`OUTING_AUTHOR_CANNOT_LEAVE` té text als tres idiomes).
+- **Nom d'autor als missatges i a les sortides:** `UserName` enllaça al perfil públic (TG-669) també des de les files de sortida.
+- **Contracte:** `openapi.json` i `schema.d.ts` regenerats; `ChatRoom` té `kind` i `outing_id`.
+
+### Perfil públic d'usuari (TG-669)
+
+- **Ruta:** `/(app)/users/[id]` (fitxer prim `users/[id].tsx` que munta `PublicProfileScreen`; `users/[id]` és a `navigationConfig`). Es llegeix amb `usePublicUser` (`GET /api/users/{id}`, vegeu [[api]]); un 404 `USER_NOT_FOUND` és definitiu i els errors transitoris es reintenten un cop.
+- **Contingut:** avatar o inicials, nom i «Membre des de»; res més (cap correu, idioma ni rol). El botó «Envia un missatge» obre o crea la conversa directa (`useOpenConversation`) i no surt al perfil propi ni mentre no se sap qui és l'usuari actual.
+- **`UserName`** (`features/profile/components`): el nom d'un usuari com a enllaç al seu perfil, subratllat (WCAG 1.4.1) i amb zona tàctil mínima (2.5.8). Sense `userId` és text pla. Surt als missatges del xat (sobre la bombolla, perquè un enllaç no pot viure dins un element llegit com un tot), a les publicacions, al detall de la sortida i a la llista de sortides; **el nom propi no és un enllaç només quan ja se sap qui és l'usuari**: als missatges ho decideix `mine` (ja conegut), però a la llista (`OutingsScreen` passa `currentUserId` de `useCurrentUser`) i al detall (`isAuthor`) el nom, també el propi, és un enllaç fins que arriba l'usuari actual.
+- **`TopBar`:** accepta `onTitlePress` i `titleHint`; la conversa directa converteix el títol en enllaç al perfil de l'altra persona, dins del `header`.
+
 ## Mode offline
 
 SQLite local com a outbox i cache de lectura, sincronitzats més tard amb política **last-write-wins** ([[0011-client-offline-sqlite-last-write-wins]]).
@@ -377,6 +396,15 @@ Només Android; iOS (APNs) és fora d'abast. No s'usa Expo Push Service: el toke
 - **Permís denegat o sense Play Services:** el hook ho comunica (`denied` o `unavailable`) i la franja `NotificationsNotice` ho explica; **no es fa cap crida al backend**. La franja és descartable, en ca/es/en, i compleix WCAG 2.2 AA: el contenidor del missatge és una *live region* (`polite`) sempre muntada perquè els lectors de pantalla anunciïn el missatge quan apareix; l'ordre de lectura és missatge, «Obre els ajustos» (només amb `denied`) i «Tanca»; botons de 48 dp mínim; la icona (`BellSlash`, de Phosphor) és decorativa i el sentit el porta el text; entra i surt amb un fade curt i un lliscament de 8 dp, i de cop amb *reduce motion*. La franja aplica la *safe area* superior real i dona als seus fills (el `<Tabs>`) un `top` d'inset 0 mentre és visible (`SafeAreaInsetsContext`), de manera que les pantalles no repeteixen el forat; en horitzontal respecta els insets laterals. El descart és de la persona, no del dispositiu: `clearSession` esborra la clau `perseida.notificationsNoticeDismissed` (`noticeDismissal.ts`) i un altre usuari del dispositiu la torna a veure.
 - **Tancament de sessió:** `logout` envia el `device_token` a `POST /api/auth/logout` **abans** d'esborrar la sessió local, de manera que el servidor deixa d'enviar push a aquest dispositiu.
 - **No funciona a Expo Go:** cal una *build* de desenvolupament o l'APK. `app.json` apunta a `google-services.json` (ignorat per Git; no es versiona) i inclou el connector `expo-notifications`; l'APK de release l'escriu des del secret `GOOGLE_SERVICES_JSON_BASE64` abans del `prebuild` ([[0029-apk-android-a-github-releases-amb-obtainium]]).
+
+## Preferències de notificació (TG-74)
+
+Pantalla oculta `/notification-preferences` (a `HIDDEN_ROUTES`), oberta des del botó «Notificacions» del Perfil. No depèn que el dispositiu tingui push registrat ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Endpoint: `GET`/`PUT /api/users/me/notification-preferences`.
+
+- **Feature `features/notifications`:** `api/notificationPreferences.ts` (amb `withSession`; problem+json es converteix en `AppError`), hooks `useNotificationPreferences` i `useSaveNotificationPreferences` (en acabar bé posa la resposta a la memòria cau; **sense actualització optimista**) i `preferenceDraft.ts` (valors per defecte i `hasUnsavedChanges`).
+- **Pantalla:** un `Switch` per categoria (lunar, solar, pluja de meteors, llançament), antelacions amb `GelChip` (1 h, 1 d, 7 d; desactivades amb explicació si no hi ha cap categoria) i botó «Desa» actiu només si hi ha canvis. Guarda un esborrany local: en un error de desat no es perd res; «Desat» és una *live region* que s'amaga en canviar l'esborrany.
+- **Proximitat (`ProximityField`):** punt fix amb la ubicació actual (`useDeviceLocation`) i radi de 50, 100 o 500 km (100 per defecte); «Treu el filtre» posa els tres camps a `null`. Mai es mostren les coordenades. Si el permís es denega o la ubicació no és disponible, hi ha una explicació en una *live region* i es pot desar igualment sense filtre.
+- **Reutilització:** `useDeviceLocation` i el tipus `Position` són a `src/shared/location/` (abans a `events`; el fan servir `events`, `meeting-points` i `notifications`). `GelChip` accepta `disabled`.
 
 ## Distribució a Android (TG-329)
 
