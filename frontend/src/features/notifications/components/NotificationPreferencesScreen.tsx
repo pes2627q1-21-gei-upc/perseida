@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, GelChip, GlassPanel, SkyBackground } from '../../../shared/ui';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
@@ -131,7 +132,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
 
         {save.isError && (
           <Text accessibilityRole="alert" style={styles.error}>
-            {t('notifications.saveError')}
+            {errorMessage(t, save.error.code, save.error.retryable)}
           </Text>
         )}
         {save.isSuccess && (

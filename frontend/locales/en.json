@@ -577,7 +577,6 @@
     "retry": "Try again",
     "retryHint": "Reloads the preferences",
     "save": "Save",
-    "saveError": "We could not save your preferences. Please try again.",
     "saved": "Preferences saved",
     "saving": "Saving…",
     "title": "Notifications",

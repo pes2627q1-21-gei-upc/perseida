@@ -577,7 +577,6 @@
     "retry": "Volver a intentarlo",
     "retryHint": "Vuelve a cargar las preferencias",
     "save": "Guardar",
-    "saveError": "No hemos podido guardar las preferencias. Vuelve a intentarlo.",
     "saved": "Preferencias guardadas",
     "saving": "Guardando…",
     "title": "Notificaciones",
