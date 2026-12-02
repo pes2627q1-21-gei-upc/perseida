@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { MapStatus } from './MapStatus';
 
@@ -18,6 +18,16 @@ describe('MapStatus', () => {
 
     expect(focus).toHaveBeenCalledTimes(1);
     expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
+  });
+
+  it('on the web the error takes the focus itself, without native accessibility events', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
+
+    await render(<MapStatus state="error" code="EVENT_NOT_FOUND" onDismiss={jest.fn()} />);
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeTruthy();
   });
 
   it('leaves the focus alone for the other errors', async () => {
