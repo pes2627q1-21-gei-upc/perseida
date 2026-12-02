@@ -83,7 +83,10 @@ describe('SupervisionScreen (TG-79)', () => {
     expect(screen.getByLabelText('Actius avui: 87')).toBeOnTheScreen();
     expect(screen.getByLabelText('Actius els últims 7 dies: 310')).toBeOnTheScreen();
     expect(screen.getByText('Missatges de xat')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Últims 30 dies: 1.500')).toBeOnTheScreen();
+    // The tiles of a row show only the period: the metric is read with it (WCAG 1.3.1).
+    expect(screen.getByLabelText('Missatges de xat, Últims 30 dies: 1.500')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Registres nous, Últims 7 dies: 12')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Últims 7 dies: 12')).not.toBeOnTheScreen();
     expect(screen.getByText(/S'actualitzen cada 5 minuts/)).toBeOnTheScreen();
   });
 
@@ -182,5 +185,69 @@ describe('SupervisionScreen (TG-79)', () => {
     expect(screen.getByText('4 subscriptions · 1 post · 0 outings')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Published events' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Next 90 days' })).toBeOnTheScreen();
+  });
+
+  it('criterion 4: announces how many events are shown, also when there are none', async () => {
+    serve({
+      events: (url) =>
+        url.searchParams.get('category') === 'solar'
+          ? jsonResponse({ items: [], next_cursor: null })
+          : jsonResponse({ items: [FIRST, SECOND], next_cursor: null }),
+    });
+    await renderScreen();
+
+    expect(await screen.findByText('Es mostren 2 esdeveniments.')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sol' }));
+
+    expect(
+      await screen.findByText('No hi ha cap esdeveniment amb aquests filtres.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/Es mostren/)).not.toBeOnTheScreen();
+  });
+
+  it('criterion 5: a transient error of the first page of events offers a retry', async () => {
+    let failures = 2;
+    serve({
+      events: () =>
+        failures-- > 0
+          ? problemResponse(503, 'DATABASE_UNAVAILABLE')
+          : jsonResponse({ items: [FIRST], next_cursor: null }),
+    });
+    await renderScreen();
+
+    const retry = await screen.findByRole('button', { name: 'Torna-ho a provar' });
+    expect(retry.props.accessibilityHint).toBe('Torna a carregar els esdeveniments');
+
+    await fireEvent.press(retry);
+
+    expect(await screen.findByText('Gemínides')).toBeOnTheScreen();
+  });
+
+  it('criterion 5: if the next page fails, the events stay with the error and a retry', async () => {
+    let failures = 2;
+    serve({
+      events: (url) => {
+        if (url.searchParams.get('cursor') !== 'next-1') {
+          return jsonResponse({ items: [FIRST], next_cursor: 'next-1' });
+        }
+        return failures-- > 0
+          ? problemResponse(503, 'DATABASE_UNAVAILABLE')
+          : jsonResponse({ items: [SECOND], next_cursor: null });
+      },
+    });
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByRole('button', { name: "Carrega'n més" }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
+    );
+    expect(screen.getByText('Gemínides')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByText('Eclipsi de Lluna')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
   });
 });
