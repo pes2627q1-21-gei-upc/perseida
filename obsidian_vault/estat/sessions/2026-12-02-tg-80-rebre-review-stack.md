@@ -23,6 +23,7 @@ Atendre la review de les tres PR de l'stack de TG-80 (skill `rebre-review`).
 - **PR #200, preguntes:** el `UNIQUE` per persona i contingut també impedeix tornar a denunciar després d'un «descartada», i és volgut (criteri 3 de TG-80; documentat a [[model-de-domini]]). L'stack es fusiona sencer perquè `develop` no quedi amb codis sense textos al catàleg.
 
 - **PR #200, segona review (seguretat, ALTA):** `_chat_message` buscava el missatge només per id, i la resposta de `POST /api/reports` en retornava l'extracte. Ara cal subscripció a l'esdeveniment o participació a la sortida, la mateixa regla que el xat, i si no hi ha accés es dona el mateix 404. Commits `178f7fbb test(reports)` en vermell i `a5c78d2c fix(reports)` a `feature/TG-80-denuncies-backend`, i l'stack s'ha rebasat en cascada. Error registrat a [[2026-12-02-tg-80-extracte-de-xat-sense-comprovar-acces]].
+- **PR #202, tercera review (accessibilitat, MITJANA):** els motius de `ReportDialog` s'anunciaven com a `checkbox` en una elecció única. `GelChip` accepta `role="radio"` (per defecte `checkbox`, els altres usos no canvien) i el grup passa a `radiogroup`. Commits `fa29f57b test(reports)` en vermell i `942f1391 fix(reports)` a `feature/TG-80-denunciar-app`. El filtre de tipus de la cua es queda amb `checkbox`: s'hi pot desmarcar el xip.
 
 ## Decisions preses
 
@@ -38,6 +39,7 @@ Cap ADR nova. Decisions de la persona:
 
 - [[model-de-domini]]: el `UNIQUE` també després de resoldre és volgut.
 - [[frontend]]: nom accessible dels botons de la cua i comportament del «⋯» del xat al web.
+- [[frontend]]: `GelChip` amb `role="radio"` i els motius de `ReportDialog` com a grup de ràdio; surt dels límits coneguts.
 - [[2026-12-01-tg-80-denuncies-cua-i-app]]: les excepcions de TDD.
 - [[model-de-domini]] i [[api]]: el 404 de `POST /api/reports` també cobreix els missatges de xat d'una sala sense accés.
 - [[2026-12-02-tg-80-extracte-de-xat-sense-comprovar-acces]]: error nou (fase `review`).

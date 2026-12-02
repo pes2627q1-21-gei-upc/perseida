@@ -44,7 +44,7 @@ Cap ADR nova (un port i un adaptador seguint [[0016-ports-i-entitats-riques-al-d
 
 - [ ] Límit d'escriptura per usuària a `POST /api/reports` (com els posts, TG-645): decidit no afegir-lo a TG-80; crear una US de seguiment si es vol.
 - [ ] Prova manual amb VoiceOver i TalkBack: el focus de retorn en tancar el diàleg, l'acció «Denunciar» i l'anunci de l'avís; també el contrast real als quatre temes i el «⋯» sota la bombolla.
-- [ ] Deute: els motius són `GelChip` amb rol `checkbox` (falta una variant `radio`); `GelButton` no té anell de focus; `formatEventDateTime` hauria de passar a `shared`; `retryOnceIfTransient` està copiat a cinc hooks.
+- [ ] Deute: ~~els motius són `GelChip` amb rol `checkbox`~~ (resolt a [[2026-12-02-tg-80-rebre-review-stack]]); `GelButton` no té anell de focus; `formatEventDateTime` hauria de passar a `shared`; `retryOnceIfTransient` està copiat a cinc hooks.
 - [ ] Obrir la pila amb `gh stack`, PR cap a `develop` i aprovació d'una persona que no sigui l'autora (vegeu [[pr-apilades-amb-gh-stack]]).
 - [ ] Passar les subtasques a Ready for test i tancar-les a Taiga; TG-729 encara és en In progress.
 
