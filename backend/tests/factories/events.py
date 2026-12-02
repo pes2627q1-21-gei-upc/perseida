@@ -39,11 +39,12 @@ def make_event(
     location: Location | None = None,
     category: EventCategory = EventCategory.LUNAR,
     technical_data: dict[str, Any] | None = None,
+    title: str | None = None,
 ) -> AstronomicalEvent:
     """An event that is instantaneous unless ``ends_at`` is given."""
     return AstronomicalEvent(
         id=uuid.uuid7(),
-        title=f"Event {starts_at.isoformat()}",
+        title=title or f"Event {starts_at.isoformat()}",
         summary="An astronomical event.",
         category=category,
         starts_at=starts_at,
