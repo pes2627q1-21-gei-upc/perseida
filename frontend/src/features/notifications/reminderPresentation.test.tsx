@@ -105,15 +105,8 @@ describe('configureReminderPresentation (TG-75: foreground banner and Android ch
 });
 
 describe('useReminderPresentation (TG-75)', () => {
-  it('does nothing while it is not enabled', async () => {
-    await renderHook(() => useReminderPresentation(false));
-
-    expect(N.setNotificationHandler).not.toHaveBeenCalled();
-    expect(N.setNotificationChannelAsync).not.toHaveBeenCalled();
-  });
-
-  it('configures the handler and the channel once enabled', async () => {
-    await renderHook(() => useReminderPresentation(true));
+  it('configures the handler and the channel as soon as it mounts, with no session needed', async () => {
+    await renderHook(() => useReminderPresentation());
 
     expect(N.setNotificationHandler).toHaveBeenCalledTimes(1);
     expect(N.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
@@ -123,7 +116,7 @@ describe('useReminderPresentation (TG-75)', () => {
   });
 
   it('re-applies the channel with the new texts when the language changes', async () => {
-    const { rerender } = await renderHook(() => useReminderPresentation(true));
+    const { rerender } = await renderHook(() => useReminderPresentation());
     N.setNotificationChannelAsync.mockClear();
 
     mockLanguage.current = 'en';

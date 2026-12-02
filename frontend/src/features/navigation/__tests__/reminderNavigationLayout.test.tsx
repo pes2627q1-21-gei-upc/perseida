@@ -6,10 +6,16 @@ import AppLayout from '../../../app/(app)/_layout';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { useReminderNavigation } from '../../notifications/hooks/useReminderNavigation';
+import { useReminderPresentation } from '../../notifications/reminderPresentation';
 
 // TG-75 (task TG-776): a reminder tap must not navigate before the session guard is ready.
 jest.mock('../../notifications/hooks/useReminderNavigation', () => ({
   useReminderNavigation: jest.fn(),
+}));
+
+// The channel and the handler do not wait for the session: they live in the root layout.
+jest.mock('../../notifications/reminderPresentation', () => ({
+  useReminderPresentation: jest.fn(),
 }));
 
 const stub = (name: string) =>
@@ -19,7 +25,12 @@ const stub = (name: string) =>
 
 const mockedHook = useReminderNavigation as jest.MockedFunction<typeof useReminderNavigation>;
 
+const mockedPresentation = useReminderPresentation as jest.MockedFunction<
+  typeof useReminderPresentation
+>;
+
 afterEach(() => {
+  mockedPresentation.mockClear();
   jest.restoreAllMocks();
   mockedHook.mockClear();
 });
@@ -52,6 +63,9 @@ describe('(app) layout and the reminder navigation (TG-75)', () => {
       { initialUrl: '/' },
     );
     await screen.findByText('home-route');
+
+    // The presentation is not applied here: the root layout owns it, whatever the session.
+    expect(mockedPresentation).not.toHaveBeenCalled();
 
     const args = mockedHook.mock.calls.map(([enabled]) => enabled);
     expect(args.length).toBeGreaterThan(0);
