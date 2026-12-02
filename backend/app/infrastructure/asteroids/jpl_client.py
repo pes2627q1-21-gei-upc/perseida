@@ -31,7 +31,6 @@ _DAYS_PER_YEAR = 365.25
 # Positions of the CAD fields Perseida reads, fixed by CAD 1.5.
 _DES, _CD, _DIST, _DIST_MIN, _DIST_MAX, _V_REL, _H = 0, 3, 4, 5, 6, 7, 10
 _CAD_DATE = "%Y-%b-%d %H:%M"
-_INVALID_DESIGNATION = "invalid designation"
 
 
 def _unavailable(reason: str) -> ExternalServiceError:
@@ -139,11 +138,10 @@ class JplClient:
             body: Any = response.json() if response.content else None
         except (httpx.HTTPError, TimeoutError, ValueError) as error:
             raise _unavailable(repr(error)) from error
-        if (
-            response.status_code == 400
-            and isinstance(body, dict)
-            and body.get("message") == _INVALID_DESIGNATION
-        ):
+        # Perseida sets every other parameter, so a 400 for a designation is
+        # about the designation (an unknown object, a wrong character...): a
+        # 404, never a JPL failure that would mark CAD as down.
+        if response.status_code == 400 and "des" in params:
             raise NotFoundError(ASTEROID_NOT_FOUND, "Unknown asteroid designation")
         if response.is_error or not isinstance(body, dict):
             raise _unavailable(f"status {response.status_code}")
