@@ -40,6 +40,7 @@ from app.infrastructure.direct_chat.broadcaster import DirectMessagePubSubBroadc
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
+from app.infrastructure.events.admin_router import router as events_admin_router
 from app.infrastructure.events.config import EventsSettings
 from app.infrastructure.events.launch_library import LaunchLibraryEventSource
 from app.infrastructure.events.meteor_catalog import MeteorShowerCatalogSource
@@ -269,6 +270,7 @@ def create_app() -> FastAPI:
     app.include_router(devices_admin_router, prefix="/api")
     app.include_router(realtime_router, prefix="/api")
     app.include_router(events_router, prefix="/api")
+    app.include_router(events_admin_router, prefix="/api")
     app.include_router(subscriptions_router, prefix="/api")
     app.include_router(quiz_router, prefix="/api")
     app.include_router(streaks_router, prefix="/api")
