@@ -167,14 +167,15 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
   });
 
-  it('shows the EVENT_NOT_FOUND error, as an alert, when the event does not exist', async () => {
+  it('says, as an alert, that the event is no longer available when it is not among the loaded ones', async () => {
     mockParams = { eventId: UNKNOWN_ID };
     mockEventsApi();
 
     await render(tree());
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Aquest esdeveniment ja no existeix.');
+    // The map only holds the coming events, so the event may exist but be over: do not say it is gone.
+    expect(alert).toHaveTextContent('Aquest esdeveniment ja no està disponible.');
     expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
   });
 
@@ -211,7 +212,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
 
     expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
-    expect(screen.queryByText('Aquest esdeveniment ja no existeix.')).toBeNull();
+    expect(screen.queryByText('Aquest esdeveniment ja no està disponible.')).toBeNull();
   });
 
   it('shows no error and opens nothing without ?eventId', async () => {

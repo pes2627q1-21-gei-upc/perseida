@@ -30,6 +30,20 @@ describe('MapStatus', () => {
     expect(screen.getByRole('alert')).toBeTruthy();
   });
 
+  it('shows the given message instead of the one of the code', async () => {
+    await render(
+      <MapStatus
+        state="error"
+        code="EVENT_NOT_FOUND"
+        message="This one is shown"
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This one is shown');
+    expect(screen.queryByText('Aquest esdeveniment ja no existeix.')).toBeNull();
+  });
+
   it('leaves the focus alone for the other errors', async () => {
     const focus = jest
       .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
