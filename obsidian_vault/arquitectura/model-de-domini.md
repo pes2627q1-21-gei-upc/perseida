@@ -331,12 +331,15 @@ Entitat a `app/domain/observation_zones/models.py`, port a `ports.py` i codis a 
 | `HourlyCloudCover` | `time: datetime` (amb zona), `cloud_cover: int` (0–100) |
 | `ZoneProximity` | `location: Location`, `radius_km: float` (> 0 i finit, sense màxim) |
 | `ZoneDistance` | `zone: ObservationZone`, `distance_km: float` |
+| `RecommendedZone` | `zone: ObservationZone`, `distance_km: float`, `cloud_coverage: int` (0–100), `recommendation_score: int` (0–100); `RecommendedZone.of(found, cloud_coverage=, radius_km=)` en calcula la puntuació (TG-71) |
 
 `ObservationZone.create(name, latitude, longitude, bortle_class)` i `ZoneProximity.create(latitude, longitude, radius_km)` validen i llancen `ValidationError` amb `OBSERVATION_ZONE_LATITUDE_INVALID` (fora de [-90, 90]), `OBSERVATION_ZONE_LONGITUDE_INVALID` (fora de [-180, 180]) o `OBSERVATION_ZONE_RADIUS_INVALID` (radi ≤ 0 o infinit); també rebutgen `NaN`.
 
-Port `ObservationZoneRepository`: `save(zone)` i `find_within(near) -> list[ZoneDistance]`, de la més propera a la més llunyana (empat per `id`). L'implementa `SqlObservationZoneRepository` sobre la taula `observation_zones` ([[postgres#Taules]]). Encara no hi ha endpoint: el consumirà TG-71.
+Port `ObservationZoneRepository`: `save(zone)` i `find_within(near) -> list[ZoneDistance]`, de la més propera a la més llunyana (empat per `id`). L'implementa `SqlObservationZoneRepository` sobre la taula `observation_zones` ([[postgres#Taules]]). El consumeix `ZoneRecommendationService` (TG-71).
 
 TG-69: una classe de Bortle que no és un enter de 1 a 9 (també `True`, `3.0` o `"3"`) dona `OBSERVATION_ZONE_BORTLE_INVALID`, tant amb `create` com construint l'entitat directament (el loader i el repositori). `check_observation_time(at, now=)` accepta des de l'inici de l'hora actual fins a ara + 15 dies, sense passar de les 23:30 UTC del dia 15 (l'última hora de la previsió), amb zona horària; si no, `OBSERVATION_TIME_OUT_OF_RANGE`. Port `CloudForecastSource.forecasts(locations) -> list[CloudForecast]`: una previsió per lloc, en el mateix ordre i amb una sola crida (vegeu [[serveis-externs#Meteorologia i contaminació lumínica (TG-69)]]).
+
+TG-71: `recommendation_score(cloud_coverage, bortle_class, distance_km, radius_km)` és `round(0,50 · (100 − núvols) + 0,35 · (9 − Bortle) / 8 · 100 + 0,15 · (1 − distància / radi) · 100)`, arrodonida cap amunt a partir de 0,5 i limitada a 0..100; els pesos són les constants `CLEAR_SKY_WEIGHT`, `DARKNESS_WEIGHT` i `PROXIMITY_WEIGHT`. No puja si augmenten els núvols, el Bortle o la distància (tests de propietats amb hypothesis). `rank_zones` ordena per puntuació descendent, distància i `id` ([[contracte-zones]]).
 
 ## Subscripció a un esdeveniment (implementat al backend)
 
