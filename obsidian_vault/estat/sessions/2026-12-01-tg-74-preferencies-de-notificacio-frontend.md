@@ -37,7 +37,17 @@ Portar el frontend de TG-74: capa de dades (TG-676), pantalla `/notification-pre
 - [[frontend]]: secció «Preferències de notificació (TG-74)».
 - Nota d'error d'aquesta sessió.
 
+## Review de la PR #195 (2026-12-02)
+
+- **Textos dels codis d'error:** s'afegeixen a `locales/{ca,es,en}.json` els textos dels cinc codis `NOTIFICATION_PREFERENCE_*` del domini, amb el test en vermell abans (`notificationsLocales.test.ts`).
+- **«Desa» amb categories i cap antelació:** el botó queda desactivat i surt la pista `notifications.noLeadTimesHint`; abans es podia prémer i l'API tornava un 422.
+
+> [!warning] Excepció a TDD (ADR-0028)
+> La prop `disabled` de `GelChip` va entrar al commit `feat:` 19f0a1ed i el seu test no va arribar fins al commit `test:` posterior 09aa4010. No es reescriu l'historial de la PR, que ja és publicada; queda anotat aquí, tal com va demanar la review.
+
 ## Pendent
+
+- El catàleg de codis de la skill `gestio-errors` (`references/cataleg-codis.md`) no té els cinc codis `NOTIFICATION_PREFERENCE_*`; és feina del backend (PR #189) i va en una tasca a part.
 
 - Pujar la branca, obrir la PR i la revisió d'una altra persona; CI i SonarQube.
 - Comprovar el recompte real de mutants (`pnpm test:mutation`).
