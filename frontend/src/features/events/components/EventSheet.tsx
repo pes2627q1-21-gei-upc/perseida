@@ -309,7 +309,10 @@ function OutingSheetBody({
   onOpenOuting,
   titleRef,
   side = false,
-}: Omit<BodyProps, 'event' | 'outing' | 'onShowOutings' | 'onShowMeetingPoints' | 'onShowZones' | 'onShowDetails'> & {
+}: Omit<
+  BodyProps,
+  'event' | 'outing' | 'onShowOutings' | 'onShowMeetingPoints' | 'onShowZones' | 'onShowDetails'
+> & {
   outing: Outing;
 }) {
   const { t, i18n } = useTranslation();
