@@ -65,6 +65,9 @@ class SuspensionResponse(BaseModel):
     reason: str = Field(..., description="Motiu de la suspensió")
     at: datetime = Field(..., description="Moment de la suspensió (UTC)")
     by: str | None = Field(..., description="Administrador que l'ha feta (UUID)")
+    by_display_name: str | None = Field(
+        ..., description="Nom de l'administrador que l'ha feta; nul si no en té"
+    )
 
 
 class AdminUserResponse(BaseModel):
@@ -83,13 +86,14 @@ class AdminUserResponse(BaseModel):
     )
 
     @classmethod
-    def from_user(cls, user: User) -> Self:
+    def from_user(cls, user: User, suspended_by_name: str | None = None) -> Self:
         suspension = None
         if user.status is AccountStatus.SUSPENDED and user.suspended_at is not None:
             suspension = SuspensionResponse(
                 reason=user.suspension_reason or "",
                 at=user.suspended_at,
                 by=str(user.suspended_by) if user.suspended_by else None,
+                by_display_name=suspended_by_name,
             )
         return cls(
             id=str(user.id),
@@ -153,7 +157,15 @@ async def list_admin_users(
         q=q, status=status_filter, role=role, limit=limit, cursor=cursor
     )
     return AdminUserListResponse(
-        items=[AdminUserResponse.from_user(user) for user in page.items],
+        items=[
+            AdminUserResponse.from_user(
+                user,
+                page.suspended_by_names.get(user.suspended_by)
+                if user.suspended_by
+                else None,
+            )
+            for user in page.items
+        ],
         next_cursor=page.next_cursor,
     )
 
@@ -186,7 +198,7 @@ async def suspend_user(
 ) -> AdminUserResponse:
     """Suspèn un compte."""
     return AdminUserResponse.from_user(
-        await service.suspend(admin, user_id, body.reason)
+        await service.suspend(admin, user_id, body.reason), admin.display_name
     )
 
 

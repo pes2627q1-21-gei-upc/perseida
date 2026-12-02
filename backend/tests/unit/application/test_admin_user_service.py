@@ -3,11 +3,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.application.users.admin_user_service import UserAdminPage, UserAdminService
 
 from app.application.shared.cursor import decode_cursor, encode_cursor
 from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.shared.errors import ExternalServiceError
+from app.application.users.admin_user_service import UserAdminPage, UserAdminService
 from app.application.users.errors import INVALID_USER_CURSOR
 from app.domain.shared.errors import ConflictError, NotFoundError, ValidationError
 from app.domain.users.models import AccountStatus, Role, User

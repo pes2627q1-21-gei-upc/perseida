@@ -1,7 +1,7 @@
 import logging
 import uuid
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from app.application.shared.cursor import decode_cursor, encode_cursor
@@ -33,6 +33,7 @@ class UserAdminPage:
 
     items: list[User]
     next_cursor: str | None = None
+    suspended_by_names: Mapping[uuid.UUID, str | None] = field(default_factory=dict)
 
 
 class UserAdminService:
@@ -74,7 +75,11 @@ class UserAdminService:
             if page.next_cursor is not None
             else None
         )
-        return UserAdminPage(items=page.items, next_cursor=next_cursor)
+        return UserAdminPage(
+            items=page.items,
+            next_cursor=next_cursor,
+            suspended_by_names=page.suspended_by_names,
+        )
 
     async def suspend(self, admin: User, user_id: uuid.UUID, reason: str) -> User:
         """Suspend an account and close its sessions.

@@ -6285,13 +6285,26 @@
             ],
             "title": "By",
             "description": "Administrador que l'ha feta (UUID)"
+          },
+          "by_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Display Name",
+            "description": "Nom de l'administrador que l'ha feta; nul si no en té"
           }
         },
         "type": "object",
         "required": [
           "reason",
           "at",
-          "by"
+          "by",
+          "by_display_name"
         ],
         "title": "SuspensionResponse"
       },

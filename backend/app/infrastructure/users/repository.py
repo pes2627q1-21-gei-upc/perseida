@@ -3,6 +3,7 @@ import uuid
 from sqlalchemy import select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 from sqlmodel import col, or_
 
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
@@ -148,9 +149,15 @@ class SqlUserAdminRepository:
         self._session_factory = session_factory
 
     async def list_users(self, query: UserListQuery) -> UserPage:
+        suspender = aliased(UserRow)
         statement = (
-            select(UserRow, col(UserIdentityRow.subject))
+            select(
+                UserRow,
+                col(UserIdentityRow.subject),
+                col(suspender.display_name),
+            )
             .join(UserIdentityRow, col(UserIdentityRow.user_id) == col(UserRow.id))
+            .outerjoin(suspender, col(suspender.id) == col(UserRow.suspended_by))
             .where(
                 col(UserRow.deleted_at).is_(None),
                 col(UserIdentityRow.provider) == GOOGLE,
@@ -177,12 +184,22 @@ class SqlUserAdminRepository:
             )
         async with self._session_factory() as session:
             found = (await session.execute(statement)).all()
-        items = [_to_domain(row, sub) for row, sub in found[: query.limit]]
+        page_rows = found[: query.limit]
+        items = [_to_domain(row, sub) for row, sub, _ in page_rows]
+        suspended_by_names = {
+            row.suspended_by: name
+            for row, _, name in page_rows
+            if row.suspended_by is not None
+        }
         next_cursor = None
         if len(found) > query.limit:
             last = items[-1]
             next_cursor = UserCursor(created_at=last.created_at, id=last.id)
-        return UserPage(items=items, next_cursor=next_cursor)
+        return UserPage(
+            items=items,
+            next_cursor=next_cursor,
+            suspended_by_names=suspended_by_names,
+        )
 
     async def save_suspension(self, user: User) -> None:
         async with self._session_factory() as session, session.begin():

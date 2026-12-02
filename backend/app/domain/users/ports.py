@@ -1,5 +1,6 @@
 import uuid
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
@@ -31,6 +32,8 @@ class UserPage:
 
     items: list[User]
     next_cursor: UserCursor | None = None
+    # Admin id -> name, only for the items with a ``suspended_by`` (None: no name).
+    suspended_by_names: Mapping[uuid.UUID, str | None] = field(default_factory=dict)
 
 
 class UserRepository(Protocol):

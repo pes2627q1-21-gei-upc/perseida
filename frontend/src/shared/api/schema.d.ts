@@ -1904,6 +1904,11 @@ export interface components {
        * @description Administrador que l'ha feta (UUID)
        */
       by: string | null;
+      /**
+       * By Display Name
+       * @description Nom de l'administrador que l'ha feta; nul si no en té
+       */
+      by_display_name: string | null;
     };
     /** TokenResponse */
     TokenResponse: {
