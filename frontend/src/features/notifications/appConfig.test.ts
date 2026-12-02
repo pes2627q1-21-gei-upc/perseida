@@ -1,12 +1,8 @@
-import fs from 'fs';
-import path from 'path';
+import appJson from '../../../app.json';
 
 // TG-75 (task TG-776): the build-time config of expo-notifications (small icon, accent colour
 // and default channel of Android), read from app.json as the Expo prebuild does.
-const ROOT = path.resolve(__dirname, '../../..');
-const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8')) as {
-  expo: { plugins: unknown[] };
-};
+const config = appJson as { expo: { plugins: unknown[] } };
 
 function pluginOptions(): Record<string, unknown> | undefined {
   const entry = config.expo.plugins.find(
@@ -24,7 +20,9 @@ describe('expo-notifications plugin in app.json (TG-75)', () => {
     const options = pluginOptions();
 
     expect(options?.icon).toBe('./assets/notification-icon.png');
-    expect(fs.existsSync(path.join(ROOT, 'assets', 'notification-icon.png'))).toBe(true);
+    // Jest resolves the asset like Metro: it throws when the file is missing.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    expect(() => require('../../../assets/notification-icon.png')).not.toThrow();
   });
 
   it('has an accent colour as a hex string', () => {
