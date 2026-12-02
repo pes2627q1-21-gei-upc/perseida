@@ -63,7 +63,7 @@ export function ReportDialog({ contentType, contentId, onClose, onReported }: Pr
       onCancel={onClose}
     >
       <View
-        accessibilityRole="group"
+        accessibilityRole="radiogroup"
         accessibilityLabel={t('reports.dialog.reasonsLabel')}
         style={[styles.chips, { gap: spacing.sm }]}
       >
@@ -72,6 +72,7 @@ export function ReportDialog({ contentType, contentId, onClose, onReported }: Pr
             key={each}
             label={t(`admin.reports.reason.${each}`)}
             selected={reason === each}
+            role="radio"
             onPress={() => setReason(each)}
           />
         ))}
