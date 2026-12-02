@@ -18,14 +18,21 @@ function EventRow({ event }: { event: SupervisedEvent }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = eventStyles(theme);
-  const starts = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'UTC',
-  }).format(new Date(event.starts_at));
+  });
+  const starts = format.format(new Date(event.starts_at));
+  const ends = format.format(new Date(event.ends_at));
+  // An instant event (same start and end) shows one date, not «x – x».
+  const dates = `${starts === ends ? starts : `${starts} – ${ends}`} UTC`;
   const category = i18n.exists(`events.category.${event.category}`)
     ? t(`events.category.${event.category}`)
     : event.category;
+  const source = i18n.exists(`admin.supervision.events.source.${event.source}`)
+    ? t(`admin.supervision.events.source.${event.source}`)
+    : event.source;
   const counts = [
     t('admin.supervision.events.subscriptions', { count: event.subscriptions }),
     t('admin.supervision.events.posts', { count: event.posts }),
@@ -35,11 +42,11 @@ function EventRow({ event }: { event: SupervisedEvent }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${event.title}. ${category}. ${starts} UTC. ${counts}`}
+      accessibilityLabel={`${event.title}. ${category}. ${dates}. ${source}. ${counts}`}
       style={styles.row}
     >
       <Text style={styles.rowTitle}>{event.title}</Text>
-      <Text style={styles.meta}>{`${category} · ${starts} UTC`}</Text>
+      <Text style={styles.meta}>{`${category} · ${dates} · ${source}`}</Text>
       <Text style={styles.counts}>{counts}</Text>
     </View>
   );

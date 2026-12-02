@@ -11,18 +11,21 @@ function utcDay(date: Date, plusDays: number): string {
   return day.toISOString().slice(0, 10);
 }
 
-/** The start days (UTC, both included) of `period`, counted from `now`. */
+/**
+ * The start days (UTC, both included) of `period`, counted from `now`. «30 days» is today and 29
+ * more, like «last 30 days» of the metrics: the same name means the same span.
+ */
 export function periodRange(
   period: Period,
   now: Date = new Date(),
 ): Pick<EventQuery, 'startsFrom' | 'startsTo'> {
   switch (period) {
     case 'past30':
-      return { startsFrom: utcDay(now, -30), startsTo: utcDay(now, 0) };
+      return { startsFrom: utcDay(now, -29), startsTo: utcDay(now, 0) };
     case 'next30':
-      return { startsFrom: utcDay(now, 0), startsTo: utcDay(now, 30) };
+      return { startsFrom: utcDay(now, 0), startsTo: utcDay(now, 29) };
     case 'next90':
-      return { startsFrom: utcDay(now, 0), startsTo: utcDay(now, 90) };
+      return { startsFrom: utcDay(now, 0), startsTo: utcDay(now, 89) };
     default:
       return {};
   }

@@ -138,6 +138,12 @@
         "retryHint": "Torna a carregar els esdeveniments",
         "shown_one": "Es mostra {{count}} esdeveniment.",
         "shown_other": "Es mostren {{count}} esdeveniments.",
+        "source": {
+          "catalog": "Catàleg propi",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
         "subscriptions_one": "{{count}} subscripció",
         "subscriptions_other": "{{count}} subscripcions",
         "title": "Esdeveniments publicats"

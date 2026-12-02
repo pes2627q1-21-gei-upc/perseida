@@ -138,6 +138,12 @@
         "retryHint": "Load the events again",
         "shown_one": "Showing {{count}} event.",
         "shown_other": "Showing {{count}} events.",
+        "source": {
+          "catalog": "Own catalogue",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
         "subscriptions_one": "{{count}} subscription",
         "subscriptions_other": "{{count}} subscriptions",
         "title": "Published events"
