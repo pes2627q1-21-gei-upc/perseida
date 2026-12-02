@@ -203,7 +203,25 @@ async def test_tg55_c7_an_untitled_kind_uses_the_eclipse_the_calculation_found()
     assert setup.explanations.asked == [("lunar.eclipse.total", Language.EN)]
 
 
-async def test_tg55_c8_a_failing_calculation_gives_an_empty_lunar_sheet(
+@pytest.mark.parametrize("error", [OSError("ephemeris gone"), ValueError("bad date")])
+async def test_tg55_c8_an_expected_lunar_failure_gives_an_empty_sheet_with_a_warning(
+    caplog: pytest.LogCaptureFixture, error: Exception
+) -> None:
+    full = event(EventCategory.LUNAR, "Full Moon")
+    setup = Setup(full)
+    setup.lunar.error = error
+
+    with caplog.at_level(logging.WARNING):
+        details = await setup.service.get(full.id, Language.EN)
+
+    assert details.technical_data == LunarTechnicalData()
+    (record,) = caplog.records
+    assert record.levelno == logging.WARNING
+    assert record.exc_info is None
+    assert "Lunar figures unavailable" in record.getMessage()
+
+
+async def test_tg55_c8_an_unexpected_lunar_failure_is_logged_with_its_traceback(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     full = event(EventCategory.LUNAR, "Full Moon")
@@ -214,7 +232,10 @@ async def test_tg55_c8_a_failing_calculation_gives_an_empty_lunar_sheet(
         details = await setup.service.get(full.id, Language.EN)
 
     assert details.technical_data == LunarTechnicalData()
-    assert "Lunar figures unavailable" in caplog.text
+    (record,) = caplog.records
+    assert record.levelno == logging.ERROR
+    assert record.exc_info is not None
+    assert "Unexpected error" in record.getMessage()
 
 
 # meteor shower
@@ -262,6 +283,25 @@ async def test_tg55_c8_shower_data_that_does_not_validate_is_discarded_with_a_wa
 
     assert details.technical_data == MeteorShowerTechnicalData()
     assert "Discarded" in caplog.text
+
+
+async def test_tg55_c8_an_unexpected_shower_failure_is_logged_with_its_traceback(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object, **__: object) -> MeteorShowerTechnicalData:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(MeteorShowerTechnicalData, "model_validate", broken)
+    shower = event(EventCategory.METEOR_SHOWER, "Leonids 2026", technical_data={})
+    setup = Setup(shower)
+
+    with caplog.at_level(logging.WARNING):
+        details = await setup.service.get(shower.id, Language.EN)
+
+    assert details.technical_data == MeteorShowerTechnicalData()
+    (record,) = caplog.records
+    assert record.levelno == logging.ERROR
+    assert record.exc_info is not None
 
 
 # solar eclipse
@@ -352,3 +392,41 @@ async def test_tg55_c8_a_failing_usno_port_gives_the_sheet_without_local_view() 
 
     assert isinstance(details.technical_data, SolarEclipseTechnicalData)
     assert details.technical_data.local is None
+
+
+@pytest.mark.parametrize("error", [OSError("network"), ValueError("bad value")])
+async def test_tg55_c8_an_expected_usno_failure_is_a_warning_without_the_place(
+    caplog: pytest.LogCaptureFixture, error: Exception
+) -> None:
+    eclipse = event(EventCategory.SOLAR, ECLIPSE_TITLE)
+    setup = Setup(eclipse)
+    setup.solar.error = error
+
+    with caplog.at_level(logging.WARNING):
+        details = await setup.service.get(eclipse.id, Language.EN, 42.5, -5.0)
+
+    assert isinstance(details.technical_data, SolarEclipseTechnicalData)
+    assert details.technical_data.local is None
+    (record,) = caplog.records
+    assert record.levelno == logging.WARNING
+    assert record.exc_info is None
+    assert "42.5" not in record.getMessage()
+    assert "-5.0" not in record.getMessage()
+
+
+async def test_tg55_c8_an_unexpected_usno_failure_is_logged_with_its_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    eclipse = event(EventCategory.SOLAR, ECLIPSE_TITLE)
+    setup = Setup(eclipse)
+    setup.solar.error = RuntimeError("boom")
+
+    with caplog.at_level(logging.WARNING):
+        details = await setup.service.get(eclipse.id, Language.EN, 42.5, -5.0)
+
+    assert isinstance(details.technical_data, SolarEclipseTechnicalData)
+    assert details.technical_data.local is None
+    (record,) = caplog.records
+    assert record.levelno == logging.ERROR
+    assert record.exc_info is not None
+    assert "42.5" not in record.getMessage()
