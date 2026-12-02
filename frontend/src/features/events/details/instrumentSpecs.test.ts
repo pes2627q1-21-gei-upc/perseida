@@ -46,6 +46,10 @@ function withUnit(unit: string, spec: InstrumentSpec): InstrumentSpec {
   };
 }
 
+// What the mock t answers for a constellation: its key, with the code as the fallback text.
+const constellation = (code: string) =>
+  `events.details.constellations.${code}{"defaultValue":"${code}"}`;
+
 const DASH = '—';
 const missing = (key: string, iconKey: InstrumentSpec['iconKey'], extra = {}) =>
   card(key, iconKey, DASH, { a11yLabel: `${F(key)}: events.details.notAvailable`, ...extra });
@@ -145,10 +149,10 @@ describe('instrumentSpecs of a meteor shower', () => {
       withUnit('zhr', card('zhr', 'ShootingStar', '15', { featured: true })),
       card('peak', 'Calendar', 'Nov 17, 2026'),
       card('period', 'CalendarBlank', 'Nov 6, 2026 – Nov 30, 2026'),
-      card('radiant', 'Crosshair', 'Leo', {
+      card('radiant', 'Crosshair', constellation('Leo'), {
         caption: 'events.details.radiantCoordinates{"ra":"152.1","dec":"+22.0"}',
         a11yLabel:
-          `${F('radiant')}: Leo, ` +
+          `${F('radiant')}: ${constellation('Leo')}, ` +
           'events.details.radiantCoordinatesSpoken{"ra":"152.1","dec":"+22.0"}',
       }),
       withUnit('kmPerS', card('velocity', 'Lightning', '71.0')),
@@ -185,7 +189,7 @@ describe('instrumentSpecs of a meteor shower', () => {
       'en',
     );
 
-    expect(specs[3]).toEqual(card('radiant', 'Crosshair', 'Leo'));
+    expect(specs[3]).toEqual(card('radiant', 'Crosshair', constellation('Leo')));
   });
 });
 
@@ -315,6 +319,54 @@ describe('instrumentSpecs in every language', () => {
     const [, distance] = instrumentSpecs(lunarDetails, fixedT, 'ca');
 
     expect(distance?.a11yLabel).toBe('Distància: 363.300 quilòmetres');
+  });
+
+  it.each([
+    ['ca', 'Bessons'],
+    ['es', 'Géminis'],
+    ['en', 'Gemini'],
+  ])('names the radiant constellation, in %s', (language, name) => {
+    const specs = instrumentSpecs(
+      {
+        ...meteorShowerDetails,
+        technical_data: { ...meteorShowerDetails.technical_data, radiant_constellation: 'Gem' },
+      },
+      i18n.getFixedT(language),
+      language,
+    );
+
+    expect(specs[3]?.valueText).toBe(name);
+    expect(specs[3]?.a11yLabel).toContain(`: ${name}, `);
+  });
+
+  it.each([
+    ['ca', 'Óssa Menor'],
+    ['es', 'Osa Menor'],
+    ['en', 'Ursa Minor'],
+  ])('names the Little Bear (UMi), in %s', (language, name) => {
+    const specs = instrumentSpecs(
+      {
+        ...meteorShowerDetails,
+        technical_data: { ...meteorShowerDetails.technical_data, radiant_constellation: 'UMi' },
+      },
+      i18n.getFixedT(language),
+      language,
+    );
+
+    expect(specs[3]?.valueText).toBe(name);
+  });
+
+  it('falls back to the raw code of a constellation it has no name for', () => {
+    const specs = instrumentSpecs(
+      {
+        ...meteorShowerDetails,
+        technical_data: { ...meteorShowerDetails.technical_data, radiant_constellation: 'Xyz' },
+      },
+      i18n.getFixedT('ca'),
+      'ca',
+    );
+
+    expect(specs[3]?.valueText).toBe('Xyz');
   });
 
   it('says a value is not available, in Spanish', () => {
