@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 
 import type { AppError } from '../../../shared/errors';
-import type { Position } from '../../events/distance';
+import type { Position } from '../../../shared/location/position';
 import { FIVE_MINUTES_MS, retryOnceIfTransient } from '../../events/hooks/useEvents';
 import { fetchRecommendedZones, type RecommendedZone } from '../api/recommendedZones';
 

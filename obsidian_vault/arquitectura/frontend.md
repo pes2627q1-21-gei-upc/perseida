@@ -368,6 +368,15 @@ Només Android; iOS (APNs) és fora d'abast. No s'usa Expo Push Service: el toke
 - **Tancament de sessió:** `logout` envia el `device_token` a `POST /api/auth/logout` **abans** d'esborrar la sessió local, de manera que el servidor deixa d'enviar push a aquest dispositiu.
 - **No funciona a Expo Go:** cal una *build* de desenvolupament o l'APK. `app.json` apunta a `google-services.json` (ignorat per Git; no es versiona) i inclou el connector `expo-notifications`; l'APK de release l'escriu des del secret `GOOGLE_SERVICES_JSON_BASE64` abans del `prebuild` ([[0029-apk-android-a-github-releases-amb-obtainium]]).
 
+## Preferències de notificació (TG-74)
+
+Pantalla oculta `/notification-preferences` (a `HIDDEN_ROUTES`), oberta des del botó «Notificacions» del Perfil. No depèn que el dispositiu tingui push registrat ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Endpoint: `GET`/`PUT /api/users/me/notification-preferences`.
+
+- **Feature `features/notifications`:** `api/notificationPreferences.ts` (amb `withSession`; problem+json es converteix en `AppError`), hooks `useNotificationPreferences` i `useSaveNotificationPreferences` (en acabar bé posa la resposta a la memòria cau; **sense actualització optimista**) i `preferenceDraft.ts` (valors per defecte i `hasUnsavedChanges`).
+- **Pantalla:** un `Switch` per categoria (lunar, solar, pluja de meteors, llançament), antelacions amb `GelChip` (1 h, 1 d, 7 d; desactivades amb explicació si no hi ha cap categoria) i botó «Desa» actiu només si hi ha canvis. Guarda un esborrany local: en un error de desat no es perd res; «Desat» és una *live region* que s'amaga en canviar l'esborrany.
+- **Proximitat (`ProximityField`):** punt fix amb la ubicació actual (`useDeviceLocation`) i radi de 50, 100 o 500 km (100 per defecte); «Treu el filtre» posa els tres camps a `null`. Mai es mostren les coordenades. Si el permís es denega o la ubicació no és disponible, hi ha una explicació en una *live region* i es pot desar igualment sense filtre.
+- **Reutilització:** `useDeviceLocation` i el tipus `Position` són a `src/shared/location/` (abans a `events`; el fan servir `events`, `meeting-points` i `notifications`). `GelChip` accepta `disabled`.
+
 ## Distribució a Android (TG-329)
 
 L'APK de release es compila amb `android-release.yml` i es publica a GitHub Releases: vegeu [[0029-apk-android-a-github-releases-amb-obtainium]] i [[instal-lar-app-android]]. El config plugin `withAndroidRelease` aplica la signatura, la versió i Gradle.

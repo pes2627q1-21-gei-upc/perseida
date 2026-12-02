@@ -2,7 +2,7 @@ import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { Position } from '../../events/distance';
+import type { Position } from '../../../shared/location/position';
 import { useTheme } from '../../../shared/theme';
 import { GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
 import { LocationGate } from '../../events/components/LocationGate';

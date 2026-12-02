@@ -1,8 +1,4 @@
-/** A point on the Earth, in degrees (WGS 84). */
-export interface Position {
-  latitude: number;
-  longitude: number;
-}
+import type { Position } from '../../shared/location/position';
 
 /** Mean radius of the Earth, in kilometres. */
 const EARTH_RADIUS_KM = 6371;

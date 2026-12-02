@@ -245,6 +245,11 @@
     "NETWORK_ERROR": "No hay conexión. Comprueba la red e inténtalo de nuevo.",
     "NOT_FOUND": "No se ha encontrado lo que buscas.",
     "OBSERVATION_TIME_OUT_OF_RANGE": "Todavía no hay previsión para este evento.",
+    "NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED": "Has elegido una categoría más de una vez.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED": "Has elegido una antelación más de una vez.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED": "Elige al menos cuándo te avisamos.",
+    "NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE": "Hacen falta la ubicación y el radio a la vez.",
+    "NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE": "El radio debe estar entre 1 y 20.000 km.",
     "WEATHER_UNAVAILABLE": "Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato.",
     "POST_FORBIDDEN": "Solo quien ha escrito esta publicación puede editarla o borrarla.",
     "POST_NOT_FOUND": "Esta publicación ya no existe.",
@@ -541,9 +546,46 @@
     "title": "Pregunta del día"
   },
   "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Lluvia de meteoros",
+      "launch": "Lanzamientos"
+    },
+    "categoriesTitle": "Qué quieres recibir",
     "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
     "dismiss": "Cerrar",
+    "leadTimes": {
+      "1h": "1 hora antes",
+      "1d": "1 día antes",
+      "7d": "7 días antes"
+    },
+    "leadTimesTitle": "Cuándo te avisamos",
+    "loadingLabel": "Cargando las preferencias de notificación",
+    "noCategoriesHint": "Activa al menos una categoría para elegir cuándo te avisamos.",
+    "noLeadTimesHint": "Elige al menos cuándo te avisamos para poder guardar.",
     "openSettings": "Abrir los ajustes",
+    "profileButton": "Notificaciones",
+    "proximity": {
+      "title": "Cerca de mí",
+      "useLocation": "Usar mi ubicación",
+      "saved": "Ubicación guardada",
+      "clear": "Quitar el filtro",
+      "radiusLabel": "Radio de distancia",
+      "radius": {
+        "50": "50 km",
+        "100": "100 km",
+        "500": "500 km"
+      },
+      "denied": "No tenemos permiso para ver dónde estás. Si quieres este filtro, activa la ubicación en los ajustes del dispositivo. Puedes guardar las preferencias igualmente.",
+      "unavailable": "Ahora mismo no podemos saber dónde estás. Comprueba que la ubicación del dispositivo esté activada e inténtalo de nuevo."
+    },
+    "retry": "Volver a intentarlo",
+    "retryHint": "Vuelve a cargar las preferencias",
+    "save": "Guardar",
+    "saved": "Preferencias guardadas",
+    "saving": "Guardando…",
+    "title": "Notificaciones",
     "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
   },
   "outings": {

@@ -1,7 +1,7 @@
 import { api } from '../../../shared/api/client';
 import { AppError } from '../../../shared/errors';
 import { authHeaders } from '../../auth/authHeaders';
-import type { Position } from '../../events/distance';
+import type { Position } from '../../../shared/location/position';
 
 // TODO(TG-71): provisional contract; replace with generated types when the endpoint is published
 export interface RecommendedZone {

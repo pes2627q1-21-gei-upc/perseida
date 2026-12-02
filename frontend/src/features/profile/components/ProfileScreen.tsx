@@ -1,5 +1,6 @@
 import type { Icon } from 'phosphor-react-native';
-import { User, Users } from 'phosphor-react-native';
+import { Bell, User, Users } from 'phosphor-react-native';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, SkyBackground } from '../../../shared/ui';
+import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { AchievementProgressSection, AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
 import { LanguageMenu } from '../../language';
@@ -19,6 +20,7 @@ export function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const { data, isLoading, isError, error, refetch } = useUserProfile();
@@ -172,6 +174,18 @@ export function ProfileScreen() {
               ))}
 
               <View style={styles.logout}>
+                <QuietButton
+                  label={t('notifications.profileButton')}
+                  onPress={() => router.push('/notification-preferences')}
+                  icon={
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <Bell size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                    </View>
+                  }
+                />
                 <LogoutButton />
               </View>
             </>
