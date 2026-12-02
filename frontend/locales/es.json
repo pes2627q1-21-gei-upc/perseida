@@ -118,6 +118,57 @@
     "skipToContent": "Salta al contenido",
     "topBar": {
       "label": "Barra superior del panel"
+    },
+    "users": {
+      "title": "Usuarios",
+      "search": {
+        "label": "Buscar usuarios",
+        "placeholder": "Busca por nombre o correo"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "active": "Activos",
+        "suspended": "Suspendidos",
+        "banned": "Bloqueados"
+      },
+      "list": {
+        "label": "Lista de usuarios"
+      },
+      "loading": "Cargando los usuarios",
+      "empty": {
+        "none": "Todavía no hay ningún usuario.",
+        "filtered": "No hay ningún usuario para estos criterios."
+      },
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar los usuarios",
+      "loadMore": "Cargar más",
+      "count_one": "{{count}} usuario",
+      "count_other": "{{count}} usuarios",
+      "columns": {
+        "name": "Nombre",
+        "email": "Correo",
+        "role": "Rol",
+        "status": "Estado",
+        "memberSince": "Miembro desde"
+      },
+      "role": {
+        "user": "Observador",
+        "moderator": "Moderador",
+        "admin": "Administrador"
+      },
+      "status": {
+        "active": "Activo",
+        "suspended": "Suspendido",
+        "banned": "Bloqueado"
+      },
+      "noName": "Sin nombre",
+      "suspension": {
+        "reason": "Motivo: {{reason}}",
+        "on": "Suspendido el {{date}}",
+        "by": "por {{name}}",
+        "byAdmin": "por un administrador"
+      }
     }
   },
   "apod": {

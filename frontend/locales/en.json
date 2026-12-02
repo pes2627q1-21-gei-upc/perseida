@@ -118,6 +118,57 @@
     "skipToContent": "Skip to content",
     "topBar": {
       "label": "Panel top bar"
+    },
+    "users": {
+      "title": "Users",
+      "search": {
+        "label": "Search users",
+        "placeholder": "Search by name or email"
+      },
+      "filter": {
+        "label": "Filter by status",
+        "all": "All",
+        "active": "Active",
+        "suspended": "Suspended",
+        "banned": "Blocked"
+      },
+      "list": {
+        "label": "List of users"
+      },
+      "loading": "Loading the users",
+      "empty": {
+        "none": "There are no users yet.",
+        "filtered": "No users match these criteria."
+      },
+      "retry": "Try again",
+      "retryHint": "Load the users again",
+      "loadMore": "Load more",
+      "count_one": "{{count}} user",
+      "count_other": "{{count}} users",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "status": "Status",
+        "memberSince": "Member since"
+      },
+      "role": {
+        "user": "Observer",
+        "moderator": "Moderator",
+        "admin": "Administrator"
+      },
+      "status": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "banned": "Blocked"
+      },
+      "noName": "No name",
+      "suspension": {
+        "reason": "Reason: {{reason}}",
+        "on": "Suspended on {{date}}",
+        "by": "by {{name}}",
+        "byAdmin": "by an administrator"
+      }
     }
   },
   "apod": {

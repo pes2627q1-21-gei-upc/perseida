@@ -1,0 +1,283 @@
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Text, TextInput, useWindowDimensions, View } from 'react-native';
+
+import { focusRingShadow, type Theme, useTheme } from '../../../../shared/theme';
+import { GelButton, GelSegmented, GlassPanel, StatusPanel } from '../../../../shared/ui';
+import type { AdminUser, AdminUserStatus } from '../../api/adminUsers';
+import { useAdminUsers } from '../../hooks/useAdminUsers';
+import { formatMemberSince } from '../formatMemberSince';
+import { useDebouncedValue } from '../useDebouncedValue';
+import { StatusBadge } from './StatusBadge';
+import { SuspensionDetail } from './SuspensionDetail';
+import { UserAvatar } from './UserAvatar';
+
+const SEARCH_DELAY_MS = 300;
+type StatusFilter = 'all' | AdminUserStatus;
+
+interface Props {
+  /** What goes in each row or card of an account (suspend, reactivate): added by TG-692+. */
+  renderActions?: (user: AdminUser) => ReactNode;
+}
+
+function useUserTexts() {
+  const { t, i18n } = useTranslation();
+  return {
+    t,
+    name: (user: AdminUser) => user.display_name?.trim() || t('admin.users.noName'),
+    role: (user: AdminUser) => t(`admin.users.role.${user.role}`),
+    since: (user: AdminUser) => formatMemberSince(user.created_at, i18n.language),
+  };
+}
+
+function StatusCell({ user, actions }: { user: AdminUser; actions: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: theme.spacing.sm }}>
+      <StatusBadge status={user.status} />
+      {user.status === 'suspended' && user.suspension ? (
+        <SuspensionDetail suspension={user.suspension} />
+      ) : null}
+      {actions}
+    </View>
+  );
+}
+
+function UserTable({ users, renderActions }: { users: AdminUser[] } & Props) {
+  const theme = useTheme();
+  const { t, name, role, since } = useUserTexts();
+  const styles = screenStyles(theme);
+  const columns = ['name', 'email', 'role', 'status', 'memberSince'] as const;
+
+  return (
+    <View testID="users-table" role="table" aria-label={t('admin.users.list.label')}>
+      <View role="row" style={styles.row}>
+        {columns.map((column) => (
+          <Text
+            key={column}
+            role="columnheader"
+            style={[styles.cell, styles.headerText, column === 'status' && styles.wide]}
+          >
+            {t(`admin.users.columns.${column}`)}
+          </Text>
+        ))}
+      </View>
+      {users.map((user) => (
+        <View key={user.id} testID={`user-row-${user.id}`} role="row" style={styles.rowBody}>
+          <View testID="user-cell" role="cell" style={[styles.cell, styles.nameCell]}>
+            <UserAvatar user={user} />
+            <Text style={styles.strong}>{name(user)}</Text>
+          </View>
+          <View testID="user-cell" role="cell" style={styles.cell}>
+            <Text style={styles.text}>{user.email}</Text>
+          </View>
+          <View testID="user-cell" role="cell" style={styles.cell}>
+            <Text style={styles.text}>{role(user)}</Text>
+          </View>
+          <View testID="user-cell" role="cell" style={[styles.cell, styles.wide]}>
+            <StatusCell user={user} actions={renderActions?.(user)} />
+          </View>
+          <View testID="user-cell" role="cell" style={styles.cell}>
+            <Text style={styles.text}>{since(user)}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function UserCards({ users, renderActions }: { users: AdminUser[] } & Props) {
+  const theme = useTheme();
+  const { t, name, role, since } = useUserTexts();
+  const styles = screenStyles(theme);
+
+  return (
+    <View
+      testID="users-cards"
+      role="list"
+      aria-label={t('admin.users.list.label')}
+      style={styles.cards}
+    >
+      {users.map((user) => (
+        <View key={user.id} testID={`user-card-${user.id}`} role="listitem" style={styles.card}>
+          <View style={styles.nameCell}>
+            <UserAvatar user={user} />
+            <View style={styles.grow}>
+              <Text style={styles.strong}>{name(user)}</Text>
+              <Text style={styles.text}>{user.email}</Text>
+            </View>
+          </View>
+          <Text style={styles.text}>{role(user)}</Text>
+          <StatusCell user={user} actions={renderActions?.(user)} />
+          <Text style={styles.text}>
+            {t('admin.users.columns.memberSince')}: {since(user)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * List of accounts for administrators (TG-78): search, state filter, table from tablet width
+ * (cards under it), states loading / empty / error and a «load more» button. The landmarks
+ * (main, banner) belong to AdminShell.
+ */
+export function UsersScreen({ renderActions }: Props) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const q = useDebouncedValue(search.trim(), SEARCH_DELAY_MS);
+  const query = useAdminUsers({ q, ...(status !== 'all' && { status }) });
+  const styles = screenStyles(theme);
+
+  const users = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const filtered = q !== '' || status !== 'all';
+  const texts = {
+    loadingLabel: t('admin.users.loading'),
+    retry: t('admin.users.retry'),
+    retryHint: t('admin.users.retryHint'),
+  };
+
+  let body: ReactNode;
+  if (query.isPending) {
+    body = <StatusPanel state="loading" texts={texts} />;
+  } else if (query.isError && !query.data) {
+    body = (
+      <StatusPanel
+        state="error"
+        texts={texts}
+        code={query.error.code}
+        onRetry={query.error.retryable ? () => void query.refetch() : undefined}
+      />
+    );
+  } else if (users.length === 0) {
+    body = (
+      <GlassPanel>
+        <Text accessibilityLiveRegion="polite" style={styles.emptyText}>
+          {t(filtered ? 'admin.users.empty.filtered' : 'admin.users.empty.none')}
+        </Text>
+      </GlassPanel>
+    );
+  } else {
+    body = (
+      <>
+        {width >= theme.breakpoints.tablet ? (
+          <UserTable users={users} renderActions={renderActions} />
+        ) : (
+          <UserCards users={users} renderActions={renderActions} />
+        )}
+        {query.hasNextPage ? (
+          <GelButton
+            label={t('admin.users.loadMore')}
+            busy={query.isFetchingNextPage}
+            onPress={() => void query.fetchNextPage()}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <View style={styles.page}>
+      <GlassPanel>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {t('admin.users.title')}
+          </Text>
+          <TextInput
+            accessibilityRole="search"
+            accessibilityLabel={t('admin.users.search.label')}
+            placeholder={t('admin.users.search.placeholder')}
+            placeholderTextColor={theme.colors.text.secondary}
+            value={search}
+            onChangeText={setSearch}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            returnKeyType="search"
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[
+              styles.input,
+              searchFocused && { boxShadow: focusRingShadow(theme.colors.focusRing) },
+            ]}
+          />
+          <GelSegmented<StatusFilter>
+            kind="choice"
+            accessibilityLabel={t('admin.users.filter.label')}
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: 'all', label: t('admin.users.filter.all') },
+              { value: 'active', label: t('admin.users.filter.active') },
+              { value: 'suspended', label: t('admin.users.filter.suspended') },
+              { value: 'banned', label: t('admin.users.filter.banned') },
+            ]}
+          />
+          {/* The region is there from the start, empty, so the count is announced when it fills. */}
+          <View testID="users-count" accessibilityLiveRegion="polite" aria-live="polite">
+            {query.data ? (
+              <Text style={styles.text}>{t('admin.users.count', { count: users.length })}</Text>
+            ) : null}
+          </View>
+        </View>
+      </GlassPanel>
+      {body}
+    </View>
+  );
+}
+
+// Purely visual styles, left out of mutation testing on purpose (convencions/testing.md).
+// Stryker disable all
+function screenStyles(theme: Theme) {
+  const { spacing, colors, typography, radii } = theme;
+  return {
+    page: { gap: spacing.lg },
+    header: { gap: spacing.md },
+    title: { ...typography.headline, color: colors.text.primary },
+    input: {
+      minHeight: theme.touch.min,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: colors.surface.glassBorder,
+      backgroundColor: colors.surface.glassSolid,
+      color: colors.text.primary,
+      ...typography.body,
+    },
+    text: { ...typography.body, color: colors.text.primary },
+    strong: { ...typography.bodyStrong, color: colors.text.primary, flexShrink: 1 },
+    headerText: { ...typography.bodyStrong, color: colors.text.secondary },
+    emptyText: { ...typography.body, textAlign: 'center', color: colors.text.primary },
+    grow: { flex: 1 },
+    // Rows and cards sit on a solid surface (glass is only for floating layers).
+    row: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.md },
+    rowBody: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      alignItems: 'flex-start',
+      padding: spacing.md,
+      marginTop: spacing.sm,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      borderColor: colors.surface.glassBorder,
+      backgroundColor: colors.surface.glassSolid,
+    },
+    cell: { flex: 1, minWidth: 0 },
+    wide: { flex: 2 },
+    nameCell: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    cards: { gap: spacing.md },
+    card: {
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      borderColor: colors.surface.glassBorder,
+      backgroundColor: colors.surface.glassSolid,
+    },
+  } as const;
+}
+// Stryker restore all

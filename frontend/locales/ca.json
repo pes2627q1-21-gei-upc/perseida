@@ -118,6 +118,57 @@
     "skipToContent": "Salta al contingut",
     "topBar": {
       "label": "Barra superior del panell"
+    },
+    "users": {
+      "title": "Usuaris",
+      "search": {
+        "label": "Cerca usuaris",
+        "placeholder": "Cerca per nom o correu"
+      },
+      "filter": {
+        "label": "Filtra per estat",
+        "all": "Tots",
+        "active": "Actius",
+        "suspended": "Suspesos",
+        "banned": "Bloquejats"
+      },
+      "list": {
+        "label": "Llista d'usuaris"
+      },
+      "loading": "Carregant els usuaris",
+      "empty": {
+        "none": "Encara no hi ha cap usuari.",
+        "filtered": "No hi ha cap usuari per a aquests criteris."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar els usuaris",
+      "loadMore": "Carrega'n més",
+      "count_one": "{{count}} usuari",
+      "count_other": "{{count}} usuaris",
+      "columns": {
+        "name": "Nom",
+        "email": "Correu",
+        "role": "Rol",
+        "status": "Estat",
+        "memberSince": "Membre des de"
+      },
+      "role": {
+        "user": "Observador",
+        "moderator": "Moderador",
+        "admin": "Administrador"
+      },
+      "status": {
+        "active": "Actiu",
+        "suspended": "Suspès",
+        "banned": "Bloquejat"
+      },
+      "noName": "Sense nom",
+      "suspension": {
+        "reason": "Motiu: {{reason}}",
+        "on": "Suspès el {{date}}",
+        "by": "per {{name}}",
+        "byAdmin": "per un administrador"
+      }
     }
   },
   "apod": {

@@ -56,7 +56,7 @@ export function useSuspendUser() {
       snapshot: await rows.apply(userId, (user) => ({
         ...user,
         status: 'suspended',
-        suspension: { reason, at: new Date().toISOString(), by: null },
+        suspension: { reason, at: new Date().toISOString(), by: null, by_display_name: null },
       })),
     }),
     onError: (_error, _variables, context) => rows.rollback(context?.snapshot),
