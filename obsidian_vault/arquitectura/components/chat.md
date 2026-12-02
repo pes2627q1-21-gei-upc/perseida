@@ -98,7 +98,7 @@ Claus i canals de Redis a [[redis]]; taules a [[postgres]] i [[model-de-domini#P
 
 ## Xat de sortida (TG-668)
 
-La sala és la mateixa entitat (`ChatRoom`) i la mateixa taula (`chat_rooms`) que la d'esdeveniment: `RoomTarget` (`kind`, `ref_id`) diu de què penja, i `ChatService` hi aplica les mateixes regles (idempotència, límit, moderació, historial, difusió). L'**accés** depèn del tipus: subscripció per als esdeveniments, participació (`outing_participants`, port `OutingParticipation`) per a les sortides. Una participant que deixa la sortida perd l'accés a l'historial i la sala es tanca als seus sockets oberts. Model, migracions i deute (excepció d'import-linter, esborrat sense revocació, `downgrade`, atomicitat en crear) a [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; taules a [[postgres]]; participació a [[api#Sortides d'observació (TG-629)]]; client a [[frontend#Xat de sortida i participació (TG-668)]].
+La sala és la mateixa entitat (`ChatRoom`) i la mateixa taula (`chat_rooms`) que la d'esdeveniment: `RoomTarget` (`kind`, `ref_id`) diu de què penja, i `ChatService` hi aplica les mateixes regles (idempotència, límit, moderació, historial, difusió). L'**accés** depèn del tipus: subscripció per als esdeveniments, participació (`outing_participants`, port `OutingParticipation`) per a les sortides. Una participant que deixa la sortida perd l'accés a l'historial i la sala es tanca als seus sockets oberts. Model, migracions i deute (excepció d'import-linter, esborrat sense revocació, `downgrade`) a [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; taules a [[postgres]]; participació a [[api#Sortides d'observació (TG-629)]]; client a [[frontend#Xat de sortida i participació (TG-668)]].
 
 ## Xat directe (TG-65, en curs)
 
