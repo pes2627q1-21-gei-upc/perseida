@@ -179,14 +179,13 @@ describe('EventDetailsScreen sheet', () => {
     expect(screen.getByText(t('events.category.launch'))).toBeOnTheScreen();
   });
 
-  it('gives the technical data and the explanation their headings', async () => {
+  it('gives the technical data its heading and the explanation only the one of its card', async () => {
     show({ data: launchDetails });
     await open();
 
     expect(screen.getByRole('header', { name: t('events.details.sectionData') })).toBeOnTheScreen();
-    expect(
-      screen.getByRole('header', { name: t('events.details.sectionExplanation') }),
-    ).toBeOnTheScreen();
+    // The card of the explanation brings its own heading: there is no second one before it.
+    expect(screen.queryByRole('header', { name: 'Per què passa' })).toBeNull();
     expect(screen.getByRole('header', { name: launchDetails.explanation.title })).toBeOnTheScreen();
     expect(screen.getByText(launchDetails.explanation.body)).toBeOnTheScreen();
   });
