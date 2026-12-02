@@ -589,6 +589,8 @@
     "details": {
       "title": "Fitxa tècnica",
       "loading": "Carregant la fitxa tècnica",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la fitxa tècnica",
       "notAvailable": "no disponible",
       "sectionData": "Dades tècniques",
       "sectionExplanation": "Per què passa",
@@ -654,6 +656,7 @@
       "local": {
         "title": "Des de la teva ubicació",
         "locating": "Buscant la teva ubicació…",
+        "loading": "Calculant l'eclipsi des de la teva ubicació…",
         "denied": "Per calcular l'eclipsi des d'on ets necessitem la teva ubicació. Només s'usa per a això.",
         "ask": "Demana el permís un altre cop",
         "openSettings": "Obre la configuració",

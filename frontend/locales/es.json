@@ -589,6 +589,8 @@
     "details": {
       "title": "Ficha técnica",
       "loading": "Cargando la ficha técnica",
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar la ficha técnica",
       "notAvailable": "no disponible",
       "sectionData": "Datos técnicos",
       "sectionExplanation": "Por qué ocurre",
@@ -654,6 +656,7 @@
       "local": {
         "title": "Desde tu ubicación",
         "locating": "Buscando tu ubicación…",
+        "loading": "Calculando el eclipse desde tu ubicación…",
         "denied": "Para calcular el eclipse desde donde estás necesitamos tu ubicación. Solo se usa para eso.",
         "ask": "Pedir el permiso otra vez",
         "openSettings": "Abrir los ajustes",
