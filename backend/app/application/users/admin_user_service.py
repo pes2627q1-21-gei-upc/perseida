@@ -1,0 +1,135 @@
+import logging
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from app.application.shared.cursor import decode_cursor, encode_cursor
+from app.application.shared.error_codes import USER_NOT_FOUND
+from app.application.shared.errors import ExternalServiceError
+from app.application.users.errors import INVALID_USER_CURSOR
+from app.domain.auth.ports import SessionStore
+from app.domain.shared.errors import NotFoundError
+from app.domain.users.models import AccountStatus, Role, User
+from app.domain.users.ports import (
+    UserAdminRepository,
+    UserCursor,
+    UserListQuery,
+    UserRepository,
+)
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_PAGE_SIZE = 25
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass(frozen=True, slots=True)
+class UserAdminPage:
+    """A page of accounts and the opaque cursor of the next one."""
+
+    items: list[User]
+    next_cursor: str | None = None
+
+
+class UserAdminService:
+    def __init__(
+        self,
+        users: UserRepository,
+        admin_users: UserAdminRepository,
+        sessions: SessionStore,
+        now: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        self._users = users
+        self._admin_users = admin_users
+        self._sessions = sessions
+        self._now = now
+
+    async def list_users(
+        self,
+        *,
+        q: str | None = None,
+        status: AccountStatus | None = None,
+        role: Role | None = None,
+        limit: int = DEFAULT_PAGE_SIZE,
+        cursor: str | None = None,
+    ) -> UserAdminPage:
+        """Return a page of accounts matching the filters.
+
+        Raises:
+            ValidationError: INVALID_USER_CURSOR if ``cursor`` is malformed.
+        """
+        position = None
+        if cursor is not None:
+            created_at, id_ = decode_cursor(cursor, INVALID_USER_CURSOR)
+            position = UserCursor(created_at, id_)
+        page = await self._admin_users.list_users(
+            UserListQuery(q=q, status=status, role=role, limit=limit, cursor=position)
+        )
+        next_cursor = (
+            encode_cursor(page.next_cursor.created_at, page.next_cursor.id)
+            if page.next_cursor is not None
+            else None
+        )
+        return UserAdminPage(items=page.items, next_cursor=next_cursor)
+
+    async def suspend(self, admin: User, user_id: uuid.UUID, reason: str) -> User:
+        """Suspend an account and close its sessions.
+
+        The suspension is saved first; if the session store is down the account
+        stays suspended and the access token expires on its own.
+
+        Raises:
+            NotFoundError: USER_NOT_FOUND if the account does not exist or is
+                deleted.
+            ConflictError: ACCOUNT_NOT_SUSPENDABLE, ACCOUNT_ALREADY_SUSPENDED,
+                CANNOT_SUSPEND_SELF or CANNOT_SUSPEND_ADMIN.
+            ValidationError: the reason is empty or too long.
+        """
+        target = await self._get_existing(user_id)
+        at = self._now()
+        suspended = target.suspend(reason, admin.id, at)
+        await self._admin_users.save_suspension(suspended)
+        try:
+            await self._sessions.revoke_all(target.google_sub)
+        except ExternalServiceError:
+            logger.warning("Could not revoke the sessions of a suspended account")
+        self._audit("user suspended", admin, target, at)
+        return suspended
+
+    async def reactivate(self, user_id: uuid.UUID, admin: User) -> User:
+        """Lift the suspension of an account; idempotent on an active one.
+
+        Raises:
+            NotFoundError: USER_NOT_FOUND if the account does not exist or is
+                deleted.
+            ConflictError: ACCOUNT_NOT_SUSPENDABLE if it is banned.
+        """
+        target = await self._get_existing(user_id)
+        reactivated = target.reactivate()
+        if target.status is AccountStatus.ACTIVE:
+            return target
+        await self._admin_users.save_suspension(reactivated)
+        self._audit("user reactivated", admin, target, self._now())
+        return reactivated
+
+    async def _get_existing(self, user_id: uuid.UUID) -> User:
+        user = await self._users.get_by_id(user_id)
+        if user is None or user.is_deleted:
+            raise NotFoundError(USER_NOT_FOUND, "User not found")
+        return user
+
+    def _audit(self, action: str, admin: User, target: User, at: datetime) -> None:
+        # Ids and time only: never the email, the reason or the Google sub.
+        logger.info(
+            action,
+            extra={
+                "action": action,
+                "actor_id": str(admin.id),
+                "target_id": str(target.id),
+                "at": at.isoformat(),
+            },
+        )
