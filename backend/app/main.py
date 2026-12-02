@@ -162,7 +162,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     app.state.sky_conditions_lock = asyncio.Lock()
                     # JPL: close approaches and impact risk of asteroids (TG-54).
                     app.state.jpl = build_jpl_client(jpl_settings, jpl_http)
-                    app.state.asteroids_lock = asyncio.Lock()
+                    app.state.asteroids_approaches_lock = asyncio.Lock()
+                    app.state.asteroids_risks_lock = asyncio.Lock()
                     # One instance per process: LL2 enforces its quota and
                     # Skyfield loads the ephemeris once (ADR-0031).
                     app.state.event_sources = [

@@ -23,10 +23,17 @@ def build_jpl_client(settings: JplSettings, http: httpx.AsyncClient) -> JplClien
 
 
 def get_asteroid_service(conn: HTTPConnection, cache: CacheDep) -> AsteroidService:
-    # Light object over the client and the lock built in the lifespan, and the
-    # Redis cache. One lock per process: there is a single one (ADR-0003).
+    # Light object over the client and the locks built in the lifespan, and the
+    # Redis cache. One lock per source and process: there is a single one
+    # (ADR-0003).
     state = conn.app.state
-    return AsteroidService(state.jpl, state.jpl, cache, lock=state.asteroids_lock)
+    return AsteroidService(
+        state.jpl,
+        state.jpl,
+        cache,
+        approaches_lock=state.asteroids_approaches_lock,
+        risks_lock=state.asteroids_risks_lock,
+    )
 
 
 AsteroidServiceDep = Annotated[AsteroidService, Depends(get_asteroid_service)]
