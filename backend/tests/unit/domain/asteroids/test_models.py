@@ -78,8 +78,10 @@ def test_tg54_c1_an_approach_without_absolute_magnitude_is_valid() -> None:
     ids=["blank", "distance", "min", "max", "velocity", "naive-date"],
 )
 def test_tg54_c7_an_unusable_approach_is_rejected(overrides: dict[str, object]) -> None:
+    values = _approach().model_dump() | overrides
+
     with pytest.raises(PydanticValidationError):
-        _approach(**overrides)
+        CloseApproach.model_validate(values)
 
 
 @pytest.mark.parametrize(
