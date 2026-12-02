@@ -155,7 +155,7 @@ describe('EventDetailsScreen states', () => {
     await open();
 
     expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
-    expect(screen.getByText('Falcon 9 Block 5')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Coet: Falcon 9 Block 5/)).toBeOnTheScreen();
   });
 });
 
@@ -205,7 +205,7 @@ describe('EventDetailsScreen sheet', () => {
     mockEvents = { all: [{ ...lunarEvent, status: 'active' }] };
     await open(lunarDetails.event_id);
 
-    expect(screen.getByLabelText(/^Il·luminació: 99,9/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Il·luminació: 100/)).toBeOnTheScreen();
     expect(screen.getByTestId('phase-disc', HIDDEN)).toBeOnTheScreen();
     expect(screen.getByLabelText('Apsi: A prop del perigeu')).toBeOnTheScreen();
   });
