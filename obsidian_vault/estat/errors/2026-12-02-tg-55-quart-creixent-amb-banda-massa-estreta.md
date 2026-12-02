@@ -4,7 +4,7 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-02"
 us: ["TG-55"]
-font: "Sessió de TG-55 (02/12/2026), càlcul lunar amb Skyfield (backend, PR2)"
+font: "Sessió de TG-55 (02/12/2026), càlcul lunar amb Skyfield (backend, PR1)"
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/unit/infrastructure/events/test_skyfield_lunar.py::test_a_week_after_the_new_moon_it_is_a_half_moon"
