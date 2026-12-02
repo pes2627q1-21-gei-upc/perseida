@@ -152,7 +152,12 @@ describe('suspendUser (TG-78, TG-690)', () => {
   it('asks PUT /api/admin/users/{user_id}/suspension with the reason as is', async () => {
     const suspended = makeAdminUser(1, {
       status: 'suspended',
-      suspension: { reason: '  spam  ', at: '2026-12-01T10:00:00Z', by: USER_ID },
+      suspension: {
+        reason: '  spam  ',
+        at: '2026-12-01T10:00:00Z',
+        by: USER_ID,
+        by_display_name: 'Ada',
+      },
     });
     const calls = mockFetch(() => jsonResponse(suspended));
     const { suspendUser } = load();

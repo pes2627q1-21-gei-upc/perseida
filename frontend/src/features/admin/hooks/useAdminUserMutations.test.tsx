@@ -96,7 +96,7 @@ describe('useSuspendUser (TG-78, TG-690)', () => {
     await waitFor(() =>
       expect(rowIn(client.getQueryData<Cache>(adminUserKeys.list({})), TARGET.id)).toMatchObject({
         status: 'suspended',
-        suspension: { reason: 'spam', at: NOW.toISOString(), by: null },
+        suspension: { reason: 'spam', at: NOW.toISOString(), by: null, by_display_name: null },
       }),
     );
     expect(result.current.isPending).toBe(true);
@@ -208,7 +208,12 @@ describe('useSuspendUser (TG-78, TG-690)', () => {
 describe('useReactivateUser (TG-78, TG-690)', () => {
   const SUSPENDED = makeAdminUser(1, {
     status: 'suspended',
-    suspension: { reason: 'spam', at: '2026-11-30T10:00:00Z', by: OTHER.id },
+    suspension: {
+      reason: 'spam',
+      at: '2026-11-30T10:00:00Z',
+      by: OTHER.id,
+      by_display_name: 'Ada',
+    },
   });
 
   async function seedSuspended() {

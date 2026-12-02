@@ -19,6 +19,12 @@ jest.mock('expo-blur', () => {
   };
 });
 
+// Who is signed in decides the cards (TG-78 TG-691): AdminGate has already loaded the user.
+let mockUser: { role: 'user' | 'moderator' | 'admin' } | undefined;
+jest.mock('../../auth/hooks/useCurrentUser', () => ({
+  useCurrentUser: () => ({ data: mockUser }),
+}));
+
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
@@ -35,6 +41,10 @@ function renderHome(sections?: readonly PanelSection[]) {
   );
 }
 
+beforeEach(() => {
+  mockUser = { role: 'admin' };
+});
+
 afterEach(() => jest.clearAllMocks());
 
 describe('PanelHome (TG-77 criteri 6)', () => {
@@ -44,11 +54,40 @@ describe('PanelHome (TG-77 criteri 6)', () => {
     expect(screen.getByRole('header', { name: WELCOME })).toBeOnTheScreen();
   });
 
-  it('has no sections yet: TG-78, TG-79 and TG-80 add theirs to PANEL_SECTIONS', async () => {
-    expect(PANEL_SECTIONS).toEqual([]);
+  it('registers the users section of TG-78 in PANEL_SECTIONS, for admins only', async () => {
+    expect(PANEL_SECTIONS.map((section) => section.href)).toContain('/panel/users');
+  });
+
+  it('shows an admin the «Usuaris» card, as a link', async () => {
+    await renderHome();
+
+    expect(screen.getByRole('link', { name: 'Usuaris' })).toBeOnTheScreen();
+  });
+
+  it('opens the users page from the «Usuaris» card', async () => {
+    await renderHome();
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Usuaris' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/panel/users');
+  });
+
+  it('shows a moderator no «Usuaris» card (it is for admins only)', async () => {
+    mockUser = { role: 'moderator' };
 
     await renderHome();
 
+    expect(screen.getByRole('header', { name: WELCOME })).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: 'Usuaris' })).not.toBeOnTheScreen();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('shows no card while the signed-in user is not loaded', async () => {
+    mockUser = undefined;
+
+    await renderHome();
+
+    expect(screen.getByRole('header', { name: WELCOME })).toBeOnTheScreen();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
@@ -65,6 +104,19 @@ describe('PanelHome (TG-77 criteri 6)', () => {
       expect(screen.getAllByRole('link')).toHaveLength(2);
       expect(screen.getByRole('link', { name: 'Sense accés' })).toBeOnTheScreen();
       expect(screen.getByRole('link', { name: 'Tanca la sessió' })).toBeOnTheScreen();
+    });
+
+    it('draws only the sections the role of the person allows', async () => {
+      mockUser = { role: 'moderator' };
+
+      await renderHome([
+        { href: '/panel/prova', titleKey: 'admin.noAccess.title' },
+        { href: '/panel/altra', titleKey: 'auth.logout', roles: ['admin'] },
+      ]);
+
+      expect(screen.getAllByRole('link')).toHaveLength(1);
+      expect(screen.getByRole('link', { name: 'Sense accés' })).toBeOnTheScreen();
+      expect(screen.queryByRole('link', { name: 'Tanca la sessió' })).not.toBeOnTheScreen();
     });
 
     it('shows a focus ring on the card the keyboard is on, and only on that one', async () => {
