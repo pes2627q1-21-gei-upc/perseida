@@ -593,7 +593,6 @@
       "retryHint": "Vuelve a cargar la ficha técnica",
       "notAvailable": "no disponible",
       "sectionData": "Datos técnicos",
-      "sectionExplanation": "Por qué ocurre",
       "phase": { "waxing": "Luna creciente", "waning": "Luna menguante" },
       "fields": {
         "status": "Estado",

@@ -19,7 +19,6 @@ import { InstrumentGrid } from './InstrumentGrid';
 import { cardOf } from './instrumentCards';
 import { PhaseDisc } from './PhaseDisc';
 import { Reveal } from './Reveal';
-import { SectionHeading } from './SectionHeading';
 import { SolarLocalPanel } from './SolarLocalPanel';
 
 export type DetailsStatus = 'missing' | 'loading' | 'error' | 'ready';
@@ -90,7 +89,6 @@ function Sheet({
         paddingRight: insets.right + spacing.md,
       },
     ],
-    section: { gap: spacing.md },
   };
   // Stryker restore all
 
@@ -111,10 +109,7 @@ function Sheet({
         </Reveal>
       )}
       <Reveal index={3}>
-        <View style={look.section}>
-          <SectionHeading title={t('events.details.sectionExplanation')} />
-          <ExplanationCard title={details.explanation.title} body={details.explanation.body} />
-        </View>
+        <ExplanationCard title={details.explanation.title} body={details.explanation.body} />
       </Reveal>
     </ScrollView>
   );

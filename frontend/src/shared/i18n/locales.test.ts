@@ -215,7 +215,6 @@ describe('locales', () => {
     'events.details.retry',
     'events.details.retryHint',
     'events.details.sectionData',
-    'events.details.sectionExplanation',
     'events.details.apsis.perigee',
     'events.details.apsis.apogee',
     'events.details.radiantCoordinates',
