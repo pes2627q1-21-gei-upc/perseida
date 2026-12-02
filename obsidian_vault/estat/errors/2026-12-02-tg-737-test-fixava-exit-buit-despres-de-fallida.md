@@ -3,7 +3,7 @@ titol: "TG-737: un test fixava que Launch Library 2 respongués èxit buit despr
 tipus: error-testing
 estat: corregit
 data: "2026-12-02"
-us: ["TG-737"]
+us: ["TG-50"]
 font: "Issue TG-737 a Taiga: producció sense llançaments a /api/events/upcoming"
 fase: prova-manual
 capa: backend
