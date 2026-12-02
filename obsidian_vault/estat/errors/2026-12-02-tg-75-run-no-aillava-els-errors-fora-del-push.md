@@ -4,7 +4,7 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-02"
 us: ["TG-75"]
-font: "Sessió de TG-75 (02/12/2026); review de la PR del servei (TG-773)"
+font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/test_event_notification_service.py::test_tg75_a_claim_that_raises_for_one_user_does_not_stop_the_others"
@@ -20,7 +20,7 @@ etiquetes: [error-testing]
 
 ## Símptoma
 
-Una excepció en carregar l'audiència, en llegir el registre o en reclamar un avís aturava tota l'execució: la resta d'esdeveniments i usuaris no rebien el recordatori fins a la pròxima passada (i un error repetit els bloquejava sempre).
+Una excepció en carregar l'audiència, en llegir el registre o en reclamar un avís aturava tota l'execució: la resta d'esdeveniments i usuaris no rebien el recordatori fins a la pròxima passada.
 
 ## Causa
 

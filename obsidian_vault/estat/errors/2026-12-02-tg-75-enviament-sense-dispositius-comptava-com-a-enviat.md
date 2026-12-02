@@ -4,7 +4,7 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-02"
 us: ["TG-75"]
-font: "Sessió de TG-75 (02/12/2026); review de la PR del servei (TG-773)"
+font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/test_event_notification_service.py::test_tg75_zero_devices_reached_is_marked_failed_and_counted_as_error"

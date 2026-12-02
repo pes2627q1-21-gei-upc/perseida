@@ -24,7 +24,7 @@ El test «un usuari sense antelacions no rep res» fallava en construir el candi
 
 ## Causa
 
-L'ajudant `_candidate(lead_times=[])` fixava sempre la categoria `LUNAR`, i el domini no admet categories sense cap antelació (`categories` no buides exigeixen almenys una `lead_time`). El fixture, escrit pel `qa-tester`, descrivia un estat impossible.
+L'ajudant `_candidate(lead_times=[])` fixava sempre la categoria `LUNAR`, i el domini no admet categories sense cap antelació (`categories` no buides exigeixen almenys una `lead_time`). El fixture descrivia un estat impossible.
 
 ## Correcció
 

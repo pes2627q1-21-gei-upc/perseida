@@ -4,7 +4,7 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-02"
 us: ["TG-75"]
-font: "Sessió de TG-75 (02/12/2026); review de la PR del domini (TG-771)"
+font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/domain/notifications/test_reminders.py::test_tg75_a_preference_without_categories_is_off_even_with_lead_times"
