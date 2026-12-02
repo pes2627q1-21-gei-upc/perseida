@@ -28,7 +28,7 @@ Portar dues US en una pila de PR apilades: el perfil públic d'un usuari (TG-669
 
 ## Decisions preses
 
-- [[0038-xat-per-sortida-sala-generalitzada-i-participants]] (`proposada` fins que l'equip l'accepti a la PR). Cap altra ADR nova.
+- [[0038-xat-per-sortida-sala-generalitzada-i-participants]] (`acceptada`, commit e81f82f8). Cap altra ADR nova.
 
 ## Desviacions i deute
 
@@ -36,8 +36,8 @@ Portar dues US en una pila de PR apilades: el perfil públic d'un usuari (TG-669
 - **Excepció d'import-linter:** `outing_service -> domain.realtime.models` a `ignore_imports` de `backend/pyproject.toml`. Alternativa descartada: un port `RoomRevocation`.
 - **Esborrar una sortida no revoca** la sala als sockets oberts (la cascada n'esborra sala i missatges).
 - **El `downgrade` de `c9a4e7d1b538`** elimina les sales de sortida i els seus missatges.
-- **Atomicitat no garantida** entre crear la sortida i apuntar-hi l'autora.
-- Tot això és a l'apartat «Negatives» de l'ADR.
+- **Atomicitat resolta** (#194): crear la sortida i apuntar-hi l'autora ja és atòmic i l'ADR ja no la porta com a deute.
+- La resta de deutes és a l'apartat «Negatives» de l'ADR.
 
 ## Errors trobats
 
@@ -55,9 +55,10 @@ Portar dues US en una pila de PR apilades: el perfil públic d'un usuari (TG-669
 
 - [ ] La persona responsable aprova i fa fusionar les PR de la pila, per ordre, i una persona que no sigui l'autora les revisa.
 - [ ] Veure en verd la CI de cada PR (tests d'integració i de contracte, Stryker, lint i import-linter).
-- [ ] Acceptar l'ADR-0038 a la PR (`estat: acceptada`) i renumerar-lo si cal quan es fusioni la PR #187 (TG-69).
+- [x] Acceptar l'ADR-0038 (`estat: acceptada`).
+- [ ] Renumerar l'ADR-0038 si cal quan es fusioni la PR #187 (TG-69).
 - [ ] Actualitzar l'estat de les US i les tasques a Taiga (Ready for test i esforç real).
-- [ ] Decidir si es corregeixen els deutes de l'ADR (revocació en esborrar la sortida, atomicitat en crear-la, port `RoomRevocation`).
+- [ ] Decidir si es corregeixen els deutes de l'ADR (revocació en esborrar la sortida, port `RoomRevocation`).
 - [ ] Prova en dispositiu del xat de sortida i de l'anunci de la participació (TalkBack i VoiceOver).
 
 ## US de Taiga
