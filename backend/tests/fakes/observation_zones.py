@@ -4,6 +4,7 @@ from app.application.observation_zones.errors import WEATHER_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.observation_zones.models import (
     CloudForecast,
+    ObservationZone,
     ZoneDistance,
     ZoneProximity,
 )
@@ -44,11 +45,15 @@ class SlowCloudForecastSource(FakeCloudForecastSource):
 
 
 class FakeObservationZoneRepository:
-    """``find_within`` returns ``found`` as is; ``searches`` records each call."""
+    """Read only: ``find_within`` returns ``found`` as is and ``searches``
+    records each call."""
 
     def __init__(self, found: list[ZoneDistance]) -> None:
         self.found = found
         self.searches: list[ZoneProximity] = []
+
+    async def save(self, zone: ObservationZone) -> None:
+        raise NotImplementedError
 
     async def find_within(self, near: ZoneProximity) -> list[ZoneDistance]:
         self.searches.append(near)

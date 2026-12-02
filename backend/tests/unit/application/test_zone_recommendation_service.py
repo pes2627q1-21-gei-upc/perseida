@@ -76,7 +76,8 @@ async def test_tg71_c1_c8_the_zones_come_ranked_with_one_search_and_one_call() -
 
     assert [item.zone for item in recommended] == [MONTSEC, GARRAF]
     # Montsec: 0.50 * 100 + 0.35 * 87.5 + 0.15 * 25 = 84.375
-    assert [item.recommendation_score for item in recommended] == [84, 33]
+    # Garraf: 0.50 * 10 + 0.35 * 50 + 0.15 * 80 = 34.5, half up
+    assert [item.recommendation_score for item in recommended] == [84, 35]
     assert [item.cloud_coverage for item in recommended] == [0, 90]
     assert [item.distance_km for item in recommended] == [150, 40]
     assert zones.searches == [NEAR]
