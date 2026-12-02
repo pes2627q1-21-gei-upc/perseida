@@ -219,6 +219,50 @@ async def test_tg737_calls_again_after_the_hour_following_a_failure(
     assert route.call_count == 2
 
 
+@respx.mock
+async def test_tg737_a_success_after_a_failure_clears_the_error(
+    make_source: Callable[[], LaunchLibraryEventSource], clock: Clock
+) -> None:
+    route = respx.get(LAUNCH_LIBRARY_URL).mock(
+        side_effect=[httpx.Response(503), httpx.Response(200, json=upcoming_page())]
+    )
+    source = make_source()
+    with pytest.raises(ExternalServiceError):
+        await source.fetch()
+    clock.now = HOUR
+    launches = await source.fetch()
+
+    clock.now = HOUR + HOUR / 2
+
+    # Inside the hour after the success, it answers the launches, not the error.
+    assert await source.fetch() == launches
+    assert launches
+    assert route.call_count == 2
+
+
+@respx.mock
+async def test_tg737_each_repeated_failure_is_a_new_exception(
+    make_source: Callable[[], LaunchLibraryEventSource], clock: Clock
+) -> None:
+    respx.get(LAUNCH_LIBRARY_URL).respond(503)
+    source = make_source()
+    with pytest.raises(ExternalServiceError) as first:
+        await source.fetch()
+
+    clock.now = HOUR / 2
+    with pytest.raises(ExternalServiceError) as second:
+        await source.fetch()
+    with pytest.raises(ExternalServiceError) as third:
+        await source.fetch()
+
+    # The same object would grow its traceback on every re-raise for an hour.
+    assert second.value is not first.value
+    assert third.value is not second.value
+    assert second.value.code == first.value.code
+    assert second.value.message == first.value.message
+    assert second.value.__cause__ is first.value.__cause__
+
+
 async def test_tg50_c5_the_launch_freshness_lasts_one_hour(
     make_source: Callable[[], LaunchLibraryEventSource],
 ) -> None:
