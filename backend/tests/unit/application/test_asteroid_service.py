@@ -196,3 +196,12 @@ async def test_tg54_c6_cad_down_without_a_saved_detail_is_unavailable() -> None:
         await service.detail("99942")
 
     assert error.value.code == ASTEROID_DATA_UNAVAILABLE
+
+
+async def test_tg54_c3_the_detail_finds_the_risk_by_the_designation_of_cad() -> None:
+    service, _, _, _ = _service()
+
+    detail = await service.detail(" 99942")
+
+    assert detail.designation == "99942"
+    assert detail.risk == RISK

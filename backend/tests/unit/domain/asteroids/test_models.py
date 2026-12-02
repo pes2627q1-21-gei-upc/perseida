@@ -143,3 +143,13 @@ def test_tg54_c3_a_known_object_without_approaches_has_an_empty_detail() -> None
     assert detail.absolute_magnitude is None
     assert detail.risk is None
     assert detail.approaches == []
+
+
+def test_tg54_c3_the_detail_uses_the_designation_jpl_gives_back() -> None:
+    # CAD accepts " 2024 YR4"; Sentry knows it as "2024 YR4" (review of PR #205).
+    approach = _approach("2024 YR4", DEC_4)
+
+    detail = AsteroidDetail.of(" 2024 YR4 ", [approach], [_risk("2024 YR4")])
+
+    assert detail.designation == "2024 YR4"
+    assert detail.risk == _risk("2024 YR4")

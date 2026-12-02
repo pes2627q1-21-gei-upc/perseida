@@ -36,7 +36,8 @@ class FakeCloseApproachSource:
             raise _down()
         if designation == "UNKNOWN":
             raise NotFoundError(ASTEROID_NOT_FOUND, "Unknown asteroid designation")
-        return [a for a in self.approaches if a.designation == designation]
+        # JPL ignores the spaces around the designation.
+        return [a for a in self.approaches if a.designation == designation.strip()]
 
 
 class FakeImpactRiskSource:
