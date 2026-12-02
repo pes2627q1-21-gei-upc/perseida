@@ -219,7 +219,7 @@ describe('PostItem, report (TG-80 criteris 1 i 3)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Més accions' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     expect(screen.getByRole('header', { name: 'Denuncia aquest contingut' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Contingut ofensiu' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Contingut ofensiu' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
     );

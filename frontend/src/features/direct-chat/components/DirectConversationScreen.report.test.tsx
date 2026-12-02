@@ -100,7 +100,7 @@ describe('DirectConversationScreen, report (TG-80 criteris 1 i 3)', () => {
       screen.getByRole('button', { name: 'Més accions', includeHiddenElements: true }),
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Assetjament' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Assetjament' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
     );
@@ -117,7 +117,7 @@ describe('DirectConversationScreen, report (TG-80 criteris 1 i 3)', () => {
     await renderScreen([theirs]);
 
     await fireEvent(screen.getByTestId(`chat-message-${theirs.key}`), 'longPress');
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
     );
