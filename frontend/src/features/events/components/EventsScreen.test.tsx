@@ -818,11 +818,11 @@ describe('Events tab: subscriptions (TG-53)', () => {
       expect(screen.queryByText(t('events.subscription.unavailable'))).toBeNull();
     });
 
-    it('keeps the rows themselves not pressable', async () => {
+    it('keeps the star a button of its own, beside the details that open the summary (TG-671)', async () => {
       await renderScreen();
       await screen.findByRole('button', { name: follow(lunarEvent.title) });
 
-      expect(screen.queryByRole('button', { name: /^Full Moon, / })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Full Moon, / })).toBeTruthy();
     });
 
     it('marks the star at once and sends the PUT of the subscription', async () => {
@@ -963,12 +963,13 @@ function fullMoonRow() {
   return screen.getByRole('button', { name: /^Full Moon, Lluna, / });
 }
 
+// Under Jest a Modal that is not visible renders nothing: a closed sheet is not in the tree.
 describe('Events tab: summary of an event from the list (TG-671)', () => {
   it('opens the summary of the event when its row is pressed on All (phones: a modal sheet)', async () => {
     await renderScreen();
     await screen.findByText(lunarEvent.title);
 
-    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
     await fireEvent.press(fullMoonRow());
 
     expect(screen.getByTestId('event-sheet').props.visible).toBe(true);
@@ -1000,7 +1001,7 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
 
     await fireEvent.press(star);
 
-    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
   });
 
   it('goes back to the list with its filters as they were when the summary is closed', async () => {
@@ -1013,7 +1014,7 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     await fireEvent.press(fullMoonRow());
     await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
 
-    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
     expect(
       screen.getByRole('checkbox', { name: t('events.category.lunar'), checked: true }),
     ).toBeTruthy();
@@ -1035,7 +1036,7 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
       </SafeAreaProvider>,
     );
 
-    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
   });
 
   it('opens the outings of the event from its summary', async () => {
