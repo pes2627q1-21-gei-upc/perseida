@@ -26,8 +26,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
+import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
+import { UserName } from '../../profile/components/UserName';
 import { EventPosts } from '../../posts/components/EventPosts';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
@@ -72,16 +74,27 @@ interface BodyProps {
   side?: boolean;
 }
 
-function DateRow({ label, value }: { label: string; value: string }) {
+function DateRow({ label, value, userId }: { label: string; value: string; userId?: string }) {
   const { colors, spacing, typography } = useTheme();
   return (
     <View style={[styles.dateRow, { gap: spacing.md }]}>
       <Text style={[typography.caption, { minWidth: spacing.xxl, color: colors.text.secondary }]}>
         {label}
       </Text>
-      <Text style={[typography.bodyStrong, styles.dateValue, { color: colors.text.primary }]}>
-        {value}
-      </Text>
+      {userId === undefined ? (
+        <Text style={[typography.bodyStrong, styles.dateValue, { color: colors.text.primary }]}>
+          {value}
+        </Text>
+      ) : (
+        // The value is the name of a user: a link to their profile (TG-669).
+        <View style={[styles.dateValue, styles.linkValue]}>
+          <UserName
+            userId={userId}
+            name={value}
+            textStyle={[typography.bodyStrong, { color: colors.text.primary }]}
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -222,6 +235,9 @@ function OutingSheetBody({
   const { height } = useWindowDimensions();
   const { colors, spacing, typography } = useTheme();
   const eventTitle = useEventTitle(outing.event_id);
+  const me = useCurrentUser();
+  // Mine is not a link; while it is not known who I am, it is (as in the lists).
+  const isMine = me.data?.id === outing.author.id;
 
   return (
     <GlassPanel fill={side}>
@@ -258,6 +274,7 @@ function OutingSheetBody({
             <DateRow
               label={t('outings.detail.author')}
               value={outing.author.display_name ?? t('outings.detail.unknownAuthor')}
+              userId={isMine ? undefined : outing.author.id}
             />
             {outing.event_id ? (
               <DateRow
@@ -501,6 +518,7 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'baseline' },
   dateValue: { flex: 1 },
+  linkValue: { alignItems: 'flex-start' },
   link: { justifyContent: 'center', alignSelf: 'flex-start' },
   linkText: { textDecorationLine: 'underline' },
 });

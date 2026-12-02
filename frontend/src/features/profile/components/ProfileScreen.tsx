@@ -15,6 +15,7 @@ import { LogoutButton } from '../../auth/components/LogoutButton';
 import { LanguageMenu } from '../../language';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useUserProfile } from '../hooks/useUserProfile';
+import { memberSinceDate } from '../memberSince';
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation();
@@ -42,12 +43,8 @@ export function ProfileScreen() {
   const roleKey = data ? `profile.role.${data.role}` : '';
   const roleText = data && i18n.exists(roleKey) ? t(roleKey) : '';
 
-  // Intl throws RangeError on an invalid date: then the line is left out, not the whole screen.
-  const createdAt = data ? new Date(data.created_at) : null;
-  const memberSince =
-    createdAt && !Number.isNaN(createdAt.getTime())
-      ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(createdAt)
-      : '';
+  // Stryker disable next-line StringLiteral: only read once `data` exists, so the fallback never shows.
+  const memberSince = data ? memberSinceDate(data.created_at, i18n.language) : '';
 
   const errorText =
     error instanceof AppError

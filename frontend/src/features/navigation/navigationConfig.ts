@@ -9,7 +9,8 @@ export type HiddenNestedRouteName =
   | 'outings/new'
   | 'outings/[id]/index'
   | 'outings/[id]/edit'
-  | 'zones/[eventId]';
+  | 'zones/[eventId]'
+  | 'users/[id]';
 
 export interface TabItem {
   name: TabRouteName;
@@ -77,4 +78,5 @@ export const HIDDEN_NESTED_ROUTES: readonly HiddenNestedRouteName[] = [
   'outings/[id]/index',
   'outings/[id]/edit',
   'zones/[eventId]',
+  'users/[id]',
 ] as const;

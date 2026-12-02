@@ -44,13 +44,14 @@ describe('OutingList', () => {
     const when = formatDateTime(myOuting.starts_at, 'ca');
     expect(screen.getByText(myOuting.title)).toBeOnTheScreen();
     expect(screen.getAllByText(when)).toHaveLength(2);
-    expect(screen.getByText('Organitza: Raquel')).toBeOnTheScreen();
+    expect(screen.getAllByText('Organitza:')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Raquel' })).toBeOnTheScreen();
   });
 
   it('says a Perseida user organises it when the author has no name', async () => {
     await renderList();
 
-    expect(screen.getByText('Organitza: Una usuària de Perseida')).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
   });
 
   it('reads each row as one button that says all of it', async () => {

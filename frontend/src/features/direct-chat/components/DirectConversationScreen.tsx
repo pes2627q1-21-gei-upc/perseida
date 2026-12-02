@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -71,6 +72,7 @@ export function DirectConversationScreen({
   onBack,
 }: Props) {
   const { t } = useTranslation();
+  const router = useRouter();
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
@@ -143,6 +145,8 @@ export function DirectConversationScreen({
     <SkyBackground>
       <TopBar
         title={otherUser.displayName}
+        titleHint={t('profile.public.linkHint', { name: otherUser.displayName })}
+        onTitlePress={() => router.push({ pathname: '/users/[id]', params: { id: otherUser.id } })}
         testID="direct-chat-top-bar"
         onBack={onBack}
         onLayout={setBarBottom}

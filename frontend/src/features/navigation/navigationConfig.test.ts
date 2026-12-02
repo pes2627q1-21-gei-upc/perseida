@@ -97,6 +97,10 @@ describe('navigationConfig (TG-385 #388)', () => {
       expect(HIDDEN_NESTED_ROUTES).toContain('zones/[eventId]');
     });
 
+    it('declares the public profile of a user (TG-669), hidden from the tab bar', () => {
+      expect(HIDDEN_NESTED_ROUTES).toContain('users/[id]');
+    });
+
     it('leaves the folders with a layout to HIDDEN_ROUTES or the tabs', () => {
       // chat/ has its own layout: it is one route of the group, not nested ones.
       expect(HIDDEN_NESTED_ROUTES.some((route) => route.startsWith('chat/'))).toBe(false);

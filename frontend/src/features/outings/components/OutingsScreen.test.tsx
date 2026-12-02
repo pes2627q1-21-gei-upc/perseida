@@ -15,6 +15,11 @@ const mockRouter = {
   replace: jest.fn(),
 };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// Who is signed in has its own tests; here it must not take one of the requests of the list.
+let mockMeId = 'me';
+jest.mock('../../auth/hooks/useCurrentUser', () => ({
+  useCurrentUser: () => ({ data: { id: mockMeId } }),
+}));
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -61,6 +66,7 @@ beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockRouter.canGoBack.mockReturnValue(true);
+  mockMeId = 'me';
   fetchSpy = jest
     .spyOn(globalThis, 'fetch')
     .mockImplementation(answerWith(() => jsonResponse(outingPage([myOuting, otherOuting]))));
@@ -78,6 +84,16 @@ describe('OutingsScreen of the person', () => {
     await renderScreen();
 
     expect(screen.getByRole('header', { name: 'Les meves sortides' })).toBeOnTheScreen();
+  });
+
+  it('passes who I am to the list: my own name is not a link, the others are (TG-669)', async () => {
+    mockMeId = myOuting.author.id;
+    await renderScreen();
+
+    await screen.findByText(myOuting.title);
+
+    expect(screen.queryByRole('link', { name: myOuting.author.display_name })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
   });
 
   it('asks for the outings of the session, with its token, and lists them', async () => {

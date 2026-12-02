@@ -487,6 +487,14 @@
     },
     "loading": "Cargando el perfil...",
     "memberSince": "Miembro desde {{date}}",
+    "public": {
+      "linkHint": "Abre el perfil de {{name}}",
+      "loading": "Cargando el perfil...",
+      "sendMessage": "Enviar mensaje",
+      "sendMessageHint": "Abre la conversación privada con {{name}}",
+      "title": "Perfil",
+      "unknownUser": "Usuario sin nombre"
+    },
     "retry": "Vuelve a intentarlo",
     "retryHint": "Vuelve a cargar los datos del perfil",
     "role": {
