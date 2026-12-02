@@ -13,10 +13,15 @@ const SAFE_AREA = {
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 
-async function renderList(onSelect = jest.fn()) {
+async function renderList(onSelect = jest.fn(), currentUserId?: string) {
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
-      <OutingList outings={[myOuting, otherOuting]} label="Sortides" onSelect={onSelect} />
+      <OutingList
+        outings={[myOuting, otherOuting]}
+        label="Sortides"
+        onSelect={onSelect}
+        currentUserId={currentUserId}
+      />
     </SafeAreaProvider>,
   );
   return onSelect;
@@ -42,5 +47,21 @@ describe('OutingList: the organiser is a link to their profile (TG-669 criterion
 
     const [row] = screen.getAllByRole('button');
     expect(within(row).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('OutingList: my own name is plain text (TG-669 criterion 1)', () => {
+  it('shows my name as plain text and keeps the link on the name of others', async () => {
+    await renderList(jest.fn(), myOuting.author.id);
+
+    expect(screen.getByText('Raquel')).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: 'Raquel' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
+  });
+
+  it('links every organiser while it is not known who I am', async () => {
+    await renderList(jest.fn(), undefined);
+
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 });
