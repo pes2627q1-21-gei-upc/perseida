@@ -240,6 +240,12 @@ forbidden_modules = [
 ignore_imports = [
     "app.domain.notifications.reminders -> app.domain.events.models",
     "app.domain.notifications.ports -> app.domain.events.models",
+    # The service that sends them orchestrates the events (EventService, the stored
+    # event and its not-found error); nothing of the events imports it back.
+    "app.application.notifications.event_notification_service -> app.application.events.event_service",
+    "app.application.notifications.event_notification_service -> app.domain.events.errors",
+    "app.application.notifications.event_notification_service -> app.domain.events.models",
+    "app.application.notifications.event_notification_service -> app.domain.events.ports",
 ]
 
 [[tool.importlinter.contracts]]
