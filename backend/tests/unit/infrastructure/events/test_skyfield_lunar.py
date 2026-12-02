@@ -71,7 +71,8 @@ def test_a_week_after_the_new_moon_it_is_a_half_moon(
     data = calculator.compute(NEW_MOON + timedelta(days=7.4))
 
     assert data.illumination_pct is not None
-    assert 45.0 < data.illumination_pct < 55.0
+    # The quarter falls 6.5-8 days after the new moon, so allow a wide band.
+    assert 35.0 < data.illumination_pct < 65.0
 
 
 def test_distance_and_angular_size_are_physical_and_consistent(
