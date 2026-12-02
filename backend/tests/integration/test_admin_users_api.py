@@ -32,6 +32,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
+    AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
@@ -42,6 +43,7 @@ from app.application.auth.auth_service import AuthService, SessionDurations
 from app.application.auth.errors import ACCOUNT_SUSPENDED, INVALID_SESSION
 from app.application.shared.error_codes import INSUFFICIENT_ROLE, USER_NOT_FOUND
 from app.application.shared.errors import ExternalServiceError
+from app.application.users.admin_user_service import UserAdminService
 from app.domain.realtime.models import revocation_channel
 from app.domain.users.models import Role, User
 from app.infrastructure.auth.google_verifier import (
@@ -57,6 +59,10 @@ from app.infrastructure.users.dependencies import (
     build_user_admin_service,
     build_user_service,
     require_role,
+)
+from app.infrastructure.users.repository import (
+    SqlUserAdminRepository,
+    SqlUserRepository,
 )
 from app.main import create_app
 from tests.factories.google import CLIENT_ID, KEY, jwk, token
@@ -370,6 +376,45 @@ async def test_the_list_filters_by_text_status_and_role(
     assert await emails(role="moderator") == {staff.email}
     assert await emails(role="admin", status="active") == {admin.email}
     assert await emails(q=plain.email.upper()) == {plain.email}
+
+
+async def test_a_blank_text_filter_does_not_filter(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    # TG-78 (review B): q de només espais es tracta com si no hi fos
+    admin = await make_admin(client, connection, tag)
+    plain = await make_account(client, tag, "plain")
+
+    async def listing(**params: str) -> dict[str, Any]:
+        response = await client.get(
+            ADMIN_USERS, headers=admin.headers, params={"limit": 100, **params}
+        )
+        assert response.status_code == 200
+        body: dict[str, Any] = response.json()
+        return body
+
+    without = await listing()
+    blank = await listing(q="   ")
+
+    assert {admin.email, plain.email} <= {i["email"] for i in blank["items"]}
+    assert blank == without
+
+
+async def test_the_text_filter_is_trimmed(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    # TG-78 (review B): q=" text " filtra igual que q="text"
+    admin = await make_admin(client, connection, tag)
+    plain = await make_account(client, tag, "plain")
+    await make_account(client, f"oth{uuid.uuid4().hex[:12]}", "else")
+
+    async def emails(q: str) -> set[str]:
+        response = await client.get(ADMIN_USERS, headers=admin.headers, params={"q": q})
+        assert response.status_code == 200
+        return {item["email"] for item in response.json()["items"]}
+
+    assert await emails(tag) == {admin.email, plain.email}
+    assert await emails(f" {tag} ") == await emails(tag)
 
 
 async def test_a_suspended_item_carries_the_suspension(
@@ -968,3 +1013,108 @@ async def test_if_redis_fails_while_revoking_the_suspension_is_kept(
     assert status == "suspended"
     login = await google_login(client, target.sub, target.email)
     assert_problem(login, 403, ACCOUNT_SUSPENDED)
+
+
+# ----------------------------------------------------------- concurrent writes
+
+
+class _GatedUsers:
+    """Makes the first two reads of an account wait for each other.
+
+    Both admins have read the account (still active) before either saves, which
+    is the interleaving the conditional update has to survive. Later reads (the
+    reload after a lost race) are not held.
+    """
+
+    def __init__(self, inner: SqlUserRepository) -> None:
+        self._inner = inner
+        self._barrier = asyncio.Barrier(2)
+        self._reads = 0
+
+    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+        user = await self._inner.get_by_id(user_id)
+        self._reads += 1
+        if self._reads <= 2:
+            await asyncio.wait_for(self._barrier.wait(), timeout=10)
+        return user
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+@pytest.fixture
+async def race(
+    google_certs: respx.Route, redis: Redis, tag: str
+) -> AsyncIterator[tuple[AsyncClient, AsyncEngine]]:
+    """A client on a real pool (committed rows), cleaned by the test's tag."""
+    engine = create_async_engine(DatabaseSettings().database_url)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    users = build_user_service(factory)
+    try:
+        async with httpx.AsyncClient() as google:
+            app: FastAPI = create_app()
+            app.state.user_service = users
+            app.state.user_admin_service = UserAdminService(
+                _GatedUsers(SqlUserRepository(factory)),
+                SqlUserAdminRepository(factory),
+                RedisSessionStore(redis, RedisPubSub(redis)),
+            )
+            app.state.auth_service = AuthService(
+                GoogleJwksVerifier(google, [CLIENT_ID]),
+                JwtTokenCodec("i" * 40),
+                RedisSessionStore(redis, RedisPubSub(redis)),
+                UserAccountGateway(users),
+                SessionDurations(access_seconds=900, refresh_seconds=2_592_000),
+            )
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as http:
+                yield http, engine
+    finally:
+        async with engine.begin() as connection:
+            pattern = {"p": f"{tag}%"}
+            await connection.execute(
+                text(
+                    "DELETE FROM user_identities WHERE user_id IN "
+                    "(SELECT id FROM users WHERE email LIKE :p)"
+                ),
+                pattern,
+            )
+            await connection.execute(
+                text("DELETE FROM users WHERE email LIKE :p"), pattern
+            )
+        await engine.dispose()
+
+
+async def test_two_concurrent_suspensions_one_wins_and_the_other_is_a_409(
+    race: tuple[AsyncClient, AsyncEngine], tag: str
+) -> None:
+    # TG-78 (review A): dos admins suspenen alhora l'mateix compte (tots dos han
+    # llegit "actiu" abans de desar) -> un 200 i l'altre 409
+    # ACCOUNT_ALREADY_SUSPENDED; el motiu desat és el del 200
+    client, engine = race
+    admin = await make_account(client, tag, "admin")
+    target = await make_account(client, tag)
+    async with engine.begin() as connection:
+        await set_column(connection, admin.email, "role", "admin")
+    async with engine.connect() as connection:
+        target_id = await user_id_of(connection, target.email)
+
+    first, second = await asyncio.gather(
+        suspend(client, admin, target_id, "Motiu A"),
+        suspend(client, admin, target_id, "Motiu B"),
+    )
+
+    assert sorted([first.status_code, second.status_code]) == [200, 409]
+    winner, loser = (first, second) if first.status_code == 200 else (second, first)
+    assert_problem(loser, 409, "ACCOUNT_ALREADY_SUSPENDED")
+    async with engine.connect() as connection:
+        saved = (
+            await connection.execute(
+                text("SELECT status, suspension_reason FROM users WHERE id = :id"),
+                {"id": target_id},
+            )
+        ).one()
+    assert saved[0] == "suspended"
+    assert saved[1] == winner.json()["suspension"]["reason"]
+    assert saved[1] in {"Motiu A", "Motiu B"}

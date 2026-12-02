@@ -1,5 +1,6 @@
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -20,25 +21,53 @@ REASON = "Missatges ofensius reiterats"
 LOGGER_NAME = "app.application.users.admin_user_service"
 
 
+@dataclass(frozen=True, slots=True)
+class SaveOutcome:
+    """What one ``save_suspension`` call does.
+
+    ``concurrent`` is the account as another admin/process left it just before the
+    conditional update runs (it replaces the stored one); ``saved`` is the result.
+    """
+
+    saved: bool = True
+    concurrent: User | None = None
+
+
 class FakeUserAdminRepository:
-    """Records the queries and the saved suspensions; can be made to fail."""
+    """Records the queries and the saved suspensions; can be made to fail.
+
+    ``outcomes`` scripts the calls to ``save_suspension`` one by one (default:
+    every call saves); ``calls`` records ``(user, expected_status)`` of each call.
+    """
 
     def __init__(self, users: InMemoryUserRepository) -> None:
         self._users = users
         self.queries: list[UserListQuery] = []
         self.saved: list[User] = []
+        self.calls: list[tuple[User, AccountStatus]] = []
+        self.outcomes: list[SaveOutcome] = []
         self.page = UserPage(items=[])
         self.fail_on_save = False
+
+    @property
+    def expected(self) -> list[AccountStatus]:
+        return [expected for _, expected in self.calls]
 
     async def list_users(self, query: UserListQuery) -> UserPage:
         self.queries.append(query)
         return self.page
 
-    async def save_suspension(self, user: User) -> None:
+    async def save_suspension(self, user: User, expected_status: AccountStatus) -> bool:
         if self.fail_on_save:
             raise RuntimeError("database down")
-        self._users.users[user.google_sub] = user
-        self.saved.append(user)
+        self.calls.append((user, expected_status))
+        outcome = self.outcomes.pop(0) if self.outcomes else SaveOutcome()
+        if outcome.concurrent is not None:
+            self._users.users[user.google_sub] = outcome.concurrent
+        if outcome.saved:
+            self._users.users[user.google_sub] = user
+            self.saved.append(user)
+        return outcome.saved
 
 
 class SpySessionStore(InMemorySessionStore):
@@ -87,6 +116,7 @@ async def test_suspend_saves_the_suspension_and_revokes_the_sessions() -> None:
     assert result.suspended_by == s.admin.id
     assert s.admin_repo.saved == [result]
     assert s.sessions.revoked == [target.google_sub]
+    assert s.admin_repo.expected == [AccountStatus.ACTIVE]
 
 
 @pytest.mark.parametrize(
@@ -247,6 +277,7 @@ async def test_reactivate_clears_the_suspension_and_keeps_the_sessions() -> None
     assert result.suspended_by is None
     assert s.admin_repo.saved == [result]
     assert s.sessions.revoked == []
+    assert s.admin_repo.expected == [AccountStatus.SUSPENDED]
 
 
 async def test_reactivate_active_account_is_idempotent(
@@ -261,6 +292,7 @@ async def test_reactivate_active_account_is_idempotent(
 
     assert result == target
     assert s.admin_repo.saved == []
+    assert s.admin_repo.calls == []
     assert s.sessions.revoked == []
     assert [r for r in caplog.records if r.name == LOGGER_NAME] == []
 
@@ -340,6 +372,238 @@ async def test_failed_suspension_leaves_no_trace(
         await s.service.suspend(s.admin, target.id, REASON)
 
     assert [r for r in caplog.records if r.name == LOGGER_NAME] == []
+
+
+# --- concurrent changes (TG-78, review: desat condicionat) -------------------
+
+
+def _suspended(**overrides: object) -> User:
+    fields: dict[str, object] = {
+        "status": AccountStatus.SUSPENDED,
+        "suspension_reason": "motiu de l'altre admin",
+        "suspended_at": NOW - timedelta(minutes=1),
+        "suspended_by": uuid.uuid4(),
+    }
+    return _user(**{**fields, **overrides})
+
+
+def _no_trace(caplog: pytest.LogCaptureFixture) -> bool:
+    return [r for r in caplog.records if r.name == LOGGER_NAME] == []
+
+
+async def test_suspend_lost_race_to_another_suspension_conflicts_without_side_effects(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): un altre admin ha suspès entre la lectura i el desat ->
+    # 409 ACCOUNT_ALREADY_SUSPENDED, sense revocar ni deixar traça, i el motiu
+    # del guanyador es conserva
+    target = _user()
+    winner = target.suspend("Motiu del guanyador", uuid.uuid4(), NOW)
+    s = Setup(target)
+    s.admin_repo.outcomes = [SaveOutcome(saved=False, concurrent=winner)]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(ConflictError) as error:
+        await s.service.suspend(s.admin, target.id, "Motiu del perdedor")
+
+    assert error.value.code == "ACCOUNT_ALREADY_SUSPENDED"
+    assert s.admin_repo.expected == [AccountStatus.ACTIVE]
+    assert s.admin_repo.saved == []
+    assert s.sessions.revoked == []
+    assert _no_trace(caplog)
+    assert s.repo.users[target.google_sub] == winner
+
+
+async def test_suspend_when_the_account_gets_banned_meanwhile_is_not_suspendable(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): ban concurrent -> ACCOUNT_NOT_SUSPENDABLE, sense revoke
+    # ni traça, i el ban no es sobreescriu
+    target = _user()
+    banned = target.model_copy(update={"status": AccountStatus.BANNED})
+    s = Setup(target)
+    s.admin_repo.outcomes = [SaveOutcome(saved=False, concurrent=banned)]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(ConflictError) as error:
+        await s.service.suspend(s.admin, target.id, REASON)
+
+    assert error.value.code == "ACCOUNT_NOT_SUSPENDABLE"
+    assert len(s.admin_repo.calls) == 1
+    assert s.admin_repo.saved == []
+    assert s.sessions.revoked == []
+    assert _no_trace(caplog)
+    assert s.repo.users[target.google_sub] == banned
+
+
+async def test_suspend_when_the_account_is_deleted_meanwhile_is_not_found(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): esborrat concurrent -> 404 USER_NOT_FOUND
+    target = _user()
+    s = Setup(target)
+    s.admin_repo.outcomes = [
+        SaveOutcome(
+            saved=False, concurrent=target.model_copy(update={"deleted_at": NOW})
+        )
+    ]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(NotFoundError) as error:
+        await s.service.suspend(s.admin, target.id, REASON)
+
+    assert error.value.code == USER_NOT_FOUND
+    assert len(s.admin_repo.calls) == 1
+    assert s.admin_repo.saved == []
+    assert s.sessions.revoked == []
+    assert _no_trace(caplog)
+
+
+async def test_suspend_retries_once_with_the_fresh_state_when_the_rule_still_passes(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): l'estat ha canviat però segueix sent suspensible (p. ex.
+    # un altre camp) -> un únic reintent amb l'estat fresc; revoke i traça només
+    # un cop, després del desat efectiu
+    target = _user()
+    fresh = target.model_copy(update={"display_name": "Nom nou"})
+    s = Setup(target)
+    s.admin_repo.outcomes = [SaveOutcome(saved=False, concurrent=fresh), SaveOutcome()]
+
+    with caplog.at_level(logging.DEBUG):
+        result = await s.service.suspend(s.admin, target.id, REASON)
+
+    assert result.status is AccountStatus.SUSPENDED
+    assert result.display_name == "Nom nou"
+    assert result.suspension_reason == REASON
+    assert result.suspended_by == s.admin.id
+    assert s.admin_repo.expected == [AccountStatus.ACTIVE, AccountStatus.ACTIVE]
+    assert s.admin_repo.saved == [result]
+    assert s.sessions.revoked == [target.google_sub]
+    records = [r for r in caplog.records if r.name == LOGGER_NAME]
+    assert [r.getMessage() for r in records] == ["user suspended"]
+
+
+async def test_suspend_failing_twice_conflicts_as_not_suspendable(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): doble fallada -> ACCOUNT_NOT_SUSPENDABLE, sense tercer
+    # intent, revoke ni traça
+    target = _user()
+    s = Setup(target)
+    s.admin_repo.outcomes = [
+        SaveOutcome(
+            saved=False, concurrent=target.model_copy(update={"display_name": "A"})
+        ),
+        SaveOutcome(saved=False),
+    ]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(ConflictError) as error:
+        await s.service.suspend(s.admin, target.id, REASON)
+
+    assert error.value.code == "ACCOUNT_NOT_SUSPENDABLE"
+    assert len(s.admin_repo.calls) == 2
+    assert s.admin_repo.saved == []
+    assert s.sessions.revoked == []
+    assert _no_trace(caplog)
+
+
+async def test_reactivate_when_the_account_is_active_meanwhile_is_idempotent(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): un altre admin ja l'ha reactivat -> es retorna l'usuari
+    # fresc, sense reintent, sense desar ni traça
+    target = _suspended()
+    fresh = target.reactivate()
+    s = Setup(target)
+    s.admin_repo.outcomes = [SaveOutcome(saved=False, concurrent=fresh)]
+
+    with caplog.at_level(logging.DEBUG):
+        result = await s.service.reactivate(target.id, s.admin)
+
+    assert result == fresh
+    assert s.admin_repo.expected == [AccountStatus.SUSPENDED]
+    assert s.admin_repo.saved == []
+    assert s.sessions.revoked == []
+    assert _no_trace(caplog)
+
+
+async def test_reactivate_when_the_account_gets_banned_meanwhile_conflicts(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): ban concurrent -> 409 ACCOUNT_NOT_SUSPENDABLE
+    target = _suspended()
+    banned = target.model_copy(update={"status": AccountStatus.BANNED})
+    s = Setup(target)
+    s.admin_repo.outcomes = [SaveOutcome(saved=False, concurrent=banned)]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(ConflictError) as error:
+        await s.service.reactivate(target.id, s.admin)
+
+    assert error.value.code == "ACCOUNT_NOT_SUSPENDABLE"
+    assert len(s.admin_repo.calls) == 1
+    assert s.admin_repo.saved == []
+    assert _no_trace(caplog)
+    assert s.repo.users[target.google_sub] == banned
+
+
+async def test_reactivate_when_the_account_is_deleted_meanwhile_is_not_found(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): esborrat concurrent -> 404
+    target = _suspended()
+    s = Setup(target)
+    s.admin_repo.outcomes = [
+        SaveOutcome(
+            saved=False, concurrent=target.model_copy(update={"deleted_at": NOW})
+        )
+    ]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(NotFoundError) as error:
+        await s.service.reactivate(target.id, s.admin)
+
+    assert error.value.code == USER_NOT_FOUND
+    assert s.admin_repo.saved == []
+    assert _no_trace(caplog)
+
+
+async def test_reactivate_retries_once_when_it_is_still_suspended(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): cursa estranya, segueix suspès -> un únic reintent
+    target = _suspended()
+    fresh = target.model_copy(update={"suspension_reason": "motiu canviat"})
+    s = Setup(target)
+    s.admin_repo.outcomes = [SaveOutcome(saved=False, concurrent=fresh), SaveOutcome()]
+
+    with caplog.at_level(logging.DEBUG):
+        result = await s.service.reactivate(target.id, s.admin)
+
+    assert result.status is AccountStatus.ACTIVE
+    assert s.admin_repo.expected == [AccountStatus.SUSPENDED, AccountStatus.SUSPENDED]
+    assert s.admin_repo.saved == [result]
+    records = [r for r in caplog.records if r.name == LOGGER_NAME]
+    assert [r.getMessage() for r in records] == ["user reactivated"]
+
+
+async def test_reactivate_failing_twice_conflicts_as_not_suspendable(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # TG-78 (review A): doble fallada -> ACCOUNT_NOT_SUSPENDABLE, sense traça
+    target = _suspended()
+    s = Setup(target)
+    s.admin_repo.outcomes = [
+        SaveOutcome(
+            saved=False,
+            concurrent=target.model_copy(update={"suspension_reason": "altre"}),
+        ),
+        SaveOutcome(saved=False),
+    ]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(ConflictError) as error:
+        await s.service.reactivate(target.id, s.admin)
+
+    assert error.value.code == "ACCOUNT_NOT_SUSPENDABLE"
+    assert len(s.admin_repo.calls) == 2
+    assert s.admin_repo.saved == []
+    assert _no_trace(caplog)
 
 
 # --- list_users ------------------------------------------------------------
