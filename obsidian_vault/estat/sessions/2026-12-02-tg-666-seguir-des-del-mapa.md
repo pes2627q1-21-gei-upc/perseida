@@ -1,0 +1,40 @@
+---
+titol: "Sessió 2026-12-02: seguir un esdeveniment des del mapa (issue #666)"
+tipus: sessio
+estat: vigent
+data: "2026-12-02"
+us: ["TG-666"]
+font: "Taiga: issue #666 (30/11/2026); decisió de Manel (02/12/2026); codi a frontend/src/features/events/components/"
+etiquetes: [sessio, sprint-3, esdeveniments, frontend, subscripcions]
+---
+
+# Sessió 2026-12-02 · Seguir un esdeveniment des del mapa (issue #666)
+
+## Objectiu
+
+Resoldre la issue #666 de Taiga: des del mapa no hi havia manera de seguir un esdeveniment ni de deixar-lo de seguir, perquè la fitxa (`EventSheet`) no tenia cap control de subscripció.
+
+## Què s'ha fet
+
+- **Component compartit:** `SubscriptionStar` i `SubscriptionError` (`features/events/components/SubscriptionStar.tsx`), extrets d'`EventRow` sense canviar-ne l'aspecte ni el comportament.
+- **Fitxa:** la capçalera d'`EventSheet` té l'estrella al costat del botó de tancar, amb `useMySubscriptions` i `useToggleSubscription`, les mateixes consultes que la llista. Deshabilitada fins que arriben les subscripcions; un error es mostra sota la capçalera, lligat a l'esdeveniment. Surt al mapa i a l'Agenda, al full inferior i al panell lateral; una sortida no en té.
+- **Tests:** `EventSheet.subscription.test.tsx` (estat, càrrega, seguir, deixar de seguir, 409, pantalla ampla i sortida), amb `test:` en vermell abans del `feat:`.
+
+## Decisions preses
+
+- Manel tria l'estrella a la capçalera, com a la llista, en lloc d'un botó amb text entre els botons de la fitxa.
+- No cal ADR: no canvia l'arquitectura, només reutilitza un control i dues consultes existents.
+
+## Canvis al vault
+
+- [[frontend]]: l'estrella també és a la fitxa i els dos components compartits.
+- [[api]] i [[model-de-domini]]: l'app segueix esdeveniments també des de la fitxa.
+
+## Pendent / següents passos
+
+- [ ] Obrir la PR de la branca `feature/TG-666-subscripcio-des-del-mapa` cap a `develop`.
+- [ ] Provar-ho a l'app (mòbil i web ample): no s'ha executat l'app en aquesta sessió.
+
+## US de Taiga
+
+- TG-666 (issue)
