@@ -141,6 +141,13 @@ describe('EventSheet: follow the event (issue #666)', () => {
   });
 
   it('follows the event when the star is pressed', async () => {
+    // As the API: once followed, the subscriptions asked again have it.
+    let followed: (typeof launchEvent)[] = [];
+    api.mine = () => jsonResponse(followed);
+    api.subscribe = () => {
+      followed = [launchEvent];
+      return new Response(null, { status: 201 });
+    };
     await renderSheet(launch);
 
     await fireEvent.press(
