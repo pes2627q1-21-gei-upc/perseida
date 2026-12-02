@@ -1,0 +1,43 @@
+"""Serves the app with a model that fails at the stage given as argument.
+
+Run as a subprocess by ``test_load_failure.py``.
+"""
+
+import sys
+
+import uvicorn
+
+from app.classifiers import TextPrediction
+from app.main import create_app
+from tests.fakes import FakeImageClassifier, FakeTextClassifier
+
+REACHED = "FAILING_STAGE_REACHED"
+CONTENT_PREFIX = "EVALUATED<"
+
+
+def main(stage: str) -> None:
+    def fail(message: str) -> RuntimeError:
+        print(REACHED, flush=True)
+        return RuntimeError(message)
+
+    class FailingWarmUp(FakeTextClassifier):
+        def classify(self, text: str) -> TextPrediction:
+            # Like a real library error, the message quotes the input.
+            raise fail(f"{CONTENT_PREFIX}{text}>")
+
+    def load_text() -> FakeTextClassifier:
+        if stage == "text_loading":
+            raise fail("cannot load")
+        return FailingWarmUp() if stage == "text_warm_up" else FakeTextClassifier()
+
+    def load_image() -> FakeImageClassifier:
+        if stage == "image_loading":
+            raise fail("cannot load")
+        return FakeImageClassifier()
+
+    app = create_app(text_provider=load_text, image_provider=load_image)
+    uvicorn.run(app, host="127.0.0.1", port=0)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

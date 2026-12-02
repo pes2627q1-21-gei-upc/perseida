@@ -50,3 +50,50 @@ def test_tg101_evaluating_before_ready_is_503(
         assert_problem(response, 503, "MODEL_NOT_READY")
         assert service.image.calls == []
         assert "hola" not in service.text.calls
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(b'{"text": "  "}', id="blank"),
+        pytest.param(b'{"text": "a", "extra": 1}', id="extra-field"),
+        pytest.param(b'{"text": "' + b"a" * 1001 + b'"}', id="too-long"),
+        pytest.param(b'{"text":', id="malformed"),
+    ],
+)
+def test_tg101_invalid_text_before_ready_is_422(service: Service, body: bytes) -> None:
+    service.text_loading.close()
+
+    with service.running() as client:
+        response = client.post(
+            "/evaluate/text",
+            content=body,
+            headers={"content-type": "application/json"},
+        )
+
+        assert_problem(response, 422, "VALIDATION_ERROR")
+        assert service.text.calls == []
+
+
+@pytest.mark.parametrize(
+    ("data", "status", "code"),
+    [
+        pytest.param(b"", 400, "UNREADABLE_IMAGE", id="empty"),
+        pytest.param(b"x" * 17, 413, "IMAGE_TOO_LARGE", id="too-large"),
+    ],
+)
+def test_tg101_invalid_image_before_ready_is_rejected_for_its_input(
+    service: Service,
+    monkeypatch: pytest.MonkeyPatch,
+    data: bytes,
+    status: int,
+    code: str,
+) -> None:
+    monkeypatch.setenv("MODERATION_IMAGE_MAX_BYTES", "16")
+    service.image_loading.close()
+
+    with service.running() as client:
+        response = client.post("/evaluate/image", content=data)
+
+        assert_problem(response, status, code)
+        assert service.image.calls == []

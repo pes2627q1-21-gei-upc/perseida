@@ -9,7 +9,7 @@ from app.classifiers import UnreadableImageError
 from app.main import create_app
 from tests.fakes import Service, assert_problem
 
-DEFAULT_LIMIT_EXCEEDED = 10 * 1024 * 1024 + 1
+DEFAULT_LIMIT = 10 * 1024 * 1024
 
 
 @pytest.mark.parametrize(
@@ -101,19 +101,36 @@ def test_tg101_unreadable_or_empty_image_is_400(
 def test_tg101_image_over_default_limit_is_413_without_calling_the_model(
     client: TestClient, service: Service
 ) -> None:
-    response = client.post("/evaluate/image", content=bytes(DEFAULT_LIMIT_EXCEEDED))
+    response = client.post("/evaluate/image", content=bytes(DEFAULT_LIMIT + 1))
 
     assert_problem(response, 413, "IMAGE_TOO_LARGE")
     assert service.image.calls == []
 
 
-def test_tg101_image_of_ten_million_bytes_is_evaluated_by_default(
+def test_tg101_image_of_exactly_the_default_limit_is_evaluated(
     client: TestClient, service: Service
 ) -> None:
-    response = client.post("/evaluate/image", content=bytes(10_000_000))
+    response = client.post("/evaluate/image", content=bytes(DEFAULT_LIMIT))
 
     assert response.status_code == 200
     assert len(service.image.calls) == 1
+
+
+@pytest.mark.parametrize("limit", ["big", "1.5", "0", "-1"])
+def test_tg101_invalid_size_limit_prevents_startup(
+    service: Service, monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    monkeypatch.setenv("MODERATION_IMAGE_MAX_BYTES", limit)
+
+    with (
+        pytest.raises(ValueError),
+        TestClient(
+            create_app(
+                text_provider=service.load_text, image_provider=service.load_image
+            )
+        ),
+    ):
+        pass
 
 
 @pytest.mark.parametrize("chunked", [False, True], ids=["sized", "chunked"])
