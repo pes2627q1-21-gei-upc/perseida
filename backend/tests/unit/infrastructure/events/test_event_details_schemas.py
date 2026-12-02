@@ -119,6 +119,7 @@ def test_tg55_c1_a_lunar_sheet_maps_every_figure() -> None:
         distance_km=357_000.0,
         angular_diameter_arcmin=33.5,
         apsis="perigee",
+        waxing=True,
         eclipse_type="Total",
         umbral_magnitude=1.2,
         penumbral_magnitude=2.3,

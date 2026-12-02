@@ -195,6 +195,7 @@ async def test_tg55_c4_the_full_moon_is_computed_at_read_time(
     assert moon["illumination_pct"] > 99
     assert 356_000 < moon["distance_km"] < 407_000
     assert 29 < moon["angular_diameter_arcmin"] < 34
+    assert isinstance(moon["waxing"], bool)
     assert body["explanation"]["title"] == "La cara il·luminada de la Lluna"
 
 

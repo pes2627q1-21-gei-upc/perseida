@@ -162,3 +162,33 @@ def test_an_instant_outside_the_ephemeris_returns_empty_data_and_warns(
 
     assert data == LunarTechnicalData()
     assert "ephemeris" in caplog.text.lower()
+
+
+def test_tg55_waxing_just_after_the_new_moon(
+    calculator: SkyfieldLunarCalculator,
+) -> None:
+    assert calculator.compute(NEW_MOON + timedelta(days=3)).waxing is True
+
+
+def test_tg55_waxing_just_before_the_full_moon(
+    calculator: SkyfieldLunarCalculator,
+) -> None:
+    assert calculator.compute(FULL_MOON - timedelta(days=3)).waxing is True
+
+
+def test_tg55_waning_just_after_the_full_moon(
+    calculator: SkyfieldLunarCalculator,
+) -> None:
+    assert calculator.compute(FULL_MOON + timedelta(days=3)).waxing is False
+
+
+def test_tg55_waning_just_before_the_new_moon(
+    calculator: SkyfieldLunarCalculator,
+) -> None:
+    assert calculator.compute(NEW_MOON - timedelta(days=3)).waxing is False
+
+
+def test_tg55_waxing_is_none_outside_the_ephemeris(
+    calculator: SkyfieldLunarCalculator,
+) -> None:
+    assert calculator.compute(datetime(2035, 1, 1, tzinfo=UTC)).waxing is None

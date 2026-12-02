@@ -288,3 +288,12 @@ def test_tg55_a_negative_duration_in_json_is_discarded() -> None:
     local = SolarEclipseLocal.model_validate_json('{"duration": "-PT1S"}')
 
     assert local.duration is None
+
+
+@pytest.mark.parametrize("value", [True, False, None])
+def test_tg55_lunar_data_keeps_waxing(value: bool | None) -> None:
+    assert LunarTechnicalData(waxing=value).waxing is value
+
+
+def test_tg55_lunar_waxing_is_none_by_default() -> None:
+    assert LunarTechnicalData().waxing is None
