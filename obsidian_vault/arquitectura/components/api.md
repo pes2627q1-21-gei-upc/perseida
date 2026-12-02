@@ -100,6 +100,14 @@ Codis de `422`: `VALIDATION_ERROR` (format: rang de la ubicació, data sense zon
 - `503 WEATHER_UNAVAILABLE` si Open-Meteo falla i no hi ha previsió desada; mai `500`.
 - `ZoneRecommendationService` (`app/application/observation_zones/`) fa una consulta `find_within` i demana la nuvolositat a `SkyConditionsService` (TG-69): una sola crida a Open-Meteo per a totes les zones, cap si no n'hi ha. Puntua i ordena al domini (`recommendation_score`, `rank_zones`).
 
+## Asteroides propers (TG-54)
+
+Públics, com els esdeveniments ([[0039-fonts-d-asteroides-propers-cad-i-sentry]]):
+
+- `GET /api/asteroids/close-approaches?days=&max_dist_au=`: aproximacions dels propers `days` dies (1–60, per defecte 30) a `max_dist_au` ua o menys ((0, 0,2], per defecte 0,05), per data i després per distància. Cada element porta `designation`, `approach_at` (UTC), `distance_km`, `distance_min_km`, `distance_max_km`, `distance_lunar`, `velocity_km_s`, `absolute_magnitude` (o `null`) i `impact_risk` (`impact_probability`, `palermo_cumulative`, `palermo_max`, `torino_max`, `potential_impacts`, `years`, `diameter_km`; `null` si l'objecte no és a Sentry o Sentry no respon).
+- `GET /api/asteroids/{designation}`: `designation`, `absolute_magnitude`, `impact_risk` i `approaches` (10 anys, 0,2 ua o menys). La designació va codificada (`2026%20WZ4`), com a molt 64 caràcters.
+- Errors: `422 VALIDATION_ERROR`, `404 ASTEROID_NOT_FOUND` (detall), `503 ASTEROID_DATA_UNAVAILABLE` (JPL caigut sense còpia) i el `429 RATE_LIMITED` del proxy (zona `asteroids_per_ip`, 600 per minut entre tots els clients, [[nginx-proxy-manager]]). La `designation` de la resposta és la que retorna CAD, sense espais al voltant.
+
 ## Seguretat (TG-45)
 
 Cada resposta porta capçaleres de seguretat (`SecurityHeadersMiddleware`: `nosniff`, CSP `default-src 'none'`, `X-Frame-Options`, `no-store` a `/api/auth` i `/api/users`, HSTS darrere HTTPS); tot l'accés a dades usa paràmetres lligats i un test d'arquitectura prohibeix SQL fet amb cadenes; les entrades externes (nom, avatar, correu, URL de l'APOD) es netegen i es validen al domini. Regles, estat de les dependències i llista de comprovació a [[seguretat]]; decisió a [[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss]].
@@ -226,6 +234,7 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Sortides d'observació (TG-629)**: backend implementat (`OutingService`, taula `outings`, `/api/outings`); l'app, pendent (tasques #640 i #641).
 - **Publicacions d'esdeveniment (TG-628)**: implementat (`PostService`, `SqlPostRepository`, taula `posts` i els quatre endpoints).
 - **Subscripcions a esdeveniments (TG-53)**: backend implementat (`SubscriptionService`, `SqlEventSubscriptionRepository`, taula `event_subscriptions` i els tres endpoints); l'app, implementada: estrella a cada fila del llistat i pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
+- **Asteroides propers (TG-54)**: backend implementat (`AsteroidService`, `JplClient`, `/api/asteroids/*`); l'app, fora d'abast.
 - **Zones d'observació recomanades (TG-71)**: backend implementat (`ZoneRecommendationService`, `/api/observation-zones/recommended`); l'app és TG-72 (Raquel).
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).
 - **Dispositius i push (TG-73)**: implementat (`DeviceService`, `PushService`, `FirebasePushSender`, `FcmPushNotifier`, taula `device_registrations`, `/api/devices`, `/api/devices/unregister`, baixa opcional al logout i `/api/admin/devices/push-test`); l'app Android, implementada (vegeu [[frontend#Notificacions push i registre del dispositiu (TG-73)]]).

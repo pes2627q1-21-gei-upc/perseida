@@ -24,6 +24,7 @@ from schemathesis.python import asgi
 from alembic import command
 from app.infrastructure.apod.nasa_client import APOD_URL
 from app.infrastructure.apod.nasa_feed_client import FEED_URL
+from app.infrastructure.asteroids.jpl_client import CAD_PATH, JPL_API_URL, SENTRY_PATH
 from app.infrastructure.auth.google_verifier import GOOGLE_CERTS_URL
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.events.launch_library import LAUNCH_LIBRARY_URL
@@ -139,6 +140,13 @@ def api_schema() -> Iterator[Any]:
         external.get(USNO_SOLAR_URL).respond(json=eclipses)
         # Open-Meteo down: the zones answer their declared 503 (TG-71).
         external.get(OPEN_METEO_URL).respond(503)
+        # JPL with its real answers: the asteroids answer 200 (TG-54).
+        external.get(f"{JPL_API_URL}{CAD_PATH}").respond(
+            json=json.loads((FIXTURES / "jpl_cad_upcoming.json").read_text("utf-8"))
+        )
+        external.get(f"{JPL_API_URL}{SENTRY_PATH}").respond(
+            json=json.loads((FIXTURES / "jpl_sentry_summary.json").read_text("utf-8"))
+        )
         config = SchemathesisConfig.from_dict(
             {
                 "seed": SEED,

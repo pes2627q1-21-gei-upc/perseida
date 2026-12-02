@@ -2,8 +2,8 @@
 titol: "Serveis externs"
 tipus: arquitectura
 estat: vigent
-data: "2026-11-30"
-us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69"]
+data: "2026-12-02"
+us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54"]
 font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30)"
 etiquetes: [arquitectura, integracions, nasa, google, fcm, esdeveniments]
 ---
@@ -14,7 +14,8 @@ Serveis de tercers que Perseida no reimplementa. L'API els consulta des del back
 
 | Servei | Ús | Qui hi accedeix |
 |---|---|---|
-| NASA Open APIs | APOD (imatge astronòmica del dia), NeoWs (objectes propers a la Terra) | API |
+| NASA Open APIs | APOD (imatge astronòmica del dia) | API |
+| JPL SSD API (CNEOS) | Aproximacions d'asteroides (CAD) i risc d'impacte (Sentry) (TG-54) | API |
 | Open-Meteo | Previsió horària de núvols de les zones d'observació (TG-69) | API |
 | Google Identity | Inici de sessió: OAuth2 + PKCE; validació de tokens via JWKS | App (OAuth2 + PKCE), API (JWKS) |
 | Firebase Cloud Messaging (FCM) | Notificacions push | API |
@@ -54,6 +55,16 @@ Fonts i regles a [[0031-fonts-d-esdeveniments-sota-demanda]]. Implementat fins a
 
 - **USNO:** `GET https://aa.usno.navy.mil/api/eclipses/solar/year?year=<any>` per a l'any en curs i el següent, sense clau, amb el mateix client HTTP i timeouts que Launch Library 2. Client `UsnoSolarEclipseSource` (`usno.py`). Si falla un dels dos anys, falla la font. Fixtures: `usno_solar_eclipses_2026.json` i `_2027.json` (reals, 10/11/2026).
 - **Skyfield i catàleg:** no criden cap servei extern; són càlculs i dades del repositori (vegeu [[0031-fonts-d-esdeveniments-sota-demanda]]).
+
+## Asteroides propers (TG-54)
+
+Decisió a [[0039-fonts-d-asteroides-propers-cad-i-sentry]]. NeoWs, que citaven els README, es descarta perquè no té el risc de Sentry.
+
+- **CAD:** `GET https://ssd-api.jpl.nasa.gov/cad.api?date-min=now&date-max=+<dies>&dist-max=<ua>` (llista) o amb `des=<designació>` i `date-max=+3652` (detall, 10 anys), sense clau. Files de text a `data` en l'ordre de `fields`; una designació que no troba respon 400 amb un missatge que varia (`invalid designation`, `invalid character in designation`, `specified object was not found`).
+- **Sentry:** `GET https://ssd-api.jpl.nasa.gov/sentry.api`, sense clau; tots els objectes amb risc en una crida.
+- **Client:** `JplClient` (`app/infrastructure/asteroids/jpl_client.py`), ports `CloseApproachSource` i `ImpactRiskSource`. `JPL_API_URL` (opcional, només https), `JPL_CONNECT_TIMEOUT_SECONDS` (3) i `JPL_TIMEOUT_SECONDS` (10, tota la crida amb `asyncio.timeout`); sense reintents. El `lifespan` obre un `httpx.AsyncClient`, hi construeix el client (`app.state.jpl`) i un lock per font (`app.state.asteroids_approaches_lock` i `app.state.asteroids_risks_lock`). Una fila il·legible es descarta amb un avís; qualsevol 400 d'una consulta amb `des` és `ASTEROID_NOT_FOUND`, i qualsevol altra fallada, `ASTEROID_DATA_UNAVAILABLE`.
+- **Cache i fallades:** `AsteroidService` (`app/application/asteroids/`) desa CAD 6 h i Sentry 24 h, amb una còpia de 7 dies que serveix si JPL falla; sense còpia de CAD, 503; sense Sentry, `impact_risk: null` (claus a [[redis]]).
+- **Fixtures:** `backend/tests/fixtures/jpl_cad_upcoming.json`, `jpl_cad_apophis.json`, `jpl_cad_invalid_designation.json` i `jpl_sentry_summary.json` (els 5 primers objectes), respostes reals del 02/12/2026.
 
 ## Meteorologia i contaminació lumínica (TG-69)
 
