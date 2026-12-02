@@ -17,6 +17,7 @@ const KEYS = [
   'leadTimes.1d',
   'leadTimes.7d',
   'noCategoriesHint',
+  'noLeadTimesHint',
   'save',
   'saving',
   'saved',
@@ -46,7 +47,30 @@ function text(locale: object, key: string): unknown {
     );
 }
 
+// The stable codes of the domain of the preferences (backend/app/domain/notifications/errors.py):
+// each one needs its own text, or the screen would show the generic message (gestio-errors §6).
+const ERROR_CODES = [
+  'NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED',
+  'NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED',
+  'NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED',
+  'NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE',
+  'NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE',
+];
+
 describe('texts of the notification preferences (TG-74)', () => {
+  it.each(Object.entries(locales))(
+    '%s has the text of every error code, not empty',
+    (_l, locale) => {
+      const errors = (locale as unknown as { errors: Record<string, unknown> }).errors;
+      const bad = ERROR_CODES.filter((code) => {
+        const value = errors[code];
+        return typeof value !== 'string' || value.trim() === '';
+      });
+
+      expect(bad).toEqual([]);
+    },
+  );
+
   it.each(Object.entries(locales))('%s has every key the screen uses, not empty', (_l, locale) => {
     const bad = KEYS.filter((key) => {
       const value = text(locale, key);

@@ -161,6 +161,23 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(screen.getByText(t('notifications.noCategoriesHint'))).toBeOnTheScreen();
   });
 
+  it('TG-74 disables «Desa» with an explanation when a category is on and no lead time is', async () => {
+    await renderScreen();
+    expect(screen.queryByText(t('notifications.noLeadTimesHint'))).toBeNull();
+
+    await fireEvent.press(leadTime('1d'));
+
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByText(t('notifications.noLeadTimesHint'))).toBeOnTheScreen();
+  });
+
+  it('TG-74 does not ask for a lead time when no category is on', async () => {
+    loaded({ ...stored, categories: [], lead_times: [] });
+    await renderScreen();
+
+    expect(screen.queryByText(t('notifications.noLeadTimesHint'))).toBeNull();
+  });
+
   it('TG-74 keeps «Desa» disabled while nothing has changed', async () => {
     await renderScreen();
 
