@@ -277,7 +277,7 @@ Entitat `Outing` a `app/domain/outings/models.py` (la ubicació és el `Location
 
 | Camp | Notes |
 |---|---|
-| `id` | `uuid` UUIDv7, el genera el domini; per defecte `uuidv7()` al servidor ([[0023-convencions-del-model-de-dades\|ADR-0023]]) |
+| `id` | `uuid` UUIDv7, el genera el domini; per defecte `uuidv7()` al servidor (ADR-0023, [[0023-convencions-del-model-de-dades]]) |
 | `author_id` | `uuid`, FK a `users.id` amb `ON DELETE RESTRICT` |
 | `event_id` | `uuid` o null: l'esdeveniment astronòmic relacionat. FK a `astronomical_events.id` amb `ON DELETE SET NULL` |
 | `title` | 1-120 caràcters, sense blancs als extrems ni caràcters de control |
