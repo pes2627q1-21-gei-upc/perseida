@@ -50,6 +50,8 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
   const save = useSaveNotificationPreferences();
   const [draft, setDraft] = useState(saved);
   const noCategories = draft.categories.length === 0;
+  // The API refuses categories with no lead time (NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED).
+  const noLeadTimes = !noCategories && draft.lead_times.length === 0;
 
   // The saved or failed notice belongs to the last save: any new change clears it.
   function change(next: NotificationPreferences) {
@@ -120,6 +122,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
               ))}
             </View>
             {noCategories && <Text style={styles.hint}>{t('notifications.noCategoriesHint')}</Text>}
+            {noLeadTimes && <Text style={styles.hint}>{t('notifications.noLeadTimesHint')}</Text>}
           </View>
         </GlassPanel>
 
@@ -143,7 +146,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
 
         <GelButton
           label={save.isPending ? t('notifications.saving') : t('notifications.save')}
-          disabled={save.isPending || !hasUnsavedChanges(saved, draft)}
+          disabled={save.isPending || noLeadTimes || !hasUnsavedChanges(saved, draft)}
           onPress={() => save.mutate(draft)}
         />
       </View>
