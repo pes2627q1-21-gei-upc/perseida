@@ -4394,6 +4394,235 @@
           }
         }
       }
+    },
+    "/api/asteroids/close-approaches": {
+      "get": {
+        "tags": [
+          "asteroids"
+        ],
+        "summary": "Asteroides que passen a prop de la Terra",
+        "description": "Aproximacions dels propers `days` dies a `max_dist_au` unitats astronòmiques o menys (JPL CNEOS CAD), per data i després per distància, cadascuna amb el risc d'impacte de Sentry (`null` si l'objecte no hi és). Es desen 6 h (Sentry, 24 h).",
+        "operationId": "list_close_approaches",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "description": "Dies a partir d'ara.",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Dies a partir d'ara."
+          },
+          {
+            "name": "max_dist_au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.2,
+              "exclusiveMinimum": 0,
+              "description": "Distància màxima en unitats astronòmiques.",
+              "default": 0.05,
+              "title": "Max Dist Au"
+            },
+            "description": "Distància màxima en unitats astronòmiques."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Les aproximacions; buit si no n'hi ha cap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AsteroidApproachResponse"
+                  },
+                  "title": "Response List Close Approaches"
+                },
+                "example": [
+                  {
+                    "designation": "99942",
+                    "approach_at": "2029-04-13T21:46:00Z",
+                    "distance_km": 38011.6,
+                    "distance_min_km": 38008.3,
+                    "distance_max_km": 38014.9,
+                    "distance_lunar": 0.0989,
+                    "velocity_km_s": 7.4225,
+                    "absolute_magnitude": 19.09,
+                    "impact_risk": {
+                      "impact_probability": 2.952e-06,
+                      "palermo_cumulative": -6.15,
+                      "palermo_max": -6.15,
+                      "torino_max": 0,
+                      "potential_impacts": 1,
+                      "years": "2064-2064",
+                      "diameter_km": 0.018
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/asteroids/{designation}": {
+      "get": {
+        "tags": [
+          "asteroids"
+        ],
+        "summary": "Detall d'un asteroide",
+        "description": "Risc d'impacte (Sentry) i aproximacions dels propers 10 anys a 0,2 ua o menys (CAD) d'un objecte. La designació va codificada a la URL (`2026%20WZ4`).",
+        "operationId": "get_asteroid",
+        "parameters": [
+          {
+            "name": "designation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Designació de JPL, p. ex. 99942 o 2026 WZ4.",
+              "title": "Designation"
+            },
+            "description": "Designació de JPL, p. ex. 99942 o 2026 WZ4."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsteroidDetailResponse"
+                },
+                "example": {
+                  "designation": "99942",
+                  "absolute_magnitude": 19.09,
+                  "impact_risk": {
+                    "impact_probability": 2.952e-06,
+                    "palermo_cumulative": -6.15,
+                    "palermo_max": -6.15,
+                    "torino_max": 0,
+                    "potential_impacts": 1,
+                    "years": "2064-2064",
+                    "diameter_km": 0.018
+                  },
+                  "approaches": [
+                    {
+                      "designation": "99942",
+                      "approach_at": "2029-04-13T21:46:00Z",
+                      "distance_km": 38011.6,
+                      "distance_min_km": 38008.3,
+                      "distance_max_km": 38014.9,
+                      "distance_lunar": 0.0989,
+                      "velocity_km_s": 7.4225,
+                      "absolute_magnitude": 19.09
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JPL no coneix la designació (`ASTEROID_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4531,6 +4760,137 @@
           "url"
         ],
         "title": "ApodResponse"
+      },
+      "AsteroidApproachResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL, p. ex. 2026 WZ4"
+          },
+          "approach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approach At",
+            "description": "Instant de màxima aproximació (UTC)"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km",
+            "description": "Distància nominal en km"
+          },
+          "distance_min_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Min Km",
+            "description": "Distància mínima (3σ)"
+          },
+          "distance_max_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Max Km",
+            "description": "Distància màxima (3σ)"
+          },
+          "distance_lunar": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Lunar",
+            "description": "Distància en distàncies lunars (384.400 km)"
+          },
+          "velocity_km_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Velocity Km S",
+            "description": "Velocitat relativa en km/s"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null si JPL no la dona"
+          },
+          "impact_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactRiskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Risc d'impacte de Sentry; null si l'objecte no hi és"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "approach_at",
+          "distance_km",
+          "distance_min_km",
+          "distance_max_km",
+          "distance_lunar",
+          "velocity_km_s",
+          "absolute_magnitude",
+          "impact_risk"
+        ],
+        "title": "AsteroidApproachResponse"
+      },
+      "AsteroidDetailResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null sense aproximacions"
+          },
+          "impact_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactRiskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Risc d'impacte de Sentry; null si l'objecte no hi és"
+          },
+          "approaches": {
+            "items": {
+              "$ref": "#/components/schemas/CloseApproachResponse"
+            },
+            "type": "array",
+            "title": "Approaches",
+            "description": "Aproximacions dels propers 10 anys a 0,2 ua o menys"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "absolute_magnitude",
+          "impact_risk",
+          "approaches"
+        ],
+        "title": "AsteroidDetailResponse"
       },
       "ChatAuthorResponse": {
         "properties": {
@@ -4698,6 +5058,76 @@
           "created_at"
         ],
         "title": "ChatRoomResponse"
+      },
+      "CloseApproachResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL, p. ex. 2026 WZ4"
+          },
+          "approach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approach At",
+            "description": "Instant de màxima aproximació (UTC)"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km",
+            "description": "Distància nominal en km"
+          },
+          "distance_min_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Min Km",
+            "description": "Distància mínima (3σ)"
+          },
+          "distance_max_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Max Km",
+            "description": "Distància màxima (3σ)"
+          },
+          "distance_lunar": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Lunar",
+            "description": "Distància en distàncies lunars (384.400 km)"
+          },
+          "velocity_km_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Velocity Km S",
+            "description": "Velocitat relativa en km/s"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null si JPL no la dona"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "approach_at",
+          "distance_km",
+          "distance_min_km",
+          "distance_max_km",
+          "distance_lunar",
+          "velocity_km_s",
+          "absolute_magnitude"
+        ],
+        "title": "CloseApproachResponse"
       },
       "ConversationOverview": {
         "properties": {
@@ -5121,6 +5551,70 @@
           "down"
         ],
         "title": "HealthStatus"
+      },
+      "ImpactRiskResponse": {
+        "properties": {
+          "impact_probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Impact Probability",
+            "description": "Probabilitat acumulada d'impacte (Sentry)"
+          },
+          "palermo_cumulative": {
+            "type": "number",
+            "title": "Palermo Cumulative",
+            "description": "Escala de Palerm acumulada"
+          },
+          "palermo_max": {
+            "type": "number",
+            "title": "Palermo Max",
+            "description": "Escala de Palerm màxima"
+          },
+          "torino_max": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Torino Max",
+            "description": "Escala de Torí màxima"
+          },
+          "potential_impacts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Potential Impacts",
+            "description": "Nombre d'impactes possibles calculats"
+          },
+          "years": {
+            "type": "string",
+            "title": "Years",
+            "description": "Anys dels impactes possibles, p. ex. 2064-2064"
+          },
+          "diameter_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Km",
+            "description": "Diàmetre estimat en km; null si no se sap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "impact_probability",
+          "palermo_cumulative",
+          "palermo_max",
+          "torino_max",
+          "potential_impacts",
+          "years",
+          "diameter_km"
+        ],
+        "title": "ImpactRiskResponse"
       },
       "Language": {
         "type": "string",

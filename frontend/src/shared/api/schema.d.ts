@@ -860,6 +860,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/asteroids/close-approaches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Asteroides que passen a prop de la Terra
+     * @description Aproximacions dels propers `days` dies a `max_dist_au` unitats astronòmiques o menys (JPL CNEOS CAD), per data i després per distància, cadascuna amb el risc d'impacte de Sentry (`null` si l'objecte no hi és). Es desen 6 h (Sentry, 24 h).
+     */
+    get: operations['list_close_approaches'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/asteroids/{designation}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Detall d'un asteroide
+     * @description Risc d'impacte (Sentry) i aproximacions dels propers 10 anys a 0,2 ua o menys (CAD) d'un objecte. La designació va codificada a la URL (`2026%20WZ4`).
+     */
+    get: operations['get_asteroid'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -947,6 +987,72 @@ export interface components {
        */
       copyright?: string | null;
     };
+    /** AsteroidApproachResponse */
+    AsteroidApproachResponse: {
+      /**
+       * Designation
+       * @description Designació de JPL, p. ex. 2026 WZ4
+       */
+      designation: string;
+      /**
+       * Approach At
+       * Format: date-time
+       * @description Instant de màxima aproximació (UTC)
+       */
+      approach_at: string;
+      /**
+       * Distance Km
+       * @description Distància nominal en km
+       */
+      distance_km: number;
+      /**
+       * Distance Min Km
+       * @description Distància mínima (3σ)
+       */
+      distance_min_km: number;
+      /**
+       * Distance Max Km
+       * @description Distància màxima (3σ)
+       */
+      distance_max_km: number;
+      /**
+       * Distance Lunar
+       * @description Distància en distàncies lunars (384.400 km)
+       */
+      distance_lunar: number;
+      /**
+       * Velocity Km S
+       * @description Velocitat relativa en km/s
+       */
+      velocity_km_s: number;
+      /**
+       * Absolute Magnitude
+       * @description Magnitud absoluta H; null si JPL no la dona
+       */
+      absolute_magnitude: number | null;
+      /** @description Risc d'impacte de Sentry; null si l'objecte no hi és */
+      impact_risk: components['schemas']['ImpactRiskResponse'] | null;
+    };
+    /** AsteroidDetailResponse */
+    AsteroidDetailResponse: {
+      /**
+       * Designation
+       * @description Designació de JPL
+       */
+      designation: string;
+      /**
+       * Absolute Magnitude
+       * @description Magnitud absoluta H; null sense aproximacions
+       */
+      absolute_magnitude: number | null;
+      /** @description Risc d'impacte de Sentry; null si l'objecte no hi és */
+      impact_risk: components['schemas']['ImpactRiskResponse'] | null;
+      /**
+       * Approaches
+       * @description Aproximacions dels propers 10 anys a 0,2 ua o menys
+       */
+      approaches: components['schemas']['CloseApproachResponse'][];
+    };
     /** ChatAuthorResponse */
     ChatAuthorResponse: {
       /**
@@ -1033,6 +1139,50 @@ export interface components {
       created_at: string;
       /** @description Últim missatge de la sala; null si encara no n'hi ha. */
       last_message?: components['schemas']['ChatMessageResponse'] | null;
+    };
+    /** CloseApproachResponse */
+    CloseApproachResponse: {
+      /**
+       * Designation
+       * @description Designació de JPL, p. ex. 2026 WZ4
+       */
+      designation: string;
+      /**
+       * Approach At
+       * Format: date-time
+       * @description Instant de màxima aproximació (UTC)
+       */
+      approach_at: string;
+      /**
+       * Distance Km
+       * @description Distància nominal en km
+       */
+      distance_km: number;
+      /**
+       * Distance Min Km
+       * @description Distància mínima (3σ)
+       */
+      distance_min_km: number;
+      /**
+       * Distance Max Km
+       * @description Distància màxima (3σ)
+       */
+      distance_max_km: number;
+      /**
+       * Distance Lunar
+       * @description Distància en distàncies lunars (384.400 km)
+       */
+      distance_lunar: number;
+      /**
+       * Velocity Km S
+       * @description Velocitat relativa en km/s
+       */
+      velocity_km_s: number;
+      /**
+       * Absolute Magnitude
+       * @description Magnitud absoluta H; null si JPL no la dona
+       */
+      absolute_magnitude: number | null;
     };
     /**
      * ConversationOverview
@@ -1250,6 +1400,44 @@ export interface components {
      * @enum {string}
      */
     HealthStatus: 'ok' | 'down';
+    /** ImpactRiskResponse */
+    ImpactRiskResponse: {
+      /**
+       * Impact Probability
+       * @description Probabilitat acumulada d'impacte (Sentry)
+       */
+      impact_probability: number;
+      /**
+       * Palermo Cumulative
+       * @description Escala de Palerm acumulada
+       */
+      palermo_cumulative: number;
+      /**
+       * Palermo Max
+       * @description Escala de Palerm màxima
+       */
+      palermo_max: number;
+      /**
+       * Torino Max
+       * @description Escala de Torí màxima
+       */
+      torino_max: number;
+      /**
+       * Potential Impacts
+       * @description Nombre d'impactes possibles calculats
+       */
+      potential_impacts: number;
+      /**
+       * Years
+       * @description Anys dels impactes possibles, p. ex. 2064-2064
+       */
+      years: string;
+      /**
+       * Diameter Km
+       * @description Diàmetre estimat en km; null si no se sap
+       */
+      diameter_km: number | null;
+    };
     /**
      * Language
      * @description The languages of the app. Shared by several features (users, quiz).
@@ -5140,6 +5328,185 @@ export interface operations {
         };
       };
       /** @description Open-Meteo no respon i no hi ha previsió desada (`WEATHER_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_close_approaches: {
+    parameters: {
+      query?: {
+        /** @description Dies a partir d'ara. */
+        days?: number;
+        /** @description Distància màxima en unitats astronòmiques. */
+        max_dist_au?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les aproximacions; buit si no n'hi ha cap. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example [
+           *       {
+           *         "designation": "99942",
+           *         "approach_at": "2029-04-13T21:46:00Z",
+           *         "distance_km": 38011.6,
+           *         "distance_min_km": 38008.3,
+           *         "distance_max_km": 38014.9,
+           *         "distance_lunar": 0.0989,
+           *         "velocity_km_s": 7.4225,
+           *         "absolute_magnitude": 19.09,
+           *         "impact_risk": {
+           *           "impact_probability": 0.000002952,
+           *           "palermo_cumulative": -6.15,
+           *           "palermo_max": -6.15,
+           *           "torino_max": 0,
+           *           "potential_impacts": 1,
+           *           "years": "2064-2064",
+           *           "diameter_km": 0.018
+           *         }
+           *       }
+           *     ]
+           */
+          'application/json': components['schemas']['AsteroidApproachResponse'][];
+        };
+      };
+      /** @description Paràmetre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (`INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_asteroid: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Designació de JPL, p. ex. 99942 o 2026 WZ4. */
+        designation: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "designation": "99942",
+           *       "absolute_magnitude": 19.09,
+           *       "impact_risk": {
+           *         "impact_probability": 0.000002952,
+           *         "palermo_cumulative": -6.15,
+           *         "palermo_max": -6.15,
+           *         "torino_max": 0,
+           *         "potential_impacts": 1,
+           *         "years": "2064-2064",
+           *         "diameter_km": 0.018
+           *       },
+           *       "approaches": [
+           *         {
+           *           "designation": "99942",
+           *           "approach_at": "2029-04-13T21:46:00Z",
+           *           "distance_km": 38011.6,
+           *           "distance_min_km": 38008.3,
+           *           "distance_max_km": 38014.9,
+           *           "distance_lunar": 0.0989,
+           *           "velocity_km_s": 7.4225,
+           *           "absolute_magnitude": 19.09
+           *         }
+           *       ]
+           *     }
+           */
+          'application/json': components['schemas']['AsteroidDetailResponse'];
+        };
+      };
+      /** @description JPL no coneix la designació (`ASTEROID_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (`INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
