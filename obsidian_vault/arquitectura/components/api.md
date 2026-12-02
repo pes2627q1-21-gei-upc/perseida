@@ -184,8 +184,12 @@ Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-
 
 | Endpoint | Funció |
 |---|---|
-| `GET /api/admin/metrics` | Xifres agregades: usuaris (comptes `active` no esborrats), actius avui i en els últims 7 dies (inici de sessió o ratxa, dia UTC), registres nous, subscripcions, publicacions, sortides i missatges de xat (sales i directe) dels últims 7 i 30 dies. Cache a Redis de 5 minuts (`supervision:metrics`). Cap dada personal |
+| `GET /api/admin/metrics` | Xifres agregades: usuaris (comptes `active` no esborrats), actius avui i en els últims 7 dies (inici de sessió o ratxa), registres nous, subscripcions, publicacions, sortides i missatges de xat (sales i directe) dels últims 7 i 30 dies. Els períodes són dies sencers en UTC, avui inclòs (`UsageWindows`). L'activitat compta totes les files, sigui quin sigui l'estat del compte de l'autor. Cache a Redis de 5 minuts (`supervision:metrics`) i un sol càlcul alhora per worker. Cap dada personal |
 | `GET /api/admin/events` | Esdeveniments amb el nombre de subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc i paginats per cursor (`limit` 1-100, 20 per defecte). Filtres: `category` i `starts_from`/`starts_to` (dies UTC, tots dos inclosos). 422 `SUPERVISION_INVALID_CURSOR` o `SUPERVISION_INVALID_RANGE` |
+
+- **Sense índexs nous (decisió de TG-79):** les mètriques filtren per `created_at`/`sent_at`/`last_login_at` sense índex, és a dir, recorren les taules. Es calculen com a molt un cop cada 5 minuts per worker (cache i lock del servei) i només per al personal; un índex a cada columna alentiria cada missatge i publicació que s'escriu. Es revisarà si les taules creixen prou perquè la consulta sigui lenta.
+- **Redis caigut:** la cache falla en silenci i cada petició torna a calcular les xifres, una darrere l'altra dins del worker.
+- **Sense límit de peticions:** només hi entra el personal i les mètriques van per cache.
 
 ## US de Taiga relacionades
 

@@ -23,6 +23,17 @@ Donar als administradors i moderadors una secció del panell amb les mètriques 
 - **Proves:** unitàries del domini, el servei i el router (401, 403 `INSUFFICIENT_ROLE`, 200 per a admin i moderador, 422 amb els codis); integració del repositori contra PostgreSQL dins d'una transacció que es desfà, comparant les mètriques abans i després d'inserir files conegudes; al frontend, crides, períodes i la pantalla sencera.
 - **Prova a la web:** amb el backend local i un usuari `admin`, la secció mostra les mètriques i el llistat, i els filtres funcionen.
 
+## Resposta a la review d'Oriol (02/12/2026)
+
+Decisions preses amb el responsable de la US:
+
+- El llistat mostra subscripcions, publicacions i sortides, sense l'activitat de xat per esdeveniment (el criteri 2 no la demana).
+- Els usuaris són només els comptes actius no esborrats; l'activitat compta totes les files, sigui quin sigui l'estat del compte de l'autor. El xat directe entra al total de missatges.
+- Ordre: de l'inici més tardà al més primerenc. «7 dies» i «30 dies» són dies sencers en UTC, avui inclòs, a totes les xifres (`UsageWindows`).
+- Sense límit de peticions ni índexs nous (vegeu [[api#Supervisió del panell (TG-79)]]).
+
+Canvis: un sol càlcul de mètriques alhora per worker; cursor massa llarg com a `SUPERVISION_INVALID_CURSOR`; tests nous (sortides amb i sense esdeveniment, xat de sala i directe, autor suspès, límits exactes de la setmana, empat d'inici, filtre amb cursor, límit per defecte, compte suspès o esborrat, base de dades i Redis caiguts, hora en una altra zona); al panell, etiquetes amb la mètrica, error de la pàgina següent amb reintent, seccions sòlides, filtres que baixen de línia (`GelSegmented` amb `wrap`) i anunci del nombre de resultats.
+
 ## Pendent
 
 - Aprovar a la review els textos dels codis `SUPERVISION_INVALID_CURSOR` i `SUPERVISION_INVALID_RANGE`.
