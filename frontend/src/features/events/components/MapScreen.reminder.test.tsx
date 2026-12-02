@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { jsonResponse } from '../../../../__mocks__/apod';
+import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
 import { outingPage } from '../../../../__mocks__/outings';
 import MapScreen from '../../../app/(app)/map';
@@ -188,6 +188,30 @@ describe('Map screen opened by a reminder (TG-75)', () => {
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(mockRouter.setParams).toHaveBeenCalledWith({ eventId: undefined });
+  });
+
+  it('keeps the event pending while the events fail to load, and opens it when a retry succeeds', async () => {
+    mockParams = { eventId: launchEvent.id };
+    let failing = true;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname } = urlOf(input);
+      if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (failing) return problemResponse(500, 'INTERNAL_ERROR');
+      if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
+      return jsonResponse([launchEvent, lunarEvent]);
+    });
+    await render(tree());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Alguna cosa ha anat malament. Torna-ho a provar.');
+    // The event is neither opened, nor reported as gone, nor was the param consumed.
+    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
+
+    failing = false;
+    fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    expect(screen.queryByText('Aquest esdeveniment ja no existeix.')).toBeNull();
   });
 
   it('shows no error and opens nothing without ?eventId', async () => {
