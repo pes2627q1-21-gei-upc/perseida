@@ -84,7 +84,7 @@ async def insert_chat_message(
 ) -> uuid.UUID:
     event_id = await insert_event(connection)
     room = await connection.execute(
-        text("INSERT INTO event_chat_rooms (event_id) VALUES (:event) RETURNING id"),
+        text("INSERT INTO chat_rooms (event_id) VALUES (:event) RETURNING id"),
         {"event": event_id},
     )
     result = await connection.execute(
