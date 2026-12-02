@@ -11,6 +11,8 @@ interface Props {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** Cannot be pressed; shown dimmed and announced as disabled. */
+  disabled?: boolean;
   testID?: string;
 }
 
@@ -18,7 +20,7 @@ interface Props {
  * Chip of a multiple choice (TG-51), announced as a checkbox. Chosen, it is gel with a tick
  * (not only colour tells it apart); not chosen, a thin glass-coloured rim like QuietButton.
  */
-export function GelChip({ label, selected, onPress, testID }: Props) {
+export function GelChip({ label, selected, onPress, disabled = false, testID }: Props) {
   const theme = useTheme();
   const { gel, surface, text } = theme.colors;
   const color = selected ? gel.text : text.primary;
@@ -28,7 +30,8 @@ export function GelChip({ label, selected, onPress, testID }: Props) {
       testID={testID}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
-      accessibilityState={{ checked: selected }}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={{
         minHeight: theme.touch.min,
@@ -36,6 +39,7 @@ export function GelChip({ label, selected, onPress, testID }: Props) {
         borderWidth: 1,
         borderColor: selected ? gel.rim : surface.glassBorder,
         overflow: 'hidden',
+        opacity: disabled ? 0.6 : 1,
         boxShadow: selected ? `0 4px 12px ${gel.rim}99` : undefined,
       }}
     >

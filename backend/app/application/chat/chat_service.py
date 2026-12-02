@@ -1,4 +1,4 @@
-"""Application use cases for event chats."""
+"""Application use cases for the chats of events and outings."""
 
 import json
 import logging
@@ -22,12 +22,14 @@ from app.domain.chat.models import (
     ChatCursor,
     ChatMessage,
     ChatMessagePage,
+    ChatRoom,
     ChatRoomSummary,
-    EventChatRoom,
+    RoomTarget,
 )
 from app.domain.chat.ports import (
     ChatRepository,
     EventSubscriptions,
+    OutingParticipation,
     RepublishGuard,
 )
 from app.domain.realtime.models import Frame, FrameType, room_channel
@@ -55,6 +57,7 @@ class ChatService:
         pubsub: PubSub,
         republish_guard: RepublishGuard,
         *,
+        outing_participants: OutingParticipation,
         message_max_length: int = MESSAGE_MAX_LENGTH,
     ) -> None:
         if not 1 <= message_max_length <= MESSAGE_MAX_LENGTH:
@@ -62,24 +65,31 @@ class ChatService:
         self._message_max_length = message_max_length
         self._repository = repository
         self._subscriptions = subscriptions
+        self._outing_participants = outing_participants
         self._limiter = limiter
         self._moderator = moderator
         self._pubsub = pubsub
         self._republish_guard = republish_guard
 
     async def get_or_create_room(
-        self, user_id: uuid.UUID, event_id: uuid.UUID
-    ) -> EventChatRoom:
-        await self._repository.require_event(event_id)
-        if not await self._subscriptions.is_subscribed(user_id, event_id):
+        self, user_id: uuid.UUID, target: RoomTarget
+    ) -> ChatRoom:
+        await self._repository.require_target(target)
+        if not await self._has_access(user_id, target):
             raise ForbiddenError("FORBIDDEN")
-        return await self._repository.get_or_create_room(event_id)
+        return await self._repository.get_or_create_room(target)
+
+    async def _has_access(self, user_id: uuid.UUID, target: RoomTarget) -> bool:
+        """Events: subscribers. Outings: participants."""
+        if target.kind == "event":
+            return await self._subscriptions.is_subscribed(user_id, target.ref_id)
+        return await self._outing_participants.is_participant(user_id, target.ref_id)
 
     async def open_room(
-        self, user_id: uuid.UUID, event_id: uuid.UUID
+        self, user_id: uuid.UUID, target: RoomTarget
     ) -> ChatRoomSummary:
-        """Return the room of the event, as in the list, with its latest message."""
-        room = await self.get_or_create_room(user_id, event_id)
+        """Return the room of the target, as in the list, with its latest message."""
+        room = await self.get_or_create_room(user_id, target)
         newest = await self._repository.page(room.id, None, 1)
         return ChatRoomSummary(
             room=room, last_message=newest.messages[0] if newest.messages else None
@@ -88,7 +98,7 @@ class ChatService:
     async def send_message(
         self,
         user_id: uuid.UUID,
-        event_id: uuid.UUID,
+        target: RoomTarget,
         text: str,
         *,
         client_message_id: uuid.UUID,
@@ -108,7 +118,7 @@ class ChatService:
         ``origin`` is the id of the sender's connection (it is put in ``from`` of
         the published envelope so that its own session does not echo it back).
         """
-        room = await self.get_or_create_room(user_id, event_id)
+        room = await self.get_or_create_room(user_id, target)
         message = ChatMessage.create(
             room_id=room.id,
             author=ChatAuthor(id=user_id, name=author_name),
@@ -123,7 +133,7 @@ class ChatService:
                 raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
             if await self._was_published_recently(user_id, client_message_id):
                 return existing
-            await self._publish(existing, event_id, origin)
+            await self._publish(existing, target, origin)
             await self._mark_published(user_id, client_message_id)
             return existing
         if not await self._limiter.hit(user_id):
@@ -134,7 +144,7 @@ class ChatService:
         if stored.room_id != message.room_id or stored.text != message.text:
             # A concurrent send won the key with another room or text.
             raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
-        await self._publish(stored, event_id, origin)
+        await self._publish(stored, target, origin)
         await self._mark_published(user_id, client_message_id)
         return stored
 
@@ -158,10 +168,10 @@ class ChatService:
             logger.warning("Could not mark the chat message as published")
 
     async def _publish(
-        self, message: ChatMessage, event_id: uuid.UUID, origin: str | None
+        self, message: ChatMessage, target: RoomTarget, origin: str | None
     ) -> None:
         """Fan the stored message out; on failure it stays stored (history)."""
-        room = f"chat:event:{event_id}"
+        room = target.room_name
         frame = Frame(
             type=FrameType.MESSAGE,
             room=room,
@@ -177,12 +187,12 @@ class ChatService:
     async def history(
         self,
         user_id: uuid.UUID,
-        event_id: uuid.UUID,
+        target: RoomTarget,
         *,
         before: str | None = None,
         limit: int = PAGE_MAX_LIMIT,
     ) -> ChatMessagePage:
-        room = await self.get_or_create_room(user_id, event_id)
+        room = await self.get_or_create_room(user_id, target)
         if not 1 <= limit <= PAGE_MAX_LIMIT:
             raise ValidationError(CHAT_INVALID_LIMIT)
         cursor = None

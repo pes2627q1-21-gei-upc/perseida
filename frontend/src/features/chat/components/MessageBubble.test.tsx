@@ -194,7 +194,7 @@ describe('MessageBubble, what it holds (TG-469)', () => {
       .map((child) => (typeof child === 'string' ? child : child.props.children));
   }
 
-  it('a message of the history holds its text and its time, and the name only when shown', async () => {
+  it('a message of the history holds its text and its time; the name, when shown, is next to it', async () => {
     const item = messageItem({ showAuthor: false });
     const { rerender } = await render(<MessageBubble item={item} />);
 
@@ -202,7 +202,8 @@ describe('MessageBubble, what it holds (TG-469)', () => {
 
     await rerender(<MessageBubble item={{ ...item, showAuthor: true }} />);
 
-    expect(textsOf(item.key)).toStrictEqual(['Laia', 'Missatge 1', TIME]);
+    // The name is a link (TG-669), so it is outside the bubble, which is read as one element.
+    expect(textsOf(item.key)).toStrictEqual(['Missatge 1', TIME]);
   });
 
   it('a message that did not go holds only its text: it has no time yet', async () => {

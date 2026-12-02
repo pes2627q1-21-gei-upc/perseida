@@ -7,11 +7,17 @@ from starlette.requests import HTTPConnection
 from app.application.observation_zones.sky_conditions_service import (
     SkyConditionsService,
 )
+from app.application.observation_zones.zone_recommendation_service import (
+    ZoneRecommendationService,
+)
 from app.domain.observation_zones.ports import CloudForecastSource
 from app.infrastructure.cache.dependencies import CacheDep
 from app.infrastructure.observation_zones.config import OpenMeteoSettings
 from app.infrastructure.observation_zones.open_meteo import (
     OpenMeteoCloudForecastClient,
+)
+from app.infrastructure.observation_zones.repository import (
+    SqlObservationZoneRepository,
 )
 
 
@@ -45,4 +51,18 @@ def get_sky_conditions_service(
 
 SkyConditionsServiceDep = Annotated[
     SkyConditionsService, Depends(get_sky_conditions_service)
+]
+
+
+def get_zone_recommendation_service(
+    conn: HTTPConnection, sky: SkyConditionsServiceDep
+) -> ZoneRecommendationService:
+    # Light object over the engine's session factory and the sky service.
+    return ZoneRecommendationService(
+        SqlObservationZoneRepository(conn.app.state.session_factory), sky
+    )
+
+
+ZoneRecommendationServiceDep = Annotated[
+    ZoneRecommendationService, Depends(get_zone_recommendation_service)
 ]

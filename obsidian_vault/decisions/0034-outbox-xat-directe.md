@@ -53,4 +53,5 @@ Desar el missatge i una entrada de sortida en una mateixa transacció PostgreSQL
 
 - [[0030-protocol-websocket-i-revocacio-per-pub-sub]]
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
+- [[0038-xat-per-sortida-sala-generalitzada-i-participants]] (xat de sortida, no passa per l'outbox)
 - [[postgres]] i [[redis]]

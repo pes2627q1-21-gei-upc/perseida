@@ -22,6 +22,13 @@ import { EventSheet } from './EventSheet';
 let mockEventTitle: string | undefined;
 jest.mock('../../outings/hooks/useEventTitle', () => ({ useEventTitle: () => mockEventTitle }));
 
+let mockCurrentUserId: string | undefined;
+jest.mock('../../auth/hooks/useCurrentUser', () => ({
+  useCurrentUser: () => ({ data: mockCurrentUserId ? { id: mockCurrentUserId } : undefined }),
+}));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+
 jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async () => undefined),
   getItemAsync: jest.fn(async () => null),
@@ -467,6 +474,34 @@ describe('EventSheet with an outing (TG-646)', () => {
 
   beforeEach(() => {
     mockEventTitle = undefined;
+    mockCurrentUserId = undefined;
+    mockPush.mockClear();
+  });
+
+  it('links the name of the organiser to their public profile (TG-669)', async () => {
+    mockCurrentUserId = 'someone-else';
+    await renderOuting(myOuting);
+
+    await fireEvent.press(screen.getByRole('link', { name: myOuting.author.display_name }));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/users/[id]',
+      params: { id: myOuting.author.id },
+    });
+  });
+
+  it('does not link the name when the organiser is me (TG-669)', async () => {
+    mockCurrentUserId = myOuting.author.id;
+    await renderOuting(myOuting);
+
+    expect(screen.getByText(myOuting.author.display_name)).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('links an unknown organiser while it is not known who I am (TG-669)', async () => {
+    await renderOuting(otherOuting);
+
+    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeTruthy();
   });
 
   it('shows nothing without event nor outing', async () => {

@@ -1,0 +1,46 @@
+import { renderHook } from '@testing-library/react-native';
+
+import { useEventSheetActions } from './useEventSheetActions';
+
+const mockRouter = { push: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+
+afterEach(() => jest.clearAllMocks());
+
+// The buttons of the summary of an event, shared by the map and the Events tab (TG-671).
+describe('useEventSheetActions', () => {
+  it('opens the outings of the event', async () => {
+    const { result } = await renderHook(() => useEventSheetActions());
+
+    result.current.onShowOutings('event-1');
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/outings',
+      params: { eventId: 'event-1' },
+    });
+  });
+
+  it('opens the meeting points of the event', async () => {
+    const { result } = await renderHook(() => useEventSheetActions());
+
+    result.current.onShowMeetingPoints('event-1');
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/meeting-points/event-1');
+  });
+
+  it('opens the zones recommended for the event', async () => {
+    const { result } = await renderHook(() => useEventSheetActions());
+
+    result.current.onShowZones('event-1');
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/zones/event-1');
+  });
+
+  it('opens the page of an outing', async () => {
+    const { result } = await renderHook(() => useEventSheetActions());
+
+    result.current.onOpenOuting('outing-1');
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/outings/outing-1');
+  });
+});

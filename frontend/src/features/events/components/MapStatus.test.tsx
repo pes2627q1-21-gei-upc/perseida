@@ -35,12 +35,13 @@ describe('MapStatus', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('points to the list when none of the events has a place on the map', async () => {
-    const onShowList = jest.fn();
-    await render(<MapStatus state="noLocation" onShowList={onShowList} />);
+  it('points to the Agenda when none of the events has a place on the map (TG-728)', async () => {
+    const onShowAgenda = jest.fn();
+    await render(<MapStatus state="noLocation" onShowAgenda={onShowAgenda} />);
 
     expect(screen.getByText("Cap d'aquests esdeveniments té una ubicació al mapa.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Veure la llista' }));
-    expect(onShowList).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: "Veure l'Agenda" }));
+    expect(onShowAgenda).toHaveBeenCalledTimes(1);
   });
 });

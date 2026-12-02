@@ -6,6 +6,7 @@ import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
+import { UserName } from '../../profile/components/UserName';
 import type { Post } from '../api/posts';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { PostForm } from './PostForm';
@@ -56,20 +57,26 @@ export function PostItem({ eventId, post, own }: Props) {
       ]}
     >
       <View style={[styles.meta, { columnGap: spacing.sm }]}>
-        {meta.map(
-          (part, index) =>
-            part && (
-              <Text
-                key={index}
-                style={[
-                  index === 0 ? typography.bodyStrong : typography.caption,
-                  { color: index === 0 ? colors.text.primary : colors.text.secondary },
-                ]}
-              >
-                {part}
-              </Text>
-            ),
-        )}
+        {meta.map((part, index) => {
+          if (!part) return null;
+          const style = [
+            index === 0 ? typography.bodyStrong : typography.caption,
+            { color: index === 0 ? colors.text.primary : colors.text.secondary },
+          ];
+          // The name of someone else is a link to their public profile (TG-669).
+          return index === 0 ? (
+            <UserName
+              key={index}
+              userId={own ? undefined : post.author.id}
+              name={part}
+              textStyle={style}
+            />
+          ) : (
+            <Text key={index} style={style}>
+              {part}
+            </Text>
+          );
+        })}
       </View>
 
       {mode === 'edit' ? (

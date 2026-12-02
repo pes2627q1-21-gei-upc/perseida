@@ -18,11 +18,11 @@ type Props =
   | { state: 'loading' }
   | { state: 'empty'; message: string }
   | { state: 'error'; code: string; onRetry?: () => void }
-  | { state: 'noLocation'; onShowList: () => void };
+  | { state: 'noLocation'; onShowAgenda: () => void };
 
 /**
  * Loading, empty and error states of the events map (TG-52, criterion 5): a glass panel in the
- * middle of the map or the list, so the map stays in view. The messages are read out by screen
+ * middle of the map, so the map stays in view. The messages are read out by screen
  * readers as they appear.
  */
 export function MapStatus(props: Props) {
@@ -75,7 +75,7 @@ export function MapStatus(props: Props) {
                 <Text accessibilityLiveRegion="polite" style={textStyle}>
                   {t('events.empty.noLocation')}
                 </Text>
-                <QuietButton label={t('events.empty.showList')} onPress={props.onShowList} />
+                <QuietButton label={t('events.empty.showAgenda')} onPress={props.onShowAgenda} />
               </>
             )}
           </View>

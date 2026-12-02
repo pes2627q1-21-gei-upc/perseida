@@ -3,6 +3,8 @@
 
 export const EVENT_ID = '01a1bd9a-0000-7000-8000-000000000001';
 export const ROOM_ID = '01a1bd9a-0000-7000-8000-0000000000c1';
+export const OUTING_ID = '01a1bd9a-0000-7000-8000-000000000002';
+export const OUTING_ROOM_ID = '01a1bd9a-0000-7000-8000-0000000000c2';
 
 export function makeMessage(n: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -18,11 +20,24 @@ export function makeMessage(n: number, overrides: Record<string, unknown> = {}) 
 export function makeRoom(overrides: Record<string, unknown> = {}) {
   return {
     id: ROOM_ID,
+    kind: 'event',
     event_id: EVENT_ID,
+    outing_id: null,
     created_at: '2026-11-17T09:00:00Z',
     last_message: null,
     ...overrides,
   };
+}
+
+/** The room of an outing (TG-668): same shape, hanging from the outing instead of an event. */
+export function makeOutingRoom(overrides: Record<string, unknown> = {}) {
+  return makeRoom({
+    id: OUTING_ROOM_ID,
+    kind: 'outing',
+    event_id: null,
+    outing_id: OUTING_ID,
+    ...overrides,
+  });
 }
 
 /** An event of GET /api/me/subscriptions (EventResponse); `n` makes the id and the title unique. */

@@ -2,7 +2,15 @@ import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { AppError } from '../../../shared/errors';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
-import { createOuting, deleteOuting, getOuting, listOutings, updateOuting } from './outings';
+import {
+  createOuting,
+  deleteOuting,
+  getOuting,
+  joinOuting,
+  leaveOuting,
+  listOutings,
+  updateOuting,
+} from './outings';
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -209,6 +217,48 @@ describe('deleteOuting', () => {
     mockFetch(() => problemResponse(403, 'OUTING_FORBIDDEN'));
 
     await expect(deleteOuting(myOuting.id)).rejects.toMatchObject({ code: 'OUTING_FORBIDDEN' });
+  });
+});
+
+describe('joinOuting (TG-668)', () => {
+  it.each([200, 201])('sends a PUT to the participation and accepts a %i', async (status) => {
+    const spy = mockFetch(() => new Response(null, { status }));
+
+    await expect(joinOuting(myOuting.id)).resolves.toBeUndefined();
+    const { url, method, request } = sent(spy);
+    expect(method).toBe('PUT');
+    expect(url.pathname).toBe(`/api/outings/${myOuting.id}/participation`);
+    expect(request.headers.get('Authorization')).toBe('Bearer access-1');
+  });
+
+  it('throws the AppError of the 404', async () => {
+    mockFetch(() => problemResponse(404, 'OUTING_NOT_FOUND'));
+
+    await expect(joinOuting(myOuting.id)).rejects.toMatchObject({
+      code: 'OUTING_NOT_FOUND',
+      status: 404,
+    });
+  });
+});
+
+describe('leaveOuting (TG-668)', () => {
+  it('sends a DELETE to the participation of the outing', async () => {
+    const spy = mockFetch(() => new Response(null, { status: 204 }));
+
+    await expect(leaveOuting(myOuting.id)).resolves.toBeUndefined();
+    const { url, method, request } = sent(spy);
+    expect(method).toBe('DELETE');
+    expect(url.pathname).toBe(`/api/outings/${myOuting.id}/participation`);
+    expect(request.headers.get('Authorization')).toBe('Bearer access-1');
+  });
+
+  it('throws the AppError of the 409 when the author tries to leave', async () => {
+    mockFetch(() => problemResponse(409, 'OUTING_AUTHOR_CANNOT_LEAVE'));
+
+    await expect(leaveOuting(myOuting.id)).rejects.toMatchObject({
+      code: 'OUTING_AUTHOR_CANNOT_LEAVE',
+      status: 409,
+    });
   });
 });
 

@@ -3,8 +3,8 @@ import type { Outing } from '../outings/api/outings';
 import type { MapMarker } from '../../shared/map/mapTiles';
 
 /**
- * Markers of the map: only the events with a location can go on it; the rest are in the list
- * view. `labelOf` gives each marker its accessible name.
+ * Markers of the map: only the events with a location can go on it; the rest are in the Agenda
+ * (TG-728). `labelOf` gives each marker its accessible name.
  */
 export function toMapMarkers(
   events: readonly ClassifiedEvent[],

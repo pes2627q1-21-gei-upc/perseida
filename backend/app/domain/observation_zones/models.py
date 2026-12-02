@@ -1,8 +1,7 @@
 """Observation zones and the search of the ones near a point (TG-70), with
 their light pollution and cloud forecast (TG-69).
 
-The score of a zone (``recommendationScore`` in the domain model) belongs to
-TG-71.
+and the recommendation score that ranks them (TG-71).
 """
 
 import math
@@ -188,3 +187,61 @@ class CloudForecast(BaseModel):
         if nearest is None or abs(nearest.time - instant) > _HALF_HOUR:
             return None
         return nearest.cloud_cover
+
+
+# Weights of the recommendation score (TG-71, decision of Manel, 30/11/2026).
+CLEAR_SKY_WEIGHT = 0.50
+DARKNESS_WEIGHT = 0.35
+PROXIMITY_WEIGHT = 0.15
+
+
+def recommendation_score(
+    *, cloud_coverage: int, bortle_class: int, distance_km: float, radius_km: float
+) -> int:
+    """How good a zone is to observe, from 0 (worst) to 100 (best).
+
+    Weighs the clear sky, the darkness of the Bortle class and the proximity
+    within the search radius, rounded half up and kept in 0..100 (TG-71).
+    """
+    clear_sky = 100 - cloud_coverage
+    darkness = (9 - bortle_class) / 8 * 100
+    proximity = (1 - distance_km / radius_km) * 100
+    score = (
+        CLEAR_SKY_WEIGHT * clear_sky
+        + DARKNESS_WEIGHT * darkness
+        + PROXIMITY_WEIGHT * proximity
+    )
+    return min(100, max(0, math.floor(score + 0.5)))
+
+
+class RecommendedZone(BaseModel):
+    """A zone near the user with its sky conditions and score (TG-71)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    zone: ObservationZone
+    distance_km: float
+    cloud_coverage: Annotated[int, Field(ge=0, le=100)]
+    recommendation_score: Annotated[int, Field(ge=0, le=100)]
+
+    @classmethod
+    def of(cls, found: ZoneDistance, *, cloud_coverage: int, radius_km: float) -> Self:
+        return cls(
+            zone=found.zone,
+            distance_km=found.distance_km,
+            cloud_coverage=cloud_coverage,
+            recommendation_score=recommendation_score(
+                cloud_coverage=cloud_coverage,
+                bortle_class=found.zone.bortle_class,
+                distance_km=found.distance_km,
+                radius_km=radius_km,
+            ),
+        )
+
+
+def rank_zones(zones: list[RecommendedZone]) -> list[RecommendedZone]:
+    """Best score first; ties by distance and then by ``id`` (TG-71)."""
+    return sorted(
+        zones,
+        key=lambda item: (-item.recommendation_score, item.distance_km, item.zone.id),
+    )

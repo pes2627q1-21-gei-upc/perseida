@@ -144,7 +144,8 @@
     "noMessages": "Todavía no hay mensajes",
     "unknownAuthor": "Una usuaria de Perseida",
     "list": {
-      "label": "Salas de chat"
+      "label": "Salas de chat",
+      "outing": "Salida"
     },
     "empty": {
       "message": "Aún no te has suscrito a ningún evento. Suscríbete a uno para charlar con la comunidad.",
@@ -185,7 +186,9 @@
         "connecting": "Conectando con el chat…",
         "reconnecting": "Se ha perdido la conexión. Podrás enviar cuando se recupere.",
         "closed": "No hay conexión con el chat."
-      }
+      },
+      "outingTitle": "Chat de la salida",
+      "outingRevoked": "Ya no formas parte de esta salida. Apúntate para volver a escribir en este chat."
     }
   },
   "common": {
@@ -245,7 +248,14 @@
     "NETWORK_ERROR": "No hay conexión. Comprueba la red e inténtalo de nuevo.",
     "NOT_FOUND": "No se ha encontrado lo que buscas.",
     "OBSERVATION_TIME_OUT_OF_RANGE": "Todavía no hay previsión para este evento.",
+    "NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED": "Has elegido una categoría más de una vez.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED": "Has elegido una antelación más de una vez.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED": "Elige al menos cuándo te avisamos.",
+    "NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE": "Hacen falta la ubicación y el radio a la vez.",
+    "NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE": "El radio debe estar entre 1 y 20.000 km.",
     "WEATHER_UNAVAILABLE": "Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato.",
+    "ASTEROID_NOT_FOUND": "No hemos encontrado este asteroide.",
+    "ASTEROID_DATA_UNAVAILABLE": "Ahora no podemos consultar los asteroides. Vuelve a intentarlo en un rato.",
     "POST_FORBIDDEN": "Solo quien ha escrito esta publicación puede editarla o borrarla.",
     "POST_NOT_FOUND": "Esta publicación ya no existe.",
     "POST_TEXT_EMPTY": "Escribe algo antes de publicar.",
@@ -277,7 +287,8 @@
     "CANNOT_MESSAGE_SELF": "No puedes enviarte mensajes a ti mismo.",
     "CONVERSATION_NOT_FOUND": "Esta conversación no existe.",
     "USER_BLOCKED": "Ahora no puedes enviar mensajes en esta conversación.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Quien organiza la salida no puede dejarla. Si no vas, bórrala."
   },
   "events": {
     "category": {
@@ -290,7 +301,7 @@
       "active": "Ahora mismo no hay ningún evento activo.",
       "all": "No hay eventos activos ni en los próximos 30 días.",
       "noLocation": "Ninguno de estos eventos tiene una ubicación en el mapa.",
-      "showList": "Ver la lista",
+      "showAgenda": "Ver Eventos",
       "upcoming": "No hay eventos en los próximos 30 días.",
       "outings": "No hay salidas próximas."
     },
@@ -300,9 +311,6 @@
       "label": "Mostrar",
       "upcoming": "Futuros",
       "outings": "Salidas"
-    },
-    "list": {
-      "label": "Lista de eventos"
     },
     "loading": "Cargando eventos",
     "location": {
@@ -333,11 +341,6 @@
     },
     "status": {
       "active": "Activo ahora"
-    },
-    "view": {
-      "label": "Vista",
-      "list": "Lista",
-      "map": "Mapa"
     },
     "outings": {
       "kind": "Salida",
@@ -482,6 +485,14 @@
     },
     "loading": "Cargando el perfil...",
     "memberSince": "Miembro desde {{date}}",
+    "public": {
+      "linkHint": "Abre el perfil de {{name}}",
+      "loading": "Cargando el perfil...",
+      "sendMessage": "Enviar mensaje",
+      "sendMessageHint": "Abre la conversación privada con {{name}}",
+      "title": "Perfil",
+      "unknownUser": "Usuario sin nombre"
+    },
     "retry": "Vuelve a intentarlo",
     "retryHint": "Vuelve a cargar los datos del perfil",
     "role": {
@@ -541,9 +552,46 @@
     "title": "Pregunta del día"
   },
   "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Lluvia de meteoros",
+      "launch": "Lanzamientos"
+    },
+    "categoriesTitle": "Qué quieres recibir",
     "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
     "dismiss": "Cerrar",
+    "leadTimes": {
+      "1h": "1 hora antes",
+      "1d": "1 día antes",
+      "7d": "7 días antes"
+    },
+    "leadTimesTitle": "Cuándo te avisamos",
+    "loadingLabel": "Cargando las preferencias de notificación",
+    "noCategoriesHint": "Activa al menos una categoría para elegir cuándo te avisamos.",
+    "noLeadTimesHint": "Elige al menos cuándo te avisamos para poder guardar.",
     "openSettings": "Abrir los ajustes",
+    "profileButton": "Notificaciones",
+    "proximity": {
+      "title": "Cerca de mí",
+      "useLocation": "Usar mi ubicación",
+      "saved": "Ubicación guardada",
+      "clear": "Quitar el filtro",
+      "radiusLabel": "Radio de distancia",
+      "radius": {
+        "50": "50 km",
+        "100": "100 km",
+        "500": "500 km"
+      },
+      "denied": "No tenemos permiso para ver dónde estás. Si quieres este filtro, activa la ubicación en los ajustes del dispositivo. Puedes guardar las preferencias igualmente.",
+      "unavailable": "Ahora mismo no podemos saber dónde estás. Comprueba que la ubicación del dispositivo esté activada e inténtalo de nuevo."
+    },
+    "retry": "Volver a intentarlo",
+    "retryHint": "Vuelve a cargar las preferencias",
+    "save": "Guardar",
+    "saved": "Preferencias guardadas",
+    "saving": "Guardando…",
+    "title": "Notificaciones",
     "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
   },
   "outings": {
@@ -568,7 +616,12 @@
       "where": "Lugar",
       "event": "Evento",
       "edit": "Edita",
-      "delete": "Borra"
+      "delete": "Borra",
+      "join": "Apúntame",
+      "leave": "Salir de la salida",
+      "chat": "Chat de la salida",
+      "joined": "Te has apuntado a la salida.",
+      "left": "Has dejado la salida."
     },
     "delete": {
       "title": "¿Quieres borrar esta salida?",

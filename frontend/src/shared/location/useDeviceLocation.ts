@@ -2,7 +2,7 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import type { Position } from '../distance';
+import type { Position } from './position';
 
 /**
  * `denied`: no permission (it can only be given in the settings of the device).
@@ -53,7 +53,7 @@ export function useDeviceLocation() {
         })
         .catch(() => undefined);
     });
-    return () => subscription.remove();
+    return () => subscription?.remove();
   }, [status]);
 
   return { status, position, request };

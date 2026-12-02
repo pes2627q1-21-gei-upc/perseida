@@ -80,8 +80,9 @@ Textos aprovats per Raquel (17/11/2026). Textos de `RATE_LIMITED`, `CHAT_INVALID
 | `OBSERVATION_ZONE_RADIUS_INVALID` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/observation_zones (radi ≤ 0 km o NaN; TG-70, encara sense endpoint) |
 | `OBSERVATION_ZONE_BORTLE_INVALID` | 422 | `ValidationError` | No | (no arriba al client) | (no arriba al client) | (no arriba al client) | domain/observation_zones (classe de Bortle que no és un enter de 1 a 9; la rebutja el loader de `zones.json`, TG-69) |
 | `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | (pendent, TG-71) | (pendent, TG-71) | (pendent, TG-71) | domain/observation_zones (`check_observation_time`: instant anterior a l'hora actual, posterior a ara + 15 dies o a les 23:30 UTC del dia 15, o sense zona horària; TG-69, l'exposa TG-71) |
-| `OUTING_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta sortida no existeix o s'ha esborrat. | Esta salida no existe o se ha borrado. | This outing doesn't exist or was deleted. | domain/outings (application/outings) |
+| `OUTING_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta sortida no existeix o s'ha esborrat. | Esta salida no existe o se ha borrado. | This outing doesn't exist or was deleted. | domain/outings (application/outings; també les sortides de `PUT /api/outings/{id}/participation` i `DELETE`, i el xat d'una sortida, REST i frame `error` de sala amb estat 404; TG-668) |
 | `OUTING_FORBIDDEN` | 403 | `ForbiddenError` | No | Només qui ha creat la sortida la pot canviar. | Solo quien ha creado la salida puede cambiarla. | Only the person who created the outing can change it. | domain/outings (PATCH o DELETE d'una altra persona; application/outings) |
+| `OUTING_AUTHOR_CANNOT_LEAVE` | 409 | `ConflictError` | No | Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la. | Quien organiza la salida no puede dejarla. Si no vas, bórrala. | The organiser cannot leave the outing. If you are not going, delete it. | domain/outings (`DELETE /api/outings/{id}/participation` de l'autora; application/outings; TG-668). Textos a `frontend/locales/` |
 
 ## Codis de les ràtxes (TG-56)
 

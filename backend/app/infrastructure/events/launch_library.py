@@ -101,6 +101,7 @@ class LaunchLibraryEventSource:
         self._lock = asyncio.Lock()
         self._last_call: float | None = None
         self._last_drafts: list[EventDraft] = []
+        self._last_error: ExternalServiceError | None = None
 
     async def fetch(self) -> list[EventDraft]:
         """Return the upcoming launches; if Launch Library 2 was called less
@@ -118,9 +119,22 @@ class LaunchLibraryEventSource:
                 and now - self._last_call < _MIN_SECONDS_BETWEEN_CALLS
             ):
                 logger.debug("Launch Library 2 called less than 1 h ago; skipped")
+                # After a failure, fail again: an empty success would be marked
+                # fresh for an hour by the service (TG-737).
+                if self._last_error is not None:
+                    # A new exception each time: re-raising the stored one would
+                    # grow its traceback for the whole hour.
+                    raise ExternalServiceError(
+                        self._last_error.code, self._last_error.message
+                    ) from self._last_error.__cause__
                 return list(self._last_drafts)
             self._last_call = now
-            page = await self._get_page()
+            try:
+                page = await self._get_page()
+            except ExternalServiceError as exc:
+                self._last_error = exc
+                raise
+            self._last_error = None
             self._last_drafts = [
                 draft for record in page.results if (draft := _to_draft(record))
             ]

@@ -144,7 +144,8 @@
     "noMessages": "No messages yet",
     "unknownAuthor": "A Perseida user",
     "list": {
-      "label": "Chat rooms"
+      "label": "Chat rooms",
+      "outing": "Outing"
     },
     "empty": {
       "message": "You haven't subscribed to any event yet. Subscribe to one to chat with the community.",
@@ -185,7 +186,9 @@
         "connecting": "Connecting to the chat…",
         "reconnecting": "The connection was lost. You can send once it is back.",
         "closed": "There is no connection to the chat."
-      }
+      },
+      "outingTitle": "Outing chat",
+      "outingRevoked": "You are no longer part of this outing. Join it to write in this chat again."
     }
   },
   "common": {
@@ -245,7 +248,14 @@
     "NETWORK_ERROR": "No connection. Check your network and try again.",
     "NOT_FOUND": "We couldn't find what you were looking for.",
     "OBSERVATION_TIME_OUT_OF_RANGE": "There is no forecast for this event yet.",
+    "NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED": "You chose a category more than once.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED": "You chose a lead time more than once.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED": "Choose at least when we let you know.",
+    "NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE": "The location and the radius are needed together.",
+    "NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE": "The radius must be between 1 and 20,000 km.",
     "WEATHER_UNAVAILABLE": "We can't check the weather right now. Please try again in a while.",
+    "ASTEROID_NOT_FOUND": "We couldn't find this asteroid.",
+    "ASTEROID_DATA_UNAVAILABLE": "We can't check the asteroids right now. Please try again in a while.",
     "POST_FORBIDDEN": "Only the person who wrote this post can edit or delete it.",
     "POST_NOT_FOUND": "This post no longer exists.",
     "POST_TEXT_EMPTY": "Write something before posting.",
@@ -277,7 +287,8 @@
     "CANNOT_MESSAGE_SELF": "You can't message yourself.",
     "CONVERSATION_NOT_FOUND": "This conversation doesn't exist.",
     "USER_BLOCKED": "You can't send messages in this conversation right now.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it."
   },
   "events": {
     "category": {
@@ -290,7 +301,7 @@
       "active": "There are no events happening right now.",
       "all": "There are no events now or in the next 30 days.",
       "noLocation": "None of these events has a place on the map.",
-      "showList": "See the list",
+      "showAgenda": "See Events",
       "upcoming": "There are no events in the next 30 days.",
       "outings": "There are no upcoming outings."
     },
@@ -300,9 +311,6 @@
       "label": "Show",
       "upcoming": "Upcoming",
       "outings": "Outings"
-    },
-    "list": {
-      "label": "Events list"
     },
     "loading": "Loading events",
     "location": {
@@ -333,11 +341,6 @@
     },
     "status": {
       "active": "Happening now"
-    },
-    "view": {
-      "label": "View",
-      "list": "List",
-      "map": "Map"
     },
     "outings": {
       "kind": "Outing",
@@ -482,6 +485,14 @@
     },
     "loading": "Loading profile...",
     "memberSince": "Member since {{date}}",
+    "public": {
+      "linkHint": "Opens the profile of {{name}}",
+      "loading": "Loading the profile...",
+      "sendMessage": "Send message",
+      "sendMessageHint": "Opens the private conversation with {{name}}",
+      "title": "Profile",
+      "unknownUser": "User without a name"
+    },
     "retry": "Try again",
     "retryHint": "Reload profile details",
     "role": {
@@ -541,9 +552,46 @@
     "title": "Question of the day"
   },
   "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Meteor showers",
+      "launch": "Launches"
+    },
+    "categoriesTitle": "What you want to get",
     "denied": "Notifications are turned off. Turn them on in settings so you never miss an event.",
     "dismiss": "Close",
+    "leadTimes": {
+      "1h": "1 hour before",
+      "1d": "1 day before",
+      "7d": "7 days before"
+    },
+    "leadTimesTitle": "When we let you know",
+    "loadingLabel": "Loading notification preferences",
+    "noCategoriesHint": "Turn on at least one category to choose when we let you know.",
+    "noLeadTimesHint": "Choose at least when we let you know to save.",
     "openSettings": "Open settings",
+    "profileButton": "Notifications",
+    "proximity": {
+      "title": "Near me",
+      "useLocation": "Use my location",
+      "saved": "Location saved",
+      "clear": "Remove the filter",
+      "radiusLabel": "Distance radius",
+      "radius": {
+        "50": "50 km",
+        "100": "100 km",
+        "500": "500 km"
+      },
+      "denied": "We do not have permission to see where you are. For this filter, turn on location in your device settings. You can still save your preferences.",
+      "unavailable": "We cannot tell where you are right now. Check that location is on for your device and try again."
+    },
+    "retry": "Try again",
+    "retryHint": "Reloads the preferences",
+    "save": "Save",
+    "saved": "Preferences saved",
+    "saving": "Saving…",
+    "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now."
   },
   "outings": {
@@ -568,7 +616,12 @@
       "where": "Place",
       "event": "Event",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "join": "Join",
+      "leave": "Leave the outing",
+      "chat": "Outing chat",
+      "joined": "You joined the outing.",
+      "left": "You left the outing."
     },
     "delete": {
       "title": "Delete this outing?",

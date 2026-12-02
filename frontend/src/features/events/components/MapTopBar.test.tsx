@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -37,24 +37,9 @@ describe('MapTopBar', () => {
     expect(panel).toMatchObject({ width: '100%', maxWidth: readingMaxWidth });
   });
 
-  it('leaves the Map | List switch to the bottom of the screen', async () => {
+  it('has no tabs: the map has a single view (TG-728)', async () => {
     await renderBar();
 
     expect(screen.queryAllByRole('tab')).toEqual([]);
-  });
-
-  it('reports where it ends, so the list can start under it', async () => {
-    const onLayout = jest.fn();
-    await render(
-      <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <MapTopBar onBack={jest.fn()} onLayout={onLayout} />
-      </SafeAreaProvider>,
-    );
-
-    await fireEvent(screen.getByTestId('map-top-bar'), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 55, width: 390, height: 80 } },
-    });
-
-    expect(onLayout).toHaveBeenCalledWith(135);
   });
 });

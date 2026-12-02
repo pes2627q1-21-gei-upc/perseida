@@ -9,11 +9,17 @@ from app.domain.outings.models import Outing, OutingAuthor, OutingDetails
 
 
 class FakeOutingRepository:
-    """In-memory OutingRepository. ``authors`` are the users the join would find."""
+    """In-memory OutingRepository. ``authors`` are the users the join would find;
+    ``participants`` is where the author of a created outing is registered."""
 
-    def __init__(self, authors: Iterable[OutingAuthor] = ()) -> None:
+    def __init__(
+        self,
+        authors: Iterable[OutingAuthor] = (),
+        participants: FakeOutingParticipants | None = None,
+    ) -> None:
         self.outings: dict[uuid.UUID, Outing] = {}
         self._authors = {author.id: author for author in authors}
+        self._participants = participants
 
     def _details(self, outing: Outing) -> OutingDetails:
         return OutingDetails(outing=outing, author=self._authors[outing.author_id])
@@ -24,6 +30,11 @@ class FakeOutingRepository:
 
     async def add(self, outing: Outing) -> None:
         self.outings[outing.id] = outing
+
+    async def add_with_author_participant(self, outing: Outing) -> None:
+        self.outings[outing.id] = outing
+        if self._participants is not None:
+            await self._participants.add(outing.author_id, outing.id, outing.created_at)
 
     async def save(self, outing: Outing) -> None:
         self.outings[outing.id] = outing
@@ -63,3 +74,34 @@ class FakeOutingRepository:
             outings=[self._details(outing) for outing in page],
             next_cursor=next_cursor,
         )
+
+
+class FakeOutingParticipants:
+    """In-memory OutingParticipants (TG-668): who joined which outing.
+
+    A second ``add`` of the same ``(user_id, outing_id)`` keeps the first one.
+    """
+
+    def __init__(self) -> None:
+        self.joined: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
+
+    async def add(
+        self, user_id: uuid.UUID, outing_id: uuid.UUID, joined_at: datetime
+    ) -> bool:
+        key = (user_id, outing_id)
+        if key in self.joined:
+            return False
+        self.joined[key] = joined_at
+        return True
+
+    async def remove(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> None:
+        self.joined.pop((user_id, outing_id), None)
+
+    async def is_participant(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> bool:
+        return (user_id, outing_id) in self.joined
+
+    async def participating(
+        self, user_id: uuid.UUID, outing_ids: Iterable[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        wanted = set(outing_ids)
+        return {outing for owner, outing in self.joined if owner == user_id} & wanted

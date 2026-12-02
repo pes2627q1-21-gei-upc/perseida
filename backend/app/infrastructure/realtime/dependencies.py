@@ -11,7 +11,11 @@ from app.application.realtime.room_handler import RoomHandler
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.chat.dependencies import ChatSettingsDep, get_chat_service
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
-from app.infrastructure.chat.ws_handler import CHAT_ROOM_PREFIX, ChatWsHandler
+from app.infrastructure.chat.ws_handler import (
+    CHAT_OUTING_ROOM_PREFIX,
+    CHAT_ROOM_PREFIX,
+    ChatWsHandler,
+)
 from app.infrastructure.direct_chat.dependencies import get_direct_chat_service
 from app.infrastructure.direct_chat.ws_handler import DirectWsHandler
 from app.infrastructure.users.dependencies import get_user_service
@@ -47,7 +51,12 @@ def get_room_handlers(
     return {
         CHAT_ROOM_PREFIX: ChatWsHandler(
             lambda: get_chat_service(conn, settings), lambda: get_user_service(conn)
-        )
+        ),
+        CHAT_OUTING_ROOM_PREFIX: ChatWsHandler(
+            lambda: get_chat_service(conn, settings),
+            lambda: get_user_service(conn),
+            kind="outing",
+        ),
     }
 
 
