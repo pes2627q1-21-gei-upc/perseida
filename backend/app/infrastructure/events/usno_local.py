@@ -32,9 +32,12 @@ LOCAL_TTL_SECONDS = 7 * 24 * 3600
 # enough to absorb a burst during an outage without hiding its recovery.
 FAILURE_TTL_SECONDS = 60
 
-# Two decimals are about 1.1 km. The request uses the rounded coordinates too,
-# so what is cached is exactly what USNO answered for that key.
-_PRECISION = 2
+# One decimal is about 11 km. The circumstances of an eclipse (magnitude,
+# obscuration, duration, time of maximum) change very little over that distance,
+# and the coarse grid bounds both the number of Redis keys and the calls to USNO
+# (whose quota is shared). The request uses the rounded coordinates too, so what
+# is cached is exactly what USNO answered for that key.
+_PRECISION = 1
 _SEA_LEVEL = "0"
 
 _LOCAL = TypeAdapter(SolarEclipseLocal | None)
@@ -117,7 +120,7 @@ def _to_local(body: bytes) -> SolarEclipseLocal:
     try:
         properties = _Answer.model_validate_json(body).properties
     except PydanticValidationError as exc:
-        raise _UnavailableError(f"unexpected body: {exc}") from exc
+        raise _UnavailableError("unexpected body") from exc
     local = SolarEclipseLocal(
         magnitude=_parse_float(properties.magnitude),
         obscuration=_parse_fraction(properties.obscuration),
@@ -164,11 +167,11 @@ class UsnoSolarEclipseLocal:
         self, event_date: date, latitude: float, longitude: float
     ) -> SolarEclipseLocal | None:
         """Return the circumstances of the eclipse of ``event_date`` at the
-        place, or None if there is no eclipse that day or USNO is unavailable.
+        place (to one decimal, about 11 km), or None if there is no eclipse that day or USNO is unavailable.
         Never raises because of USNO."""
         lat = round(latitude, _PRECISION) + 0.0
         lon = round(longitude, _PRECISION) + 0.0
-        key = f"eclipse:local:{event_date.isoformat()}:{lat:.2f}:{lon:.2f}"
+        key = f"eclipse:local:{event_date.isoformat()}:{lat:.1f}:{lon:.1f}"
         async with self._single_flight(key):
             if await self._cache.get(f"{key}:down") is not None:
                 return None
@@ -181,8 +184,11 @@ class UsnoSolarEclipseLocal:
                     LOCAL_TTL_SECONDS,
                 )
             except _UnavailableError as exc:
+                # The place is personal data: only the day and the reason.
                 logger.warning(
-                    "USNO local circumstances unavailable for %s: %s", key, exc
+                    "USNO local circumstances unavailable for %s: %s",
+                    event_date.isoformat(),
+                    exc,
                 )
                 await self._cache.set(f"{key}:down", "1", FAILURE_TTL_SECONDS)
                 return None
@@ -198,12 +204,12 @@ class UsnoSolarEclipseLocal:
                 self._url,
                 params={
                     "date": event_date.isoformat(),
-                    "coords": f"{latitude:.2f},{longitude:.2f}",
+                    "coords": f"{latitude:.1f},{longitude:.1f}",
                     "height": _SEA_LEVEL,
                 },
             )
         except httpx.HTTPError as exc:
-            raise _UnavailableError(f"{type(exc).__name__}: {exc}") from exc
+            raise _UnavailableError(type(exc).__name__) from exc
         if _is_no_eclipse(response):
             return None
         if response.is_error:
@@ -221,11 +227,20 @@ class _KeyLock:
     async def __aenter__(self) -> None:
         lock, users = self._locks.get(self._key, (asyncio.Lock(), 0))
         self._locks[self._key] = (lock, users + 1)
-        await lock.acquire()
+        try:
+            await lock.acquire()
+        except BaseException:
+            # Cancelled while waiting: this task never held the lock, so only
+            # its place in the count is given back.
+            self._forget()
+            raise
 
     async def __aexit__(self, *_: object) -> None:
+        self._locks[self._key][0].release()
+        self._forget()
+
+    def _forget(self) -> None:
         lock, users = self._locks[self._key]
-        lock.release()
         if users == 1:
             del self._locks[self._key]
         else:
