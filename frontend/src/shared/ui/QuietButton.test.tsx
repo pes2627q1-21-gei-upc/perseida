@@ -11,6 +11,21 @@ describe('QuietButton', () => {
     expect(screen.getByRole('button', { name: 'Tanca la sessió' })).toBeOnTheScreen();
   });
 
+  it('takes an accessible name that adds context after the visible label (WCAG 2.5.3)', async () => {
+    await render(
+      <QuietButton
+        label="Revisada"
+        accessibilityLabel="Revisada: denúncia de Sortida per Assetjament"
+        onPress={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Revisada: denúncia de Sortida per Assetjament' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Revisada')).toBeOnTheScreen();
+  });
+
   it('calls onPress when tapped', async () => {
     const onPress = jest.fn();
     await render(<QuietButton label="Tanca la sessió" onPress={onPress} />);

@@ -26,6 +26,9 @@ const SAFE_AREA = {
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 const QUEUE_PATH = '/api/admin/reports';
+// The resolve buttons start with their visible label; the rest of the name says which report.
+const REVIEWED = /^Revisada\b/;
+const DISMISSED = /^Descartada\b/;
 
 let client: QueryClient;
 const pending = pendingResponses();
@@ -249,8 +252,8 @@ describe('ReportsQueue filters (TG-80 criteri 5)', () => {
     expect(screen.getByRole('radio', { name: 'Revisades', checked: true })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Pendents', checked: false })).toBeTruthy();
     expect(screen.queryByText(/Contingut denunciat 1/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Revisada' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Descartada' })).toBeNull();
+    expect(screen.queryByRole('button', { name: REVIEWED })).toBeNull();
+    expect(screen.queryByRole('button', { name: DISMISSED })).toBeNull();
   });
 
   it('has no resolve buttons on the dismissed reports either', async () => {
@@ -263,8 +266,8 @@ describe('ReportsQueue filters (TG-80 criteri 5)', () => {
     await waitFor(() =>
       expect(screen.getByRole('radio', { name: 'Descartades', checked: true })).toBeTruthy(),
     );
-    expect(screen.queryByRole('button', { name: 'Revisada' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Descartada' })).toBeNull();
+    expect(screen.queryByRole('button', { name: REVIEWED })).toBeNull();
+    expect(screen.queryByRole('button', { name: DISMISSED })).toBeNull();
   });
 
   it('selects one type at a time: choosing another chip moves the filter to it', async () => {
@@ -374,14 +377,14 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
 
     const rows = await screen.findAllByTestId('report-row');
     for (const row of rows) {
-      expect(within(row).getByRole('button', { name: 'Revisada' })).toBeTruthy();
-      expect(within(row).getByRole('button', { name: 'Descartada' })).toBeTruthy();
+      expect(within(row).getByRole('button', { name: REVIEWED })).toBeTruthy();
+      expect(within(row).getByRole('button', { name: DISMISSED })).toBeTruthy();
     }
   });
 
   it.each([
-    ['Revisada', 'reviewed'],
-    ['Descartada', 'dismissed'],
+    [REVIEWED, 'reviewed'],
+    [DISMISSED, 'dismissed'],
   ])('«%s» sends %s and the row leaves the pending view', async (name, status) => {
     const calls = queueThatResolves();
     await renderQueue();
@@ -402,14 +405,16 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
 
-    await fireEvent.press(within(rows[1]!).getByRole('button', { name: 'Revisada' }));
+    await fireEvent.press(within(rows[1]!).getByRole('button', { name: REVIEWED }));
 
     await waitFor(() => expect(screen.queryByText(/Contingut denunciat 2/)).toBeNull());
     expect(patchCalls(calls)[0]?.url.pathname).toBe(`${QUEUE_PATH}/${makeReport(2).id}`);
     expect(screen.getByText(/Contingut denunciat 1/)).toBeTruthy();
   });
 
-  it('gives each resolve button the report it is for as a hint, so it is not just «Revisada» (WCAG 2.5.3)', async () => {
+  // The context goes in the accessible name, not in a hint: react-native-web drops
+  // accessibilityHint, and on the web panel every button was just «Revisada» (WCAG 2.4.6, 2.5.3).
+  it('names each resolve button after its visible label and the report it is for', async () => {
     queueThatResolves([
       makeReport(1, { content_type: 'outing', reason: 'harassment' }),
       makeReport(2, { content_type: 'post', reason: 'spam' }),
@@ -417,13 +422,13 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
 
-    const hint = (row: number, name: string) =>
-      within(rows[row]!).getByRole('button', { name }).props.accessibilityHint;
+    const button = (row: number, name: string) => within(rows[row]!).getByRole('button', { name });
 
-    expect(hint(0, 'Revisada')).toBe('Denúncia de Sortida per Assetjament');
-    expect(hint(0, 'Descartada')).toBe('Denúncia de Sortida per Assetjament');
-    expect(hint(1, 'Revisada')).toBe('Denúncia de Publicació per Brossa');
-    expect(hint(1, 'Descartada')).toBe('Denúncia de Publicació per Brossa');
+    expect(button(0, 'Revisada: denúncia de Sortida per Assetjament')).toBeTruthy();
+    expect(button(0, 'Descartada: denúncia de Sortida per Assetjament')).toBeTruthy();
+    expect(button(1, 'Revisada: denúncia de Publicació per Brossa')).toBeTruthy();
+    expect(button(1, 'Descartada: denúncia de Publicació per Brossa')).toBeTruthy();
+    expect(within(rows[0]!).getByText('Revisada')).toBeTruthy();
   });
 
   it('keeps every resolve button busy while a report is being resolved, and frees them afterwards', async () => {
@@ -439,14 +444,14 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
 
-    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: REVIEWED }));
 
     // One resolution at a time: also the buttons of the other row wait.
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: 'Revisada', busy: true })).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: REVIEWED, busy: true })).toHaveLength(2);
     });
-    expect(screen.getAllByRole('button', { name: 'Descartada', busy: true })).toHaveLength(2);
-    for (const button of screen.getAllByRole('button', { name: /^(Revisada|Descartada)$/ })) {
+    expect(screen.getAllByRole('button', { name: DISMISSED, busy: true })).toHaveLength(2);
+    for (const button of screen.getAllByRole('button', { name: /^(Revisada|Descartada)\b/ })) {
       expect(button).toBeDisabled();
     }
 
@@ -454,14 +459,14 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
 
     await waitFor(() => expect(screen.queryByText(/Contingut denunciat 1/)).toBeNull());
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Revisada', busy: false })).toBeTruthy();
+      expect(screen.getByRole('button', { name: REVIEWED, busy: false })).toBeTruthy();
     });
-    expect(screen.getByRole('button', { name: 'Descartada', busy: false })).toBeTruthy();
+    expect(screen.getByRole('button', { name: DISMISSED, busy: false })).toBeTruthy();
   });
 
   it.each([
-    ['Revisada', 'Denúncia marcada com a revisada.'],
-    ['Descartada', 'Denúncia marcada com a descartada.'],
+    [REVIEWED, 'Denúncia marcada com a revisada.'],
+    [DISMISSED, 'Denúncia marcada com a descartada.'],
   ])('«%s» announces the result in a polite live region (WCAG 4.1.3)', async (name, text) => {
     queueThatResolves();
     await renderQueue();
@@ -479,7 +484,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
 
-    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: REVIEWED }));
 
     await screen.findByRole('alert');
     expect(screen.queryByText(/Denúncia marcada com a/)).toBeNull();
@@ -492,7 +497,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     queueThatResolves();
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
-    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: REVIEWED }));
     await screen.findByText('Denúncia marcada com a revisada.');
 
     await fireEvent.press(control());
@@ -520,7 +525,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
       const rows = await screen.findAllByTestId('report-row');
       expect(focusTargets()).toHaveLength(0);
 
-      await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+      await fireEvent.press(within(rows[0]!).getByRole('button', { name: REVIEWED }));
 
       await waitFor(() => expect(focusTargets()).toHaveLength(1));
       // The ref is the instance of the element, not the one a query returns: checked by its props.
@@ -532,7 +537,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
       await renderQueue();
       const rows = await screen.findAllByTestId('report-row');
 
-      await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Descartada' }));
+      await fireEvent.press(within(rows[0]!).getByRole('button', { name: DISMISSED }));
 
       await screen.findByRole('alert');
       expect(focusTargets()).toHaveLength(0);
@@ -544,7 +549,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
 
-    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: REVIEWED }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Aquesta denúncia ja s'ha resolt.");
     expect(screen.getByText(/Contingut denunciat 1/)).toBeTruthy();
@@ -558,7 +563,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
 
-    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Descartada' }));
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: DISMISSED }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'El teu rol no permet fer aquesta acció.',
@@ -571,7 +576,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
     await renderQueue();
     const rows = await screen.findAllByTestId('report-row');
 
-    await fireEvent.press(within(rows[0]!).getByRole('button', { name: 'Revisada' }));
+    await fireEvent.press(within(rows[0]!).getByRole('button', { name: REVIEWED }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Aquesta denúncia ja no existeix.');
   });
@@ -583,7 +588,7 @@ describe('ReportsQueue accessibility (TG-80 criteri 8)', () => {
     await renderQueue();
     const row = (await screen.findAllByTestId('report-row'))[0]!;
 
-    for (const name of ['Revisada', 'Descartada']) {
+    for (const name of [REVIEWED, DISMISSED]) {
       const button = within(row).getByRole('button', { name });
       expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
     }
