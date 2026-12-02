@@ -15,6 +15,10 @@ const mockRouter = {
   replace: jest.fn(),
 };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// Who is signed in has its own tests; here it must not take one of the requests of the list.
+jest.mock('../../auth/hooks/useCurrentUser', () => ({
+  useCurrentUser: () => ({ data: { id: 'me' } }),
+}));
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {

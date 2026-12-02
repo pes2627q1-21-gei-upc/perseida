@@ -36,10 +36,20 @@ interface Props {
   loadMoreError?: string;
   /** Asks again for the next page only; not given for final errors (no retry offered). */
   onRetryMore?: () => void;
+  /** Who is signed in: their own name is plain text, as there is no profile of their own to visit. */
+  currentUserId?: string;
 }
 
 /** One outing: title, when it starts and who organises it. It goes on glass, as one button. */
-function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void }) {
+function OutingRow({
+  outing,
+  isMine,
+  onPress,
+}: {
+  outing: Outing;
+  isMine: boolean;
+  onPress: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const when = formatDateTime(outing.starts_at, i18n.language);
@@ -78,7 +88,7 @@ function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void })
           {t('outings.detail.author')}:
         </Text>
         <UserName
-          userId={outing.author.id}
+          userId={isMine ? undefined : outing.author.id}
           name={authorName}
           textStyle={[typography.caption, { color: colors.text.secondary }]}
         />
@@ -97,6 +107,7 @@ export function OutingList({
   loadingMore = false,
   loadMoreError,
   onRetryMore,
+  currentUserId,
 }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
@@ -119,7 +130,11 @@ export function OutingList({
       keyExtractor={(outing) => outing.id}
       renderItem={({ item }) => (
         <GlassPanel>
-          <OutingRow outing={item} onPress={() => onSelect(item.id)} />
+          <OutingRow
+            outing={item}
+            isMine={currentUserId !== undefined && item.author.id === currentUserId}
+            onPress={() => onSelect(item.id)}
+          />
         </GlassPanel>
       )}
       onEndReached={onEndReached}
