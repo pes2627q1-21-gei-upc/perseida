@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
+import { colors } from '../../../../shared/theme';
 import { ExplanationCard } from './ExplanationCard';
 
 describe('ExplanationCard', () => {
@@ -14,5 +16,13 @@ describe('ExplanationCard', () => {
     await render(<ExplanationCard title="t" body="b" />);
 
     expect(screen.getByTestId('flat-glass')).toBeOnTheScreen();
+  });
+
+  it('sits on the opaque glass: long reading text must not show the scene through it', async () => {
+    await render(<ExplanationCard title="t" body="b" />);
+
+    expect(StyleSheet.flatten(screen.getByTestId('flat-glass').props.style).backgroundColor).toBe(
+      colors.dia.surface.glassSolid,
+    );
   });
 });

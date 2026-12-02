@@ -37,4 +37,14 @@ describe('FlatGlass', () => {
       colors.dia.surface.glassSolid,
     );
   });
+
+  it('with solid it uses the opaque glass even without "Reduce transparency"', async () => {
+    await render(<FlatGlass solid>{null}</FlatGlass>);
+
+    const flat = screen.getByTestId('flat-glass');
+    expect(StyleSheet.flatten(flat.props.style).backgroundColor).toBe(
+      colors.dia.surface.glassSolid,
+    );
+    expect(StyleSheet.flatten(flat.props.style).borderColor).toBe(colors.dia.surface.glassBorder);
+  });
 });
