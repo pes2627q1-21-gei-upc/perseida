@@ -124,6 +124,19 @@ describe('EventSheet: follow the event (issue #666)', () => {
     ).toBeTruthy();
   });
 
+  it('leaves the star unmarked when the user follows other events only', async () => {
+    api.mine = () => jsonResponse([lunarEvent]);
+    await renderSheet(launch);
+
+    expect(
+      await screen.findByRole('button', {
+        name: follow(launchEvent.title),
+        selected: false,
+        disabled: false,
+      }),
+    ).toBeTruthy();
+  });
+
   it('disables the star until the subscriptions arrive, since its state could be wrong', async () => {
     let answer!: (response: Response) => void;
     api.mine = () => new Promise<Response>((done) => (answer = done));
@@ -185,6 +198,25 @@ describe('EventSheet: follow the event (issue #666)', () => {
     expect(
       screen.getByRole('button', { name: follow(launchEvent.title), selected: false }),
     ).toBeTruthy();
+  });
+
+  it('clears the error when the star is pressed again', async () => {
+    let calls = 0;
+    api.subscribe = () => {
+      calls += 1;
+      return calls === 1
+        ? problemResponse(409, 'EVENT_ALREADY_ENDED')
+        : new Promise<Response>(() => undefined);
+    };
+    await renderSheet(launch);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: follow(launchEvent.title), disabled: false }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(ALREADY_ENDED);
+
+    await fireEvent.press(screen.getByRole('button', { name: follow(launchEvent.title) }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
   it('has the star on wide screens too', async () => {
