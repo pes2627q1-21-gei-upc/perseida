@@ -13,7 +13,6 @@ from app.domain.events.models import (
 from app.domain.events.technical_data import (
     Explanation,
     LunarTechnicalData,
-    MeteorShowerTechnicalData,
     SolarEclipseLocal,
 )
 from app.domain.shared.language import Language
@@ -120,15 +119,6 @@ class LunarCalculator(Protocol):
         Outside the range of the ephemeris it returns an empty
         ``LunarTechnicalData`` (all None); it does not raise.
         """
-        ...
-
-
-class MeteorShowerCatalog(Protocol):
-    """The figures of the meteor showers of the catalog (TG-55, criterion 5)."""
-
-    async def technical_data_of(self, title: str) -> MeteorShowerTechnicalData | None:
-        """Return the figures of the shower titled ``title`` (the title of its
-        event, e.g. "Perseids 2026"), or None if the catalog does not have it."""
         ...
 
 

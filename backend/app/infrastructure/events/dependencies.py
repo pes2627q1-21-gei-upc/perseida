@@ -63,7 +63,6 @@ def get_event_details_service(conn: HTTPConnection) -> EventDetailsService:
     return EventDetailsService(
         SqlEventRepository(state.session_factory),
         state.lunar_calculator,
-        state.meteor_showers,
         state.solar_eclipse_local,
         state.explanations,
     )

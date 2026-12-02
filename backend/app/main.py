@@ -45,7 +45,6 @@ from app.infrastructure.events.dependencies import build_event_service
 from app.infrastructure.events.explanations import JsonExplanationCatalog
 from app.infrastructure.events.launch_library import LaunchLibraryEventSource
 from app.infrastructure.events.meteor_catalog import MeteorShowerCatalogSource
-from app.infrastructure.events.meteor_details import CatalogMeteorShowers
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.events.router import router as events_router
 from app.infrastructure.events.skyfield_lunar import SkyfieldLunarCalculator
@@ -220,9 +219,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     # The sheet of an event (TG-55): one USNO adapter per process,
                     # as its locks give a single call per place and day.
                     app.state.lunar_calculator = SkyfieldLunarCalculator()
-                    app.state.meteor_showers = CatalogMeteorShowers(
-                        MeteorShowerCatalogSource()
-                    )
                     app.state.solar_eclipse_local = UsnoSolarEclipseLocal(
                         events_http,
                         RedisCache(redis, redis_settings.cache_default_ttl_seconds),

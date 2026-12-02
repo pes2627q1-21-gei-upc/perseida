@@ -11,7 +11,6 @@ from app.domain.events.ports import (
     EventRepository,
     ExplanationCatalog,
     LunarCalculator,
-    MeteorShowerCatalog,
     SolarEclipseLocalCircumstances,
 )
 from app.domain.events.technical_data import (
@@ -55,13 +54,11 @@ class EventDetailsService:
         self,
         events: EventRepository,
         lunar: LunarCalculator,
-        meteor_showers: MeteorShowerCatalog,
         solar_local: SolarEclipseLocalCircumstances,
         explanations: ExplanationCatalog,
     ) -> None:
         self._events = events
         self._lunar = lunar
-        self._meteor_showers = meteor_showers
         self._solar_local = solar_local
         self._explanations = explanations
 
@@ -104,7 +101,7 @@ class EventDetailsService:
                 moon = await self._moon(event)
                 return moon, _lunar_key(event.title, moon)
             case EventCategory.METEOR_SHOWER:
-                return await self._shower(event), "meteor_shower"
+                return self._shower(event), "meteor_shower"
             case EventCategory.SOLAR:
                 return await self._eclipse(event, latitude, longitude)
 
@@ -116,13 +113,15 @@ class EventDetailsService:
             logger.warning("Lunar figures unavailable for %s", event.id, exc_info=True)
             return LunarTechnicalData()
 
-    async def _shower(self, event: AstronomicalEvent) -> MeteorShowerTechnicalData:
-        try:
-            found = await self._meteor_showers.technical_data_of(event.title)
-        except Exception:
-            logger.warning("Meteor shower catalog unavailable", exc_info=True)
+    def _shower(self, event: AstronomicalEvent) -> MeteorShowerTechnicalData:
+        # The catalog source stored the figures with the event.
+        if event.technical_data is None:
             return MeteorShowerTechnicalData()
-        return found or MeteorShowerTechnicalData()
+        try:
+            return MeteorShowerTechnicalData.model_validate(event.technical_data)
+        except PydanticValidationError:
+            logger.warning("Discarded meteor shower technical data of %s", event.id)
+            return MeteorShowerTechnicalData()
 
     async def _eclipse(
         self, event: AstronomicalEvent, latitude: float | None, longitude: float | None

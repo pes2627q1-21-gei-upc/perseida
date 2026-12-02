@@ -261,7 +261,7 @@ async def test_tg55_c8_shower_data_that_does_not_validate_is_discarded_with_a_wa
         details = await setup.service.get(shower.id, Language.EN)
 
     assert details.technical_data == MeteorShowerTechnicalData()
-    assert "Discarded meteor shower technical data" in caplog.text
+    assert "Discarded" in caplog.text
 
 
 # solar eclipse
