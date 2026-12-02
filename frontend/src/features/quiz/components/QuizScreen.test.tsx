@@ -339,7 +339,7 @@ describe('Quiz screen', () => {
   it('#665 goes back to the menu from the result with the back button of the top bar', async () => {
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
-    await screen.findByRole('header', { name: "L'has encertada!" });
+    await screen.findByRole('header', { name: "No l'has encertada" });
 
     await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
@@ -350,7 +350,7 @@ describe('Quiz screen', () => {
     mockRouter.canGoBack.mockReturnValue(false);
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
-    await screen.findByRole('header', { name: "L'has encertada!" });
+    await screen.findByRole('header', { name: "No l'has encertada" });
 
     await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
