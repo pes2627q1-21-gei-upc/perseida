@@ -96,7 +96,11 @@ describe('SupervisionScreen (TG-79)', () => {
 
     const row = await screen.findByText('Gemínides');
     expect(row).toBeOnTheScreen();
-    expect(screen.getByText(/Pluja d'estels · .* UTC/)).toBeOnTheScreen();
+    // Criterion 2 asks for the dates (start and end) and the source.
+    expect(screen.getByText(/^Pluja d'estels · .+ – .+ UTC · Catàleg propi$/)).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText(/^Gemínides\. Pluja d'estels\. .+ – .+ UTC\. Catàleg propi\./),
+    ).toBeOnTheScreen();
     expect(screen.getByText('4 subscripcions · 1 publicació · 0 sortides')).toBeOnTheScreen();
   });
 
@@ -249,5 +253,25 @@ describe('SupervisionScreen (TG-79)', () => {
 
     expect(await screen.findByText('Eclipsi de Lluna')).toBeOnTheScreen();
     expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+  });
+
+  it('criterion 2: an event that starts and ends at once shows one date, and the source', async () => {
+    serve({
+      events: () =>
+        jsonResponse({
+          items: [
+            supervisedEvent({
+              source: 'launch_library_2',
+              starts_at: '2026-12-20T10:00:00Z',
+              ends_at: '2026-12-20T10:00:00Z',
+            }),
+          ],
+          next_cursor: null,
+        }),
+    });
+    await renderScreen();
+
+    const meta = await screen.findByText(/Launch Library 2$/);
+    expect(meta.props.children).not.toContain(' – ');
   });
 });

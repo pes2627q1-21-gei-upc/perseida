@@ -12,18 +12,19 @@ describe('periodRange (TG-79 criteri 2)', () => {
     expect(periodRange('all', NOW)).toEqual({});
   });
 
-  it('counts the days in UTC, also across the end of the year', () => {
+  it('counts whole UTC days with today included, like the metrics, across the year end', () => {
+    // «30 days» is today and 29 more, the same as «last 30 days» of the metrics (PR #199).
     expect(periodRange('past30', NOW)).toEqual({
-      startsFrom: '2026-12-01',
+      startsFrom: '2026-12-02',
       startsTo: '2026-12-31',
     });
     expect(periodRange('next30', NOW)).toEqual({
       startsFrom: '2026-12-31',
-      startsTo: '2027-01-30',
+      startsTo: '2027-01-29',
     });
     expect(periodRange('next90', NOW)).toEqual({
       startsFrom: '2026-12-31',
-      startsTo: '2027-03-31',
+      startsTo: '2027-03-30',
     });
   });
 });
