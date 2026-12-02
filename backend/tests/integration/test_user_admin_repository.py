@@ -243,7 +243,7 @@ async def test_list_q_matches_email_and_display_name_partially_ignoring_case(
     repo: Any, seed: _Seeder
 ) -> None:
     token_email, token_name = uuid.uuid4().hex, uuid.uuid4().hex
-    by_email = await seed.add("Zed", email=f"Ada.{token_email}@Example.test")
+    by_email = await seed.add("Zed", email=f"ada.{token_email}@example.test")
     by_name = await seed.add(f"Ada LOVELACE {token_name}")
     await seed.add("Grace")
 

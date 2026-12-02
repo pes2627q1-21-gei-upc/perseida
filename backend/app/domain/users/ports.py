@@ -1,8 +1,17 @@
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from app.domain.users.models import AccountStatus, Role, User
+
+
+@dataclass(frozen=True, slots=True)
+class UserCursor:
+    """Keyset position: the ``(created_at, id)`` of the last user of a page."""
+
+    created_at: datetime
+    id: uuid.UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,7 +22,7 @@ class UserListQuery:
     status: AccountStatus | None = None
     role: Role | None = None
     limit: int = 20
-    cursor: str | None = None
+    cursor: UserCursor | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,7 +30,7 @@ class UserPage:
     """A page of users and the cursor of the next one (None on the last)."""
 
     items: list[User]
-    next_cursor: str | None = None
+    next_cursor: UserCursor | None = None
 
 
 class UserRepository(Protocol):
