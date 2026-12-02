@@ -12,11 +12,17 @@ PROJECT = Path(__file__).resolve().parents[1]
 EXIT_SECONDS = 10.0
 
 
-@pytest.mark.parametrize("stage", ["text_loading", "image_loading", "text_warm_up"])
-def test_tg101_load_failure_ends_the_process(stage: str) -> None:
+STAGES = ["text_loading", "image_loading", "text_warm_up"]
+
+
+@pytest.mark.parametrize(
+    "error", ["RuntimeError", "SystemExit", "KeyboardInterrupt", "CustomBaseError"]
+)
+@pytest.mark.parametrize("stage", STAGES)
+def test_tg101_load_failure_ends_the_process(stage: str, error: str) -> None:
     try:
         finished = subprocess.run(
-            [sys.executable, "-m", "tests.failing_server", stage],
+            [sys.executable, "-m", "tests.failing_server", stage, error],
             cwd=PROJECT,
             capture_output=True,
             text=True,

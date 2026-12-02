@@ -15,10 +15,22 @@ REACHED = "FAILING_STAGE_REACHED"
 CONTENT_PREFIX = "EVALUATED<"
 
 
-def main(stage: str) -> None:
-    def fail(message: str) -> RuntimeError:
+class CustomBaseError(BaseException):
+    """Not an ``Exception``, like the interrupts some native libraries raise."""
+
+
+ERRORS: dict[str, type[BaseException]] = {
+    "RuntimeError": RuntimeError,
+    "SystemExit": SystemExit,
+    "KeyboardInterrupt": KeyboardInterrupt,
+    "CustomBaseError": CustomBaseError,
+}
+
+
+def main(stage: str, error: str = "RuntimeError") -> None:
+    def fail(message: str) -> BaseException:
         print(REACHED, flush=True)
-        return RuntimeError(message)
+        return ERRORS[error](message)
 
     class FailingWarmUp(FakeTextClassifier):
         def classify(self, text: str) -> TextPrediction:
@@ -40,4 +52,4 @@ def main(stage: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])
