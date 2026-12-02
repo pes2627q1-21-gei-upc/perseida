@@ -1052,6 +1052,31 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     });
   });
 
+  // Review of TG-671: the tab stays mounted under other screens, and a side panel left mounted
+  // would take their Escape (web) and back button (Android).
+  it('on wide screens unmounts the side panel while another screen is on top, and shows it again on coming back', async () => {
+    mockWide = true;
+    const tree = () => (
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <QueryClientProvider client={client}>
+          <EventsScreen />
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    );
+    const view = await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(fullMoonRow());
+
+    mockFocused = false;
+    await view.rerender(tree());
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+
+    mockFocused = true;
+    await view.rerender(tree());
+    expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
+    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
+  });
+
   it('on wide screens opens the summary beside the list, which stays mounted', async () => {
     mockWide = true;
     await renderScreen();
