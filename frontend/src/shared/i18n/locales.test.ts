@@ -167,4 +167,40 @@ describe('locales', () => {
       expect((locale.errors as Record<string, string>).EVENT_ALREADY_ENDED).toBe(text);
     },
   );
+
+  // TG-78 tasca 7 (criteris 13 i 14): texts per suspendre i reactivar comptes al panell.
+  it.each(Object.entries(locales))(
+    '%s has the texts of suspending and reactivating accounts (TG-78)',
+    (_language, locale) => {
+      const keys = keysOf(locale);
+
+      for (const key of [
+        'admin.users.actions.suspend',
+        'admin.users.actions.reactivate',
+        'admin.users.actions.disabled.self',
+        'admin.users.actions.disabled.admin',
+        'admin.users.suspendDialog.title',
+        'admin.users.suspendDialog.message',
+        'admin.users.suspendDialog.reasonLabel',
+        'admin.users.suspendDialog.reasonPlaceholder',
+        'admin.users.suspendDialog.counter',
+        'admin.users.suspendDialog.errors.required',
+        'admin.users.suspendDialog.errors.tooLong',
+        'admin.users.suspendDialog.continue',
+        'admin.users.suspendDialog.cancel',
+        'admin.users.suspendDialog.back',
+        'admin.users.suspendDialog.confirmTitle',
+        'admin.users.suspendDialog.confirmMessage',
+        'admin.users.suspendDialog.confirm',
+        'admin.users.reactivateDialog.title',
+        'admin.users.reactivateDialog.message',
+        'admin.users.reactivateDialog.confirm',
+        'admin.users.reactivateDialog.cancel',
+        'admin.users.feedback.suspended',
+        'admin.users.feedback.reactivated',
+      ]) {
+        expect(keys).toContain(key);
+      }
+    },
+  );
 });

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 let mockUser: { role: 'user' | 'moderator' | 'admin' } | undefined;
@@ -12,7 +13,24 @@ jest.mock(
   './users/components/UsersScreen',
   () => {
     const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-    return { UsersScreen: () => <Text>{"Pantalla d'usuaris"}</Text> };
+    return {
+      UsersScreen: ({ renderActions }: { renderActions?: (user: unknown) => ReactNode }) => (
+        <>
+          <Text>{"Pantalla d'usuaris"}</Text>
+          {renderActions?.({
+            id: 'u-1',
+            email: 'pol@example.test',
+            display_name: 'Pol Vidal',
+            avatar_url: null,
+            role: 'user',
+            status: 'active',
+            created_at: '2026-01-01T10:00:00Z',
+            last_login_at: null,
+            suspension: null,
+          })}
+        </>
+      ),
+    };
   },
   { virtual: true },
 );
@@ -48,6 +66,14 @@ describe('route /panel/users (TG-78 TG-691)', () => {
     await renderRoute();
 
     expect(screen.getByText("Pantalla d'usuaris")).toBeOnTheScreen();
+  });
+
+  it('connects the actions of each account (TG-78 criteri 13): «Suspèn» in the row', async () => {
+    mockUser = { role: 'admin' };
+
+    await renderRoute();
+
+    expect(screen.getByRole('button', { name: 'Suspèn' })).toBeOnTheScreen();
   });
 
   it('shows «Sense accés» to a moderator who goes to the address by hand', async () => {
