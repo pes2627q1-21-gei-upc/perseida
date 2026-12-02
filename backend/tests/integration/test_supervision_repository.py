@@ -63,7 +63,7 @@ INSERT_OUTING = text(
     " 41.4, 2.2, :created_at)"
 )
 INSERT_ROOM = text(
-    "INSERT INTO event_chat_rooms (event_id) VALUES (:event_id) RETURNING id"
+    "INSERT INTO chat_rooms (event_id) VALUES (:event_id) RETURNING id"
 )
 INSERT_ROOM_MESSAGE = text(
     "INSERT INTO chat_messages (room_id, author_id, text, sent_at, client_message_id)"
