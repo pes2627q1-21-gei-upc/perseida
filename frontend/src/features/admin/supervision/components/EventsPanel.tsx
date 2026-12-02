@@ -3,16 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../../shared/theme';
-import {
-  GelSegmented,
-  GlassPanel,
-  QuietButton,
-  type SegmentOption,
-  StatusPanel,
-} from '../../../../shared/ui';
+import { errorMessage } from '../../../../shared/errors';
+import { GelSegmented, QuietButton, type SegmentOption, StatusPanel } from '../../../../shared/ui';
 import type { SupervisedCategory, SupervisedEvent } from '../api/supervision';
 import { useSupervisedEvents } from '../hooks/useSupervision';
 import { type Period, PERIODS, periodRange } from '../period';
+import { SupervisionSection } from './SupervisionSection';
 
 const CATEGORIES: readonly SupervisedCategory[] = ['lunar', 'solar', 'meteor_shower', 'launch'];
 type CategoryChoice = SupervisedCategory | 'all';
@@ -69,6 +65,7 @@ export function EventsPanel() {
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
   } = useSupervisedEvents(query);
   const texts = {
     loadingLabel: t('admin.supervision.events.loading'),
@@ -98,17 +95,28 @@ export function EventsPanel() {
         onRetry={error?.retryable === false ? undefined : () => void refetch()}
       />
     );
-  } else if (events.length === 0) {
-    content = <Text style={styles.empty}>{t('admin.supervision.events.empty')}</Text>;
   } else {
     content = (
       <View style={styles.list}>
         {events.map((event) => (
           <EventRow key={event.id} event={event} />
         ))}
+        {/* The next page failed: the events already shown stay, with the error and a retry. */}
+        {isFetchNextPageError && error ? (
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
+            {errorMessage(t, error.code, error.retryable)}
+          </Text>
+        ) : null}
         {hasNextPage ? (
           <QuietButton
-            label={t('admin.supervision.events.loadMore')}
+            label={t(
+              isFetchNextPageError
+                ? 'admin.supervision.retry'
+                : 'admin.supervision.events.loadMore',
+            )}
+            accessibilityHint={
+              isFetchNextPageError ? t('admin.supervision.events.retryHint') : undefined
+            }
             onPress={() => void fetchNextPage()}
             busy={isFetchingNextPage}
           />
@@ -116,30 +124,37 @@ export function EventsPanel() {
       </View>
     );
   }
+  // How many events are shown, announced when a filter changes (WCAG 4.1.3).
+  const summary =
+    isLoading || (isError && events.length === 0)
+      ? ''
+      : events.length === 0
+        ? t('admin.supervision.events.empty')
+        : t('admin.supervision.events.shown', { count: events.length });
 
   return (
-    <GlassPanel>
-      <View style={styles.panel}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t('admin.supervision.events.title')}
-        </Text>
-        <GelSegmented
-          kind="choice"
-          accessibilityLabel={t('admin.supervision.events.categoryLabel')}
-          options={categoryOptions}
-          value={category}
-          onChange={setCategory}
-        />
-        <GelSegmented
-          kind="choice"
-          accessibilityLabel={t('admin.supervision.events.periodLabel')}
-          options={periodOptions}
-          value={period}
-          onChange={setPeriod}
-        />
-        {content}
-      </View>
-    </GlassPanel>
+    <SupervisionSection title={t('admin.supervision.events.title')}>
+      <GelSegmented
+        wrap
+        kind="choice"
+        accessibilityLabel={t('admin.supervision.events.categoryLabel')}
+        options={categoryOptions}
+        value={category}
+        onChange={setCategory}
+      />
+      <GelSegmented
+        wrap
+        kind="choice"
+        accessibilityLabel={t('admin.supervision.events.periodLabel')}
+        options={periodOptions}
+        value={period}
+        onChange={setPeriod}
+      />
+      <Text accessibilityLiveRegion="polite" style={styles.summary}>
+        {summary}
+      </Text>
+      {content}
+    </SupervisionSection>
   );
 }
 
@@ -148,22 +163,21 @@ export function EventsPanel() {
 function eventStyles(theme: Theme) {
   const { spacing, colors, typography, radii } = theme;
   return {
-    panel: { gap: spacing.md },
-    title: { ...typography.title, color: colors.text.primary },
     list: { gap: spacing.sm },
-    // A solid surface inside the glass panel: no glass on glass (receptes.md).
+    // A row stands out on the section with the soft layer used on glass (onGlass).
     row: {
       gap: spacing.xs,
       padding: spacing.md,
       borderRadius: radii.lg,
       borderWidth: 1,
       borderColor: colors.surface.glassBorder,
-      backgroundColor: colors.surface.glassSolid,
+      backgroundColor: colors.surface.onGlass,
     },
     rowTitle: { ...typography.bodyStrong, color: colors.text.primary },
     meta: { ...typography.caption, color: colors.text.secondary },
     counts: { ...typography.caption, color: colors.text.primary },
-    empty: { ...typography.body, color: colors.text.secondary },
+    summary: { ...typography.caption, color: colors.text.secondary },
+    error: { ...typography.body, color: colors.text.primary },
   } as const;
 }
 // Stryker restore all

@@ -136,6 +136,8 @@
         "posts_one": "{{count}} publicació",
         "posts_other": "{{count}} publicacions",
         "retryHint": "Torna a carregar els esdeveniments",
+        "shown_one": "Es mostra {{count}} esdeveniment.",
+        "shown_other": "Es mostren {{count}} esdeveniments.",
         "subscriptions_one": "{{count}} subscripció",
         "subscriptions_other": "{{count}} subscripcions",
         "title": "Esdeveniments publicats"
@@ -155,7 +157,8 @@
         "subscriptions": "Subscripcions a esdeveniments",
         "title": "Mètriques d'ús",
         "totalUsers": "Usuaris",
-        "updatedAt": "Dades de les {{time}}. S'actualitzen cada 5 minuts."
+        "updatedAt": "Dades de les {{time}}. S'actualitzen cada 5 minuts. Els períodes són dies sencers en UTC, avui inclòs.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
       },
       "retry": "Torna-ho a provar",
       "title": "Supervisió"

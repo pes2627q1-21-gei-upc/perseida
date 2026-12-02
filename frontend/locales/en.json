@@ -136,6 +136,8 @@
         "posts_one": "{{count}} post",
         "posts_other": "{{count}} posts",
         "retryHint": "Load the events again",
+        "shown_one": "Showing {{count}} event.",
+        "shown_other": "Showing {{count}} events.",
         "subscriptions_one": "{{count}} subscription",
         "subscriptions_other": "{{count}} subscriptions",
         "title": "Published events"
@@ -155,7 +157,8 @@
         "subscriptions": "Event subscriptions",
         "title": "Usage metrics",
         "totalUsers": "Users",
-        "updatedAt": "Data as of {{time}}. Updated every 5 minutes."
+        "updatedAt": "Data as of {{time}}. Updated every 5 minutes. Periods are whole UTC days, today included.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
       },
       "retry": "Try again",
       "title": "Supervision"

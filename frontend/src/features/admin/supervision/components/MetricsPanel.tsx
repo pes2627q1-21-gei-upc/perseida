@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../../shared/theme';
-import { GlassPanel, StatusPanel } from '../../../../shared/ui';
+import { StatusPanel } from '../../../../shared/ui';
 import type { UsageMetrics } from '../api/supervision';
 import { useUsageMetrics } from '../hooks/useSupervision';
+import { SupervisionSection } from './SupervisionSection';
 
 type Window = keyof Pick<
   UsageMetrics,
@@ -18,19 +19,21 @@ const WINDOWS: readonly Window[] = [
   'chat_messages',
 ];
 
-/** A figure with its name; the screen reader reads both together («Usuaris actius avui: 3»). */
-function Tile({ label, value }: { label: string; value: number }) {
+/**
+ * A figure with its name. The screen reader reads them together, with the metric when the tile
+ * only shows the period («Registres nous, últims 7 dies: 12»; WCAG 1.3.1 and 2.4.6).
+ */
+function Tile({ label, value, metric }: { label: string; value: number; metric?: string }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = metricStyles(theme);
   const shown = new Intl.NumberFormat(i18n.language).format(value);
+  const spoken = metric
+    ? t('admin.supervision.metrics.windowFigure', { metric, window: label, value: shown })
+    : t('admin.supervision.metrics.figure', { label, value: shown });
 
   return (
-    <View
-      accessible
-      accessibilityLabel={t('admin.supervision.metrics.figure', { label, value: shown })}
-      style={styles.tile}
-    >
+    <View accessible accessibilityLabel={spoken} style={styles.tile}>
       <Text style={styles.value}>{shown}</Text>
       <Text style={styles.label}>{label}</Text>
     </View>
@@ -75,35 +78,33 @@ export function MetricsPanel() {
             value={data.active_last_7_days}
           />
         </View>
-        {WINDOWS.map((name) => (
-          <View key={name} style={styles.row}>
-            <Text style={styles.rowTitle}>{t(`admin.supervision.metrics.${name}`)}</Text>
-            <View style={styles.tiles}>
-              <Tile
-                label={t('admin.supervision.metrics.last7Days')}
-                value={data[name].last_7_days}
-              />
-              <Tile
-                label={t('admin.supervision.metrics.last30Days')}
-                value={data[name].last_30_days}
-              />
+        {WINDOWS.map((name) => {
+          const metric = t(`admin.supervision.metrics.${name}`);
+          return (
+            <View key={name} style={styles.row}>
+              <Text style={styles.rowTitle}>{metric}</Text>
+              <View style={styles.tiles}>
+                <Tile
+                  metric={metric}
+                  label={t('admin.supervision.metrics.last7Days')}
+                  value={data[name].last_7_days}
+                />
+                <Tile
+                  metric={metric}
+                  label={t('admin.supervision.metrics.last30Days')}
+                  value={data[name].last_30_days}
+                />
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
         <Text style={styles.updated}>{t('admin.supervision.metrics.updatedAt', { time })}</Text>
       </View>
     );
   }
 
   return (
-    <GlassPanel>
-      <View style={styles.panel}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t('admin.supervision.metrics.title')}
-        </Text>
-        {content}
-      </View>
-    </GlassPanel>
+    <SupervisionSection title={t('admin.supervision.metrics.title')}>{content}</SupervisionSection>
   );
 }
 
@@ -112,11 +113,9 @@ export function MetricsPanel() {
 function metricStyles(theme: Theme) {
   const { spacing, colors, typography, radii } = theme;
   return {
-    panel: { gap: spacing.md },
-    title: { ...typography.title, color: colors.text.primary },
     body: { gap: spacing.md },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    // A solid surface inside the glass panel: no glass on glass (receptes.md).
+    // A tile stands out on the section with the soft layer used on glass (onGlass).
     tile: {
       flexGrow: 1,
       flexBasis: 160,
@@ -124,7 +123,7 @@ function metricStyles(theme: Theme) {
       borderRadius: radii.lg,
       borderWidth: 1,
       borderColor: colors.surface.glassBorder,
-      backgroundColor: colors.surface.glassSolid,
+      backgroundColor: colors.surface.onGlass,
     },
     value: { ...typography.headline, color: colors.text.primary },
     label: { ...typography.caption, color: colors.text.secondary },
