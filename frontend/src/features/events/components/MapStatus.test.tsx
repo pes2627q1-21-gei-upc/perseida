@@ -30,6 +30,14 @@ describe('MapStatus', () => {
     expect(screen.getByRole('alert')).toBeTruthy();
   });
 
+  it('says the event of a reminder is no longer available with its own error code', async () => {
+    await render(
+      <MapStatus state="error" code="REMINDER_EVENT_UNAVAILABLE" onDismiss={jest.fn()} />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Aquest esdeveniment ja no està disponible.');
+  });
+
   it('shows the given message instead of the one of the code', async () => {
     await render(
       <MapStatus
