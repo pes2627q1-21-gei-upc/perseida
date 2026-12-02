@@ -1,7 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, AppState, type AppStateStatus, Platform } from 'react-native';
+import { BottomTabBarHeightContext } from 'expo-router/tabs';
+import {
+  AccessibilityInfo,
+  AppState,
+  type AppStateStatus,
+  Platform,
+  StyleSheet,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -458,7 +465,9 @@ function listIsBusy(): boolean {
   return (
     (screen.root?.queryAll(
       (node) =>
-        (node.props.accessibilityState?.busy === true || node.props['aria-busy'] === true) &&
+        // Both: accessibilityState for native screen readers, aria-busy for the web.
+        node.props.accessibilityState?.busy === true &&
+        node.props['aria-busy'] === true &&
         node.queryAll(holdsRows).length > 0,
     ).length ?? 0) > 0
   );
@@ -1095,5 +1104,56 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
 
     expect(screen.queryByTestId('event-sheet-side')).toBeNull();
     expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
+  });
+});
+
+/** The scroll view of the list: the host that holds the title and the tabs. */
+function listOf() {
+  let node = screen.getByLabelText(t('events.tabs.label')).parent;
+  while (node && node.type !== 'RCTScrollView') node = node.parent;
+  return node!;
+}
+
+// Layout of the screen (review of the mutants of the PR #211).
+describe('Events tab: layout with the summary (TG-671)', () => {
+  it('fills the screen with the list, in a column on phones', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    const container = listOf().parent!;
+    expect(StyleSheet.flatten(container.props.style)).toMatchObject({ flex: 1 });
+    expect(StyleSheet.flatten(container.props.style).flexDirection).toBeUndefined();
+    expect(listOf().props.showsVerticalScrollIndicator).toBe(false);
+  });
+
+  it('puts the list and the side panel in a row on wide screens', async () => {
+    mockWide = true;
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    expect(StyleSheet.flatten(listOf().parent!.props.style)).toMatchObject({
+      flex: 1,
+      flexDirection: 'row',
+    });
+  });
+
+  it('keeps the side panel above the floating tab bar, whose height has the bottom safe area', async () => {
+    mockWide = true;
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{ ...SAFE_AREA, insets: { top: 0, left: 0, right: 0, bottom: 20 } }}
+      >
+        <BottomTabBarHeightContext.Provider value={80}>
+          <QueryClientProvider client={client}>
+            <EventsScreen />
+          </QueryClientProvider>
+        </BottomTabBarHeightContext.Provider>
+      </SafeAreaProvider>,
+    );
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(fullMoonRow());
+
+    const holder = screen.getByTestId('event-sheet-side').parent!;
+    expect(StyleSheet.flatten(holder.props.style)).toMatchObject({ paddingBottom: 60 });
   });
 });
