@@ -46,6 +46,7 @@ from app.infrastructure.auth.google_verifier import (
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.account_gateway import UserAccountGateway
@@ -159,6 +160,9 @@ async def app(
         # Redis client of the app state (limiter and pub/sub).
         application.state.session_factory = factory
         application.state.redis = redis
+        application.state.redis_subscriptions = RedisSubscriptions(
+            redis, queue_size=100
+        )
         application.state.cache_default_ttl_seconds = 60
         application.state.user_service = users
         # The direct chat service is built with a push notifier over these (TG-73).

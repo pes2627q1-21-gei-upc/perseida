@@ -35,6 +35,7 @@ from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.realtime.dependencies import get_direct_handler
 from app.infrastructure.realtime.router import router
 from tests.fakes.auth import FakeAccountGateway, FakeGoogleTokenVerifier
@@ -229,6 +230,7 @@ def build_app(proxy: TcpProxy) -> FastAPI:
         codec = JwtTokenCodec(JWT_SECRET)
         store = RedisSessionStore(redis, RedisPubSub(redis))
         app.state.redis = redis
+        app.state.redis_subscriptions = RedisSubscriptions(redis, queue_size=100)
         app.state.direct_redis = direct
         app.state.codec = codec
         app.state.store = store
@@ -385,41 +387,31 @@ def test_a_revoked_token_cannot_open_a_new_websocket(
 # --- Redis down ------------------------------------------------------------
 
 
-def test_subscribing_with_redis_down_reports_an_error_and_recovers(
+def test_with_redis_refusing_new_connections_a_subscribe_uses_the_shared_one(
     harness: Harness, sub: str, room: str
 ) -> None:
-    # TG-63 criteri 11
+    # TG-63 criteri 11 with ADR-0040: every subscription of the process shares
+    # one pub/sub connection, so Redis refusing new connections does not stop a
+    # subscribe while it stays open. Losing it closes every socket with 1013
+    # (test_a_connection_cut_in_the_middle_closes_with_1013); a subscribe Redis
+    # does not confirm is PUBSUB_UNAVAILABLE (unit tests of RedisSubscriptions).
     with ExitStack() as stack:
-        victim = harness.connect(harness.login(sub), stack)
+        joining = harness.connect(harness.login(sub), stack)
         bystander = harness.connect(harness.login(f"{sub}-b"), stack)
         harness.join(bystander, room)
 
-        # No new connection to Redis; the open ones (the bystander's) stay.
+        # No new connection to Redis; the open ones (the shared one) stay.
         harness.proxy.block()
         harness.call(harness.state.redis.connection_pool.disconnect, False)
-        victim.send_json({"type": "subscribe", "room": room, "id": "s1"})
-        error = victim.receive_json()
+        harness.join(joining, room)
 
-        assert error["type"] == "error"
-        assert error["id"] == "s1"
-        assert error["payload"]["code"] == "PUBSUB_UNAVAILABLE"
-        harness.assert_alive(victim)  # not closed
-        harness.assert_alive(bystander)
         envelope = {"from": "outside", "frame": {"type": "message", "room": room}}
         harness.call(
             harness.state.direct_redis.publish, room_channel(room), json.dumps(envelope)
         )
-        assert bystander.receive_json() == {
-            "type": "message",
-            "room": room,
-            "payload": {},
-        }
-
+        for ws in (joining, bystander):
+            assert ws.receive_json() == {"type": "message", "room": room, "payload": {}}
         harness.proxy.resume()
-        harness.join(victim, room)
-        victim.send_json({"type": "message", "room": room, "id": "m2"})
-        victim.receive_json()
-        assert bystander.receive_json()["id"] == "m2"
 
 
 def test_a_connection_cut_in_the_middle_closes_with_1013(

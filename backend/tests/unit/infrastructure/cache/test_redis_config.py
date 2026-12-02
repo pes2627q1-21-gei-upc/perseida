@@ -118,6 +118,8 @@ def test_663_a_subscriber_queues_up_to_a_thousand_messages_by_default() -> None:
 @pytest.mark.parametrize("field", ["redis_max_connections", "redis_pubsub_queue_size"])
 def test_663_the_pool_and_the_queue_are_never_empty(field: str) -> None:
     with pytest.raises(ValidationError) as exc_info:
-        RedisSettings(redis_host="cache", redis_port=6379, _env_file=None, **{field: 0})
+        RedisSettings.model_validate(
+            {"redis_host": "cache", "redis_port": 6379, field: 0}
+        )
 
     assert {str(error["loc"][0]) for error in exc_info.value.errors()} == {field}

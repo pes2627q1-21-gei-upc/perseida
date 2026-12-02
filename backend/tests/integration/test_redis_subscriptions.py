@@ -29,14 +29,14 @@ pytestmark = pytest.mark.skipif(
 WAIT = 2.0
 
 
-def named_client(**kwargs: int) -> Redis:
+def named_client(max_connections: int | None = None) -> Redis:
     """A client whose connections carry their own name: the tests only look at
     (and kill) theirs, never those of other workers or of the running API."""
     return Redis.from_url(
         RedisSettings().redis_url,
         decode_responses=True,
         client_name=f"test-{uuid4().hex}",
-        **kwargs,
+        max_connections=max_connections,
     )
 
 
