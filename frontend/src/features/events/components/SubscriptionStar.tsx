@@ -11,7 +11,7 @@ interface StarProps {
   /** Whether the user follows the event. */
   subscribed: boolean;
   /** Whether the event is followed is not known yet: the star cannot be pressed. */
-  disabled?: boolean;
+  disabled: boolean;
   onPress: () => void;
 }
 
@@ -20,7 +20,7 @@ interface StarProps {
  * summary of the event (issue #666). Outlined or filled: the shape tells the state, not only
  * the colour.
  */
-export function SubscriptionStar({ title, subscribed, disabled = false, onPress }: StarProps) {
+export function SubscriptionStar({ title, subscribed, disabled, onPress }: StarProps) {
   const { t } = useTranslation();
   const { colors, iconSizes, radii, touch } = useTheme();
   return (
