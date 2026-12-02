@@ -358,7 +358,7 @@ All of them need a session (401 `INVALID_SESSION`) and validate the body (422 `V
 
 ## Event reminders (TG-75)
 
-The `event-notifications` job (registered in `register_jobs`, `app/infrastructure/scheduler/jobs.py`) runs `EventNotificationService.run()` every `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` seconds (`300` by default, must be > 0) and sends a push to the people who want to know about each event of the next 7 days, once per lead time (1 h, 1 d or 7 d) and in their language. It never raises: an error in one event or user is logged and the rest go on. Decision and rules: `obsidian_vault/decisions/0039-recordatoris-d-esdeveniments-amb-el-planificador.md`.
+The `event-notifications` job (registered in `register_jobs`, `app/infrastructure/scheduler/jobs.py`) runs `EventNotificationService.run()` every `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` seconds (`300` by default, must be > 0) and sends a push to the people who want to know about each event of the next 7 days, once per lead time (1 h, 1 d or 7 d) and in their language. It never raises: an error in one event or user is logged and the rest go on. Decision and rules: `obsidian_vault/decisions/0040-recordatoris-d-esdeveniments-amb-el-planificador.md`.
 
 - **Who:** active users with at least one registered device who are subscribed to the event, whose saved preference matches it (category and radius) or who never saved one (defaults: all categories, 1 day). A saved preference with no categories (notifications off) never gets the reminder, even if subscribed.
 - **Once:** every reminder is claimed in `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) before it is sent; a failed send, or one that reaches no device, is marked `failed` and not retried.

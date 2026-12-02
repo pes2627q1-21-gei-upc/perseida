@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-03"
 us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0039 (02/12/2026)"
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -133,7 +133,7 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0022-logging-json-global-amb-stdlib]]
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
 - [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]
-- [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]
+- [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
 
 ## Publicacions d'esdeveniment (TG-628)
 
@@ -231,7 +231,7 @@ Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-
 
 ## Recordatoris d'esdeveniments (TG-75)
 
-Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].
+Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].
 
 - **Tasca `event-notifications`:** registrada a `register_jobs` (`app/infrastructure/scheduler/jobs.py`); cada `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` (300 per defecte, > 0) crida `EventNotificationService.run()`, que no llança mai i resumeix l'execució (`events_reviewed`, `sent`, `skipped`, `errors`) en un log. Obté els esdeveniments dels propers 7 dies amb `EventService.upcoming(7)` (mateix cache de Redis i TTL que l'API, [[0031-fonts-d-esdeveniments-sota-demanda]]).
 - **Servei al `lifespan`:** `EventNotificationService` es construeix a `app/main.py` amb les mateixes classes que els proveïdors HTTP i es desa a `app.state.event_notification_service`, també amb `SCHEDULER_ENABLED=false`.

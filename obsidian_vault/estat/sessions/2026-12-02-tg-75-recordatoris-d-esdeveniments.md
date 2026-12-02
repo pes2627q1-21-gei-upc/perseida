@@ -39,7 +39,7 @@ Pila de tres PR (#206, #207 i #209) amb TDD estricte (`test:` en vermell abans d
 
 ## Decisions preses
 
-Decisió principal a [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]; matís a [[0031-fonts-d-esdeveniments-sota-demanda]].
+Decisió principal a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; matís a [[0031-fonts-d-esdeveniments-sota-demanda]].
 
 - **Apagat mana sobre la subscripció** (Oriol, 02/12/2026): una preferència desada sense categories no rep l'avís encara que l'usuari estigui subscrit.
 - **El toc obre l'`EventSheet` del mapa** (`/map?eventId=`) de moment (Oriol, 02/12/2026); quan la US #55 tingui `/events/[id]` s'ha de canviar, anotat a la #55.
@@ -49,7 +49,7 @@ Decisió principal a [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]; 
 
 ## Canvis al vault
 
-- Nova: [[0039-recordatoris-d-esdeveniments-amb-el-planificador]] i enllaç a [[00-index]]; nota de matís a [[0031-fonts-d-esdeveniments-sota-demanda]].
+- Nova: [[0040-recordatoris-d-esdeveniments-amb-el-planificador]] i enllaç a [[00-index]]; nota de matís a [[0031-fonts-d-esdeveniments-sota-demanda]].
 - Actualitzades: [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]], [[api#Recordatoris d'esdeveniments (TG-75)]], [[serveis-externs#FCM]], [[backend-hexagonal#Planificador]], [[frontend#Recordatoris d'esdeveniments (TG-75)]] i [[postgres]].
 - README del backend (en, ca, es): secció «Recordatoris d'esdeveniments».
 - Errors: les vuit notes enllaçades més amunt.

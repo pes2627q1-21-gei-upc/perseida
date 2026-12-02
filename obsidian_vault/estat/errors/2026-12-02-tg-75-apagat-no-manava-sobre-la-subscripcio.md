@@ -28,7 +28,7 @@ Un usuari amb les notificacions apagades (preferència sense categories) però s
 
 ## Correcció
 
-`reminder_lead_times` retorna cap antelació si la preferència no té categories (`7f4156a1`, després del test en vermell `fb4b8912`). Decisió a [[0039-recordatoris-d-esdeveniments-amb-el-planificador]].
+`reminder_lead_times` retorna cap antelació si la preferència no té categories (`7f4156a1`, després del test en vermell `fb4b8912`). Decisió a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
 
 ## Test de regressió
 

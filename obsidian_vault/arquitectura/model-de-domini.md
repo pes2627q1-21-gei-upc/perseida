@@ -4,7 +4,7 @@ tipus: arquitectura
 estat: vigent
 data: "2026-12-02"
 us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0039 (02/12/2026)"
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -417,7 +417,7 @@ L'app els fa servir des de la pestanya Esdeveniments: l'estrella de cada fila i 
 
 ## Recordatoris d'esdeveniments i registre de lliuraments (implementat)
 
-Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `notifications` (`app/domain/notifications/reminders.py`), cas d'ús a `app/application/notifications/event_notification_service.py` i adaptadors a `app/infrastructure/notifications/` (`delivery_log.py`, `reminder_audience.py`). Decisió, destinataris i limitacions a [[0039-recordatoris-d-esdeveniments-amb-el-planificador]].
+Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `notifications` (`app/domain/notifications/reminders.py`), cas d'ús a `app/application/notifications/event_notification_service.py` i adaptadors a `app/infrastructure/notifications/` (`delivery_log.py`, `reminder_audience.py`). Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
 
 | Peça | Què és |
 |---|---|
@@ -600,6 +600,6 @@ Flux del motor (`AchievementService`):
 ## Enllaços
 
 - [[visio-general]], [[backend-hexagonal]], [[postgres]], [[chat]]
-- [[0033-xat-per-esdeveniment-sala-missatge-i-flux]], [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]
+- [[0033-xat-per-esdeveniment-sala-missatge-i-flux]], [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
 - [[0004-arquitectura-hexagonal-i-tdd-al-domini]], [[0006-postgresql-postgis-font-de-veritat]]
 - [[epiques-i-us]]

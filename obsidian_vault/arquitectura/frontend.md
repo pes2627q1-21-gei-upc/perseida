@@ -414,7 +414,7 @@ Només Android; iOS (APNs) és fora d'abast. No s'usa Expo Push Service: el toke
 
 ## Recordatoris d'esdeveniments (TG-75)
 
-Presentació i navegació dels avisos push que envia el backend ([[0039-recordatoris-d-esdeveniments-amb-el-planificador]]; endpoints i tasca a [[api#Recordatoris d'esdeveniments (TG-75)]]). Només Android, com la resta del push ([[#Notificacions push i registre del dispositiu (TG-73)]]).
+Presentació i navegació dels avisos push que envia el backend ([[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; endpoints i tasca a [[api#Recordatoris d'esdeveniments (TG-75)]]). Només Android, com la resta del push ([[#Notificacions push i registre del dispositiu (TG-73)]]).
 
 - **Presentació (`features/notifications/reminderPresentation.ts`):** `configureReminderPresentation(t)` fixa el `setNotificationHandler` perquè **només els recordatoris** (`parseReminderPayload`) es mostrin també **amb l'app en primer pla** (banner, llista i so, sense *badge*); qualsevol altre push, com els del xat, manté el comportament d'abans (no es mostra en primer pla). A Android, crea el canal `event-reminders` (`REMINDER_CHANNEL_ID`) amb importància alta, patró de vibració suau i llum `colors.dia.accentGlow`. El nom i la descripció del canal estan traduïts (`notifications.reminders.channel` i `channelDescription`, ca/es/en) i es tornen a aplicar en canviar d'idioma. No llança mai: una notificació sense format és millor que una app trencada. El hook `useReminderPresentation()` es crida des del layout **arrel** en muntar-se, sense esperar la sessió: un avís que arriba amb l'app tancada o abans de l'inici de sessió ja troba el canal amb el seu nom, vibració i llum.
 - **Canal per defecte i icona (`app.json`):** el connector `expo-notifications` rep `icon` (`assets/notification-icon.png`), `color` (`#5B5BF0`) i `defaultChannel: "event-reminders"`; el backend també envia el canal al missatge FCM ([[serveis-externs#FCM]]).
@@ -442,5 +442,5 @@ L'APK de release es compila amb `android-release.yml` i es publica a GitHub Rele
 
 - [[visio-general]], [[backend-hexagonal]], [[serveis-externs]]
 - [[0011-client-offline-sqlite-last-write-wins]], [[0008-google-oauth2-pkce-jwks-i-sessio-propia]]
-- [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]
+- [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
 - [[testing]], [[qualitat]]

@@ -55,7 +55,7 @@ Fonts i regles a [[0031-fonts-d-esdeveniments-sota-demanda]]. Implementat fins a
 
 - **USNO:** `GET https://aa.usno.navy.mil/api/eclipses/solar/year?year=<any>` per a l'any en curs i el següent, sense clau, amb el mateix client HTTP i timeouts que Launch Library 2. Client `UsnoSolarEclipseSource` (`usno.py`). Si falla un dels dos anys, falla la font. Fixtures: `usno_solar_eclipses_2026.json` i `_2027.json` (reals, 10/11/2026).
 - **Skyfield i catàleg:** no criden cap servei extern; són càlculs i dades del repositori (vegeu [[0031-fonts-d-esdeveniments-sota-demanda]]).
-- **Refresc des de la tasca dels recordatoris (TG-75):** `EventNotificationService.run()` crida `EventService.upcoming(7)`, el mateix servei amb el mateix cache de Redis i els mateixos TTL que les peticions HTTP. La tasca no precarrega les fonts pel seu compte: dispara el refresc sota demanda que una petició hauria fet, de manera que cap font (tampoc la quota d'una crida per hora de Launch Library 2) es crida més sovint ([[0039-recordatoris-d-esdeveniments-amb-el-planificador]]).
+- **Refresc des de la tasca dels recordatoris (TG-75):** `EventNotificationService.run()` crida `EventService.upcoming(7)`, el mateix servei amb el mateix cache de Redis i els mateixos TTL que les peticions HTTP. La tasca no precarrega les fonts pel seu compte: dispara el refresc sota demanda que una petició hauria fet, de manera que cap font (tampoc la quota d'una crida per hora de Launch Library 2) es crida més sovint ([[0040-recordatoris-d-esdeveniments-amb-el-planificador]]).
 
 ## Asteroides propers (TG-54)
 
@@ -82,7 +82,7 @@ El client inicia OAuth2 + PKCE amb Google; el backend valida el token de Google 
 
 ## FCM
 
-Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]. Les programades les dispara l'APScheduler de l'[[api]] (recordatoris d'esdeveniments, TG-75, [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]); el xat directe (TG-65) ja hi envia ([[chat]]).
+Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]. Les programades les dispara l'APScheduler de l'[[api]] (recordatoris d'esdeveniments, TG-75, [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]); el xat directe (TG-65) ja hi envia ([[chat]]).
 
 - **Llibreria:** `firebase-admin` **7.7.0** (versió fixada a `backend/pyproject.toml`). Crida l'API HTTP v1 de FCM amb `messaging.send_each_async`, un missatge per token, en trossos de com a màxim 500 (el límit de FCM per lot). No s'usa Expo Push Service.
 - **Adaptador:** `FirebasePushSender` (`app/infrastructure/push/firebase_sender.py`), darrere el port `PushSender`; una sola `firebase_admin.App` creada al `lifespan` ([[0017-injeccio-de-dependencies-i-services-singleton]]) i tancada a l'aturada.
