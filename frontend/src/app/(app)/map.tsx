@@ -17,6 +17,7 @@ import { MapTopBar } from '../../features/events/components/MapTopBar';
 import { toMapMarkers, toOutingMarkers } from '../../features/events/eventMarkers';
 import { describeEvent } from '../../features/events/formatEvent';
 import { hiddenLayerProps } from '../../features/events/hiddenLayer';
+import { useEventSheetActions } from '../../features/events/hooks/useEventSheetActions';
 import { useMapEvents } from '../../features/events/hooks/useEvents';
 import { useIsWide } from '../../features/events/useIsWide';
 import type { Outing } from '../../features/outings/api/outings';
@@ -81,6 +82,7 @@ export default function MapScreen() {
     : undefined;
   const selectedOuting = outings.find((outing) => outing.id === selectedId) ?? null;
   const closeSheet = useCallback(() => setSelectedId(null), []);
+  const sheetActions = useEventSheetActions();
 
   // The Outings filter does not need the events: it waits for, and fails with, the outings.
   const source = onlyOutings ? outingsQuery : { data, error: eventsError, isFetching, refetch };
@@ -107,15 +109,6 @@ export default function MapScreen() {
   } else if (view === 'map' && markers.length === 0) {
     status = <MapStatus state="noLocation" onShowList={() => setView('list')} />;
   }
-
-  const showOutings = (eventId: string) =>
-    router.push({ pathname: '/outings', params: { eventId } });
-
-  const openOuting = (outingId: string) => router.push(`/outings/${outingId}`);
-
-  const showMeetingPoints = (eventId: string) => router.push(`/meeting-points/${eventId}`);
-
-  const showZones = (eventId: string) => router.push(`/zones/${eventId}`);
 
   function goBack() {
     // Opened from a link there is nowhere to go back to: go home instead.
@@ -162,10 +155,7 @@ export default function MapScreen() {
             event={selected}
             outing={selectedOuting}
             onClose={closeSheet}
-            onShowOutings={showOutings}
-            onShowMeetingPoints={showMeetingPoints}
-            onShowZones={showZones}
-            onOpenOuting={openOuting}
+            {...sheetActions}
           />
         )}
       </View>
@@ -176,10 +166,7 @@ export default function MapScreen() {
           event={focused ? selected : null}
           outing={focused ? selectedOuting : null}
           onClose={closeSheet}
-          onShowOutings={showOutings}
-          onShowMeetingPoints={showMeetingPoints}
-          onShowZones={showZones}
-          onOpenOuting={openOuting}
+          {...sheetActions}
         />
       )}
     </SkyBackground>
