@@ -22,7 +22,7 @@ Pila de tres PR (#206, #207 i #209) amb TDD estricte (`test:` en vermell abans d
 - **Persistència (TG-772):** taula `event_notification_deliveries` (migració `e5a2c8f1b7d3`, `UNIQUE (user_id, event_id, lead_time)`), `SqlReminderDeliveryLog` (`claim` amb `ON CONFLICT DO NOTHING`), `SqlReminderAudience` i `preference_matches` extret de `list_matching`.
 - **Servei i tasca (TG-773, TG-774):** `EventNotificationService` (`run`, `send_test`), tasca `event-notifications` a `register_jobs`, servei construït al `lifespan`, variable `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` a les plantilles d'entorn i als README.
 - **Push de prova i canal (TG-775):** `POST /api/admin/events/{event_id}/push-test`, `android_channel_id` a `PushNotification` i a l'`AndroidConfig` de `FirebasePushSender`, OpenAPI i `schema.d.ts` regenerats.
-- **Frontend (TG-776):** presentació en primer pla i canal `event-reminders` (textos ca/es/en), lectura del `data`, navegació en tocar (`useReminderNavigation`), `useReminderEvent` al mapa amb `?eventId=` i error `EVENT_NOT_FOUND` descartable a `MapStatus`, icona, color i canal per defecte de `expo-notifications` a `app.json`.
+- **Frontend (TG-776):** presentació en primer pla i canal `event-reminders` (textos ca/es/en), lectura del `data`, navegació en tocar (`useReminderNavigation`), `useReminderEvent` al mapa amb `?eventId=` i error descartable «ja no està disponible» a `MapStatus`, icona, color i canal per defecte de `expo-notifications` a `app.json`.
 - **Vault i DoD (TG-777):** aquesta nota, l'ADR i les actualitzacions de baix.
 
 ### Troballes de la review que s'han corregit
@@ -58,6 +58,7 @@ Decisió principal a [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]; 
 
 - [ ] Limitacions assumides a l'ADR: cost O(esdeveniments × usuaris) per execució (si creix, `claim` per lots i filtre per antelació arribada), possible pèrdua d'un avís si el procés mor entre el `claim` i l'enviament, un sol procés sense bloqueig de Redis (#88) i excepcions d'import-linter `notifications` → `events` (alternativa: `Protocol` `UpcomingEvents` al domini).
 - [ ] Quan la #55 tingui `/events/[id]`, canviar la destinació del toc a `useReminderNavigation`.
+- [ ] Distingir un esdeveniment acabat d'un d'eliminat al toc d'un recordatori consultant-lo per identificador (avui el mapa només té avui i 30 dies; el missatge és neutre).
 - [ ] Prova manual en un dispositiu Android real (banner en primer pla, canal i toc en fred i en calent).
 - [ ] Revisió d'una persona que no sigui l'autora i CI verda a cada PR de la pila.
 
