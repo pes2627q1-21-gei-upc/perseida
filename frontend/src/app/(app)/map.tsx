@@ -77,7 +77,7 @@ export default function MapScreen() {
   const selectedOuting = outings.find((outing) => outing.id === selectedId) ?? null;
   const closeSheet = useCallback(() => setSelectedId(null), []);
   const sheetActions = useEventSheetActions();
-  // A reminder tap lands here with ?eventId=: open that event, or say it no longer exists.
+  // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available (it may exist but be over).
   const reminder = useReminderEvent({ events: data?.all, onOpen: setSelectedId });
 
   // The Outings filter does not need the events: it waits for, and fails with, the outings.
@@ -85,7 +85,14 @@ export default function MapScreen() {
   const shown = events.length + (withOutings ? outings.length : 0);
   let status: ReactNode = null;
   if (reminder.notFound) {
-    status = <MapStatus state="error" code="EVENT_NOT_FOUND" onDismiss={reminder.dismiss} />;
+    status = (
+      <MapStatus
+        state="error"
+        code="EVENT_NOT_FOUND"
+        message={t('notifications.reminderUnavailable')}
+        onDismiss={reminder.dismiss}
+      />
+    );
   } else if (!source.data) {
     // A retry shows the loading state again until the new answer arrives.
     status =

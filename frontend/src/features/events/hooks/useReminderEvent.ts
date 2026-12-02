@@ -10,7 +10,7 @@ interface Options {
 
 /**
  * The map opened from an event reminder, `/map?eventId=<id>` (TG-75): once the events are loaded
- * it opens that event's sheet, or reports that it no longer exists (`notFound`, until `dismiss`).
+ * it opens that event's sheet, or reports that it is not among the loaded ones (`notFound`, until `dismiss`).
  * The param is cleared as soon as it is handled, so going back or refreshing never reopens the
  * sheet, and an event the person closed is not reopened by a re-render. A second reminder tapped
  * with the map already open carries a new id and is handled again.

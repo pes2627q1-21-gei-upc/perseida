@@ -663,6 +663,7 @@
     "categoriesTitle": "Qué quieres recibir",
     "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
     "dismiss": "Cerrar",
+    "reminderUnavailable": "Este evento ya no está disponible.",
     "leadTimes": {
       "1h": "1 hora antes",
       "1d": "1 día antes",

@@ -16,12 +16,19 @@ import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 /**
  * `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message.
  * `onDismiss` adds a button to close an error that is not about the data of the screen, such as
- * the event of a reminder that no longer exists.
+ * the event of a reminder that is no longer available. `message` replaces the text of the `code`
+ * when the generic one would be wrong for this screen.
  */
 type Props =
   | { state: 'loading' }
   | { state: 'empty'; message: string }
-  | { state: 'error'; code: string; onRetry?: () => void; onDismiss?: () => void }
+  | {
+      state: 'error';
+      code: string;
+      message?: string;
+      onRetry?: () => void;
+      onDismiss?: () => void;
+    }
   | { state: 'noLocation'; onShowAgenda: () => void };
 
 /**
@@ -33,8 +40,10 @@ export function MapStatus(props: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   // `onRetry` is only given for retryable errors, so it also picks the generic message.
-  const error =
-    props.state === 'error' ? errorMessage(t, props.code, props.onRetry !== undefined) : undefined;
+  let error: string | undefined;
+  if (props.state === 'error') {
+    error = props.message ?? errorMessage(t, props.code, props.onRetry !== undefined);
+  }
 
   useEffect(() => {
     // Android reads the live region by itself; iOS needs an explicit announcement.

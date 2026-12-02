@@ -663,6 +663,7 @@
     "categoriesTitle": "Què vols rebre",
     "denied": "Les notificacions estan desactivades. Activa-les als ajustos per no perdre't cap esdeveniment.",
     "dismiss": "Tanca",
+    "reminderUnavailable": "Aquest esdeveniment ja no està disponible.",
     "leadTimes": {
       "1h": "1 hora abans",
       "1d": "1 dia abans",

@@ -663,6 +663,7 @@
     "categoriesTitle": "What you want to get",
     "denied": "Notifications are turned off. Turn them on in settings so you never miss an event.",
     "dismiss": "Close",
+    "reminderUnavailable": "This event is no longer available.",
     "leadTimes": {
       "1h": "1 hour before",
       "1d": "1 day before",
