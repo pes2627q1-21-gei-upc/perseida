@@ -72,9 +72,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint(_MESSAGE_FK_NEW, "chat_messages", type_="foreignkey")
     # Rooms of outings have no place in the old schema; their messages go with them.
+    # Before the foreign key of the messages is dropped, so that its ON DELETE
+    # CASCADE removes them: without it they would stay orphaned and the key could
+    # not be created again.
     op.execute("DELETE FROM chat_rooms WHERE outing_id IS NOT NULL")
+    op.drop_constraint(_MESSAGE_FK_NEW, "chat_messages", type_="foreignkey")
     op.drop_constraint(op.f("ck_chat_rooms_exactly_one_target"), _NEW, type_="check")
     op.drop_constraint("fk_chat_rooms_outing_id_outings", _NEW, type_="foreignkey")
     op.drop_constraint("uq_chat_rooms_outing_id", _NEW, type_="unique")
