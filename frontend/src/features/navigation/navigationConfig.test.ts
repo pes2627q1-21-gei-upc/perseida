@@ -87,7 +87,7 @@ describe('navigationConfig (TG-385 #388)', () => {
         readdirSync(resolve(group, entry)).length > 0,
     );
     // A tab inside such a folder (events/index) is not hidden.
-    const nestedTabs = TAB_CONFIG.map((t) => t.name).filter((name) => name.includes('/'));
+    const nestedTabs: string[] = TAB_CONFIG.map((t) => t.name).filter((name) => name.includes('/'));
     const nested = folders.flatMap(nestedRoutes).filter((route) => !nestedTabs.includes(route));
 
     it.each([...HIDDEN_NESTED_ROUTES])('%s is a route file of the (app) group', (route) => {
