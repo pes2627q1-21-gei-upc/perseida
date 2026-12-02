@@ -354,6 +354,19 @@ TG-69: una classe de Bortle que no és un enter de 1 a 9 (també `True`, `3.0` o
 
 TG-71: `recommendation_score(cloud_coverage, bortle_class, distance_km, radius_km)` és `round(0,50 · (100 − núvols) + 0,35 · (9 − Bortle) / 8 · 100 + 0,15 · (1 − distància / radi) · 100)`, arrodonida cap amunt a partir de 0,5 i limitada a 0..100; els pesos són les constants `CLEAR_SKY_WEIGHT`, `DARKNESS_WEIGHT` i `PROXIMITY_WEIGHT`. No puja si augmenten els núvols, el Bortle o la distància (tests de propietats amb hypothesis). `rank_zones` ordena per puntuació descendent, distància i `id` ([[contracte-zones-recomanades]]).
 
+## Asteroides propers (implementat al backend)
+
+Entitats a `app/domain/asteroids/models.py`, ports a `ports.py` i codi `ASTEROID_NOT_FOUND` a `errors.py` (TG-54, [[0039-fonts-d-asteroides-propers-cad-i-sentry]]). No són al diagrama de domini i no es desen: es llegeixen de JPL a cada consulta (amb cache).
+
+| Classe | Atributs |
+|---|---|
+| `CloseApproach` | `designation: str` (no buit), `approach_at: datetime` (amb zona), `distance_au`, `distance_min_au`, `distance_max_au`, `velocity_km_s` (≥ 0), `absolute_magnitude: float \| None`; propietats `distance_km`, `distance_min_km`, `distance_max_km` (× 149.597.870,7) i `distance_lunar` (÷ 384.400 km) |
+| `ImpactRisk` | `designation`, `impact_probability` (0–1), `palermo_cumulative`, `palermo_max`, `torino_max` (0–10), `potential_impacts` (≥ 0), `years: str`, `diameter_km: float \| None` |
+| `AsteroidApproach` | `approach: CloseApproach`, `risk: ImpactRisk \| None` |
+| `AsteroidDetail` | `designation`, `absolute_magnitude` (la de la primera aproximació, o `None`), `risk`, `approaches` per data |
+
+`with_risks(approaches, risks)` dona a cada aproximació el risc del seu objecte (per `designation`) i les ordena per data i després per distància. Ports `CloseApproachSource` (`upcoming(days, max_distance_au)`, `of(designation, years, max_distance_au)`) i `ImpactRiskSource` (`risks()`), implementats per `JplClient`.
+
 ## Subscripció a un esdeveniment (implementat al backend)
 
 Un usuari se subscriu a un esdeveniment per tenir-lo a «Els meus esdeveniments» i entrar a la seva sala de xat (TG-53). Viu dins la feature `events`, perquè necessita l'esdeveniment sencer (`ends_at`) i la seva forma pública (`EventResponse`); així no s'importa cap altra feature (vegeu [[backend-hexagonal]]). Entitat `EventSubscription` a `app/domain/events/models.py`; port `EventSubscriptionRepository` a `app/domain/events/ports.py`; codis a `app/domain/events/errors.py`; cas d'ús `SubscriptionService` a `app/application/events/subscription_service.py`; taula `event_subscriptions` a `app/infrastructure/events/tables.py` (migració `create_event_subscriptions`), repositori `SqlEventSubscriptionRepository` i router `app/infrastructure/events/subscriptions_router.py`. Convencions de la taula: [[0023-convencions-del-model-de-dades]].
