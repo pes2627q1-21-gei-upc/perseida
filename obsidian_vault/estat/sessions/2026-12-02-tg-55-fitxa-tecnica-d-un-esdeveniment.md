@@ -67,8 +67,15 @@ Un validador `before` ha de gestionar les formes serialitzades (text ISO 8601, e
 
 ## Verificació visual
 
-> [!todo] Pendent
-> Aquesta secció l'omplirà la persona responsable després de la comprovació visual final de la pantalla `/events/[id]` (mòbil i web; categories llançament, Lluna, pluja de meteors i eclipsi solar amb i sense ubicació; mode fosc; «Redueix la transparència» i «Redueix el moviment»). Resultat: _(pendent)_.
+Feta en web contra un backend local amb dades sembrades, **només al tema `nit`** (el tema segueix l'esquema del sistema).
+
+- Comprovat: Lluna (plena, nova, eclipsi lunar parcial), llançament amb totes les dades i tot nul (només capçalera i explicació), pluja de meteors, eclipsi solar (indicador d'ubicació) i 404 («Aquest esdeveniment ja no existeix.»).
+- Defectes trobats i corregits després: text llarg de l'explicació sobre vidre translúcid (ara opac, `FlatGlass solid`) i constel·lació del radiant en abreviatura IAU (ara nom localitzat).
+- Les dues correccions tenen test, però **no s'han tornat a mirar al navegador**.
+- Un eclipsi solar el 2027 degrada a «sense circumstàncies locals» perquè l'USNO va retornar un 500: és el comportament dissenyat.
+
+> [!todo] Pendent per a la persona responsable
+> Temes `dia`, `posta` i `vermell`; mòbil i amples; text al 200 %; «Redueix la transparència» i «Redueix el moviment»; dispositiu real; contrast.
 
 ## US de Taiga
 
