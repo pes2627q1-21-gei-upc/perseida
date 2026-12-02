@@ -69,3 +69,31 @@ def test_tg50_c5_the_catalog_stays_fresh_for_a_day() -> None:
 
     assert source.name is EventSourceName.CATALOG
     assert source.ttl_seconds == 24 * 3600
+
+
+async def test_tg55_every_entry_has_its_technical_data_in_range() -> None:
+    data = await MeteorShowerCatalogSource().technical_data()
+
+    assert set(data) == {f"{c}-{y}" for c in MAIN_SHOWERS for y in (2026, 2027)}
+    for external_id, shower in data.items():
+        assert shower.radiant_constellation, external_id
+        assert shower.radiant_ra is not None, external_id
+        assert 0 <= shower.radiant_ra < 360, external_id
+        assert shower.radiant_dec is not None, external_id
+        assert -90 <= shower.radiant_dec <= 90, external_id
+        assert shower.entry_velocity_km_s is not None, external_id
+        assert shower.entry_velocity_km_s > 0, external_id
+        assert shower.population_index is not None, external_id
+        assert shower.population_index > 0, external_id
+
+
+async def test_tg55_the_perseids_technical_data() -> None:
+    data = await MeteorShowerCatalogSource().technical_data()
+
+    perseids = data["PER-2026"]
+    assert perseids.radiant_constellation == "Per"
+    assert perseids.zhr == 100
+    assert perseids.peak is not None
+    assert perseids.peak.isoformat() == "2026-08-13"
+    assert perseids.period is not None
+    assert perseids.period.start.isoformat() == "2026-07-17"
