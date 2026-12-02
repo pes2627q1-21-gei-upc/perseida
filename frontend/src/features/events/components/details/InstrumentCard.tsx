@@ -3,10 +3,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../../shared/theme';
+import { DASH } from '../../details/formatters';
 import { FlatGlass } from './FlatGlass';
-
-/** What is shown when a value is missing. It is drawn, never read: the a11yLabel says it. */
-const DASH = '—';
 
 export interface InstrumentCardProps {
   label: string;
