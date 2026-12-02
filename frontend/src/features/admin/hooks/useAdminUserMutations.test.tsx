@@ -19,11 +19,11 @@ jest.mock('expo-secure-store', () => {
 });
 
 // Imported inside each test so a missing module fails that test (red), not the whole file.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+/* eslint-disable @typescript-eslint/no-require-imports */
 const loadMutations = (): typeof import('./useAdminUserMutations') =>
   require('./useAdminUserMutations');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const loadKeys = (): typeof import('./useAdminUsers') => require('./useAdminUsers');
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 type Cache = InfiniteData<AdminUserPage, string | undefined>;
 
@@ -89,7 +89,7 @@ describe('useSuspendUser (TG-78, TG-690)', () => {
     const { useSuspendUser } = loadMutations();
 
     const { result } = await renderHook(() => useSuspendUser(), { wrapper });
-    act(() => {
+    await act(async () => {
       result.current.mutate({ userId: TARGET.id, reason: 'spam' });
     });
 
@@ -190,7 +190,7 @@ describe('useSuspendUser (TG-78, TG-690)', () => {
     const { useSuspendUser } = loadMutations();
 
     const { result } = await renderHook(() => useSuspendUser(), { wrapper });
-    act(() => {
+    await act(async () => {
       result.current.mutate({ userId: TARGET.id, reason: 'spam' });
     });
 
@@ -225,7 +225,7 @@ describe('useReactivateUser (TG-78, TG-690)', () => {
     const { useReactivateUser } = loadMutations();
 
     const { result } = await renderHook(() => useReactivateUser(), { wrapper });
-    act(() => {
+    await act(async () => {
       result.current.mutate({ userId: SUSPENDED.id });
     });
 
