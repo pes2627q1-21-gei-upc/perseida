@@ -187,18 +187,16 @@ async def test_tg55_c1_a_malformed_id_is_422_validation_error(
     assert response.json()["code"] == "VALIDATION_ERROR"
 
 
-async def test_tg55_c1_a_category_mismatch_is_a_500_without_internal_details(
-    fakes: Fakes,
-) -> None:
+class BrokenService:
+    async def get(self, *_: object, **__: object) -> None:
+        raise EventDetailsCategoryMismatchError("lunar data on a launch")
+
+
+async def test_tg55_c1_a_category_mismatch_is_a_500_without_internal_details() -> None:
     app = FastAPI()
     register_error_handlers(app)
     app.include_router(router, prefix="/api")
-
-    async def broken(*_: object, **__: object) -> None:
-        raise EventDetailsCategoryMismatchError("lunar data on a launch")
-
-    fakes.service.get = broken  # type: ignore[method-assign]
-    app.dependency_overrides[get_event_details_service] = lambda: fakes.service
+    app.dependency_overrides[get_event_details_service] = lambda: BrokenService()
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as http:
         response = await http.get(details_url(LAUNCH.id))
