@@ -2,6 +2,7 @@
 
 import logging
 import math
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -47,11 +48,20 @@ class SkyfieldLunarCalculator:
 
     def __init__(self, ephemeris_path: Path = EPHEMERIS_PATH) -> None:
         self._ephemeris, self._timescale = load_ephemeris(ephemeris_path)
+        # ``compute`` runs in worker threads (asyncio.to_thread) from concurrent
+        # requests. jplephem maps the coefficients of each SPK segment lazily on
+        # first use (``map_array`` and the segment's cached ``_data`` check and
+        # set their state without a lock; only the file reads are locked), and
+        # Skyfield keeps no guarantee of thread safety. That cannot be shown safe
+        # from the installed sources (skyfield 1.55, jplephem 2.24), so the
+        # reads are serialised; a call takes milliseconds.
+        self._lock = threading.Lock()
 
     def compute(self, at: datetime) -> LunarTechnicalData:
         """CPU-bound (call it off the event loop); empty outside the ephemeris."""
         try:
-            return self._compute(at)
+            with self._lock:
+                return self._compute(at)
         # Skyfield and jplephem (used by eclipselib) raise their own error.
         except EphemerisRangeError, OutOfRangeError:
             logger.warning("Instant %s is outside the ephemeris range", at.isoformat())
