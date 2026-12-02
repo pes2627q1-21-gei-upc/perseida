@@ -3,6 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { MapStatus } from './MapStatus';
 
+beforeEach(() => jest.clearAllMocks());
 afterEach(() => jest.restoreAllMocks());
 
 describe('MapStatus', () => {

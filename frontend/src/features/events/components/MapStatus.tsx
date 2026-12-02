@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type ComponentRef, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -41,6 +41,23 @@ export function MapStatus(props: Props) {
     if (error && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error);
   }, [error]);
 
+  const alertRef = useRef<ComponentRef<typeof Text>>(null);
+  const dismissible = props.state === 'error' && props.onDismiss !== undefined;
+
+  useEffect(() => {
+    // A dismissible error comes up by itself (a reminder of an event that is gone): take the focus.
+    const alert = alertRef.current;
+    if (!dismissible || !alert) return;
+    if (Platform.OS !== 'web') {
+      AccessibilityInfo.sendAccessibilityEvent(alert, 'focus');
+      return;
+    }
+    // On the web the ref is the DOM node, which is not focusable by default.
+    const node = alert as unknown as HTMLElement;
+    node.tabIndex = -1;
+    node.focus?.();
+  }, [dismissible]);
+
   const textStyle = [typography.body, styles.text, { color: colors.text.primary }];
 
   return (
@@ -62,7 +79,12 @@ export function MapStatus(props: Props) {
             )}
             {props.state === 'error' && (
               <>
-                <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={textStyle}>
+                <Text
+                  ref={alertRef}
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={textStyle}
+                >
                   {error}
                 </Text>
                 {props.onRetry && (
