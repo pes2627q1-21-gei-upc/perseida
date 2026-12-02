@@ -3,7 +3,7 @@ titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-01"
-us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668"]
+us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -292,6 +292,13 @@ Client de [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; la sala é
 - **Pantalla d'una sortida:** `OutingDetail` rep `membership` i mostra «Apunta't» (no participant), «Deixa-la» (participant que no és l'autora) i «Xat» (participant). L'autora mai veu «Deixa-la». El resultat s'anuncia sota la sortida en una regió viva; un doble toc compta com un (`OUTING_AUTHOR_CANNOT_LEAVE` té text als tres idiomes).
 - **Nom d'autor als missatges i a les sortides:** `UserName` enllaça al perfil públic (TG-669) també des de les files de sortida.
 - **Contracte:** `openapi.json` i `schema.d.ts` regenerats; `ChatRoom` té `kind` i `outing_id`.
+
+### Perfil públic d'usuari (TG-669)
+
+- **Ruta:** `/(app)/users/[id]` (fitxer prim `users/[id].tsx` que munta `PublicProfileScreen`; `users/[id]` és a `navigationConfig`). Es llegeix amb `usePublicUser` (`GET /api/users/{id}`, vegeu [[api]]); un 404 `USER_NOT_FOUND` és definitiu i els errors transitoris es reintenten un cop.
+- **Contingut:** avatar o inicials, nom i «Membre des de»; res més (cap correu, idioma ni rol). El botó «Envia un missatge» obre o crea la conversa directa (`useOpenConversation`) i no surt al perfil propi.
+- **`UserName`** (`features/profile/components`): el nom d'un usuari com a enllaç al seu perfil, subratllat (WCAG 1.4.1) i amb zona tàctil mínima (2.5.8). Sense `userId` és text pla. Surt als missatges del xat (sobre la bombolla, perquè un enllaç no pot viure dins un element llegit com un tot), a les publicacions, al detall de la sortida i a la llista de sortides; **el nom propi mai és un enllaç** (a la llista, `OutingsScreen` passa `currentUserId` de `useCurrentUser`).
+- **`TopBar`:** accepta `onTitlePress` i `titleHint`; la conversa directa converteix el títol en enllaç al perfil de l'altra persona, dins del `header`.
 
 ## Mode offline
 
