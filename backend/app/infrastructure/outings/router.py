@@ -4,13 +4,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Query, Request, Response, status
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
-from app.application.outings.outing_service import INVALID_CURSOR
+from app.application.outings.outing_service import INVALID_CURSOR, OutingService
 from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
 )
 from app.domain.outings.errors import (
+    OUTING_AUTHOR_CANNOT_LEAVE,
     OUTING_DESCRIPTION_TOO_LONG,
     OUTING_ENDS_BEFORE_START,
     OUTING_EVENT_NOT_FOUND,
@@ -21,7 +22,7 @@ from app.domain.outings.errors import (
     OUTING_TITLE_EMPTY,
     OUTING_TITLE_TOO_LONG,
 )
-from app.domain.outings.models import OutingChanges, OutingPlace
+from app.domain.outings.models import OutingChanges, OutingDetails, OutingPlace
 from app.domain.shared.location import Location
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
@@ -68,7 +69,17 @@ _NOT_AUTHOR = _problem(
     f"(`{ACCOUNT_SUSPENDED}`) o esborrat (`{ACCOUNT_DELETED}`)."
 )
 
+_MALFORMED_ID = _problem("Identificador mal format (`VALIDATION_ERROR`).")
+
 OutingId = Annotated[uuid.UUID, Path(description="Identificador de la sortida")]
+
+
+async def _participates(
+    service: OutingService, user_id: uuid.UUID, details: OutingDetails
+) -> bool:
+    return details.outing.id in await service.participating(
+        user_id, [details.outing.id]
+    )
 
 
 @router.post(
@@ -111,7 +122,9 @@ async def create_outing(
     response.headers["Location"] = str(
         request.app.url_path_for("get_outing", outing_id=str(details.outing.id))
     )
-    return OutingResponse.of(details)
+    return OutingResponse.of(
+        details, is_participant=await _participates(service, user.id, details)
+    )
 
 
 @router.get(
@@ -166,8 +179,13 @@ async def list_outings(
         cursor=cursor,
         limit=limit,
     )
+    # One query for the whole page, not one per outing.
+    joined = await service.participating(user.id, [o.outing.id for o in page.outings])
     return OutingPageResponse(
-        outings=[OutingResponse.of(details) for details in page.outings],
+        outings=[
+            OutingResponse.of(details, is_participant=details.outing.id in joined)
+            for details in page.outings
+        ],
         next_cursor=page.next_cursor,
     )
 
@@ -191,8 +209,11 @@ async def get_outing(
     users: UserServiceDep,
     service: OutingServiceDep,
 ) -> OutingResponse:
-    await users.get_profile(session.sub)
-    return OutingResponse.of(await service.get(outing_id))
+    user = await users.get_profile(session.sub)
+    details = await service.get(outing_id)
+    return OutingResponse.of(
+        details, is_participant=await _participates(service, user.id, details)
+    )
 
 
 @router.patch(
@@ -223,7 +244,10 @@ async def update_outing(
 ) -> OutingResponse:
     user = await users.get_profile(session.sub)
     changes = OutingChanges.model_validate(payload.model_dump(exclude_unset=True))
-    return OutingResponse.of(await service.update(user.id, outing_id, changes))
+    details = await service.update(user.id, outing_id, changes)
+    return OutingResponse.of(
+        details, is_participant=await _participates(service, user.id, details)
+    )
 
 
 @router.delete(
@@ -248,3 +272,66 @@ async def delete_outing(
 ) -> None:
     user = await users.get_profile(session.sub)
     await service.delete(user.id, outing_id)
+
+
+@router.put(
+    "/{outing_id}/participation",
+    operation_id="join_outing",
+    status_code=status.HTTP_201_CREATED,
+    response_class=Response,
+    summary="Apunta't a una sortida",
+    description=(
+        "Fa que la usuària de la sessió participi en la sortida. És idempotent: "
+        "si ja hi participava (l'autora sempre hi participa) respon 200 i no "
+        "canvia res. Resposta sense cos."
+    ),
+    response_description="Participació creada.",
+    responses={
+        200: {"description": "Ja hi participaves; no canvia res."},
+        **_SESSION,
+        404: _NOT_FOUND,
+        422: _MALFORMED_ID,
+    },
+)
+async def join_outing(
+    outing_id: OutingId,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    service: OutingServiceDep,
+) -> Response:
+    user = await users.get_profile(session.sub)
+    created = await service.join(user.id, outing_id)
+    return Response(
+        status_code=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    )
+
+
+@router.delete(
+    "/{outing_id}/participation",
+    operation_id="leave_outing",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Deixa una sortida",
+    description=(
+        "Treu la usuària de la sessió dels participants de la sortida. És "
+        "idempotent: respon 204 també si no hi participava. L'autora no pot "
+        "deixar la seva sortida; l'ha d'esborrar."
+    ),
+    response_description="Ja no hi participes.",
+    responses={
+        **_SESSION,
+        404: _NOT_FOUND,
+        409: _problem(
+            f"L'autora no pot deixar la seva sortida (`{OUTING_AUTHOR_CANNOT_LEAVE}`)."
+        ),
+        422: _MALFORMED_ID,
+    },
+)
+async def leave_outing(
+    outing_id: OutingId,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    service: OutingServiceDep,
+) -> None:
+    user = await users.get_profile(session.sub)
+    await service.leave(user.id, outing_id)

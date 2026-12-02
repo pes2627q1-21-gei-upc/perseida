@@ -27,6 +27,10 @@ from app.domain.outings.models import (
 )
 from app.domain.shared.location import Location
 from app.domain.users.models import User
+from app.infrastructure.outings import repository as repository_module
+from app.infrastructure.outings.participant_repository import (
+    SqlOutingParticipantRepository,
+)
 from app.infrastructure.outings.repository import SqlOutingRepository
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.repository import SqlUserRepository
@@ -150,6 +154,39 @@ async def test_add_and_get_round_trip_with_the_author(
     assert details.author == OutingAuthor(
         id=anna.id, display_name="Anna", avatar_url="https://example.test/a.png"
     )
+
+
+async def test_add_with_author_participant_stores_both_in_one_go(
+    repo: SqlOutingRepository, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-668: l'autora és participant des del començament
+    anna = await _user(factory, "Anna")
+    outing = _outing(anna)
+
+    await repo.add_with_author_participant(outing)
+
+    assert await repo.get(outing.id) is not None
+    participants = SqlOutingParticipantRepository(factory)
+    assert await participants.is_participant(anna.id, outing.id)
+
+
+async def test_add_with_author_participant_keeps_neither_if_the_participant_fails(
+    repo: SqlOutingRepository,
+    factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Una sola transacció: si no es pot desar la participació, la sortida tampoc.
+    anna = await _user(factory, "Anna")
+    outing = _outing(anna)
+
+    def _fail(**_: object) -> None:
+        raise RuntimeError("the participant could not be stored")
+
+    monkeypatch.setattr(repository_module, "OutingParticipantRow", _fail)
+    with pytest.raises(RuntimeError):
+        await repo.add_with_author_participant(outing)
+
+    assert await repo.get(outing.id) is None
 
 
 async def test_get_of_an_unknown_outing_is_none(repo: SqlOutingRepository) -> None:

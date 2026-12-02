@@ -20,3 +20,6 @@ OUTING_NOT_FOUND = "OUTING_NOT_FOUND"
 
 # ForbiddenError (403): only the author may edit or delete an outing.
 OUTING_FORBIDDEN = "OUTING_FORBIDDEN"
+
+# ConflictError (409): the author is always a participant of her outing (TG-668).
+OUTING_AUTHOR_CANNOT_LEAVE = "OUTING_AUTHOR_CANNOT_LEAVE"
