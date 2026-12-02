@@ -4,6 +4,7 @@ repositories of chat, outings and posts.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -80,20 +81,66 @@ async def insert_event(connection: AsyncConnection) -> uuid.UUID:
 
 
 async def insert_chat_message(
-    connection: AsyncConnection, author_id: uuid.UUID, message: str
+    connection: AsyncConnection,
+    author_id: uuid.UUID,
+    message: str,
+    *,
+    readers: Sequence[uuid.UUID] = (),
 ) -> uuid.UUID:
+    """A message in the room of a new event; ``readers`` are subscribed to it."""
     event_id = await insert_event(connection)
+    for reader in readers:
+        await connection.execute(
+            text(
+                "INSERT INTO event_subscriptions (user_id, event_id)"
+                " VALUES (:user, :event)"
+            ),
+            {"user": reader, "event": event_id},
+        )
     room = await connection.execute(
         text("INSERT INTO chat_rooms (event_id) VALUES (:event) RETURNING id"),
         {"event": event_id},
     )
+    return await _insert_room_message(connection, room.scalar_one(), author_id, message)
+
+
+async def insert_outing_chat_message(
+    connection: AsyncConnection,
+    author_id: uuid.UUID,
+    message: str,
+    *,
+    participants: Sequence[uuid.UUID] = (),
+) -> uuid.UUID:
+    """A message in the room of a new outing; ``participants`` take part in it."""
+    outing_id = await insert_outing(connection, author_id, "Sortida")
+    for participant in participants:
+        await connection.execute(
+            text(
+                "INSERT INTO outing_participants (outing_id, user_id)"
+                " VALUES (:outing, :user)"
+            ),
+            {"outing": outing_id, "user": participant},
+        )
+    room = await connection.execute(
+        text("INSERT INTO chat_rooms (outing_id) VALUES (:outing) RETURNING id"),
+        {"outing": outing_id},
+    )
+    return await _insert_room_message(connection, room.scalar_one(), author_id, message)
+
+
+async def _insert_room_message(
+    connection: AsyncConnection,
+    room_id: uuid.UUID,
+    author_id: uuid.UUID,
+    message: str,
+) -> uuid.UUID:
     result = await connection.execute(
         text(
             "INSERT INTO chat_messages (room_id, author_id, text, client_message_id)"
             " VALUES (:room, :author, :text, :client) RETURNING id"
         ),
         {
-            "room": room.scalar_one(),
+            "room": room_id,
             "author": author_id,
             "text": message,
             "client": uuid.uuid4(),

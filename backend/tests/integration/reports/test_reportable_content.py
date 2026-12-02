@@ -17,6 +17,7 @@ from tests.integration.reports.support import (
     insert_chat_message,
     insert_direct_message,
     insert_outing,
+    insert_outing_chat_message,
     insert_post,
     insert_user,
 )
@@ -38,11 +39,28 @@ async def test_a_chat_message_is_found_with_its_author_and_text(
     # TG-80 criteri 1
     author = await insert_user(connection)
     reporter = await insert_user(connection)
-    message_id = await insert_chat_message(connection, author, "Mireu la Lluna!")
+    message_id = await insert_chat_message(
+        connection, author, "Mireu la Lluna!", readers=[reporter]
+    )
 
     found = await content.find(ReportedContentType.chat_message, message_id, reporter)
 
     assert found == ReportedContent(author_id=author, excerpt="Mireu la Lluna!")
+
+
+async def test_a_message_of_an_outing_chat_is_found_by_a_participant(
+    content: SqlReportableContent, connection: AsyncConnection
+) -> None:
+    # TG-80 criteri 1
+    author = await insert_user(connection)
+    reporter = await insert_user(connection)
+    message_id = await insert_outing_chat_message(
+        connection, author, "Quedem a les deu", participants=[reporter]
+    )
+
+    found = await content.find(ReportedContentType.chat_message, message_id, reporter)
+
+    assert found == ReportedContent(author_id=author, excerpt="Quedem a les deu")
 
 
 async def test_a_post_is_found_with_its_author_and_text(
@@ -122,6 +140,43 @@ async def test_an_id_of_another_content_type_is_not_found(
     assert await content.find(ReportedContentType.outing, post_id, reporter) is None
     assert (
         await content.find(ReportedContentType.chat_message, post_id, reporter) is None
+    )
+
+
+# --- chat messages: only for whoever has access to the room ------------------------
+
+
+async def test_a_message_of_an_event_chat_is_hidden_without_a_subscription(
+    content: SqlReportableContent, connection: AsyncConnection
+) -> None:
+    # TG-80 criteri 2: the room of an event is for its subscribers (ADR-0033)
+    author = await insert_user(connection)
+    subscriber = await insert_user(connection)
+    stranger = await insert_user(connection)
+    message_id = await insert_chat_message(
+        connection, author, "Secret", readers=[subscriber]
+    )
+
+    assert (
+        await content.find(ReportedContentType.chat_message, message_id, stranger)
+        is None
+    )
+
+
+async def test_a_message_of_an_outing_chat_is_hidden_without_taking_part(
+    content: SqlReportableContent, connection: AsyncConnection
+) -> None:
+    # TG-80 criteri 2: the room of an outing is for its participants (ADR-0038)
+    author = await insert_user(connection)
+    participant = await insert_user(connection)
+    stranger = await insert_user(connection)
+    message_id = await insert_outing_chat_message(
+        connection, author, "Secret", participants=[participant]
+    )
+
+    assert (
+        await content.find(ReportedContentType.chat_message, message_id, stranger)
+        is None
     )
 
 

@@ -139,9 +139,13 @@ async def test_every_endpoint_requires_a_session(
 async def _content(
     connection: AsyncConnection, kind: str, author: uuid.UUID, other: uuid.UUID
 ) -> tuple[uuid.UUID, str]:
-    """A content of ``kind`` written by ``author`` (``other`` is its recipient)."""
+    """A content of ``kind`` written by ``author`` (``other`` is its recipient, and
+    a subscriber of the event of a chat message)."""
     if kind == "chat_message":
-        return await insert_chat_message(connection, author, "Mireu!"), "Mireu!"
+        message_id = await insert_chat_message(
+            connection, author, "Mireu!", readers=[other]
+        )
+        return message_id, "Mireu!"
     if kind == "direct_message":
         return await insert_direct_message(connection, author, other, "Ei"), "Ei"
     if kind == "outing":
@@ -336,6 +340,41 @@ async def test_a_direct_message_of_others_is_the_same_404_as_a_missing_one(
         REPORTS,
         json={
             "content_type": "direct_message",
+            "content_id": str(uuid.uuid7()),
+            "reason": "spam",
+        },
+        headers=stranger.headers,
+    )
+
+    assert_problem(hidden, 404, REPORTED_CONTENT_NOT_FOUND)
+    assert_problem(missing, 404, REPORTED_CONTENT_NOT_FOUND)
+    for key in ("status", "code", "title", "type"):
+        assert hidden.json()[key] == missing.json()[key]
+    assert "Secret" not in hidden.text
+
+
+async def test_a_chat_message_of_a_room_without_access_is_the_same_404(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # TG-80 criteri 2: without a subscription the room does not exist for you, and
+    # the answer does not leak the excerpt
+    author = await insert_user(connection)
+    stranger = await login(client, connection)
+    message_id = await insert_chat_message(connection, author, "Secret")
+
+    hidden = await client.post(
+        REPORTS,
+        json={
+            "content_type": "chat_message",
+            "content_id": str(message_id),
+            "reason": "spam",
+        },
+        headers=stranger.headers,
+    )
+    missing = await client.post(
+        REPORTS,
+        json={
+            "content_type": "chat_message",
             "content_id": str(uuid.uuid7()),
             "reason": "spam",
         },
