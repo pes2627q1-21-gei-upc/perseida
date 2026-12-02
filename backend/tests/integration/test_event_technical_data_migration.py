@@ -4,10 +4,8 @@ real (TG-55, criterion 2): the JSONB column, and upgrade -> downgrade -> upgrade
 
 import asyncio
 import os
-from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 
 from alembic import command
 from tests.integration.test_alembic import _alembic_config, _fetch
@@ -33,13 +31,12 @@ INSERT = """
     RETURNING 1"""
 
 
+TECHNICAL_DATA_REVISION = "73b992c432d4"
+
+
 def _revision_before_technical_data() -> str:
     """The revision just before the one that adds ``technical_data``."""
-    for revision in ScriptDirectory.from_config(_alembic_config()).walk_revisions():
-        source = Path(str(revision.module.__file__)).read_text(encoding="utf-8")
-        if "technical_data" in source:
-            return str(revision.down_revision)
-    raise AssertionError("no migration adds technical_data")
+    return f"{TECHNICAL_DATA_REVISION}-1"
 
 
 def test_tg55_c2_technical_data_is_a_nullable_jsonb_without_default() -> None:
