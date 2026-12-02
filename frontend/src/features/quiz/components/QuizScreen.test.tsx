@@ -33,6 +33,8 @@ const SAFE_AREA = {
 
 const LOADING = 'Carregant la pregunta del dia';
 const SUBMIT = 'Envia la resposta';
+const BACK = 'Torna';
+const TITLE = 'Pregunta del dia';
 const NETWORK_ERROR_TEXT = 'No hi ha connexió. Comprova la xarxa i torna-ho a provar.';
 const SESSION_UNAVAILABLE_TEXT =
   "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.";
@@ -332,31 +334,74 @@ describe('Quiz screen', () => {
     }
   });
 
-  it('TG-61 goes back to the menu from the result with a button of the app', async () => {
+  // Issue #665 (Taiga): the button to go back was at the end of the content; on the rest of the
+  // screens with one (the map, the APOD) it is on top, in the TopBar.
+  it('#665 goes back to the menu from the result with the back button of the top bar', async () => {
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
+    await screen.findByRole('header', { name: "L'has encertada!" });
 
-    await fireEvent.press(await screen.findByRole('button', { name: "Torna a l'inici" }));
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
-  it('TG-61 goes home when there is nowhere to go back to (opened from a link)', async () => {
+  it('#665 goes home when there is nowhere to go back to (opened from a link)', async () => {
     mockRouter.canGoBack.mockReturnValue(false);
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
+    await screen.findByRole('header', { name: "L'has encertada!" });
 
-    await fireEvent.press(await screen.findByRole('button', { name: "Torna a l'inici" }));
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
-  it('TG-61 can also go back to the menu before answering', async () => {
+  it('#665 can also go back to the menu before answering, from the top bar', async () => {
+    mockApi([() => jsonResponse(quizQuestion)]);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
+
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('#665 has no back button at the end of the content any more', async () => {
+    mockApi([() => jsonResponse(quizQuestion)]);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+
+    expect(screen.queryByRole('button', { name: "Torna a l'inici" })).toBeNull();
+  });
+
+  it('#665 names the screen once, in the top bar, before the question in the reading order', async () => {
     mockApi([() => jsonResponse(quizQuestion)]);
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('button', { name: "Torna a l'inici" }));
+    const statement = await screen.findByText(quizQuestion.statement);
+    expect(screen.getAllByRole('header', { name: TITLE })).toHaveLength(1);
+    const nodes = screen.root!.queryAll(() => true);
+    const bar = nodes.indexOf(screen.getByTestId('quiz-top-bar'));
+    expect(bar).toBeGreaterThanOrEqual(0);
+    expect(bar).toBeLessThan(nodes.indexOf(statement));
+  });
+
+  it('#665 keeps the back button while loading', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}));
+    await renderScreen();
+
+    expect(screen.getByLabelText(LOADING)).toBeTruthy();
+    expect(screen.getByRole('button', { name: BACK })).toBeOnTheScreen();
+  });
+
+  it('#665 keeps the back button when the question cannot be loaded', async () => {
+    mockApi([() => problemResponse(500, 'INTERNAL_ERROR')]);
+    await renderScreen();
+
+    await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
