@@ -186,7 +186,7 @@ async def test_tg50_c8_never_calls_more_than_once_per_hour(
 
 
 @respx.mock
-async def test_tg50_c8_a_failed_call_also_counts_towards_the_quota(
+async def test_tg737_a_failed_call_counts_towards_the_quota_and_keeps_failing(
     make_source: Callable[[], LaunchLibraryEventSource], clock: Clock
 ) -> None:
     route = respx.get(LAUNCH_LIBRARY_URL).respond(503)
@@ -196,8 +196,27 @@ async def test_tg50_c8_a_failed_call_also_counts_towards_the_quota(
 
     clock.now = HOUR / 2
 
-    assert await source.fetch() == []
+    # No new call, and no empty success: the service would mark it fresh.
+    with pytest.raises(ExternalServiceError):
+        await source.fetch()
     assert route.call_count == 1
+
+
+@respx.mock
+async def test_tg737_calls_again_after_the_hour_following_a_failure(
+    make_source: Callable[[], LaunchLibraryEventSource], clock: Clock
+) -> None:
+    route = respx.get(LAUNCH_LIBRARY_URL).mock(
+        side_effect=[httpx.Response(503), httpx.Response(200, json={"results": []})]
+    )
+    source = make_source()
+    with pytest.raises(ExternalServiceError):
+        await source.fetch()
+
+    clock.now = HOUR
+
+    assert await source.fetch() == []
+    assert route.call_count == 2
 
 
 async def test_tg50_c5_the_launch_freshness_lasts_one_hour(
