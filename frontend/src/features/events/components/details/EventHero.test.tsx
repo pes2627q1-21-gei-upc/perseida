@@ -67,4 +67,16 @@ describe('EventHero', () => {
     expect(screen.queryByText('3 març 2026, 12:33')).toBeNull();
     expect(screen.getByRole('header', { name: 'Eclipsi total de Lluna' })).toBeOnTheScreen();
   });
+
+  it('has no line of time and place when it knows neither', async () => {
+    await render(<EventHero {...base} whenText={null} whereText={null} />);
+
+    expect(screen.queryByTestId('hero-meta')).toBeNull();
+  });
+
+  it('keeps the line of time and place when it knows one of them', async () => {
+    await render(<EventHero {...base} whenText={null} whereText="Visible des d'Europa" />);
+
+    expect(screen.getByTestId('hero-meta')).toBeOnTheScreen();
+  });
 });
