@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 Verdict = Literal["allow", "flagged"]
 
 TEXT_MAX_LENGTH = 1000
+# Room for 1000 characters escaped as surrogate pairs (12 bytes each).
+TEXT_BODY_MAX_BYTES = 16384
 
 
 class TextRequest(BaseModel):

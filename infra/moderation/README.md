@@ -24,7 +24,7 @@ uv run pip-audit
 | Endpoint | Petició | Resposta 200 |
 |---|---|---|
 | `GET /health` | | `{"status":"ok"}`; mentre carrega, 503 `{"status":"loading"}` |
-| `POST /evaluate/text` | JSON `{"text": "..."}`: no en blanc, màxim 1000 caràcters, cap altre camp | `{"verdict":"allow"\|"flagged","category":string\|null}` (`category` només si és `flagged`) |
+| `POST /evaluate/text` | JSON `{"text": "..."}`: no en blanc, màxim 1000 caràcters, cap altre camp; cos de 16384 bytes com a màxim | `{"verdict":"allow"\|"flagged","category":string\|null}` (`category` només si és `flagged`) |
 | `POST /evaluate/image` | els bytes de la imatge com a cos | `{"verdict":"allow"\|"flagged","score":0..1}` (`flagged` si `score >= llindar`) |
 
 `/health` respon 200 quan els dos models s'han carregat i el de text s'ha escalfat. Si la càrrega o l'escalfament fallen, el procés acaba amb codi 1.
@@ -36,9 +36,12 @@ uv run pip-audit
 | Estat | `code` | Cas |
 |---|---|---|
 | 400 | `UNREADABLE_IMAGE` | cos buit o imatge il·legible |
+| 404 | `NOT_FOUND` | ruta inexistent |
+| 405 | `METHOD_NOT_ALLOWED` | mètode no permès (amb la capçalera `Allow`) |
 | 413 | `IMAGE_TOO_LARGE` | imatge més gran que el màxim |
-| 422 | `VALIDATION_ERROR` | cos de text no vàlid |
-| 500 | `INTERNAL_ERROR` | fallada del model o puntuació fora de rang |
+| 413 | `TEXT_TOO_LARGE` | cos de `/evaluate/text` de més de 16384 bytes; es deixa de llegir en superar-los |
+| 422 | `VALIDATION_ERROR` | cos de text no vàlid o que no es pot interpretar |
+| 500 | `INTERNAL_ERROR` | fallada del model, sortida de tipus erroni o puntuació fora de rang |
 | 503 | `MODEL_NOT_READY` | models encara carregant |
 
 El contingut avaluat no s'escriu mai als logs ni es repeteix als errors.

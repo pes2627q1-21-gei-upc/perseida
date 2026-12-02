@@ -47,7 +47,9 @@ class ModelLoader:
             image = self._image_provider()
             stage = "text_warm_up"
             text.classify(WARM_UP_TEXT)
-        except Exception as exc:
+        # BaseException too: otherwise the thread would end and leave the service
+        # loading for ever.
+        except BaseException as exc:
             # Neither message nor traceback: they may quote the input.
             logger.critical(
                 "model startup failed: stage=%s error=%s", stage, type(exc).__name__
