@@ -17,6 +17,7 @@ from app.domain.events.models import (
     EventSourceName,
     Location,
 )
+from app.domain.events.technical_data import LaunchTechnicalData
 from app.domain.shared.errors import DomainError
 from app.domain.shared.text import safe_https_url
 
@@ -62,6 +63,51 @@ def _location(pad: _Pad | None) -> Location | None:
     return Location(latitude=pad.latitude, longitude=pad.longitude)
 
 
+def _text(value: Any) -> str | None:
+    """``value`` stripped if it is a non-blank string, else None."""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _at(record: Any, *path: str) -> Any:
+    """The value at ``path`` in nested objects, or None if any step is missing."""
+    for key in path:
+        if not isinstance(record, dict):
+            return None
+        record = record.get(key)
+    return record
+
+
+def _first_family(configuration: Any) -> str | None:
+    """Name of the first family of a rocket configuration.
+
+    In 2.3.0 a configuration has ``families``, widest first (Falcon, Falcon 9).
+    """
+    families = _at(configuration, "families")
+    if not isinstance(families, list) or not families:
+        return None
+    return _text(_at(families[0], "name"))
+
+
+def _technical_data(record: Any) -> dict[str, Any]:
+    """Rocket, provider, status, mission and pad of a launch, as given.
+
+    Each field is read on its own: an absent or malformed one is None and
+    never discards the launch. The keys are those of ``LaunchTechnicalData``.
+    """
+    configuration = _at(record, "rocket", "configuration")
+    return LaunchTechnicalData(
+        rocket_name=_text(_at(configuration, "name")),
+        rocket_family=_first_family(configuration),
+        provider=_text(_at(record, "launch_service_provider", "name")),
+        status=_text(_at(record, "status", "name")),
+        mission_type=_text(_at(record, "mission", "type")),
+        orbit=_text(_at(record, "mission", "orbit", "name")),
+        pad_name=_text(_at(record, "pad", "name")),
+    ).model_dump()
+
+
 def _to_draft(record: Any) -> EventDraft | None:
     """Return the draft of ``record``, or None (logged) if it is incomplete."""
     try:
@@ -76,6 +122,7 @@ def _to_draft(record: Any) -> EventDraft | None:
             ends_at=launch.window_end,
             location=_location(launch.pad),
             source_url=safe_https_url(launch.url),
+            technical_data=_technical_data(record),
         )
     except PydanticValidationError, DomainError:
         launch_id = record.get("id", "?") if isinstance(record, dict) else "?"
