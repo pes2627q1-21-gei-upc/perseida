@@ -31,8 +31,8 @@ Cap ADR nova. Decisions de la persona:
 
 - Context dels botons de resoldre al nom accessible, que comença pel text visible (WCAG 2.5.3), i no amb `aria-describedby`.
 - **Excepcions a [[0028-tdd-estricte-i-politica-de-testing-avancada|ADR-0028]]**, anotades en lloc de reordenar commits ja publicats:
-  1. `40a35e5d test(reports)`: el test del focus del camp de detalls de `ReportDialog` va arribar després del codi que el fa passar (`e2fac0e1 feat(reports)`); no ha estat mai en vermell.
-  2. `adcc1534 feat(chat)` va trencar dos tests de la bombolla (`MessageBubble.test.tsx` i `MessageBubble.looks.test.tsx`), que no es van ajustar fins a `bf7cce24 test(chat)`; entre tots dos commits la branca era vermella.
+  1. `cdbbc39d test(reports)`: el test del focus del camp de detalls de `ReportDialog` va arribar després del codi que el fa passar (`d4db8d7e feat(reports)`); no ha estat mai en vermell.
+  2. `1ed85fdc feat(chat)` va trencar dos tests de la bombolla (`MessageBubble.test.tsx` i `MessageBubble.looks.test.tsx`), que no es van ajustar fins a `17cc42ca test(chat)`; entre tots dos commits la branca era vermella.
 - El límit d'escriptura de `POST /api/reports` queda fora de TG-80 (vegeu [[api]]).
 
 ## Canvis al vault
