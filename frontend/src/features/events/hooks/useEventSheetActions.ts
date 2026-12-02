@@ -2,8 +2,8 @@ import { useRouter } from 'expo-router';
 
 /**
  * Where the buttons of the summary of an event go (`EventSheet`): its outings, its meeting
- * points (TG-352), its recommended zones (TG-72), its technical sheet (TG-55) and the page of an outing (TG-646). Shared by
- * the map and the Events tab (TG-671).
+ * points (TG-352), its recommended zones (TG-72), its technical sheet (TG-55) and the page of
+ * an outing (TG-646). Shared by the map and the Events tab (TG-671).
  */
 export function useEventSheetActions() {
   const router = useRouter();
