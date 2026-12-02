@@ -13,11 +13,15 @@ import { errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 
-/** `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message. */
+/**
+ * `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message.
+ * `onDismiss` adds a button to close an error that is not about the data of the screen, such as
+ * the event of a reminder that no longer exists.
+ */
 type Props =
   | { state: 'loading' }
   | { state: 'empty'; message: string }
-  | { state: 'error'; code: string; onRetry?: () => void }
+  | { state: 'error'; code: string; onRetry?: () => void; onDismiss?: () => void }
   | { state: 'noLocation'; onShowAgenda: () => void };
 
 /**
@@ -67,6 +71,9 @@ export function MapStatus(props: Props) {
                     accessibilityHint={t('events.retryHint')}
                     onPress={props.onRetry}
                   />
+                )}
+                {props.onDismiss && (
+                  <QuietButton label={t('notifications.dismiss')} onPress={props.onDismiss} />
                 )}
               </>
             )}
