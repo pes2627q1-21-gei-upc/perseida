@@ -1,5 +1,5 @@
 import { X } from 'phosphor-react-native';
-import { type ComponentRef, type Ref, useEffect, useRef } from 'react';
+import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -23,6 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppError, errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
@@ -33,7 +34,9 @@ import { UserName } from '../../profile/components/UserName';
 import { EventPosts } from '../../posts/components/EventPosts';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
+import { useMySubscriptions, useToggleSubscription } from '../hooks/useSubscriptions';
 import { EventOrb } from './EventOrb';
+import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
 /** The content scrolls inside the sheet past this share of the screen. */
 const MAX_CONTENT_SHARE = 0.6;
@@ -121,6 +124,37 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * Follows or stops following the event from its summary (issue #666): the star of the list, with
+ * the same subscriptions, so both show the same state. Disabled until they arrive, since its state
+ * could be wrong. A failure puts the star back and says why below the header.
+ */
+function useFollow(event: ClassifiedEvent) {
+  const { t } = useTranslation();
+  const subscriptions = useMySubscriptions();
+  const toggle = useToggleSubscription();
+  // With the event it belongs to: another event in the same sheet starts without it.
+  const [failure, setFailure] = useState<{ eventId: string; message: string }>();
+  const error = failure?.eventId === event.id ? failure.message : undefined;
+  const subscribed = subscriptions.data?.some((item) => item.id === event.id) ?? false;
+
+  function press() {
+    // A new try clears the error of the last one.
+    setFailure(undefined);
+    toggle.mutateAsync({ event, subscribed: !subscribed }).catch((caught: unknown) => {
+      setFailure({
+        eventId: event.id,
+        message:
+          caught instanceof AppError
+            ? errorMessage(t, caught.code, caught.retryable)
+            : t('errors.INTERNAL_ERROR'),
+      });
+    });
+  }
+
+  return { subscribed, disabled: subscriptions.data === undefined, error, press };
+}
+
 type EventBodyProps = Omit<BodyProps, 'event' | 'outing' | 'onOpenOuting'> & {
   event: ClassifiedEvent;
 };
@@ -141,6 +175,7 @@ function SheetBody({
   const { colors, spacing, typography } = theme;
   const source = safeHttpsUrl(event.source_url);
   const active = event.status === 'active';
+  const follow = useFollow(event);
 
   return (
     <GlassPanel fill={side}>
@@ -164,8 +199,15 @@ function SheetBody({
               </Text>
             )}
           </View>
+          <SubscriptionStar
+            title={event.title}
+            subscribed={follow.subscribed}
+            disabled={follow.disabled}
+            onPress={follow.press}
+          />
           <CloseButton onClose={onClose} />
         </View>
+        <SubscriptionError message={follow.error} />
 
         <ScrollView
           style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
