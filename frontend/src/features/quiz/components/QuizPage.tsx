@@ -20,6 +20,7 @@ export function QuizPage({ title, topInset, children }: PageProps) {
 
   return (
     <ScrollView
+      testID="quiz-page"
       contentContainerStyle={{
         paddingTop: Math.max(insets.top + spacing.md, topInset + spacing.md),
         paddingBottom: insets.bottom + spacing.xxl,
