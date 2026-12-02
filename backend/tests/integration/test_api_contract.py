@@ -29,6 +29,7 @@ from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.events.launch_library import LAUNCH_LIBRARY_URL
 from app.infrastructure.events.usno import USNO_SOLAR_URL
 from app.infrastructure.meeting_points.config import SpotwiseSettings
+from app.infrastructure.observation_zones.open_meteo import OPEN_METEO_URL
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.dependencies import get_posts_settings
 from app.infrastructure.scheduler.dependencies import get_scheduler_settings
@@ -61,6 +62,9 @@ POSTS_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "422", "5xx"]
 # Filters the schema accepts can still be a declared 422 together: a range of more
 # than 90 days, ``from`` after ``to`` or lat without lon (TG-51).
 EVENTS_LIST_EXPECTED_STATUSES = ["2xx", "422", "429", "5xx"]
+# ``at`` must be from the current hour to now + 15 days and the schema cannot
+# say so: a schema-valid instant still answers a declared 422 (TG-71).
+RECOMMENDED_ZONES_EXPECTED_STATUSES = ["2xx", "401", "403", "422", "5xx"]
 # "At least one lead time when there are categories" links two fields and the schema
 # cannot say so: a valid body still answers a declared 422 (TG-74).
 NOTIFICATION_PREFERENCES_EXPECTED_STATUSES = ["2xx", "401", "403", "422", "5xx"]
@@ -133,6 +137,8 @@ def api_schema() -> Iterator[Any]:
         external.get(APOD_URL).respond(json=apod)
         external.get(LAUNCH_LIBRARY_URL).respond(json=launches)
         external.get(USNO_SOLAR_URL).respond(json=eclipses)
+        # Open-Meteo down: the zones answer their declared 503 (TG-71).
+        external.get(OPEN_METEO_URL).respond(503)
         config = SchemathesisConfig.from_dict(
             {
                 "seed": SEED,
@@ -184,6 +190,16 @@ def api_schema() -> Iterator[Any]:
                             "positive_data_acceptance": {
                                 "expected-statuses": (
                                     NOTIFICATION_PREFERENCES_EXPECTED_STATUSES
+                                )
+                            }
+                        },
+                    },
+                    {
+                        "include-name": "GET /api/observation-zones/recommended",
+                        "checks": {
+                            "positive_data_acceptance": {
+                                "expected-statuses": (
+                                    RECOMMENDED_ZONES_EXPECTED_STATUSES
                                 )
                             }
                         },

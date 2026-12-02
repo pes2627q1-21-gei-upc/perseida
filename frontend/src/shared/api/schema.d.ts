@@ -840,6 +840,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/observation-zones/recommended': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Zones d'observació recomanades
+     * @description Zones d'observació dins del radi, amb la nuvolositat a l'hora `at` (ara, si no s'indica), la contaminació lumínica i una puntuació de 0 a 100: `round(0,50 · (100 − núvols) + 0,35 · (9 − Bortle) / 8 · 100 + 0,15 · (1 − distància / radi) · 100)`, arrodonida cap amunt a partir de 0,5. Ordenades per puntuació descendent; empat per distància i per `id`.
+     */
+    get: operations['list_recommended_observation_zones'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1242,6 +1262,12 @@ export interface components {
      * @enum {string}
      */
     LeadTime: '1h' | '1d' | '7d';
+    /**
+     * LightPollution
+     * @description How bright the night sky of a zone is, from its Bortle class (TG-69).
+     * @enum {string}
+     */
+    LightPollution: 'low' | 'medium' | 'high';
     /** LogoutRequest */
     LogoutRequest: {
       /**
@@ -1813,6 +1839,47 @@ export interface components {
       options: string[];
       /** @description Resultat de l'usuari, o null si encara no ha respost */
       result: components['schemas']['QuizResultResponse'] | null;
+    };
+    /** RecommendedZoneResponse */
+    RecommendedZoneResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador (UUIDv7) de la zona
+       */
+      id: string;
+      /**
+       * Name
+       * @description Nom de la zona
+       */
+      name: string;
+      /**
+       * Latitude
+       * @description Latitud de la zona (WGS 84)
+       */
+      latitude: number;
+      /**
+       * Longitude
+       * @description Longitud de la zona (WGS 84)
+       */
+      longitude: number;
+      /**
+       * Distance Km
+       * @description Distància en km des de la ubicació de la petició
+       */
+      distance_km: number;
+      /**
+       * Cloud Coverage
+       * @description Percentatge de cel cobert a l'hora `at`
+       */
+      cloud_coverage: number;
+      /** @description Contaminació lumínica segons la classe de Bortle */
+      light_pollution: components['schemas']['LightPollution'];
+      /**
+       * Recommendation Score
+       * @description Puntuació de 0 a 100; com més alta, millor per observar
+       */
+      recommendation_score: number;
     };
     /** RefreshRequest */
     RefreshRequest: {
@@ -5008,6 +5075,71 @@ export interface operations {
         };
       };
       /** @description Spotwise no respon o falla (`MEETING_POINTS_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_recommended_observation_zones: {
+    parameters: {
+      query: {
+        /** @description Latitud de la usuària (WGS 84). */
+        lat: number;
+        /** @description Longitud de la usuària (WGS 84). */
+        lon: number;
+        /** @description Radi de cerca en km. */
+        radius_km?: number;
+        /** @description Hora de l'observació (ISO 8601 amb zona), d'ara a ara + 15 dies; per defecte, ara. */
+        at?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les zones recomanades; buit si no n'hi ha cap al radi. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecommendedZoneResponse'][];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre absent o fora de rang (`VALIDATION_ERROR`), o `at` anterior a l'hora actual o posterior a 15 dies (`OBSERVATION_TIME_OUT_OF_RANGE`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Open-Meteo no respon i no hi ha previsió desada (`WEATHER_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;

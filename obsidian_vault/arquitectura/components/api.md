@@ -92,6 +92,14 @@ Codis de `422`: `VALIDATION_ERROR` (format: rang de la ubicació, data sense zon
 - `503 MEETING_POINTS_UNAVAILABLE` si Spotwise falla (timeout de 5 s, error de connexió, 4xx, 5xx o resposta il·legible); mai `500`.
 - `MeetingPointService` (`app/application/meeting_points/`) desa el resultat a [[redis]] 5 min (`meeting_points:<perfil>:<lat>:<lon>`, coordenades arrodonides a 3 decimals).
 
+## Zones d'observació recomanades (TG-71)
+
+`GET /api/observation-zones/recommended?lat=&lon=&radius_km=&at=`: privat, amb sessió (mateixos 401, 403 i 503 que `/api/users/me`). Torna les zones d'observació dins del radi (per defecte 100 km, màxim 500) amb la nuvolositat a l'hora `at` (per defecte, ara), la contaminació lumínica i la puntuació de recomanació, de la millor a la pitjor. Contracte complet, fórmula i errors: [[contracte-zones-recomanades]].
+
+- `422 VALIDATION_ERROR` si falta `lat`/`lon` o algun paràmetre és fora de rang; `422 OBSERVATION_TIME_OUT_OF_RANGE` si `at` no és entre l'hora actual i ara + 15 dies (sense cridar Open-Meteo).
+- `503 WEATHER_UNAVAILABLE` si Open-Meteo falla i no hi ha previsió desada; mai `500`.
+- `ZoneRecommendationService` (`app/application/observation_zones/`) fa una consulta `find_within` i demana la nuvolositat a `SkyConditionsService` (TG-69): una sola crida a Open-Meteo per a totes les zones, cap si no n'hi ha. Puntua i ordena al domini (`recommendation_score`, `rank_zones`).
+
 ## Seguretat (TG-45)
 
 Cada resposta porta capçaleres de seguretat (`SecurityHeadersMiddleware`: `nosniff`, CSP `default-src 'none'`, `X-Frame-Options`, `no-store` a `/api/auth` i `/api/users`, HSTS darrere HTTPS); tot l'accés a dades usa paràmetres lligats i un test d'arquitectura prohibeix SQL fet amb cadenes; les entrades externes (nom, avatar, correu, URL de l'APOD) es netegen i es validen al domini. Regles, estat de les dependències i llista de comprovació a [[seguretat]]; decisió a [[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss]].
@@ -218,6 +226,7 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Sortides d'observació (TG-629)**: backend implementat (`OutingService`, taula `outings`, `/api/outings`); l'app, pendent (tasques #640 i #641).
 - **Publicacions d'esdeveniment (TG-628)**: implementat (`PostService`, `SqlPostRepository`, taula `posts` i els quatre endpoints).
 - **Subscripcions a esdeveniments (TG-53)**: backend implementat (`SubscriptionService`, `SqlEventSubscriptionRepository`, taula `event_subscriptions` i els tres endpoints); l'app, implementada: estrella a cada fila del llistat i pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
+- **Zones d'observació recomanades (TG-71)**: backend implementat (`ZoneRecommendationService`, `/api/observation-zones/recommended`); l'app és TG-72 (Raquel).
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).
 - **Dispositius i push (TG-73)**: implementat (`DeviceService`, `PushService`, `FirebasePushSender`, `FcmPushNotifier`, taula `device_registrations`, `/api/devices`, `/api/devices/unregister`, baixa opcional al logout i `/api/admin/devices/push-test`); l'app Android, implementada (vegeu [[frontend#Notificacions push i registre del dispositiu (TG-73)]]).
 - **Migracions Alembic (TG-41)**: pendent.
