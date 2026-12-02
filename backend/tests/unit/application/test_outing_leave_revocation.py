@@ -53,7 +53,7 @@ def _service(
     participants = FakeOutingParticipants()
     pubsub = pubsub or _OrderedPubSub(participants)
     service = OutingService(
-        FakeOutingRepository([ANNA, BIEL]),
+        FakeOutingRepository([ANNA, BIEL], participants),
         FakeEventRepository([]),
         lambda: NOW,
         participants=participants,
