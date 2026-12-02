@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -5,9 +6,11 @@ from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
+    USER_NOT_FOUND,
 )
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.domain.shared.account import AccountStatus
+from app.domain.shared.errors import NotFoundError
 from app.domain.shared.language import Language
 from app.domain.users.models import User
 from app.domain.users.ports import UserRepository
@@ -88,6 +91,24 @@ class UserService:
         updated = (await self._get_active(google_sub)).change_language(language)
         await self._users.save_preferred_language(updated)
         return updated
+
+    async def get_public_profile(self, google_sub: str, user_id: uuid.UUID) -> User:
+        """Return an account by id for the public profile.
+
+        The caller (``google_sub`` of the session) must be a usable account.
+        Suspended and banned accounts being looked up are visible like any other.
+
+        Raises:
+            UnauthorizedError: INVALID_SESSION if the session points to no account.
+            ForbiddenError: ACCOUNT_SUSPENDED (suspended or banned) or
+                ACCOUNT_DELETED, about the caller.
+            NotFoundError: USER_NOT_FOUND if the account does not exist or is deleted.
+        """
+        await self._get_active(google_sub)
+        user = await self._users.get_by_id(user_id)
+        if user is None or user.account_status is AccountStatus.DELETED:
+            raise NotFoundError(USER_NOT_FOUND, "The user does not exist")
+        return user
 
     async def _get_active(self, google_sub: str) -> User:
         user = await self._users.get_by_google_sub(google_sub)

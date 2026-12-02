@@ -1,5 +1,5 @@
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { AppError } from '../../../shared/errors';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { createOuting, deleteOuting, getOuting, listOutings, updateOuting } from './outings';
@@ -39,17 +39,57 @@ const draft = {
 
 describe('listOutings', () => {
   it('asks /api/outings with no filter by default', async () => {
-    const spy = mockFetch(() => jsonResponse([myOuting, otherOuting]));
+    const spy = mockFetch(() => jsonResponse(outingPage([myOuting, otherOuting])));
 
-    await expect(listOutings({})).resolves.toEqual([myOuting, otherOuting]);
+    await expect(listOutings({})).resolves.toEqual({
+      outings: [myOuting, otherOuting],
+      next_cursor: null,
+    });
     const { url, method } = sent(spy);
     expect(method).toBe('GET');
     expect(url.pathname).toBe('/api/outings');
     expect(url.search).toBe('');
   });
 
+  it('returns the page as the API sends it, with the cursor of the next one (TG-644)', async () => {
+    mockFetch(() => jsonResponse(outingPage([myOuting], 'cursor-1')));
+
+    await expect(listOutings({})).resolves.toEqual({
+      outings: [myOuting],
+      next_cursor: 'cursor-1',
+    });
+  });
+
+  it('sends the cursor of the page it asks for and no limit, keeping the filter (TG-644)', async () => {
+    const spy = mockFetch(() => jsonResponse(outingPage([otherOuting])));
+
+    await listOutings({ mine: true }, 'cursor-1');
+
+    const { searchParams } = sent(spy).url;
+    expect(searchParams.get('cursor')).toBe('cursor-1');
+    expect(searchParams.get('mine')).toBe('true');
+    expect(searchParams.has('limit')).toBe(false);
+  });
+
+  it('sends no cursor for the first page (TG-644)', async () => {
+    const spy = mockFetch(() => jsonResponse(outingPage([])));
+
+    await listOutings({});
+
+    expect(sent(spy).url.searchParams.has('cursor')).toBe(false);
+  });
+
+  it('rejects with the AppError of an invalid cursor (TG-644)', async () => {
+    mockFetch(() => problemResponse(422, 'INVALID_CURSOR'));
+
+    const failure = await listOutings({}, 'nope').catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ code: 'INVALID_CURSOR', status: 422 });
+  });
+
   it('filters the outings of the session with mine=true', async () => {
-    const spy = mockFetch(() => jsonResponse([myOuting]));
+    const spy = mockFetch(() => jsonResponse(outingPage([myOuting])));
 
     await listOutings({ mine: true });
 
@@ -57,7 +97,7 @@ describe('listOutings', () => {
   });
 
   it('filters the outings of an event with event_id', async () => {
-    const spy = mockFetch(() => jsonResponse([myOuting]));
+    const spy = mockFetch(() => jsonResponse(outingPage([myOuting])));
 
     await listOutings({ eventId: 'event-1' });
 

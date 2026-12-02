@@ -9,6 +9,7 @@ Requisit ADR-0028 i TG-359 (#370):
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import shutil
 import subprocess
@@ -56,6 +57,15 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _has_no_functions(path: str) -> bool:
+    """True si el mòdul no defineix cap funció ni mètode (només constants i classes)."""
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    return not any(
+        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        for node in ast.walk(tree)
+    )
+
+
 def get_changed_domain_files(base_branch: str) -> list[str] | None:
     try:
         diff_cmd = [
@@ -86,8 +96,13 @@ def get_changed_domain_files(base_branch: str) -> list[str] | None:
             continue
         if clean.startswith("backend/"):
             clean = clean[len("backend/") :]
-        if Path(clean).is_file():
-            files.append(clean)
+        if not Path(clean).is_file():
+            continue
+        # Un fitxer de codis d'error només amb constants tampoc no té cap funció
+        # que mutar: mutmut s'atura igual amb "no test case for any mutant".
+        if Path(clean).name == "errors.py" and _has_no_functions(clean):
+            continue
+        files.append(clean)
 
     return sorted(set(files))
 

@@ -348,14 +348,65 @@ async def test_list_filters_by_event_and_by_mine(
         client, biel, starts_at=_iso(soon), ends_at=_iso(soon + timedelta(hours=1))
     )
 
-    everything = await client.get(OUTINGS, headers=anna)
+    everything = await client.get(OUTINGS, params={"limit": 50}, headers=anna)
     by_event = await client.get(OUTINGS, params={"event_id": event_id}, headers=anna)
     mine = await client.get(OUTINGS, params={"mine": "true"}, headers=biel)
 
-    ids = [outing["id"] for outing in everything.json()]
+    ids = [outing["id"] for outing in everything.json()["outings"]]
     assert ids.index(of_biel["id"]) < ids.index(linked["id"])
-    assert [outing["id"] for outing in by_event.json()] == [linked["id"]]
-    assert [outing["id"] for outing in mine.json()] == [of_biel["id"]]
+    assert [outing["id"] for outing in by_event.json()["outings"]] == [linked["id"]]
+    assert [outing["id"] for outing in mine.json()["outings"]] == [of_biel["id"]]
+
+
+async def test_list_is_paginated_by_a_keyset_cursor(client: AsyncClient) -> None:
+    # TG-644: limit + cursor, next_cursor null a l'ultima pagina
+    headers = await login_headers(client)
+    start = datetime.now(UTC) + timedelta(days=500)
+    created = [
+        await _create(
+            client,
+            headers,
+            starts_at=_iso(start + timedelta(hours=hour)),
+            ends_at=_iso(start + timedelta(hours=hour + 1)),
+        )
+        for hour in range(3)
+    ]
+
+    first = await client.get(
+        OUTINGS, params={"mine": "true", "limit": 2}, headers=headers
+    )
+    second = await client.get(
+        OUTINGS,
+        params={"mine": "true", "limit": 2, "cursor": first.json()["next_cursor"]},
+        headers=headers,
+    )
+
+    assert first.status_code == 200
+    assert [o["id"] for o in first.json()["outings"]] == [c["id"] for c in created[:2]]
+    assert isinstance(first.json()["next_cursor"], str)
+    assert [o["id"] for o in second.json()["outings"]] == [created[2]["id"]]
+    assert second.json()["next_cursor"] is None
+
+
+@pytest.mark.parametrize("limit", [0, 51])
+async def test_list_with_a_limit_out_of_range_is_422(
+    client: AsyncClient, limit: int
+) -> None:
+    # TG-644: limit acotat (1-50)
+    headers = await login_headers(client)
+
+    response = await client.get(OUTINGS, params={"limit": limit}, headers=headers)
+
+    assert_problem(response, 422, "VALIDATION_ERROR")
+
+
+async def test_list_with_an_invalid_cursor_is_422(client: AsyncClient) -> None:
+    # TG-644: cursor que l'API no ha emes
+    headers = await login_headers(client)
+
+    response = await client.get(OUTINGS, params={"cursor": "nope"}, headers=headers)
+
+    assert_problem(response, 422, "INVALID_CURSOR")
 
 
 async def test_get_returns_the_detail_with_the_author(client: AsyncClient) -> None:
@@ -521,7 +572,7 @@ async def test_the_list_shows_the_place(client: AsyncClient) -> None:
 
     response = await client.get(OUTINGS, params={"mine": "true"}, headers=headers)
 
-    shown = [item for item in response.json() if item["id"] == created["id"]]
+    shown = [item for item in response.json()["outings"] if item["id"] == created["id"]]
     assert [item["place"] for item in shown] == [LIBRARY]
 
 

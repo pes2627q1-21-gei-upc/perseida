@@ -1,9 +1,20 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GlassPanel } from '../../../shared/ui';
+import { GelButton, GlassPanel } from '../../../shared/ui';
 import type { Outing } from '../api/outings';
 import { formatDateTime } from '../formatOuting';
 import { useEventTitle } from '../hooks/useEventTitle';
@@ -16,6 +27,14 @@ interface Props {
   topInset?: number;
   /** Opens the outing the person taps. */
   onSelect: (id: string) => void;
+  /** The end of the list was reached: the next page can be asked for (TG-644). */
+  onEndReached?: () => void;
+  /** The next page is on its way: a loading indicator closes the list. */
+  loadingMore?: boolean;
+  /** Code of the error of the next page: the list stays and an error row closes it. */
+  loadMoreError?: string;
+  /** Asks again for the next page only; not given for final errors (no retry offered). */
+  onRetryMore?: () => void;
 }
 
 /** One outing: title, when it starts and who organises it. It goes on glass, as one button. */
@@ -53,9 +72,28 @@ function OutingRow({ outing, onPress }: { outing: Outing; onPress: () => void })
 }
 
 /** List of outings (TG-629): the ones of a person or the ones of an event. */
-export function OutingList({ outings, label, topInset = 0, onSelect }: Props) {
-  const { spacing } = useTheme();
+export function OutingList({
+  outings,
+  label,
+  topInset = 0,
+  onSelect,
+  onEndReached,
+  loadingMore = false,
+  loadMoreError,
+  onRetryMore,
+}: Props) {
+  const { t } = useTranslation();
+  const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const moreError = loadMoreError
+    ? errorMessage(t, loadMoreError, onRetryMore !== undefined)
+    : undefined;
+
+  useEffect(() => {
+    // Android reads the live region by itself; iOS needs an explicit announcement.
+    if (loadingMore && Platform.OS === 'ios')
+      AccessibilityInfo.announceForAccessibility(t('outings.loading'));
+  }, [loadingMore, t]);
 
   return (
     <FlatList
@@ -68,7 +106,31 @@ export function OutingList({ outings, label, topInset = 0, onSelect }: Props) {
           <OutingRow outing={item} onPress={() => onSelect(item.id)} />
         </GlassPanel>
       )}
-      ListFooterComponent={<View style={{ height: insets.bottom }} />}
+      onEndReached={onEndReached}
+      ListFooterComponent={
+        <View
+          accessibilityLiveRegion="polite"
+          style={{ minHeight: spacing.xl, paddingBottom: insets.bottom, justifyContent: 'center' }}
+        >
+          {loadingMore && (
+            <ActivityIndicator
+              color={colors.text.primary}
+              accessibilityLabel={t('outings.loading')}
+            />
+          )}
+          {moreError && (
+            <View style={[styles.moreError, { gap: spacing.sm }]}>
+              <Text
+                accessibilityRole="alert"
+                style={[typography.body, styles.moreErrorText, { color: colors.text.primary }]}
+              >
+                {moreError}
+              </Text>
+              {onRetryMore && <GelButton label={t('outings.retry')} onPress={onRetryMore} />}
+            </View>
+          )}
+        </View>
+      }
       contentContainerStyle={[
         styles.content,
         {
@@ -86,4 +148,6 @@ export function OutingList({ outings, label, topInset = 0, onSelect }: Props) {
 
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
+  moreError: { alignItems: 'center' },
+  moreErrorText: { textAlign: 'center' },
 });

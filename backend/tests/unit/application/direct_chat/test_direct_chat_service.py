@@ -5,6 +5,7 @@ import uuid
 import pytest
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.shared.errors import (
     ExternalServiceError,
     ForbiddenError,
@@ -15,7 +16,6 @@ from app.domain.direct_chat.errors import (
     CONVERSATION_NOT_FOUND,
     MESSAGE_MAX_LENGTH,
     USER_BLOCKED,
-    USER_NOT_FOUND,
     VALIDATION_ERROR,
 )
 from app.domain.direct_chat.models import DirectConversation, UserBlock

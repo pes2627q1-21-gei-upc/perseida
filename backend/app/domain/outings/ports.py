@@ -2,7 +2,12 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from app.domain.outings.models import Outing, OutingDetails
+from app.domain.outings.models import (
+    Outing,
+    OutingCursor,
+    OutingDetails,
+    OutingRepositoryPage,
+)
 
 
 class OutingRepository(Protocol):
@@ -28,11 +33,15 @@ class OutingRepository(Protocol):
         self,
         now: datetime,
         *,
+        after: OutingCursor | None = None,
+        limit: int,
         event_id: uuid.UUID | None = None,
         author_id: uuid.UUID | None = None,
-    ) -> list[OutingDetails]:
-        """Return the outings with ``starts_at >= now``, sorted by ``starts_at`` and
-        then ``id``, optionally only those of ``event_id`` or of ``author_id``."""
+    ) -> OutingRepositoryPage:
+        """Return up to ``limit`` outings with ``starts_at >= now``, sorted by
+        ``starts_at`` and then ``id``, only those after the ``after`` position and
+        optionally only those of ``event_id`` or of ``author_id``. The page has the
+        cursor of the next one, or None if there are no more."""
         ...
 
 

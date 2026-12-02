@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -40,6 +42,19 @@ class SqlUserRepository:
     async def get_by_google_sub(self, google_sub: str) -> User | None:
         async with self._session_factory() as session:
             return await self._find(session, google_sub)
+
+    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(UserRow, col(UserIdentityRow.subject))
+                .join(UserIdentityRow, col(UserIdentityRow.user_id) == col(UserRow.id))
+                .where(
+                    col(UserRow.id) == user_id,
+                    col(UserIdentityRow.provider) == GOOGLE,
+                )
+            )
+            found = result.one_or_none()
+            return None if found is None else _to_domain(found[0], found[1])
 
     async def add(self, user: User) -> User:
         if not await self._insert(user):

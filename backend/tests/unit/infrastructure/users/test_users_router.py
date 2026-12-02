@@ -1,4 +1,4 @@
-"""GET /api/users/me. TG-139."""
+"""GET /api/users/me (TG-139) and GET /api/users/{id} (TG-669)."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -13,6 +13,7 @@ from app.application.auth.errors import (
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
 )
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
 from app.domain.users.models import AccountStatus, User
@@ -137,3 +138,106 @@ def test_swagger_documents_me_and_logout_with_problem_json_errors() -> None:
     logout = paths["/api/auth/logout"]["post"]["responses"]
     assert "204" in logout
     assert set(logout["503"]["content"]) == {PROBLEM_JSON}
+
+
+def _other(**overrides: object) -> User:
+    user = User.create(
+        google_sub="google-456",
+        email="bruna@example.com",
+        display_name="Bruna",
+        avatar_url="https://example.com/bruna.png",
+    )
+    return user.model_copy(update=overrides)
+
+
+async def test_public_profile_exposes_only_the_public_fields() -> None:
+    # TG-669 criteri: resposta {id, display_name, avatar_url, created_at}
+    other = _other(created_at=datetime(2026, 11, 2, 8, 0, tzinfo=UTC))
+    async for client, token in _client(_user(), other):
+        response = await client.get(
+            f"/api/users/{other.id}", headers={"Authorization": f"Bearer {token}"}
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(other.id),
+        "display_name": "Bruna",
+        "avatar_url": "https://example.com/bruna.png",
+        "created_at": "2026-11-02T08:00:00Z",
+    }
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param({}, id="no-header"),
+        pytest.param({"Authorization": "Bearer forged"}, id="forged-token"),
+    ],
+)
+async def test_public_profile_without_a_valid_session_is_401(
+    headers: dict[str, str],
+) -> None:
+    # TG-669 criteri: requereix sessió
+    other = _other()
+    async for client, _ in _client(_user(), other):
+        response = await client.get(f"/api/users/{other.id}", headers=headers)
+
+    _assert_problem(response, 401, INVALID_SESSION)
+
+
+@pytest.mark.parametrize(
+    "known",
+    [
+        pytest.param(False, id="unknown"),
+        pytest.param(True, id="deleted"),
+    ],
+)
+async def test_public_profile_of_a_missing_or_deleted_user_is_404(
+    known: bool,
+) -> None:
+    # TG-669 criteri: inexistent o esborrat -> 404 USER_NOT_FOUND
+    other = _other(deleted_at=datetime(2026, 10, 1, tzinfo=UTC))
+    users = [_user(), other] if known else [_user()]
+    async for client, token in _client(*users):
+        response = await client.get(
+            f"/api/users/{other.id}", headers={"Authorization": f"Bearer {token}"}
+        )
+
+    _assert_problem(response, 404, USER_NOT_FOUND)
+
+
+async def test_public_profile_with_a_malformed_id_is_422() -> None:
+    # TG-669: l'id ha de ser un UUID
+    async for client, token in _client(_user()):
+        response = await client.get(
+            "/api/users/not-a-uuid", headers={"Authorization": f"Bearer {token}"}
+        )
+
+    _assert_problem(response, 422, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        pytest.param(
+            {"status": AccountStatus.SUSPENDED}, ACCOUNT_SUSPENDED, id="suspended"
+        ),
+        pytest.param({"status": AccountStatus.BANNED}, ACCOUNT_SUSPENDED, id="banned"),
+        pytest.param(
+            {"deleted_at": datetime(2026, 10, 1, tzinfo=UTC)},
+            ACCOUNT_DELETED,
+            id="deleted",
+        ),
+    ],
+)
+async def test_public_profile_of_an_unusable_caller_is_403(
+    overrides: dict[str, object], code: str
+) -> None:
+    # TG-669 review: el sol·licitant suspès/banejat/esborrat no veu cap perfil
+    other = _other()
+    async for client, token in _client(_user(**overrides), other):
+        response = await client.get(
+            f"/api/users/{other.id}", headers={"Authorization": f"Bearer {token}"}
+        )
+
+    _assert_problem(response, 403, code)

@@ -2,6 +2,7 @@ import asyncio
 import os
 import uuid
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -137,3 +138,34 @@ async def test_concurrent_first_accesses_leave_a_single_account(
     assert len({user.id for user in results}) == 1
     assert await _count(engine, "users") == 1
     assert await _count(engine, "user_identities") == 1
+
+
+async def test_get_by_id_returns_the_account(repo: SqlUserRepository) -> None:
+    # TG-669 criteri: perfil públic consultat per id
+    user = await repo.add(_new_user())
+
+    assert await repo.get_by_id(user.id) == user
+
+
+async def test_get_by_id_returns_none_for_an_unknown_id(
+    repo: SqlUserRepository,
+) -> None:
+    assert await repo.get_by_id(uuid.uuid7()) is None
+
+
+async def test_get_by_id_returns_a_deleted_account_with_its_deleted_at(
+    repo: SqlUserRepository, engine: AsyncEngine
+) -> None:
+    # El repositori no decideix: el service tradueix deleted_at a USER_NOT_FOUND
+    user = await repo.add(_new_user())
+    deleted_at = datetime(2026, 10, 1, tzinfo=UTC)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE users SET deleted_at = :at WHERE id = :id"),
+            {"at": deleted_at, "id": user.id},
+        )
+
+    found = await repo.get_by_id(user.id)
+
+    assert found is not None
+    assert found.deleted_at == deleted_at

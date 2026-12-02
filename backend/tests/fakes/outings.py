@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import uuid
 from collections.abc import Iterable
 from datetime import datetime
 
+from app.domain.outings import models
 from app.domain.outings.models import Outing, OutingAuthor, OutingDetails
 
 
@@ -32,15 +35,31 @@ class FakeOutingRepository:
         self,
         now: datetime,
         *,
+        after: models.OutingCursor | None = None,
+        limit: int,
         event_id: uuid.UUID | None = None,
         author_id: uuid.UUID | None = None,
-    ) -> list[OutingDetails]:
+    ) -> models.OutingRepositoryPage:
         outings = [
             outing
             for outing in self.outings.values()
             if outing.starts_at >= now
             and (event_id is None or outing.event_id == event_id)
             and (author_id is None or outing.author_id == author_id)
+            and (
+                after is None
+                or (outing.starts_at, outing.id) > (after.starts_at, after.id)
+            )
         ]
         outings.sort(key=lambda outing: (outing.starts_at, outing.id))
-        return [self._details(outing) for outing in outings]
+        # Like the SQL repository: ask for limit + 1 rows to know if there are more.
+        page = outings[:limit]
+        next_cursor = (
+            models.OutingCursor(starts_at=page[-1].starts_at, id=page[-1].id)
+            if len(outings) > limit
+            else None
+        )
+        return models.OutingRepositoryPage(
+            outings=[self._details(outing) for outing in page],
+            next_cursor=next_cursor,
+        )

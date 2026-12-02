@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from alembic import command
+from app.domain.outings import models
 from app.domain.outings.models import (
     Outing,
     OutingAuthor,
@@ -197,13 +198,17 @@ async def test_list_upcoming_sorts_by_start_and_leaves_out_the_past(
     for outing in (later, sooner, started):
         await repo.add(outing)
 
-    listed = await repo.list_upcoming(NOW + timedelta(minutes=30))
-    ids = [details.outing.id for details in listed]
+    listed = await repo.list_upcoming(
+        NOW + timedelta(minutes=30), limit=50, author_id=anna.id
+    )
+    ids = [details.outing.id for details in listed.outings]
 
     assert ids.index(sooner.id) < ids.index(later.id)
     assert started.id in ids
-    after = await repo.list_upcoming(NOW + timedelta(hours=2))
-    assert sooner.id not in [details.outing.id for details in after]
+    after = await repo.list_upcoming(
+        NOW + timedelta(hours=2), limit=50, author_id=anna.id
+    )
+    assert sooner.id not in [details.outing.id for details in after.outings]
 
 
 async def test_list_upcoming_filters_by_event_and_by_author(
@@ -219,12 +224,154 @@ async def test_list_upcoming_filters_by_event_and_by_author(
     for outing in (linked, of_biel):
         await repo.add(outing)
 
-    by_event = await repo.list_upcoming(NOW, event_id=event_id)
-    by_author = await repo.list_upcoming(NOW, author_id=biel.id)
+    by_event = await repo.list_upcoming(NOW, limit=50, event_id=event_id)
+    by_author = await repo.list_upcoming(NOW, limit=50, author_id=biel.id)
 
-    assert [details.outing.id for details in by_event] == [linked.id]
-    assert [details.outing.id for details in by_author] == [of_biel.id]
-    assert by_author[0].author.display_name == "Biel"
+    assert [details.outing.id for details in by_event.outings] == [linked.id]
+    assert [details.outing.id for details in by_author.outings] == [of_biel.id]
+    assert by_author.outings[0].author.display_name == "Biel"
+
+
+# --- keyset pagination (TG-644) -------------------------------------------------
+
+FAR = timedelta(days=400)
+FAR_START = NOW + timedelta(days=399)
+
+
+def _same_start(author: User, count: int) -> list[Outing]:
+    """Outings with the very same ``starts_at``, ordered by id."""
+    outings = [_outing(author, starts_in=FAR) for _ in range(count)]
+    return sorted(outings, key=lambda outing: outing.id)
+
+
+async def test_list_upcoming_never_returns_more_than_the_limit(
+    repo: SqlOutingRepository, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-644: cap pagina passa de `limit`
+    anna = await _user(factory, "Anna")
+    for outing in _same_start(anna, 5):
+        await repo.add(outing)
+
+    page = await repo.list_upcoming(FAR_START, limit=3, author_id=anna.id)
+
+    assert len(page.outings) == 3
+    assert page.next_cursor is not None
+
+
+async def test_next_cursor_is_the_last_outing_of_the_page(
+    repo: SqlOutingRepository, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-644: next_cursor = (starts_at, id) de l'ultim element retornat
+    anna = await _user(factory, "Anna")
+    for outing in _same_start(anna, 4):
+        await repo.add(outing)
+
+    page = await repo.list_upcoming(FAR_START, limit=2, author_id=anna.id)
+
+    last = page.outings[-1].outing
+    assert page.next_cursor == models.OutingCursor(starts_at=last.starts_at, id=last.id)
+
+
+async def test_the_last_page_has_no_next_cursor(
+    repo: SqlOutingRepository, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-644: sense mes files, next_cursor es None (tambe amb `limit` files justes)
+    anna = await _user(factory, "Anna")
+    outings = _same_start(anna, 3)
+    for outing in outings:
+        await repo.add(outing)
+
+    exact = await repo.list_upcoming(FAR_START, limit=3, author_id=anna.id)
+    roomy = await repo.list_upcoming(FAR_START, limit=10, author_id=anna.id)
+
+    assert [d.outing.id for d in exact.outings] == [o.id for o in outings]
+    assert exact.next_cursor is None
+    assert roomy.next_cursor is None
+
+
+async def test_the_id_breaks_ties_between_outings_with_the_same_start(
+    repo: SqlOutingRepository, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-644: frontera amb starts_at iguals; el cursor continua a l'id seguent
+    anna = await _user(factory, "Anna")
+    outings = _same_start(anna, 4)
+    for outing in outings:
+        await repo.add(outing)
+
+    first = await repo.list_upcoming(FAR_START, limit=2, author_id=anna.id)
+    second = await repo.list_upcoming(
+        FAR_START, limit=2, author_id=anna.id, after=first.next_cursor
+    )
+
+    assert [d.outing.id for d in first.outings] == [o.id for o in outings[:2]]
+    assert [d.outing.id for d in second.outings] == [o.id for o in outings[2:]]
+    assert second.next_cursor is None
+
+
+async def test_the_cursor_is_exclusive_and_later_starts_follow(
+    repo: SqlOutingRepository, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-644: (starts_at, id) > cursor; una sortida posterior continua a la llista
+    anna = await _user(factory, "Anna")
+    early = _outing(anna, starts_in=FAR)
+    late = _outing(anna, starts_in=FAR + timedelta(days=1))
+    for outing in (early, late):
+        await repo.add(outing)
+    cursor = models.OutingCursor(starts_at=early.starts_at, id=early.id)
+
+    page = await repo.list_upcoming(NOW, limit=5, author_id=anna.id, after=cursor)
+
+    assert [d.outing.id for d in page.outings] == [late.id]
+
+
+async def test_the_cursor_keeps_the_event_and_author_filters(
+    repo: SqlOutingRepository,
+    factory: async_sessionmaker[AsyncSession],
+    connection: AsyncConnection,
+) -> None:
+    # TG-644: filtres mine/event_id combinats amb el cursor
+    anna = await _user(factory, "Anna")
+    biel = await _user(factory, "Biel")
+    event_id = await _event_id(connection)
+    linked = [
+        _outing(anna, starts_in=FAR + timedelta(days=day), event_id=event_id)
+        for day in range(3)
+    ]
+    noise = [_outing(biel, starts_in=FAR + timedelta(days=day)) for day in range(3)]
+    for outing in (*linked, *noise):
+        await repo.add(outing)
+
+    first = await repo.list_upcoming(NOW, limit=2, event_id=event_id, author_id=anna.id)
+    second = await repo.list_upcoming(
+        NOW, limit=2, event_id=event_id, author_id=anna.id, after=first.next_cursor
+    )
+
+    ids = [d.outing.id for d in (*first.outings, *second.outings)]
+    assert ids == [o.id for o in linked]
+    assert second.next_cursor is None
+
+
+async def test_walking_every_page_returns_each_outing_once(
+    repo: SqlOutingRepository, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-644: recorrer totes les pagines dona totes les sortides, sense duplicats
+    anna = await _user(factory, "Anna")
+    tied = _same_start(anna, 4)
+    spread = [_outing(anna, starts_in=FAR + timedelta(days=d)) for d in range(1, 4)]
+    for outing in (*tied, *spread):
+        await repo.add(outing)
+
+    seen: list[uuid.UUID] = []
+    cursor = None
+    for _ in range(20):
+        page = await repo.list_upcoming(NOW, limit=3, author_id=anna.id, after=cursor)
+        assert len(page.outings) <= 3
+        seen += [d.outing.id for d in page.outings]
+        cursor = page.next_cursor
+        if cursor is None:
+            break
+
+    assert seen == [o.id for o in (*tied, *spread)]
 
 
 async def test_an_outing_of_an_unknown_event_is_rejected_by_the_database(
