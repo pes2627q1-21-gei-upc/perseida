@@ -3,7 +3,7 @@
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict
 
@@ -83,7 +83,11 @@ class EventNotificationService:
             return self._finish(0, 0, 0, 1)
         sent = skipped = errors = 0
         for event in events:
-            event_sent, event_skipped, event_errors = await self._review(event)
+            try:
+                event_sent, event_skipped, event_errors = await self._review(event)
+            except Exception as exc:
+                self._log_error("Event reminders review failed", event, exc)
+                event_sent, event_skipped, event_errors = 0, 0, 1
             sent += event_sent
             skipped += event_skipped
             errors += event_errors
@@ -124,16 +128,35 @@ class EventNotificationService:
     async def _review(self, event: AstronomicalEvent) -> tuple[int, int, int]:
         """Return ``(sent, skipped, errors)`` for one event."""
         sent = skipped = errors = 0
+        if not self._can_have_due_lead_time(event):
+            return 0, 0, 0
         candidates = await self._audience.candidates_for(event)
         recorded = await self._log.recorded(event.id)
         for candidate in candidates:
-            user_sent, user_skipped, failed = await self._remind(
-                event, candidate, recorded.get(candidate.user_id, set())
-            )
+            try:
+                user_sent, user_skipped, failed = await self._remind(
+                    event, candidate, recorded.get(candidate.user_id, set())
+                )
+            except Exception as exc:
+                self._log_error("Event reminder user failed", event, exc)
+                user_sent, user_skipped, failed = 0, 0, 1
             sent += user_sent
             skipped += user_skipped
             errors += failed
         return sent, skipped, errors
+
+    def _can_have_due_lead_time(self, event: AstronomicalEvent) -> bool:
+        """False for an event that already started or is farther than the largest
+        lead time: no lead time can be due, so the audience is not loaded."""
+        now = self._now()
+        return now < event.starts_at <= now + timedelta(days=LOOKAHEAD_DAYS)
+
+    @staticmethod
+    def _log_error(message: str, event: AstronomicalEvent, exc: Exception) -> None:
+        logger.warning(
+            message,
+            extra={"event_id": str(event.id), "error": type(exc).__name__},
+        )
 
     async def _remind(
         self,
@@ -193,4 +216,7 @@ class EventNotificationService:
                 "error": reason,
             },
         )
-        await self._log.mark_failed(user_id, event.id, lead_time)
+        try:
+            await self._log.mark_failed(user_id, event.id, lead_time)
+        except Exception as exc:
+            self._log_error("Event reminder mark failed failed", event, exc)
