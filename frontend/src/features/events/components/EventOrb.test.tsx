@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { EventOrb } from './EventOrb';
+import { MARKER_SIZE } from './markerIcon';
 
 // Every icon is a view that says its name, so the test sees which one the orb wears.
 jest.mock('phosphor-react-native', () => {
@@ -9,8 +11,8 @@ jest.mock('phosphor-react-native', () => {
     {},
     {
       get: (_target, name: string) =>
-        function Icon() {
-          return <View testID={`icon-${name}`} />;
+        function Icon({ size }: { size?: number }) {
+          return <View testID={`icon-${name}`} style={{ width: size }} />;
         },
     },
   );
@@ -31,5 +33,25 @@ describe('EventOrb', () => {
     await render(<EventOrb category="lunar" active={false} />);
 
     expect(screen.getByTestId('icon-Moon', HIDDEN)).toBeOnTheScreen();
+  });
+
+  it('is the size of the marker of the map by default', async () => {
+    await render(<EventOrb category="lunar" active={false} />);
+
+    const orb = StyleSheet.flatten(screen.getByTestId('event-orb', HIDDEN).props.style);
+    expect(orb.width).toBe(MARKER_SIZE);
+    expect(StyleSheet.flatten(screen.getByTestId('icon-Moon', HIDDEN).props.style).width).toBe(24);
+  });
+
+  it('grows with its size: the icon and the ring go with it (TG-55)', async () => {
+    await render(<EventOrb category="solar" active size={MARKER_SIZE * 2} />);
+
+    const orb = StyleSheet.flatten(screen.getByTestId('event-orb', HIDDEN).props.style);
+    expect(orb.width).toBe(MARKER_SIZE * 2);
+    expect(orb.height).toBe(MARKER_SIZE * 2);
+    expect(StyleSheet.flatten(screen.getByTestId('icon-Sun', HIDDEN).props.style).width).toBe(48);
+    expect(StyleSheet.flatten(screen.getByTestId('event-orb-ring', HIDDEN).props.style).width).toBe(
+      MARKER_SIZE * 2,
+    );
   });
 });
