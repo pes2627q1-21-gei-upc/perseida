@@ -310,6 +310,15 @@ Todos exigen sesión (401 `INVALID_SESSION`) y validan el cuerpo (422 `VALIDATIO
 | `FCM_CREDENTIALS_JSON` | (vacía: push desactivado) | JSON de la cuenta de servicio de Firebase **en una sola línea**. Secreto: nunca hagas commit de él. En producción viene del secret de GitHub `FCM_CREDENTIALS_JSON` |
 | `FCM_TIMEOUT_SECONDS` | `10` | Tiempo de espera de cada llamada a FCM |
 
+## Recordatorios de eventos (TG-75)
+
+La tarea `event-notifications` (registrada en `register_jobs`, `app/infrastructure/scheduler/jobs.py`) ejecuta `EventNotificationService.run()` cada `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` segundos (`300` por defecto, debe ser > 0) y envía un push a quien quiere saber de cada evento de los próximos 7 días, una sola vez por antelación (1 h, 1 d o 7 d) y en su idioma. No lanza nunca: un error en un evento o en un usuario se registra y el resto continúa. Decisión y reglas: `obsidian_vault/decisions/0039-recordatoris-d-esdeveniments-amb-el-planificador.md`.
+
+- **Quién:** usuarios activos con al menos un dispositivo registrado que estén suscritos al evento, con una preferencia guardada que coincida (categoría y radio) o que nunca hayan guardado ninguna (por defecto: todas las categorías, 1 día). Una preferencia guardada sin categorías (notificaciones apagadas) nunca recibe el aviso, aunque esté suscrito.
+- **Una vez:** cada aviso se reclama en `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) antes de enviarlo; un envío fallido, o que no llega a ningún dispositivo, se marca `failed` y no se reintenta.
+- **Eventos:** la tarea los lee con `EventService.upcoming(7)`, con la misma caché de Redis y TTL que la API (no llama a las fuentes más a menudo).
+- **Endpoint de prueba:** `POST /api/admin/events/{event_id}/push-test` (rol admin) envía el aviso solo a los dispositivos del administrador que llama, en su idioma y con la antelación que toca ahora (o 1 día), y no registra nada. Responde 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
+
 ## Quiz diario
 
 Una pregunta de astrofísica por día UTC, la misma para todos, en catalán, castellano o inglés (TG-60). Contrato: `obsidian_vault/arquitectura/contracte-quiz.md`.
