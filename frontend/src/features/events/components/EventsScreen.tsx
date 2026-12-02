@@ -384,9 +384,16 @@ export function EventsScreen() {
           showsVerticalScrollIndicator={false}
         />
         {wide && (
-          // Above the floating tab bar, whose height already has the bottom safe area.
+          // Above the floating tab bar, whose height already has the bottom safe area. Only while
+          // the tab is on top: the tab stays mounted under other screens, and the panel would
+          // take their Escape (web) and back button (Android).
           <View style={{ paddingBottom: Math.max(0, tabBarInset - insets.bottom) }}>
-            <EventSheet side event={selected} onClose={closeSheet} {...sheetActions} />
+            <EventSheet
+              side
+              event={focused ? selected : null}
+              onClose={closeSheet}
+              {...sheetActions}
+            />
           </View>
         )}
       </View>
