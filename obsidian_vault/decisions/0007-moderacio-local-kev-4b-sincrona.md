@@ -1,7 +1,7 @@
 ---
 titol: "Moderació local amb Kev-4B i crida síncrona"
 tipus: adr
-estat: acceptada
+estat: substituida
 data: "2026-10-07"
 us: ["TG-85", "TG-81", "TG-101"]
 font: "memòria §3.4.1, §2.5.3; incepció 2 §6 (02-10-2026); Taiga: backlog (llistat de US, 2026-10-07)"
@@ -9,6 +9,9 @@ etiquetes: [adr, moderacio, kev-4b, privacitat]
 ---
 
 # ADR-0007 · Moderació local amb Kev-4B i crida síncrona
+
+> [!warning] Substituïda
+> Aquesta ADR la substitueix [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] (TG-101, 02/12/2026), encara `proposada`. Es conserva com a registre històric.
 
 ## Context
 

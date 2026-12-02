@@ -3,7 +3,7 @@ titol: "Component: api"
 tipus: component
 estat: vigent
 data: "2026-12-03"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75"]
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101"]
 font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). Abans de difondre una publicació o un missatge de xat consulta [[moderation]] de manera síncrona. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], proposada); encara no hi ha client. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 
@@ -31,7 +31,7 @@ Estructura hexagonal: [[backend-hexagonal]].
 ## Interfícies
 
 - Qui el crida: [[nginx-proxy-manager]] (`proxy_pass`), que rep REST/WSS de l'app Android i del navegador d'admin; Spotwise, per `GET /api/events/active` i `/upcoming` ([[contracte-spotwise]]). El llistat filtrable de l'app és `GET /api/events` (TG-51), públic; filtres i errors a [[contracte-esdeveniments]].
-- A qui crida: [[postgres]] (font de veritat), [[redis]] (cache i pub/sub), [[moderation]] (HTTP síncron), NASA, APIs de meteorologia i contaminació lumínica, FCM, i Google (JWKS) ([[serveis-externs]]). Comparteix el volum de media amb nginx-proxy-manager.
+- A qui crida: [[postgres]] (font de veritat), [[redis]] (cache i pub/sub), [[moderation]] (HTTP, previst), NASA, APIs de meteorologia i contaminació lumínica, FCM, i Google (JWKS) ([[serveis-externs]]). Comparteix el volum de media amb nginx-proxy-manager.
 
 ## Healthcheck (TG-49)
 
@@ -127,7 +127,7 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0003-un-sol-proces-fastapi]]
 - [[0004-arquitectura-hexagonal-i-tdd-al-domini]]
 - [[0005-redis-nomes-com-a-cache-lazy]]
-- [[0007-moderacio-local-kev-4b-sincrona]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]
 - [[0008-google-oauth2-pkce-jwks-i-sessio-propia]]
 - [[0018-errors-rfc-9457-amb-codis-estables]]
 - [[0022-logging-json-global-amb-stdlib]]
