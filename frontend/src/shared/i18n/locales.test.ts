@@ -212,6 +212,8 @@ describe('locales', () => {
     'events.details.title',
     'events.details.loading',
     'events.details.notAvailable',
+    'events.details.retry',
+    'events.details.retryHint',
     'events.details.sectionData',
     'events.details.sectionExplanation',
     'events.details.apsis.perigee',
@@ -252,6 +254,7 @@ describe('locales', () => {
     ...prefixed('events.details.local', [
       'title',
       'locating',
+      'loading',
       'denied',
       'ask',
       'openSettings',
