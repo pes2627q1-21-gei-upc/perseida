@@ -25,7 +25,7 @@ const mockQuery = {
   isError: false,
   refetch: mockRefetch,
 };
-const mockUseEventDetails = jest.fn((..._args: unknown[]) => mockQuery);
+const mockUseEventDetails = jest.fn<typeof mockQuery, unknown[]>(() => mockQuery);
 jest.mock('../../hooks/useEventDetails', () => ({
   useEventDetails: (...args: unknown[]) => mockUseEventDetails(...args),
 }));
