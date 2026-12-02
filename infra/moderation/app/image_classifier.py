@@ -3,7 +3,7 @@
 import io
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.classifiers import UnreadableImageError
 
@@ -11,6 +11,10 @@ from app.classifiers import UnreadableImageError
 MAX_PIXELS = 50_000_000
 # The processor rescales to 224: there is no point in working on a larger image.
 _WORKING_SIZE = (448, 448)
+# Pillow reports phone MPO photos through its JPEG parser.
+_OPENABLE = ("JPEG", "PNG", "WEBP", "GIF")
+# What shows through a transparent image depends on the viewer's background.
+_BACKGROUNDS = ("white", "black")
 
 
 def nsfw_probability(
@@ -24,19 +28,41 @@ def nsfw_probability(
         return float(torch.softmax(logits, -1)[0, index])
 
 
+def _check(image: Image.Image) -> None:
+    """Reject, before decoding, what is not going to be evaluated."""
+    if image.width * image.height > MAX_PIXELS:
+        raise UnreadableImageError
+    # MPO (phone photos) holds extra pictures, not an animation: only the
+    # first one is evaluated.
+    if image.format != "MPO" and getattr(image, "n_frames", 1) > 1:
+        raise UnreadableImageError
+    # High depth modes (I, I;16..., F) are clipped by the conversion to RGB.
+    if image.mode.startswith(("I", "F")):
+        raise UnreadableImageError
+
+
 def _decode(data: bytes) -> Image.Image:
-    with Image.open(io.BytesIO(data)) as image:
-        if image.width * image.height > MAX_PIXELS:
-            raise UnreadableImageError
-        # MPO (phone photos) holds extra pictures, not an animation: only the
-        # first one is evaluated.
-        if image.format != "MPO" and getattr(image, "n_frames", 1) > 1:
-            raise UnreadableImageError
+    """Return a reduced and upright copy, RGBA if it has transparency."""
+    with Image.open(io.BytesIO(data), formats=_OPENABLE) as image:
+        _check(image)
         # Only has an effect on JPEG: decodes at a reduced scale.
         image.draft("RGB", _WORKING_SIZE)
-        rgb = image.convert("RGB")
-    rgb.thumbnail(_WORKING_SIZE)
-    return rgb
+        reduced = image.convert("RGBA" if image.has_transparency_data else "RGB")
+    reduced.thumbnail(_WORKING_SIZE)
+    # EXIF orientation, applied once the image is small.
+    return ImageOps.exif_transpose(reduced)
+
+
+def _views(image: Image.Image) -> list[Image.Image]:
+    """The RGB images to evaluate: one per background if it has transparency."""
+    if image.mode == "RGB":
+        return [image]
+    return [
+        Image.alpha_composite(Image.new("RGBA", image.size, color), image).convert(
+            "RGB"
+        )
+        for color in _BACKGROUNDS
+    ]
 
 
 class FalconsaiImageClassifier:
@@ -52,8 +78,11 @@ class FalconsaiImageClassifier:
 
     def classify(self, data: bytes) -> float:
         try:
-            image = _decode(data)
+            views = _views(_decode(data))
         # Pillow raises many types on corrupt data.
         except Exception:
             raise UnreadableImageError from None
-        return nsfw_probability(self._model, self._processor, image, self._nsfw_index)
+        return max(
+            nsfw_probability(self._model, self._processor, view, self._nsfw_index)
+            for view in views
+        )
