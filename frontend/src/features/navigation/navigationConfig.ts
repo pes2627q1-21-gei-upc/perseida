@@ -1,7 +1,7 @@
 import type { Icon } from 'phosphor-react-native';
 import { Chats, House, Planet, Trophy, User } from 'phosphor-react-native';
 
-export type TabRouteName = 'index' | 'events' | 'chat' | 'gamification' | 'profile';
+export type TabRouteName = 'index' | 'events/index' | 'chat' | 'gamification' | 'profile';
 export type HiddenRouteName = 'map' | 'apod' | 'quiz' | 'notification-preferences';
 export type HiddenNestedRouteName =
   | 'meeting-points/[eventId]'
@@ -10,7 +10,8 @@ export type HiddenNestedRouteName =
   | 'outings/[id]/index'
   | 'outings/[id]/edit'
   | 'zones/[eventId]'
-  | 'users/[id]';
+  | 'users/[id]'
+  | 'events/[id]';
 
 export interface TabItem {
   name: TabRouteName;
@@ -32,7 +33,7 @@ export const TAB_CONFIG: readonly TabItem[] = [
     testID: 'tab-home',
   },
   {
-    name: 'events',
+    name: 'events/index',
     titleKey: 'nav.events',
     shortTitleKey: 'nav.short.events',
     icon: Planet,
@@ -79,4 +80,5 @@ export const HIDDEN_NESTED_ROUTES: readonly HiddenNestedRouteName[] = [
   'outings/[id]/edit',
   'zones/[eventId]',
   'users/[id]',
+  'events/[id]',
 ] as const;
