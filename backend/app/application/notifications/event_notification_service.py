@@ -184,8 +184,10 @@ class EventNotificationService:
         candidate: ReminderCandidate,
         lead_time: LeadTime,
     ) -> tuple[int, int]:
-        """Return ``(sent, failed)``: both 0 when another run claimed it first. A send that
-        reaches no device counts as failed."""
+        """Return ``(sent, failed)``: both 0 when another run claimed it first.
+
+        A send that reaches no device counts as failed.
+        """
         user_id = candidate.user_id
         if not await self._log.claim(user_id, event.id, lead_time, DeliveryStatus.SENT):
             return 0, 0
