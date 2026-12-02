@@ -32,12 +32,42 @@ beforeEach(() => {
   N.__reset();
   N.addNotificationResponseReceivedListener.mockClear();
   N.getLastNotificationResponseAsync.mockClear();
+  N.clearLastNotificationResponse.mockClear();
   mockRouter.navigate.mockClear();
 });
 
 afterEach(() => jest.restoreAllMocks());
 
 describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
+  it('forgets the response once handled, so a remount (logout, login) never replays it', async () => {
+    N.__setLastResponse(reminder('ghost'));
+    const first = await renderHook(() => useReminderNavigation(true));
+    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledTimes(1));
+    expect(N.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
+    await first.unmount();
+
+    await renderHook(() => useReminderNavigation(true));
+    await waitFor(() => expect(N.getLastNotificationResponseAsync).toHaveBeenCalledTimes(2));
+
+    expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets the response also when the tap arrives through the listener', async () => {
+    await renderHook(() => useReminderNavigation(true));
+
+    await act(async () => N.__emitResponse(reminder('live')));
+
+    expect(N.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not clear the response of a notification that is not a reminder', async () => {
+    await renderHook(() => useReminderNavigation(true));
+
+    await act(async () => N.__emitResponse(reminderResponse({ type: 'chat_message' }, 'chat')));
+
+    expect(N.clearLastNotificationResponse).not.toHaveBeenCalled();
+  });
+
   it('opens the map with the event when a reminder is tapped', async () => {
     await renderHook(() => useReminderNavigation(true));
 

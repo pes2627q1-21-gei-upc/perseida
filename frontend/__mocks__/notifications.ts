@@ -22,6 +22,9 @@ export function createNotificationsMock() {
       return { remove: jest.fn(() => void responseListeners.delete(listener)) };
     }),
     getLastNotificationResponseAsync: jest.fn(async () => lastResponse),
+    clearLastNotificationResponse: jest.fn(() => {
+      lastResponse = null;
+    }),
     setNotificationHandler: jest.fn((next: unknown) => {
       handler = next;
     }),
