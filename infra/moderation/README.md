@@ -2,7 +2,41 @@
 
 Servei de moderació de Perseida (TG-101). És un projecte independent: no importa res de `backend/`.
 
-Encara no hi ha models reals: els proveïdors per defecte de `app/classifiers.py` no estan implementats (tasca 2/7), de manera que el servei arrencat tal qual registra la fallada i acaba.
+## Models
+
+Els proveïdors per defecte són a `app/classifiers.py`. El servei no descarrega cap pes: tots els fitxers han d'existir abans d'arrencar.
+
+- **Text:** primer les regles de spam (`app/spam.py`; si coincideixen, `flagged` amb categoria `spam` sense cridar el model) i després Sing-Guard 0.8B (GGUF) servit per un `llama-server` fill a `127.0.0.1:18081` (`-t 1 -np 1 -c 2048`). Només s'accepta (`allow`) si la primera línia de la sortida és `safe`. La sortida del fill es descarta.
+- **Imatge:** `Falconsai/nsfw_image_detection` amb `torch` (CPU, un fil) i `transformers`.
+
+Les avaluacions es fan d'una en una, text i imatge compartint torn; `/health` respon mentrestant. Si `llama-server` mor, el servei acaba amb codi 1. En apagar-se, el servei atura el fill; no està cobert l'apagat mentre els models encara es carreguen.
+
+### Categories de text
+
+| Categoria | Origen |
+|---|---|
+| `spam` | regles |
+| `sexual`, `crime_violence`, `unethical`, `cybersecurity`, `agent_safety`, `political`, `animal_abuse` | lletra A a G de la resposta del model |
+| `null` | resposta marcada sense categoria reconeguda |
+
+### Límits d'imatge
+
+- Cos de `MODERATION_IMAGE_MAX_BYTES` com a màxim.
+- Més de 50 milions de píxels (mida declarada, abans de descodificar): `UNREADABLE_IMAGE`.
+- Les imatges animades es rebutgen (`UNREADABLE_IMAGE`); de les fotos MPO només s'avalua la primera.
+- S'avalua una còpia RGB reduïda a 448 px com a màxim.
+
+### Provisional, no validat
+
+- La qualitat de les regles de spam i dels dos models, i el llindar d'imatge.
+- La categoria de text: la resposta es talla a 8 tokens.
+- Els temps màxims: 60 s per petició al model de text i 120 s per arrencar `llama-server`.
+- El límit de 50 milions de píxels.
+
+### Limitacions observades en local
+
+- Un text de menys de 1000 caràcters amb molts emojis o caràcters CJK poc freqüents pot superar el context de `llama-server` (`-c 2048`): la resposta és 500 `INTERNAL_ERROR`.
+- El model de text pot manipular-se; el veredicte no és una garantia.
 
 ## Execució i comprovacions
 
@@ -10,6 +44,9 @@ Des de `infra/moderation/`:
 
 ```bash
 uv sync --locked
+MODERATION_LLAMA_SERVER_BIN=/ruta/llama-server \
+MODERATION_TEXT_MODEL_PATH=/ruta/model.gguf \
+MODERATION_IMAGE_MODEL_DIR=/ruta/nsfw_image_detection \
 uv run uvicorn --factory app.main:create_app
 uv run pytest --cov
 uv run ruff check .
@@ -50,7 +87,12 @@ El contingut avaluat no s'escriu mai als logs ni es repeteix als errors.
 
 | Variable | Per defecte | Valors vàlids |
 |---|---|---|
+| `MODERATION_LLAMA_SERVER_BIN` | cap (obligatòria) | fitxer binari `llama-server` |
+| `MODERATION_TEXT_MODEL_PATH` | cap (obligatòria) | fitxer GGUF de Sing-Guard |
+| `MODERATION_IMAGE_MODEL_DIR` | cap (obligatòria) | directori amb el model d'imatge |
 | `MODERATION_IMAGE_THRESHOLD` | `0.5` | de 0 a 1 |
 | `MODERATION_IMAGE_MAX_BYTES` | `10485760` | enter positiu |
 
-Un valor no vàlid impedeix arrencar.
+Un valor no vàlid impedeix arrencar. Si falta un camí o no existeix, la càrrega falla i el procés acaba amb codi 1.
+
+`torch` ve de l'índex CPU de PyTorch (`pyproject.toml`).

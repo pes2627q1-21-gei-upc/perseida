@@ -1,5 +1,6 @@
 """Moderation service app (TG-101)."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
@@ -71,11 +72,15 @@ class _LimitedTextRoute(APIRoute):
         return limited
 
 
-async def _classify[In, Out](classify: Callable[[In], Out], content: In) -> Out:
+async def _classify[In, Out](
+    lock: asyncio.Lock, classify: Callable[[In], Out], content: In
+) -> Out:
     # Errors are handled here: one escaping the app would be logged by the server
     # with its message, which may quote the content.
     try:
-        return await run_in_threadpool(classify, content)
+        # One evaluation at a time, shared by text and image.
+        async with lock:
+            return await run_in_threadpool(classify, content)
     except UnreadableImageError:
         raise UnreadableImageProblemError from None
     except Exception as exc:
@@ -116,11 +121,13 @@ def create_app(
 ) -> FastAPI:
     settings = load_settings()
     loader = ModelLoader(text_provider, image_provider)
+    evaluation_lock = asyncio.Lock()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         loader.start()
         yield
+        loader.close()
 
     app = FastAPI(title="Perseida moderation", lifespan=lifespan)
     register_problem_handlers(app)
@@ -143,7 +150,9 @@ def create_app(
     # The body is validated before the handler runs, so before the readiness check.
     @text_router.post("/evaluate/text")
     async def evaluate_text(body: TextRequest) -> TextResult:
-        prediction = await _classify(ready_models().text.classify, body.text)
+        prediction = await _classify(
+            evaluation_lock, ready_models().text.classify, body.text
+        )
         return _text_result(prediction)
 
     app.include_router(text_router)
@@ -155,7 +164,7 @@ def create_app(
         )
         if not data:
             raise UnreadableImageProblemError
-        score = await _classify(ready_models().image.classify, data)
+        score = await _classify(evaluation_lock, ready_models().image.classify, data)
         return _image_result(score, settings.image_threshold)
 
     return app

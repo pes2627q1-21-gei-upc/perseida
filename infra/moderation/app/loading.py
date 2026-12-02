@@ -41,6 +41,7 @@ class ModelLoader:
 
     def _load(self) -> None:
         stage = "text_loading"
+        text: TextClassifier | None = None
         try:
             text = self._text_provider()
             stage = "image_loading"
@@ -54,7 +55,21 @@ class ModelLoader:
             logger.critical(
                 "model startup failed: stage=%s error=%s", stage, type(exc).__name__
             )
+            if text is not None:
+                _close(text)
             logging.shutdown()
             # Raising would only end this thread and leave the service loading.
             os._exit(1)
         self.models = Models(text=text, image=image)
+
+    def close(self) -> None:
+        # A load still in progress is not covered.
+        if self.models is not None:
+            _close(self.models.text)
+
+
+def _close(classifier: TextClassifier) -> None:
+    try:
+        classifier.close()
+    except BaseException as exc:
+        logger.error("model close failed: error=%s", type(exc).__name__)

@@ -8,6 +8,8 @@ dependencies = [
     "httpx==0.28.1",
     "pillow==13.0.0",
     "pydantic==2.14.1",
+    "torch==2.15.0+cpu",
+    "transformers==5.25.1",
     "uvicorn==0.54.0",
 ]
 
@@ -23,8 +25,20 @@ dev = [
     "ruff==0.16.10",
 ]
 
+# CPU-only build of torch: the one on PyPI brings the CUDA libraries.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
 [tool.bandit]
 # ``bandit -c pyproject.toml -r app -ll --ignore-nosec``, as in backend/ (TG-383).
+# B615 asks to pin a Hub revision. Models are only loaded from a local directory
+# with ``local_files_only=True``: nothing is downloaded.
+skips = ["B615"]
 
 [tool.ruff]
 target-version = "py314"
@@ -45,6 +59,12 @@ python_version = "3.14"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["^\\.venv/"]
+
+# transformers brings httpx2, which Starlette's TestClient then uses; the tests
+# annotate ``httpx.Response``.
+[[tool.mypy.overrides]]
+module = ["httpx2", "httpx2.*"]
+follow_imports = "skip"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
