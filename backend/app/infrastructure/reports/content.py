@@ -1,17 +1,18 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import Select, or_, select
+from sqlalchemy import Select, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.reports.models import ReportedContent, ReportedContentType
-from app.infrastructure.chat.tables import ChatMessageRow
+from app.infrastructure.chat.tables import ChatMessageRow, ChatRoomRow
 from app.infrastructure.direct_chat.tables import (
     DirectConversationRow,
     DirectMessageRow,
 )
-from app.infrastructure.outings.tables import OutingRow
+from app.infrastructure.events.tables import EventSubscriptionRow
+from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.posts.tables import PostRow
 
@@ -20,8 +21,21 @@ _Lookup = Select[*tuple[Any, ...]]
 
 
 def _chat_message(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
-    return select(col(ChatMessageRow.author_id), col(ChatMessageRow.text)).where(
-        col(ChatMessageRow.id) == content_id
+    # The same access as the chat itself: the subscribers of the event or the
+    # participants of the outing see the room. For anyone else the message does not
+    # exist (the same answer as an id that was never used).
+    subscribed = exists().where(
+        col(EventSubscriptionRow.event_id) == col(ChatRoomRow.event_id),
+        col(EventSubscriptionRow.user_id) == reporter_id,
+    )
+    participating = exists().where(
+        col(OutingParticipantRow.outing_id) == col(ChatRoomRow.outing_id),
+        col(OutingParticipantRow.user_id) == reporter_id,
+    )
+    return (
+        select(col(ChatMessageRow.author_id), col(ChatMessageRow.text))
+        .join(ChatRoomRow, col(ChatRoomRow.id) == col(ChatMessageRow.room_id))
+        .where(col(ChatMessageRow.id) == content_id, or_(subscribed, participating))
     )
 
 

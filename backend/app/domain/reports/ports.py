@@ -64,5 +64,7 @@ class ReportableContent(Protocol):
         reporter_id: uuid.UUID,
     ) -> ReportedContent | None:
         """Return the content, or None if it does not exist or ``reporter_id``
-        cannot see it (a direct message of another conversation)."""
+        cannot see it (a direct message of another conversation, or a chat message
+        of an event she is not subscribed to or an outing she does not take part
+        in)."""
         ...

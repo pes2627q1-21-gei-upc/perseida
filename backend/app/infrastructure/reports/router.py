@@ -72,8 +72,9 @@ _MODERATOR_OR_ADMIN = Depends(require_role(Role.MODERATOR, Role.ADMIN))
     description=(
         "Denuncia un missatge de xat, un missatge directe, una sortida o una "
         "publicació d'una altra usuària. Queda pendent de revisió. Un missatge "
-        "directe només el pot denunciar qui és a la conversa; per a la resta, és "
-        "com si no existís."
+        "directe només el pot denunciar qui és a la conversa, i un missatge de xat "
+        "qui està subscrita a l'esdeveniment o participa a la sortida; per a la "
+        "resta, és com si no existís."
     ),
     response_description="La denúncia creada, pendent de revisió.",
     responses={

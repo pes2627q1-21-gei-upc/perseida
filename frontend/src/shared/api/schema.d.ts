@@ -661,7 +661,7 @@ export interface paths {
     put?: never;
     /**
      * Denuncia un contingut
-     * @description Denuncia un missatge de xat, un missatge directe, una sortida o una publicació d'una altra usuària. Queda pendent de revisió. Un missatge directe només el pot denunciar qui és a la conversa; per a la resta, és com si no existís.
+     * @description Denuncia un missatge de xat, un missatge directe, una sortida o una publicació d'una altra usuària. Queda pendent de revisió. Un missatge directe només el pot denunciar qui és a la conversa, i un missatge de xat qui està subscrita a l'esdeveniment o participa a la sortida; per a la resta, és com si no existís.
      */
     post: operations['create_report'];
     delete?: never;
