@@ -49,6 +49,15 @@ describe('UserName (TG-669 criterion 1)', () => {
     expect(link).toHaveStyle({ minHeight: 24, justifyContent: 'center' });
   });
 
+  it('is at least 24 wide too, so a short name still reaches the touch minimum with the slop', async () => {
+    await render(<UserName userId="u-1" name="Jo" textStyle={{ fontSize: 12 }} />);
+
+    const link = screen.getByRole('link', { name: 'Jo' });
+    const slop = link.props.hitSlop as number;
+    expect(link).toHaveStyle({ minWidth: 24 });
+    expect(24 + 2 * slop).toBe(touch.min);
+  });
+
   it('can be tapped from at least 44 pt around it, without growing the line', async () => {
     await render(<UserName userId="u-1" name="Marta Vidal" />);
 
