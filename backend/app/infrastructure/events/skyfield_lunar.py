@@ -18,11 +18,14 @@ logger = logging.getLogger(__name__)
 # Mean lunar radius (IAU/NASA Moon fact sheet), used for the angular diameter.
 MOON_RADIUS_KM = 1737.4
 
-# Apsis rule: the Moon is "at perigee" (or "apogee") when its distance is within
-# about 1.3 % of the mean perigee (363,300 km) or mean apogee (405,500 km).
-# Real perigees range 356,400-370,400 km and apogees 404,000-406,700 km, so every
-# true perigee/apogee of a lunation is flagged, and the mean distance
-# (384,400 km) never is.
+# ``apsis`` flags the Moon as NEAR perigee or apogee at the instant, not the exact
+# apsis: "perigee" when its distance is at most PERIGEE_MAX_KM (368,000 km, about
+# 1.3 % above the mean perigee of 363,300 km) and "apogee" when it is at least
+# APOGEE_MIN_KM (400,500 km, about 1.2 % below the mean apogee of 405,500 km);
+# otherwise None. Real perigees range 356,400-370,400 km, so a weak perigee
+# (above 368,000 km) is not flagged, and the Moon is also flagged for hours
+# around a perigee, not only at its minimum. The mean distance (384,400 km) is
+# never flagged.
 PERIGEE_MAX_KM = 368_000.0
 APOGEE_MIN_KM = 400_500.0
 
