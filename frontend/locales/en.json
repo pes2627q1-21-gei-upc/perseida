@@ -131,7 +131,7 @@
       },
       "resolve": {
         "dismissed": "Dismissed",
-        "hint": "Report of {{type}} for {{reason}}",
+        "name": "{{action}}: report of {{type}} for {{reason}}",
         "reviewed": "Reviewed"
       },
       "resolved": {

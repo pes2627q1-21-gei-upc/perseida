@@ -131,7 +131,7 @@
       },
       "resolve": {
         "dismissed": "Descartada",
-        "hint": "Denuncia de {{type}} por {{reason}}",
+        "name": "{{action}}: denuncia de {{type}} por {{reason}}",
         "reviewed": "Revisada"
       },
       "resolved": {

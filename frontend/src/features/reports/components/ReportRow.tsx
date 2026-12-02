@@ -25,8 +25,10 @@ export function ReportRow({ report, wide, busy, onResolve }: Props) {
   const styles = rowStyles(useTheme(), wide);
   const type = t(`admin.reports.type.${report.content_type}`);
   const reason = t(`admin.reports.reason.${report.reason}`);
-  // Two identical buttons on every row: the hint says which report each one is for (WCAG 2.5.3).
-  const resolveHint = t('admin.reports.resolve.hint', { type, reason });
+  // Two identical buttons on every row: the accessible name says which report each one is for. A
+  // hint would not do: react-native-web drops it, and on the web panel every button was just
+  // «Revisada» (WCAG 2.4.6). The name starts with the visible label (WCAG 2.5.3).
+  const resolveName = (action: string) => t('admin.reports.resolve.name', { action, type, reason });
 
   return (
     <View testID="report-row" role="listitem" style={styles.row}>
@@ -48,13 +50,13 @@ export function ReportRow({ report, wide, busy, onResolve }: Props) {
         <View style={styles.actions}>
           <QuietButton
             label={t('admin.reports.resolve.reviewed')}
-            accessibilityHint={resolveHint}
+            accessibilityLabel={resolveName(t('admin.reports.resolve.reviewed'))}
             busy={busy}
             onPress={() => onResolve(report.id, 'reviewed')}
           />
           <QuietButton
             label={t('admin.reports.resolve.dismissed')}
-            accessibilityHint={resolveHint}
+            accessibilityLabel={resolveName(t('admin.reports.resolve.dismissed'))}
             busy={busy}
             onPress={() => onResolve(report.id, 'dismissed')}
           />
