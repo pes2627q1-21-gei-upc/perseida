@@ -274,4 +274,23 @@ describe('SupervisionScreen (TG-79)', () => {
     const meta = await screen.findByText(/Launch Library 2$/);
     expect(meta.props.children).not.toContain(' – ');
   });
+
+  it('criterion 2: a range inside the same minute keeps its end, with the seconds', async () => {
+    serve({
+      events: () =>
+        jsonResponse({
+          items: [
+            supervisedEvent({
+              starts_at: '2026-11-20T21:00:05Z',
+              ends_at: '2026-11-20T21:00:45Z',
+            }),
+          ],
+          next_cursor: null,
+        }),
+    });
+    await renderScreen();
+
+    expect(await screen.findByText(/21:00:05 – .+21:00:45 UTC/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/21:00:05 – .+21:00:45 UTC\./)).toBeOnTheScreen();
+  });
 });
