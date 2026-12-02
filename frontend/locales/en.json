@@ -688,6 +688,10 @@
       "denied": "We do not have permission to see where you are. For this filter, turn on location in your device settings. You can still save your preferences.",
       "unavailable": "We cannot tell where you are right now. Check that location is on for your device and try again."
     },
+    "reminders": {
+      "channel": "Event reminders",
+      "channelDescription": "Alerts before the astronomical events you follow or care about."
+    },
     "retry": "Try again",
     "retryHint": "Reloads the preferences",
     "save": "Save",

@@ -688,6 +688,10 @@
       "denied": "No tenemos permiso para ver dónde estás. Si quieres este filtro, activa la ubicación en los ajustes del dispositivo. Puedes guardar las preferencias igualmente.",
       "unavailable": "Ahora mismo no podemos saber dónde estás. Comprueba que la ubicación del dispositivo esté activada e inténtalo de nuevo."
     },
+    "reminders": {
+      "channel": "Recordatorios de eventos",
+      "channelDescription": "Avisos antes de los eventos astronómicos que sigues o que te interesan."
+    },
     "retry": "Volver a intentarlo",
     "retryHint": "Vuelve a cargar las preferencias",
     "save": "Guardar",

@@ -688,6 +688,10 @@
       "denied": "No tenim permís per veure on ets. Si vols aquest filtre, activa la ubicació als ajustos del dispositiu. Pots desar les preferències igualment.",
       "unavailable": "Ara mateix no podem saber on ets. Comprova que la ubicació del dispositiu estigui activada i torna-ho a provar."
     },
+    "reminders": {
+      "channel": "Recordatoris d'esdeveniments",
+      "channelDescription": "Avisos abans dels esdeveniments astronòmics que segueixes o que t'interessen."
+    },
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les preferències",
     "save": "Desa",
