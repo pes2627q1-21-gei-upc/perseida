@@ -1,18 +1,18 @@
-import { CaretLeft, CheckCircle, CircleIcon, XCircle } from 'phosphor-react-native';
+import { CheckCircle, CircleIcon, XCircle } from 'phosphor-react-native';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { useTheme } from '../../../shared/theme';
-import { GlassPanel, QuietButton } from '../../../shared/ui';
+import { GlassPanel } from '../../../shared/ui';
 import type { QuizResult, QuizToday } from '../api/quiz';
 import { QuizPage } from './QuizPage';
 
 interface Props {
   question: QuizToday;
   result: QuizResult;
-  /** Back to the menu with a button of the app, not only the system one. */
-  onBack: () => void;
+  /** Height the TopBar covers from the top. */
+  topInset: number;
 }
 
 /** Key of the words that say what an option was in the result (criterion 9: not only colour). */
@@ -26,13 +26,16 @@ function optionTag(position: number, result: QuizResult): string | null {
 }
 
 /** Result of today's question: right or not, the options, the explanation and the source. */
-export function QuizResultView({ question, result, onBack }: Props) {
+export function QuizResultView({ question, result, topInset }: Props) {
   const { t } = useTranslation();
   const { colors, iconSizes, spacing, touch, typography } = useTheme();
   const source = safeHttpsUrl(result.source_url);
 
   return (
-    <QuizPage title={t(result.correct ? 'quiz.result.right' : 'quiz.result.wrong')}>
+    <QuizPage
+      title={t(result.correct ? 'quiz.result.right' : 'quiz.result.wrong')}
+      topInset={topInset}
+    >
       <GlassPanel>
         <View style={{ gap: spacing.md }}>
           <Text style={[typography.bodyStrong, { color: colors.text.primary }]}>
@@ -103,12 +106,6 @@ export function QuizResultView({ question, result, onBack }: Props) {
       <Text style={[typography.body, { color: colors.text.primary, textAlign: 'center' }]}>
         {t('quiz.result.comeBack')}
       </Text>
-
-      <QuietButton
-        label={t('quiz.backHome')}
-        icon={<CaretLeft size={iconSizes.sm} color={colors.text.primary} />}
-        onPress={onBack}
-      />
     </QuizPage>
   );
 }
