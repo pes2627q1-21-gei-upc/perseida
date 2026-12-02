@@ -137,14 +137,34 @@ async def test_tg54_c3_an_unknown_designation_is_not_found(
     assert error.value.code == ASTEROID_NOT_FOUND
 
 
+@pytest.mark.parametrize(
+    ("designation", "message"),
+    [
+        # Real answers of CAD (02/12/2026, review of PR #205).
+        ("*", "invalid character in designation"),
+        ("P/2019", "specified object was not found"),
+    ],
+)
 @respx.mock
-async def test_tg54_c6_another_400_is_unavailable_not_not_found(
+async def test_tg54_c3_any_400_for_a_designation_is_not_found(
+    client: JplClient, designation: str, message: str
+) -> None:
+    respx.get(CAD_URL).respond(400, json={"message": message, "code": "400"})
+
+    with pytest.raises(NotFoundError) as error:
+        await client.of(designation, 10, 0.2)
+
+    assert error.value.code == ASTEROID_NOT_FOUND
+
+
+@respx.mock
+async def test_tg54_c6_a_400_for_the_list_is_unavailable_not_not_found(
     client: JplClient,
 ) -> None:
     respx.get(CAD_URL).respond(400, json={"message": "invalid value", "code": "400"})
 
     with pytest.raises(ExternalServiceError) as error:
-        await client.of("99942", 10, 0.2)
+        await client.upcoming(30, 0.05)
 
     assert error.value.code == ASTEROID_DATA_UNAVAILABLE
 
