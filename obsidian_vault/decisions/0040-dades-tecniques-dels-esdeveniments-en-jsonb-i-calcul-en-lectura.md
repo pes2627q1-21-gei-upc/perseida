@@ -39,6 +39,8 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
    - Cap avís de fallada no porta les coordenades: només la data o l'id de l'esdeveniment.
    - nginx limita més la fitxa amb `lat` i `lon` amb una zona pròpia, `events_geo_per_ip` (30 per minut per IP, ràfega de 5, clau `$realip_remote_addr`), a més d'`events_per_ip`, perquè la quota de l'USNO no està documentada i el 429 és el mateix `RATE_LIMITED` ([[nginx-proxy-manager#Límit de peticions (TG-351)]]).
 10. **Frontend:** ruta oculta `/events/[id]` (la pestanya Esdeveniments passa a `events/index.tsx`), només en línia i sense cache fora de línia; el client arrodoneix la posició a 2 decimals abans d'enviar-la ([[frontend#Fitxa tècnica d'un esdeveniment (TG-55)]]).
+    - **Ubicació automàtica (a validar per l'equip):** en obrir la fitxa d'un eclipsi solar el client demana la ubicació sense que l'usuari ho hagi de fer, i la pàgina no es bloqueja mai si es denega (es pot tornar a demanar i, després, anar als ajustos).
+    - **Limitació coneguda:** l'API de detall no porta el títol, així que si l'esdeveniment no és a la llista de 30 dies del mapa, la capçalera mostra el genèric «Fitxa tècnica» i la categoria. Seguiment possible: passar el títol com a paràmetre de la ruta o afegir-lo a l'API.
 
 ## Conseqüències
 
