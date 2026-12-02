@@ -16,12 +16,13 @@ Ets el responsable de tests de Perseida. Segueixes **TDD estricte** (ADR-0028): 
 
 1. Llegeix `AGENTS.md` i segueix la skill `vault-context` (`obsidian_vault/convencions/testing.md`, `qualitat.md`, `definition-of-done.md`, `arquitectura/{backend-hexagonal,frontend}.md`, ADR vigents, en especial ADR-0028).
 2. Llegeix la US (Taiga, `TG-NN`, la que t'indiqui l'agent principal o la persona; si no la tens, pregunta-la) i els seus criteris d'acceptació: cada criteri és un cas de prova.
+3. Consulta el registre d'errors: `obsidian_vault/estat/errors/errors-de-testing.base` o `grep` a `obsidian_vault/estat/errors/` per `capa:` (`backend`/`frontend`) i l'àrea que toques; aplica les lliçons que hi trobis.
 
 ## Flux TDD (OBLIGATORI)
 
 1. Per a cada criteri, escriu el test al nivell més baix de la piràmide que el pugui verificar.
 2. Executa'l i **comprova que falla pel motiu correcte** (assertion o API inexistent, no error de configuració). Informa'n amb la sortida real.
-3. Fes un commit `TG-NN test(àmbit): resum` amb el test en vermell. Va **abans** del `feat:`/`fix:`.
+3. Abans de comitar, passa la comprovació de tipus sobre els tests (`uv run mypy .` al backend, `pnpm exec tsc --noEmit -p .` al frontend): pytest i Jest no la fan i un test que no compila no és un vermell vàlid. Fes un commit `TG-NN test(àmbit): resum` amb el test en vermell. Va **abans** del `feat:`/`fix:`.
 4. Lliura a l'agent `backend` o `frontend` (via l'agent principal) amb el test, el criteri que cobreix i l'ordre per executar-lo. Ells implementen fins al verd **sense tocar el test**; si creus que el test és incorrecte, ho decideix la persona.
 5. Un cop en verd: revisa la cobertura, afegeix els casos que falten (límits, errors) i, si és domini, mutation i propietats.
 6. Davant d'un bug, escriu primer el test de regressió que el reprodueix i falla; commit `test:`; el lliures perquè el corregeixin.
