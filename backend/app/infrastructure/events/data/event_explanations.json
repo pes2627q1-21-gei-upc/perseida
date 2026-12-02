@@ -30,25 +30,25 @@
   "lunar": {
     "ca": {
       "title": "La Lluna i les seves fases",
-      "body": "La Lluna triga uns 29,5 dies a donar la volta a la Terra i, segons la posició que té respecte del Sol, en veiem més o menys part il·luminada. Aquests canvis són les fases lunars. De vegades la Lluna, el Sol i la Terra s'alineen i es produeix un eclipsi."
+      "body": "Segons la posició que té la Lluna respecte del Sol, en veiem més o menys part il·luminada. Aquests canvis són les fases lunars i es repeteixen aproximadament cada 29,5 dies. De vegades la Lluna, el Sol i la Terra s'alineen i es produeix un eclipsi."
     },
     "es": {
       "title": "La Luna y sus fases",
-      "body": "La Luna tarda unos 29,5 días en dar la vuelta a la Tierra y, según su posición respecto al Sol, vemos más o menos parte iluminada. Esos cambios son las fases lunares. A veces la Luna, el Sol y la Tierra se alinean y se produce un eclipse."
+      "body": "Según la posición de la Luna respecto al Sol, vemos más o menos parte iluminada. Esos cambios son las fases lunares y se repiten aproximadamente cada 29,5 días. A veces la Luna, el Sol y la Tierra se alinean y se produce un eclipse."
     },
     "en": {
       "title": "The Moon and its phases",
-      "body": "The Moon takes about 29.5 days to go around the Earth and, depending on its position relative to the Sun, we see more or less of it lit. These changes are the lunar phases. Sometimes the Moon, the Sun and the Earth line up and an eclipse happens."
+      "body": "Depending on the Moon's position relative to the Sun, we see more or less of it lit. These changes are the lunar phases, and they repeat about every 29.5 days. Sometimes the Moon, the Sun and the Earth line up and an eclipse happens."
     }
   },
   "lunar.new_moon": {
     "ca": {
       "title": "Quan la Lluna es fa invisible",
-      "body": "A la lluna nova, la Lluna és entre la Terra i el Sol i ens mostra la cara que no està il·luminada. No es veu, perquè surt i es pon amb el Sol i la part il·luminada mira cap a l'altre costat. Passa cada uns 29,5 dies, i les nits sense Lluna són les millors per observar estrelles i la Via Làctia."
+      "body": "A la lluna nova, la Lluna és entre la Terra i el Sol i ens mostra la cara que no està il·luminada. No es veu, perquè surt i es pon amb el Sol i la part il·luminada mira cap a l'altre costat. Passa aproximadament cada 29,5 dies, i les nits sense Lluna són les millors per observar estrelles i la Via Làctia."
     },
     "es": {
       "title": "Cuando la Luna se vuelve invisible",
-      "body": "En la luna nueva, la Luna está entre la Tierra y el Sol y nos muestra la cara que no está iluminada. No se ve, porque sale y se pone con el Sol y la parte iluminada mira hacia el otro lado. Ocurre cada unos 29,5 días, y las noches sin Luna son las mejores para observar estrellas y la Vía Láctea."
+      "body": "En la luna nueva, la Luna está entre la Tierra y el Sol y nos muestra la cara que no está iluminada. No se ve, porque sale y se pone con el Sol y la parte iluminada mira hacia el otro lado. Ocurre aproximadamente cada 29,5 días, y las noches sin Luna son las mejores para observar estrellas y la Vía Láctea."
     },
     "en": {
       "title": "When the Moon becomes invisible",
@@ -58,11 +58,11 @@
   "lunar.full_moon": {
     "ca": {
       "title": "La cara il·luminada de la Lluna",
-      "body": "A la lluna plena, la Terra és entre el Sol i la Lluna, i veiem tot el disc il·luminat. La Lluna surt quan el Sol es pon i es pon quan ell surt. Passa cada uns 29,5 dies, i la seva llum intensa dificulta veure objectes de cel profund i meteors dèbils."
+      "body": "A la lluna plena, la Terra és entre el Sol i la Lluna, i veiem tot el disc il·luminat. La Lluna surt quan el Sol es pon i es pon quan ell surt. Passa aproximadament cada 29,5 dies, i la seva llum intensa dificulta veure objectes de cel profund i meteors dèbils."
     },
     "es": {
       "title": "La cara iluminada de la Luna",
-      "body": "En la luna llena, la Tierra está entre el Sol y la Luna, y vemos todo el disco iluminado. La Luna sale cuando el Sol se pone y se pone cuando él sale. Ocurre cada unos 29,5 días, y su luz intensa dificulta ver objetos de cielo profundo y meteoros débiles."
+      "body": "En la luna llena, la Tierra está entre el Sol y la Luna, y vemos todo el disco iluminado. La Luna sale cuando el Sol se pone y se pone cuando él sale. Ocurre aproximadamente cada 29,5 días, y su luz intensa dificulta ver objetos de cielo profundo y meteoros débiles."
     },
     "en": {
       "title": "The Moon's fully lit face",
@@ -72,15 +72,15 @@
   "lunar.eclipse.total": {
     "ca": {
       "title": "La Lluna dins l'ombra de la Terra",
-      "body": "En un eclipsi lunar total, la lluna plena travessa del tot l'ombra de la Terra. No desapareix: la llum del Sol que es doblega a l'atmosfera terrestre li arriba vermellosa, i per això es veu de color coure. La totalitat pot durar prop d'una hora i mitja, i es veu des de tot l'hemisferi nocturn, sense protecció especial."
+      "body": "En un eclipsi lunar total, la lluna plena travessa del tot l'ombra de la Terra. No desapareix: la llum del Sol que es doblega a l'atmosfera terrestre li arriba vermellosa, i per això es veu de color coure. La totalitat pot durar fins a gairebé dues hores, i es veu des de tot l'hemisferi nocturn, sense protecció especial."
     },
     "es": {
       "title": "La Luna dentro de la sombra de la Tierra",
-      "body": "En un eclipse lunar total, la luna llena atraviesa por completo la sombra de la Tierra. No desaparece: la luz del Sol que se curva en la atmósfera terrestre le llega enrojecida, y por eso se ve de color cobre. La totalidad puede durar cerca de una hora y media, y se ve desde todo el hemisferio nocturno, sin protección especial."
+      "body": "En un eclipse lunar total, la luna llena atraviesa por completo la sombra de la Tierra. No desaparece: la luz del Sol que se curva en la atmósfera terrestre le llega enrojecida, y por eso se ve de color cobre. La totalidad puede durar hasta casi dos horas, y se ve desde todo el hemisferio nocturno, sin protección especial."
     },
     "en": {
       "title": "The Moon inside Earth's shadow",
-      "body": "In a total lunar eclipse, the full Moon passes completely into the Earth's shadow. It does not vanish: sunlight bent through Earth's atmosphere reaches it reddened, so it looks coppery. Totality can last close to an hour and a half, and it is visible from the whole night side of the Earth without special protection."
+      "body": "In a total lunar eclipse, the full Moon passes completely into the Earth's shadow. It does not vanish: sunlight bent through Earth's atmosphere reaches it reddened, so it looks coppery. Totality can last up to almost two hours, and it is visible from the whole night side of the Earth without special protection."
     }
   },
   "lunar.eclipse.partial": {
