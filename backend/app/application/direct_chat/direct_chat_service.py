@@ -7,7 +7,7 @@ from app.application.direct_chat.models import (
     DirectHistoryPage,
 )
 from app.application.shared.cursor import decode_cursor, encode_cursor
-from app.application.shared.error_codes import RATE_LIMITED
+from app.application.shared.error_codes import RATE_LIMITED, USER_NOT_FOUND
 from app.application.shared.errors import (
     ForbiddenError,
     RateLimitedError,
@@ -17,7 +17,6 @@ from app.domain.direct_chat.errors import (
     CONVERSATION_NOT_FOUND,
     DIRECT_IDEMPOTENCY_CONFLICT,
     USER_BLOCKED,
-    USER_NOT_FOUND,
     VALIDATION_ERROR,
 )
 from app.domain.direct_chat.models import (

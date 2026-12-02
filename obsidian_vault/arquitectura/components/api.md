@@ -2,9 +2,9 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-11-30"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026)"
+data: "2026-12-01"
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -53,6 +53,7 @@ Valida el token de Google via JWKS i emet una sessió pròpia (dos JWT HS256: *a
 | `POST /api/auth/refresh` | Renova la sessió; el refresh és d'un sol ús |
 | `POST /api/auth/logout` | Revoca la sessió sencera pel `sid`; 204 i idempotent |
 | `GET /api/users/me` | Perfil de l'usuari autenticat; 401 sense sessió, 403 si el compte és suspès o esborrat |
+| `GET /api/users/{user_id}` | Perfil públic d'un usuari (`id`, `display_name`, `avatar_url`, `created_at`; sense correu, idioma ni rol), TG-669. 401 sense sessió, 403 si el compte *de qui fa la crida* és suspès o esborrat (com `/me`), 404 `USER_NOT_FOUND` si l'usuari consultat no existeix o és esborrat, 422 si l'id no és un UUID, 503 |
 
 Els endpoints privats usen `CurrentSessionDep`. L'estat del compte arriba pel port `AccountGateway`, que implementa `UserAccountGateway` sobre [[postgres]] (taules `users` i `user_identities`, [[0023-convencions-del-model-de-dades]]). Format, caducitats, alta concurrent i conseqüències a [[0008-google-oauth2-pkce-jwks-i-sessio-propia]]; guia d'ús a la secció «Authentication» de `backend/README.md`.
 
@@ -72,12 +73,12 @@ Privats, amb sessió; l'usuària s'obté de la sessió com a `GET /api/users/me`
 | Endpoint | Què fa |
 |---|---|
 | `POST /api/outings` | Crea una sortida de la usuària de la sessió. `201` amb la sortida i la capçalera `Location`; `422` si les dades no són vàlides. `place` (`name`, `address`) és opcional: el local recomanat triat |
-| `GET /api/outings` | Sortides que encara no han començat, per `starts_at` i `id`. Filtres opcionals `event_id` i `mine=true` («les meves sortides», decisió de Raquel, 17/11/2026) |
+| `GET /api/outings` | Sortides que encara no han començat, per `starts_at` i `id`, paginades per cursor (TG-644): `limit` (1 a 50, per defecte 20) i `cursor` opac sobre `(starts_at, id)`. Respon `{outings, next_cursor}`; `next_cursor` és `null` a l'última pàgina. Filtres opcionals `event_id` i `mine=true` («les meves sortides», decisió de Raquel, 17/11/2026) |
 | `GET /api/outings/{id}` | Detall amb l'autora (`id`, `display_name`, `avatar_url`); `404 OUTING_NOT_FOUND` |
 | `PATCH /api/outings/{id}` | Només l'autora (`403 OUTING_FORBIDDEN`). Canvien només els camps enviats; només `event_id` i `place` poden ser null. Canviar `location` sense `place` esborra el `place` (TG-661) |
 | `DELETE /api/outings/{id}` | Només l'autora; `204` |
 
-Codis de `422`: `VALIDATION_ERROR` (format: rang de la ubicació, data sense zona, camp que no pot ser null), `OUTING_TITLE_EMPTY`, `OUTING_TITLE_TOO_LONG`, `OUTING_DESCRIPTION_TOO_LONG`, `OUTING_PLACE_INVALID`, `OUTING_ENDS_BEFORE_START`, `OUTING_STARTS_IN_PAST` i `OUTING_EVENT_NOT_FOUND`. La longitud dels textos la mira només el domini, un cop netejats, perquè l'app rebi el codi concret (decisió de Raquel, 17/11/2026).
+Codis de `422`: `VALIDATION_ERROR` (format: rang de la ubicació, data sense zona, camp que no pot ser null), `OUTING_TITLE_EMPTY`, `OUTING_TITLE_TOO_LONG`, `OUTING_DESCRIPTION_TOO_LONG`, `OUTING_PLACE_INVALID`, `OUTING_ENDS_BEFORE_START`, `OUTING_STARTS_IN_PAST` i `OUTING_EVENT_NOT_FOUND`. A la llista, un `limit` fora de 1 a 50 és `VALIDATION_ERROR` i un cursor mal format és `INVALID_CURSOR`, el mateix codi dels posts (TG-644; cap codi nou). La longitud dels textos la mira només el domini, un cop netejats, perquè l'app rebi el codi concret (decisió de Raquel, 17/11/2026).
 
 ## Punts de trobada (TG-352)
 

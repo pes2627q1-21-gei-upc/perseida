@@ -4,6 +4,8 @@ allowBuilds:
 overrides:
   typed-rest-client>qs: 6.17.1
   'cross-spawn@<7.1.0': 7.1.2
+  'ws@>=8.0.0 <8.23.0': 8.23.1
+  'ws@>=7.0.0 <7.5.14': 7.5.14
 minimumReleaseAgeExclude:
   - '@expo/cli@58.1.15'
   - '@expo/config@58.0.8'

@@ -4,6 +4,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Query, Request, Response, status
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
+from app.application.outings.outing_service import INVALID_CURSOR
 from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
@@ -27,6 +28,7 @@ from app.infrastructure.auth.dependencies import CurrentSessionDep
 from app.infrastructure.outings.dependencies import OutingServiceDep
 from app.infrastructure.outings.schemas import (
     OutingCreate,
+    OutingPageResponse,
     OutingResponse,
     OutingUpdate,
 )
@@ -115,15 +117,26 @@ async def create_outing(
 @router.get(
     "",
     operation_id="list_outings",
-    response_model=list[OutingResponse],
+    response_model=OutingPageResponse,
     summary="Sortides que encara no han començat",
     description=(
-        "Retorna les sortides amb l'inici a partir d'ara, ordenades per `starts_at` "
-        "i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i "
-        "quedar-se només amb les de la usuària de la sessió (`mine=true`)."
+        "Retorna una pàgina de les sortides amb l'inici a partir d'ara, ordenades "
+        "per `starts_at` i després per `id`. Es poden filtrar per esdeveniment "
+        "(`event_id`) i quedar-se només amb les de la usuària de la sessió "
+        "(`mine=true`). Per demanar la pàgina següent, envia el `next_cursor` de la "
+        "resposta com a `cursor`; és `null` a l'última pàgina."
     ),
-    response_description="Les sortides futures; buit si no n'hi ha cap.",
-    responses={**_SESSION, 422: _problem("Paràmetre invàlid (`VALIDATION_ERROR`).")},
+    response_description=(
+        "Una pàgina de sortides futures i el cursor de la següent; sense sortides "
+        "si no n'hi ha cap."
+    ),
+    responses={
+        **_SESSION,
+        422: _problem(
+            f"Cursor invàlid (`{INVALID_CURSOR}`) o paràmetre invàlid, com un "
+            "`limit` fora de 1-50 (`VALIDATION_ERROR`)."
+        ),
+    },
 )
 async def list_outings(
     session: CurrentSessionDep,
@@ -136,12 +149,27 @@ async def list_outings(
     mine: Annotated[
         bool, Query(description="Només les sortides de la usuària de la sessió.")
     ] = False,
-) -> list[OutingResponse]:
+    limit: Annotated[
+        int, Query(ge=1, le=50, description="Sortides per pàgina (1-50).")
+    ] = 20,
+    cursor: Annotated[
+        str | None,
+        Query(
+            description="`next_cursor` de la pàgina anterior; sense ell, la primera."
+        ),
+    ] = None,
+) -> OutingPageResponse:
     user = await users.get_profile(session.sub)
-    outings = await service.list_upcoming(
-        event_id=event_id, author_id=user.id if mine else None
+    page = await service.list_upcoming(
+        event_id=event_id,
+        author_id=user.id if mine else None,
+        cursor=cursor,
+        limit=limit,
     )
-    return [OutingResponse.of(details) for details in outings]
+    return OutingPageResponse(
+        outings=[OutingResponse.of(details) for details in page.outings],
+        next_cursor=page.next_cursor,
+    )
 
 
 @router.get(

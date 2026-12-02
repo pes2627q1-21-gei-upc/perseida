@@ -237,13 +237,15 @@
     "GOOGLE_SIGN_IN_UNAVAILABLE": "Google sign-in isn't available yet.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google is unavailable right now. Please try again in a while.",
     "INTERNAL_ERROR": "Something went wrong. Please try again.",
-    "INVALID_CURSOR": "More posts could not be loaded. Try again.",
+    "INVALID_CURSOR": "More results could not be loaded. Try again.",
     "INVALID_GOOGLE_TOKEN": "We couldn't verify your Google account. Please sign in again.",
     "INVALID_RESPONSE": "Something went wrong. We couldn't load the content.",
     "INVALID_SESSION": "Your session has expired. Please sign in again.",
     "MEETING_POINTS_UNAVAILABLE": "We can't recommend places right now. Please try again in a while.",
     "NETWORK_ERROR": "No connection. Check your network and try again.",
     "NOT_FOUND": "We couldn't find what you were looking for.",
+    "OBSERVATION_TIME_OUT_OF_RANGE": "There is no forecast for this event yet.",
+    "WEATHER_UNAVAILABLE": "We can't check the weather right now. Please try again in a while.",
     "POST_FORBIDDEN": "Only the person who wrote this post can edit or delete it.",
     "POST_NOT_FOUND": "This post no longer exists.",
     "POST_TEXT_EMPTY": "Write something before posting.",
@@ -326,7 +328,8 @@
       "openHint": "Opens the event details",
       "start": "Starts",
       "outings": "Outings for this event",
-      "meetingPoints": "Meeting points"
+      "meetingPoints": "Meeting points",
+      "zones": "Places to observe"
     },
     "status": {
       "active": "Happening now"
@@ -379,6 +382,32 @@
     "mapLink": "Events map",
     "quizLink": "Question of the day",
     "outingsLink": "My outings"
+  },
+  "zones": {
+    "title": "Places to observe",
+    "location": {
+      "locating": "Finding your location",
+      "denied": "Without location permission we can't recommend places to observe. You can turn it on in your device settings.",
+      "unavailable": "We can't find your location. Check that location is turned on in your device.",
+      "retry": "Find my location again"
+    },
+    "loading": "Loading places to observe",
+    "retry": "Try again",
+    "retryHint": "Asks for the places to observe again",
+    "empty": "No recommended places to observe nearby.",
+    "list": {
+      "label": "Recommended places to observe"
+    },
+    "row": {
+      "score": "Score {{score}}",
+      "cloudCoverage": "Clouds {{percent}}%",
+      "lightPollution": "Light pollution"
+    },
+    "lightPollution": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    }
   },
   "meetingPoints": {
     "title": "Meeting points",

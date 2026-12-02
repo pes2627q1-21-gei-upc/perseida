@@ -486,6 +486,95 @@
         ]
       }
     },
+    "/api/users/{user_id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Perfil públic d'un usuari",
+        "description": "Retorna les dades públiques d'un usuari (sense correu, idioma ni rol). Requereix sessió.",
+        "operationId": "get_public_user",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El perfil públic de l'usuari.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicUserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`user_id` no és un UUID (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users/me/notification-preferences": {
       "get": {
         "tags": [
@@ -1980,7 +2069,7 @@
           "outings"
         ],
         "summary": "Sortides que encara no han començat",
-        "description": "Retorna les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`).",
+        "description": "Retorna una pàgina de les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`). Per demanar la pàgina següent, envia el `next_cursor` de la resposta com a `cursor`; és `null` a l'última pàgina.",
         "operationId": "list_outings",
         "security": [
           {
@@ -2018,19 +2107,47 @@
               "title": "Mine"
             },
             "description": "Només les sortides de la usuària de la sessió."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Sortides per pàgina (1-50).",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Sortides per pàgina (1-50)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior; sense ell, la primera.",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior; sense ell, la primera."
           }
         ],
         "responses": {
           "200": {
-            "description": "Les sortides futures; buit si no n'hi ha cap.",
+            "description": "Una pàgina de sortides futures i el cursor de la següent; sense sortides si no n'hi ha cap.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OutingResponse"
-                  },
-                  "title": "Response List Outings"
+                  "$ref": "#/components/schemas/OutingPageResponse"
                 }
               }
             }
@@ -2066,7 +2183,7 @@
             }
           },
           "422": {
-            "description": "Paràmetre invàlid (`VALIDATION_ERROR`).",
+            "description": "Cursor invàlid (`INVALID_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-50 (`VALIDATION_ERROR`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4874,6 +4991,37 @@
         ],
         "title": "OutingCreate"
       },
+      "OutingPageResponse": {
+        "properties": {
+          "outings": {
+            "items": {
+              "$ref": "#/components/schemas/OutingResponse"
+            },
+            "type": "array",
+            "title": "Outings",
+            "description": "Les sortides de la pàgina"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor opac de la pàgina següent; null a l'última"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outings",
+          "next_cursor"
+        ],
+        "title": "OutingPageResponse"
+      },
       "OutingPlaceBody": {
         "properties": {
           "name": {
@@ -5246,6 +5394,53 @@
         ],
         "title": "ProblemDetails",
         "description": "RFC 9457 error body, as built by ``problem_response``."
+      },
+      "PublicUserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Identificador de l'usuari (UUID)"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name",
+            "description": "Nom del perfil de Google"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url",
+            "description": "Avatar del perfil de Google"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Data d'alta del compte (UTC)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "avatar_url",
+          "created_at"
+        ],
+        "title": "PublicUserResponse"
       },
       "PushTestRequest": {
         "properties": {

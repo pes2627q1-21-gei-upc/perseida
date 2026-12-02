@@ -49,7 +49,7 @@ Missatges genèrics (TG-91, clau `errors.<CODE>` a `frontend/locales/`): els err
 | `USER_GOOGLE_SUB_EMPTY` | 422 | `ValidationError` | Sí | (pendent, preguntar) | (pendent) | (pendent) | domain/users |
 | `CANNOT_MESSAGE_SELF` | 422 | `BusinessRuleViolation` | Sí | No et pots enviar missatges a tu mateix. | No puedes enviarte mensajes a ti mismo. | You can't message yourself. | domain/direct_chat (conversa o bloqueig amb un mateix usuari; TG-400). Text aprovat per Oriol Orbea (22/11/2026, TG-65) |
 | `CONVERSATION_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta conversa no existeix. | Esta conversación no existe. | This conversation doesn't exist. | domain/direct_chat (conversa inexistent o usuari que no n'és participant, perquè no se'n reveli l'existència; també un `last_message_id` desconegut o d'una altra conversa en marcar com a llegit; TG-400, TG-65). Text aprovat per Oriol Orbea (22/11/2026, TG-65) |
-| `USER_NOT_FOUND` | 404 | `NotFoundError` | No | No hem trobat aquest usuari. | No hemos encontrado a este usuario. | We couldn't find this user. | application/direct_chat (obrir una conversa amb un usuari inexistent o esborrat; TG-65). Text aprovat per Oriol Orbea (22/11/2026) |
+| `USER_NOT_FOUND` | 404 | `NotFoundError` | No | No hem trobat aquest usuari. | No hemos encontrado a este usuario. | We couldn't find this user. | application/direct_chat (obrir una conversa amb un usuari inexistent o esborrat; TG-65) i application/users (`GET /api/users/{user_id}` d'un usuari inexistent o esborrat; TG-669); el codi viu a `application/shared/error_codes.py`. Text aprovat per Oriol Orbea (22/11/2026) |
 | `USER_BLOCKED` | 403 | `ForbiddenError` | No | Ara no pots enviar missatges en aquesta conversa. | Ahora no puedes enviar mensajes en esta conversación. | You can't send messages in this conversation right now. | application/direct_chat (algun dels dos usuaris bloqueja l'altre; el text no revela qui bloqueja; TG-65). Text aprovat per Oriol Orbea (22/11/2026) |
 | `DIRECT_IDEMPOTENCY_CONFLICT` | 409 | `ConflictError` | No | Aquest missatge ja existeix amb un altre contingut. | Este mensaje ya existe con otro contenido. | This message already exists with different content. | application/direct_chat (`send_message` amb un `client_message_id` ja usat amb una altra conversa o un altre text; TG-65) |
 
@@ -78,6 +78,8 @@ Textos aprovats per Raquel (17/11/2026). Textos de `RATE_LIMITED`, `CHAT_INVALID
 | `OBSERVATION_ZONE_LATITUDE_INVALID` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/observation_zones (latitud fora de [-90, 90] o NaN; TG-70, encara sense endpoint) |
 | `OBSERVATION_ZONE_LONGITUDE_INVALID` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/observation_zones (longitud fora de [-180, 180] o NaN; TG-70, encara sense endpoint) |
 | `OBSERVATION_ZONE_RADIUS_INVALID` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/observation_zones (radi ≤ 0 km o NaN; TG-70, encara sense endpoint) |
+| `OBSERVATION_ZONE_BORTLE_INVALID` | 422 | `ValidationError` | No | (no arriba al client) | (no arriba al client) | (no arriba al client) | domain/observation_zones (classe de Bortle que no és un enter de 1 a 9; la rebutja el loader de `zones.json`, TG-69) |
+| `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | (pendent, TG-71) | (pendent, TG-71) | (pendent, TG-71) | domain/observation_zones (`check_observation_time`: instant anterior a l'hora actual, posterior a ara + 15 dies o a les 23:30 UTC del dia 15, o sense zona horària; TG-69, l'exposa TG-71) |
 | `OUTING_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta sortida no existeix o s'ha esborrat. | Esta salida no existe o se ha borrado. | This outing doesn't exist or was deleted. | domain/outings (application/outings) |
 | `OUTING_FORBIDDEN` | 403 | `ForbiddenError` | No | Només qui ha creat la sortida la pot canviar. | Solo quien ha creado la salida puede cambiarla. | Only the person who created the outing can change it. | domain/outings (PATCH o DELETE d'una altra persona; application/outings) |
 
@@ -137,7 +139,7 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `POST_FORBIDDEN` | 403 | `ForbiddenError` | No | Només qui ha escrit aquesta publicació la pot editar o esborrar. | Solo quien ha escrito esta publicación puede editarla o borrarla. | Only the person who wrote this post can edit or delete it. | application/posts |
 | `POST_TEXT_EMPTY` | 422 | `ValidationError` | No | Escriu alguna cosa abans de publicar. | Escribe algo antes de publicar. | Write something before posting. | domain/posts |
 | `POST_TEXT_TOO_LONG` | 422 | `ValidationError` | No | El text pot tenir com a màxim 1.000 caràcters. | El texto puede tener como máximo 1.000 caracteres. | The text can be at most 1,000 characters long. | domain/posts |
-| `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més publicacions. Torna-ho a provar. | No se han podido cargar más publicaciones. Vuelve a intentarlo. | More posts could not be loaded. Try again. | application/posts |
+| `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més resultats. Torna-ho a provar. | No se han podido cargar más resultados. Vuelve a intentarlo. | More results could not be loaded. Try again. | application/posts, application/outings (TG-644) |
 
 ## Codis de les subscripcions a esdeveniments (TG-53)
 
@@ -152,6 +154,16 @@ Textos aprovats per la persona responsable (TG-53, 17/11/2026). `EVENT_NOT_FOUND
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
 |---|---|---|---|---|---|---|---|
 | `MEETING_POINTS_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | Ara no podem recomanar locals. Torna-ho a provar d'aquí a una estona. | Ahora no podemos recomendar locales. Vuelve a intentarlo en un rato. | We can't recommend places right now. Please try again in a while. | application/meeting_points (constant; `SpotwiseSpaceClient` la llança si Spotwise no respon en 5 s, no s'hi pot connectar, respon 4xx/5xx o un cos que no és una llista JSON) |
+| `WEATHER_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | (pendent, TG-71) | (pendent, TG-71) | (pendent, TG-71) | application/observation_zones (constant; `OpenMeteoCloudForecastClient` la llança si Open-Meteo no respon, respon 4xx/5xx o una previsió inservible, i `SkyConditionsService` la propaga si no hi ha cap previsió desada que cobreixi l'instant; TG-69) |
+
+## Codis de les zones recomanades (TG-71, TG-72)
+
+Els defineix el backend de TG-71 (`GET /api/observation-zones/recommended`, encara no publicat a `develop`); el client de TG-72 ja els tradueix (`frontend/locales/`, clau `errors.<CODE>`).
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | Encara no hi ha previsió per a aquest esdeveniment. | Todavía no hay previsión para este evento. | There is no forecast for this event yet. | application/observation_zones (TG-71; `at` fora de l'interval ara..ara + 15 dies; el client no reintenta, TG-72) |
+| `WEATHER_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona. | Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato. | We can't check the weather right now. Please try again in a while. | application/observation_zones (TG-71; sense previsió ni cap desada; el client mostra el missatge amb reintent, TG-72) |
 
 ## Taula plantilla
 
@@ -177,6 +189,8 @@ Textos aprovats per la persona responsable (TG-53, 17/11/2026). `EVENT_NOT_FOUND
 | Google JWKS | Claus en memòria | `ExternalServiceError` `IDENTITY_PROVIDER_UNAVAILABLE` (503, US #44) |
 | Fonts d'esdeveniments (Launch Library 2, USNO, Skyfield, catàleg) | Es serveixen els esdeveniments desats a PostgreSQL; la font no es torna a cridar en 15 min | Igual: `EVENT_SOURCE_UNAVAILABLE` no arriba al client, mai un 5xx (TG-50, ADR-0031) |
 | Spotwise (espais) | Només dins del TTL de 5 min (per perfil i ubicació arrodonida a 3 decimals) es retorna la recomanació desada a Redis, sense cridar Spotwise. Un cop caducada no es serveix mai: no hi ha fallback amb dades caducades (decisió de la persona, TG-352) | `ExternalServiceError` `MEETING_POINTS_UNAVAILABLE` (503), mai un 500; no es desa res. També si ja s'han fet 60 crides a Spotwise en l'últim minut (límit de sortida per procés) (TG-352) |
-| Altres (meteo, contaminació lumínica, Kev-4B, FCM) | Pregunta a l'humà | Pregunta a l'humà |
+| Open-Meteo (núvols) | Previsió desada a Redis: 1 h fresca (com a molt fins a mitjanit UTC); si falla, l'última bona fins a 24 h, i no es torna a cridar en 15 min (TG-69, ADR-0037) | `ExternalServiceError` `WEATHER_UNAVAILABLE` (503), mai un 500; no es desa cap previsió (TG-69) |
+| Contaminació lumínica | No es consulta: classe de Bortle fixa per zona a `zones.json` (TG-69, ADR-0037) | — |
+| Altres (Kev-4B, FCM) | Pregunta a l'humà | Pregunta a l'humà |
 
 Les files de NASA i Google JWKS fixen el comportament acordat per aquests proveïdors; per als altres no n'hi ha cap d'acordat: no n'inventis de nous i pregunta a l'humà.

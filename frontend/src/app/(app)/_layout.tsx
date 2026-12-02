@@ -33,7 +33,7 @@ const TAB_BAR_FRAME = { position: 'absolute', borderTopWidth: 1, elevation: 0 } 
  * Navigation tab skeleton (TG-385 #388):
  * - 5 main tabs (Inici, Esdeveniments, Xat, Gamificació, Perfil).
  * - Frutiger Cosmo floating glass tab bar.
- * - Sub-routes (map, apod, meeting-points/[eventId]) hidden from the bar with tabBarButton: () => null. Not href: null,
+ * - Sub-routes (map, apod, meeting-points/[eventId], zones/[eventId]) hidden from the bar with tabBarButton: () => null. Not href: null,
  *   which in expo-router 58 removes the route and sends router.push('/map') back home.
  */
 function accessibleName(title: string, short: string | undefined): string {

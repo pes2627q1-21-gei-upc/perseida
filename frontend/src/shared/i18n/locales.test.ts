@@ -44,6 +44,48 @@ describe('locales', () => {
     },
   );
 
+  // TG-72: texts of the observation zones screen.
+  it.each(Object.entries(locales))(
+    '%s has the texts of the zones screen (TG-72)',
+    (_language, locale) => {
+      const keys = keysOf(locale);
+
+      for (const key of [
+        'zones.title',
+        'zones.location.denied',
+        'zones.location.unavailable',
+        'zones.location.locating',
+        'zones.location.retry',
+      ]) {
+        expect(keys).toContain(key);
+      }
+    },
+  );
+
+  // TG-72: texts of the list of recommended zones and of the button of the event summary.
+  it.each(Object.entries(locales))(
+    '%s has the texts of the list of zones (TG-72)',
+    (_language, locale) => {
+      const keys = keysOf(locale);
+      const missing = [
+        'zones.loading',
+        'zones.retry',
+        'zones.retryHint',
+        'zones.empty',
+        'zones.list.label',
+        'zones.row.score',
+        'zones.row.cloudCoverage',
+        'zones.row.lightPollution',
+        'zones.lightPollution.low',
+        'zones.lightPollution.medium',
+        'zones.lightPollution.high',
+        'events.sheet.zones',
+      ].filter((key) => !keys.includes(key));
+
+      expect(missing).toEqual([]);
+    },
+  );
+
   // TG-51: texts of the filterable list of the Events tab.
   const searchKeys = [
     'events.search.categories',

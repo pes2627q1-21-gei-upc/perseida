@@ -128,6 +128,26 @@ export interface paths {
     patch: operations['update_current_user'];
     trace?: never;
   };
+  '/api/users/{user_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Perfil públic d'un usuari
+     * @description Retorna les dades públiques d'un usuari (sense correu, idioma ni rol). Requereix sessió.
+     */
+    get: operations['get_public_user'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/users/me/notification-preferences': {
     parameters: {
       query?: never;
@@ -515,7 +535,7 @@ export interface paths {
     };
     /**
      * Sortides que encara no han començat
-     * @description Retorna les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`).
+     * @description Retorna una pàgina de les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`). Per demanar la pàgina següent, envia el `next_cursor` de la resposta com a `cursor`; és `null` a l'última pàgina.
      */
     get: operations['list_outings'];
     put?: never;
@@ -1344,6 +1364,19 @@ export interface components {
        */
       event_id?: string | null;
     };
+    /** OutingPageResponse */
+    OutingPageResponse: {
+      /**
+       * Outings
+       * @description Les sortides de la pàgina
+       */
+      outings: components['schemas']['OutingResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; null a l'última
+       */
+      next_cursor: string | null;
+    };
     /**
      * OutingPlaceBody
      * @description Name and address of a recommended local (TG-661). Like the title, the
@@ -1567,6 +1600,30 @@ export interface components {
        * @description Només en errors de validació; en la resta, la clau no hi és
        */
       errors?: components['schemas']['FieldError'][];
+    };
+    /** PublicUserResponse */
+    PublicUserResponse: {
+      /**
+       * Id
+       * @description Identificador de l'usuari (UUID)
+       */
+      id: string;
+      /**
+       * Display Name
+       * @description Nom del perfil de Google
+       */
+      display_name: string | null;
+      /**
+       * Avatar Url
+       * @description Avatar del perfil de Google
+       */
+      avatar_url: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       * @description Data d'alta del compte (UTC)
+       */
+      created_at: string;
     };
     /** PushTestRequest */
     PushTestRequest: {
@@ -2164,6 +2221,73 @@ export interface operations {
         };
       };
       /** @description Cos de la petició invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_public_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description El perfil públic de l'usuari. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicUserResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3172,6 +3296,10 @@ export interface operations {
         event_id?: string | null;
         /** @description Només les sortides de la usuària de la sessió. */
         mine?: boolean;
+        /** @description Sortides per pàgina (1-50). */
+        limit?: number;
+        /** @description `next_cursor` de la pàgina anterior; sense ell, la primera. */
+        cursor?: string | null;
       };
       header?: never;
       path?: never;
@@ -3179,13 +3307,13 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Les sortides futures; buit si no n'hi ha cap. */
+      /** @description Una pàgina de sortides futures i el cursor de la següent; sense sortides si no n'hi ha cap. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['OutingResponse'][];
+          'application/json': components['schemas']['OutingPageResponse'];
         };
       };
       /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
@@ -3206,7 +3334,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Paràmetre invàlid (`VALIDATION_ERROR`). */
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-50 (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;

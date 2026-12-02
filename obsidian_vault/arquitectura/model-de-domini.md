@@ -2,9 +2,9 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-11-30"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026)"
+data: "2026-12-01"
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669"]
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -321,17 +321,22 @@ A l'app (`src/features/posts/`), la secció `EventPosts` va al final de la fitxa
 
 ## Zona d'observació (implementat al backend)
 
-Entitat a `app/domain/observation_zones/models.py`, port a `ports.py` i codis a `errors.py` (TG-70). Concreta `ObservationZone` del diagrama: `zoneId` és `id` (UUIDv7) i s'hi afegeix `name`; la ubicació és el `Location` compartit (`app/domain/shared/location.py`). `cloudCoverage`, `lightPollution` i `recommendationScore` no hi són: els calcula TG-71.
+Entitat a `app/domain/observation_zones/models.py`, port a `ports.py` i codis a `errors.py` (TG-70). Concreta `ObservationZone` del diagrama: `zoneId` és `id` (UUIDv7) i s'hi afegeix `name`; la ubicació és el `Location` compartit (`app/domain/shared/location.py`). `lightPollution` surt de `bortle_class` (TG-69); `cloudCoverage` ve de la previsió (`CloudForecast`, TG-69) i `recommendationScore` el calcula TG-71 ([[0037-fonts-de-meteorologia-i-contaminacio-luminica]]).
 
 | Classe | Atributs |
 |---|---|
-| `ObservationZone` | `id: UUID`, `name: str` (no buit), `location: Location` |
+| `ObservationZone` | `id: UUID`, `name: str` (no buit), `location: Location`, `bortle_class: int` (enter de 1 a 9); propietat `light_pollution: LightPollution` |
+| `LightPollution` | `low` (Bortle 1–3), `medium` (4–5), `high` (6–9) |
+| `CloudForecast` | `location: Location`, `hours: list[HourlyCloudCover]`; `cloud_cover_at(instant)` torna la nuvolositat de l'hora més propera, o `None` si cap hora és a menys de 30 min |
+| `HourlyCloudCover` | `time: datetime` (amb zona), `cloud_cover: int` (0–100) |
 | `ZoneProximity` | `location: Location`, `radius_km: float` (> 0 i finit, sense màxim) |
 | `ZoneDistance` | `zone: ObservationZone`, `distance_km: float` |
 
-`ObservationZone.create(name, latitude, longitude)` i `ZoneProximity.create(latitude, longitude, radius_km)` validen i llancen `ValidationError` amb `OBSERVATION_ZONE_LATITUDE_INVALID` (fora de [-90, 90]), `OBSERVATION_ZONE_LONGITUDE_INVALID` (fora de [-180, 180]) o `OBSERVATION_ZONE_RADIUS_INVALID` (radi ≤ 0 o infinit); també rebutgen `NaN`.
+`ObservationZone.create(name, latitude, longitude, bortle_class)` i `ZoneProximity.create(latitude, longitude, radius_km)` validen i llancen `ValidationError` amb `OBSERVATION_ZONE_LATITUDE_INVALID` (fora de [-90, 90]), `OBSERVATION_ZONE_LONGITUDE_INVALID` (fora de [-180, 180]) o `OBSERVATION_ZONE_RADIUS_INVALID` (radi ≤ 0 o infinit); també rebutgen `NaN`.
 
 Port `ObservationZoneRepository`: `save(zone)` i `find_within(near) -> list[ZoneDistance]`, de la més propera a la més llunyana (empat per `id`). L'implementa `SqlObservationZoneRepository` sobre la taula `observation_zones` ([[postgres#Taules]]). Encara no hi ha endpoint: el consumirà TG-71.
+
+TG-69: una classe de Bortle que no és un enter de 1 a 9 (també `True`, `3.0` o `"3"`) dona `OBSERVATION_ZONE_BORTLE_INVALID`, tant amb `create` com construint l'entitat directament (el loader i el repositori). `check_observation_time(at, now=)` accepta des de l'inici de l'hora actual fins a ara + 15 dies, sense passar de les 23:30 UTC del dia 15 (l'última hora de la previsió), amb zona horària; si no, `OBSERVATION_TIME_OUT_OF_RANGE`. Port `CloudForecastSource.forecasts(locations) -> list[CloudForecast]`: una previsió per lloc, en el mateix ordre i amb una sola crida (vegeu [[serveis-externs#Meteorologia i contaminació lumínica (TG-69)]]).
 
 ## Subscripció a un esdeveniment (implementat al backend)
 
@@ -364,6 +369,15 @@ Endpoints (privats, amb sessió; l'usuari surt de la sessió com a `GET /api/use
 | `GET /api/me/subscriptions` | Esdeveniments subscrits | `200` `EventResponse[]` ([[contracte-esdeveniments]]) |
 
 L'app els fa servir des de la pestanya Esdeveniments: l'estrella de cada fila i la pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
+
+## Perfil públic d'un usuari (implementat)
+
+Decisió de TG-669 (`GET /api/users/{user_id}`, `UserService.get_public_profile`):
+
+- **Visibilitat:** un usuari inexistent o esborrat (`deleted_at`) dona 404 `USER_NOT_FOUND`; un usuari suspès o banejat **es veu** (200), com qualsevol altre.
+- **Camps exposats:** només `id`, `display_name`, `avatar_url` i `created_at`; mai correu, idioma ni rol.
+- **Qui consulta:** cal sessió i el compte de qui fa la crida ha de ser utilitzable (403 `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`, com a `/api/users/me`).
+- `USER_NOT_FOUND` viu a `app/application/shared/error_codes.py`, compartit amb el xat directe i amb `users` (cap feature importa l'altra).
 
 ## Diagrama (transcripció)
 

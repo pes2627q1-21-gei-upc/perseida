@@ -1,6 +1,6 @@
 name: Taiga unblock
 
-# Desmarca les US bloquejades de Taiga quan les US que les bloquegen ja estan tancades.
+# Desmarca les US, tasques i issues bloquejades de Taiga quan tots els elements que les bloquegen ja estan tancats.
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14.9"
-      - name: Desbloquejar US resoltes
+      - name: Desbloquejar elements resolts
         env:
           TAIGA_USERNAME: ${{ secrets.TAIGA_USERNAME }}
           TAIGA_PASSWORD: ${{ secrets.TAIGA_PASSWORD }}
