@@ -40,6 +40,11 @@ Canvis: un sol càlcul de mètriques alhora per worker; cursor massa llarg com a
 - **Períodes:** «30 dies» i «90 dies» del filtre són avui i 29 (o 89) dies més, igual que «últims 30 dies» de les mètriques.
 - **Criteri 3, «registres nous per setmana»:** es mostra com a registres dels últims 7 i 30 dies (dies UTC), no com una sèrie setmana a setmana: les gràfiques històriques són fora d'abast de la US.
 
+## Tercera ronda de review (Oriol, 02/12/2026)
+
+- **Dates del llistat:** es comparen els instants, no el text formatat. Un interval dins del mateix minut (per exemple, 21:00:05–21:00:45) es mostra amb els segons i conserva la data final; només un esdeveniment instantani mostra una sola data. La lògica és a `eventDates.ts`, amb tests propis i un de la pantalla.
+- **Merge de develop:** la taula `event_chat_rooms` ara és `chat_rooms` (TG-668); el test d'integració de les mètriques hi insereix la sala.
+
 ## Pendent
 
 - Aprovar a la review els textos dels codis `SUPERVISION_INVALID_CURSOR` i `SUPERVISION_INVALID_RANGE`.
