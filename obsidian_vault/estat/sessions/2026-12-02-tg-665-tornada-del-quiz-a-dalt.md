@@ -20,6 +20,7 @@ Resoldre la issue #665 de Taiga: al quiz diari, el botó per tornar era al final
 - `QuizPage` comença sota la barra (`topInset`, com `ApodView`) i el títol és opcional: la pregunta no el repeteix i el resultat manté «L'has encertada!» / «No l'has encertada».
 - Fora el `QuietButton` «Torna a l'inici» de les dues vistes i la clau `quiz.backHome` dels tres idiomes, que ja no feia servir ningú.
 - Tests: tornada des del resultat, des de la pregunta, sense historial, en carregar i amb error; cap botó al final; un sol títol i la barra abans de la pregunta a l'ordre de lectura.
+- Mutation testing: la primera passada de Stryker va donar un 37,5 % (cap test comprovava on comença el contingut sota la barra). Amb els tests de `paddingTop` (barra, zona segura i resultat) i del color de la capçalera, 100 %.
 
 ## Decisions preses
 
