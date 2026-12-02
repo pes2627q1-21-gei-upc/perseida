@@ -13,9 +13,6 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.application.notifications.event_notification_service import (
-    EventNotificationService,
-)
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
@@ -23,6 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionm
 
 from app.application.auth.errors import INVALID_SESSION
 from app.application.events.event_service import EventService
+from app.application.notifications.event_notification_service import (
+    EventNotificationService,
+)
 from app.application.shared.error_codes import INSUFFICIENT_ROLE, PUSH_UNAVAILABLE
 from app.domain.events.errors import EVENT_NOT_FOUND
 from app.infrastructure.events.repository import SqlEventRepository

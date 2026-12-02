@@ -6,12 +6,12 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from pydantic import ValidationError
+
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
     RunSummary,
 )
-from pydantic import ValidationError
-
 from app.infrastructure.scheduler.config import SchedulerSettings
 from app.infrastructure.scheduler.jobs import register_jobs
 
