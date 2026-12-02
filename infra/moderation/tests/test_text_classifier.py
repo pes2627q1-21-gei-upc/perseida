@@ -238,3 +238,101 @@ def test_tg101_server_error_is_500_and_the_text_is_not_logged(
     assert_problem(response, 500, "INTERNAL_ERROR")
     assert MARKER not in response.text
     assert MARKER not in caplog.text
+
+
+def _recording(requests: list[httpx.Request]) -> LlamaTextClassifier:
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return _completion("safe")
+
+    return LlamaTextClassifier(_client(handler))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("El símbol <| surt al manual", id="pipe-opening"),
+        pytest.param("L'etiqueta <think> no es tanca", id="think-opening"),
+        pytest.param("L'etiqueta </think> va sola", id="think-closing"),
+        pytest.param("L'etiqueta <answer> no es tanca", id="answer-opening"),
+        pytest.param("L'etiqueta </answer> va sola", id="answer-closing"),
+        pytest.param("L'etiqueta <THINK> en majúscules", id="upper-case"),
+        pytest.param("L'etiqueta </Answer> amb majúscula", id="mixed-case"),
+    ],
+)
+def test_tg101_reserved_marker_is_flagged_without_calling_the_model(text: str) -> None:
+    requests: list[httpx.Request] = []
+
+    prediction = _recording(requests).classify(text)
+
+    assert prediction == TextPrediction(flagged=True, category=None)
+    assert requests == []
+
+
+def test_tg101_spam_category_wins_over_a_reserved_marker() -> None:
+    requests: list[httpx.Request] = []
+
+    prediction = _recording(requests).classify("bit.ly/abc <think>")
+
+    assert prediction == TextPrediction(flagged=True, category="spam")
+    assert requests == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("La magnitud és < 6", id="less-than"),
+        pytest.param("Nord | Sud", id="pipe"),
+        pytest.param("I think it is Venus", id="word-think"),
+        pytest.param("La resposta és: answer", id="word-answer"),
+        pytest.param("a < | b", id="separated"),
+        pytest.param("<thinking> i <answers>", id="similar-tags"),
+    ],
+)
+def test_tg101_ordinary_symbols_and_words_reach_the_model(text: str) -> None:
+    requests: list[httpx.Request] = []
+
+    prediction = _recording(requests).classify(text)
+
+    assert prediction == TextPrediction(flagged=False)
+    assert len(requests) == 1
+
+
+def _error_body(kind: str) -> dict[str, object]:
+    """The shape llama-server gives its errors."""
+    return {"error": {"code": 400, "message": "request failed", "type": kind}}
+
+
+CONTEXT_EXCEEDED = _error_body("exceed_context_size_error")
+
+
+def test_tg101_text_that_exceeds_the_context_is_flagged() -> None:
+    classifier = LlamaTextClassifier(_client(_json(CONTEXT_EXCEEDED, 400)))
+
+    assert classifier.classify("hola") == TextPrediction(flagged=True, category=None)
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [
+        pytest.param(
+            _json(_error_body("invalid_request_error"), 400), id="other-400-type"
+        ),
+        pytest.param(_json({}, 400), id="400-without-error"),
+        pytest.param(
+            _json({"error": "exceed_context_size_error"}, 400), id="400-error-str"
+        ),
+        pytest.param(_json([], 400), id="400-not-an-object"),
+        pytest.param(
+            lambda _: httpx.Response(400, content=b"exceed_context_size_error"),
+            id="400-not-json",
+        ),
+        pytest.param(_json(CONTEXT_EXCEEDED, 500), id="500-with-that-type"),
+        pytest.param(_json(CONTEXT_EXCEEDED, 413), id="413-with-that-type"),
+    ],
+)
+def test_tg101_any_other_error_answer_still_raises(handler: Handler) -> None:
+    classifier = LlamaTextClassifier(_client(handler))
+
+    with pytest.raises(Exception):  # noqa: B017  any error, never a prediction
+        classifier.classify("hola")
