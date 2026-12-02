@@ -4,6 +4,13 @@
 from Table 5 (Working List of Visual Meteor Showers) of the IMO Meteor Shower
 Calendar of that year. A ZHR given as "80+" is stored as 80. Add a year by
 copying its calendar; the dates of a shower change from year to year.
+
+The IMO table gives the radiant as RA/Dec only (degrees, J2000-like reference
+position at the maximum), so ``radiant_constellation`` was derived from it with
+Skyfield's constellation map (IAU boundaries), once, and stored. One exception,
+decided by the team: the Perseid radiant (RA 48, Dec +58) falls on the
+Perseus/Cassiopeia border and the map returns Cassiopeia, but the shower is
+named for and attributed to Perseus, so it is stored as ``Per``.
 """
 
 import asyncio
@@ -17,6 +24,7 @@ from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
 from app.domain.events.models import EventCategory, EventDraft, EventSourceName
+from app.domain.events.technical_data import ActivityPeriod, MeteorShowerTechnicalData
 from app.domain.shared.errors import DomainError
 from app.domain.shared.text import safe_https_url
 
@@ -34,6 +42,11 @@ class _Shower(BaseModel):
     end: date
     peak: date
     zhr: int
+    radiant_constellation: str
+    radiant_ra_deg: float
+    radiant_dec_deg: float
+    entry_velocity_km_s: float
+    population_index: float
     source_url: str
 
 
@@ -47,6 +60,19 @@ def _summary(shower: _Shower) -> str:
         f"{_day_month(shower.end)}. Peak on {_day_month(shower.peak)} "
         f"{shower.peak.year}, with up to about {shower.zhr} meteors per hour "
         "under a dark sky (ZHR)."
+    )
+
+
+def _to_technical_data(shower: _Shower) -> MeteorShowerTechnicalData:
+    return MeteorShowerTechnicalData(
+        zhr=shower.zhr,
+        peak=shower.peak,
+        period=ActivityPeriod(start=shower.start, end=shower.end),
+        radiant_constellation=shower.radiant_constellation,
+        radiant_ra=shower.radiant_ra_deg,
+        radiant_dec=shower.radiant_dec_deg,
+        entry_velocity_km_s=shower.entry_velocity_km_s,
+        population_index=shower.population_index,
     )
 
 
@@ -82,3 +108,16 @@ class MeteorShowerCatalogSource:
         text = await asyncio.to_thread(self._path.read_text, encoding="utf-8")
         entries: list[dict[str, Any]] = json.loads(text)
         return [draft for entry in entries if (draft := _to_draft(entry))]
+
+    async def technical_data(self) -> dict[str, MeteorShowerTechnicalData]:
+        """Technical data of each shower, keyed by event ``external_id``."""
+        text = await asyncio.to_thread(self._path.read_text, encoding="utf-8")
+        entries: list[dict[str, Any]] = json.loads(text)
+        data: dict[str, MeteorShowerTechnicalData] = {}
+        for entry in entries:
+            try:
+                shower = _Shower.model_validate(entry)
+                data[f"{shower.code}-{shower.year}"] = _to_technical_data(shower)
+            except PydanticValidationError, ValueError:
+                logger.warning("Skipped technical data of %s", entry.get("code"))
+        return data
