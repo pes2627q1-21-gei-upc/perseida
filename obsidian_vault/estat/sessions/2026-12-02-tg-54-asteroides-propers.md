@@ -4,7 +4,7 @@ tipus: sessio
 estat: vigent
 data: "2026-12-02"
 us: ["TG-54", "TG-71"]
-font: "Taiga: US TG-54 (tasques #806-#811); decisions de Manel (02/12/2026); proves de les API CAD i Sentry de JPL (02/12/2026); codi a backend/app/*/asteroids/"
+font: "Taiga: US TG-54 (tasques #806-#811); decisions de Manel (02/12/2026); proves de les API CAD i Sentry de JPL (02/12/2026); codi a backend/app/*/asteroids/; review de Raquel a la PR #205 (02/12/2026)"
 etiquetes: [sessio, sprint-3, asteroides, jpl]
 ---
 
@@ -37,9 +37,18 @@ Branca `feature/TG-54-asteroides-propers`, amb TDD estricte:
 - [[serveis-externs]], [[api]], [[model-de-domini]], [[redis]] i [[visio-general]] (NeoWs → JPL).
 - Error [[2026-12-02-tg-54-recompte-esperat-mal-calculat]].
 
+## Review de la PR #205
+
+Raquel va demanar canvis (02/12/2026). Manel va triar les opcions i es van aplicar amb TDD:
+
+- **[ALTA] JPL caigut posava les peticions en fila darrere el lock:** marca `cache:asteroids:unavailable:<cad|sentry>` de 15 min, comprovada abans i després d'agafar el lock, i un lock per font en lloc d'un de sol ([[0039-fonts-d-asteroides-propers-cad-i-sentry]], [[redis]]).
+- **[MITJANA] El 429 documentat no existia:** zona pròpia `asteroids_per_ip` a `http_top.conf` i bloc `/api/asteroids` a `rate-limit.conf`, amb el mateix límit que els esdeveniments; `test-rate-limit.sh` ho comprova ([[nginx-proxy-manager]]). En desplegar-ho cal tornar a enganxar `rate-limit.conf` a l'Advanced d'NPM, després del CD.
+- **Pregunta sobre la designació:** CAD accepta ` 2024 YR4` amb un espai al davant però Sentry no el troba, i el risc sortia `null`. El detall fa servir ara la designació que retorna CAD.
+
 ## Pendent / següents passos
 
-- [ ] Obrir la PR de TG-54 cap a `develop` i demanar-ne la revisió.
+- [x] Obrir la PR de TG-54 cap a `develop` i demanar-ne la revisió (#205).
+- [ ] Després de fusionar i desplegar: tornar a enganxar `rate-limit.conf` a l'Advanced d'NPM.
 - [ ] Que l'equip decideixi la proposta de lliçó per a `testing-tdd` (valors esperats amb el càlcul escrit).
 - [ ] Issue: el redondeig de la puntuació de TG-71 falla en 2 de 90.900 empats exactes de 0,5 (observació d'Oriol a la #204).
 

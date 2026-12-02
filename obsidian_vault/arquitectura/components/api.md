@@ -106,7 +106,7 @@ Públics, com els esdeveniments ([[0039-fonts-d-asteroides-propers-cad-i-sentry]
 
 - `GET /api/asteroids/close-approaches?days=&max_dist_au=`: aproximacions dels propers `days` dies (1–60, per defecte 30) a `max_dist_au` ua o menys ((0, 0,2], per defecte 0,05), per data i després per distància. Cada element porta `designation`, `approach_at` (UTC), `distance_km`, `distance_min_km`, `distance_max_km`, `distance_lunar`, `velocity_km_s`, `absolute_magnitude` (o `null`) i `impact_risk` (`impact_probability`, `palermo_cumulative`, `palermo_max`, `torino_max`, `potential_impacts`, `years`, `diameter_km`; `null` si l'objecte no és a Sentry o Sentry no respon).
 - `GET /api/asteroids/{designation}`: `designation`, `absolute_magnitude`, `impact_risk` i `approaches` (10 anys, 0,2 ua o menys). La designació va codificada (`2026%20WZ4`), com a molt 64 caràcters.
-- Errors: `422 VALIDATION_ERROR`, `404 ASTEROID_NOT_FOUND` (detall), `503 ASTEROID_DATA_UNAVAILABLE` (JPL caigut sense còpia) i el `429 RATE_LIMITED` del proxy.
+- Errors: `422 VALIDATION_ERROR`, `404 ASTEROID_NOT_FOUND` (detall), `503 ASTEROID_DATA_UNAVAILABLE` (JPL caigut sense còpia) i el `429 RATE_LIMITED` del proxy (zona `asteroids_per_ip`, 600 per minut entre tots els clients, [[nginx-proxy-manager]]). La `designation` de la resposta és la que retorna CAD, sense espais al voltant.
 
 ## Seguretat (TG-45)
 
