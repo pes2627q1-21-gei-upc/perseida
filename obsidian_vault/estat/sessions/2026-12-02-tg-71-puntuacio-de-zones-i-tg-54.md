@@ -21,7 +21,7 @@ Implementar TG-71, desbloquejada per la fusió de TG-69 (PR 187, 01/12/2026), pe
   - Aplicació: `ZoneRecommendationService` (una consulta `find_within` i `SkyConditionsService` de TG-69: una sola crida a Open-Meteo, cap si no hi ha zones).
   - Infraestructura: `GET /api/observation-zones/recommended` (router, `RecommendedZoneResponse`, provider), OpenAPI i `schema.d.ts` regenerats.
   - Tests: unitaris del router, integració amb PostGIS i Redis reals i Open-Meteo simulat, i el test de contracte (schemathesis) amb el 422 de `at` declarat.
-  - Vault: [[contracte-zones]], [[api#Zones d'observació recomanades (TG-71)]] i [[model-de-domini#Zona d'observació (implementat al backend)]].
+  - Vault: [[contracte-zones-recomanades]], [[api#Zones d'observació recomanades (TG-71)]] i [[model-de-domini#Zona d'observació (implementat al backend)]].
 - **TG-54** especificada a Taiga i passada a Ready, amb les tasques #806-#811.
 
 ## Decisions preses
@@ -35,7 +35,7 @@ Cap ADR nova: la fórmula ja era a la US (Manel, 30/11/2026).
 
 ## Canvis al vault
 
-- Nota nova [[contracte-zones]] i enllaç a [[00-index]].
+- Nota nova [[contracte-zones-recomanades]] i enllaç a [[00-index]].
 - [[api]] i [[model-de-domini]] actualitzades.
 - Errors: [[2026-12-02-tg-71-puntuacio-esperada-mal-calculada]] i [[2026-12-02-tg-71-openapi-exportat-amb-crlf]].
 

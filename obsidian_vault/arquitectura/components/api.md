@@ -90,7 +90,7 @@ Codis de `422`: `VALIDATION_ERROR` (format: rang de la ubicació, data sense zon
 
 ## Zones d'observació recomanades (TG-71)
 
-`GET /api/observation-zones/recommended?lat=&lon=&radius_km=&at=`: privat, amb sessió (mateixos 401, 403 i 503 que `/api/users/me`). Torna les zones d'observació dins del radi (per defecte 100 km, màxim 500) amb la nuvolositat a l'hora `at` (per defecte, ara), la contaminació lumínica i la puntuació de recomanació, de la millor a la pitjor. Contracte complet, fórmula i errors: [[contracte-zones]].
+`GET /api/observation-zones/recommended?lat=&lon=&radius_km=&at=`: privat, amb sessió (mateixos 401, 403 i 503 que `/api/users/me`). Torna les zones d'observació dins del radi (per defecte 100 km, màxim 500) amb la nuvolositat a l'hora `at` (per defecte, ara), la contaminació lumínica i la puntuació de recomanació, de la millor a la pitjor. Contracte complet, fórmula i errors: [[contracte-zones-recomanades]].
 
 - `422 VALIDATION_ERROR` si falta `lat`/`lon` o algun paràmetre és fora de rang; `422 OBSERVATION_TIME_OUT_OF_RANGE` si `at` no és entre l'hora actual i ara + 15 dies (sense cridar Open-Meteo).
 - `503 WEATHER_UNAVAILABLE` si Open-Meteo falla i no hi ha previsió desada; mai `500`.
