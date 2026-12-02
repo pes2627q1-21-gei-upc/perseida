@@ -5,6 +5,7 @@ and RedisCache over Redis for real, with the JSON round trip of the cache. JPL
 is simulated with respx and the real answers of the fixtures.
 """
 
+import asyncio
 import json
 import os
 from collections.abc import AsyncIterator, Iterator
@@ -86,12 +87,31 @@ async def app_client(
             yield app, http
 
 
-async def test_tg54_the_lifespan_builds_one_jpl_client(
+async def test_tg54_the_lifespan_builds_one_jpl_client_and_a_lock_per_source(
     app_client: tuple[FastAPI, AsyncClient],
 ) -> None:
     app, _ = app_client
 
     assert isinstance(app.state.jpl, JplClient)
+    assert isinstance(app.state.asteroids_approaches_lock, asyncio.Lock)
+    assert isinstance(app.state.asteroids_risks_lock, asyncio.Lock)
+    assert app.state.asteroids_approaches_lock is not app.state.asteroids_risks_lock
+
+
+async def test_tg54_c6_jpl_down_is_not_called_again_for_15_minutes(
+    app_client: tuple[FastAPI, AsyncClient], jpl: respx.MockRouter, redis: Redis
+) -> None:
+    _, client = app_client
+    cad = jpl.get(CAD_URL).respond(500, text="<html>error</html>")
+    sentry = jpl.get(SENTRY_URL).respond(500, text="<html>error</html>")
+
+    await client.get(LIST)
+    response = await client.get(LIST)
+
+    assert response.status_code == 503
+    assert cad.call_count == 1
+    assert sentry.call_count == 0
+    assert 890 <= await redis.ttl("cache:asteroids:unavailable:cad") <= 900
 
 
 async def test_tg54_c1_c2_c5_the_list_joins_cad_and_sentry_and_is_cached(

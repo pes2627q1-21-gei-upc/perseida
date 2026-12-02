@@ -22,6 +22,9 @@ SENTRY_LAST_KEY = "asteroids:last:sentry"
 SIX_HOURS = 6 * 3600
 ONE_DAY = 24 * 3600
 SEVEN_DAYS = 7 * 24 * 3600
+FIFTEEN_MINUTES = 15 * 60
+CAD_DOWN_KEY = "asteroids:unavailable:cad"
+SENTRY_DOWN_KEY = "asteroids:unavailable:sentry"
 
 
 def _approach(designation: str, day: int) -> CloseApproach:
@@ -205,3 +208,88 @@ async def test_tg54_c3_the_detail_finds_the_risk_by_the_designation_of_cad() -> 
 
     assert detail.designation == "99942"
     assert detail.risk == RISK
+
+
+# --- JPL down (review of PR #205) ------------------------------------------------
+
+
+async def test_tg54_c6_after_a_cad_failure_cad_is_not_called_for_15_minutes() -> None:
+    service, approaches, _, cache = _service()
+    first = await service.close_approaches(30, 0.05)
+    cache.expire(LIST_KEY)
+    approaches.failing = True
+
+    assert await service.close_approaches(30, 0.05) == first
+    assert await service.close_approaches(30, 0.05) == first
+
+    assert len(approaches.calls) == 2
+    assert cache.ttls[CAD_DOWN_KEY] == FIFTEEN_MINUTES
+
+
+async def test_tg54_c6_cad_down_is_not_called_by_each_waiting_request() -> None:
+    service, approaches, _, _ = _service()
+    approaches.failing = True
+
+    results = await asyncio.gather(
+        *(service.close_approaches(30, 0.05) for _ in range(5)),
+        return_exceptions=True,
+    )
+
+    assert all(isinstance(r, ExternalServiceError) for r in results)
+    assert len(approaches.calls) == 1
+
+
+async def test_tg54_c6_cad_down_answers_the_detail_without_calling_cad() -> None:
+    service, approaches, _, _ = _service()
+    approaches.failing = True
+    with pytest.raises(ExternalServiceError):
+        await service.close_approaches(30, 0.05)
+
+    with pytest.raises(ExternalServiceError) as error:
+        await service.detail("99942")
+
+    assert error.value.code == ASTEROID_DATA_UNAVAILABLE
+    assert len(approaches.calls) == 1
+
+
+async def test_tg54_c6_after_a_sentry_failure_sentry_is_not_called_for_15_minutes() -> (
+    None
+):
+    service, _, risks, cache = _service()
+    risks.failing = True
+
+    await service.close_approaches(30, 0.05)
+    await service.close_approaches(7, 0.1)
+
+    assert risks.calls == 1
+    assert cache.ttls[SENTRY_DOWN_KEY] == FIFTEEN_MINUTES
+    assert CAD_DOWN_KEY not in cache.values
+
+
+async def test_tg54_c3_an_unknown_designation_does_not_mark_cad_as_down() -> None:
+    service, approaches, _, cache = _service()
+    with pytest.raises(NotFoundError):
+        await service.detail("UNKNOWN")
+
+    await service.close_approaches(30, 0.05)
+
+    assert CAD_DOWN_KEY not in cache.values
+    assert approaches.calls[-1] == ("upcoming", 30, 0.05)
+
+
+async def test_tg54_c5_a_cad_call_does_not_hold_up_a_sentry_call() -> None:
+    cad_lock, sentry_lock = asyncio.Lock(), asyncio.Lock()
+    service = AsteroidService(
+        FakeCloseApproachSource([RISKY, SAFE]),
+        FakeImpactRiskSource([RISK]),
+        cache := FakeCache(),
+        approaches_lock=cad_lock,
+        risks_lock=sentry_lock,
+    )
+    await service.close_approaches(30, 0.05)
+    cache.expire(SENTRY_KEY)
+
+    async with cad_lock:  # A CAD call of another request in progress.
+        result = await asyncio.wait_for(service.close_approaches(30, 0.05), 1)
+
+    assert result[1].risk == RISK
