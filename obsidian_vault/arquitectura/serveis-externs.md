@@ -49,7 +49,7 @@ Patró d'accés: primera petició a l'API externa, resultat a Redis, i les segü
 Fonts i regles a [[0031-fonts-d-esdeveniments-sota-demanda]]. Implementat fins ara:
 
 - **Launch Library 2:** `GET https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=100&mode=normal` (`LAUNCH_LIBRARY_URL`, opcional, només https), sense clau. Client `LaunchLibraryEventSource` a `app/infrastructure/events/launch_library.py`, amb un `httpx.AsyncClient` propi creat al `lifespan` (timeout de connexió de 3 s i de 10 s per operació, `EVENTS_CONNECT_TIMEOUT_SECONDS` i `EVENTS_TIMEOUT_SECONDS`); sense reintents.
-- **Frescor:** marca `cache:events:launch_library_2` d'1 h a [[redis]]; si la crida falla, la marca dura 15 min i es serveixen els esdeveniments de [[postgres]].
+- **Frescor:** marca `cache:events:launch_library_2` d'1 h a [[redis]]; si la crida falla, la marca dura 15 min i es serveixen els esdeveniments de [[postgres]]. La font no torna a cridar LL2 fins passada 1 h de la fallida (quota), però dins aquesta hora torna a donar `EVENT_SOURCE_UNAVAILABLE` (no una llista buida), perquè el servei no la marqui com a fresca (TG-737).
 - **Quota:** no hi ha límit propi d'enviaments, ni de dispositius per usuari, ni *rate limit* (limitació assumida, fora d'abast; vegeu l'ADR). Un error de quota de FCM arriba com a error per token i es tracta com a transitori (el token es conserva).
 - **Fixture:** `backend/tests/fixtures/launch_library_2_upcoming.json`, amb dos llançaments reals (10/11/2026, retallats als camps que es llegeixen) i dos d'incomplets.
 
