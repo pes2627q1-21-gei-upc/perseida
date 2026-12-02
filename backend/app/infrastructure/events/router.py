@@ -1,7 +1,8 @@
 import json
+import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 
 from app.domain.events.models import (
     DEFAULT_RADIUS_KM,
@@ -12,10 +13,20 @@ from app.domain.events.models import (
     AstronomicalEvent,
     EventCategory,
 )
+from app.domain.shared.language import Language
 from app.infrastructure.api.params import IsoDate
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
-from app.infrastructure.events.dependencies import EventServiceDep
-from app.infrastructure.events.schemas import EVENT_EXAMPLES, EventResponse
+from app.infrastructure.events.dependencies import (
+    EventDetailsServiceDep,
+    EventServiceDep,
+)
+from app.infrastructure.events.schemas import (
+    DETAILS_EXAMPLES,
+    EVENT_EXAMPLES,
+    EventDetailsResponse,
+    EventResponse,
+    to_details_response,
+)
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -214,3 +225,88 @@ async def get_upcoming_events(
     ] = 7,
 ) -> list[EventResponse]:
     return _to_response(await service.upcoming(days))
+
+
+_DETAILS_RESPONSES: dict[int | str, dict[str, Any]] = {
+    404: {
+        "model": ProblemDetails,
+        "description": "L'esdeveniment no existeix (code `EVENT_NOT_FOUND`).",
+        "content": PROBLEM_CONTENT,
+    },
+    **_RESPONSES,
+}
+_DETAILS_EXAMPLE = (
+    "\n\nExemples de la forma de la resposta, un per categoria (dades "
+    "fictícies, no la resposta a un esdeveniment concret):\n\n```json\n"
+    + json.dumps(DETAILS_EXAMPLES, indent=2, ensure_ascii=False)
+    + "\n```"
+)
+
+
+@router.get(
+    "/{event_id}/details",
+    operation_id="get_event_details",
+    response_model=EventDetailsResponse,
+    summary="Fitxa tècnica i explicació d'un esdeveniment",
+    description=(
+        "Retorna les dades tècniques de l'esdeveniment i una explicació física "
+        "curada en l'idioma `lang` (`ca`, `es` o `en`; per defecte `en`). El "
+        "format de `technical_data` depèn de `category`: llançament (coet, "
+        "proveïdor, estat, missió, òrbita, plataforma), Lluna (il·luminació, "
+        "distància, diàmetre aparent, apsis i, si n'hi ha, eclipsi), pluja de "
+        "meteors (ZHR, màxim, període, radiant, velocitat, índex de població) o "
+        "eclipsi solar (tipus i, si es demanen `lat` i `lon`, les circumstàncies "
+        "en aquell lloc: magnitud, obscuració, durada en segons i instant del "
+        "màxim). `lat` i `lon` només tenen efecte en els eclipsis solars i cal "
+        "donar-los tots dos; un sol dels dos dona 422. Un valor que la font no "
+        "dona surt com a `null`: cap clau no hi manca. Si una font de dades "
+        "falla, la resposta és igualment 200 amb aquelles dades a `null`. "
+        "Endpoint públic, sense autenticació."
+    )
+    + _DETAILS_EXAMPLE,
+    response_description="La fitxa de l'esdeveniment.",
+    responses=_DETAILS_RESPONSES,
+)
+async def get_event_details(
+    service: EventDetailsServiceDep,
+    event_id: Annotated[
+        uuid.UUID,
+        Path(
+            description="Identificador de l'esdeveniment (el camp `id` del llistat).",
+            openapi_examples={
+                "full_moon": {"value": "01a19288-a3f6-7576-a37b-89276502d574"}
+            },
+        ),
+    ],
+    lang: Annotated[
+        Language,
+        Query(
+            description="Idioma de l'explicació: `ca`, `es` o `en`.",
+            openapi_examples={"catalan": {"value": "ca"}},
+        ),
+    ] = Language.EN,
+    lat: Annotated[
+        float | None,
+        Query(
+            ge=-90,
+            le=90,
+            description=(
+                "Latitud en graus (WGS 84); cal amb `lon`. Només per a eclipsis solars."
+            ),
+            openapi_examples={"barcelona": {"value": 41.3874}},
+        ),
+    ] = None,
+    lon: Annotated[
+        float | None,
+        Query(
+            ge=-180,
+            le=180,
+            description=(
+                "Longitud en graus (WGS 84); cal amb `lat`. Només per a eclipsis "
+                "solars."
+            ),
+            openapi_examples={"barcelona": {"value": 2.1686}},
+        ),
+    ] = None,
+) -> Any:
+    return to_details_response(await service.get(event_id, lang, lat, lon))

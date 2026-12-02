@@ -42,15 +42,19 @@ from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.events.admin_router import router as events_admin_router
 from app.infrastructure.events.config import EventsSettings
 from app.infrastructure.events.dependencies import build_event_service
+from app.infrastructure.events.explanations import JsonExplanationCatalog
 from app.infrastructure.events.launch_library import LaunchLibraryEventSource
 from app.infrastructure.events.meteor_catalog import MeteorShowerCatalogSource
+from app.infrastructure.events.meteor_details import CatalogMeteorShowers
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.events.router import router as events_router
+from app.infrastructure.events.skyfield_lunar import SkyfieldLunarCalculator
 from app.infrastructure.events.skyfield_source import SkyfieldLunarSource
 from app.infrastructure.events.subscriptions_router import (
     router as subscriptions_router,
 )
 from app.infrastructure.events.usno import UsnoSolarEclipseSource
+from app.infrastructure.events.usno_local import UsnoSolarEclipseLocal
 from app.infrastructure.health.dependencies import build_health_service
 from app.infrastructure.health.router import router as health_router
 from app.infrastructure.logging import configure_logging
@@ -213,6 +217,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         event_repository=event_repository,
                     )
                     app.state.event_notification_service = event_notifications
+                    # The sheet of an event (TG-55): one USNO adapter per process,
+                    # as its locks give a single call per place and day.
+                    app.state.lunar_calculator = SkyfieldLunarCalculator()
+                    app.state.meteor_showers = CatalogMeteorShowers(
+                        MeteorShowerCatalogSource()
+                    )
+                    app.state.solar_eclipse_local = UsnoSolarEclipseLocal(
+                        events_http,
+                        RedisCache(redis, redis_settings.cache_default_ttl_seconds),
+                    )
+                    app.state.explanations = JsonExplanationCatalog()
                     app.state.nasa_http = nasa_http
                     app.state.nasa_api_key = nasa_settings.nasa_api_key
                     app.state.nasa_timeout_seconds = nasa_timeout
