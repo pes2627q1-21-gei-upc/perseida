@@ -116,14 +116,36 @@ def test_suspend_accepts_500_characters_after_trimming() -> None:
 
 @pytest.mark.parametrize("reason", ["", " ", "   ", "\n\t "])
 def test_suspend_rejects_an_empty_or_blank_reason(reason: str) -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as info:
         _user().suspend(reason, ADMIN_ID, AT)
+
+    assert info.value.code == "SUSPENSION_REASON_EMPTY"
+    assert info.value.message == "The suspension reason must not be empty"
 
 
 @pytest.mark.parametrize("reason", ["a" * 501, "  " + "a" * 501 + "  "])
 def test_suspend_rejects_a_reason_over_500_characters(reason: str) -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as info:
         _user().suspend(reason, ADMIN_ID, AT)
+
+    assert info.value.code == "SUSPENSION_REASON_TOO_LONG"
+    assert info.value.message == ("The suspension reason is over 500 characters")
+
+
+def test_a_501_character_reason_is_an_error_not_a_silent_truncation() -> None:
+    with pytest.raises(ValidationError) as info:
+        _user().suspend("a" * 501, ADMIN_ID, AT)
+
+    assert info.value.code == "SUSPENSION_REASON_TOO_LONG"
+
+
+def test_a_500_character_reason_with_blanks_around_is_stored_trimmed() -> None:
+    reason = "b" * 500
+
+    result = _user().suspend(f" \n{reason}\t ", ADMIN_ID, AT)
+
+    assert result.suspension_reason == reason
+    assert len(result.suspension_reason) == 500
 
 
 def test_an_invalid_reason_does_not_change_the_user() -> None:
@@ -138,10 +160,54 @@ def test_an_invalid_reason_does_not_change_the_user() -> None:
 # --- suspend: regles de negoci -----------------------------------------
 
 
-def _conflict_code(user: User, by: uuid.UUID = ADMIN_ID, reason: str = "Spam") -> str:
+def _conflict(
+    user: User, by: uuid.UUID = ADMIN_ID, reason: str = "Spam"
+) -> ConflictError:
     with pytest.raises(ConflictError) as info:
         user.suspend(reason, by, AT)
-    return info.value.code
+    return info.value
+
+
+def _conflict_code(user: User, by: uuid.UUID = ADMIN_ID, reason: str = "Spam") -> str:
+    return _conflict(user, by, reason).code
+
+
+@pytest.mark.parametrize(
+    ("user", "by", "message"),
+    [
+        (_suspended(), ADMIN_ID, "The account is already suspended"),
+        (
+            _user(status=AccountStatus.BANNED),
+            ADMIN_ID,
+            "A deleted or banned account cannot be suspended or reactivated",
+        ),
+        (
+            _user(deleted_at=AT),
+            ADMIN_ID,
+            "A deleted or banned account cannot be suspended or reactivated",
+        ),
+        (_user(role=Role.ADMIN), ADMIN_ID, "An admin cannot be suspended"),
+    ],
+)
+def test_conflict_messages_describe_the_rule(
+    user: User, by: uuid.UUID, message: str
+) -> None:
+    assert _conflict(user, by).message == message
+
+
+def test_suspending_oneself_message() -> None:
+    user = _user()
+
+    assert _conflict(user, user.id).message == "An account cannot suspend itself"
+
+
+def test_reactivate_conflict_message() -> None:
+    with pytest.raises(ConflictError) as info:
+        _user(status=AccountStatus.BANNED).reactivate()
+
+    assert info.value.message == (
+        "A deleted or banned account cannot be suspended or reactivated"
+    )
 
 
 def test_suspend_rejects_an_already_suspended_account() -> None:
