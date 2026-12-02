@@ -24,6 +24,7 @@ function dateOf(iso: string) {
 
 function entry(overrides: Partial<RoomListEntry> = {}): RoomListEntry {
   return {
+    kind: 'event',
     eventId: 'event-1',
     title: 'Leonids',
     startsAt: '2026-11-17T00:00:00Z',
@@ -125,5 +126,63 @@ describe('RoomListItem (TG-469)', () => {
         screen.getByLabelText(`Leonids, Laia: Hola a tothom!, ${timeOf(SENT_TODAY)}`),
       ).toBeOnTheScreen();
     });
+  });
+});
+
+describe('RoomListItem, the room of an outing (TG-668)', () => {
+  const outing = (overrides: Partial<RoomListEntry> = {}): RoomListEntry => ({
+    kind: 'outing',
+    outingId: 'outing-1',
+    title: 'Perseides al Montsec',
+    startsAt: '2099-08-12T20:00:00Z',
+    lastMessage: { authorName: 'Pau', text: 'Porto te', sentAt: SENT_TODAY },
+    ...overrides,
+  });
+
+  it('says it is an outing with a visible label, not only with an icon', async () => {
+    await renderItem({ entry: outing() });
+
+    expect(screen.getByText('Sortida')).toBeOnTheScreen();
+    expect(screen.getByText('Perseides al Montsec')).toBeOnTheScreen();
+    expect(screen.getByText('Pau: Porto te')).toBeOnTheScreen();
+  });
+
+  it('is read as «Sortida, títol, autor: text, hora»', async () => {
+    await renderItem({ entry: outing() });
+
+    expect(
+      screen.getByLabelText(`Sortida, Perseides al Montsec, Pau: Porto te, ${timeOf(SENT_TODAY)}`),
+    ).toBeOnTheScreen();
+  });
+
+  it('has a test id of its own', async () => {
+    await renderItem({ entry: outing() });
+
+    expect(screen.getByTestId('chat-room-outing-outing-1')).toBeOnTheScreen();
+  });
+
+  it('names an outing whose title is not known «Xat de la sortida»', async () => {
+    await renderItem({ entry: outing({ title: null, lastMessage: undefined }) });
+
+    expect(screen.getByText('Xat de la sortida')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Sortida, Xat de la sortida, Encara no hi ha missatges'),
+    ).toBeOnTheScreen();
+  });
+
+  it('is a button with a target of at least 48 dp when it can be opened', async () => {
+    const onPress = jest.fn();
+    await renderItem({ entry: outing(), onPress });
+
+    const button = screen.getByRole('button');
+    expect(button).toHaveStyle({ minHeight: touch.min });
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not label an event row as an outing', async () => {
+    await renderItem({ entry: entry() });
+
+    expect(screen.queryByText('Sortida')).toBeNull();
   });
 });

@@ -144,7 +144,8 @@
     "noMessages": "Todavía no hay mensajes",
     "unknownAuthor": "Una usuaria de Perseida",
     "list": {
-      "label": "Salas de chat"
+      "label": "Salas de chat",
+      "outing": "Salida"
     },
     "empty": {
       "message": "Aún no te has suscrito a ningún evento. Suscríbete a uno para charlar con la comunidad.",
@@ -185,7 +186,9 @@
         "connecting": "Conectando con el chat…",
         "reconnecting": "Se ha perdido la conexión. Podrás enviar cuando se recupere.",
         "closed": "No hay conexión con el chat."
-      }
+      },
+      "outingTitle": "Chat de la salida",
+      "outingRevoked": "Ya no formas parte de esta salida. Apúntate para volver a escribir en este chat."
     }
   },
   "common": {
@@ -282,7 +285,8 @@
     "CANNOT_MESSAGE_SELF": "No puedes enviarte mensajes a ti mismo.",
     "CONVERSATION_NOT_FOUND": "Esta conversación no existe.",
     "USER_BLOCKED": "Ahora no puedes enviar mensajes en esta conversación.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Quien organiza la salida no puede dejarla. Si no vas, bórrala."
   },
   "events": {
     "category": {
@@ -618,7 +622,12 @@
       "where": "Lugar",
       "event": "Evento",
       "edit": "Edita",
-      "delete": "Borra"
+      "delete": "Borra",
+      "join": "Apúntame",
+      "leave": "Salir de la salida",
+      "chat": "Chat de la salida",
+      "joined": "Te has apuntado a la salida.",
+      "left": "Has dejado la salida."
     },
     "delete": {
       "title": "¿Quieres borrar esta salida?",

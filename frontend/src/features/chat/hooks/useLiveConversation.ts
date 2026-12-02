@@ -19,6 +19,7 @@ import type { ChatMessage, ChatRoom } from '../api/chat';
 import { addMessage, type ChatHistoryData, flattenMessages } from '../chatCache';
 import { buildChatItems, type OutgoingMessage, type SendFailure } from '../chatItems';
 import { eventKeys } from '../../events/hooks/useEvents';
+import { outingKeys } from '../../outings/hooks/useOutings';
 import { chatKeys } from './useChat';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
 
@@ -64,7 +65,7 @@ export interface LiveTransport {
 /**
  * The live channel of a conversation: a hook that listens (calling `handlers` for what arrives)
  * and returns how to send. A new `joinAttempt` leaves and joins again. `target` is whatever the
- * transport listens to (`chat:event:<id>` for an event's room; the conversation id for a private
+ * transport listens to (`chat:<kind>:<id>` for the room of an event or an outing; the conversation id for a private
  * channel). It must be a stable function (a module-level hook), because the core calls it on every
  * render.
  */
@@ -91,8 +92,13 @@ export interface LiveConversationSource {
   historyKey: QueryKey;
   /** The live channel: `useChatSocket` for an event's room, a private channel for a direct chat. */
   useTransport: UseLiveTransport;
-  /** What `useTransport` listens to (e.g. `chat:event:<id>`, a conversation id). */
+  /** What `useTransport` listens to (e.g. `chat:<kind>:<id>`, a conversation id). */
   transportTarget: string;
+  /**
+   * The outing this room hangs from, if it is one (TG-668): being taken out means she is no
+   * longer in it, so its room and history are forgotten and the outings are read again.
+   */
+  outingId?: string;
 }
 
 /**
@@ -110,6 +116,7 @@ export function useLiveConversation({
   historyKey,
   useTransport,
   transportTarget,
+  outingId,
 }: LiveConversationSource) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -193,7 +200,12 @@ export function useLiveConversation({
     setRevoked(true);
     void queryClient.invalidateQueries({ queryKey: chatKeys.rooms });
     void queryClient.invalidateQueries({ queryKey: eventKeys.subscriptions() });
-  }, [queryClient]);
+    if (outingId) {
+      queryClient.removeQueries({ queryKey: chatKeys.room(outingId) });
+      queryClient.removeQueries({ queryKey: chatKeys.messages(outingId) });
+      void queryClient.invalidateQueries({ queryKey: outingKeys.all });
+    }
+  }, [outingId, queryClient]);
 
   const socket = useTransport(
     {

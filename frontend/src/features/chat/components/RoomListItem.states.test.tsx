@@ -18,6 +18,7 @@ const SAFE_AREA = {
 };
 
 const ENTRY: RoomListEntry = {
+  kind: 'event',
   eventId: 'event-1',
   title: 'Leonids',
   startsAt: '2026-11-17T00:00:00Z',

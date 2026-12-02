@@ -5,7 +5,13 @@ import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { makeMessage, makeRoom, makeSubscribedEvent } from '../../../../__mocks__/chat';
+import {
+  makeMessage,
+  makeOutingRoom,
+  makeRoom,
+  makeSubscribedEvent,
+} from '../../../../__mocks__/chat';
+import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { colors, spacing } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -520,5 +526,108 @@ describe('ChatRoomsScreen empty state announcement', () => {
 
     await screen.findByText(EMPTY);
     expect(announce).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
+  const OUTINGS = `/api/outings/${myOuting.id}`;
+  const outingRoom = (text: string, sentAt: string) =>
+    makeOutingRoom({
+      id: 'room-outing',
+      outing_id: myOuting.id,
+      last_message: makeMessage(7, {
+        text,
+        sent_at: sentAt,
+        author: { id: 'author-2', name: 'Pau' },
+      }),
+    });
+
+  it('lists the room of an outing next to the events, newest message first', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([leonids]);
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[ROOMS] = () =>
+      jsonResponse([
+        roomOf(leonids, 'Vell', '2026-11-17T10:00:00Z'),
+        outingRoom('Porto te', '2026-11-19T10:00:00Z'),
+      ]);
+
+    await renderScreen();
+
+    await screen.findByText('Perseides al Montsec');
+    expect(screen.getByText('Pau: Porto te')).toBeOnTheScreen();
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    expect(roomIds()).toEqual([`chat-room-outing-${myOuting.id}`, `chat-room-${leonids.id}`]);
+  });
+
+  it('asks for the outing of each outing room, with the token, and never for the list', async () => {
+    const otherPath = `/api/outings/${otherOuting.id}`;
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[otherPath] = () => jsonResponse(otherOuting);
+    answers[ROOMS] = () =>
+      jsonResponse([
+        outingRoom('Porto te', '2026-11-19T10:00:00Z'),
+        makeOutingRoom({ id: 'room-other', outing_id: otherOuting.id }),
+      ]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Perseides al Montsec')).toBeOnTheScreen();
+    expect(await screen.findByText('Nit de Leonides')).toBeOnTheScreen();
+    expect(requestsTo(OUTINGS)).toHaveLength(1);
+    expect(requestsTo(OUTINGS)[0]?.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(requestsTo(otherPath)).toHaveLength(1);
+    expect(requestsTo('/api/outings')).toHaveLength(0);
+  });
+
+  it('asks for no outing at all when there is no room of an outing', async () => {
+    answers[ROOMS] = () => jsonResponse([roomOf(leonids, 'Hola', '2026-11-19T10:00:00Z')]);
+
+    await renderScreen();
+
+    await screen.findByText('Leonids');
+    const outingRequests = fetchSpy.mock.calls
+      .map(([input]) => new URL((input as Request).url).pathname)
+      .filter((path) => path.startsWith('/api/outings'));
+    expect(outingRequests).toEqual([]);
+  });
+
+  it('opens the room of the outing when its row is tapped', async () => {
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByTestId(`chat-room-outing-${myOuting.id}`));
+
+    expect(mockRouter.push).toHaveBeenCalledWith(`/chat/outing/${myOuting.id}`);
+  });
+
+  it('still opens the room of an event as before', async () => {
+    answers[ROOMS] = () => jsonResponse([roomOf(leonids, 'Hola', '2026-11-19T10:00:00Z')]);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByTestId(`chat-room-${leonids.id}`));
+
+    expect(mockRouter.push).toHaveBeenCalledWith(`/chat/${leonids.id}`);
+  });
+
+  it('lists an outing room even when the person follows no event', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([]);
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Perseides al Montsec')).toBeOnTheScreen();
+    expect(screen.queryByTestId('chat-rooms-empty')).toBeNull();
+  });
+
+  it('keeps the list, with a generic title, when the outings cannot be read', async () => {
+    answers[OUTINGS] = () => problemResponse(500, 'INTERNAL_ERROR');
+    answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Xat de la sortida')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
