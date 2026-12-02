@@ -95,3 +95,56 @@ def test_tg55_c7_a_catalog_with_a_missing_language_fails_at_load(
 
     with pytest.raises(ValueError, match="launch"):
         JsonExplanationCatalog(broken)
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("key", sorted(KEYS))
+def test_tg55_c7_a_period_is_never_introduced_by_the_ungrammatical_cada_uns(
+    catalog: JsonExplanationCatalog, key: str, language: Language
+) -> None:
+    body = catalog.get(key, language).body
+
+    assert "cada uns" not in body
+    assert "cada unos" not in body
+
+
+@pytest.mark.parametrize(
+    ("language", "wrong"),
+    [
+        (Language.CA, "triga uns 29,5 dies a donar la volta"),
+        (Language.ES, "tarda unos 29,5 días en dar la vuelta"),
+        (Language.EN, "takes about 29.5 days to go around"),
+    ],
+)
+def test_tg55_c7_the_29_5_days_are_the_cycle_of_phases_not_the_orbit(
+    catalog: JsonExplanationCatalog, language: Language, wrong: str
+) -> None:
+    body = catalog.get("lunar", language).body
+
+    assert wrong not in body
+    assert {
+        Language.CA: "aproximadament cada 29,5 dies",
+        Language.ES: "aproximadamente cada 29,5 días",
+        Language.EN: "about every 29.5 days",
+    }[language] in body
+
+
+@pytest.mark.parametrize(
+    ("language", "claim"),
+    [
+        (Language.CA, "prop d'una hora i mitja"),
+        (Language.ES, "cerca de una hora y media"),
+        (Language.EN, "close to an hour and a half"),
+    ],
+)
+def test_tg55_c7_a_lunar_totality_lasts_up_to_almost_two_hours(
+    catalog: JsonExplanationCatalog, language: Language, claim: str
+) -> None:
+    body = catalog.get("lunar.eclipse.total", language).body
+
+    assert claim not in body
+    assert {
+        Language.CA: "fins a gairebé dues hores",
+        Language.ES: "hasta casi dos horas",
+        Language.EN: "up to almost two hours",
+    }[language] in body
