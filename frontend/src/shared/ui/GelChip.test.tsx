@@ -68,6 +68,19 @@ describe('GelChip (TG-51, criterion 9)', () => {
     );
   });
 
+  // Single choice (TG-80 review): the chip is one radio of a radiogroup, with the same state.
+  it('is a radio named by its label when the choice is single, and announces whether it is chosen', async () => {
+    const { rerender } = await render(
+      <GelChip label="Lluna" selected={false} onPress={jest.fn()} role="radio" />,
+    );
+    expect(screen.getByRole('radio', { name: 'Lluna', checked: false })).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+
+    await rerender(<GelChip label="Lluna" selected onPress={jest.fn()} role="radio" />);
+
+    expect(screen.getByRole('radio', { name: 'Lluna', checked: true })).toBeTruthy();
+  });
+
   it('is exported by the shared UI kit', () => {
     expect(ui.GelChip).toBe(GelChip);
   });

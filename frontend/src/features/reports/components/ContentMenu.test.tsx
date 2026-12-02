@@ -91,7 +91,7 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
   it('reports the content of its type and id, then closes the dialog and says it was sent', async () => {
     await renderMenu();
     await openReportDialog();
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
 
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
@@ -114,7 +114,7 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await renderMenu();
     await openReportDialog();
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
 
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
@@ -141,7 +141,7 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
     );
     await renderMenu();
     await openReportDialog();
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
 
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
@@ -154,7 +154,7 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
   it('after a new try the old confirmation is gone', async () => {
     await renderMenu();
     await openReportDialog();
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
     );
@@ -169,7 +169,7 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
 describe('ContentMenu, after the report is sent (TG-80 criteri 1)', () => {
   async function sendReport() {
     await openReportDialog();
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
     );
@@ -195,7 +195,7 @@ describe('ContentMenu, after the report is sent (TG-80 criteri 1)', () => {
     const view = await render(menu(0));
     await fireEvent.press(trigger());
     await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Brossa' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
     );

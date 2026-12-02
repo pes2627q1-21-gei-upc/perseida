@@ -40,7 +40,7 @@ function confirmButton() {
 }
 
 function chip(reason: string) {
-  return screen.getByRole('checkbox', { name: reason });
+  return screen.getByRole('radio', { name: reason });
 }
 
 async function choose(reason: string) {
@@ -64,12 +64,12 @@ describe('ReportDialog, what it shows (TG-80 criteri 1)', () => {
     expect(screen.getByTestId('confirm-dialog').props.accessibilityViewIsModal).toBe(true);
   });
 
-  it('offers the four reasons as chips grouped under the name «Motiu de la denúncia» (WCAG 1.3.1)', async () => {
+  it('offers the four reasons as a radio group named «Motiu de la denúncia» (WCAG 1.3.1, 4.1.2)', async () => {
     await renderDialog();
 
     const group = screen.getByLabelText('Motiu de la denúncia');
-    expect(group.props.accessibilityRole).toBe('group');
-    const chips = within(group).getAllByRole('checkbox');
+    expect(group.props.accessibilityRole).toBe('radiogroup');
+    const chips = within(group).getAllByRole('radio');
     expect(chips.map((each) => each.props.accessibilityLabel)).toEqual([
       'Brossa',
       'Assetjament',
@@ -136,7 +136,7 @@ describe('ReportDialog, choosing the reason (TG-80 criteri 1)', () => {
 
     expect(chip('Altre motiu').props.accessibilityState.checked).toBe(true);
     expect(chip('Assetjament').props.accessibilityState.checked).toBe(false);
-    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
+    expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(1);
   });
 });
 

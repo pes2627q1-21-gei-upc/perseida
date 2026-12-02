@@ -51,7 +51,7 @@ function moreActions() {
 }
 
 async function sendReport(reason = 'Brossa') {
-  await fireEvent.press(screen.getByRole('checkbox', { name: reason }));
+  await fireEvent.press(screen.getByRole('radio', { name: reason }));
   await fireEvent.press(
     within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
   );
