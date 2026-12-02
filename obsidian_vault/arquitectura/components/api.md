@@ -211,7 +211,7 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 | `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED` |
 
 - **Resolució concurrent:** de dues resolucions simultànies, la segona rep 409.
-- **Sense límit d'escriptura per usuària** a `POST /api/reports` (a diferència dels posts, TG-645): només el `UNIQUE` per contingut. Decisió pendent de l'equip.
+- **Sense límit d'escriptura per usuària** a `POST /api/reports` (a diferència dels posts, TG-645): només el `UNIQUE` per contingut impedeix repetir una denúncia. Decidit a TG-80 (01/12/2026): no s'afegeix en aquesta US, perquè implica un port, una configuració i tests nous i el pla no el preveia; queda per a una US de seguiment si es vol inundar la cua amb denúncies de continguts diferents.
 - Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`); vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
 
 ## US de Taiga relacionades
