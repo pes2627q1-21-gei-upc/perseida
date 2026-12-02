@@ -299,7 +299,7 @@
       "active": "Ahora mismo no hay ningún evento activo.",
       "all": "No hay eventos activos ni en los próximos 30 días.",
       "noLocation": "Ninguno de estos eventos tiene una ubicación en el mapa.",
-      "showList": "Ver la lista",
+      "showAgenda": "Ver Eventos",
       "upcoming": "No hay eventos en los próximos 30 días.",
       "outings": "No hay salidas próximas."
     },
@@ -309,9 +309,6 @@
       "label": "Mostrar",
       "upcoming": "Futuros",
       "outings": "Salidas"
-    },
-    "list": {
-      "label": "Lista de eventos"
     },
     "loading": "Cargando eventos",
     "location": {
@@ -342,11 +339,6 @@
     },
     "status": {
       "active": "Activo ahora"
-    },
-    "view": {
-      "label": "Vista",
-      "list": "Lista",
-      "map": "Mapa"
     },
     "outings": {
       "kind": "Salida",

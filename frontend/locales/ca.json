@@ -299,7 +299,7 @@
       "active": "Ara mateix no hi ha cap esdeveniment actiu.",
       "all": "No hi ha esdeveniments actius ni en els pròxims 30 dies.",
       "noLocation": "Cap d'aquests esdeveniments té una ubicació al mapa.",
-      "showList": "Veure la llista",
+      "showAgenda": "Veure l'Agenda",
       "upcoming": "No hi ha esdeveniments en els pròxims 30 dies.",
       "outings": "No hi ha sortides properes."
     },
@@ -309,9 +309,6 @@
       "label": "Mostra",
       "upcoming": "Futurs",
       "outings": "Sortides"
-    },
-    "list": {
-      "label": "Llista d'esdeveniments"
     },
     "loading": "Carregant esdeveniments",
     "location": {
@@ -342,11 +339,6 @@
     },
     "status": {
       "active": "Actiu ara"
-    },
-    "view": {
-      "label": "Vista",
-      "list": "Llista",
-      "map": "Mapa"
     },
     "outings": {
       "kind": "Sortida",

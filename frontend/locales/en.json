@@ -299,7 +299,7 @@
       "active": "There are no events happening right now.",
       "all": "There are no events now or in the next 30 days.",
       "noLocation": "None of these events has a place on the map.",
-      "showList": "See the list",
+      "showAgenda": "See Events",
       "upcoming": "There are no events in the next 30 days.",
       "outings": "There are no upcoming outings."
     },
@@ -309,9 +309,6 @@
       "label": "Show",
       "upcoming": "Upcoming",
       "outings": "Outings"
-    },
-    "list": {
-      "label": "Events list"
     },
     "loading": "Loading events",
     "location": {
@@ -342,11 +339,6 @@
     },
     "status": {
       "active": "Happening now"
-    },
-    "view": {
-      "label": "View",
-      "list": "List",
-      "map": "Map"
     },
     "outings": {
       "kind": "Outing",
