@@ -20,20 +20,20 @@ etiquetes: [error-testing]
 
 ## Símptoma
 
-La primera versió de `useReminderPresentation` s'activava amb `isReady`, com la navegació. Un avís que arriba amb l'app tancada o abans de l'inici de sessió cau al canal per defecte: sense vibració ni llum i amb un nom genèric. A més, el handler de primer pla s'aplicava a tots els push (també als del xat) i `getLastNotificationResponseAsync` tornava a navegar a un avís vell en tornar a muntar el layout.
+La primera versió de `useReminderPresentation` s'activava amb `isReady`, com la navegació. Un avís que arriba amb l'app tancada o abans de l'inici de sessió cau al canal per defecte: sense vibració ni llum i amb un nom genèric.
 
 ## Causa
 
-Els tests de la primera passada només comprovaven que el hook cridava `expo-notifications`, no **quan**. No hi havia cap prova de l'arrencada en fred ni del remuntatge, i el handler no distingia pel `type` del `data`.
+Els tests de la primera passada només comprovaven que el hook cridava `expo-notifications`, no **quan**. No hi havia cap prova de l'arrencada en fred.
 
 ## Correcció
 
-El canal i el handler es creen al layout arrel, sense esperar la sessió; només la navegació espera `isReady`. El handler només mostra els recordatoris. Després de tractar una resposta es crida `clearLastNotificationResponse()`, i es fa `router.navigate` en comptes de `router.push` perquè els avisos no apilin mapes (`5d11e575`, `8da8e317`, `cd43547c`, `e98a4b0a`, amb els seus `test:` abans).
+El canal i el handler es creen al layout arrel, sense esperar la sessió; només la navegació espera `isReady` (`5d11e575`, amb el `test:` `eb929afa` abans).
 
 ## Test de regressió
 
-`rootLayoutReminderPresentation.test.tsx` (presentació a l'arrel), `useReminderNavigation.test.tsx` (remuntatge i `navigate`) i `reminderPresentation.test.tsx` (el handler només per als recordatoris).
+`rootLayoutReminderPresentation.test.tsx` comprova que la presentació s'aplica en muntar, sense sessió.
 
 ## Lliçó
 
-Cap de nova: quan el comportament depèn de **quan** s'executa un efecte (arrencada en fred, abans de la sessió), cal un test que ho fixi; i un handler global d'`expo-notifications` afecta totes les funcionalitats, així que s'ha de filtrar pel `type`.
+Cap de nova: quan el comportament depèn de **quan** s'executa un efecte (arrencada en fred, abans de la sessió), cal un test que ho fixi.

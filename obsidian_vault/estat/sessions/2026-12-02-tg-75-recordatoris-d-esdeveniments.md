@@ -31,6 +31,10 @@ Pila de tres PR (#206, #207 i #209) amb TDD estricte (`test:` en vermell abans d
 - `run()` no aïllava els errors fora del push: [[2026-12-02-tg-75-run-no-aillava-els-errors-fora-del-push]].
 - Un enviament sense dispositius es comptava com a enviat: [[2026-12-02-tg-75-enviament-sense-dispositius-comptava-com-a-enviat]].
 - Els hooks del frontend no complien les regles de React (refs i `setState` dins d'efectes): reescrits sense `ref` ni `setState` en efectes (`5992c743`).
+- El canal i el handler només s'aplicaven amb la sessió llesta: [[2026-12-02-tg-75-canal-i-handler-d-avisos-nomes-amb-la-sessio]].
+- Tornar a muntar el layout repetia la navegació a un avís tractat: [[2026-12-02-tg-75-navegacio-fantasma-en-tornar-a-muntar-el-layout]].
+- El handler de primer pla mostrava també els push del xat: [[2026-12-02-tg-75-handler-de-primer-pla-tambe-s-aplicava-al-xat]].
+- `router.push` apilava un mapa nou per recordatori: [[2026-12-02-tg-75-router-push-apilava-mapes]].
 - Durant el desenvolupament: [[2026-12-02-tg-75-fixture-d-usuari-sense-categories-trencava-la-invariant]].
 
 ## Decisions preses
@@ -48,7 +52,7 @@ Decisió principal a [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]; 
 - Nova: [[0039-recordatoris-d-esdeveniments-amb-el-planificador]] i enllaç a [[00-index]]; nota de matís a [[0031-fonts-d-esdeveniments-sota-demanda]].
 - Actualitzades: [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]], [[api#Recordatoris d'esdeveniments (TG-75)]], [[serveis-externs#FCM]], [[backend-hexagonal#Planificador]], [[frontend#Recordatoris d'esdeveniments (TG-75)]] i [[postgres]].
 - README del backend (en, ca, es): secció «Recordatoris d'esdeveniments».
-- Errors: les quatre notes enllaçades més amunt.
+- Errors: les vuit notes enllaçades més amunt.
 
 ## Pendent / següents passos
 
