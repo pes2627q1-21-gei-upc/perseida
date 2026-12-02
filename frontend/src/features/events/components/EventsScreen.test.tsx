@@ -14,7 +14,14 @@ import { formatEventWhen } from '../formatEvent';
 import { EventsScreen } from './EventsScreen';
 
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// Whether the Events tab is the screen on top (TG-671): false as if another screen had been
+// pushed over it, since the router is a mock here.
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
+
+// Phone layout unless a test asks for a wide screen (TG-671).
+let mockWide = false;
+jest.mock('../useIsWide', () => ({ useIsWide: () => mockWide }));
 
 jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(),
@@ -149,6 +156,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  mockFocused = true;
+  mockWide = false;
   client.clear();
   jest.clearAllMocks();
   jest.restoreAllMocks();
@@ -174,11 +183,11 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       expect(screen.getByText(formatEventWhen(launchEvent, 'ca'))).toBeTruthy();
     });
 
-    it('does nothing when a row is tapped: there is no event page yet', async () => {
+    it('makes each row a button that opens the summary of the event (TG-671)', async () => {
       await renderScreen();
       await screen.findByText(lunarEvent.title);
 
-      expect(screen.queryByRole('button', { name: /^Full Moon, / })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Full Moon, / })).toBeTruthy();
     });
 
     it('asks by default for every category in the next 30 days, without location', async () => {
@@ -946,5 +955,119 @@ describe('Events tab: subscriptions (TG-53)', () => {
       ).toBeTruthy();
       expect(screen.getByText(lunarEvent.title)).toBeTruthy();
     });
+  });
+});
+
+/** The details of the row of the full moon: the button that opens its summary. */
+function fullMoonRow() {
+  return screen.getByRole('button', { name: /^Full Moon, Lluna, / });
+}
+
+describe('Events tab: summary of an event from the list (TG-671)', () => {
+  it('opens the summary of the event when its row is pressed on All (phones: a modal sheet)', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+    await fireEvent.press(fullMoonRow());
+
+    expect(screen.getByTestId('event-sheet').props.visible).toBe(true);
+    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+  });
+
+  it('opens the summary of the event when its row is pressed on Mine', async () => {
+    subscriptionsApi.mine = () => jsonResponse([solarEvent]);
+    await renderScreen();
+    await screen.findByText(launchEvent.title);
+    await openMine();
+    await screen.findByText(solarEvent.title);
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: new RegExp(`^${solarEvent.title}, `) }),
+    );
+
+    expect(screen.getByTestId('event-sheet').props.visible).toBe(true);
+    expect(screen.getByRole('header', { name: solarEvent.title })).toBeTruthy();
+  });
+
+  it('does not open the summary when the star is pressed', async () => {
+    await renderScreen();
+    const star = await screen.findByRole('button', {
+      name: follow(lunarEvent.title),
+      disabled: false,
+    });
+
+    await fireEvent.press(star);
+
+    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+  });
+
+  it('goes back to the list with its filters as they were when the summary is closed', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(screen.getByRole('checkbox', { name: t('events.category.lunar') }));
+    await waitFor(() => expect(lastQuery().get('category')).toBe('lunar'));
+    const list = screen.getByLabelText(CATEGORIES());
+
+    await fireEvent.press(fullMoonRow());
+    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
+
+    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+    expect(
+      screen.getByRole('checkbox', { name: t('events.category.lunar'), checked: true }),
+    ).toBeTruthy();
+    // The same filters, not new ones: the list was not mounted again.
+    expect(screen.getByLabelText(CATEGORIES())).toBe(list);
+  });
+
+  it('hides the sheet while another screen is on top, as on the map', async () => {
+    const view = await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(fullMoonRow());
+
+    mockFocused = false;
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <QueryClientProvider client={client}>
+          <EventsScreen />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+
+    expect(screen.getByTestId('event-sheet').props.visible).toBe(false);
+  });
+
+  it('opens the outings of the event from its summary', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(fullMoonRow());
+
+    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.outings') }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/outings',
+      params: { eventId: lunarEvent.id },
+    });
+  });
+
+  it('on wide screens opens the summary beside the list, which stays mounted', async () => {
+    mockWide = true;
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    const tabs = screen.getByLabelText(t('events.tabs.label'));
+
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    await fireEvent.press(fullMoonRow());
+
+    expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
+    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
+    expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
+
+    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
+
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
   });
 });
