@@ -592,7 +592,74 @@
       "notAvailable": "no disponible",
       "sectionData": "Datos técnicos",
       "sectionExplanation": "Por qué ocurre",
-      "phase": { "waxing": "Luna creciente", "waning": "Luna menguante" }
+      "phase": { "waxing": "Luna creciente", "waning": "Luna menguante" },
+      "fields": {
+        "status": "Estado",
+        "rocket": "Cohete",
+        "provider": "Proveedor",
+        "missionType": "Tipo de misión",
+        "orbit": "Órbita",
+        "pad": "Plataforma de lanzamiento",
+        "illumination": "Iluminación",
+        "distance": "Distancia",
+        "angularDiameter": "Diámetro angular",
+        "apsis": "Apsis",
+        "eclipseType": "Tipo de eclipse",
+        "umbralMagnitude": "Magnitud umbral",
+        "penumbralMagnitude": "Magnitud penumbral",
+        "zhr": "Tasa cenital (ZHR)",
+        "peak": "Máximo",
+        "period": "Periodo de actividad",
+        "radiant": "Radiante",
+        "velocity": "Velocidad de entrada",
+        "populationIndex": "Índice de población",
+        "obscuration": "Oscurecimiento",
+        "magnitude": "Magnitud",
+        "maxTime": "Máximo",
+        "duration": "Duración del eclipse visible"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteoros/h"
+      },
+      "unitsSpoken": {
+        "km": "kilómetros",
+        "arcmin": "minutos de arco",
+        "kmPerS": "kilómetros por segundo",
+        "zhr": "meteoros por hora"
+      },
+      "apsis": {
+        "perigee": "Cerca del perigeo",
+        "apogee": "Cerca del apogeo"
+      },
+      "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "ascensión recta {{ra}} grados, declinación {{dec}} grados",
+      "durationCaption": "No es el tiempo de totalidad",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Anular",
+          "partial": "Parcial",
+          "hybrid": "Híbrido"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Parcial",
+          "penumbral": "Penumbral"
+        },
+        "unknown": "Eclipse"
+      },
+      "local": {
+        "title": "Desde tu ubicación",
+        "locating": "Buscando tu ubicación…",
+        "denied": "Para calcular el eclipse desde donde estás necesitamos tu ubicación. Solo se usa para eso.",
+        "ask": "Pedir el permiso otra vez",
+        "openSettings": "Abrir los ajustes",
+        "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo.",
+        "notVisible": "No hay datos de este eclipse desde tu ubicación."
+      }
     }
   },
   "home": {

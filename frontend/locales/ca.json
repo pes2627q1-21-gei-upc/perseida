@@ -592,7 +592,74 @@
       "notAvailable": "no disponible",
       "sectionData": "Dades tècniques",
       "sectionExplanation": "Per què passa",
-      "phase": { "waxing": "Lluna creixent", "waning": "Lluna minvant" }
+      "phase": { "waxing": "Lluna creixent", "waning": "Lluna minvant" },
+      "fields": {
+        "status": "Estat",
+        "rocket": "Coet",
+        "provider": "Proveïdor",
+        "missionType": "Tipus de missió",
+        "orbit": "Òrbita",
+        "pad": "Plataforma de llançament",
+        "illumination": "Il·luminació",
+        "distance": "Distància",
+        "angularDiameter": "Diàmetre angular",
+        "apsis": "Apsi",
+        "eclipseType": "Tipus d'eclipsi",
+        "umbralMagnitude": "Magnitud umbral",
+        "penumbralMagnitude": "Magnitud penombral",
+        "zhr": "Taxa zenital (ZHR)",
+        "peak": "Màxim",
+        "period": "Període d'activitat",
+        "radiant": "Radiant",
+        "velocity": "Velocitat d'entrada",
+        "populationIndex": "Índex de població",
+        "obscuration": "Obscuració",
+        "magnitude": "Magnitud",
+        "maxTime": "Màxim",
+        "duration": "Durada de l'eclipsi visible"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteors/h"
+      },
+      "unitsSpoken": {
+        "km": "quilòmetres",
+        "arcmin": "minuts d'arc",
+        "kmPerS": "quilòmetres per segon",
+        "zhr": "meteors per hora"
+      },
+      "apsis": {
+        "perigee": "A prop del perigeu",
+        "apogee": "A prop de l'apogeu"
+      },
+      "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "ascensió recta {{ra}} graus, declinació {{dec}} graus",
+      "durationCaption": "No és el temps de totalitat",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Anular",
+          "partial": "Parcial",
+          "hybrid": "Híbrid"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Parcial",
+          "penumbral": "Penombral"
+        },
+        "unknown": "Eclipsi"
+      },
+      "local": {
+        "title": "Des de la teva ubicació",
+        "locating": "Buscant la teva ubicació…",
+        "denied": "Per calcular l'eclipsi des d'on ets necessitem la teva ubicació. Només s'usa per a això.",
+        "ask": "Demana el permís un altre cop",
+        "openSettings": "Obre la configuració",
+        "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar.",
+        "notVisible": "No hi ha dades d'aquest eclipsi des de la teva ubicació."
+      }
     }
   },
   "home": {

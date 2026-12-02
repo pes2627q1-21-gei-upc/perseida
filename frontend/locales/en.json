@@ -592,7 +592,74 @@
       "notAvailable": "not available",
       "sectionData": "Technical data",
       "sectionExplanation": "Why it happens",
-      "phase": { "waxing": "Waxing Moon", "waning": "Waning Moon" }
+      "phase": { "waxing": "Waxing Moon", "waning": "Waning Moon" },
+      "fields": {
+        "status": "Status",
+        "rocket": "Rocket",
+        "provider": "Provider",
+        "missionType": "Mission type",
+        "orbit": "Orbit",
+        "pad": "Launch pad",
+        "illumination": "Illumination",
+        "distance": "Distance",
+        "angularDiameter": "Angular diameter",
+        "apsis": "Apsis",
+        "eclipseType": "Eclipse type",
+        "umbralMagnitude": "Umbral magnitude",
+        "penumbralMagnitude": "Penumbral magnitude",
+        "zhr": "Zenithal hourly rate (ZHR)",
+        "peak": "Peak",
+        "period": "Activity period",
+        "radiant": "Radiant",
+        "velocity": "Entry velocity",
+        "populationIndex": "Population index",
+        "obscuration": "Obscuration",
+        "magnitude": "Magnitude",
+        "maxTime": "Maximum",
+        "duration": "Visible eclipse duration"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteors/h"
+      },
+      "unitsSpoken": {
+        "km": "kilometers",
+        "arcmin": "arcminutes",
+        "kmPerS": "kilometers per second",
+        "zhr": "meteors per hour"
+      },
+      "apsis": {
+        "perigee": "Near perigee",
+        "apogee": "Near apogee"
+      },
+      "radiantCoordinates": "RA {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "right ascension {{ra}} degrees, declination {{dec}} degrees",
+      "durationCaption": "Not the time of totality",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Annular",
+          "partial": "Partial",
+          "hybrid": "Hybrid"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Partial",
+          "penumbral": "Penumbral"
+        },
+        "unknown": "Eclipse"
+      },
+      "local": {
+        "title": "From your location",
+        "locating": "Finding your location…",
+        "denied": "To work out the eclipse from where you are we need your location. It is only used for that.",
+        "ask": "Ask for permission again",
+        "openSettings": "Open settings",
+        "unavailable": "We couldn't get your location. Check that location is turned on and try again.",
+        "notVisible": "There is no data for this eclipse from your location."
+      }
     }
   },
   "home": {
