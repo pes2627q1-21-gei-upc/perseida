@@ -1,7 +1,27 @@
 import uuid
+from dataclasses import dataclass
 from typing import Protocol
 
-from app.domain.users.models import User
+from app.domain.users.models import AccountStatus, Role, User
+
+
+@dataclass(frozen=True, slots=True)
+class UserListQuery:
+    """Filters and keyset page of the admin user list."""
+
+    q: str | None = None
+    status: AccountStatus | None = None
+    role: Role | None = None
+    limit: int = 20
+    cursor: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UserPage:
+    """A page of users and the cursor of the next one (None on the last)."""
+
+    items: list[User]
+    next_cursor: str | None = None
 
 
 class UserRepository(Protocol):
@@ -31,4 +51,14 @@ class UserRepository(Protocol):
 
     async def save_preferred_language(self, user: User) -> None:
         """Persist ``user.preferred_language``."""
+        ...
+
+
+class UserAdminRepository(Protocol):
+    async def list_users(self, query: UserListQuery) -> UserPage:
+        """Return a page of accounts matching the filters, deleted ones excluded."""
+        ...
+
+    async def save_suspension(self, user: User) -> None:
+        """Persist ``user.status`` and the three suspension fields."""
         ...
