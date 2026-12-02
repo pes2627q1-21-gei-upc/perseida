@@ -38,7 +38,7 @@ async function renderApp(initialUrl = '/') {
     {
       '(app)/_layout': AppLayout,
       '(app)/index': stub('home-route'),
-      '(app)/events': stub('events-route'),
+      '(app)/events/index': stub('events-route'),
       '(app)/chat/_layout': ChatLayout,
       '(app)/chat/index': ChatIndexRoute,
       '(app)/gamification': stub('gamification-route'),
