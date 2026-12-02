@@ -8,6 +8,9 @@ to 370,400 km, apogee 404,000 to 406,700 km). Tolerances, not exact values.
 
 import json
 import logging
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -192,3 +195,43 @@ def test_tg55_waxing_is_none_outside_the_ephemeris(
     calculator: SkyfieldLunarCalculator,
 ) -> None:
     assert calculator.compute(datetime(2035, 1, 1, tzinfo=UTC)).waxing is None
+
+
+def test_tg55_c4_threads_computing_at_once_get_the_same_results(
+    calculator: SkyfieldLunarCalculator,
+) -> None:
+    instants = [FULL_MOON + timedelta(hours=7 * n) for n in range(24)]
+    expected = [calculator.compute(at) for at in instants]
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(calculator.compute, instants * 4))
+
+    assert results == expected * 4
+
+
+def test_tg55_c4_the_ephemeris_is_never_read_by_two_threads_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Skyfield/jplephem load their segments lazily without a lock around it, so
+    # the calculator serialises the reads itself.
+    calculator = SkyfieldLunarCalculator()
+    inside = 0
+    peak = 0
+    guard = threading.Lock()
+
+    def slow(at: datetime) -> LunarTechnicalData:
+        nonlocal inside, peak
+        with guard:
+            inside += 1
+            peak = max(peak, inside)
+        time.sleep(0.02)
+        with guard:
+            inside -= 1
+        return LunarTechnicalData()
+
+    monkeypatch.setattr(calculator, "_compute", slow)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(calculator.compute, [FULL_MOON] * 16))
+
+    assert peak == 1
