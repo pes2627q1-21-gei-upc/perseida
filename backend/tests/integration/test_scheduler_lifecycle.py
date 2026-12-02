@@ -133,7 +133,7 @@ async def test_engine_is_disposed_when_job_registration_fails(
         disposed = True
         await real_dispose(self, close)
 
-    def failing_register(_scheduler: object) -> None:
+    def failing_register(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("registration failed")
 
     monkeypatch.setattr(AsyncEngine, "dispose", tracking_dispose)
@@ -179,3 +179,42 @@ async def test_redis_is_closed_when_startup_fails(
             pass
 
     assert closed is True
+
+
+async def test_tg75_the_lifespan_registers_the_event_notification_job(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # TG-75 (#774): the interval comes from EVENT_NOTIFICATIONS_INTERVAL_SECONDS.
+    from app.application.notifications.event_notification_service import (
+        EventNotificationService,
+    )
+
+    monkeypatch.setenv("EVENT_NOTIFICATIONS_INTERVAL_SECONDS", "120")
+    calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    def recording_register(*args: object, **kwargs: object) -> None:
+        calls.append((args, kwargs))
+
+    monkeypatch.setattr("app.main.register_jobs", recording_register)
+
+    async with app.router.lifespan_context(app):
+        pass
+
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert args[0] is get_job_scheduler()
+    assert isinstance(args[1], EventNotificationService)
+    assert kwargs == {"interval_seconds": 120}
+
+
+async def test_tg75_a_disabled_scheduler_registers_no_jobs(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SCHEDULER_ENABLED", "false")
+    calls: list[object] = []
+    monkeypatch.setattr("app.main.register_jobs", lambda *a, **k: calls.append((a, k)))
+
+    async with app.router.lifespan_context(app):
+        pass
+
+    assert calls == []
