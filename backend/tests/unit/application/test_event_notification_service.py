@@ -8,6 +8,7 @@ Contract fixed here:
 -> int``. ``events`` is only asked ``upcoming(7)``.
 """
 
+import asyncio
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -460,6 +461,194 @@ async def test_tg75_the_run_logs_one_structured_record_with_its_counts(
     record = records[0]
     assert (record.events_reviewed, record.sent) == (1, 1)  # type: ignore[attr-defined]
     assert (record.skipped, record.errors) == (0, 0)  # type: ignore[attr-defined]
+
+
+# resilience: run() never raises, one failure does not stop the rest ------
+
+
+class FlakyLog(InMemoryReminderDeliveryLog):
+    """Raises for the given users on ``claim`` / ``mark_failed``, or on
+    ``recorded`` for the given events."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.claim_fails: set[uuid.UUID] = set()
+        self.mark_failed_fails: set[uuid.UUID] = set()
+        self.recorded_fails: set[uuid.UUID] = set()
+
+    async def recorded(self, event_id: uuid.UUID) -> dict[uuid.UUID, set[LeadTime]]:
+        if event_id in self.recorded_fails:
+            raise RuntimeError("recorded down")
+        return await super().recorded(event_id)
+
+    async def claim(
+        self,
+        user_id: uuid.UUID,
+        event_id: uuid.UUID,
+        lead_time: LeadTime,
+        status: DeliveryStatus,
+    ) -> bool:
+        if user_id in self.claim_fails:
+            raise RuntimeError("claim down")
+        return await super().claim(user_id, event_id, lead_time, status)
+
+    async def mark_failed(
+        self, user_id: uuid.UUID, event_id: uuid.UUID, lead_time: LeadTime
+    ) -> None:
+        if user_id in self.mark_failed_fails:
+            raise RuntimeError("mark_failed down")
+        await super().mark_failed(user_id, event_id, lead_time)
+
+
+class FlakyAudience(InMemoryReminderAudience):
+    def __init__(self, *candidates: ReminderCandidate) -> None:
+        super().__init__(*candidates)
+        self.fails: set[uuid.UUID] = set()
+
+    async def candidates_for(self, event: AstronomicalEvent) -> list[ReminderCandidate]:
+        if event.id in self.fails:
+            raise RuntimeError("audience down")
+        return await super().candidates_for(event)
+
+
+async def test_tg75_a_claim_that_raises_for_one_user_does_not_stop_the_others(
+    push: ScriptedPush,
+) -> None:
+    flaky = FlakyLog()
+    flaky.claim_fails.add(ANA)
+    service = _build(
+        StubEvents(_in(timedelta(hours=23))),
+        InMemoryReminderAudience(_candidate(ANA), _candidate(BEA)),
+        flaky,
+        push,
+    )
+
+    summary = await service.run()
+
+    assert [user for user, _ in push.sent] == [BEA]
+    assert summary == RunSummary(events_reviewed=1, sent=1, skipped=0, errors=1)
+
+
+async def test_tg75_candidates_that_raise_for_one_event_do_not_stop_the_next(
+    log: InMemoryReminderDeliveryLog, push: ScriptedPush
+) -> None:
+    first, second = _in(timedelta(hours=20)), _in(timedelta(hours=22))
+    audience = FlakyAudience(_candidate())
+    audience.fails.add(first.id)
+    service = _build(StubEvents(first, second), audience, log, push)
+
+    summary = await service.run()
+
+    assert log.entries == {(ANA, second.id, LeadTime.ONE_DAY): DeliveryStatus.SENT}
+    assert summary == RunSummary(events_reviewed=2, sent=1, skipped=0, errors=1)
+
+
+async def test_tg75_a_recorded_that_raises_for_one_event_does_not_stop_the_next(
+    push: ScriptedPush,
+) -> None:
+    first, second = _in(timedelta(hours=20)), _in(timedelta(hours=22))
+    flaky = FlakyLog()
+    flaky.recorded_fails.add(first.id)
+    service = _build(
+        StubEvents(first, second), InMemoryReminderAudience(_candidate()), flaky, push
+    )
+
+    summary = await service.run()
+
+    assert [n.data["event_id"] for _, n in push.sent] == [str(second.id)]
+    assert summary == RunSummary(events_reviewed=2, sent=1, skipped=0, errors=1)
+
+
+async def test_tg75_a_mark_failed_that_raises_does_not_abort_the_run(
+    push: ScriptedPush,
+) -> None:
+    flaky = FlakyLog()
+    flaky.mark_failed_fails.add(ANA)
+    push.errors[ANA] = ExternalServiceError("PUSH_UNAVAILABLE")
+    service = _build(
+        StubEvents(_in(timedelta(hours=23))),
+        InMemoryReminderAudience(_candidate(ANA), _candidate(BEA)),
+        flaky,
+        push,
+    )
+
+    summary = await service.run()
+
+    assert [user for user, _ in push.sent] == [BEA]
+    assert summary == RunSummary(events_reviewed=1, sent=1, skipped=0, errors=1)
+
+
+async def test_tg75_a_failure_is_logged_with_the_event_and_error_class_only(
+    push: ScriptedPush, caplog: pytest.LogCaptureFixture
+) -> None:
+    flaky = FlakyLog()
+    flaky.claim_fails.add(ANA)
+    event = _in(timedelta(hours=23))
+    service = _build(
+        StubEvents(event), InMemoryReminderAudience(_candidate(ANA)), flaky, push
+    )
+
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        await service.run()
+
+    failure = next(r for r in caplog.records if r.levelno == logging.WARNING)
+    assert failure.event_id == str(event.id)  # type: ignore[attr-defined]
+    assert failure.error == "RuntimeError"  # type: ignore[attr-defined]
+    assert str(ANA) not in caplog.text
+    assert sum(1 for r in caplog.records if r.levelno == logging.INFO) == 1
+
+
+async def test_tg75_a_cancellation_is_never_swallowed(push: ScriptedPush) -> None:
+    class Cancelling(InMemoryReminderAudience):
+        async def candidates_for(
+            self, event: AstronomicalEvent
+        ) -> list[ReminderCandidate]:
+            raise asyncio.CancelledError
+
+    service = _build(
+        StubEvents(_in(timedelta(hours=23))),
+        Cancelling(_candidate()),
+        InMemoryReminderDeliveryLog(),
+        push,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.run()
+
+
+# upcoming events with no reachable lead time skip the audience load -------
+
+
+@pytest.mark.parametrize(
+    "away",
+    [
+        pytest.param(timedelta(days=8), id="beyond-seven-days"),
+        pytest.param(timedelta(0), id="starts-now"),
+        pytest.param(-timedelta(hours=1), id="already-started"),
+    ],
+)
+async def test_tg75_an_event_no_lead_time_can_reach_does_not_load_the_audience(
+    log: InMemoryReminderDeliveryLog, push: ScriptedPush, away: timedelta
+) -> None:
+    audience = InMemoryReminderAudience(_candidate())
+    service = _build(StubEvents(_in(away)), audience, log, push)
+
+    summary = await service.run()
+
+    assert audience.asked == []
+    assert summary == RunSummary(events_reviewed=1, sent=0, skipped=0, errors=0)
+
+
+async def test_tg75_an_event_exactly_seven_days_away_still_loads_the_audience(
+    log: InMemoryReminderDeliveryLog, push: ScriptedPush
+) -> None:
+    audience = InMemoryReminderAudience(_candidate(lead_times=[LeadTime.SEVEN_DAYS]))
+    service = _build(StubEvents(_in(timedelta(days=7))), audience, log, push)
+
+    summary = await service.run()
+
+    assert len(audience.asked) == 1
+    assert summary.sent == 1
 
 
 # send_test --------------------------------------------------------------
