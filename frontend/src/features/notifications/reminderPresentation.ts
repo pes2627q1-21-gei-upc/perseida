@@ -46,15 +46,17 @@ export async function configureReminderPresentation(t: TFunction): Promise<void>
   }
 }
 
-/** Applies the presentation once the session is ready, and again when the language changes. */
-export function useReminderPresentation(enabled: boolean): void {
+/**
+ * Applies the presentation as soon as the app starts (it does not depend on the session: a push
+ * can arrive with the app closed or before the login), and again when the language changes.
+ */
+export function useReminderPresentation(): void {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
 
   useEffect(() => {
-    if (!enabled) return;
     void configureReminderPresentation(t);
     // `t` changes with the language; `language` is the signal that re-applies the channel texts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, language]);
+  }, [language]);
 }

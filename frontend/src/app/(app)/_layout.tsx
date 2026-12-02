@@ -14,7 +14,6 @@ import {
   TAB_CONFIG,
 } from '../../features/navigation/navigationConfig';
 import { useReminderNavigation } from '../../features/notifications/hooks/useReminderNavigation';
-import { useReminderPresentation } from '../../features/notifications/reminderPresentation';
 import { useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
 
@@ -57,8 +56,7 @@ export default function AppLayout() {
   const isReady = useSessionGuard();
   useStartupLanguage(isReady);
   const notificationsStatus = useDeviceRegistration(isReady);
-  // Reminders (TG-75): how they look, and where a tap leads. Both wait for the session.
-  useReminderPresentation(isReady);
+  // Reminders (TG-75): where a tap leads waits for the session (how they look is in the root layout).
   useReminderNavigation(isReady);
 
   if (!isReady) {
