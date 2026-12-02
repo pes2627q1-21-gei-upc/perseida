@@ -16,6 +16,8 @@
 #   4. La resta de l'API (/api/health) no queda limitada.
 #   5. Els asteroides (/api/asteroids, TG-54) tenen el seu propi límit, separat del d'esdeveniments,
 #      amb el mateix 429 problem+json.
+#   6. El detall d'un esdeveniment amb `lat` i `lon` (crida USNO) té una zona més estricta, per IP;
+#      sense tots dos paràmetres no hi queda limitat.
 #
 # Ús: bash infra/scripts/test-rate-limit.sh   (cal Docker; la CI l'executa al job `proxy`)
 
@@ -232,4 +234,39 @@ EOF2
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
 [ "$code" = "200" ] || fail "/api/health ha quedat limitat ($code)"
 
-printf 'OK: límit de peticions per IP a /api/events, /api/events/ i /api/asteroids (ràfega %s, després 429 problem+json)\n' "$BURST"
+# 6. Detall amb `lat` i `lon` (crida l'API USNO, de quota no documentada): zona pròpia
+#    `events_geo_per_ip` de 30 per minut amb ràfega de 5, només quan porten tots dos paràmetres.
+#    Les zones anteriors han deixat el comptador general esgotat: s'espera que es refaci.
+sleep 4
+DETAILS="/api/events/3f2b1c9e-0000-4000-8000-000000000001/details"
+for i in $(seq 1 6); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$DETAILS?lat=41.39&lon=2.17")"
+  [ "$code" = "200" ] || fail "la petició $i del detall amb lat/lon dins del límit ha retornat $code"
+done
+curl -s -D "$WORK_DIR/geo-headers" -o "$WORK_DIR/geo-body" "$BASE$DETAILS?lat=41.39&lon=2.17" || true
+head -n 1 "$WORK_DIR/geo-headers" | grep -q ' 429' \
+  || fail "la 7a petició del detall amb lat/lon no ha retornat 429"
+grep -qi '^content-type: application/problem+json' "$WORK_DIR/geo-headers" \
+  || fail "el 429 del detall amb lat/lon no és application/problem+json"
+grep -qi '^retry-after: ' "$WORK_DIR/geo-headers" || fail "el 429 del detall amb lat/lon no porta Retry-After"
+python3 - "$WORK_DIR/geo-body" <<'EOF2' || fail "el cos del 429 del detall amb lat/lon no és el problem+json esperat"
+import json, sys
+body = json.load(open(sys.argv[1], encoding="utf-8"))
+assert body["status"] == 429, body
+assert body["code"] == "RATE_LIMITED", body
+assert len(body["correlation_id"]) == 32, body
+assert body["instance"] == "/api/events/", body
+EOF2
+# Amb la zona estricta esgotada, el mateix detall sense `lat`/`lon` (o amb un de sol) no hi
+# queda limitat (clau buida): només hi val la zona general.
+for q in "" "?lat=41.39" "?lon=2.17" "?lat=&lon="; do
+  for i in $(seq 1 3); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$DETAILS$q")"
+    [ "$code" = "200" ] || fail "el detall '$q' ha retornat $code: la zona de lat/lon no hauria d'aplicar-s'hi"
+  done
+done
+# Un altre camí amb lat/lon (el llistat) tampoc queda limitat per la zona estricta.
+code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/events?lat=41.39&lon=2.17")"
+[ "$code" = "200" ] || fail "/api/events?lat&lon ha retornat $code: la zona estricta només val per al detall"
+
+printf 'OK: límit de peticions per IP a /api/events, /api/events/, /api/asteroids i detall amb lat/lon (ràfega %s, després 429 problem+json)\n' "$BURST"
