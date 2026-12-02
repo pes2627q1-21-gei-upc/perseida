@@ -367,6 +367,7 @@
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
     "SHARE_FAILED": "We couldn't open the share menu. Please try again.",
+    "REMINDER_EVENT_UNAVAILABLE": "This event is no longer available.",
     "OUTING_TITLE_EMPTY": "Give the outing a title.",
     "OUTING_TITLE_TOO_LONG": "The title can be at most 120 characters.",
     "OUTING_DESCRIPTION_TOO_LONG": "The description can be at most 2,000 characters.",
@@ -663,7 +664,6 @@
     "categoriesTitle": "What you want to get",
     "denied": "Notifications are turned off. Turn them on in settings so you never miss an event.",
     "dismiss": "Close",
-    "reminderUnavailable": "This event is no longer available.",
     "leadTimes": {
       "1h": "1 hour before",
       "1d": "1 day before",

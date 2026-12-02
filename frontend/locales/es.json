@@ -367,6 +367,7 @@
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
     "SHARE_FAILED": "No se ha podido abrir el menú de compartir. Vuelve a intentarlo.",
+    "REMINDER_EVENT_UNAVAILABLE": "Este evento ya no está disponible.",
     "OUTING_TITLE_EMPTY": "Ponle un título a la salida.",
     "OUTING_TITLE_TOO_LONG": "El título puede tener como máximo 120 caracteres.",
     "OUTING_DESCRIPTION_TOO_LONG": "La descripción puede tener como máximo 2.000 caracteres.",
@@ -663,7 +664,6 @@
     "categoriesTitle": "Qué quieres recibir",
     "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
     "dismiss": "Cerrar",
-    "reminderUnavailable": "Este evento ya no está disponible.",
     "leadTimes": {
       "1h": "1 hora antes",
       "1d": "1 día antes",

@@ -367,6 +367,7 @@
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
     "SHARE_FAILED": "No s'ha pogut obrir el menú de compartir. Torna-ho a provar.",
+    "REMINDER_EVENT_UNAVAILABLE": "Aquest esdeveniment ja no està disponible.",
     "OUTING_TITLE_EMPTY": "Posa un títol a la sortida.",
     "OUTING_TITLE_TOO_LONG": "El títol pot tenir com a màxim 120 caràcters.",
     "OUTING_DESCRIPTION_TOO_LONG": "La descripció pot tenir com a màxim 2.000 caràcters.",
@@ -663,7 +664,6 @@
     "categoriesTitle": "Què vols rebre",
     "denied": "Les notificacions estan desactivades. Activa-les als ajustos per no perdre't cap esdeveniment.",
     "dismiss": "Tanca",
-    "reminderUnavailable": "Aquest esdeveniment ja no està disponible.",
     "leadTimes": {
       "1h": "1 hora abans",
       "1d": "1 dia abans",

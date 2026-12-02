@@ -86,12 +86,7 @@ export default function MapScreen() {
   let status: ReactNode = null;
   if (reminder.notFound) {
     status = (
-      <MapStatus
-        state="error"
-        code="EVENT_NOT_FOUND"
-        message={t('notifications.reminderUnavailable')}
-        onDismiss={reminder.dismiss}
-      />
+      <MapStatus state="error" code="REMINDER_EVENT_UNAVAILABLE" onDismiss={reminder.dismiss} />
     );
   } else if (!source.data) {
     // A retry shows the loading state again until the new answer arrives.
