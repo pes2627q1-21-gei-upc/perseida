@@ -14,6 +14,8 @@
 #      RATE_LIMITED, `instance`, `Retry-After` i `X-Correlation-ID`.
 #   3. El llistat filtrable /api/events (TG-51, sense barra final) també queda limitat.
 #   4. La resta de l'API (/api/health) no queda limitada.
+#   5. Els asteroides (/api/asteroids, TG-54) tenen el seu propi límit, separat del d'esdeveniments,
+#      amb el mateix 429 problem+json.
 #
 # Ús: bash infra/scripts/test-rate-limit.sh   (cal Docker; la CI l'executa al job `proxy`)
 
@@ -203,8 +205,31 @@ assert len(body["correlation_id"]) == 32, body
 assert body["instance"] == "/api/events", body
 EOF
 
+# 5. Els asteroides (TG-54) no comparteixen el comptador dels esdeveniments, que ja s'ha esgotat,
+#    però tenen el seu límit: el detall crida JPL per a cada designació nova (review de la PR #205).
+code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/asteroids/close-approaches")"
+[ "$code" = "200" ] || fail "/api/asteroids comparteix el límit dels esdeveniments ($code)"
+flood_until_429 /api/asteroids/close-approaches asteroids   || fail "/api/asteroids/close-approaches no queda limitat: cap petició ha retornat 429"
+grep -qi '^content-type: application/problem+json' "$WORK_DIR/asteroids-headers"   || fail "el 429 de /api/asteroids no és application/problem+json"
+grep -qi '^retry-after: 1' "$WORK_DIR/asteroids-headers"   || fail "el 429 de /api/asteroids no porta Retry-After: 1"
+grep -qi '^strict-transport-security: ' "$WORK_DIR/asteroids-headers"   || fail "el 429 de /api/asteroids no porta HSTS"
+python3 - "$WORK_DIR/asteroids-body" <<'EOF2' || fail "el cos del 429 de /api/asteroids no és el problem+json esperat"
+import json, sys
+body = json.load(open(sys.argv[1], encoding="utf-8"))
+assert body["status"] == 429, body
+assert body["code"] == "RATE_LIMITED", body
+assert len(body["correlation_id"]) == 32, body
+assert body["instance"] == "/api/asteroids/close-approaches", body
+EOF2
+flood_until_429 "/api/asteroids/2024%20YR4" asteroid || fail "el detall d'un asteroide no queda limitat"
+python3 - "$WORK_DIR/asteroid-body" <<'EOF2' || fail "el 429 del detall no porta instance /api/asteroids/"
+import json, sys
+body = json.load(open(sys.argv[1], encoding="utf-8"))
+assert body["instance"] == "/api/asteroids/", body
+EOF2
+
 # 4. La resta de l'API no comparteix el límit.
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
 [ "$code" = "200" ] || fail "/api/health ha quedat limitat ($code)"
 
-printf 'OK: límit de peticions per IP a /api/events i /api/events/ (ràfega %s, després 429 problem+json)\n' "$BURST"
+printf 'OK: límit de peticions per IP a /api/events, /api/events/ i /api/asteroids (ràfega %s, després 429 problem+json)\n' "$BURST"
