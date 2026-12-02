@@ -63,7 +63,7 @@ def _summary(shower: _Shower) -> str:
     )
 
 
-def _to_technical_data(shower: _Shower) -> MeteorShowerTechnicalData:
+def _technical_data(shower: _Shower) -> dict[str, Any]:
     return MeteorShowerTechnicalData(
         zhr=shower.zhr,
         peak=shower.peak,
@@ -73,7 +73,7 @@ def _to_technical_data(shower: _Shower) -> MeteorShowerTechnicalData:
         radiant_dec=shower.radiant_dec_deg,
         entry_velocity_km_s=shower.entry_velocity_km_s,
         population_index=shower.population_index,
-    )
+    ).model_dump(mode="json")
 
 
 def _to_draft(entry: dict[str, Any]) -> EventDraft | None:
@@ -89,6 +89,7 @@ def _to_draft(entry: dict[str, Any]) -> EventDraft | None:
             starts_at=datetime.combine(shower.start, time.min, tzinfo=UTC),
             ends_at=datetime.combine(shower.end, _LAST_SECOND, tzinfo=UTC),
             source_url=safe_https_url(shower.source_url),
+            technical_data=_technical_data(shower),
         )
     except PydanticValidationError, DomainError:
         logger.warning("Discarded incomplete meteor shower %s", entry.get("code"))
@@ -108,16 +109,3 @@ class MeteorShowerCatalogSource:
         text = await asyncio.to_thread(self._path.read_text, encoding="utf-8")
         entries: list[dict[str, Any]] = json.loads(text)
         return [draft for entry in entries if (draft := _to_draft(entry))]
-
-    async def technical_data(self) -> dict[str, MeteorShowerTechnicalData]:
-        """Technical data of each shower, keyed by event ``external_id``."""
-        text = await asyncio.to_thread(self._path.read_text, encoding="utf-8")
-        entries: list[dict[str, Any]] = json.loads(text)
-        data: dict[str, MeteorShowerTechnicalData] = {}
-        for entry in entries:
-            try:
-                shower = _Shower.model_validate(entry)
-                data[f"{shower.code}-{shower.year}"] = _to_technical_data(shower)
-            except PydanticValidationError, ValueError:
-                logger.warning("Skipped technical data of %s", entry.get("code"))
-        return data
