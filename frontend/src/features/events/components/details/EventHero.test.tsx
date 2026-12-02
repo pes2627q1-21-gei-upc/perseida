@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { createRef } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { MARKER_SIZE } from '../markerIcon';
@@ -50,5 +51,20 @@ describe('EventHero', () => {
 
     const orb = screen.getByTestId('event-orb', { includeHiddenElements: true });
     expect(StyleSheet.flatten(orb.props.style).width).toBe(MARKER_SIZE * 2);
+  });
+
+  it('gives the title to the ref, so the page can put the focus there', async () => {
+    const titleRef = createRef<never>();
+
+    await render(<EventHero {...base} titleRef={titleRef} />);
+
+    expect(titleRef.current).not.toBeNull();
+  });
+
+  it('leaves out the time when it does not know it', async () => {
+    await render(<EventHero {...base} whenText={null} whereText={null} />);
+
+    expect(screen.queryByText('3 març 2026, 12:33')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Eclipsi total de Lluna' })).toBeOnTheScreen();
   });
 });
