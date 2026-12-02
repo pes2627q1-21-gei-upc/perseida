@@ -16,9 +16,9 @@ Trobar per què `/api/events/upcoming` de producció només retornava la Gemíni
 
 ## Què s'ha fet
 
-- **Diagnòstic:** a producció l'endpoint ja retorna 75 llançaments i Launch Library 2 respon 200; el símptoma era transitori i no es pot confirmar què va fallar (no hi ha logs).
-- **Defecte trobat:** després d'una crida fallida, `LaunchLibraryEventSource.fetch()` retornava `[]` com a èxit durant 1 h i el servei ho marcava com a fresc.
-- **Correcció:** dins l'hora, després d'una fallida, la font torna a llançar l'error (`launch_library.py`). TDD: `test:` abans del `fix:`.
+- **Diagnòstic:** (1) `curl` a `/api/events/upcoming?days=30` de producció: 75 llançaments, així que el símptoma ja no es reproduïa; (2) `curl` a LL2: 200, font viva; (3) lectura de `EventService._refresh_source` i `LaunchLibraryEventSource.fetch`, d'on surt el defecte; (4) test amb `respx` que el reprodueix. No hi ha logs de producció: no se sap quina va ser la primera fallida de LL2.
+- **Causa:** una crida fallida (transitòria) + `fetch()` que, dins l'hora següent, retornava `[]` com a èxit; el servei ho marcava com a fresc 1 h i no reintentava. Detall a [[2026-12-02-tg-737-test-fixava-exit-buit-despres-de-fallida]].
+- **Correcció:** dins l'hora, després d'una fallida, la font no crida LL2 però torna a llançar l'error (`launch_library.py`); el servei la marca com a fallida 15 min. TDD: `test:` abans del `fix:`.
 
 ## Decisions preses
 
