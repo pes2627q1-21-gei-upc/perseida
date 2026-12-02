@@ -12,7 +12,7 @@ type Response = Notifications.NotificationResponse | null;
  * `?eventId=`, which shows the event's sheet. It handles both a tap while the app runs and the
  * tap that started it (cold start). `enabled` is the session being ready: until then nothing
  * is read nor listened to, so an early tap waits and is handled when it turns true. The same
- * notification is never handled twice. Android only; it never throws.
+ * notification is never handled twice, not even after a remount. Android only; it never throws.
  */
 export function useReminderNavigation(enabled: boolean): void {
   const router = useRouter();
@@ -28,6 +28,8 @@ export function useReminderNavigation(enabled: boolean): void {
       const id = response.notification.request.identifier;
       if (!payload || handled.current === id) return;
       handled.current = id;
+      // expo-notifications keeps returning the last response while the process lives: forget it, so a remount (logout, login) does not replay it.
+      Notifications.clearLastNotificationResponse();
       router.navigate({ pathname: '/map', params: { eventId: payload.eventId } });
     };
 
