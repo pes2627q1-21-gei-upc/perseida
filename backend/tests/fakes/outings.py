@@ -9,11 +9,17 @@ from app.domain.outings.models import Outing, OutingAuthor, OutingDetails
 
 
 class FakeOutingRepository:
-    """In-memory OutingRepository. ``authors`` are the users the join would find."""
+    """In-memory OutingRepository. ``authors`` are the users the join would find;
+    ``participants`` is where the author of a created outing is registered."""
 
-    def __init__(self, authors: Iterable[OutingAuthor] = ()) -> None:
+    def __init__(
+        self,
+        authors: Iterable[OutingAuthor] = (),
+        participants: FakeOutingParticipants | None = None,
+    ) -> None:
         self.outings: dict[uuid.UUID, Outing] = {}
         self._authors = {author.id: author for author in authors}
+        self._participants = participants
 
     def _details(self, outing: Outing) -> OutingDetails:
         return OutingDetails(outing=outing, author=self._authors[outing.author_id])
@@ -24,6 +30,11 @@ class FakeOutingRepository:
 
     async def add(self, outing: Outing) -> None:
         self.outings[outing.id] = outing
+
+    async def add_with_author_participant(self, outing: Outing) -> None:
+        self.outings[outing.id] = outing
+        if self._participants is not None:
+            await self._participants.add(outing.author_id, outing.id, outing.created_at)
 
     async def save(self, outing: Outing) -> None:
         self.outings[outing.id] = outing

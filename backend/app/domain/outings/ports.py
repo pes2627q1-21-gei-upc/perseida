@@ -22,6 +22,11 @@ class OutingRepository(Protocol):
         """Store a new outing."""
         ...
 
+    async def add_with_author_participant(self, outing: Outing) -> None:
+        """Store a new outing and its author as the first participant, in one
+        transaction: either both are stored or neither is."""
+        ...
+
     async def save(self, outing: Outing) -> None:
         """Store the new values of an existing outing."""
         ...

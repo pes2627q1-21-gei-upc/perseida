@@ -90,8 +90,8 @@ class OutingService:
             now=self._now(),
         )
         await self._check_event(event_id)
-        await self._repository.add(outing)
-        await self._participants.add(author_id, outing.id, outing.created_at)
+        # One transaction: an outing never exists without its author taking part.
+        await self._repository.add_with_author_participant(outing)
         return await self.get(outing.id)
 
     async def list_upcoming(

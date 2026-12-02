@@ -29,7 +29,7 @@ MONTSEC = Location(latitude=42.0517, longitude=0.7296)
 def _service() -> tuple[OutingService, FakeOutingParticipants]:
     participants = FakeOutingParticipants()
     service = OutingService(
-        FakeOutingRepository([ANNA, BIEL]),
+        FakeOutingRepository([ANNA, BIEL], participants),
         FakeEventRepository([]),
         lambda: NOW,
         participants=participants,

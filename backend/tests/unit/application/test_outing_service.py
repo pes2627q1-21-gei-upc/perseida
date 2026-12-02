@@ -36,12 +36,13 @@ PERSEIDS = AstronomicalEvent(
 
 
 def _service() -> tuple[OutingService, FakeOutingRepository]:
-    repository = FakeOutingRepository([ANNA, BIEL])
+    participants = FakeOutingParticipants()
+    repository = FakeOutingRepository([ANNA, BIEL], participants)
     service = OutingService(
         repository,
         FakeEventRepository([PERSEIDS]),
         lambda: NOW,
-        participants=FakeOutingParticipants(),
+        participants=participants,
     )
     return service, repository
 
