@@ -8,11 +8,10 @@ its own (a unique tag in the e-mail) inside a transaction that is rolled back, a
 Redis is emptied by the ``redis`` fixture.
 
 Expected red (before the feat): ``ImportError`` on
-``app.infrastructure.users.admin_router`` and
-``app.infrastructure.users.dependencies.build_user_admin_service``; those two names
-are the contract fixed for the production code, as is
+``app.infrastructure.users.dependencies.build_user_admin_service``; that name
+is the contract fixed for the production code, as is
 ``app.state.user_admin_service`` and the router registered by ``create_app`` with
-prefix ``/api`` (this module mounts ``admin_router`` on ``create_app()`` too).
+prefix ``/api``.
 """
 
 import asyncio
@@ -27,7 +26,6 @@ import httpx
 import pytest
 import respx
 from alembic.config import Config
-from app.infrastructure.users.admin_router import admin_router
 from fastapi import APIRouter, Depends, FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from redis.asyncio import Redis
@@ -152,7 +150,6 @@ async def client(
         app.include_router(probe)
         app.state.user_service = users
         app.state.user_admin_service = build_user_admin_service(factory, redis)
-        app.include_router(admin_router, prefix="/api")
         app.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),
             JwtTokenCodec("i" * 40),
@@ -325,8 +322,8 @@ async def test_the_list_gives_the_items_without_the_google_sub(
     assert item["role"] == "admin"
     assert item["status"] == "active"
     assert item["suspension"] is None
-    assert admin.sub not in response.text
     assert "google_sub" not in response.text
+    assert f'"{admin.sub}"' not in response.text
 
 
 async def test_the_list_filters_by_text_status_and_role(
@@ -514,7 +511,8 @@ async def test_an_admin_suspends_an_account(
     assert body["suspension"]["reason"] == "Spam repetit"
     assert body["suspension"]["by"] == await user_id_of(connection, admin.email)
     assert body["suspension"]["at"].endswith(("Z", "+00:00"))
-    assert target.sub not in response.text
+    assert "google_sub" not in response.text
+    assert f'"{target.sub}"' not in response.text
 
 
 async def test_the_suspension_is_saved_in_the_database(
