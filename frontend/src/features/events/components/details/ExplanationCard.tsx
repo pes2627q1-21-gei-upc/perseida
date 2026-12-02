@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * What the event is, in words: a heading and a paragraph on flat glass. The generous padding
+ * What the event is, in words: a heading and a paragraph on opaque glass. The generous padding
  * keeps the line under 80 characters inside the reading column.
  */
 export function ExplanationCard({ title, body }: Props) {
@@ -18,7 +18,7 @@ export function ExplanationCard({ title, body }: Props) {
   const styles = createStyles(theme);
 
   return (
-    <FlatGlass padding={theme.spacing.xl} style={styles.card}>
+    <FlatGlass solid padding={theme.spacing.xl} style={styles.card}>
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>

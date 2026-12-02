@@ -8,6 +8,11 @@ interface Props extends ViewProps {
   children: ReactNode;
   /** Inner padding; a step of the spacing scale. Medium by default. */
   padding?: number;
+  /**
+   * Always the opaque glass, for long reading text: the scene behind must not show through a
+   * paragraph (receptes.md: long content is not glass). The lit top edge stays.
+   */
+  solid?: boolean;
 }
 
 /**
@@ -16,7 +21,7 @@ interface Props extends ViewProps {
  * and the contrast comes from the alpha of the glass, not from the blur. With "Reduce
  * transparency" it turns into the opaque glass.
  */
-export function FlatGlass({ children, padding, style, ...rest }: Props) {
+export function FlatGlass({ children, padding, solid, style, ...rest }: Props) {
   const theme = useTheme();
   const styles = createStyles(theme);
   const reduceTransparency = useReduceTransparency();
@@ -29,7 +34,7 @@ export function FlatGlass({ children, padding, style, ...rest }: Props) {
       style={[
         styles.card,
         {
-          backgroundColor: reduceTransparency ? surface.glassSolid : surface.glass,
+          backgroundColor: reduceTransparency || solid ? surface.glassSolid : surface.glass,
           padding: padding ?? theme.spacing.md,
         },
         style,
