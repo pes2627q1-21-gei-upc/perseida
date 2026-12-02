@@ -1,0 +1,58 @@
+"""Background loading of the models (TG-101)."""
+
+import logging
+import os
+import threading
+from dataclasses import dataclass
+
+from app.classifiers import (
+    ImageClassifier,
+    ImageClassifierProvider,
+    TextClassifier,
+    TextClassifierProvider,
+)
+
+logger = logging.getLogger(__name__)
+
+WARM_UP_TEXT = "hola"
+
+
+@dataclass(frozen=True)
+class Models:
+    text: TextClassifier
+    image: ImageClassifier
+
+
+class ModelLoader:
+    """Loads both models and warms up the text one in a separate thread."""
+
+    def __init__(
+        self,
+        text_provider: TextClassifierProvider,
+        image_provider: ImageClassifierProvider,
+    ) -> None:
+        self._text_provider = text_provider
+        self._image_provider = image_provider
+        self.models: Models | None = None
+
+    def start(self) -> None:
+        # Daemon: a load in progress must not delay the shutdown.
+        threading.Thread(target=self._load, name="model-loader", daemon=True).start()
+
+    def _load(self) -> None:
+        stage = "text_loading"
+        try:
+            text = self._text_provider()
+            stage = "image_loading"
+            image = self._image_provider()
+            stage = "text_warm_up"
+            text.classify(WARM_UP_TEXT)
+        except Exception as exc:
+            # Neither message nor traceback: they may quote the input.
+            logger.critical(
+                "model startup failed: stage=%s error=%s", stage, type(exc).__name__
+            )
+            logging.shutdown()
+            # Raising would only end this thread and leave the service loading.
+            os._exit(1)
+        self.models = Models(text=text, image=image)
