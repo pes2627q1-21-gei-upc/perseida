@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
@@ -9,23 +11,12 @@ from starlette.requests import HTTPConnection
 from app.application.shared.errors import ExternalServiceError
 from app.infrastructure.cache.dependencies import get_pubsub
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
-
-
-async def _listen() -> Any:
-    yield {"type": "subscribe", "data": 1}
-    yield {"type": "message", "data": "hola"}
-    yield {"type": "message", "data": "adeu"}
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 
 
 def _redis() -> MagicMock:
-    pubsub = MagicMock()
-    pubsub.subscribe = AsyncMock()
-    pubsub.__aenter__ = AsyncMock(return_value=pubsub)
-    pubsub.__aexit__ = AsyncMock(return_value=None)
-    pubsub.listen = _listen
     redis = MagicMock()
     redis.publish = AsyncMock()
-    redis.pubsub.return_value = pubsub
     return redis
 
 
@@ -48,48 +39,45 @@ async def test_tg147_publish_failure_is_an_external_service_error() -> None:
     assert "down" not in exc_info.value.message
 
 
-async def test_tg147_subscribe_yields_only_messages_and_cleans_up() -> None:
-    redis = _redis()
-    pubsub = redis.pubsub.return_value
+@asynccontextmanager
+async def _subscription(_channel: str) -> AsyncIterator[AsyncIterator[str]]:
+    async def messages() -> AsyncIterator[str]:
+        yield "hola"
 
-    async with RedisPubSub(cast(Any, redis)).subscribe("chat:1") as messages:
+    yield messages()
+
+
+async def test_663_subscribe_goes_through_the_shared_subscriptions() -> None:
+    # Issue #663: one pub/sub connection per process, not one per subscription.
+    redis = _redis()
+    shared = MagicMock(spec=RedisSubscriptions)
+    shared.subscribe.side_effect = _subscription
+
+    async with RedisPubSub(cast(Any, redis), shared).subscribe("chat:1") as messages:
         received = [message async for message in messages]
 
-    assert received == ["hola", "adeu"]
-    pubsub.subscribe.assert_awaited_once_with("chat:1")
-    pubsub.__aexit__.assert_awaited_once()
-
-
-async def test_tg147_subscribe_failure_is_an_external_service_error() -> None:
-    redis = _redis()
-    pubsub = redis.pubsub.return_value
-    pubsub.subscribe.side_effect = RedisConnectionError("down")
-
-    with pytest.raises(ExternalServiceError):
-        async with RedisPubSub(cast(Any, redis)).subscribe("chat:1"):
-            pass
-
-    pubsub.__aexit__.assert_awaited_once()
+    assert received == ["hola"]
+    shared.subscribe.assert_called_once_with("chat:1")
+    redis.pubsub.assert_not_called()
 
 
 def test_tg147_get_pubsub_builds_the_adapter_from_app_state() -> None:
     app = FastAPI()
     app.state.redis = _redis()
+    app.state.redis_subscriptions = MagicMock(spec=RedisSubscriptions)
     conn = HTTPConnection({"type": "http", "app": app, "headers": []})
 
     assert isinstance(get_pubsub(conn), RedisPubSub)
 
 
-async def test_tg147_connection_lost_while_listening_is_an_external_service_error() -> (
-    None
-):
-    async def broken() -> Any:
-        raise RedisConnectionError("down")
-        yield
+async def test_663_get_pubsub_subscribes_through_the_subscriptions_of_the_app() -> None:
+    app = FastAPI()
+    app.state.redis = _redis()
+    app.state.redis_subscriptions = MagicMock(spec=RedisSubscriptions)
+    app.state.redis_subscriptions.subscribe.side_effect = _subscription
+    conn = HTTPConnection({"type": "http", "app": app, "headers": []})
 
-    redis = _redis()
-    redis.pubsub.return_value.listen = broken
+    async with get_pubsub(conn).subscribe("chat:1"):
+        pass
 
-    with pytest.raises(ExternalServiceError):
-        async with RedisPubSub(cast(Any, redis)).subscribe("chat:1") as messages:
-            [message async for message in messages]
+    app.state.redis_subscriptions.subscribe.assert_called_once_with("chat:1")
