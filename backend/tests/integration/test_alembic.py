@@ -367,3 +367,119 @@ def test_tg69_c1_migration_fills_the_bortle_class_and_undoes_it() -> None:
     finally:
         command.upgrade(config, "head")
         asyncio.run(_fetch(f"DELETE FROM observation_zones WHERE id = '{MONTSEC_ID}'"))
+
+
+# Suspension columns of ``users`` (TG-78, criteri 1).
+USER_SUSPENSION_COLUMNS = """
+    SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull
+    FROM pg_attribute a
+    WHERE a.attrelid = 'public.users'::regclass
+      AND a.attname IN ('suspension_reason', 'suspended_at', 'suspended_by')
+      AND a.attnum > 0 AND NOT a.attisdropped
+    ORDER BY 1"""
+USER_SUSPENDED_BY_KEY = """
+    SELECT k.confrelid::regclass::text, k.confdeltype::text
+    FROM pg_constraint k
+    WHERE k.conrelid = 'public.users'::regclass
+      AND k.contype = 'f'
+      AND k.conkey = ARRAY(
+          SELECT attnum FROM pg_attribute
+          WHERE attrelid = 'public.users'::regclass AND attname = 'suspended_by')"""
+
+
+def _revision_adding_suspension() -> str:
+    """The down revision of the migration that adds ``suspension_reason`` to users."""
+    for revision in ScriptDirectory.from_config(_alembic_config()).walk_revisions():
+        source = Path(str(revision.module.__file__)).read_text(encoding="utf-8")
+        if '"suspension_reason"' in source and "add_column" in source:
+            return str(revision.down_revision or "base")
+    raise AssertionError("no migration adds suspension_reason to users")
+
+
+async def _reason_is_accepted(reason: str | None) -> bool:
+    """Whether ``users`` accepts a row with this reason (the insert is rolled back)."""
+    settings = DatabaseSettings()
+    connection = await asyncpg.connect(
+        host=settings.postgres_host,
+        port=settings.postgres_port,
+        user=settings.postgres_user,
+        password=settings.postgres_password,
+        database=settings.postgres_db,
+    )
+    try:
+        transaction = connection.transaction()
+        await transaction.start()
+        try:
+            await connection.execute(
+                "INSERT INTO users (email, suspension_reason) "
+                "VALUES ('tg78-c1-check@example.test', $1)",
+                reason,
+            )
+            return True
+        except asyncpg.CheckViolationError:
+            return False
+        finally:
+            await transaction.rollback()
+    finally:
+        await connection.close()
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg78_c1_migration_adds_the_suspension_columns() -> None:
+    # TG-78 criteri 1: tres columnes nul·lables a users
+    config = _alembic_config()
+    command.upgrade(config, "head")
+
+    assert asyncio.run(_fetch(USER_SUSPENSION_COLUMNS)) == [
+        ("suspended_at", "timestamp with time zone", False),
+        ("suspended_by", "uuid", False),
+        ("suspension_reason", "text", False),
+    ]
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg78_c1_suspended_by_references_users_and_is_nulled_on_delete() -> None:
+    # TG-78 criteri 1: FK a users.id amb ON DELETE SET NULL ('n')
+    command.upgrade(_alembic_config(), "head")
+
+    assert asyncio.run(_fetch(USER_SUSPENDED_BY_KEY)) == [("users", "n")]
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg78_c1_reason_check_accepts_1_to_500_characters_or_null() -> None:
+    # TG-78 criteri 1: CHECK suspension_reason IS NULL OR char_length BETWEEN 1 AND 500
+    command.upgrade(_alembic_config(), "head")
+
+    assert asyncio.run(_reason_is_accepted(None))
+    assert asyncio.run(_reason_is_accepted("x"))
+    assert asyncio.run(_reason_is_accepted("x" * 500))
+    assert not asyncio.run(_reason_is_accepted(""))
+    assert not asyncio.run(_reason_is_accepted("x" * 501))
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg78_c1_migration_undoes_the_suspension_columns() -> None:
+    # TG-78 criteri 1: upgrade -> downgrade -> upgrade
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    try:
+        command.downgrade(config, _revision_adding_suspension())
+        assert asyncio.run(_fetch(USER_SUSPENSION_COLUMNS)) == []
+        assert asyncio.run(_fetch(USER_SUSPENDED_BY_KEY)) == []
+
+        command.upgrade(config, "head")
+        assert len(asyncio.run(_fetch(USER_SUSPENSION_COLUMNS))) == 3
+    finally:
+        command.upgrade(config, "head")
