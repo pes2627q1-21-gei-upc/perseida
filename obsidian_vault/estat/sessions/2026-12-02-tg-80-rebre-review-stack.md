@@ -1,0 +1,50 @@
+---
+titol: "Sessió 2026-12-02: review de l'stack de denúncies (TG-80, PR #200, #201 i #202)"
+tipus: sessio
+estat: vigent
+data: "2026-12-02"
+us: ["TG-80"]
+font: "Reviews de les PR #200, #201 i #202 (stack de gh stack); Taiga TG-80 (criteri 3) i tasques TG-735 i TG-736; decisions de Raquel (02/12/2026)"
+etiquetes: [sessio, review, frontend, accessibilitat, tdd]
+---
+
+# Sessió 2026-12-02 · Review de l'stack de denúncies
+
+Continuació de [[2026-12-01-tg-80-denuncies-cua-i-app]].
+
+## Objectiu
+
+Atendre la review de les tres PR de l'stack de TG-80 (skill `rebre-review`).
+
+## Què s'ha fet
+
+- **PR #201 (cua del panell):** el context de la fila («denúncia de Sortida per Assetjament») passa de l'`accessibilityHint` al nom accessible dels botons «Revisada» i «Descartada». S'ha comprovat renderitzant amb react-native-web 0.21.4: el hint no arriba a l'HTML. `QuietButton` accepta `accessibilityLabel`. Commits `test:` en vermell i `fix:`, a la branca `feature/TG-80-cua-panell`; l'stack s'ha rebasat en cascada.
+- **PR #202, punt 3 (el «⋯» del xat, amagat al web):** no s'aplica. React-native-web 0.21.4 ignora `accessibilityElementsHidden` i `importantForAccessibility`, així que l'HTML no porta `aria-hidden`. El botó «Més accions» és al Tab i al lector, i és el camí per denunciar al web. Documentat a [[frontend]].
+- **PR #200, preguntes:** el `UNIQUE` per persona i contingut també impedeix tornar a denunciar després d'un «descartada», i és volgut (criteri 3 de TG-80; documentat a [[model-de-domini]]). L'stack es fusiona sencer perquè `develop` no quedi amb codis sense textos al catàleg.
+
+## Decisions preses
+
+Cap ADR nova. Decisions de la persona:
+
+- Context dels botons de resoldre al nom accessible, que comença pel text visible (WCAG 2.5.3), i no amb `aria-describedby`.
+- **Excepcions a [[0028-tdd-estricte-i-politica-de-testing-avancada|ADR-0028]]**, anotades en lloc de reordenar commits ja publicats:
+  1. `40a35e5d test(reports)`: el test del focus del camp de detalls de `ReportDialog` va arribar després del codi que el fa passar (`e2fac0e1 feat(reports)`); no ha estat mai en vermell.
+  2. `adcc1534 feat(chat)` va trencar dos tests de la bombolla (`MessageBubble.test.tsx` i `MessageBubble.looks.test.tsx`), que no es van ajustar fins a `bf7cce24 test(chat)`; entre tots dos commits la branca era vermella.
+- El límit d'escriptura de `POST /api/reports` queda fora de TG-80 (vegeu [[api]]).
+
+## Canvis al vault
+
+- [[model-de-domini]]: el `UNIQUE` també després de resoldre és volgut.
+- [[frontend]]: nom accessible dels botons de la cua i comportament del «⋯» del xat al web.
+- [[2026-12-01-tg-80-denuncies-cua-i-app]]: les excepcions de TDD.
+
+## Pendent / següents passos
+
+- [ ] Publicar els canvis (`gh stack push`) i les respostes a les reviews, quan la persona ho decideixi.
+- [ ] Crear a Taiga la tasca o US de seguiment del límit d'escriptura de `POST /api/reports` (no l'escriu cap agent).
+- [ ] El `retryHint` de `StatusPanel` té el mateix problema que el hint dels botons al web (existia abans de TG-80): tasca a part.
+- [ ] Passar TG-735 i TG-736 a Ready for test en tancar la review.
+
+## US de Taiga
+
+- TG-80 (tasques TG-735 i TG-736)

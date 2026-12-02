@@ -22,7 +22,7 @@ PR 2: la cua de denúncies al panell d'administració. PR 3: l'acció «Denuncia
 - **Correccions de la revisió de la PR 2** (WCAG 2.2 AA): contrast del títol i dels avisos (superfície `glassSolid`), anell de focus als components compartits `QuietButton`, `GelChip` i `GelSegmented`, anunci i focus en resoldre, nom accessible dels botons de resoldre, filtre de tipus amb alternar i la cua es torna a demanar també si resoldre falla.
 - **PR 3** (`feature/TG-80-denunciar-app`, des de la PR 2): `createReport`, `useReportContent`, `ReportDialog`, `ContentMenu`, `ConfirmDialog` ampliat i integració a `PostItem`, `OutingDetailScreen`, `MessageBubble` i `DirectConversationScreen`. Catàleg de codis de `gestio-errors` actualitzat (`.agents` i `.claude`).
 - **Correccions de la revisió de la PR 3:** el menú no surt mentre no se sap qui és la sessió, el «⋯» del xat s'amaga del lector de pantalla (l'acció `report` el cobreix), la bombolla només és `Pressable` si és denunciable, panell del menú opac, contingut del diàleg desplaçable.
-- TDD estricte a les tres PR: cada `feat:` té abans el seu `test:` en vermell.
+- TDD estricte a les tres PR, amb dues excepcions a [[0028-tdd-estricte-i-politica-de-testing-avancada|ADR-0028]] detectades a la review de la PR #202 i anotades a [[2026-12-02-tg-80-rebre-review-stack]]: el test del focus del camp de detalls (`40a35e5d`) va arribar després del codi (`e2fac0e1`), i `adcc1534 feat(chat)` va deixar en vermell dos tests de la bombolla fins a `bf7cce24`.
 
 ## Decisions preses
 
