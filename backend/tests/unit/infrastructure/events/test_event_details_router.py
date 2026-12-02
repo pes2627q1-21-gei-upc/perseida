@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.application.events.event_details_service import EventDetailsService
+from app.domain.events.errors import EventDetailsCategoryMismatchError
 from app.domain.events.models import EventCategory
 from app.domain.events.technical_data import (
     LunarTechnicalData,
@@ -184,3 +185,25 @@ async def test_tg55_c1_a_malformed_id_is_422_validation_error(
 
     assert response.status_code == 422
     assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+async def test_tg55_c1_a_category_mismatch_is_a_500_without_internal_details(
+    fakes: Fakes,
+) -> None:
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(router, prefix="/api")
+
+    async def broken(*_: object, **__: object) -> None:
+        raise EventDetailsCategoryMismatchError("lunar data on a launch")
+
+    fakes.service.get = broken  # type: ignore[method-assign]
+    app.dependency_overrides[get_event_details_service] = lambda: fakes.service
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as http:
+        response = await http.get(details_url(LAUNCH.id))
+
+    assert response.status_code == 500
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == "INTERNAL_ERROR"
+    assert "lunar" not in response.text

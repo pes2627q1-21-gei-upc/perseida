@@ -13,6 +13,7 @@ import pytest
 from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
+from app.domain.events.errors import EventDetailsCategoryMismatchError
 from app.domain.events.models import EventCategory
 from app.domain.events.technical_data import (
     ActivityPeriod,
@@ -24,7 +25,7 @@ from app.domain.events.technical_data import (
     SolarEclipseLocal,
     SolarEclipseTechnicalData,
 )
-from app.domain.shared.errors import ValidationError
+from app.domain.shared.errors import DomainError
 
 LOGGER = "app.domain.events.technical_data"
 EVENT_ID = uuid.UUID("01a1bd9a-0000-7000-8000-000000000001")
@@ -263,7 +264,9 @@ def test_tg55_c1_event_details_pair_each_category_with_its_data(
 
 
 def test_tg55_c1_event_details_reject_data_of_another_category() -> None:
-    with pytest.raises(ValidationError) as error:
+    # Only a bug of ours builds it, so it is an internal error, not a DomainError
+    # that would answer a 4xx for the client's fault.
+    with pytest.raises(EventDetailsCategoryMismatchError) as error:
         EventDetails(
             event_id=EVENT_ID,
             category=EventCategory.LUNAR,
@@ -271,7 +274,8 @@ def test_tg55_c1_event_details_reject_data_of_another_category() -> None:
             explanation=Explanation(title="T", body="B"),
         )
 
-    assert error.value.code == "EVENT_DETAILS_CATEGORY_MISMATCH"
+    assert not isinstance(error.value, DomainError)
+    assert "lunar" in str(error.value)
 
 
 def test_tg55_a_local_circumstance_survives_a_json_round_trip() -> None:
