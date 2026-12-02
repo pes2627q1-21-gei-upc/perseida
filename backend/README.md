@@ -172,6 +172,7 @@ APScheduler (`AsyncIOScheduler`) runs inside the API process: it starts in the F
 |---|---|---|
 | `SCHEDULER_ENABLED` | `true` | `false` neither starts the scheduler nor reports it in `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | IANA time zone of the scheduler |
+| `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | seconds between runs of the event reminders job (> 0) |
 
 **Registering a job** (the only place): add a line to `register_jobs` in `app/infrastructure/scheduler/jobs.py`, using the `JobScheduler` port (`app/domain/scheduler/ports.py`):
 
