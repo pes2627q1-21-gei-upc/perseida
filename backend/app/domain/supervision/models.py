@@ -22,8 +22,42 @@ PAGE_DEFAULT_LIMIT = 20
 PAGE_MAX_LIMIT = 100
 
 
+@dataclass(frozen=True)
+class UsageWindows:
+    """Start of the periods of the metrics, in whole UTC days (today included).
+
+    «Last 7 days» is today and the 6 days before it, from 00:00 UTC; «last 30
+    days», today and the 29 before. The same rule for every figure.
+    """
+
+    today: date
+    since_7_days: datetime
+    since_30_days: datetime
+
+    @classmethod
+    def at(cls, now: datetime) -> UsageWindows:
+        today = now.astimezone(UTC).date()
+        return cls(
+            today=today,
+            since_7_days=_start_of(today - timedelta(days=6)),
+            since_30_days=_start_of(today - timedelta(days=29)),
+        )
+
+    @property
+    def start_of_today(self) -> datetime:
+        return _start_of(self.today)
+
+    @property
+    def first_day_of_7(self) -> date:
+        return self.since_7_days.date()
+
+
+def _start_of(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=UTC)
+
+
 class WindowCounts(BaseModel):
-    """How many things happened in the last 7 and the last 30 days."""
+    """How many things happened in the last 7 and the last 30 days (UTC days)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -32,7 +66,12 @@ class WindowCounts(BaseModel):
 
 
 class UsageMetrics(BaseModel):
-    """Aggregated usage figures at ``generated_at``: no personal data (criteri 4)."""
+    """Aggregated usage figures at ``generated_at``: no personal data (criteri 4).
+
+    The users are the active accounts that are not deleted. The activity
+    (subscriptions, posts, outings and chat messages, rooms and direct) counts
+    everything that happened, whatever the account of its author is now.
+    """
 
     model_config = ConfigDict(frozen=True)
 

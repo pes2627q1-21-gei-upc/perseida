@@ -4016,8 +4016,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -6113,11 +6112,11 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Active Last 7 Days",
-            "description": "Usuaris amb inici de sessió o ratxa en els últims 7 dies"
+            "description": "Usuaris amb inici de sessió o ratxa en els últims 7 dies UTC"
           },
           "new_users": {
             "$ref": "#/components/schemas/WindowCountsResponse",
-            "description": "Registres nous"
+            "description": "Registres nous de comptes actius no esborrats"
           },
           "subscriptions": {
             "$ref": "#/components/schemas/WindowCountsResponse",
@@ -6219,13 +6218,13 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Last 7 Days",
-            "description": "Últims 7 dies"
+            "description": "Últims 7 dies sencers en UTC, avui inclòs"
           },
           "last_30_days": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Last 30 Days",
-            "description": "Últims 30 dies"
+            "description": "Últims 30 dies sencers en UTC, avui inclòs"
           }
         },
         "type": "object",

@@ -8,8 +8,12 @@ from app.domain.supervision.models import SupervisedEvent, UsageMetrics, WindowC
 
 
 class WindowCountsResponse(BaseModel):
-    last_7_days: int = Field(..., ge=0, description="Últims 7 dies")
-    last_30_days: int = Field(..., ge=0, description="Últims 30 dies")
+    last_7_days: int = Field(
+        ..., ge=0, description="Últims 7 dies sencers en UTC, avui inclòs"
+    )
+    last_30_days: int = Field(
+        ..., ge=0, description="Últims 30 dies sencers en UTC, avui inclòs"
+    )
 
     @classmethod
     def build(cls, counts: WindowCounts) -> Self:
@@ -25,9 +29,11 @@ class UsageMetricsResponse(BaseModel):
     active_last_7_days: int = Field(
         ...,
         ge=0,
-        description="Usuaris amb inici de sessió o ratxa en els últims 7 dies",
+        description="Usuaris amb inici de sessió o ratxa en els últims 7 dies UTC",
     )
-    new_users: WindowCountsResponse = Field(..., description="Registres nous")
+    new_users: WindowCountsResponse = Field(
+        ..., description="Registres nous de comptes actius no esborrats"
+    )
     subscriptions: WindowCountsResponse = Field(
         ..., description="Subscripcions a esdeveniments"
     )

@@ -114,9 +114,10 @@ async def list_supervised_events(
     starts_to: Annotated[
         IsoDate | None, Query(description="Últim dia d'inici (YYYY-MM-DD, UTC)")
     ] = None,
+    # No max_length here: a cursor too long is SUPERVISION_INVALID_CURSOR (the
+    # shared decoder checks CURSOR_MAX_LENGTH), not a generic VALIDATION_ERROR.
     cursor: Annotated[
-        str | None,
-        Query(max_length=256, description="`next_cursor` de la pàgina anterior"),
+        str | None, Query(description="`next_cursor` de la pàgina anterior")
     ] = None,
     limit: Annotated[
         int, Query(ge=1, le=PAGE_MAX_LIMIT, description="Esdeveniments per pàgina")

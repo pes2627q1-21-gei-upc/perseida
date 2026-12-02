@@ -16,7 +16,9 @@ class SupervisionRepository(Protocol):
         """Return the usage figures at ``now`` (UTC).
 
         Only active accounts that are not deleted count as users. A user is
-        active on a day if they signed in or kept their streak that day.
+        active on a day if they signed in or kept their streak that day. The
+        activity counts every row, whatever the account of its author. The
+        periods are whole UTC days (``UsageWindows``).
 
         Raises:
             ExternalServiceError: if the database is unavailable.

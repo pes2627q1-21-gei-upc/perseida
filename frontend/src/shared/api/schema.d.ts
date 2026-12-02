@@ -1939,10 +1939,10 @@ export interface components {
       active_today: number;
       /**
        * Active Last 7 Days
-       * @description Usuaris amb inici de sessió o ratxa en els últims 7 dies
+       * @description Usuaris amb inici de sessió o ratxa en els últims 7 dies UTC
        */
       active_last_7_days: number;
-      /** @description Registres nous */
+      /** @description Registres nous de comptes actius no esborrats */
       new_users: components['schemas']['WindowCountsResponse'];
       /** @description Subscripcions a esdeveniments */
       subscriptions: components['schemas']['WindowCountsResponse'];
@@ -1990,12 +1990,12 @@ export interface components {
     WindowCountsResponse: {
       /**
        * Last 7 Days
-       * @description Últims 7 dies
+       * @description Últims 7 dies sencers en UTC, avui inclòs
        */
       last_7_days: number;
       /**
        * Last 30 Days
-       * @description Últims 30 dies
+       * @description Últims 30 dies sencers en UTC, avui inclòs
        */
       last_30_days: number;
     };

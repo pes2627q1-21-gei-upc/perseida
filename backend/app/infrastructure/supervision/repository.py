@@ -4,7 +4,7 @@ Only the infrastructure layer may read several features' tables; the domain and
 the application of the supervision import none of them.
 """
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, func, or_, select, tuple_
@@ -17,6 +17,7 @@ from app.domain.supervision.models import (
     EventPosition,
     SupervisedEvent,
     UsageMetrics,
+    UsageWindows,
     WindowCounts,
 )
 from app.infrastructure.chat.tables import ChatMessageRow
@@ -48,10 +49,11 @@ class SqlSupervisionRepository:
         self._session_factory = session_factory
 
     async def usage_metrics(self, now: datetime) -> UsageMetrics:
-        today = now.astimezone(UTC).date()
-        week_start = today - timedelta(days=6)
-        since_7 = now - timedelta(days=7)
-        since_30 = now - timedelta(days=30)
+        # Without an index on these timestamps: seq scans, at most once every
+        # 5 minutes per worker (cache and lock of the service). An index on each
+        # would slow every message and post written; see the vault (TG-79).
+        windows = UsageWindows.at(now)
+        since_7, since_30 = windows.since_7_days, windows.since_30_days
 
         # Accounts that count: active and not deleted (no personal data is read).
         counted = and_(
@@ -67,8 +69,8 @@ class SqlSupervisionRepository:
         users = (
             select(
                 func.count(),
-                func.count().filter(active_since(today)),
-                func.count().filter(active_since(week_start)),
+                func.count().filter(active_since(windows.today)),
+                func.count().filter(active_since(windows.first_day_of_7)),
                 func.count().filter(col(UserRow.created_at) >= since_7),
                 func.count().filter(col(UserRow.created_at) >= since_30),
             )
