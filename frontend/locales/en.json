@@ -543,7 +543,8 @@
       "start": "Starts",
       "outings": "Outings for this event",
       "meetingPoints": "Meeting points",
-      "zones": "Places to observe"
+      "zones": "Places to observe",
+      "details": "Technical sheet"
     },
     "status": {
       "active": "Happening now"
@@ -584,6 +585,13 @@
     },
     "mine": {
       "empty": "You don't follow any event yet. Tap the star of an event to follow it."
+    },
+    "details": {
+      "title": "Technical sheet",
+      "loading": "Loading the technical sheet",
+      "notAvailable": "not available",
+      "sectionData": "Technical data",
+      "sectionExplanation": "Why it happens"
     }
   },
   "home": {

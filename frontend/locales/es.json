@@ -543,7 +543,8 @@
       "start": "Inicio",
       "outings": "Salidas de este evento",
       "meetingPoints": "Puntos de encuentro",
-      "zones": "Zonas para observar"
+      "zones": "Zonas para observar",
+      "details": "Ficha técnica"
     },
     "status": {
       "active": "Activo ahora"
@@ -584,6 +585,13 @@
     },
     "mine": {
       "empty": "Aún no sigues ningún evento. Toca la estrella de un evento para seguirlo."
+    },
+    "details": {
+      "title": "Ficha técnica",
+      "loading": "Cargando la ficha técnica",
+      "notAvailable": "no disponible",
+      "sectionData": "Datos técnicos",
+      "sectionExplanation": "Por qué ocurre"
     }
   },
   "home": {

@@ -543,7 +543,8 @@
       "start": "Inici",
       "outings": "Sortides d'aquest esdeveniment",
       "meetingPoints": "Punts de trobada",
-      "zones": "Zones per observar"
+      "zones": "Zones per observar",
+      "details": "Fitxa tècnica"
     },
     "status": {
       "active": "Actiu ara"
@@ -584,6 +585,13 @@
     },
     "mine": {
       "empty": "Encara no segueixes cap esdeveniment. Toca l'estrella d'un esdeveniment per seguir-lo."
+    },
+    "details": {
+      "title": "Fitxa tècnica",
+      "loading": "Carregant la fitxa tècnica",
+      "notAvailable": "no disponible",
+      "sectionData": "Dades tècniques",
+      "sectionExplanation": "Per què passa"
     }
   },
   "home": {
