@@ -220,6 +220,16 @@ async def make_admin(
     return admin
 
 
+async def name_admin(connection: AsyncConnection, admin: Account, tag: str) -> str:
+    """Give the admin a name no other account in the test has."""
+    name = f"Admin {tag}"
+    await connection.execute(
+        text("UPDATE users SET display_name = :name WHERE email = :email"),
+        {"name": name, "email": admin.email},
+    )
+    return name
+
+
 async def user_id_of(connection: AsyncConnection, email: str) -> str:
     row = await connection.execute(
         text("SELECT id FROM users WHERE email = :email"), {"email": email}
@@ -367,6 +377,7 @@ async def test_a_suspended_item_carries_the_suspension(
 ) -> None:
     # TG-78 criteri 1: l'objecte suspension (reason, at, by) només si és suspès
     admin = await make_admin(client, connection, tag)
+    admin_name = await name_admin(connection, admin, tag)
     target = await make_account(client, tag)
     await suspend(client, admin, await user_id_of(connection, target.email), "Odi")
 
@@ -376,10 +387,57 @@ async def test_a_suspended_item_carries_the_suspension(
 
     [item] = response.json()["items"]
     assert item["status"] == "suspended"
-    assert set(item["suspension"]) == {"reason", "at", "by"}
+    assert set(item["suspension"]) == {"reason", "at", "by", "by_display_name"}
     assert item["suspension"]["reason"] == "Odi"
     assert item["suspension"]["by"] == await user_id_of(connection, admin.email)
+    assert item["suspension"]["by_display_name"] == admin_name
     assert item["suspension"]["at"]
+
+
+async def test_the_list_gives_a_null_suspender_name_when_the_admin_was_deleted(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    # TG-78 criteri 12: admin esborrat (FK SET NULL) -> by i by_display_name nuls
+    gone = await make_admin(client, connection, tag)
+    viewer = await make_admin(client, connection, tag)
+    target = await make_account(client, tag)
+    target_id = await user_id_of(connection, target.email)
+    await suspend(client, gone, target_id, "Odi")
+    gone_id = await user_id_of(connection, gone.email)
+    await connection.execute(
+        text("DELETE FROM user_identities WHERE user_id = :id"), {"id": gone_id}
+    )
+    await connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": gone_id})
+
+    response = await client.get(
+        ADMIN_USERS, headers=viewer.headers, params={"q": target.email}
+    )
+
+    [item] = response.json()["items"]
+    assert item["status"] == "suspended"
+    assert item["suspension"]["by"] is None
+    assert item["suspension"]["by_display_name"] is None
+    assert item["suspension"]["reason"] == "Odi"
+
+
+async def test_the_list_gives_a_null_suspender_name_when_the_admin_has_none(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    admin = await make_admin(client, connection, tag)
+    await connection.execute(
+        text("UPDATE users SET display_name = NULL WHERE email = :email"),
+        {"email": admin.email},
+    )
+    target = await make_account(client, tag)
+    await suspend(client, admin, await user_id_of(connection, target.email))
+
+    response = await client.get(
+        ADMIN_USERS, headers=admin.headers, params={"q": target.email}
+    )
+
+    [item] = response.json()["items"]
+    assert item["suspension"]["by"] == await user_id_of(connection, admin.email)
+    assert item["suspension"]["by_display_name"] is None
 
 
 async def test_deleted_accounts_are_not_listed(
@@ -493,6 +551,7 @@ async def test_an_admin_suspends_an_account(
 ) -> None:
     # TG-78 criteri 2 i 3: el servidor posa l'hora UTC i l'admin de la sessió
     admin = await make_admin(client, connection, tag)
+    admin_name = await name_admin(connection, admin, tag)
     target = await make_account(client, tag)
     target_id = await user_id_of(connection, target.email)
 
@@ -510,6 +569,8 @@ async def test_an_admin_suspends_an_account(
     assert body["status"] == "suspended"
     assert body["suspension"]["reason"] == "Spam repetit"
     assert body["suspension"]["by"] == await user_id_of(connection, admin.email)
+    assert set(body["suspension"]) == {"reason", "at", "by", "by_display_name"}
+    assert body["suspension"]["by_display_name"] == admin_name
     assert body["suspension"]["at"].endswith(("Z", "+00:00"))
     assert "google_sub" not in response.text
     assert f'"{target.sub}"' not in response.text

@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from alembic import command
@@ -51,7 +51,7 @@ class _Seeder:
 
     async def add(
         self,
-        name: str,
+        name: str | None,
         *,
         created_at: datetime = T1,
         id: uuid.UUID | None = None,
@@ -339,6 +339,95 @@ async def test_list_items_carry_google_sub_and_the_suspension_fields(
     assert item.suspension_reason == "Spam"
     assert item.suspended_at == T1
     assert item.suspended_by == admin
+
+
+# --- list: name of whoever suspended (TG-78 criteri 12) ---------------------------
+
+
+async def test_list_resolves_the_suspender_names_in_one_query(
+    repo: Any, seed: _Seeder, engine: AsyncEngine
+) -> None:
+    # TG-78 criteri 12: mapping id de l'admin -> display_name, sense N+1
+    ada = await seed.add("Ada Admin", role="admin")
+    grace = await seed.add("Grace Admin", role="admin")
+    by_ada = await seed.add("n", status="suspended", suspended_by=ada)
+    by_ada_too = await seed.add("n", status="suspended", suspended_by=ada)
+    by_grace = await seed.add("n", status="suspended", suspended_by=grace)
+    statements: list[str] = []
+
+    def count(*args: Any) -> None:
+        statements.append(args[2])
+
+    event.listen(engine.sync_engine, "before_cursor_execute", count)
+    try:
+        page = await repo.list_users(
+            _query(q=seed.tag, status=AccountStatus.SUSPENDED, limit=50)
+        )
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", count)
+
+    assert {by_ada, by_ada_too, by_grace} == set(_ids(page))
+    assert page.suspended_by_names == {ada: "Ada Admin", grace: "Grace Admin"}
+    assert len(statements) == 1
+
+
+async def test_list_suspender_name_is_none_when_the_admin_has_no_name(
+    repo: Any, seed: _Seeder
+) -> None:
+    nameless = await seed.add(None, role="admin")
+    await seed.add("n", status="suspended", suspended_by=nameless)
+
+    page = await repo.list_users(_query(q=seed.tag, status=AccountStatus.SUSPENDED))
+
+    assert page.suspended_by_names == {nameless: None}
+
+
+async def test_list_has_no_suspender_name_when_the_admin_was_deleted(
+    repo: Any, seed: _Seeder, engine: AsyncEngine
+) -> None:
+    # FK ON DELETE SET NULL: suspended_by és NULL, no hi ha clau al mapping
+    admin = await seed.add("Gone Admin", role="admin")
+    suspended = await seed.add("n", status="suspended", suspended_by=admin)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("DELETE FROM user_identities WHERE user_id = :id"), {"id": admin}
+        )
+        await connection.execute(
+            text("DELETE FROM users WHERE id = :id"), {"id": admin}
+        )
+
+    page = await repo.list_users(_query(q=seed.tag, status=AccountStatus.SUSPENDED))
+
+    [item] = page.items
+    assert item.id == suspended
+    assert item.suspended_by is None
+    assert page.suspended_by_names == {}
+
+
+async def test_list_suspender_names_only_cover_the_items_of_the_page(
+    repo: Any, seed: _Seeder
+) -> None:
+    ada = await seed.add("Ada Admin", role="admin", created_at=T3)
+    grace = await seed.add("Grace Admin", role="admin", created_at=T3)
+    first = await seed.add("n", status="suspended", suspended_by=ada, created_at=T1)
+    await seed.add("n", status="suspended", suspended_by=grace, created_at=T2)
+    await seed.add("n", created_at=T2 - timedelta(hours=1))
+
+    page = await repo.list_users(_query(q=seed.tag, limit=1))
+
+    assert _ids(page) == [first]
+    assert page.suspended_by_names == {ada: "Ada Admin"}
+
+
+async def test_list_has_no_suspender_names_for_active_accounts(
+    repo: Any, seed: _Seeder
+) -> None:
+    await seed.add("Ada Admin", role="admin")
+    await seed.add("n")
+
+    page = await repo.list_users(_query(q=seed.tag, limit=50))
+
+    assert page.suspended_by_names == {}
 
 
 # --- save_suspension ------------------------------------------------------------

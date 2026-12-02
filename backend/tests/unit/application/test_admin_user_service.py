@@ -410,3 +410,22 @@ async def test_list_users_rejects_a_malformed_cursor() -> None:
 
     assert error.value.code == INVALID_USER_CURSOR
     assert s.admin_repo.queries == []
+
+
+# --- suspender names (TG-78 criteri 12) -------------------------------------
+
+
+def test_a_user_page_has_no_suspender_names_by_default() -> None:
+    assert UserPage(items=[]).suspended_by_names == {}
+
+
+async def test_list_users_passes_the_suspender_names_as_they_come() -> None:
+    # TG-78 criteri 12: el mapping del repositori arriba tal qual a la pàgina
+    s = Setup()
+    named, nameless = uuid.uuid4(), uuid.uuid4()
+    names = {named: "Ada Admin", nameless: None}
+    s.admin_repo.page = UserPage(items=[_user()], suspended_by_names=names)
+
+    page = await s.service.list_users()
+
+    assert page.suspended_by_names == names
