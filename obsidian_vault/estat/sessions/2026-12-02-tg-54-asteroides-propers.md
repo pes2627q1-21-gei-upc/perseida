@@ -45,6 +45,11 @@ Raquel va demanar canvis (02/12/2026). Manel va triar les opcions i es van aplic
 - **[MITJANA] El 429 documentat no existia:** zona pròpia `asteroids_per_ip` a `http_top.conf` i bloc `/api/asteroids` a `rate-limit.conf`, amb el mateix límit que els esdeveniments; `test-rate-limit.sh` ho comprova ([[nginx-proxy-manager]]). En desplegar-ho cal tornar a enganxar `rate-limit.conf` a l'Advanced d'NPM, després del CD.
 - **Pregunta sobre la designació:** CAD accepta ` 2024 YR4` amb un espai al davant però Sentry no el troba, i el risc sortia `null`. El detall fa servir ara la designació que retorna CAD.
 
+Segona review de Raquel (02/12/2026, sobre `951528da`):
+
+- **[ALTA] Una sola petició deixava el detall caigut 15 min per a tothom:** CAD respon 400 amb missatges diferents (`invalid character in designation` per a `*`, `specified object was not found` per a `P/2019`) i només `invalid designation` era un 404; la resta posava la marca `asteroids:unavailable:cad`. Ara qualsevol 400 d'una consulta amb `des` és `ASTEROID_NOT_FOUND`, i un 400 de la llista continua sent `ASTEROID_DATA_UNAVAILABLE`. Test de regressió amb els dos missatges reals ([[0039-fonts-d-asteroides-propers-cad-i-sentry]], [[serveis-externs]]).
+- **Validar els caràcters de la designació al router (opcional):** no s'ha fet. Les designacions reals porten espais, `/`, `-` i parèntesis (`P/2019 LD2`, `1P/Halley`), i amb el canvi anterior una designació estranya ja és un 404 sense marca.
+
 ## Pendent / següents passos
 
 - [x] Obrir la PR de TG-54 cap a `develop` i demanar-ne la revisió (#205).
