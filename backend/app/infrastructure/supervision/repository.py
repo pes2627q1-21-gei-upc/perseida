@@ -84,7 +84,7 @@ class SqlSupervisionRepository:
                 total, today_active, week_active, new_7, new_30 = (
                     await session.execute(users)
                 ).one()
-                windows: dict[str, Any] = {}
+                by_table: dict[str, Any] = {}
                 for name, column in (
                     ("subscriptions", col(EventSubscriptionRow.created_at)),
                     ("posts", col(PostRow.created_at)),
@@ -92,14 +92,14 @@ class SqlSupervisionRepository:
                     ("event_chat", col(ChatMessageRow.sent_at)),
                     ("direct_chat", col(DirectMessageRow.sent_at)),
                 ):
-                    windows[name] = (
+                    by_table[name] = (
                         await session.execute(_windows(column, since_7, since_30))
                     ).one()
 
         def counts(*names: str) -> WindowCounts:
             return WindowCounts(
-                last_7_days=sum(int(windows[name][0]) for name in names),
-                last_30_days=sum(int(windows[name][1]) for name in names),
+                last_7_days=sum(int(by_table[name][0]) for name in names),
+                last_30_days=sum(int(by_table[name][1]) for name in names),
             )
 
         return UsageMetrics(
