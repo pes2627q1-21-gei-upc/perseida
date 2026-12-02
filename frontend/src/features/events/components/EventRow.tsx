@@ -1,12 +1,12 @@
-import { Star } from 'phosphor-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { focusRingShadow, useTheme } from '../../../shared/theme';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { describeEvent, formatEventWhen, formatEventWhere } from '../formatEvent';
 import { EventOrb } from './EventOrb';
+import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
 interface Props {
   event: ClassifiedEvent;
@@ -38,18 +38,11 @@ export function EventRow({
   subscriptionDisabled = false,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, iconSizes, radii, spacing, touch, typography } = useTheme();
+  const { colors, radii, spacing, touch, typography } = useTheme();
   const when = formatEventWhen(event, i18n.language);
   const where = formatEventWhere(event.location, t, i18n.language);
   const active = event.status === 'active';
   const [focused, setFocused] = useState(false);
-
-  useEffect(() => {
-    // Android and the web read the polite live region by themselves; iOS needs an announcement.
-    if (subscriptionError && Platform.OS === 'ios') {
-      AccessibilityInfo.announceForAccessibility(subscriptionError);
-    }
-  }, [subscriptionError]);
   const distance =
     distanceKm === undefined
       ? undefined
@@ -120,36 +113,14 @@ export function EventRow({
     <View style={{ gap: spacing.xs }}>
       <View style={[styles.row, { gap: spacing.sm }]}>
         {details}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('events.subscription.follow', { title: event.title })}
-          accessibilityState={{ selected: subscribed, disabled: subscriptionDisabled }}
+        <SubscriptionStar
+          title={event.title}
+          subscribed={subscribed}
           disabled={subscriptionDisabled}
           onPress={onToggleSubscription}
-          style={({ pressed }) => ({
-            minWidth: touch.min,
-            minHeight: touch.min,
-            borderRadius: radii.pill,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: pressed ? colors.surface.onGlass : 'transparent',
-            opacity: subscriptionDisabled ? 0.5 : 1,
-          })}
-        >
-          {/* Outlined or filled: the shape tells the state, not only the colour. */}
-          <Star size={iconSizes.md} color={colors.brand} weight={subscribed ? 'fill' : 'regular'} />
-        </Pressable>
+        />
       </View>
-      {subscriptionError ? (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          aria-live="polite"
-          style={[typography.caption, { color: colors.state.danger }]}
-        >
-          {subscriptionError}
-        </Text>
-      ) : null}
+      <SubscriptionError message={subscriptionError} />
     </View>
   );
 }
