@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError as PydanticValidationError
 
-from app.domain.chat.models import ChatAuthor, ChatMessage, EventChatRoom
+from app.domain.chat.models import ChatAuthor, ChatMessage, ChatRoom, RoomTarget
 from app.domain.shared.errors import ValidationError
 
 ROOM_ID = uuid.uuid7()
@@ -303,14 +303,14 @@ def test_create_room_links_the_event() -> None:
     # TG-64 criteri 1: una sala penja d'un esdeveniment
     event_id = uuid.uuid7()
 
-    room = EventChatRoom.create(event_id=event_id)
+    room = ChatRoom.create(target=RoomTarget.event(event_id))
 
     assert room.event_id == event_id
 
 
 def test_create_room_generates_uuid_v7_id_and_utc_created_at() -> None:
     before = datetime.now(UTC)
-    room = EventChatRoom.create(event_id=uuid.uuid7())
+    room = ChatRoom.create(target=RoomTarget.event(uuid.uuid7()))
     after = datetime.now(UTC)
 
     assert room.id.version == 7
@@ -319,7 +319,7 @@ def test_create_room_generates_uuid_v7_id_and_utc_created_at() -> None:
 
 
 def test_room_is_frozen() -> None:
-    room = EventChatRoom.create(event_id=uuid.uuid7())
+    room = ChatRoom.create(target=RoomTarget.event(uuid.uuid7()))
 
     with pytest.raises(PydanticValidationError):
         room.event_id = uuid.uuid7()  # type: ignore[misc]

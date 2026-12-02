@@ -16,6 +16,7 @@ from app.domain.shared.errors import ConflictError, NotFoundError
 from app.domain.shared.location import Location
 from tests.fakes.events import FakeEventRepository
 from tests.fakes.outings import FakeOutingParticipants, FakeOutingRepository
+from tests.fakes.pubsub import FakePubSub
 
 # Stable code of the 409 (ADR-0018); the constant is added with the feature.
 OUTING_AUTHOR_CANNOT_LEAVE = "OUTING_AUTHOR_CANNOT_LEAVE"
@@ -33,6 +34,7 @@ def _service() -> tuple[OutingService, FakeOutingParticipants]:
         FakeEventRepository([]),
         lambda: NOW,
         participants=participants,
+        pubsub=FakePubSub(),
     )
     return service, participants
 
@@ -102,7 +104,7 @@ async def test_leave_removes_the_user() -> None:
     outing_id = await _create(service)
     await service.join(BIEL.id, outing_id)
 
-    await service.leave(BIEL.id, outing_id)
+    await service.leave(BIEL.id, outing_id, google_sub="google-sub")
 
     assert not await participants.is_participant(BIEL.id, outing_id)
     assert await participants.is_participant(ANNA.id, outing_id)
@@ -112,8 +114,8 @@ async def test_leave_is_idempotent_for_someone_who_never_joined() -> None:
     service, _ = _service()
     outing_id = await _create(service)
 
-    await service.leave(BIEL.id, outing_id)
-    await service.leave(BIEL.id, outing_id)
+    await service.leave(BIEL.id, outing_id, google_sub="google-sub")
+    await service.leave(BIEL.id, outing_id, google_sub="google-sub")
 
 
 async def test_the_author_cannot_leave_her_own_outing() -> None:
@@ -121,7 +123,7 @@ async def test_the_author_cannot_leave_her_own_outing() -> None:
     outing_id = await _create(service)
 
     with pytest.raises(ConflictError) as error:
-        await service.leave(ANNA.id, outing_id)
+        await service.leave(ANNA.id, outing_id, google_sub="google-sub")
 
     assert error.value.code == OUTING_AUTHOR_CANNOT_LEAVE
     assert await participants.is_participant(ANNA.id, outing_id)
@@ -131,7 +133,7 @@ async def test_leave_of_an_unknown_outing_is_not_found() -> None:
     service, _ = _service()
 
     with pytest.raises(NotFoundError) as error:
-        await service.leave(BIEL.id, uuid.uuid7())
+        await service.leave(BIEL.id, uuid.uuid7(), google_sub="google-sub")
 
     assert error.value.code == OUTING_NOT_FOUND
 

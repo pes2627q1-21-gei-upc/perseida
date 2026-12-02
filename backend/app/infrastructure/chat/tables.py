@@ -19,24 +19,40 @@ from sqlalchemy import (
 from sqlmodel import Field, SQLModel
 
 
-class EventChatRoomRow(SQLModel, table=True):
-    """Table ``event_chat_rooms`` (TG-450). The domain entity is
-    ``EventChatRoom``; deleting the event deletes it."""
+class ChatRoomRow(SQLModel, table=True):
+    """Table ``chat_rooms`` (TG-450, generalised in TG-668). The domain entity is
+    ``ChatRoom``; a room hangs from one event or one outing and goes with it."""
 
-    __tablename__ = "event_chat_rooms"
+    __tablename__ = "chat_rooms"
     __table__: ClassVar[Table]
-    # At most one room per event; it also serves the lookups by event.
-    __table_args__ = (UniqueConstraint("event_id"),)
+    __table_args__ = (
+        # At most one room per event and per outing; they also serve the lookups.
+        UniqueConstraint("event_id"),
+        UniqueConstraint("outing_id"),
+        CheckConstraint(
+            "(event_id IS NOT NULL) <> (outing_id IS NOT NULL)",
+            name="exactly_one_target",
+        ),
+    )
 
     id: uuid.UUID = Field(
         sa_column=Column(Uuid(), primary_key=True, server_default=sa_text("uuidv7()"))
     )
-    event_id: uuid.UUID = Field(
+    event_id: uuid.UUID | None = Field(
+        default=None,
         sa_column=Column(
             Uuid(),
             ForeignKey("astronomical_events.id", ondelete="CASCADE"),
-            nullable=False,
-        )
+            nullable=True,
+        ),
+    )
+    outing_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("outings.id", ondelete="CASCADE"),
+            nullable=True,
+        ),
     )
     created_at: datetime = Field(
         sa_column=Column(
@@ -71,7 +87,7 @@ class ChatMessageRow(SQLModel, table=True):
     room_id: uuid.UUID = Field(
         sa_column=Column(
             Uuid(),
-            ForeignKey("event_chat_rooms.id", ondelete="CASCADE"),
+            ForeignKey("chat_rooms.id", ondelete="CASCADE"),
             nullable=False,
             # Not indexed alone: the history index starts with it.
         )

@@ -190,6 +190,11 @@ forbidden_modules = [
     "app.application.streaks",
     "app.application.users",
 ]
+# TG-668: leaving an outing announces the lost chat room on the revocation channel
+# (names of rooms and channels of the realtime protocol), as the events do.
+ignore_imports = [
+    "app.application.outings.outing_service -> app.domain.realtime.models",
+]
 [[tool.importlinter.contracts]]
 # TG-74: the notification preferences keep their own category enum (a test checks it
 # against EventCategory); Location lives in app.domain.shared.

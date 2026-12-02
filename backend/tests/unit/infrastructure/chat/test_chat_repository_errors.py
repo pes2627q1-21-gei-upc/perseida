@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.application.shared.error_codes import DATABASE_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
-from app.domain.chat.models import ChatAuthor, ChatMessage
+from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
 from app.domain.events.errors import EVENT_NOT_FOUND
 from app.domain.shared.errors import NotFoundError
 from app.infrastructure.chat.repository import SqlChatRepository
@@ -88,7 +88,7 @@ async def test_tg448_require_event_maps_a_database_failure(
     repository = _repository(FakeSession({"scalar": failure}))
 
     with pytest.raises(ExternalServiceError) as error:
-        await repository.require_event(uuid.uuid7())
+        await repository.require_target(RoomTarget.event(uuid.uuid7()))
 
     assert error.value.code == DATABASE_UNAVAILABLE
 
@@ -100,7 +100,7 @@ async def test_tg448_get_or_create_room_maps_a_database_failure_on_the_check(
     repository = _repository(FakeSession({"scalar": failure}))
 
     with pytest.raises(ExternalServiceError) as error:
-        await repository.get_or_create_room(uuid.uuid7())
+        await repository.get_or_create_room(RoomTarget.event(uuid.uuid7()))
 
     assert error.value.code == DATABASE_UNAVAILABLE
 
@@ -113,7 +113,7 @@ async def test_tg448_get_or_create_room_maps_a_database_failure_on_the_insert(
     repository = _repository(FakeSession({"scalar": [None, failure]}))
 
     with pytest.raises(ExternalServiceError) as error:
-        await repository.get_or_create_room(uuid.uuid7())
+        await repository.get_or_create_room(RoomTarget.event(uuid.uuid7()))
 
     assert error.value.code == DATABASE_UNAVAILABLE
 
@@ -124,7 +124,7 @@ async def test_tg448_get_or_create_room_of_an_event_deleted_meanwhile() -> None:
     )
 
     with pytest.raises(NotFoundError) as error:
-        await _repository(session).get_or_create_room(uuid.uuid7())
+        await _repository(session).get_or_create_room(RoomTarget.event(uuid.uuid7()))
 
     assert error.value.code == EVENT_NOT_FOUND
     assert "rollback" in session.calls
@@ -145,7 +145,7 @@ async def test_tg448_add_message_maps_a_database_failure(
 
 ROOM_FK = (
     'insert or update on table "chat_messages" violates foreign key constraint '
-    '"fk_chat_messages_room_id_event_chat_rooms"'
+    '"fk_chat_messages_room_id_chat_rooms"'
 )
 
 

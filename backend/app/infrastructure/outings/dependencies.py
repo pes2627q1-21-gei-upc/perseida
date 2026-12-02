@@ -4,6 +4,7 @@ from fastapi import Depends
 from starlette.requests import HTTPConnection
 
 from app.application.outings.outing_service import OutingService
+from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.outings.participant_repository import (
     SqlOutingParticipantRepository,
@@ -18,6 +19,7 @@ def get_outing_service(conn: HTTPConnection) -> OutingService:
         SqlOutingRepository(factory),
         SqlEventRepository(factory),
         participants=SqlOutingParticipantRepository(factory),
+        pubsub=RedisPubSub(conn.app.state.redis),
     )
 
 
