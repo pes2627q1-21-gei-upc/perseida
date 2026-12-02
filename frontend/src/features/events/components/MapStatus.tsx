@@ -16,8 +16,7 @@ import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 /**
  * `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message.
  * `onDismiss` adds a button to close an error that is not about the data of the screen, such as
- * the event of a reminder that is no longer available. `message` replaces the text of the `code`
- * when the generic one would be wrong for this screen.
+ * the event of a reminder that is no longer available.
  */
 type Props =
   | { state: 'loading' }
@@ -25,7 +24,6 @@ type Props =
   | {
       state: 'error';
       code: string;
-      message?: string;
       onRetry?: () => void;
       onDismiss?: () => void;
     }
@@ -42,7 +40,7 @@ export function MapStatus(props: Props) {
   // `onRetry` is only given for retryable errors, so it also picks the generic message.
   let error: string | undefined;
   if (props.state === 'error') {
-    error = props.message ?? errorMessage(t, props.code, props.onRetry !== undefined);
+    error = errorMessage(t, props.code, props.onRetry !== undefined);
   }
 
   useEffect(() => {

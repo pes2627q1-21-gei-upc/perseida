@@ -35,21 +35,9 @@ describe('MapStatus', () => {
       <MapStatus state="error" code="REMINDER_EVENT_UNAVAILABLE" onDismiss={jest.fn()} />,
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Aquest esdeveniment ja no està disponible.');
-  });
-
-  it('shows the given message instead of the one of the code', async () => {
-    await render(
-      <MapStatus
-        state="error"
-        code="EVENT_NOT_FOUND"
-        message="This one is shown"
-        onDismiss={jest.fn()}
-      />,
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Aquest esdeveniment ja no està disponible.',
     );
-
-    expect(screen.getByRole('alert')).toHaveTextContent('This one is shown');
-    expect(screen.queryByText('Aquest esdeveniment ja no existeix.')).toBeNull();
   });
 
   it('leaves the focus alone for the other errors', async () => {
