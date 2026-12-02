@@ -3,7 +3,7 @@ titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-03"
-us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80"]
+us: ["TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -412,6 +412,19 @@ Només Android; iOS (APNs) és fora d'abast. No s'usa Expo Push Service: el toke
 - **Tancament de sessió:** `logout` envia el `device_token` a `POST /api/auth/logout` **abans** d'esborrar la sessió local, de manera que el servidor deixa d'enviar push a aquest dispositiu.
 - **No funciona a Expo Go:** cal una *build* de desenvolupament o l'APK. `app.json` apunta a `google-services.json` (ignorat per Git; no es versiona) i inclou el connector `expo-notifications`; l'APK de release l'escriu des del secret `GOOGLE_SERVICES_JSON_BASE64` abans del `prebuild` ([[0029-apk-android-a-github-releases-amb-obtainium]]).
 
+## Recordatoris d'esdeveniments (TG-75)
+
+Presentació i navegació dels avisos push que envia el backend ([[0039-recordatoris-d-esdeveniments-amb-el-planificador]]; endpoints i tasca a [[api#Recordatoris d'esdeveniments (TG-75)]]). Només Android, com la resta del push ([[#Notificacions push i registre del dispositiu (TG-73)]]).
+
+- **Presentació (`features/notifications/reminderPresentation.ts`):** `configureReminderPresentation(t)` fixa el `setNotificationHandler` perquè l'avís es mostri també **amb l'app en primer pla** (banner, llista i so, sense *badge*) i, a Android, crea el canal `event-reminders` (`REMINDER_CHANNEL_ID`) amb importància alta, patró de vibració suau i llum `colors.dia.accentGlow`. El nom i la descripció del canal estan traduïts (`notifications.reminders.channel` i `channelDescription`, ca/es/en) i es tornen a aplicar en canviar d'idioma. No llança mai: una notificació sense format és millor que una app trencada. El hook `useReminderPresentation(isReady)` el crida quan la sessió és llesta.
+- **Canal per defecte i icona (`app.json`):** el connector `expo-notifications` rep `icon` (`assets/notification-icon.png`), `color` (`#5B5BF0`) i `defaultChannel: "event-reminders"`; el backend també envia el canal al missatge FCM ([[serveis-externs#FCM]]).
+- **Lectura del `data` (`reminderPayload.ts`):** `parseReminderPayload` només accepta `type === 'event_reminder'` amb un `event_id` de text no buit; qualsevol altre push (xat directe) o format erroni dona `null` i no navega. L'app no es refia mai del contingut d'una notificació.
+- **Toc (`useReminderNavigation(isReady)`, cridat des de `(app)/_layout.tsx`):** escolta `addNotificationResponseReceivedListener` (app oberta) i `getLastNotificationResponseAsync` (arrencada en fred) i fa `router.push({ pathname: '/map', params: { eventId } })`. Fins que la sessió no és llesta no es llegeix ni s'escolta res: un toc primerenc espera. La mateixa notificació no es tracta dos cops.
+- **El mapa (`useReminderEvent`, `map.tsx`):** amb `?eventId=` i els esdeveniments carregats, obre la fitxa (`EventSheet`) d'aquell esdeveniment i neteja el paràmetre perquè enrere o refrescar no la reobrin. Si l'esdeveniment ja no existeix, `MapStatus` mostra l'error `EVENT_NOT_FOUND` amb un botó per tancar-lo (`onDismiss`). Un segon avís tocat amb el mapa obert porta un identificador nou i es tracta de nou. Els hooks no fan servir `ref` ni `setState` dins dels efectes (regles de React).
+
+> [!todo] Pendent
+> De moment el toc obre la fitxa del mapa (decisió de producte, Oriol, 02/12/2026). Quan la US #55 tingui la pàgina `/events/[id]`, cal canviar la destinació a `useReminderNavigation`; ho té anotat la #55.
+
 ## Preferències de notificació (TG-74)
 
 Pantalla oculta `/notification-preferences` (a `HIDDEN_ROUTES`), oberta des del botó «Notificacions» del Perfil. No depèn que el dispositiu tingui push registrat ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Endpoint: `GET`/`PUT /api/users/me/notification-preferences`.
@@ -429,4 +442,5 @@ L'APK de release es compila amb `android-release.yml` i es publica a GitHub Rele
 
 - [[visio-general]], [[backend-hexagonal]], [[serveis-externs]]
 - [[0011-client-offline-sqlite-last-write-wins]], [[0008-google-oauth2-pkce-jwks-i-sessio-propia]]
+- [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]
 - [[testing]], [[qualitat]]
