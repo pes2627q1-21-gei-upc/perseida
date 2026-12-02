@@ -638,6 +638,16 @@
       },
       "radiantCoordinates": "RA {{ra}}° · Dec {{dec}}°",
       "radiantCoordinatesSpoken": "right ascension {{ra}} degrees, declination {{dec}} degrees",
+      "constellations": {
+        "Boo": "Boötes",
+        "Her": "Hercules",
+        "Aqr": "Aquarius",
+        "Per": "Perseus",
+        "Ori": "Orion",
+        "Leo": "Leo",
+        "Gem": "Gemini",
+        "UMi": "Ursa Minor"
+      },
       "durationCaption": "Not the time of totality",
       "eclipse": {
         "solar": {

@@ -638,6 +638,16 @@
       },
       "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
       "radiantCoordinatesSpoken": "ascensión recta {{ra}} grados, declinación {{dec}} grados",
+      "constellations": {
+        "Boo": "Boyero",
+        "Her": "Hércules",
+        "Aqr": "Acuario",
+        "Per": "Perseo",
+        "Ori": "Orión",
+        "Leo": "Leo",
+        "Gem": "Géminis",
+        "UMi": "Osa Menor"
+      },
       "durationCaption": "No es el tiempo de totalidad",
       "eclipse": {
         "solar": {

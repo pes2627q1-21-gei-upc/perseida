@@ -204,12 +204,20 @@ function meteorShowerSpecs(
       'CalendarBlank',
       orDash(data.period, (v) => formatPeriod(v, locale)),
     ),
-    card(t, 'radiant', 'Crosshair', orDash(data.radiant_constellation, raw), {
-      caption: coordinates ? t('events.details.radiantCoordinates', coordinates) : undefined,
-      captionSpoken: coordinates
-        ? t('events.details.radiantCoordinatesSpoken', coordinates)
-        : undefined,
-    }),
+    card(
+      t,
+      'radiant',
+      'Crosshair',
+      orDash(data.radiant_constellation, (code) =>
+        t(`events.details.constellations.${code}`, { defaultValue: code }),
+      ),
+      {
+        caption: coordinates ? t('events.details.radiantCoordinates', coordinates) : undefined,
+        captionSpoken: coordinates
+          ? t('events.details.radiantCoordinatesSpoken', coordinates)
+          : undefined,
+      },
+    ),
     card(
       t,
       'velocity',

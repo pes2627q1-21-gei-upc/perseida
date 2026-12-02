@@ -638,6 +638,16 @@
       },
       "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
       "radiantCoordinatesSpoken": "ascensió recta {{ra}} graus, declinació {{dec}} graus",
+      "constellations": {
+        "Boo": "Bover",
+        "Her": "Hèrcules",
+        "Aqr": "Aquari",
+        "Per": "Perseu",
+        "Ori": "Orió",
+        "Leo": "Lleó",
+        "Gem": "Bessons",
+        "UMi": "Óssa Menor"
+      },
       "durationCaption": "No és el temps de totalitat",
       "eclipse": {
         "solar": {
