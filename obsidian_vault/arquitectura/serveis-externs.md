@@ -3,7 +3,7 @@ titol: "Serveis externs"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-02"
-us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54"]
+us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54", "TG-75"]
 font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30)"
 etiquetes: [arquitectura, integracions, nasa, google, fcm, esdeveniments]
 ---
@@ -55,6 +55,7 @@ Fonts i regles a [[0031-fonts-d-esdeveniments-sota-demanda]]. Implementat fins a
 
 - **USNO:** `GET https://aa.usno.navy.mil/api/eclipses/solar/year?year=<any>` per a l'any en curs i el següent, sense clau, amb el mateix client HTTP i timeouts que Launch Library 2. Client `UsnoSolarEclipseSource` (`usno.py`). Si falla un dels dos anys, falla la font. Fixtures: `usno_solar_eclipses_2026.json` i `_2027.json` (reals, 10/11/2026).
 - **Skyfield i catàleg:** no criden cap servei extern; són càlculs i dades del repositori (vegeu [[0031-fonts-d-esdeveniments-sota-demanda]]).
+- **Refresc des de la tasca dels recordatoris (TG-75):** `EventNotificationService.run()` crida `EventService.upcoming(7)`, el mateix servei amb el mateix cache de Redis i els mateixos TTL que les peticions HTTP. La tasca no precarrega les fonts pel seu compte: dispara el refresc sota demanda que una petició hauria fet, de manera que cap font (tampoc la quota d'una crida per hora de Launch Library 2) es crida més sovint ([[0039-recordatoris-d-esdeveniments-amb-el-planificador]]).
 
 ## Asteroides propers (TG-54)
 
@@ -81,7 +82,7 @@ El client inicia OAuth2 + PKCE amb Google; el backend valida el token de Google 
 
 ## FCM
 
-Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]. Les programades les dispara l'APScheduler de l'[[api]]; el xat directe (TG-65) ja hi envia ([[chat]]).
+Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]. Les programades les dispara l'APScheduler de l'[[api]] (recordatoris d'esdeveniments, TG-75, [[0039-recordatoris-d-esdeveniments-amb-el-planificador]]); el xat directe (TG-65) ja hi envia ([[chat]]).
 
 - **Llibreria:** `firebase-admin` **7.7.0** (versió fixada a `backend/pyproject.toml`). Crida l'API HTTP v1 de FCM amb `messaging.send_each_async`, un missatge per token, en trossos de com a màxim 500 (el límit de FCM per lot). No s'usa Expo Push Service.
 - **Adaptador:** `FirebasePushSender` (`app/infrastructure/push/firebase_sender.py`), darrere el port `PushSender`; una sola `firebase_admin.App` creada al `lifespan` ([[0017-injeccio-de-dependencies-i-services-singleton]]) i tancada a l'aturada.
@@ -92,6 +93,7 @@ Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036
 - **Si FCM cau:** una crida sencera que falla, caduca o trenca l'SDK llança `ExternalServiceError` amb el codi `PUSH_UNAVAILABLE` (503 a l'endpoint de prova d'admin). Al xat directe `FcmPushNotifier` l'atrapa i només deixa un avís al log: el missatge ja és desat i la push mai fa fallar l'enviament.
 - **Seguretat als logs:** mai un token complet (s'hi posen els últims 6 caràcters) ni les credencials ni el text d'error de l'SDK, que podria citar el token.
 - **Avís conegut:** `messaging.Message(token=…)` emet un `DeprecationWarning` a `firebase-admin` 7.7; caldrà migrar a `fid` més endavant (fora d'abast de TG-73).
+- **Canal d'Android (TG-75):** si `PushNotification.android_channel_id` és present, `FirebasePushSender` el posa a `AndroidConfig(notification=AndroidNotification(channel_id=...))`; si no, el missatge no porta `android` i s'usa el canal per defecte de l'app. Els recordatoris fan servir `event-reminders`, que l'app crea amb el nom traduït ([[frontend#Recordatoris d'esdeveniments (TG-75)]]).
 - **Cap xarxa en tests:** els tests injecten un `send_each` fals; mai es crida FCM de veritat.
 
 ## Equips d'altres grups
