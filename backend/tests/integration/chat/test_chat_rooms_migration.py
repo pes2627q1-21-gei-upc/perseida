@@ -298,3 +298,44 @@ def test_tg668_m8_the_downgrade_drops_outing_rooms_and_keeps_event_rooms() -> No
     finally:
         command.upgrade(config, "head")
         _clean(ids)
+
+
+def test_tg668_m9_the_downgrade_works_with_messages_in_the_outing_room() -> None:
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    ids = _ids()
+    outing_room = str(uuid.uuid7())
+    event_message, outing_message = str(uuid.uuid7()), str(uuid.uuid7())
+    try:
+        _seed_event_room(ids, "chat_rooms")
+        for statement in (
+            "INSERT INTO outings (id, author_id, title, description, starts_at,"
+            f" ends_at, latitude, longitude) VALUES ('{ids['outing']}',"
+            f" '{ids['user']}', 'Outing', '', now(), now() + interval '1 hour',"
+            " 42.0, 0.7) RETURNING id",
+            f"INSERT INTO chat_rooms (id, outing_id) VALUES ('{outing_room}',"
+            f" '{ids['outing']}') RETURNING id",
+            "INSERT INTO chat_messages (id, room_id, author_id, text,"
+            " client_message_id) VALUES"
+            f" ('{event_message}', '{ids['room']}', '{ids['user']}', 'event',"
+            f" '{uuid.uuid4()}') RETURNING id",
+            "INSERT INTO chat_messages (id, room_id, author_id, text,"
+            " client_message_id) VALUES"
+            f" ('{outing_message}', '{outing_room}', '{ids['user']}', 'outing',"
+            f" '{uuid.uuid4()}') RETURNING id",
+        ):
+            asyncio.run(_fetch(statement))
+
+        # The messages of the outing room must not stay orphaned (nor block the
+        # foreign key that is created again): they go with their room.
+        command.downgrade(config, PREVIOUS)
+
+        assert asyncio.run(
+            _fetch(
+                "SELECT id::text FROM chat_messages"
+                f" WHERE id IN ('{event_message}', '{outing_message}')"
+            )
+        ) == [(event_message,)]
+    finally:
+        command.upgrade(config, "head")
+        _clean(ids)
