@@ -251,10 +251,27 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     await fireEvent(category('launch'), 'valueChange', true);
     await fireEvent.press(leadTime('7d'));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(t('notifications.saveError'));
+    expect(screen.getByRole('alert')).toHaveTextContent(t('errors.NETWORK_ERROR'));
     expect(category('launch')).toBeChecked();
     expect(leadTime('7d')).toBeChecked();
     expect(saveButton()).not.toBeDisabled();
+  });
+
+  it('TG-74 falls back to the final generic message for an unknown code that is not retryable', async () => {
+    saveState = {
+      ...saveState,
+      isError: true,
+      error: new AppError({
+        kind: 'http',
+        status: 409,
+        code: 'SOME_UNKNOWN_CODE',
+        retryable: false,
+      }),
+    };
+    mockSaveHook();
+    await renderScreen();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(t('errors.GENERIC_FINAL'));
   });
 
   it('TG-74 shows the loading state until the preferences arrive', async () => {

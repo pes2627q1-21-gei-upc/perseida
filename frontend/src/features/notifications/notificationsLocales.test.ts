@@ -20,7 +20,6 @@ const KEYS = [
   'save',
   'saving',
   'saved',
-  'saveError',
   'loadingLabel',
   'retry',
   'retryHint',
