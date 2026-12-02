@@ -13,7 +13,6 @@ const SAFE_AREA = {
 
 async function renderControls(
   props: Partial<{
-    onViewChange: jest.Mock;
     onFilterChange: jest.Mock;
     outingsWarning: string;
   }> = {},
@@ -21,8 +20,6 @@ async function renderControls(
   return render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <MapControls
-        view="map"
-        onViewChange={props.onViewChange ?? jest.fn()}
         filter="all"
         onFilterChange={props.onFilterChange ?? jest.fn()}
         outingsWarning={props.outingsWarning}
@@ -32,23 +29,13 @@ async function renderControls(
 }
 
 describe('MapControls', () => {
-  it('offers the map and the list views, with half of the switch each', async () => {
+  // TG-728: the list of the events is in the Agenda; the map has no Map | List switch.
+  it('has no Map | List switch, only the filter', async () => {
     await renderControls();
 
-    expect(screen.getByLabelText('Vista').props.accessibilityRole).toBe('tablist');
-    expect(screen.getByRole('tab', { name: 'Mapa', selected: true })).toBeTruthy();
-    for (const tab of screen.getAllByRole('tab')) {
-      expect(tab).toHaveStyle({ flex: 1 });
-    }
-  });
-
-  it('reports the view the user picks', async () => {
-    const onViewChange = jest.fn();
-    await renderControls({ onViewChange });
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(onViewChange).toHaveBeenCalledWith('list');
+    expect(screen.queryByLabelText('Vista')).toBeNull();
+    expect(screen.queryAllByRole('tab')).toEqual([]);
+    expect(screen.getByLabelText('Mostra')).toBeTruthy();
   });
 
   it('offers the active, upcoming, outings and all filter as a choice of four (criterion 2, TG-646)', async () => {

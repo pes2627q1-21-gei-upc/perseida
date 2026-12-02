@@ -1,4 +1,3 @@
-import { ListBullets, MapTrifold } from 'phosphor-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,11 +7,7 @@ import { GelSegmented, GlassPanel, type SegmentOption } from '../../../shared/ui
 
 import type { EventFilter } from '../classifyEvents';
 
-export type EventsView = 'map' | 'list';
-
 interface Props {
-  view: EventsView;
-  onViewChange: (view: EventsView) => void;
   filter: EventFilter;
   onFilterChange: (filter: EventFilter) => void;
   /** Already translated warning that the outings could not be loaded; the panel says it (TG-646). */
@@ -20,12 +15,12 @@ interface Props {
 }
 
 /**
- * Controls of the events map (TG-52): the Active | Upcoming | Outings | All filter (criterion 2) over the
- * Map | List switch, in one glass panel at the bottom of the screen and in its flow: within
- * reach of the thumb, and never over the map or the list. It keeps clear of the home
+ * Controls of the events map (TG-52): the Active | Upcoming | Outings | All filter (criterion 2),
+ * in a glass panel at the bottom of the screen and in its flow: within reach of the thumb, and
+ * never over the map. The list of the events is in the Agenda (TG-728). It keeps clear of the home
  * indicator and stays at a readable width on wide screens.
  */
-export function MapControls({ view, onViewChange, filter, onFilterChange, outingsWarning }: Props) {
+export function MapControls({ filter, onFilterChange, outingsWarning }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -36,19 +31,6 @@ export function MapControls({ view, onViewChange, filter, onFilterChange, outing
     { value: 'outings', label: t('events.filter.outings') },
     { value: 'all', label: t('events.filter.all') },
   ];
-  const views: SegmentOption<EventsView>[] = [
-    {
-      value: 'map',
-      label: t('events.view.map'),
-      icon: (color) => <MapTrifold size={theme.iconSizes.sm} color={color} />,
-    },
-    {
-      value: 'list',
-      label: t('events.view.list'),
-      icon: (color) => <ListBullets size={theme.iconSizes.sm} color={color} />,
-    },
-  ];
-
   return (
     <View
       testID="map-controls"
@@ -79,12 +61,6 @@ export function MapControls({ view, onViewChange, filter, onFilterChange, outing
               onChange={onFilterChange}
               accessibilityLabel={t('events.filter.label')}
               kind="choice"
-            />
-            <GelSegmented
-              options={views}
-              value={view}
-              onChange={onViewChange}
-              accessibilityLabel={t('events.view.label')}
             />
           </View>
         </GlassPanel>

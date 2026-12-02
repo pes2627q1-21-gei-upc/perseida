@@ -39,18 +39,10 @@ let mockWide = false;
 jest.mock('../useIsWide', () => ({ useIsWide: () => mockWide }));
 
 // The native WebView does not run under Jest: a plain View keeps its props for the assertions.
-// It also counts its mounts: a new mount reloads the map page and loses the camera.
-let mockWebViewMounts = 0;
 jest.mock('react-native-webview', () => {
-  const { createElement, useEffect } = jest.requireActual<typeof import('react')>('react');
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  function WebView(props: object) {
-    useEffect(() => {
-      mockWebViewMounts += 1;
-    }, []);
-    return createElement(View, props);
-  }
-  return { WebView };
+  return { WebView: (props: object) => createElement(View, props) };
 });
 
 const SAFE_AREA = {
@@ -136,7 +128,6 @@ beforeEach(() => {
   mockRouter.canGoBack.mockReturnValue(true);
   mockWide = false;
   mockFocused = true;
-  mockWebViewMounts = 0;
   mockEventsApi();
 });
 
@@ -154,18 +145,13 @@ describe('Events map screen', () => {
     expect(screen.getByRole('header', { name: "Mapa d'esdeveniments" })).toBeTruthy();
   });
 
-  it('opens on the map view', async () => {
+  // TG-728: the list of the events is in the Agenda; the map is the only view of the screen.
+  it('shows only the map: no Map | List switch and no list', async () => {
     await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
 
-    expect(screen.getByRole('tab', { name: 'Mapa', selected: true })).toBeTruthy();
     expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
-  });
-
-  it('has the Map | List switch at the bottom, not over the map', async () => {
-    await renderScreen();
-
-    expect(within(screen.getByTestId('map-top-bar')).queryAllByRole('tab')).toEqual([]);
-    expect(within(screen.getByTestId('map-controls')).getAllByRole('tab')).toHaveLength(2);
+    expect(screen.queryAllByRole('tab')).toEqual([]);
   });
 
   it('gives the whole view to the map', async () => {
@@ -174,63 +160,12 @@ describe('Events map screen', () => {
     expect(screen.getByTestId('map-area')).toHaveStyle({ flex: 1 });
   });
 
-  it('puts on the map only the events that have a location', async () => {
+  it('puts on the map only the events that have a location (criterion 4)', async () => {
     await renderScreen();
 
     const html = await waitForMapHtml((page) => page.includes(launchEvent.id));
     expect(html).not.toContain(lunarEvent.id);
     expect(html).not.toContain(meteorShowerEvent.id);
-  });
-
-  it('leaves the events without a location to the list view, not as markers (criterion 4)', async () => {
-    await renderScreen();
-
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    expect(screen.queryByText(meteorShowerEvent.title)).toBeNull();
-    expect(screen.queryByText(lunarEvent.title)).toBeNull();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(await screen.findByText(meteorShowerEvent.title)).toBeTruthy();
-    expect(screen.getAllByText('Visible des de qualsevol lloc')).toHaveLength(2);
-  });
-
-  it('switches to the list, which shows every event', async () => {
-    await renderScreen();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(screen.getByRole('tab', { name: 'Llista', selected: true })).toBeTruthy();
-    expect(screen.queryByLabelText(MAP_LABEL)).toBeNull();
-    for (const event of [launchEvent, meteorShowerEvent, lunarEvent]) {
-      expect(await screen.findByText(event.title)).toBeTruthy();
-    }
-  });
-
-  it('keeps the map where the user left it after a trip to the list', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    const mounts = mockWebViewMounts;
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    expect(await screen.findByText(meteorShowerEvent.title)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Mapa' }));
-
-    // The same map, never mounted again: its zoom and position stay as they were.
-    expect(mockWebViewMounts).toBe(mounts);
-    expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
-  });
-
-  it('hides the map under the list from touch and screen readers', async () => {
-    await renderScreen();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    const area = screen.getByTestId('map-area', { includeHiddenElements: true });
-    expect(area).toHaveProp('pointerEvents', 'none');
-    expect(area).toHaveProp('accessibilityElementsHidden', true);
-    expect(area).toHaveProp('importantForAccessibility', 'no-hide-descendants');
-    expect(screen.queryByLabelText(MAP_LABEL)).toBeNull();
   });
 
   it('shows all the events by default (criterion 2)', async () => {
@@ -247,22 +182,18 @@ describe('Events map screen', () => {
 
     // The launch is upcoming: it leaves the map.
     await waitForMapHtml((page) => !page.includes(launchEvent.id));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    expect(await screen.findByText(meteorShowerEvent.title)).toBeTruthy();
-    expect(screen.queryByText(launchEvent.title)).toBeNull();
-    expect(screen.queryByText(lunarEvent.title)).toBeNull();
   });
 
   it('shows only the upcoming events with the Upcoming filter (criterion 2)', async () => {
     await renderScreen();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    await screen.findByText(meteorShowerEvent.title);
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Actius' }));
+    await waitForMapHtml((page) => !page.includes(launchEvent.id));
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Futurs' }));
 
-    expect(screen.queryByText(meteorShowerEvent.title)).toBeNull();
-    expect(screen.getByText(launchEvent.title)).toBeTruthy();
-    expect(screen.getByText(lunarEvent.title)).toBeTruthy();
+    // The launch is upcoming: it is back on the map.
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
   });
 
   it('opens the summary of the marker the user taps (criterion 3)', async () => {
@@ -372,16 +303,18 @@ describe('Events map screen', () => {
     },
   );
 
-  it('opens the summary from the list too, and closes it', async () => {
+  it('closes the summary with its button', async () => {
     await renderScreen();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    await screen.findByText(lunarEvent.title);
-
-    await fireEvent.press(screen.getByRole('button', { name: /^Full Moon, Lluna, / }));
-    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
+    );
+    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
-    expect(screen.queryByRole('header', { name: lunarEvent.title })).toBeNull();
+    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
   });
 
   it('shows that the events are loading (criterion 5)', async () => {
@@ -440,15 +373,15 @@ describe('Events map screen', () => {
     expect(screen.getByText('Ara mateix no hi ha cap esdeveniment actiu.')).toBeTruthy();
   });
 
-  it('points to the list when none of the events has a place on the map', async () => {
+  it('points to the Agenda when none of the events has a place on the map (TG-728)', async () => {
     jest.restoreAllMocks();
     mockEventsApi({ upcoming: () => jsonResponse([lunarEvent]) });
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Veure la llista' }));
+    await fireEvent.press(await screen.findByRole('button', { name: "Veure l'Agenda" }));
 
-    expect(screen.getByRole('tab', { name: 'Llista', selected: true })).toBeTruthy();
-    expect(await screen.findByText(lunarEvent.title)).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith('/events');
+    expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
   });
 
   it('on wide screens opens the summary beside the map (responsive)', async () => {
@@ -628,65 +561,6 @@ describe('Events map screen with outings (TG-646)', () => {
     );
   });
 
-  it('lists the events and then the outings in the list view with the All filter (TG-52)', async () => {
-    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(myOuting.id));
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    for (const title of [lunarEvent.title, myOuting.title, otherOuting.title]) {
-      expect(await screen.findByText(title)).toBeTruthy();
-    }
-    const names = screen.getAllByRole('button').map((row) => String(row.props.accessibilityLabel));
-    const position = (title: string) => names.findIndex((name) => name.startsWith(title));
-    expect(position(lunarEvent.title)).toBeGreaterThanOrEqual(0);
-    expect(position(lunarEvent.title)).toBeLessThan(position(myOuting.title));
-  });
-
-  it('lists only the outings in the list view with the Outings filter (TG-52)', async () => {
-    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(myOuting.id));
-
-    await fireEvent.press(screen.getByRole('radio', { name: 'Sortides' }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(await screen.findByText(otherOuting.title)).toBeTruthy();
-    expect(screen.getByText(myOuting.title)).toBeTruthy();
-    expect(screen.queryByText(lunarEvent.title)).toBeNull();
-    expect(screen.queryByText(i18n.t('events.empty.outings'))).toBeNull();
-  });
-
-  it('leaves the outings out of the list view with the Upcoming filter (TG-52)', async () => {
-    mockApi();
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(myOuting.id));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    await fireEvent.press(screen.getByRole('radio', { name: 'Futurs' }));
-
-    expect(await screen.findByText(lunarEvent.title)).toBeTruthy();
-    expect(screen.queryByText(myOuting.title)).toBeNull();
-  });
-
-  it('opens the summary of an outing from the list, with the button to its page (TG-52)', async () => {
-    mockApi(() => jsonResponse(outingPage([otherOuting])));
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(otherOuting.id));
-    await fireEvent.press(screen.getByRole('radio', { name: 'Sortides' }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    const row = await screen.findByRole('button', {
-      name: new RegExp(`^${otherOuting.title}`),
-    });
-    await fireEvent.press(row);
-
-    expect(screen.getByRole('header', { name: otherOuting.title })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.outings.open') }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/outings/${otherOuting.id}`);
-  });
-
   it('hides the summary of the outing while its page is shown, and shows it again coming back (TG-352)', async () => {
     mockApi(() => jsonResponse(outingPage([otherOuting])));
     const view = await renderScreen();
@@ -706,28 +580,6 @@ describe('Events map screen with outings (TG-646)', () => {
 
     await setFocused(view, true);
     expect(screen.getByRole('header', { name: otherOuting.title })).toBeTruthy();
-  });
-
-  it('names a row of an outing in the list with its title, "Sortida" and its date (TG-52)', async () => {
-    mockApi();
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(myOuting.id));
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    const label = describeOuting(myOuting, i18n.getFixedT('ca'), 'ca');
-    expect(await screen.findByRole('button', { name: label })).toBeTruthy();
-  });
-
-  it('keeps the events in the list and warns in the controls when the outings fail with the All filter (TG-52)', async () => {
-    mockApi(() => problemResponse(500, 'INTERNAL_ERROR'));
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(await screen.findByText(lunarEvent.title)).toBeTruthy();
-    expect(await findWarning()).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
   });
 
   describe('outings in several pages (TG-644)', () => {
@@ -796,17 +648,6 @@ describe('Events map screen with outings (TG-646)', () => {
       const html = await waitForMapHtml((page) => page.includes(myOuting.id));
       expect(html).toContain(myOuting.id);
     });
-
-    it('lists the outings of all the pages', async () => {
-      mockPages(twoPages);
-      await renderScreen();
-      await waitForMapHtml((page) => page.includes(otherOuting.id));
-
-      await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-      expect(await screen.findByText(myOuting.title)).toBeTruthy();
-      expect(await screen.findByText(otherOuting.title)).toBeTruthy();
-    });
   });
 
   describe('state with the All filter while the outings are still loading (TG-52)', () => {
@@ -835,14 +676,13 @@ describe('Events map screen with outings (TG-646)', () => {
       await renderScreen();
 
       expect(await screen.findByLabelText(i18n.t('events.loading'))).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
+      expect(screen.queryByRole('button', { name: "Veure l'Agenda" })).toBeNull();
     });
   });
 
-  describe('state of the list view with the Outings filter (TG-52)', () => {
-    async function openOutingsList() {
+  describe('state with the Outings filter (TG-52)', () => {
+    async function chooseOutings() {
       await fireEvent.press(screen.getByRole('radio', { name: 'Sortides' }));
-      await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
     }
 
     it('does not cover the outings with the error of the events', async () => {
@@ -856,22 +696,21 @@ describe('Events map screen with outings (TG-646)', () => {
       );
       await renderScreen();
 
-      await openOutingsList();
+      await chooseOutings();
 
-      expect(await screen.findByText(myOuting.title)).toBeTruthy();
+      await waitForMapHtml((page) => page.includes(myOuting.id));
       expect(queryStatusAlerts()).toHaveLength(0);
     });
 
-    it('shows the error of the outings, not an empty list, when only they fail', async () => {
+    it('shows the error of the outings, not the empty state, when only they fail', async () => {
       mockApi(() => problemResponse(500, 'INTERNAL_ERROR'));
       await renderScreen();
       await waitForMapHtml((page) => page.includes(launchEvent.id));
 
-      await openOutingsList();
+      await chooseOutings();
 
       expect(await findStatusAlert()).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
       expect(screen.queryByText(i18n.t('events.empty.outings'))).toBeNull();
-      expect(screen.queryByText(lunarEvent.title)).toBeNull();
     });
 
     it('shows loading while the outings load, not the events', async () => {
@@ -879,10 +718,9 @@ describe('Events map screen with outings (TG-646)', () => {
       await renderScreen();
       await waitForMapHtml((page) => page.includes(launchEvent.id));
 
-      await openOutingsList();
+      await chooseOutings();
 
       expect(await screen.findByLabelText(i18n.t('events.loading'))).toBeTruthy();
-      expect(screen.queryByText(lunarEvent.title)).toBeNull();
     });
   });
 

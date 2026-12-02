@@ -1,22 +1,20 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   type ClassifiedEvent,
   type EventFilter,
   filterEvents,
 } from '../../features/events/classifyEvents';
-import { EventList } from '../../features/events/components/EventList';
 import { EventMap } from '../../features/events/components/EventMap';
 import { EventSheet } from '../../features/events/components/EventSheet';
 import { MapStatus } from '../../features/events/components/MapStatus';
-import { type EventsView, MapControls } from '../../features/events/components/MapControls';
+import { MapControls } from '../../features/events/components/MapControls';
 import { MapTopBar } from '../../features/events/components/MapTopBar';
 import { toMapMarkers, toOutingMarkers } from '../../features/events/eventMarkers';
 import { describeEvent } from '../../features/events/formatEvent';
-import { hiddenLayerProps } from '../../features/events/hiddenLayer';
 import { useEventSheetActions } from '../../features/events/hooks/useEventSheetActions';
 import { useMapEvents } from '../../features/events/hooks/useEvents';
 import { useIsWide } from '../../features/events/useIsWide';
@@ -31,29 +29,26 @@ const NO_OUTINGS: Outing[] = [];
 const ALL_OUTINGS = {};
 
 /**
- * Events map (TG-52): active and upcoming events, as glass orbs on a map (only the ones with a
- * location) or as a list (all of them, also the ones visible from anywhere), filtered by
- * Active | Upcoming | Outings | All (All by default). The outings (TG-646) are markers of their
- * own on the map with Outings and All, and rows of the list (also the ones without a location);
- * a failure of the outings only warns in the controls with All and is the error with Outings.
- * The loading and error states follow the data the filter shows. A marker or a row opens the summary sheet.
- * Title on top, the controls at the bottom; loading, empty and error states float over the map
- * or the list. On wide screens the summary sits beside the map. The page only orchestrates:
+ * Events map (TG-52): active and upcoming events with a location, as glass orbs on a map,
+ * filtered by Active | Upcoming | Outings | All (All by default). The outings (TG-646) are
+ * markers of their own with Outings and All; a failure of the outings only warns in the controls
+ * with All and is the error with Outings. The loading and error states follow the data the
+ * filter shows. A marker opens the summary sheet. The map is the only view (TG-728): the list of
+ * the events, also the ones visible from anywhere, is in the Agenda, and the "no location" state
+ * points there. Title on top, the controls at the bottom; loading, empty and error states float
+ * over the map. On wide screens the summary sits beside the map. The page only orchestrates:
  * data comes from the hook.
  */
 export default function MapScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const focused = useIsFocused();
-  const [view, setView] = useState<EventsView>('map');
   const [filter, setFilter] = useState<EventFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [barBottom, setBarBottom] = useState(0);
   const { data, error: eventsError, isFetching, refetch } = useMapEvents();
   const outingsQuery = useOutings(ALL_OUTINGS);
   useLoadAllPages(outingsQuery);
   const wide = useIsWide();
-  const mapLayer = hiddenLayerProps(view === 'list', Platform.OS);
 
   const outings = useMemo(
     () => outingsQuery.data?.pages.flatMap((page) => page.outings) ?? NO_OUTINGS,
@@ -62,8 +57,6 @@ export default function MapScreen() {
   const onlyOutings = filter === 'outings';
   const withOutings = onlyOutings || filter === 'all';
   const events = data ? filterEvents(data, filter) : NO_EVENTS;
-  // The list has what the filter selects, outings too (also the ones without a location).
-  const listOutings = withOutings ? outings : NO_OUTINGS;
   const markers = useMemo(
     () => [
       ...toMapMarkers(events, (event) => describeEvent(event, t)),
@@ -86,7 +79,7 @@ export default function MapScreen() {
 
   // The Outings filter does not need the events: it waits for, and fails with, the outings.
   const source = onlyOutings ? outingsQuery : { data, error: eventsError, isFetching, refetch };
-  const shown = events.length + listOutings.length;
+  const shown = events.length + (withOutings ? outings.length : 0);
   let status: ReactNode = null;
   if (!source.data) {
     // A retry shows the loading state again until the new answer arrives.
@@ -106,8 +99,9 @@ export default function MapScreen() {
     status = <MapStatus state="loading" />;
   } else if (shown === 0) {
     status = <MapStatus state="empty" message={t(`events.empty.${filter}`)} />;
-  } else if (view === 'map' && markers.length === 0) {
-    status = <MapStatus state="noLocation" onShowList={() => setView('list')} />;
+  } else if (markers.length === 0) {
+    // The ones without a location are in the Agenda (TG-728).
+    status = <MapStatus state="noLocation" onShowAgenda={() => router.push('/events')} />;
   }
 
   function goBack() {
@@ -120,34 +114,14 @@ export default function MapScreen() {
     <SkyBackground>
       <View style={[StyleSheet.absoluteFill, wide && styles.row]}>
         <View style={styles.fill}>
-          <MapTopBar onBack={goBack} onLayout={setBarBottom} />
+          <MapTopBar onBack={goBack} />
           <View style={styles.fill}>
-            {/* The map is never unmounted: a new mount reloads it and loses the zoom and
-                position. Under the list it stays laid out but invisible, untouchable and out
-                of the accessibility tree, on native and on the web (`hiddenLayerProps`). */}
-            <View testID="map-area" {...mapLayer} style={[styles.fill, mapLayer.style]}>
+            <View testID="map-area" style={styles.fill}>
               <EventMap markers={markers} label={t('events.map.label')} onSelect={setSelectedId} />
             </View>
-            {view === 'list' && (
-              <View style={StyleSheet.absoluteFill}>
-                <EventList
-                  events={events}
-                  outings={listOutings}
-                  label={t('events.list.label')}
-                  topInset={barBottom}
-                  onSelect={setSelectedId}
-                />
-              </View>
-            )}
             {status}
           </View>
-          <MapControls
-            view={view}
-            onViewChange={setView}
-            filter={filter}
-            onFilterChange={setFilter}
-            outingsWarning={outingsWarning}
-          />
+          <MapControls filter={filter} onFilterChange={setFilter} outingsWarning={outingsWarning} />
         </View>
         {wide && (
           <EventSheet
