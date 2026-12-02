@@ -249,7 +249,7 @@ async def test_tg55_c6_a_solar_eclipse_with_a_place_adds_the_usno_local_view(
     assert local["duration"] == pytest.approx(6542.6)
     assert local["max_time"] == "2026-08-12T18:29:12Z"
     assert route.calls.last.request.url.params["date"] == "2027-08-02"
-    assert route.calls.last.request.url.params["coords"] == "42.50,-5.00"
+    assert route.calls.last.request.url.params["coords"] == "42.5,-5.0"
     assert body["explanation"]["title"] == "El día se convierte en noche"
 
 

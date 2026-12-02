@@ -54,7 +54,7 @@ def day() -> date:
 async def test_tg55_the_circumstances_are_cached_in_redis_for_a_week(
     redis: Redis, day: date
 ) -> None:
-    key = f"cache:eclipse:local:{day.isoformat()}:41.39:2.17"
+    key = f"cache:eclipse:local:{day.isoformat()}:41.4:2.2"
     async with httpx.AsyncClient() as http:
         adapter = UsnoSolarEclipseLocal(http, RedisCache(redis, 3600))
         with respx.mock:
@@ -79,7 +79,7 @@ async def test_tg55_the_circumstances_are_cached_in_redis_for_a_week(
 async def test_tg55_a_failure_is_cached_for_a_minute_and_not_as_a_value(
     redis: Redis, day: date
 ) -> None:
-    key = f"cache:eclipse:local:{day.isoformat()}:41.39:2.17"
+    key = f"cache:eclipse:local:{day.isoformat()}:41.4:2.2"
     async with httpx.AsyncClient() as http:
         adapter = UsnoSolarEclipseLocal(http, RedisCache(redis, 3600))
         with respx.mock:

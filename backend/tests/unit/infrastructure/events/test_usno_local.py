@@ -79,7 +79,7 @@ async def test_tg55_parses_a_partial_view_from_the_real_answer(
     request = route.calls.last.request
     assert dict(request.url.params) == {
         "date": "2026-08-12",
-        "coords": "41.39,2.17",
+        "coords": "41.4,2.2",
         "height": "0",
     }
 
@@ -132,7 +132,7 @@ async def test_tg55_a_second_call_is_served_from_the_cache(
 
 
 @respx.mock
-async def test_tg55_coordinates_are_rounded_to_two_decimals_for_key_and_request(
+async def test_tg55_coordinates_are_rounded_to_one_decimal_for_key_and_request(
     adapter: UsnoSolarEclipseLocal,
 ) -> None:
     route = respx.get(USNO_LOCAL_URL).mock(
@@ -140,10 +140,10 @@ async def test_tg55_coordinates_are_rounded_to_two_decimals_for_key_and_request(
     )
 
     await adapter.get(DAY, 41.3912, 2.1688)
-    await adapter.get(DAY, 41.39, 2.17)
+    await adapter.get(DAY, 41.4, 2.2)
 
     assert route.call_count == 1
-    assert route.calls.last.request.url.params["coords"] == "41.39,2.17"
+    assert route.calls.last.request.url.params["coords"] == "41.4,2.2"
 
 
 @respx.mock
@@ -157,8 +157,9 @@ async def test_tg55_other_dates_and_places_are_other_keys(
     await adapter.get(DAY, 41.39, 2.17)
     await adapter.get(DAY, 42.5, -5.0)
     await adapter.get(date(2027, 8, 2), 41.39, 2.17)
+    await adapter.get(DAY, 41.5, 2.17)
 
-    assert route.call_count == 3
+    assert route.call_count == 4
 
 
 @respx.mock
@@ -186,7 +187,7 @@ async def test_tg55_concurrent_calls_for_different_keys_do_not_wait_for_each_oth
     release = asyncio.Event()
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.params["coords"] == "41.39,2.17":
+        if request.url.params["coords"] == "41.4,2.2":
             started.set()
             await release.wait()
         return httpx.Response(200, json=PARTIAL)
@@ -194,7 +195,7 @@ async def test_tg55_concurrent_calls_for_different_keys_do_not_wait_for_each_oth
     respx.get(USNO_LOCAL_URL).mock(side_effect=handler)
 
     blocked = asyncio.create_task(adapter.get(DAY, 41.39, 2.17))
-    await started.wait()
+    await asyncio.wait_for(started.wait(), timeout=2)
     # Would hang if one lock were shared by every key.
     assert await asyncio.wait_for(adapter.get(DAY, 42.5, -5.0), timeout=2) is not None
     release.set()
@@ -239,7 +240,16 @@ async def test_tg55_a_usno_failure_is_none_logged_and_never_raised(
     with caplog.at_level(logging.WARNING):
         assert await adapter.get(DAY, 41.39, 2.17) is None
 
-    assert any(record.levelno == logging.WARNING for record in caplog.records)
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings
+    # The place is personal data: the log says the day and the kind of error.
+    for record in caplog.records:
+        text = record.getMessage() + str(record.exc_info) + str(record.args)
+        assert "41." not in text
+        assert "2.17" not in text
+        assert "2.2" not in text
+        assert "eclipse:local" not in text
+    assert "2026-08-12" in warnings[0].getMessage()
 
 
 @respx.mock
@@ -279,3 +289,30 @@ async def test_tg55_a_cached_value_that_no_longer_validates_is_reloaded(
 def test_tg55_the_ttls_are_the_documented_ones() -> None:
     assert LOCAL_TTL_SECONDS == 7 * 24 * 3600
     assert FAILURE_TTL_SECONDS == 60
+
+
+async def test_tg55_a_waiter_cancelled_on_the_lock_does_not_leak_its_entry(
+    adapter: UsnoSolarEclipseLocal,
+) -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        started.set()
+        await release.wait()
+        return httpx.Response(200, json=PARTIAL)
+
+    with respx.mock:
+        respx.get(USNO_LOCAL_URL).mock(side_effect=slow)
+        holder = asyncio.create_task(adapter.get(DAY, 41.39, 2.17))
+        await started.wait()
+        waiter = asyncio.create_task(adapter.get(DAY, 41.39, 2.17))
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+        release.set()
+        assert await holder is not None
+
+    assert adapter._locks == {}
