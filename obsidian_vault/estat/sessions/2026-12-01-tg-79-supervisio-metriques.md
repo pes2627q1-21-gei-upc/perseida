@@ -34,6 +34,12 @@ Decisions preses amb el responsable de la US:
 
 Canvis: un sol càlcul de mètriques alhora per worker; cursor massa llarg com a `SUPERVISION_INVALID_CURSOR`; tests nous (sortides amb i sense esdeveniment, xat de sala i directe, autor suspès, límits exactes de la setmana, empat d'inici, filtre amb cursor, límit per defecte, compte suspès o esborrat, base de dades i Redis caiguts, hora en una altra zona); al panell, etiquetes amb la mètrica, error de la pàgina següent amb reintent, seccions sòlides, filtres que baixen de línia (`GelSegmented` amb `wrap`) i anunci del nombre de resultats.
 
+## Segona ronda de review (Raquel, 02/12/2026)
+
+- **Criteri 2:** cada fila del llistat mostra també la data de final (un interval d'inici a final en UTC, o una sola data si l'esdeveniment és instantani) i la font traduïda.
+- **Períodes:** «30 dies» i «90 dies» del filtre són avui i 29 (o 89) dies més, igual que «últims 30 dies» de les mètriques.
+- **Criteri 3, «registres nous per setmana»:** es mostra com a registres dels últims 7 i 30 dies (dies UTC), no com una sèrie setmana a setmana: les gràfiques històriques són fora d'abast de la US.
+
 ## Pendent
 
 - Aprovar a la review els textos dels codis `SUPERVISION_INVALID_CURSOR` i `SUPERVISION_INVALID_RANGE`.
