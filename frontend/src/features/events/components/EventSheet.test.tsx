@@ -449,6 +449,69 @@ describe('EventSheet zones (TG-72)', () => {
   });
 });
 
+// TG-55: from the summary of an event to its technical sheet.
+describe('EventSheet technical sheet button (TG-55)', () => {
+  const label = () => i18n.t('events.sheet.details');
+
+  async function renderWith(props: {
+    event?: ClassifiedEvent | null;
+    outing?: typeof myOuting | null;
+    onShowDetails?: (eventId: string) => void;
+    side?: boolean;
+  }) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <EventSheet
+            event={props.event ?? null}
+            outing={props.outing ?? null}
+            onClose={jest.fn()}
+            side={props.side}
+            onShowDetails={props.onShowDetails}
+          />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('has its own text for the button', () => {
+    expect(label()).not.toBe('events.sheet.details');
+    expect(label()).not.toBe(i18n.t('events.sheet.zones'));
+  });
+
+  it('has a button that gives the id of the event', async () => {
+    const onShowDetails = jest.fn();
+    await renderWith({ event: launch, onShowDetails });
+
+    await fireEvent.press(screen.getByRole('button', { name: label() }));
+
+    expect(onShowDetails).toHaveBeenCalledTimes(1);
+    expect(onShowDetails).toHaveBeenCalledWith(launch.id);
+  });
+
+  it('has the button on wide screens too', async () => {
+    const onShowDetails = jest.fn();
+    await renderWith({ event: eclipse, onShowDetails, side: true });
+
+    await fireEvent.press(screen.getByRole('button', { name: label() }));
+
+    expect(onShowDetails).toHaveBeenCalledWith(eclipse.id);
+  });
+
+  it('has no button when the screen gives no way to open it', async () => {
+    await renderWith({ event: launch });
+
+    expect(screen.queryByRole('button', { name: label() })).toBeNull();
+  });
+
+  it('has no button for an outing', async () => {
+    await renderWith({ outing: myOuting, onShowDetails: jest.fn() });
+
+    expect(screen.queryByRole('button', { name: label() })).toBeNull();
+  });
+});
+
 // TG-646 criterion 3: the shell of the sheet (bottom sheet or side panel, Escape, focus, close
 // button) shows an outing instead of an event.
 describe('EventSheet with an outing (TG-646)', () => {
