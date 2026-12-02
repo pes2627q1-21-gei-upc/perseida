@@ -17,7 +17,7 @@ Les avaluacions es fan d'una en una, text i imatge compartint torn; `/health` re
 |---|---|
 | `spam` | regles |
 | `sexual`, `crime_violence`, `unethical`, `cybersecurity`, `agent_safety`, `political`, `animal_abuse` | lletra A a G de la resposta del model |
-| `null` | resposta marcada sense categoria reconeguda |
+| `null` | resposta marcada sense categoria reconeguda, marcador reservat o text que no cap en el context |
 
 ### Límits d'imatge
 
@@ -35,8 +35,8 @@ Les avaluacions es fan d'una en una, text i imatge compartint torn; `/health` re
 
 ### Limitacions observades en local
 
-- Un text de menys de 1000 caràcters amb molts emojis o caràcters CJK poc freqüents pot superar el context de `llama-server` (`-c 2048`): la resposta és 500 `INTERNAL_ERROR`.
-- El model de text pot manipular-se; el veredicte no és una garantia.
+- Els textos amb certs marcadors reservats i els que no caben en el context de `llama-server` (`-c 2048`) surten `flagged` sense categoria. Un text de menys de 1000 caràcters pot no cabre-hi (molts emojis o caràcters CJK poc freqüents).
+- Això no garanteix que el model de text no es pugui manipular; el veredicte no és una garantia.
 
 ## Execució i comprovacions
 

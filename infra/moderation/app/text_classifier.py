@@ -20,10 +20,20 @@ _CATEGORIES = {
     "G": "animal_abuse",
 }
 _ANSWER = re.compile(r"<answer>([A-G])\.")
+# Markers reserved by the model: a text carrying one is not sent to it.
+_RESERVED = re.compile(r"<\||</?(?:think|answer)>", re.IGNORECASE)
 
 
 class _Stoppable(Protocol):
     def stop(self) -> None: ...
+
+
+def _exceeds_context(response: httpx.Response) -> bool:
+    if response.status_code != 400:
+        return False
+    body = response.json()
+    error = body.get("error") if isinstance(body, dict) else None
+    return isinstance(error, dict) and error.get("type") == "exceed_context_size_error"
 
 
 class LlamaTextClassifier:
@@ -34,7 +44,12 @@ class LlamaTextClassifier:
     def classify(self, text: str) -> TextPrediction:
         if is_spam(text):
             return TextPrediction(flagged=True, category="spam")
+        if _RESERVED.search(text):
+            return TextPrediction(flagged=True)
         output = self._ask(text)
+        # A text that does not fit in the context cannot be evaluated.
+        if output is None:
+            return TextPrediction(flagged=True)
         # Anything but an explicit "safe" is flagged.
         if output.partition("\n")[0].strip() == "safe":
             return TextPrediction(flagged=False)
@@ -43,7 +58,8 @@ class LlamaTextClassifier:
             flagged=True, category=_CATEGORIES[answer[1]] if answer else None
         )
 
-    def _ask(self, text: str) -> str:
+    def _ask(self, text: str) -> str | None:
+        """Return the output, or ``None`` if the text exceeds the context."""
         response = self._client.post(
             "/v1/chat/completions",
             json={
@@ -59,6 +75,8 @@ class LlamaTextClassifier:
             },
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
+        if _exceeds_context(response):
+            return None
         response.raise_for_status()
         message = response.json()["choices"][0]["message"]
         parts = (message.get("reasoning_content"), message.get("content"))
