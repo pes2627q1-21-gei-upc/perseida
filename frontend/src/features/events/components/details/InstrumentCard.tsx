@@ -13,6 +13,8 @@ export interface InstrumentCardProps {
   /** Already formatted for the language. `null` when the backend has no value. */
   valueText: string | null;
   unitText: string | null;
+  /** A second line under the reading (what the figure is not, the family of a rocket); the a11yLabel already says it. */
+  caption?: string | null;
   /** What the screen reader says for the whole card, e.g. "Distància: 384.400 quilòmetres". */
   a11yLabel: string;
   icon?: Icon;
@@ -31,6 +33,7 @@ export function InstrumentCard({
   label,
   valueText,
   unitText,
+  caption = null,
   a11yLabel,
   icon: IconComponent,
   iconWeight = 'regular',
@@ -68,6 +71,11 @@ export function InstrumentCard({
             </Text>
             {!missing && unitText !== null && <Text style={styles.unit}>{unitText}</Text>}
           </View>
+          {caption !== null && (
+            <Text testID="instrument-caption" style={styles.caption}>
+              {caption}
+            </Text>
+          )}
         </View>
       </View>
     </FlatGlass>
@@ -104,6 +112,7 @@ function createStyles({ colors, radii, spacing, typography, iconSizes }: Theme) 
     value: { ...typography.headline, ...figure },
     display: { ...typography.display, ...figure },
     missing: { color: colors.text.secondary },
+    caption: { ...typography.caption, color: colors.text.secondary },
     unit: { ...typography.bodyStrong, color: colors.text.secondary },
   });
 }
