@@ -12,7 +12,14 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any, ClassVar, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    TypeAdapter,
+    model_validator,
+)
+from pydantic import ValidationError as PydanticValidationError
 
 from app.domain.events.errors import EVENT_DETAILS_CATEGORY_MISMATCH
 from app.domain.events.models import EventCategory, NonBlank
@@ -40,6 +47,14 @@ def _positive(value: float) -> bool:
 
 def _not_negative(value: float) -> bool:
     return math.isfinite(value) and value >= 0
+
+
+def _not_negative_duration(value: Any) -> bool:
+    # JSON carries a duration as ISO 8601 text: parse it before comparing.
+    try:
+        return bool(TypeAdapter(timedelta).validate_python(value) >= timedelta(0))
+    except PydanticValidationError:
+        return False
 
 
 def _one_of(*allowed: str) -> _Check:
@@ -154,7 +169,7 @@ class SolarEclipseLocal(_DiscardingData):
     _CHECKS: ClassVar[dict[str, _Check]] = {
         "magnitude": _between(0, 2),
         "obscuration": _between(0, 1),
-        "duration": lambda value: value >= timedelta(0),
+        "duration": _not_negative_duration,
     }
 
     magnitude: float | None = None
