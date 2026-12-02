@@ -1,6 +1,6 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { MapTrifold } from 'phosphor-react-native';
-import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -63,7 +63,7 @@ export function EventsScreen() {
   const wide = useIsWide();
   const sheetActions = useEventSheetActions();
   const [selected, setSelected] = useState<ClassifiedEvent | null>(null);
-  const closeSheet = useCallback(() => setSelected(null), []);
+  const closeSheet = () => setSelected(null);
 
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [range, setRange] = useState<SearchRange>(DEFAULT_RANGE);
