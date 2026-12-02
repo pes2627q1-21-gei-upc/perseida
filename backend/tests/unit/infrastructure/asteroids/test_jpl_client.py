@@ -98,7 +98,8 @@ async def test_tg54_c7_a_row_with_a_missing_or_wrong_value_is_left_out(
     with caplog.at_level(logging.WARNING):
         approaches = await client.upcoming(30, 0.05)
 
-    assert len(approaches) == 21
+    # 23 rows in the fixture, 3 of them unreadable.
+    assert len(approaches) == 20
     assert approaches[0].absolute_magnitude is None
     assert caplog.text.count("CAD row discarded") == 3
 
