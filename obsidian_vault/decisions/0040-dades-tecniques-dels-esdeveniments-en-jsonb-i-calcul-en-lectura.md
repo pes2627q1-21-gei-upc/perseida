@@ -58,7 +58,18 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 - El catàleg de pluges i el JSON d'explicacions s'han de mantenir a mà (un any nou vol copiar la taula 5 de la IMO).
 - L'arrodoniment d'1 decimal fa que el resultat local sigui el d'un punt a uns 11 km com a màxim.
 - El lock del càlcul lunar serialitza les peticions lunars concurrents (cada càlcul dura mil·lisegons).
-- La zona estricta del proxy només es pot aplicar manualment: cal enganxar de nou `rate-limit.conf` a NPM (vegeu [[nginx-proxy-manager]]).
+- La zona estricta del proxy només es pot aplicar manualment: cal enganxar de nou `rate-limit.conf` a NPM, **després** que el CD hagi copiat `http_top.conf` (si es fa abans, nginx no arrenca i cau el proxy host; vegeu [[nginx-proxy-manager]]). Sense aquest pas, la fitxa només queda sense la zona estricta, no es trenca res. Automatitzar-ho al CD és la issue **#819** de Taiga, que es farà quan es prioritzi; fins llavors s'enganxa a mà en desplegar.
+
+## Decisions obertes
+
+> [!todo] A validar per l'equip abans de passar l'ADR a `acceptada`
+> Cap d'aquestes decisions no ha estat aprovada encara per l'equip; l'ADR continua `proposada` fins llavors.
+>
+> 1. **Ubicació automàtica** en obrir un eclipsi solar, o només amb un botó («Veure des d'aquí»). Vegeu el punt 10.
+> 2. **Títol de la fitxa** d'un esdeveniment que no és a la llista de 30 dies: genèric «Fitxa tècnica» ara; alternatives, passar el títol per la ruta o afegir-lo a l'API (canvi de contracte).
+> 3. **Radiant de les Perseides com a `Per`** malgrat que el mapa de la IAU dona Cassiopea (punt 5). Decidit per Oriol Orbea, pendent d'ajust si l'equip no hi està d'acord.
+> 4. **Focus visible a web** de `GelButton` i `QuietButton` (`shared/ui`): no dibuixen anell propi, i la fitxa els fa servir. No s'ha tocat a TG-55; cal una US pròpia (vegeu [[frontend]], «No comprovat encara»).
+> 5. **Verificació visual** feta només al tema `nit`; falten `dia`, `posta` i `vermell`, mòbil i amples, text al 200 %, «Redueix la transparència» i «Redueix el moviment» i dispositiu real (vegeu la nota de sessió de TG-55).
 
 ## Alternatives descartades
 
