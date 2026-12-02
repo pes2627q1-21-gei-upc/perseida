@@ -17,13 +17,11 @@ from typing import Any
 
 from jplephem.exceptions import OutOfRangeError
 from skyfield import almanac, eclipselib
-from skyfield.api import Loader, load_file
 from skyfield.errors import EphemerisRangeError
 
 from app.application.shared.errors import ExternalServiceError
 from app.domain.events.models import EventCategory, EventDraft, EventSourceName
-
-EPHEMERIS_PATH = Path(__file__).resolve().parent / "data" / "de421_2026_2030.bsp"
+from app.infrastructure.events.ephemeris import EPHEMERIS_PATH, load_ephemeris
 
 # Moon phases from ``almanac.MOON_PHASES``: 0 is new, 2 is full.
 _PHASES = {
@@ -66,8 +64,7 @@ class SkyfieldLunarSource:
         ephemeris_path: Path = EPHEMERIS_PATH,
         today: Callable[[], date] = _utc_today,
     ) -> None:
-        self._ephemeris = load_file(str(ephemeris_path))
-        self._timescale = Loader(str(ephemeris_path.parent)).timescale(builtin=True)
+        self._ephemeris, self._timescale = load_ephemeris(ephemeris_path)
         self._today = today
 
     async def fetch(self) -> list[EventDraft]:
@@ -105,3 +102,5 @@ class SkyfieldLunarSource:
                 )
             )
         return sorted(drafts, key=lambda draft: draft.starts_at)
+
+__all__ = ["EPHEMERIS_PATH", "SkyfieldLunarSource"]

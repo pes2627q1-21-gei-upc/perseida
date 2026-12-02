@@ -1,0 +1,85 @@
+"""Moon figures at an instant, computed offline with Skyfield (TG-55, ADR-0031)."""
+
+import logging
+import math
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from jplephem.exceptions import OutOfRangeError
+from skyfield import eclipselib
+from skyfield.errors import EphemerisRangeError
+
+from app.domain.events.technical_data import Apsis, LunarTechnicalData
+from app.infrastructure.events.ephemeris import EPHEMERIS_PATH, load_ephemeris
+
+logger = logging.getLogger(__name__)
+
+# Mean lunar radius (IAU/NASA Moon fact sheet), used for the angular diameter.
+MOON_RADIUS_KM = 1737.4
+
+# Apsis rule: the Moon is "at perigee" (or "apogee") when its distance is within
+# about 1.3 % of the mean perigee (363,300 km) or mean apogee (405,500 km).
+# Real perigees range 356,400-370,400 km and apogees 404,000-406,700 km, so every
+# true perigee/apogee of a lunation is flagged, and the mean distance
+# (384,400 km) never is.
+PERIGEE_MAX_KM = 368_000.0
+APOGEE_MIN_KM = 400_500.0
+
+# A lunar eclipse belongs to an instant if its greatest eclipse is this close.
+ECLIPSE_TOLERANCE = timedelta(minutes=30)
+_ECLIPSE_SEARCH = timedelta(days=1)
+
+
+def _apsis(distance_km: float) -> Apsis | None:
+    if distance_km <= PERIGEE_MAX_KM:
+        return "perigee"
+    if distance_km >= APOGEE_MIN_KM:
+        return "apogee"
+    return None
+
+
+class SkyfieldLunarCalculator:
+    """Illumination, distance, size, apsis and eclipse magnitudes of the Moon."""
+
+    def __init__(self, ephemeris_path: Path = EPHEMERIS_PATH) -> None:
+        self._ephemeris, self._timescale = load_ephemeris(ephemeris_path)
+
+    def compute(self, at: datetime) -> LunarTechnicalData:
+        """CPU-bound (call it off the event loop); empty outside the ephemeris."""
+        try:
+            return self._compute(at)
+        # Skyfield and jplephem (used by eclipselib) raise their own error.
+        except EphemerisRangeError, OutOfRangeError:
+            logger.warning("Instant %s is outside the ephemeris range", at.isoformat())
+            return LunarTechnicalData()
+
+    def _compute(self, at: datetime) -> LunarTechnicalData:
+        moment = at.astimezone(UTC)
+        time = self._timescale.from_datetime(moment)
+        eph = self._ephemeris
+        position = eph["earth"].at(time).observe(eph["moon"]).apparent()
+        distance_km = float(position.distance().km)
+        diameter = 2 * math.asin(MOON_RADIUS_KM / distance_km)
+        return LunarTechnicalData(
+            illumination_pct=float(position.fraction_illuminated(eph["sun"])) * 100,
+            distance_km=distance_km,
+            angular_diameter_arcmin=math.degrees(diameter) * 60,
+            apsis=_apsis(distance_km),
+            **self._eclipse(moment),
+        )
+
+    def _eclipse(self, moment: datetime) -> dict[str, Any]:
+        times, kinds, details = eclipselib.lunar_eclipses(
+            self._timescale.from_datetime(moment - _ECLIPSE_SEARCH),
+            self._timescale.from_datetime(moment + _ECLIPSE_SEARCH),
+            self._ephemeris,
+        )
+        for index, found in enumerate(times.utc_datetime()):
+            if abs(found - moment) <= ECLIPSE_TOLERANCE:
+                return {
+                    "eclipse_type": eclipselib.LUNAR_ECLIPSES[int(kinds[index])],
+                    "umbral_magnitude": float(details["umbral_magnitude"][index]),
+                    "penumbral_magnitude": float(details["penumbral_magnitude"][index]),
+                }
+        return {}
