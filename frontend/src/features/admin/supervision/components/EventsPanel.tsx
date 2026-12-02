@@ -7,6 +7,7 @@ import { errorMessage } from '../../../../shared/errors';
 import { GelSegmented, QuietButton, type SegmentOption, StatusPanel } from '../../../../shared/ui';
 import type { SupervisedCategory, SupervisedEvent } from '../api/supervision';
 import { useSupervisedEvents } from '../hooks/useSupervision';
+import { formatEventDates } from '../eventDates';
 import { type Period, PERIODS, periodRange } from '../period';
 import { SupervisionSection } from './SupervisionSection';
 
@@ -18,15 +19,7 @@ function EventRow({ event }: { event: SupervisedEvent }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = eventStyles(theme);
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  });
-  const starts = format.format(new Date(event.starts_at));
-  const ends = format.format(new Date(event.ends_at));
-  // An instant event (same start and end) shows one date, not «x – x».
-  const dates = `${starts === ends ? starts : `${starts} – ${ends}`} UTC`;
+  const dates = formatEventDates(event.starts_at, event.ends_at, i18n.language);
   const category = i18n.exists(`events.category.${event.category}`)
     ? t(`events.category.${event.category}`)
     : event.category;
