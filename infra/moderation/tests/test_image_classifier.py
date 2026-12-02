@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from PIL import Image, ImageFile
+from PIL import Image, ImageFile, ImageOps
 from PIL.JpegImagePlugin import JpegImageFile
 
 from app import image_classifier
@@ -34,6 +34,8 @@ class Inference:
         self.images: list[Image.Image] = []
         self.indexes: list[int] = []
         self.error: Exception | None = None
+        # Returned one per evaluation; then 0.25.
+        self.scores: list[float] = []
 
     def __call__(
         self, model: object, processor: object, image: Image.Image, index: int
@@ -42,7 +44,7 @@ class Inference:
         self.indexes.append(index)
         if self.error is not None:
             raise self.error
-        return 0.25
+        return self.scores.pop(0) if self.scores else 0.25
 
 
 @pytest.fixture
@@ -83,7 +85,6 @@ def _frames(format_: str) -> bytes:
         ("JPEG", "RGB"),
         ("JPEG", "L"),
         ("JPEG", "CMYK"),
-        ("PNG", "RGBA"),
         ("PNG", "P"),
         ("PNG", "L"),
         ("GIF", "P"),
@@ -317,3 +318,259 @@ def test_tg101_probability_is_the_softmax_of_the_label_as_a_native_float(
         "model": (pixels, True),
         "softmax": (logits, -1),
     }
+
+
+# Transparency normalisation: one evaluation over white and one over black.
+
+WHITE, BLACK = (255, 255, 255), (0, 0, 0)
+COLOR = (200, 0, 0)
+
+
+def _half(
+    mode: str, clear: Any, solid: Any, size: tuple[int, int] = (64, 48)
+) -> Image.Image:
+    """Left half ``clear``, right half ``solid``."""
+    image = Image.new(mode, size, clear)
+    image.paste(solid, (size[0] // 2, 0, size[0], size[1]))
+    return image
+
+
+def _palette_png(format_: str) -> bytes:
+    image = _half("P", 0, 1)
+    image.putpalette([0, 255, 0, *COLOR])
+    return _encode(image, format_, transparency=0)
+
+
+def _close(pixel: object, expected: tuple[int, ...], tolerance: int = 2) -> bool:
+    assert isinstance(pixel, tuple)
+    return all(abs(a - b) <= tolerance for a, b in zip(pixel, expected, strict=True))
+
+
+def _backgrounds(
+    images: list[Image.Image], solid: tuple[int, int, int], tolerance: int
+) -> None:
+    """Both backgrounds show through the left half; the right half is unchanged."""
+    assert [(i.mode, i.size) for i in images] == [("RGB", (64, 48))] * 2
+    left = sorted((i.getpixel((8, 24)) for i in images), key=str)
+    assert _close(left[0], BLACK, tolerance)
+    assert _close(left[1], WHITE, tolerance)
+    for image in images:
+        assert _close(image.getpixel((56, 24)), solid, tolerance)
+
+
+@pytest.mark.parametrize(
+    ("data", "solid", "tolerance"),
+    [
+        pytest.param(
+            _encode(_half("RGBA", (0, 255, 0, 0), (*COLOR, 255)), "PNG"),
+            COLOR,
+            2,
+            id="rgba-png",
+        ),
+        pytest.param(
+            _encode(
+                _half("RGBA", (0, 255, 0, 0), (*COLOR, 255)), "WEBP", lossless=True
+            ),
+            COLOR,
+            2,
+            id="rgba-webp",
+        ),
+        pytest.param(
+            _encode(_half("LA", (40, 0), (90, 255)), "PNG"),
+            (90, 90, 90),
+            2,
+            id="la-png",
+        ),
+        pytest.param(_palette_png("PNG"), COLOR, 2, id="p-trns-png"),
+        pytest.param(_palette_png("GIF"), COLOR, 2, id="p-trns-gif"),
+        pytest.param(
+            _encode(_half("L", 40, 90), "PNG", transparency=40),
+            (90, 90, 90),
+            2,
+            id="l-trns",
+        ),
+        pytest.param(
+            _encode(_half("RGB", (0, 255, 0), COLOR), "PNG", transparency=(0, 255, 0)),
+            COLOR,
+            2,
+            id="rgb-trns",
+        ),
+    ],
+)
+def test_tg101_transparency_is_evaluated_over_white_and_black(
+    inference: Inference, data: bytes, solid: tuple[int, int, int], tolerance: int
+) -> None:
+    _classify(data)
+
+    _backgrounds(inference.images, solid, tolerance)
+
+
+def test_tg101_partial_transparency_is_blended_with_each_background(
+    inference: Inference,
+) -> None:
+    _classify(_encode(_image(mode="RGBA", color=(*COLOR, 128)), "PNG"))
+
+    pixels = sorted((i.getpixel((8, 8)) for i in inference.images), key=str)
+    assert len(pixels) == 2
+    assert _close(pixels[0], (100, 0, 0))
+    assert _close(pixels[1], (227, 127, 127))
+
+
+@pytest.mark.parametrize("scores", [[0.9, 0.2], [0.2, 0.9]])
+def test_tg101_transparent_image_scores_the_maximum(
+    inference: Inference, scores: list[float]
+) -> None:
+    inference.scores = list(scores)
+
+    assert _classify(_palette_png("PNG")) == 0.9
+    assert len(inference.images) == 2
+
+
+def test_tg101_large_transparent_image_is_reduced_twice(
+    inference: Inference,
+) -> None:
+    _classify(_encode(_image((2000, 1000), "RGBA"), "PNG"))
+
+    assert [i.size for i in inference.images] == [(448, 224)] * 2
+
+
+@pytest.mark.parametrize("format_", ["PNG", "GIF"])
+def test_tg101_palette_without_transparency_is_evaluated_once(
+    inference: Inference, format_: str
+) -> None:
+    _classify(_encode(_image(mode="P"), format_))
+
+    assert len(inference.images) == 1
+
+
+# Accepted modes and formats.
+
+
+def test_tg101_16_bit_png_is_unreadable(inference: Inference) -> None:
+    data = _encode(_image(mode="I;16", color=1000), "PNG")
+    with Image.open(io.BytesIO(data)) as image:
+        assert image.mode == "I;16"
+
+    with pytest.raises(UnreadableImageError):
+        _classify(data)
+
+    assert inference.images == []
+
+
+# No accepted format produces most of these modes, so the opening is simulated.
+@pytest.mark.parametrize("mode", ["I", "F", "I;16", "I;16B", "I;16L", "I;16N"])
+def test_tg101_high_depth_modes_are_unreadable(
+    inference: Inference, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    def opened(*_: object, **__: object) -> Image.Image:
+        image = Image.new(mode, (8, 8))
+        image.format = "PNG"
+        return image
+
+    monkeypatch.setattr(Image, "open", opened)
+
+    with pytest.raises(UnreadableImageError):
+        _classify(b"image")
+
+    assert inference.images == []
+
+
+@pytest.mark.parametrize("format_", ["BMP", "TIFF", "ICO", "PPM", "TGA"])
+def test_tg101_other_formats_are_unreadable(inference: Inference, format_: str) -> None:
+    data = _encode(_image(), format_)
+    with Image.open(io.BytesIO(data)) as image:
+        assert image.format == format_
+
+    with pytest.raises(UnreadableImageError):
+        _classify(data)
+
+    assert inference.images == []
+
+
+# EXIF orientation.
+
+ORIENTATION = 0x0112
+QUADRANTS = [(220, 0, 0), (0, 220, 0), (0, 0, 220), (220, 220, 0)]
+
+
+def _quadrants(size: tuple[int, int], mode: str = "RGB") -> Image.Image:
+    width, height = size[0] // 2, size[1] // 2
+    image = Image.new(mode, size)
+    for number, color in enumerate(QUADRANTS):
+        left, top = (number % 2) * width, (number // 2) * height
+        image.paste(Image.new("RGB", (width, height), color), (left, top))
+    return image
+
+
+def _oriented(image: Image.Image, format_: str, orientation: int) -> bytes:
+    exif = Image.Exif()
+    exif[ORIENTATION] = orientation
+    return _encode(image, format_, exif=exif, quality=95)
+
+
+def _corners(image: Image.Image) -> list[object]:
+    width, height = image.size
+    return [
+        image.getpixel((x, y))
+        for y in (height // 4, 3 * height // 4)
+        for x in (width // 4, 3 * width // 4)
+    ]
+
+
+def _assert_same_picture(seen: Image.Image, data: bytes) -> None:
+    with Image.open(io.BytesIO(data)) as original:
+        expected = ImageOps.exif_transpose(original).convert("RGB")
+    expected.thumbnail((448, 448))
+    assert seen.size == expected.size
+    for pixel, wanted in zip(_corners(seen), _corners(expected), strict=True):
+        assert isinstance(wanted, tuple)
+        assert _close(pixel, wanted, 12)
+
+
+@pytest.mark.parametrize("orientation", range(2, 9))
+@pytest.mark.parametrize("format_", ["JPEG", "PNG", "WEBP"])
+def test_tg101_exif_orientation_is_applied(
+    inference: Inference, format_: str, orientation: int
+) -> None:
+    data = _oriented(_quadrants((128, 96)), format_, orientation)
+
+    _classify(data)
+
+    [seen] = inference.images
+    _assert_same_picture(seen, data)
+
+
+def test_tg101_exif_orientation_is_applied_to_a_reduced_jpeg(
+    inference: Inference,
+) -> None:
+    data = _oriented(_quadrants((2000, 1000)), "JPEG", 6)
+
+    _classify(data)
+
+    [seen] = inference.images
+    assert seen.size == (224, 448)
+    _assert_same_picture(seen, data)
+
+
+def test_tg101_exif_orientation_is_applied_with_transparency(
+    inference: Inference,
+) -> None:
+    data = _oriented(_quadrants((128, 96), "RGBA"), "PNG", 6)
+
+    _classify(data)
+
+    assert len(inference.images) == 2
+    for seen in inference.images:
+        _assert_same_picture(seen, data)
+
+
+def test_tg101_rotated_image_over_the_limit_is_not_decoded(
+    inference: Inference, decodes: list[str]
+) -> None:
+    data = _oriented(_image((10_000, 5001), "L"), "JPEG", 6)
+    decodes.clear()
+
+    with pytest.raises(UnreadableImageError):
+        _classify(data)
+
+    assert decodes == []
