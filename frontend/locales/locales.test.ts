@@ -372,3 +372,30 @@ describe('Error texts of the recommended zones (TG-72)', () => {
     });
   });
 });
+
+describe('Locales of the user administration (TG-78, TG-690)', () => {
+  const codes = [
+    'USER_NOT_FOUND',
+    'INSUFFICIENT_ROLE',
+    'CANNOT_SUSPEND_SELF',
+    'CANNOT_SUSPEND_ADMIN',
+    'ACCOUNT_ALREADY_SUSPENDED',
+    'ACCOUNT_NOT_SUSPENDABLE',
+    'INVALID_USER_CURSOR',
+    'SUSPENSION_REASON_EMPTY',
+    'SUSPENSION_REASON_TOO_LONG',
+  ];
+  const languages = { ca, es, en } as unknown as Record<
+    'ca' | 'es' | 'en',
+    { errors: Record<string, string> }
+  >;
+
+  describe.each(['ca', 'es', 'en'] as const)('%s', (language) => {
+    it.each(codes)('has a text for errors.%s', (code) => {
+      const text = languages[language].errors[code];
+
+      expect(typeof text).toBe('string');
+      expect((text as string).length).toBeGreaterThan(0);
+    });
+  });
+});
