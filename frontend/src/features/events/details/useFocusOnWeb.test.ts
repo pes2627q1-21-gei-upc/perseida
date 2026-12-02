@@ -32,7 +32,7 @@ describe('useFocusOnWeb', () => {
     const node = heading();
 
     const { rerender } = await renderHook(
-      ({ ready }) => useFocusOnWeb({ current: node } as never, ready),
+      ({ ready }: { ready: boolean }) => useFocusOnWeb({ current: node } as never, ready),
       { initialProps: { ready: false } },
     );
     expect(node.focus).not.toHaveBeenCalled();
