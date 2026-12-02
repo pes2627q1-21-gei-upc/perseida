@@ -34,7 +34,7 @@ def _problem(description: str) -> dict[str, Any]:
 
 _RESPONSES: dict[int | str, dict[str, Any]] = {
     422: _problem("Paràmetre fora de rang (`VALIDATION_ERROR`)."),
-    # Sent by the proxy, not the API (infra/nginx-proxy-manager/rate-limit.conf).
+    # Sent by the proxy, not the API (zone `asteroids_per_ip`, infra/nginx-proxy-manager).
     429: _problem(
         "Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar."
     ),

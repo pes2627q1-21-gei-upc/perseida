@@ -420,10 +420,10 @@ The panel only listens on `127.0.0.1`, never from outside. The first time you lo
 
 ### Request limit
 
-The public events endpoints (`/api/events` and `/api/events/`, TG-351 and TG-51) allow 600 requests per minute across all clients, with a burst of 100 served at once. It is a single shared counter: in production the UPC NAT rewrites the source IP and the proxy cannot tell clients apart (TG-643). Beyond that the proxy answers `429` in `application/problem+json` with `code: RATE_LIMITED`, `instance` and `Retry-After: 1`, without reaching the API.
+The public events endpoints (`/api/events` and `/api/events/`, TG-351 and TG-51) allow 600 requests per minute across all clients, with a burst of 100 served at once. The asteroids endpoints (`/api/asteroids`, TG-54) have the same limit in a counter of their own (`asteroids_per_ip`), because the detail calls JPL for each new designation. Each is a single shared counter: in production the UPC NAT rewrites the source IP and the proxy cannot tell clients apart (TG-643). Beyond that the proxy answers `429` in `application/problem+json` with `code: RATE_LIMITED`, `instance` and `Retry-After: 1`, without reaching the API.
 
 - The zone (`limit_req_zone`) must be in nginx's `http` block, which the *Advanced* tab cannot reach. It lives in `nginx-proxy-manager/http_top.conf`, which the Compose mounts at `/data/nginx/custom/http_top.conf` (not read-only: NPM `chown`s all of `/data` at startup and fails on a read-only file) (NPM includes it) and the CD copies to `/opt/perseida/nginx-proxy-manager/` with `infra/scripts/install-http-top.sh`: NPM makes the file root-owned at startup, so the script writes it with a one-off container of the NPM image (whether the proxy is running or not) when the deploy user can no longer overwrite it (hotfix 0.2.2).
-- The location that applies it is `nginx-proxy-manager/rate-limit.conf` (*Advanced* tab). It uses the zone and the map `$events_problem_instance`, both defined in `http_top.conf`.
+- The location that applies it is `nginx-proxy-manager/rate-limit.conf` (*Advanced* tab). It uses the zones and the maps `$events_problem_instance` and `$asteroids_problem_instance`, all defined in `http_top.conf`.
 
 > **Order matters.** `rate-limit.conf` needs the zone and the map of `http_top.conf`. If they are missing, nginx does not start and the whole proxy host goes down.
 >
