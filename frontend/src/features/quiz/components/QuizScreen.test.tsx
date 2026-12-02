@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -62,9 +62,9 @@ function postedBodies(spy: jest.SpyInstance): Promise<unknown[]> {
 
 let client: QueryClient;
 
-async function renderScreen() {
+async function renderScreen(safeArea = SAFE_AREA) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={safeArea}>
       <QueryClientProvider client={client}>
         <QuizRoute />
       </QueryClientProvider>
@@ -386,6 +386,60 @@ describe('Quiz screen', () => {
     const bar = nodes.indexOf(screen.getByTestId('quiz-top-bar'));
     expect(bar).toBeGreaterThanOrEqual(0);
     expect(bar).toBeLessThan(nodes.indexOf(statement));
+  });
+
+  describe('#665 the content starts under the top bar', () => {
+    /** Jest has no layout: the bar reports where it ends as a device would. */
+    async function layBar(y: number, height: number) {
+      await act(async () => {
+        await fireEvent(screen.getByTestId('quiz-top-bar'), 'layout', {
+          nativeEvent: { layout: { x: 0, y, width: 390, height } },
+        });
+      });
+    }
+    function contentTop() {
+      return StyleSheet.flatten(screen.getByTestId('quiz-page').props.contentContainerStyle)
+        .paddingTop;
+    }
+
+    it('below the bar, with a gap, once the bar reports its height', async () => {
+      mockApi([() => jsonResponse(quizQuestion)]);
+      await renderScreen();
+      await screen.findByText(quizQuestion.statement);
+
+      await layBar(8, 64);
+
+      expect(contentTop()).toBe(8 + 64 + 16);
+    });
+
+    it('below the safe area while the bar has not reported it yet', async () => {
+      mockApi([() => jsonResponse(quizQuestion)]);
+      await renderScreen({ ...SAFE_AREA, insets: { ...SAFE_AREA.insets, top: 47 } });
+      await screen.findByText(quizQuestion.statement);
+
+      expect(contentTop()).toBe(47 + 16);
+    });
+
+    it('the result too', async () => {
+      mockApi([() => jsonResponse(answeredQuestion)]);
+      await renderScreen();
+      await screen.findByRole('header', { name: "No l'has encertada" });
+
+      await layBar(8, 64);
+
+      expect(contentTop()).toBe(8 + 64 + 16);
+    });
+  });
+
+  it('#665 writes the header of the result in the colour of the text', async () => {
+    mockApi([() => jsonResponse(answeredQuestion)]);
+    await renderScreen();
+
+    const header = await screen.findByRole('header', { name: "No l'has encertada" });
+    const statement = screen.getByText(quizQuestion.statement);
+    const colour = StyleSheet.flatten(statement.props.style).color;
+    expect(colour).toBeDefined();
+    expect(StyleSheet.flatten(header.props.style).color).toBe(colour);
   });
 
   it('#665 keeps the back button while loading', async () => {
