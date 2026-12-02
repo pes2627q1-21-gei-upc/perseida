@@ -16,8 +16,6 @@ type Response = Notifications.NotificationResponse | null;
  */
 export function useReminderNavigation(enabled: boolean): void {
   const router = useRouter();
-  const routerRef = useRef(router);
-  routerRef.current = router;
   const handled = useRef<string | null>(null);
 
   useEffect(() => {
@@ -30,7 +28,7 @@ export function useReminderNavigation(enabled: boolean): void {
       const id = response.notification.request.identifier;
       if (!payload || handled.current === id) return;
       handled.current = id;
-      routerRef.current.push({ pathname: '/map', params: { eventId: payload.eventId } });
+      router.push({ pathname: '/map', params: { eventId: payload.eventId } });
     };
 
     const subscription = Notifications.addNotificationResponseReceivedListener(handle);
@@ -44,5 +42,5 @@ export function useReminderNavigation(enabled: boolean): void {
       cancelled = true;
       subscription.remove();
     };
-  }, [enabled]);
+  }, [enabled, router]);
 }

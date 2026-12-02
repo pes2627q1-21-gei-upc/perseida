@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface Options {
   /** The loaded events; `undefined` while they load (nothing is opened or reported before). */
@@ -18,26 +18,29 @@ interface Options {
 export function useReminderEvent({ events, onOpen }: Options) {
   const router = useRouter();
   const { eventId } = useLocalSearchParams<{ eventId?: string }>();
-  const handled = useRef<string | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  // The outcome for the last id handled; it is derived while rendering (not in an effect) so the
+  // error shows in the same pass the events arrive. `missing` outlives the param on purpose.
+  const [handled, setHandled] = useState<{ id: string | null; missing: boolean }>({
+    id: null,
+    missing: false,
+  });
+  const [dismissed, setDismissed] = useState(false);
+  const wanted = typeof eventId === 'string' && eventId !== '' ? eventId : null;
+
+  if (wanted && events && handled.id !== wanted) {
+    setHandled({ id: wanted, missing: !events.some((event) => event.id === wanted) });
+    setDismissed(false);
+  } else if (!wanted && handled.id !== null) {
+    setHandled({ id: null, missing: handled.missing });
+  }
 
   useEffect(() => {
-    if (typeof eventId !== 'string' || eventId === '') {
-      handled.current = null;
-      return;
-    }
-    if (!events || handled.current === eventId) return;
-    handled.current = eventId;
-    if (events.some((event) => event.id === eventId)) {
-      setNotFound(false);
-      onOpen(eventId);
-    } else {
-      setNotFound(true);
-    }
+    if (handled.id === null) return;
+    if (!handled.missing) onOpen(handled.id);
     router.setParams({ eventId: undefined });
-  }, [eventId, events, onOpen, router]);
+  }, [handled, onOpen, router]);
 
-  const dismiss = useCallback(() => setNotFound(false), []);
+  const dismiss = useCallback(() => setDismissed(true), []);
 
-  return { notFound, dismiss };
+  return { notFound: handled.missing && !dismissed, dismiss };
 }
