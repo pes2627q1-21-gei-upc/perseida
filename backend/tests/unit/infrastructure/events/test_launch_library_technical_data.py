@@ -207,3 +207,27 @@ async def test_tg55_c3_the_text_is_stripped(
 
     assert draft.technical_data is not None
     assert draft.technical_data["pad_name"] == "Launch Area 95A"
+
+
+@pytest.mark.parametrize(
+    ("update", "key"),
+    [
+        (lambda r, v: r["rocket"]["configuration"].update(name=v), "rocket_name"),
+        (
+            lambda r, v: r["rocket"]["configuration"]["families"][0].update(name=v),
+            "rocket_family",
+        ),
+        (lambda r, v: r["launch_service_provider"].update(name=v), "provider"),
+        (lambda r, v: r["status"].update(name=v), "status"),
+        (lambda r, v: r["mission"].update(type=v), "mission_type"),
+        (lambda r, v: r["mission"]["orbit"].update(name=v), "orbit"),
+        (lambda r, v: r["pad"].update(name=v), "pad_name"),
+    ],
+)
+async def test_tg55_each_stored_text_is_capped_at_200_characters(
+    source: LaunchLibraryEventSource, update: Callable[[Any, str], None], key: str
+) -> None:
+    draft = await fetch_one(source, lambda record: update(record, "  " + "x" * 250))
+
+    assert draft.technical_data is not None
+    assert draft.technical_data[key] == "x" * 200
