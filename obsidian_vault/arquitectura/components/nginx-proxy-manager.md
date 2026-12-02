@@ -2,9 +2,9 @@
 titol: "Component: nginx-proxy-manager"
 tipus: component
 estat: vigent
-data: "2026-11-23"
-us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77"]
-font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026)"
+data: "2026-12-02"
+us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77", "TG-55"]
+font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026)"
 etiquetes: [component, nginx-proxy-manager, proxy, tls]
 ---
 
@@ -43,6 +43,12 @@ Pàgina principal, política de privacitat i condicions del servei que Google de
 
 - `/api/events` i tot el que penja de `/api/events/` admeten 600 peticions per minut (10 per segon) entre tots els clients, amb una ràfega de 100 servida de cop (decisió de Raquel, tasca #477; pujat des de 60 per minut i ràfega de 20 a TG-643). Per sobre, el proxy respon `429` en problem+json amb `code: RATE_LIMITED`, `instance` i `Retry-After: 1` ([[0018-errors-rfc-9457-amb-codis-estables]]), sense arribar a l'[[api]]. L'OpenAPI dels tres endpoints de lectura (`GET /api/events`, `/api/events/active` i `/api/events/upcoming`) i el de la subscripció (`PUT` i `DELETE /api/events/{event_id}/subscription`, TG-53) documenta aquest 429.
 - `/api/asteroids` (TG-54) té el mateix límit en una zona pròpia, `asteroids_per_ip`, amb el seu `map` `$asteroids_problem_instance` i el mateix 429: així els esdeveniments i els asteroides no es gasten el comptador l'un a l'altre. El detall crida JPL per a cada designació nova i un 404 no es desa a la cache, per això no podia quedar sense límit (review de Raquel a la PR #205). En desplegar-ho, primer el CD copia `http_top.conf` i després es torna a enganxar `rate-limit.conf`.
+- **Fitxa amb ubicació (TG-55):** `GET /api/events/{id}/details?lat=..&lon=..` fa que l'API cridi l'USNO, de quota no documentada ([[0040-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]). Per això gasta, a més d'`events_per_ip` (que continua aplicant-se), una zona pròpia, `events_geo_per_ip`: 30 peticions per minut per IP i ràfega de 5, amb el mateix `429` `RATE_LIMITED`.
+  - **Clau:** un `map $events_geo_key` d'`http_top.conf` sobre `$uri|$arg_lat|$arg_lon` que només dona `$realip_remote_addr` per a `/api/events/<id>/details` amb `lat` i `lon` no buits (el `|` impedeix que un paràmetre falsegi el camí). Per a qualsevol altra petició la clau és buida i nginx no la compta.
+  - **Ubicació:** `limit_req zone=events_geo_per_ip burst=5 nodelay;` dins de `location ^~ /api/events` de `rate-limit.conf`, després d'`events_per_ip`.
+  - **Ordre de desplegament:** primer `http_top.conf` (el CD el copia) i després tornar a enganxar `rate-limit.conf` a l'Advanced de NPM. Sense la zona, nginx no arrenca (mateixa regla que l'avís d'ordre d'activació, més avall). Pas manual pendent: l'Advanced no es desplega sol.
+  - **Prova:** el pas 6 de `infra/scripts/test-rate-limit.sh`: sis peticions amb `lat`/`lon` passen, la setena és 429 problem+json, i el detall sense `lat`/`lon` (o amb un de sol) i el llistat amb `lat`/`lon` no hi queden limitats.
+  - Decisió aprovada per Oriol (02/12/2026).
 - El bloc és `location ^~ /api/events`, sense barra final (TG-51): així el llistat filtrable `GET /api/events` comparteix el límit; amb `/api/events/` nginx hi responia un 301 cap a `/api/events/`. En desplegar-ho cal tornar a enganxar `rate-limit.conf` a l'Advanced del *proxy host* (README d'`infra/`).
 - `instance` surt d'un `map` d'`http_top.conf`: el camí exacte per a `/api/events`, `/api/events/active` i `/api/events/upcoming`, i `/api/events/` per a qualsevol altre. nginx no escapa JSON, així que `$uri` mai entra al cos (review de la PR #83).
 - La zona `limit_req_zone` ha d'anar al bloc `http`, on la pestanya «Advanced» no arriba: és a `http_top.conf`, que el Compose munta a `/data/nginx/custom/http_top.conf` (NPM l'inclou; sense `:ro`, perquè en arrencar NPM fa `chown` de tot `/data` i amb un fitxer de només lectura no arrenca, hotfix 0.2.1) i el CD copia al servidor amb `install-http-top.sh`, que l'escriu amb un contenidor d'un sol ús de la imatge d'NPM (estigui el proxy en marxa o no) si el `chown` d'arrencada l'ha fet de root (hotfix 0.2.2). La ubicació és a `rate-limit.conf`.
@@ -70,6 +76,7 @@ Variables a `.env.example`: `HTTP_PORT`, `HTTPS_PORT` i `NPM_ADMIN_PORT`. El tok
 - [[0009-nginx-proxy-manager-serveix-media-i-spa-admin]]
 - [[0026-produccio-per-ports-nat-amb-duckdns-i-certificat-dns-01]]
 - [[0002-docker-compose-en-lloc-de-kubernetes]]
+- [[0040-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]
 
 ## US de Taiga relacionades
 
@@ -78,6 +85,7 @@ Variables a `.env.example`: `HTTP_PORT`, `HTTPS_PORT` i `NPM_ADMIN_PORT`. El tok
 - TG-96 (pujada de media)
 - TG-351 (límit de peticions per IP als endpoints d'esdeveniments, tasca #477)
 - TG-343 (pàgines públiques per a Google Auth Platform)
+- TG-55 (zona estricta per al detall d'un esdeveniment amb ubicació)
 
 ## Estat d'implementació
 
