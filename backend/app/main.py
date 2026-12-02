@@ -69,7 +69,11 @@ from app.infrastructure.scheduler.dependencies import (
 from app.infrastructure.scheduler.jobs import register_jobs
 from app.infrastructure.streaks.router import router as streaks_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
-from app.infrastructure.users.dependencies import build_user_service
+from app.infrastructure.users.admin_router import admin_router as users_admin_router
+from app.infrastructure.users.dependencies import (
+    build_user_admin_service,
+    build_user_service,
+)
 from app.infrastructure.users.router import router as users_router
 
 GOOGLE_HTTP_TIMEOUT_SECONDS = 5.0
@@ -111,6 +115,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 )
                 user_service = build_user_service(session_factory)
                 app.state.user_service = user_service
+                app.state.user_admin_service = build_user_admin_service(
+                    session_factory, redis
+                )
                 app.state.auth_service = build_auth_service(
                     auth_settings, redis, client, UserAccountGateway(user_service)
                 )
@@ -219,6 +226,7 @@ def create_app() -> FastAPI:
     app.include_router(apod_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
+    app.include_router(users_admin_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
     app.include_router(devices_router, prefix="/api")
     app.include_router(devices_admin_router, prefix="/api")
