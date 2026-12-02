@@ -122,7 +122,11 @@ class LaunchLibraryEventSource:
                 # After a failure, fail again: an empty success would be marked
                 # fresh for an hour by the service (TG-737).
                 if self._last_error is not None:
-                    raise self._last_error
+                    # A new exception each time: re-raising the stored one would
+                    # grow its traceback for the whole hour.
+                    raise ExternalServiceError(
+                        self._last_error.code, self._last_error.message
+                    ) from self._last_error.__cause__
                 return list(self._last_drafts)
             self._last_call = now
             try:
