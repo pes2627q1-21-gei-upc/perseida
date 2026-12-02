@@ -128,8 +128,6 @@ class AdminUserListResponse(BaseModel):
     response_description="Una pàgina de comptes i el cursor de la següent.",
     responses={
         **_COMMON_ERRORS,
-        404: _problem("No s'utilitza en aquest endpoint."),
-        409: _problem("No s'utilitza en aquest endpoint."),
         422: _problem(
             "Paràmetre fora de rang (`VALIDATION_ERROR`) o cursor que l'API no "
             f"ha emès (`{INVALID_USER_CURSOR}`)."
@@ -153,8 +151,9 @@ async def list_admin_users(
     ] = None,
 ) -> AdminUserListResponse:
     """Llista els comptes amb filtres i cursor."""
+    text = q.strip() if q is not None else None
     page = await service.list_users(
-        q=q, status=status_filter, role=role, limit=limit, cursor=cursor
+        q=text or None, status=status_filter, role=role, limit=limit, cursor=cursor
     )
     return AdminUserListResponse(
         items=[

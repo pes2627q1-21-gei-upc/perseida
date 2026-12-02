@@ -2488,24 +2488,6 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No s'utilitza en aquest endpoint. */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-      /** @description No s'utilitza en aquest endpoint. */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
       /** @description Paràmetre fora de rang (`VALIDATION_ERROR`) o cursor que l'API no ha emès (`INVALID_USER_CURSOR`). */
       422: {
         headers: {

@@ -9,7 +9,7 @@ from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.shared.errors import ExternalServiceError
 from app.application.users.errors import INVALID_USER_CURSOR
 from app.domain.auth.ports import SessionStore
-from app.domain.shared.errors import NotFoundError
+from app.domain.shared.errors import ConflictError, NotFoundError
 from app.domain.users.models import AccountStatus, Role, User
 from app.domain.users.ports import (
     UserAdminRepository,
@@ -84,8 +84,15 @@ class UserAdminService:
     async def suspend(self, admin: User, user_id: uuid.UUID, reason: str) -> User:
         """Suspend an account and close its sessions.
 
-        The suspension is saved first; if the session store is down the account
-        stays suspended and the access token expires on its own.
+        The suspension is saved first, only if the stored status is still the one
+        that was read. If the session store is down the account stays suspended
+        and every protected request rejects it (403 ACCOUNT_SUSPENDED), because
+        the status is read from the database on each request; the refresh token
+        lives on until it expires but grants no access.
+
+        If the status changed in the meantime the account is reloaded and the
+        domain rule is applied again to the fresh state: the right conflict
+        propagates, or, if it still passes, the save is retried once.
 
         Raises:
             NotFoundError: USER_NOT_FOUND if the account does not exist or is
@@ -97,7 +104,13 @@ class UserAdminService:
         target = await self._get_existing(user_id)
         at = self._now()
         suspended = target.suspend(reason, admin.id, at)
-        await self._admin_users.save_suspension(suspended)
+        if not await self._admin_users.save_suspension(suspended, target.status):
+            target = await self._get_existing(user_id)
+            suspended = target.suspend(reason, admin.id, at)
+            if not await self._admin_users.save_suspension(suspended, target.status):
+                raise ConflictError(
+                    "ACCOUNT_NOT_SUSPENDABLE", "The account could not be suspended"
+                )
         try:
             await self._sessions.revoke_all(target.google_sub)
         except ExternalServiceError:
@@ -108,18 +121,30 @@ class UserAdminService:
     async def reactivate(self, user_id: uuid.UUID, admin: User) -> User:
         """Lift the suspension of an account; idempotent on an active one.
 
+        The save is conditional on the account still being suspended; if it was
+        changed meanwhile the account is reloaded and the rule re-applied (one
+        retry at most).
+
         Raises:
             NotFoundError: USER_NOT_FOUND if the account does not exist or is
                 deleted.
-            ConflictError: ACCOUNT_NOT_SUSPENDABLE if it is banned.
+            ConflictError: ACCOUNT_NOT_SUSPENDABLE if it is banned, or if the
+                reactivation could not be saved.
         """
         target = await self._get_existing(user_id)
-        reactivated = target.reactivate()
-        if target.status is AccountStatus.ACTIVE:
-            return target
-        await self._admin_users.save_suspension(reactivated)
-        self._audit("user reactivated", admin, target, self._now())
-        return reactivated
+        for _attempt in range(2):
+            reactivated = target.reactivate()
+            if target.status is AccountStatus.ACTIVE:
+                return target
+            if await self._admin_users.save_suspension(
+                reactivated, AccountStatus.SUSPENDED
+            ):
+                self._audit("user reactivated", admin, target, self._now())
+                return reactivated
+            target = await self._get_existing(user_id)
+        raise ConflictError(
+            "ACCOUNT_NOT_SUSPENDABLE", "The account could not be reactivated"
+        )
 
     async def _get_existing(self, user_id: uuid.UUID) -> User:
         user = await self._users.get_by_id(user_id)

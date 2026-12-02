@@ -8,7 +8,7 @@ from sqlmodel import col, or_
 
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.domain.shared.errors import ConflictError
-from app.domain.users.models import User
+from app.domain.users.models import AccountStatus, User
 from app.domain.users.ports import UserCursor, UserListQuery, UserPage
 from app.infrastructure.users.tables import UserIdentityRow, UserRow
 
@@ -201,11 +201,15 @@ class SqlUserAdminRepository:
             suspended_by_names=suspended_by_names,
         )
 
-    async def save_suspension(self, user: User) -> None:
+    async def save_suspension(self, user: User, expected_status: AccountStatus) -> bool:
         async with self._session_factory() as session, session.begin():
-            await session.execute(
+            result = await session.execute(
                 update(UserRow)
-                .where(col(UserRow.id) == user.id)
+                .where(
+                    col(UserRow.id) == user.id,
+                    col(UserRow.status) == expected_status.value,
+                    col(UserRow.deleted_at).is_(None),
+                )
                 .values(
                     status=user.status.value,
                     suspension_reason=user.suspension_reason,
@@ -213,3 +217,4 @@ class SqlUserAdminRepository:
                     suspended_by=user.suspended_by,
                 )
             )
+        return bool(result.rowcount == 1)  # type: ignore[attr-defined]

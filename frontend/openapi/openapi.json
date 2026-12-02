@@ -729,26 +729,6 @@
               }
             }
           },
-          "404": {
-            "description": "No s'utilitza en aquest endpoint.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "No s'utilitza en aquest endpoint.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "422": {
             "description": "Paràmetre fora de rang (`VALIDATION_ERROR`) o cursor que l'API no ha emès (`INVALID_USER_CURSOR`).",
             "content": {

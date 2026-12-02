@@ -71,6 +71,10 @@ class UserAdminRepository(Protocol):
         """Return a page of accounts matching the filters, deleted ones excluded."""
         ...
 
-    async def save_suspension(self, user: User) -> None:
-        """Persist ``user.status`` and the three suspension fields."""
+    async def save_suspension(self, user: User, expected_status: AccountStatus) -> bool:
+        """Persist ``user.status`` and the three suspension fields.
+
+        Returns True if saved; False if the stored status was no longer
+        ``expected_status``, or the account was deleted or does not exist.
+        """
         ...
