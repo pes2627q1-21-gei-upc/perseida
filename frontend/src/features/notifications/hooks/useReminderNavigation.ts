@@ -28,7 +28,7 @@ export function useReminderNavigation(enabled: boolean): void {
       const id = response.notification.request.identifier;
       if (!payload || handled.current === id) return;
       handled.current = id;
-      router.push({ pathname: '/map', params: { eventId: payload.eventId } });
+      router.navigate({ pathname: '/map', params: { eventId: payload.eventId } });
     };
 
     const subscription = Notifications.addNotificationResponseReceivedListener(handle);
