@@ -35,15 +35,38 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('configureReminderPresentation (TG-75: foreground banner and Android channel)', () => {
-  it('shows the notification as a banner, in the list and with sound while the app is open', async () => {
+  const notificationWith = (data: unknown) => ({ request: { content: { data } } });
+  const REMINDER_DATA = {
+    type: 'event_reminder',
+    event_id: '01a19288-a3f6-7576-a37b-8926ca81b8fe',
+    category: 'launch',
+    lead_time: '1h',
+  };
+
+  it('shows a reminder as a banner, in the list and with sound while the app is open', async () => {
     await configureReminderPresentation(t);
 
     const handler = N.__getHandler();
     expect(handler).toBeDefined();
-    await expect(handler!.handleNotification({})).resolves.toEqual({
+    await expect(handler!.handleNotification(notificationWith(REMINDER_DATA))).resolves.toEqual({
       shouldShowBanner: true,
       shouldShowList: true,
       shouldPlaySound: true,
+      shouldSetBadge: false,
+    });
+  });
+
+  it.each([
+    ['a chat push', { type: 'chat_message', room_id: 'r1' }],
+    ['a push without data', undefined],
+    ['a reminder without event id', { type: 'event_reminder' }],
+  ])('keeps %s silent in the foreground, as before', async (_name, data) => {
+    await configureReminderPresentation(t);
+
+    await expect(N.__getHandler()!.handleNotification(notificationWith(data))).resolves.toEqual({
+      shouldShowBanner: false,
+      shouldShowList: false,
+      shouldPlaySound: false,
       shouldSetBadge: false,
     });
   });
