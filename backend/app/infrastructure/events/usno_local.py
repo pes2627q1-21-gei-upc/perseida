@@ -167,8 +167,8 @@ class UsnoSolarEclipseLocal:
         self, event_date: date, latitude: float, longitude: float
     ) -> SolarEclipseLocal | None:
         """Return the circumstances of the eclipse of ``event_date`` at the
-        place (to one decimal, about 11 km), or None if there is no eclipse that day or USNO is unavailable.
-        Never raises because of USNO."""
+        place (to one decimal, about 11 km), or None if there is no eclipse that
+        day or USNO is unavailable. Never raises because of USNO."""
         lat = round(latitude, _PRECISION) + 0.0
         lon = round(longitude, _PRECISION) + 0.0
         key = f"eclipse:local:{event_date.isoformat()}:{lat:.1f}:{lon:.1f}"

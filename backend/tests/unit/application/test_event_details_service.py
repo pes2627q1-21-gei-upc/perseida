@@ -11,9 +11,9 @@ import pytest
 from app.application.events.event_details_service import EventDetailsService
 from app.domain.events.models import AstronomicalEvent, EventCategory
 from app.domain.events.technical_data import (
+    ActivityPeriod,
     EventDetails,
     LaunchTechnicalData,
-    ActivityPeriod,
     LunarTechnicalData,
     MeteorShowerTechnicalData,
     SolarEclipseLocal,

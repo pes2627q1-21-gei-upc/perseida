@@ -26,6 +26,12 @@ from app.domain.shared.language import Language
 
 logger = logging.getLogger(__name__)
 
+# What a source can fail with in normal life (a missing or unreadable file, a
+# value out of range, a body that does not validate): a warning. Anything else
+# is a bug: it is logged with its traceback. Either way the part of the sheet is
+# left empty, because a card never fails because of its data (criterion 8).
+_EXPECTED_FAILURES = (OSError, ValueError, PydanticValidationError)
+
 _LUNAR_KEYS = {"full moon": "lunar.full_moon", "new moon": "lunar.new_moon"}
 
 
@@ -109,9 +115,11 @@ class EventDetailsService:
         try:
             # CPU-bound (Skyfield): off the event loop.
             return await asyncio.to_thread(self._lunar.compute, event.starts_at)
+        except _EXPECTED_FAILURES:
+            logger.warning("Lunar figures unavailable for %s", event.id)
         except Exception:
-            logger.warning("Lunar figures unavailable for %s", event.id, exc_info=True)
-            return LunarTechnicalData()
+            logger.exception("Unexpected error computing lunar figures of %s", event.id)
+        return LunarTechnicalData()
 
     def _shower(self, event: AstronomicalEvent) -> MeteorShowerTechnicalData:
         # The catalog source stored the figures with the event.
@@ -119,9 +127,11 @@ class EventDetailsService:
             return MeteorShowerTechnicalData()
         try:
             return MeteorShowerTechnicalData.model_validate(event.technical_data)
-        except PydanticValidationError:
+        except _EXPECTED_FAILURES:
             logger.warning("Discarded meteor shower technical data of %s", event.id)
-            return MeteorShowerTechnicalData()
+        except Exception:
+            logger.exception("Unexpected error reading shower data of %s", event.id)
+        return MeteorShowerTechnicalData()
 
     async def _eclipse(
         self, event: AstronomicalEvent, latitude: float | None, longitude: float | None
@@ -133,8 +143,11 @@ class EventDetailsService:
                 local = await self._solar_local.get(
                     event.starts_at.date(), latitude, longitude
                 )
+            except _EXPECTED_FAILURES:
+                # Never log the place: it is the user's location.
+                logger.warning("Local eclipse view unavailable for %s", event.id)
             except Exception:
-                logger.warning("Local eclipse view unavailable", exc_info=True)
+                logger.exception("Unexpected error in the local view of %s", event.id)
         key = f"solar.{eclipse_type}" if eclipse_type else "solar"
         return SolarEclipseTechnicalData(eclipse_type=eclipse_type, local=local), key
 
