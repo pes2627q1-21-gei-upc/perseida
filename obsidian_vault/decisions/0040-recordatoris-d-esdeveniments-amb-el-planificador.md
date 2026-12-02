@@ -38,7 +38,7 @@ TG-73 ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]) va deix
 
 **Text i idioma.** L'avís va en l'`preferred_language` de l'usuari (ca, es, en); les plantilles són al domini (`build_reminder`). Títol `<categoria> d'aquí a <antelació>` (p. ex. «Pluja de meteors d'aquí a 1 dia»), cos `<títol de l'esdeveniment> · Toca per veure'n els detalls.`; el títol de l'esdeveniment va en l'idioma de la font (anglès, [[contracte-esdeveniments]]). Sense emojis. `data = {type: "event_reminder", event_id, category, lead_time}`.
 
-**Canal d'Android.** El backend envia `android_channel_id = "event-reminders"` (camp nou de `PushNotification`, traduït per `FirebasePushSender` a `AndroidConfig`); l'app crea el canal amb el nom traduït i el fa canal per defecte del connector `expo-notifications`. El banner es mostra **també amb l'app en primer pla** (`setNotificationHandler`).
+**Canal d'Android.** El backend envia `android_channel_id = "event-reminders"` (camp nou de `PushNotification`, traduït per `FirebasePushSender` a `AndroidConfig`); l'app crea el canal amb el nom traduït i el fa canal per defecte del connector `expo-notifications`. El banner es mostra **també amb l'app en primer pla** (`setNotificationHandler`), però només per als recordatoris: els push del xat no canvien de comportament. El canal i el handler es creen a l'arrencada de l'app, abans de la sessió, perquè el primer avís ja tingui el seu aspecte.
 
 **Navegació en tocar l'avís** (`useReminderNavigation`, `reminderPayload`): llegeix el `data` sense confiar-hi (qualsevol altre push o un format erroni no navega) i obre `/map?eventId=<id>`.
 
