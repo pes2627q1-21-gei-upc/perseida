@@ -106,9 +106,12 @@ class AsteroidDetail(BaseModel):
         risks: list[ImpactRisk],
     ) -> Self:
         ordered = sorted(approaches, key=_by_date)
-        risk = next((r for r in risks if r.designation == designation), None)
+        # The designation as JPL gives it back: the asked one may have spaces
+        # around it, which CAD accepts but Sentry's ``des`` does not have.
+        name = ordered[0].designation if ordered else designation.strip()
+        risk = next((r for r in risks if r.designation == name), None)
         return cls(
-            designation=designation,
+            designation=name,
             absolute_magnitude=ordered[0].absolute_magnitude if ordered else None,
             risk=risk,
             approaches=ordered,
