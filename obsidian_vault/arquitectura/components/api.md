@@ -221,7 +221,7 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).
 - **Dispositius i push (TG-73)**: implementat (`DeviceService`, `PushService`, `FirebasePushSender`, `FcmPushNotifier`, taula `device_registrations`, `/api/devices`, `/api/devices/unregister`, baixa opcional al logout i `/api/admin/devices/push-test`); l'app Android, implementada (vegeu [[frontend#Notificacions push i registre del dispositiu (TG-73)]]).
 - **Migracions Alembic (TG-41)**: pendent.
-- **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `event_chat_rooms` i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
+- **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `chat_rooms` (abans `event_chat_rooms`) i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
 - **Resta de serveis (moderació real, purga i notificacions programades)**: planificat.
 
 ## Enllaços
