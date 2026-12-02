@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
     AsyncSession,
@@ -55,6 +55,28 @@ INSERT_EVENT = text(
 INSERT_SUBSCRIPTION = text(
     "INSERT INTO event_subscriptions (user_id, event_id, created_at)"
     " VALUES (:user_id, :event_id, :created_at)"
+)
+INSERT_OUTING = text(
+    "INSERT INTO outings (author_id, event_id, title, description, starts_at,"
+    " ends_at, latitude, longitude, created_at)"
+    " VALUES (:author_id, :event_id, 'Sortida', '', :created_at, :created_at,"
+    " 41.4, 2.2, :created_at)"
+)
+INSERT_ROOM = text(
+    "INSERT INTO event_chat_rooms (event_id) VALUES (:event_id) RETURNING id"
+)
+INSERT_ROOM_MESSAGE = text(
+    "INSERT INTO chat_messages (room_id, author_id, text, sent_at, client_message_id)"
+    " VALUES (:room_id, :author_id, 'Hola', :sent_at, :client_message_id)"
+)
+INSERT_CONVERSATION = text(
+    "INSERT INTO direct_conversations (user_a_id, user_b_id)"
+    " VALUES (:user_a_id, :user_b_id) RETURNING id"
+)
+INSERT_DIRECT_MESSAGE = text(
+    "INSERT INTO direct_messages"
+    " (conversation_id, sender_id, text, sent_at, client_message_id)"
+    " VALUES (:conversation_id, :sender_id, 'Hola', :sent_at, :client_message_id)"
 )
 INSERT_POST = text(
     "INSERT INTO posts (event_id, user_id, text, created_at)"
@@ -159,6 +181,16 @@ def _delta(after: UsageMetrics, before: UsageMetrics) -> dict[str, object]:
     }
 
 
+# 2026-12-01 12:00 UTC: «last 7 days» starts on 25 November at 00:00 UTC.
+WEEK_START = datetime(2026, 11, 25, tzinfo=UTC)
+
+
+async def _add(
+    connection: AsyncConnection, statement: TextClause, **params: object
+) -> None:
+    await connection.execute(statement, params)
+
+
 async def test_c3_c4_usage_metrics_count_only_active_accounts_and_recent_activity(
     repo: SqlSupervisionRepository, connection: AsyncConnection
 ) -> None:
@@ -173,29 +205,76 @@ async def test_c3_c4_usage_metrics_count_only_active_accounts_and_recent_activit
     await _user(connection, created_days_ago=40, login_days_ago=3)
     # Not active lately.
     await _user(connection, created_days_ago=60, login_days_ago=20)
-    # Suspended and deleted accounts are left out, however active.
-    await _user(connection, created_days_ago=1, login_days_ago=0, status="suspended")
+    # Suspended and deleted accounts are not users, however active.
+    suspended = await _user(
+        connection, created_days_ago=1, login_days_ago=0, status="suspended"
+    )
     await _user(connection, created_days_ago=1, login_days_ago=0, deleted=True)
 
     event = await _event(connection, NOW + timedelta(days=3))
     for user, days_ago in ((today, 1), (streak, 15)):
-        await connection.execute(
+        await _add(
+            connection,
             INSERT_SUBSCRIPTION,
-            {
-                "user_id": user,
-                "event_id": event,
-                "created_at": NOW - timedelta(days=days_ago),
-            },
+            user_id=user,
+            event_id=event,
+            created_at=NOW - timedelta(days=days_ago),
         )
-    for days_ago in (2, 40):
-        await connection.execute(
+    # Posts: this week, long ago, by a suspended account (activity counts it),
+    # exactly at the start of the week and one second before it.
+    for author, created_at in (
+        (today, NOW - timedelta(days=2)),
+        (today, NOW - timedelta(days=40)),
+        (suspended, NOW - timedelta(days=1)),
+        (today, WEEK_START),
+        (today, WEEK_START - timedelta(seconds=1)),
+    ):
+        await _add(
+            connection,
             INSERT_POST,
-            {
-                "event_id": event,
-                "user_id": today,
-                "created_at": NOW - timedelta(days=days_ago),
-            },
+            event_id=event,
+            user_id=author,
+            created_at=created_at,
         )
+    # Outings with and without an event.
+    await _add(
+        connection,
+        INSERT_OUTING,
+        author_id=today,
+        event_id=event,
+        created_at=NOW - timedelta(days=1),
+    )
+    await _add(
+        connection,
+        INSERT_OUTING,
+        author_id=streak,
+        event_id=None,
+        created_at=NOW - timedelta(days=10),
+    )
+    # Chat: one message in the room of the event and one direct message.
+    room = (await connection.execute(INSERT_ROOM, {"event_id": event})).scalar_one()
+    await _add(
+        connection,
+        INSERT_ROOM_MESSAGE,
+        room_id=room,
+        author_id=today,
+        sent_at=NOW - timedelta(days=2),
+        client_message_id=uuid.uuid4(),
+    )
+    first, second = sorted((today, streak))
+    conversation = (
+        await connection.execute(
+            INSERT_CONVERSATION, {"user_a_id": first, "user_b_id": second}
+        )
+    ).scalar_one()
+    await _add(
+        connection,
+        INSERT_DIRECT_MESSAGE,
+        conversation_id=conversation,
+        sender_id=today,
+        sent_at=NOW - timedelta(days=20),
+        client_message_id=uuid.uuid4(),
+    )
 
     after = await repo.usage_metrics(NOW)
 
@@ -206,9 +285,9 @@ async def test_c3_c4_usage_metrics_count_only_active_accounts_and_recent_activit
         "active_last_7_days": 3,
         "new_users": (1, 2),
         "subscriptions": (1, 2),
-        "posts": (1, 1),
-        "outings": (0, 0),
-        "chat_messages": (0, 0),
+        "posts": (3, 4),
+        "outings": (1, 2),
+        "chat_messages": (1, 2),
     }
 
 
@@ -229,6 +308,13 @@ async def _march_events(connection: AsyncConnection) -> dict[str, uuid.UUID]:
             INSERT_POST,
             {"event_id": events["first"], "user_id": user, "created_at": NOW},
         )
+    await _add(
+        connection,
+        INSERT_OUTING,
+        author_id=user,
+        event_id=events["first"],
+        created_at=NOW,
+    )
     return events
 
 
@@ -244,7 +330,7 @@ async def test_c2_events_go_from_the_latest_start_with_their_counts(
 
     assert [e.id for e in page] == [events["late"], events["solar"], events["first"]]
     first = page[-1]
-    assert (first.subscriptions, first.posts, first.outings) == (1, 2, 0)
+    assert (first.subscriptions, first.posts, first.outings) == (1, 2, 1)
     assert (page[0].subscriptions, page[0].posts) == (0, 0)
     assert first.source == "catalog"
     assert first.starts_at == MARCH_2031
@@ -289,3 +375,38 @@ async def test_c2_the_position_continues_after_the_last_event_seen(
     )
 
     assert [e.id for e in rest] == [events["solar"], events["first"]]
+
+
+async def test_c2_the_filter_and_the_position_work_together(
+    repo: SqlSupervisionRepository, connection: AsyncConnection
+) -> None:
+    events = await _march_events(connection)
+    lunar_march = EventFilter(
+        category="lunar", starts_from=MARCH.starts_from, starts_to=MARCH.starts_to
+    )
+    [latest] = await repo.list_events(lunar_march, None, 1)
+
+    rest = await repo.list_events(
+        lunar_march, EventPosition(starts_at=latest.starts_at, id=latest.id), 10
+    )
+
+    assert latest.id == events["late"]
+    assert [e.id for e in rest] == [events["first"]]
+
+
+async def test_c2_events_that_start_at_the_same_time_are_ordered_by_id(
+    repo: SqlSupervisionRepository, connection: AsyncConnection
+) -> None:
+    same_time = MARCH_2031 + timedelta(days=10)
+    ids = sorted(
+        [await _event(connection, same_time), await _event(connection, same_time)],
+        reverse=True,
+    )
+    day = EventFilter(starts_from=date(2031, 3, 11), starts_to=date(2031, 3, 11))
+
+    [first] = await repo.list_events(day, None, 1)
+    rest = await repo.list_events(
+        day, EventPosition(starts_at=first.starts_at, id=first.id), 10
+    )
+
+    assert [first.id, *(e.id for e in rest)] == ids

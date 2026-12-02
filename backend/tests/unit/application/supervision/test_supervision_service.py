@@ -1,11 +1,14 @@
 """SupervisionService: cached metrics and the paginated list (TG-79 criteris 2 i 3)."""
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.application.shared.cursor import encode_cursor
+from app.application.shared.error_codes import DATABASE_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
 from app.application.supervision.supervision_service import (
     METRICS_CACHE_KEY,
     METRICS_TTL_SECONDS,
@@ -142,3 +145,46 @@ async def test_the_limit_is_kept_in_range(asked: int, sent: int) -> None:
     await service.list_events(EventFilter(), cursor=None, limit=asked)
 
     assert repo.list_calls[0][2] == sent
+
+
+class _AlwaysMissCache(FakeCache):
+    """What the service sees with Redis down: RedisCache logs and misses."""
+
+    async def get(self, key: str) -> str | None:
+        return None
+
+
+async def test_c3_with_redis_down_the_metrics_are_still_given() -> None:
+    repo = FakeSupervisionRepository()
+    service, _ = _service(repo, _AlwaysMissCache())
+
+    await service.usage_metrics()
+    await service.usage_metrics()
+
+    # Nothing is cached, so each call computes them again (documented).
+    assert len(repo.metrics_asked) == 2
+
+
+async def test_c3_concurrent_misses_compute_the_metrics_once() -> None:
+    repo = FakeSupervisionRepository()
+    repo.release = asyncio.Event()
+    service, _ = _service(repo)
+
+    calls = [asyncio.create_task(service.usage_metrics()) for _ in range(3)]
+    await asyncio.sleep(0)
+    repo.release.set()
+    results = await asyncio.gather(*calls)
+
+    assert len(repo.metrics_asked) == 1
+    assert results == [make_metrics(NOW)] * 3
+
+
+async def test_c3_with_the_database_down_it_fails_and_caches_nothing() -> None:
+    repo = FakeSupervisionRepository(database_down=True)
+    service, cache = _service(repo)
+
+    with pytest.raises(ExternalServiceError) as error:
+        await service.usage_metrics()
+
+    assert error.value.code == DATABASE_UNAVAILABLE
+    assert cache.values == {}

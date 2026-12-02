@@ -1,13 +1,17 @@
 """EventFilter and the categories of the supervision (TG-79 criteri 2)."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 
 from app.domain.events.models import EventCategory
 from app.domain.shared.errors import ValidationError
 from app.domain.supervision.errors import SUPERVISION_INVALID_RANGE
-from app.domain.supervision.models import SUPERVISED_CATEGORIES, EventFilter
+from app.domain.supervision.models import (
+    SUPERVISED_CATEGORIES,
+    EventFilter,
+    UsageWindows,
+)
 
 
 def test_the_categories_are_the_ones_of_the_events() -> None:
@@ -49,3 +53,23 @@ def test_a_range_that_ends_before_it_starts_is_rejected() -> None:
         EventFilter(starts_from=date(2026, 12, 3), starts_to=date(2026, 12, 2))
 
     assert error.value.code == SUPERVISION_INVALID_RANGE
+
+
+def test_the_periods_are_whole_utc_days_with_today_included() -> None:
+    windows = UsageWindows.at(datetime(2026, 12, 1, 12, 0, tzinfo=UTC))
+
+    assert windows.today == date(2026, 12, 1)
+    assert windows.start_of_today == datetime(2026, 12, 1, tzinfo=UTC)
+    assert windows.since_7_days == datetime(2026, 11, 25, tzinfo=UTC)
+    assert windows.first_day_of_7 == date(2026, 11, 25)
+    assert windows.since_30_days == datetime(2026, 11, 2, tzinfo=UTC)
+
+
+def test_a_time_in_another_zone_counts_by_its_utc_day() -> None:
+    # 00:30 in Madrid on 2 December is still 1 December in UTC.
+    madrid = timezone(timedelta(hours=1))
+
+    windows = UsageWindows.at(datetime(2026, 12, 2, 0, 30, tzinfo=madrid))
+
+    assert windows.today == date(2026, 12, 1)
+    assert windows.since_7_days == datetime(2026, 11, 25, tzinfo=UTC)

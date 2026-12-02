@@ -10,10 +10,16 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from app.application.auth.auth_service import AuthService, SessionDurations
 from app.application.auth.errors import INVALID_SESSION
-from app.application.shared.error_codes import INSUFFICIENT_ROLE
+from app.application.shared.error_codes import (
+    ACCOUNT_DELETED,
+    ACCOUNT_SUSPENDED,
+    DATABASE_UNAVAILABLE,
+    INSUFFICIENT_ROLE,
+)
 from app.application.supervision.supervision_service import SupervisionService
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
+from app.domain.shared.account import AccountStatus
 from app.domain.supervision.errors import (
     SUPERVISION_INVALID_CURSOR,
     SUPERVISION_INVALID_RANGE,
@@ -72,7 +78,7 @@ def _user(role: Role) -> User:
 
 
 async def _client(
-    role: Role, repo: FakeSupervisionRepository
+    role: Role, repo: FakeSupervisionRepository, *, user: User | None = None
 ) -> AsyncIterator[tuple[AsyncClient, str]]:
     auth = AuthService(
         FakeGoogleTokenVerifier(IDENTITY),
@@ -86,7 +92,7 @@ async def _client(
     register_error_handlers(app)
     app.dependency_overrides[get_auth_service] = lambda: auth
     app.dependency_overrides[get_user_service] = lambda: UserService(
-        InMemoryUserRepository(_user(role))
+        InMemoryUserRepository(user or _user(role))
     )
     app.dependency_overrides[get_supervision_service] = lambda: SupervisionService(
         repo, FakeCache(), clock=lambda: NOW
@@ -228,3 +234,50 @@ async def test_c2_malformed_parameters_are_validation_errors(
 
     assert response.status_code == 422
     assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+async def test_c2_without_a_limit_a_page_has_twenty_events() -> None:
+    repo = FakeSupervisionRepository(EVENT)
+
+    await _get(EVENTS, repo=repo)
+
+    assert repo.list_calls[0][2] == 21
+
+
+async def test_c2_a_cursor_too_long_is_its_own_code_not_a_generic_error() -> None:
+    response = await _get(EVENTS, params={"cursor": "a" * 300})
+
+    assert response.status_code == 422
+    assert response.json()["code"] == SUPERVISION_INVALID_CURSOR
+
+
+@pytest.mark.parametrize(
+    ("update", "code"),
+    [
+        pytest.param(
+            {"status": AccountStatus.SUSPENDED}, ACCOUNT_SUSPENDED, id="suspended"
+        ),
+        pytest.param({"deleted_at": NOW}, ACCOUNT_DELETED, id="deleted"),
+    ],
+)
+@pytest.mark.parametrize("path", [METRICS, EVENTS])
+async def test_c1_an_admin_account_suspended_or_deleted_gets_403(
+    path: str, update: dict[str, object], code: str
+) -> None:
+    repo = FakeSupervisionRepository(EVENT)
+    user = _user(Role.ADMIN).model_copy(update=update)
+
+    async for client, token in _client(Role.ADMIN, repo, user=user):
+        response = await client.get(path, headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == code
+    assert repo.metrics_asked == [] and repo.list_calls == []
+
+
+@pytest.mark.parametrize("path", [METRICS, EVENTS])
+async def test_with_the_database_down_it_is_503(path: str) -> None:
+    response = await _get(path, repo=FakeSupervisionRepository(database_down=True))
+
+    assert response.status_code == 503
+    assert response.json()["code"] == DATABASE_UNAVAILABLE

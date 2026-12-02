@@ -1,5 +1,8 @@
+import asyncio
 from datetime import datetime
 
+from app.application.shared.error_codes import DATABASE_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
 from app.domain.supervision.models import (
     EventFilter,
     EventPosition,
@@ -28,21 +31,33 @@ class FakeSupervisionRepository:
     calls."""
 
     def __init__(
-        self, *events: SupervisedEvent, metrics: UsageMetrics | None = None
+        self,
+        *events: SupervisedEvent,
+        metrics: UsageMetrics | None = None,
+        database_down: bool = False,
     ) -> None:
         self.events = list(events)
         self.metrics = metrics
+        self.database_down = database_down
+        # Set by a test to hold the metrics until it releases them.
+        self.release: asyncio.Event | None = None
         self.metrics_asked: list[datetime] = []
         self.list_calls: list[tuple[EventFilter, EventPosition | None, int]] = []
 
     async def usage_metrics(self, now: datetime) -> UsageMetrics:
         self.metrics_asked.append(now)
+        if self.database_down:
+            raise ExternalServiceError(DATABASE_UNAVAILABLE)
+        if self.release is not None:
+            await self.release.wait()
         return self.metrics or make_metrics(now)
 
     async def list_events(
         self, event_filter: EventFilter, after: EventPosition | None, limit: int
     ) -> list[SupervisedEvent]:
         self.list_calls.append((event_filter, after, limit))
+        if self.database_down:
+            raise ExternalServiceError(DATABASE_UNAVAILABLE)
         events = self.events
         if after is not None:
             events = [
