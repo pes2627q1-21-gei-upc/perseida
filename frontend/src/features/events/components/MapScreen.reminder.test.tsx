@@ -62,6 +62,7 @@ function mockEventsApi({ held = false } = {}) {
     const { pathname } = urlOf(input);
     if (held) await gate;
     if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+    if (pathname.endsWith('/posts')) return jsonResponse({ items: [], next_cursor: null });
     if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
     if (pathname === '/api/events/upcoming') return jsonResponse([launchEvent, lunarEvent]);
     throw new Error(`unexpected request to ${pathname}`);
@@ -142,7 +143,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     mockParams = { eventId: launchEvent.id };
     mockEventsApi();
     const view = await render(tree());
-    fireEvent.press(await screen.findByRole('button', { name: 'Tanca la fitxa' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Tanca la fitxa' }));
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull(),
     );
@@ -156,7 +157,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     mockParams = { eventId: launchEvent.id };
     mockEventsApi();
     const view = await render(tree());
-    fireEvent.press(await screen.findByRole('button', { name: 'Tanca la fitxa' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Tanca la fitxa' }));
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull(),
     );
@@ -185,7 +186,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     await render(tree());
     await screen.findByRole('alert');
 
-    fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(mockRouter.setParams).toHaveBeenCalledWith({ eventId: undefined });
@@ -197,6 +198,9 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const { pathname } = urlOf(input);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/posts')) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
       if (failing) return problemResponse(500, 'INTERNAL_ERROR');
       if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
       return jsonResponse([launchEvent, lunarEvent]);
@@ -209,7 +213,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     expect(mockRouter.setParams).not.toHaveBeenCalled();
 
     failing = false;
-    fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
 
     expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
     expect(screen.queryByText('Aquest esdeveniment ja no està disponible.')).toBeNull();
