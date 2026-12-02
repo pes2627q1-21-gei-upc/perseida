@@ -21,9 +21,8 @@ from pydantic import (
 )
 from pydantic import ValidationError as PydanticValidationError
 
-from app.domain.events.errors import EVENT_DETAILS_CATEGORY_MISMATCH
+from app.domain.events.errors import EventDetailsCategoryMismatchError
 from app.domain.events.models import EventCategory, NonBlank
-from app.domain.shared.errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -228,9 +227,8 @@ class EventDetails(BaseModel):
     @model_validator(mode="after")
     def _data_matches_category(self) -> Self:
         if type(self.technical_data) is not _DATA_OF[self.category]:
-            raise ValidationError(
-                EVENT_DETAILS_CATEGORY_MISMATCH,
-                f"Technical data does not belong to category {self.category}",
+            raise EventDetailsCategoryMismatchError(
+                f"Technical data does not belong to category {self.category}"
             )
         return self
 
