@@ -359,10 +359,11 @@ async def test_tg75_a_failed_reminder_is_not_retried_in_the_next_run(
     assert second.errors == 0
 
 
-async def test_tg75_zero_devices_reached_is_still_recorded_and_counted_as_sent() -> (
+async def test_tg75_zero_devices_reached_is_marked_failed_and_counted_as_error() -> (
     None
 ):
-    # No retry policy: with the real PushService and a user without devices.
+    # The review changed the decision: a send that reached no device is not a
+    # sent reminder. Still not retried (the row stays), but metrics are honest.
     log = InMemoryReminderDeliveryLog()
     sender = FakePushSender()
     push = PushService(InMemoryDeviceRegistry(), sender)
@@ -374,8 +375,8 @@ async def test_tg75_zero_devices_reached_is_still_recorded_and_counted_as_sent()
     summary = await service.run()
 
     assert sender.calls == []
-    assert log.entries == {(ANA, event.id, LeadTime.ONE_DAY): DeliveryStatus.SENT}
-    assert summary == RunSummary(events_reviewed=1, sent=1, skipped=0, errors=0)
+    assert log.entries == {(ANA, event.id, LeadTime.ONE_DAY): DeliveryStatus.FAILED}
+    assert summary == RunSummary(events_reviewed=1, sent=0, skipped=0, errors=1)
 
 
 async def test_tg75_the_push_goes_to_the_devices_of_the_user_through_push_service() -> (
