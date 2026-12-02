@@ -14,14 +14,14 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import pytest
-from app.application.notifications.event_notification_service import (
-    EventNotificationService,
-    RunSummary,
-)
 from pydantic import ValidationError as PydanticValidationError
 
 from app.application.devices.device_service import PushService
 from app.application.events.event_service import EventService
+from app.application.notifications.event_notification_service import (
+    EventNotificationService,
+    RunSummary,
+)
 from app.application.shared.errors import ExternalServiceError
 from app.domain.devices.models import Platform, PushNotification
 from app.domain.events.errors import EVENT_NOT_FOUND
@@ -58,13 +58,16 @@ def _candidate(
     user_id: uuid.UUID = ANA,
     language: Language = Language.CA,
     lead_times: list[LeadTime] | None = None,
+    categories: list[NotificationCategory] | None = None,
 ) -> ReminderCandidate:
     preference = (
         None
         if lead_times is None
         else NotificationPreference.create(
             user_id=user_id,
-            categories=[NotificationCategory.LUNAR],
+            categories=(
+                [NotificationCategory.LUNAR] if categories is None else categories
+            ),
             lead_times=lead_times,
             location=None,
             radius_km=None,
@@ -246,7 +249,7 @@ async def test_tg75_a_user_without_lead_times_gets_nothing(
 ) -> None:
     service = _build(
         StubEvents(_in(timedelta(hours=23))),
-        InMemoryReminderAudience(_candidate(lead_times=[])),
+        InMemoryReminderAudience(_candidate(lead_times=[], categories=[])),
         log,
         push,
     )

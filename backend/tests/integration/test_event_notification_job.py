@@ -14,9 +14,6 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from app.application.notifications.event_notification_service import (
-    EventNotificationService,
-)
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
@@ -28,6 +25,10 @@ from sqlalchemy.ext.asyncio import (
 from alembic import command
 from app.application.devices.device_service import PushService
 from app.application.events.event_service import EventService
+from app.application.notifications.event_notification_service import (
+    EventNotificationService,
+)
+from app.domain.events.models import AstronomicalEvent
 from app.domain.notifications.models import LeadTime
 from app.domain.notifications.reminders import build_reminder
 from app.domain.shared.language import Language
@@ -131,7 +132,7 @@ async def _user(
     return user_id, token
 
 
-async def _event_in_23_hours(connection: AsyncConnection):  # noqa: ANN202
+async def _event_in_23_hours(connection: AsyncConnection) -> AstronomicalEvent:
     event = make_event(NOW + timedelta(hours=23))
     await connection.execute(
         text(
