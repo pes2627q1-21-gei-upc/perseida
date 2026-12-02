@@ -29,6 +29,8 @@ _MIN_SECONDS_BETWEEN_CALLS = 3600
 # Launches per call: the next ones in date order, enough for the 30 days the
 # API serves (``GET /api/events/upcoming`` accepts up to 30).
 _PAGE_SIZE = 100
+# Longest text kept of a launch's rocket, provider, status, mission or pad.
+MAX_TEXT_LENGTH = 200
 
 
 class _Mission(BaseModel):
@@ -64,9 +66,9 @@ def _location(pad: _Pad | None) -> Location | None:
 
 
 def _text(value: Any) -> str | None:
-    """``value`` stripped if it is a non-blank string, else None."""
+    """``value`` stripped and cut to ``MAX_TEXT_LENGTH``, or None if not text."""
     if isinstance(value, str) and value.strip():
-        return value.strip()
+        return value.strip()[:MAX_TEXT_LENGTH].rstrip()
     return None
 
 
