@@ -22,6 +22,8 @@ Atendre la review de les tres PR de l'stack de TG-80 (skill `rebre-review`).
 - **PR #202, punt 3 (el «⋯» del xat, amagat al web):** no s'aplica. React-native-web 0.21.4 ignora `accessibilityElementsHidden` i `importantForAccessibility`, així que l'HTML no porta `aria-hidden`. El botó «Més accions» és al Tab i al lector, i és el camí per denunciar al web. Documentat a [[frontend]].
 - **PR #200, preguntes:** el `UNIQUE` per persona i contingut també impedeix tornar a denunciar després d'un «descartada», i és volgut (criteri 3 de TG-80; documentat a [[model-de-domini]]). L'stack es fusiona sencer perquè `develop` no quedi amb codis sense textos al catàleg.
 
+- **PR #200, segona review (seguretat, ALTA):** `_chat_message` buscava el missatge només per id, i la resposta de `POST /api/reports` en retornava l'extracte. Ara cal subscripció a l'esdeveniment o participació a la sortida, la mateixa regla que el xat, i si no hi ha accés es dona el mateix 404. Commits `178f7fbb test(reports)` en vermell i `a5c78d2c fix(reports)` a `feature/TG-80-denuncies-backend`, i l'stack s'ha rebasat en cascada. Error registrat a [[2026-12-02-tg-80-extracte-de-xat-sense-comprovar-acces]].
+
 ## Decisions preses
 
 Cap ADR nova. Decisions de la persona:
@@ -37,6 +39,8 @@ Cap ADR nova. Decisions de la persona:
 - [[model-de-domini]]: el `UNIQUE` també després de resoldre és volgut.
 - [[frontend]]: nom accessible dels botons de la cua i comportament del «⋯» del xat al web.
 - [[2026-12-01-tg-80-denuncies-cua-i-app]]: les excepcions de TDD.
+- [[model-de-domini]] i [[api]]: el 404 de `POST /api/reports` també cobreix els missatges de xat d'una sala sense accés.
+- [[2026-12-02-tg-80-extracte-de-xat-sense-comprovar-acces]]: error nou (fase `review`).
 
 ## Pendent / següents passos
 
