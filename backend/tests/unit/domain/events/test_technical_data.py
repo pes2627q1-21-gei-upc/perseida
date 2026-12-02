@@ -272,3 +272,19 @@ def test_tg55_c1_event_details_reject_data_of_another_category() -> None:
         )
 
     assert error.value.code == "EVENT_DETAILS_CATEGORY_MISMATCH"
+
+
+def test_tg55_a_local_circumstance_survives_a_json_round_trip() -> None:
+    # The JSON of a timedelta is ISO 8601 text: the check must not discard it
+    # when the value comes back (cache, API).
+    local = SolarEclipseLocal(
+        magnitude=1.03, obscuration=1.0, duration=timedelta(minutes=1, seconds=44)
+    )
+
+    assert SolarEclipseLocal.model_validate_json(local.model_dump_json()) == local
+
+
+def test_tg55_a_negative_duration_in_json_is_discarded() -> None:
+    local = SolarEclipseLocal.model_validate_json('{"duration": "-PT1S"}')
+
+    assert local.duration is None
