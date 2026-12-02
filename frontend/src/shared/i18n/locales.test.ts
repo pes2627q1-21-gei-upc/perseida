@@ -204,4 +204,24 @@ describe('locales', () => {
       }
     },
   );
+
+  // TG-55: texts of the technical sheet of an event.
+  const detailsKeys = [
+    'events.sheet.details',
+    'events.details.title',
+    'events.details.loading',
+    'events.details.notAvailable',
+    'events.details.sectionData',
+    'events.details.sectionExplanation',
+  ];
+
+  it.each(Object.entries(locales))(
+    '%s has the texts of the technical sheet (TG-55)',
+    (_language, locale) => {
+      const keys = keysOf(locale);
+      const missing = detailsKeys.filter((key) => !keys.includes(key));
+
+      expect(missing).toEqual([]);
+    },
+  );
 });
