@@ -10,7 +10,7 @@ jest.mock('expo-notifications', () =>
   require('../../../../__mocks__/notifications').createNotificationsMock(),
 );
 
-const mockRouter = { push: jest.fn() };
+const mockRouter = { navigate: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 const N = Notifications as unknown as jest.Mocked<typeof Notifications> & {
@@ -32,7 +32,7 @@ beforeEach(() => {
   N.__reset();
   N.addNotificationResponseReceivedListener.mockClear();
   N.getLastNotificationResponseAsync.mockClear();
-  mockRouter.push.mockClear();
+  mockRouter.navigate.mockClear();
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -43,8 +43,8 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
 
     await act(async () => N.__emitResponse(reminder()));
 
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
-    expect(mockRouter.push).toHaveBeenCalledWith({
+    expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
       pathname: '/map',
       params: { eventId: EVENT_ID },
     });
@@ -55,8 +55,8 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
 
     await renderHook(() => useReminderNavigation(true));
 
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
-    expect(mockRouter.push).toHaveBeenCalledWith({
+    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledTimes(1));
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
       pathname: '/map',
       params: { eventId: EVENT_ID },
     });
@@ -67,17 +67,17 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
     await renderHook(() => useReminderNavigation(true));
 
     await waitFor(() => expect(N.getLastNotificationResponseAsync).toHaveBeenCalled());
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
   it('never handles the same notification twice (cold start plus listener)', async () => {
     N.__setLastResponse(reminder('same'));
     await renderHook(() => useReminderNavigation(true));
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledTimes(1));
 
     await act(async () => N.__emitResponse(reminder('same')));
 
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
   });
 
   it('handles a different notification of the same event', async () => {
@@ -86,7 +86,7 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
     await act(async () => N.__emitResponse(reminder('a')));
     await act(async () => N.__emitResponse(reminder('b')));
 
-    expect(mockRouter.push).toHaveBeenCalledTimes(2);
+    expect(mockRouter.navigate).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -98,7 +98,7 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
 
     await act(async () => N.__emitResponse(reminderResponse(data, 'x')));
 
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
   it('registers nothing and reads nothing while it is not enabled', async () => {
@@ -108,7 +108,7 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
 
     expect(N.addNotificationResponseReceivedListener).not.toHaveBeenCalled();
     expect(N.getLastNotificationResponseAsync).not.toHaveBeenCalled();
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
   it('handles the tap made before the session was ready when it becomes enabled', async () => {
@@ -117,11 +117,11 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
       ({ enabled }: { enabled: boolean }) => useReminderNavigation(enabled),
       { initialProps: { enabled: false } },
     );
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
 
     await rerender({ enabled: true });
 
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledTimes(1));
   });
 
   it('removes the listener on unmount and when it gets disabled', async () => {
@@ -148,6 +148,6 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
 
     expect(N.addNotificationResponseReceivedListener).not.toHaveBeenCalled();
     expect(N.getLastNotificationResponseAsync).not.toHaveBeenCalled();
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 });
