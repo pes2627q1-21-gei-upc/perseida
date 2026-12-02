@@ -277,7 +277,15 @@
     "CANNOT_MESSAGE_SELF": "No et pots enviar missatges a tu mateix.",
     "CONVERSATION_NOT_FOUND": "Aquesta conversa no existeix.",
     "USER_BLOCKED": "Ara no pots enviar missatges en aquesta conversa.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
+    "CANNOT_SUSPEND_SELF": "No pots suspendre el teu propi compte.",
+    "CANNOT_SUSPEND_ADMIN": "No es pot suspendre un compte d'administrador.",
+    "ACCOUNT_ALREADY_SUSPENDED": "Aquest compte ja està suspès.",
+    "ACCOUNT_NOT_SUSPENDABLE": "Un compte bloquejat o eliminat no es pot suspendre ni reactivar.",
+    "INVALID_USER_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
+    "SUSPENSION_REASON_EMPTY": "El motiu és obligatori.",
+    "SUSPENSION_REASON_TOO_LONG": "El motiu no pot passar de 500 caràcters.",
+    "INSUFFICIENT_ROLE": "No tens permís per fer aquesta acció."
   },
   "events": {
     "category": {

@@ -277,7 +277,15 @@
     "CANNOT_MESSAGE_SELF": "You can't message yourself.",
     "CONVERSATION_NOT_FOUND": "This conversation doesn't exist.",
     "USER_BLOCKED": "You can't send messages in this conversation right now.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
+    "CANNOT_SUSPEND_SELF": "You can't suspend your own account.",
+    "CANNOT_SUSPEND_ADMIN": "An administrator account can't be suspended.",
+    "ACCOUNT_ALREADY_SUSPENDED": "This account is already suspended.",
+    "ACCOUNT_NOT_SUSPENDABLE": "A blocked or deleted account can't be suspended or reactivated.",
+    "INVALID_USER_CURSOR": "The requested page isn't valid. Please reload the list.",
+    "SUSPENSION_REASON_EMPTY": "The reason is required.",
+    "SUSPENSION_REASON_TOO_LONG": "The reason can't be longer than 500 characters.",
+    "INSUFFICIENT_ROLE": "You don't have permission to do this."
   },
   "events": {
     "category": {
