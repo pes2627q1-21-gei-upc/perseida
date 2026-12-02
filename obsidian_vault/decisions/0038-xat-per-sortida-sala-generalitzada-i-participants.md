@@ -1,7 +1,7 @@
 ---
 titol: "ADR-0038: Xat per sortida, sala de xat generalitzada i participants de sortida"
 tipus: adr
-estat: proposada
+estat: acceptada
 data: "2026-12-01"
 us: ["TG-668"]
 font: "US TG-668 de Taiga; codi a backend/app/{domain,application,infrastructure}/{chat,outings,realtime}, migracions b7d3f1a9c205 i c9a4e7d1b538 i backend/pyproject.toml (import-linter); frontend/src/features/{chat,outings}; ADR-0033, ADR-0030 i ADR-0034"
@@ -50,8 +50,7 @@ Les sortides d'observació (TG-629) només tenien autora: qualsevol sessió les 
 
 - **Excepció d'import-linter.** `backend/pyproject.toml` afegeix un `ignore_imports` al contracte de «no importar altres funcionalitats»: `app.application.outings.outing_service -> app.domain.realtime.models`. `OutingService.leave` necessita `chat_outing_room` i `room_revocation_channel` per anunciar la sala perduda. És una excepció puntual del contracte d'arquitectura, no una regla nova.
 - **Esborrar la sortida no revoca.** `DELETE /api/outings/{id}` fa caure la sala i els missatges per la cascada, però no publica cap revocació: els sockets oberts continuen subscrits a una sala que ja no existeix fins que es tanquin. Només `leave` revoca.
-- **El `downgrade` de `c9a4e7d1b538` elimina les sales de sortida** (`DELETE FROM chat_rooms WHERE outing_id IS NOT NULL`) i, per cascada, els seus missatges, perquè no caben a l'esquema antic. Una tornada enrere perd aquest historial; el CD fa abans una còpia ([[0035-copies-de-seguretat-de-postgresql-al-cd]]).
-- **Atomicitat no garantida en crear la sortida.** `create` desa la sortida i després apunta l'autora a `outing_participants`, amb sessions i confirmacions separades. Si la segona operació falla, la sortida queda creada sense autora participant (i sense accés al seu xat) fins que ella hi faci `PUT participation`. No hi ha compensació ni transacció compartida.
+- **El `downgrade` de `c9a4e7d1b538` elimina les sales de sortida** (`DELETE FROM chat_rooms WHERE outing_id IS NOT NULL`, abans de treure la FK dels missatges perquè la cascada els esborri) i, per això, els seus missatges, perquè no caben a l'esquema antic. Una tornada enrere perd aquest historial; el CD fa abans una còpia ([[0035-copies-de-seguretat-de-postgresql-al-cd]]).
 - **`ChatRoomResponse` canvia de contracte** (`event_id` nullable, `kind` i `outing_id`): el frontend i l'OpenAPI s'han regenerat, però qualsevol altre client s'ha d'adaptar.
 
 ## Alternatives descartades
