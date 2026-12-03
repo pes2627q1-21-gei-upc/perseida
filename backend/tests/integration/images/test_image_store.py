@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from app.application.shared.error_codes import MEDIA_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
 from app.domain.posts.errors import INVALID_IMAGE, POST_IMAGE_MAX_SIDE
 from app.domain.shared.errors import ValidationError
 from app.infrastructure.images.image_store import LocalImageStore
@@ -144,13 +146,15 @@ async def test_tg96_refuses_anything_but_a_whole_jpeg_png_or_webp(
 async def test_tg96_refuses_an_image_with_too_many_pixels_to_decode(
     store: LocalImageStore,
 ) -> None:
-    # A few KB that would decode into hundreds of MB (decompression bomb).
-    upload = _encode(Image.new("1", (20_000, 20_000)), "PNG")
+    # A few KB that would decode into hundreds of MB (decompression bomb). The
+    # first one Pillow would still open; the second one it refuses itself.
+    for size in ((9_000, 9_000), (20_000, 20_000)):
+        upload = _encode(Image.new("1", size), "PNG")
 
-    with pytest.raises(ValidationError) as caught:
-        await store.save(upload)
+        with pytest.raises(ValidationError) as caught:
+            await store.save(upload)
 
-    assert caught.value.code == INVALID_IMAGE
+        assert caught.value.code == INVALID_IMAGE
 
 
 async def test_tg96_each_upload_gets_its_own_file(store: LocalImageStore) -> None:
@@ -173,3 +177,28 @@ async def test_tg96_deleting_a_file_that_is_gone_is_not_an_error(
     store: LocalImageStore,
 ) -> None:
     await store.delete("posts/0190a000-0000-7000-8000-000000000000.jpg")
+
+
+async def test_tg96_a_media_volume_that_cannot_be_written_is_unavailable(
+    tmp_path: Path,
+) -> None:
+    # A file where the folder of the posts should be: nothing can be written there.
+    (tmp_path / "posts").write_text("not a folder")
+    store = LocalImageStore(tmp_path)
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.save(_photo_with_gps())
+
+    assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+async def test_tg96_a_file_that_cannot_be_removed_is_unavailable(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    # A folder at the path of the image: unlink refuses it.
+    (tmp_path / "posts" / "stuck.jpg").mkdir(parents=True)
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.delete("posts/stuck.jpg")
+
+    assert caught.value.code == MEDIA_UNAVAILABLE
