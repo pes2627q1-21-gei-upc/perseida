@@ -240,3 +240,24 @@ describe('PostItem, report (TG-80 criteris 1 i 3)', () => {
     expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
   });
 });
+
+describe('PostItem, the photo of a post (TG-96)', () => {
+  it('TG-96 shows the photo under the text, from the API, named after its author', async () => {
+    await renderItem(makePost(1, { image_url: '/media/posts/a.jpg' }), false);
+
+    const photo = screen.getByLabelText('Foto de la publicació de Ana');
+    expect(photo.props.source).toEqual({ uri: 'http://api.test/media/posts/a.jpg' });
+  });
+
+  it('TG-96 a post without photo shows none', async () => {
+    await renderItem(makePost(1), false);
+
+    expect(screen.queryByLabelText(/^Foto de la publicació/)).toBeNull();
+  });
+
+  it('TG-96 never loads a photo from outside the media of the API', async () => {
+    await renderItem(makePost(1, { image_url: 'https://evil.test/a.jpg' }), false);
+
+    expect(screen.queryByLabelText(/^Foto de la publicació/)).toBeNull();
+  });
+});
