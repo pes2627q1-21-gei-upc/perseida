@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { ConfirmDialog, GelChip } from '../../../shared/ui';
@@ -35,6 +36,11 @@ export function ReportDialog({ contentType, contentId, onClose, onReported }: Pr
   const [details, setDetails] = useState('');
   const [focused, setFocused] = useState(false);
   const report = useReportContent();
+  const error = report.error
+    ? errorMessage(t, report.error.code, report.error.retryable)
+    : undefined;
+  // `alert` only speaks on the web: Android needs a live region and iOS an announcement.
+  useAnnounceOnIos(error);
 
   function send() {
     if (reason === null || report.isPending) return;
@@ -104,9 +110,13 @@ export function ReportDialog({ contentType, contentId, onClose, onReported }: Pr
           ]}
         />
       </View>
-      {report.error && (
-        <Text accessibilityRole="alert" style={[typography.body, { color: colors.state.danger }]}>
-          {errorMessage(t, report.error.code, report.error.retryable)}
+      {error && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[typography.body, { color: colors.state.danger }]}
+        >
+          {error}
         </Text>
       )}
     </ConfirmDialog>
