@@ -336,7 +336,7 @@ describe('Quiz screen', () => {
 
   // Issue #665 (Taiga): the button to go back was at the end of the content; on the rest of the
   // screens with one (the map, the APOD) it is on top, in the TopBar.
-  it('#665 goes back to the menu from the result with the back button of the top bar', async () => {
+  it('TG-61 TG-665 goes back to the menu from the result with the back button of the top bar', async () => {
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
     await screen.findByRole('header', { name: "No l'has encertada" });
@@ -346,7 +346,7 @@ describe('Quiz screen', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
-  it('#665 goes home when there is nowhere to go back to (opened from a link)', async () => {
+  it('TG-61 TG-665 goes home when there is nowhere to go back to (opened from a link)', async () => {
     mockRouter.canGoBack.mockReturnValue(false);
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
@@ -358,7 +358,7 @@ describe('Quiz screen', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
-  it('#665 can also go back to the menu before answering, from the top bar', async () => {
+  it('TG-61 TG-665 can also go back to the menu before answering, from the top bar', async () => {
     mockApi([() => jsonResponse(quizQuestion)]);
     await renderScreen();
     await screen.findByText(quizQuestion.statement);
@@ -368,7 +368,7 @@ describe('Quiz screen', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
-  it('#665 has no back button at the end of the content any more', async () => {
+  it('TG-665 has no back button at the end of the content any more', async () => {
     mockApi([() => jsonResponse(quizQuestion)]);
     await renderScreen();
     await screen.findByText(quizQuestion.statement);
@@ -376,7 +376,7 @@ describe('Quiz screen', () => {
     expect(screen.queryByRole('button', { name: "Torna a l'inici" })).toBeNull();
   });
 
-  it('#665 names the screen once, in the top bar, before the question in the reading order', async () => {
+  it('TG-665 names the screen once, in the top bar, before the question in the reading order', async () => {
     mockApi([() => jsonResponse(quizQuestion)]);
     await renderScreen();
 
@@ -388,7 +388,7 @@ describe('Quiz screen', () => {
     expect(bar).toBeLessThan(nodes.indexOf(statement));
   });
 
-  describe('#665 the content starts under the top bar', () => {
+  describe('TG-665 the content starts under the top bar', () => {
     /** Jest has no layout: the bar reports where it ends as a device would. */
     async function layBar(y: number, height: number) {
       await act(async () => {
@@ -431,7 +431,7 @@ describe('Quiz screen', () => {
     });
   });
 
-  it('#665 writes the header of the result in the colour of the text', async () => {
+  it('TG-665 writes the header of the result in the colour of the text', async () => {
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
 
@@ -442,7 +442,7 @@ describe('Quiz screen', () => {
     expect(StyleSheet.flatten(header.props.style).color).toBe(colour);
   });
 
-  it('#665 keeps the back button while loading', async () => {
+  it('TG-665 keeps the back button while loading', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}));
     await renderScreen();
 
@@ -450,7 +450,7 @@ describe('Quiz screen', () => {
     expect(screen.getByRole('button', { name: BACK })).toBeOnTheScreen();
   });
 
-  it('#665 keeps the back button when the question cannot be loaded', async () => {
+  it('TG-665 keeps the back button when the question cannot be loaded', async () => {
     mockApi([() => problemResponse(500, 'INTERNAL_ERROR')]);
     await renderScreen();
 
