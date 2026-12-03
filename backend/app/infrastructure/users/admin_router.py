@@ -183,6 +183,7 @@ async def list_admin_users(
     response_description="El compte, ja suspès.",
     responses={
         **_SUSPENSION_ERRORS,
+        400: _problem("El cos de la petició no es pot llegir (codificació no vàlida)."),
         409: _problem(
             "`CANNOT_SUSPEND_SELF`, `CANNOT_SUSPEND_ADMIN`, "
             "`ACCOUNT_ALREADY_SUSPENDED` o `ACCOUNT_NOT_SUSPENDABLE`."
