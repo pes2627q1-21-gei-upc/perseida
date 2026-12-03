@@ -25,9 +25,19 @@ Resoldre la issue #666 de Taiga: des del mapa no hi havia manera de seguir un es
 - Manel tria l'estrella a la capçalera, com a la llista, en lloc d'un botó amb text entre els botons de la fitxa.
 - No cal ADR: no canvia l'arquitectura, només reutilitza un control i dues consultes existents.
 
+## Errors trobats
+
+- En vermell, l'API simulada no recordava la subscripció: [[2026-12-02-tg-666-api-simulada-no-recordava-la-subscripcio]].
+- Mutants supervivents a l'estrella de la fitxa: [[2026-12-02-tg-666-mutants-de-l-estrella-de-la-fitxa]].
+- Review de la PR #218 (Alex, 02/12/2026), atesa el 03/12/2026 amb `test:` en vermell abans de cada `fix:`:
+  - a la web l'estrella no deia si l'esdeveniment estava seguit (`aria-pressed`): [[2026-12-03-tg-666-estrella-sense-estat-a-la-web]];
+  - la fitxa no deia per què l'estrella estava desactivada si fallaven les subscripcions: [[2026-12-03-tg-666-fitxa-muda-si-fallen-les-subscripcions]];
+  - l'error de la fila i el de la fitxa anaven per separat: [[2026-12-03-tg-666-error-de-fila-i-fitxa-desfasats]].
+  Les dues primeres notes s'han afegit arran de la mateixa review: la convenció [[retroalimentacio-de-testing]] demana registrar-les.
+
 ## Canvis al vault
 
-- [[frontend]]: l'estrella també és a la fitxa i els dos components compartits.
+- [[frontend]]: l'estrella també és a la fitxa i els dos components compartits; després de la review, `aria-pressed`, l'avís de subscripcions a la fitxa i l'error compartit (`useSubscriptionErrors`).
 - [[api]] i [[model-de-domini]]: l'app segueix esdeveniments també des de la fitxa.
 
 ## Pendent / següents passos
