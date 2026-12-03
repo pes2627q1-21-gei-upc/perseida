@@ -5,13 +5,23 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.application.posts.post_service import PostService
-from app.application.shared.error_codes import RATE_LIMITED
-from app.application.shared.errors import ForbiddenError, RateLimitedError
-from app.domain.posts.errors import POST_TEXT_EMPTY
+from app.application.shared.error_codes import DATABASE_UNAVAILABLE, RATE_LIMITED
+from app.application.shared.errors import (
+    ExternalServiceError,
+    ForbiddenError,
+    PayloadTooLargeError,
+    RateLimitedError,
+)
+from app.domain.posts.errors import (
+    IMAGE_TOO_LARGE,
+    INVALID_IMAGE,
+    POST_IMAGE_MAX_BYTES,
+    POST_TEXT_EMPTY,
+)
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.shared.errors import NotFoundError, ValidationError
 from tests.fakes.events import FakeEventRepository
-from tests.fakes.posts import FakePostRepository, FakeRateLimiter
+from tests.fakes.posts import FakeImageStore, FakePostRepository, FakeRateLimiter
 
 EVENT_ID = uuid.uuid7()
 AUTHOR_ID = uuid.uuid7()
@@ -45,12 +55,18 @@ def limiter() -> FakeRateLimiter:
 
 
 @pytest.fixture
+def images() -> FakeImageStore:
+    return FakeImageStore()
+
+
+@pytest.fixture
 def service(
     post_repo: FakePostRepository,
     event_repo: FakeEventRepoWithSingleEvent,
     limiter: FakeRateLimiter,
+    images: FakeImageStore,
 ) -> PostService:
-    return PostService(post_repo, event_repo, limiter)
+    return PostService(post_repo, event_repo, limiter, images)
 
 
 # --- Creació de publicació (TG-628 criteri 1) ---
@@ -374,3 +390,146 @@ async def test_tg645_create_and_list_do_not_use_the_limiter(
 
     assert len(page.posts) == 1
     assert limiter.hits == []
+
+
+# --- Imatge de la publicació (TG-96) ---
+
+PHOTO = b"jpeg bytes"
+
+
+class FailingPostRepository(FakePostRepository):
+    async def create(self, post: Post) -> Post:
+        raise ExternalServiceError(DATABASE_UNAVAILABLE)
+
+
+async def test_tg96_a_post_created_with_an_image_keeps_its_stored_path(
+    service: PostService, post_repo: FakePostRepository, images: FakeImageStore
+) -> None:
+    post = await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
+
+    [(path, data)] = images.files.items()
+    assert data == PHOTO
+    assert post.image_path == path
+    assert post_repo.posts[post.id].image_path == path
+
+
+async def test_tg96_a_post_without_image_stores_nothing(
+    service: PostService, images: FakeImageStore
+) -> None:
+    post = await service.create_post(EVENT_ID, AUTHOR, "Lluna")
+
+    assert post.image_path is None
+    assert images.files == {}
+
+
+async def test_tg96_an_image_over_5_mb_is_too_large_and_is_not_stored(
+    service: PostService, post_repo: FakePostRepository, images: FakeImageStore
+) -> None:
+    with pytest.raises(PayloadTooLargeError) as caught:
+        await service.create_post(
+            EVENT_ID, AUTHOR, "Lluna", image=b"x" * (POST_IMAGE_MAX_BYTES + 1)
+        )
+
+    assert caught.value.code == IMAGE_TOO_LARGE
+    assert images.files == {}
+    assert post_repo.posts == {}
+
+
+async def test_tg96_an_image_of_exactly_5_mb_is_accepted(
+    service: PostService, images: FakeImageStore
+) -> None:
+    await service.create_post(
+        EVENT_ID, AUTHOR, "Lluna", image=b"x" * POST_IMAGE_MAX_BYTES
+    )
+
+    assert len(images.files) == 1
+
+
+async def test_tg96_an_invalid_image_creates_no_post(
+    post_repo: FakePostRepository,
+    event_repo: FakeEventRepoWithSingleEvent,
+    limiter: FakeRateLimiter,
+) -> None:
+    service = PostService(post_repo, event_repo, limiter, FakeImageStore(invalid=True))
+
+    with pytest.raises(ValidationError) as caught:
+        await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
+
+    assert caught.value.code == INVALID_IMAGE
+    assert post_repo.posts == {}
+
+
+@pytest.mark.parametrize(
+    ("event_id", "text"), [(uuid.uuid7(), "Lluna"), (EVENT_ID, "   ")]
+)
+async def test_tg96_the_image_is_not_stored_when_the_post_cannot_be_created(
+    service: PostService, images: FakeImageStore, event_id: uuid.UUID, text: str
+) -> None:
+    # Unknown event or empty text: nothing is written to the media volume.
+    with pytest.raises((NotFoundError, ValidationError)):
+        await service.create_post(event_id, AUTHOR, text, image=PHOTO)
+
+    assert images.files == {}
+
+
+async def test_tg96_the_stored_image_is_removed_when_the_post_is_not_saved(
+    event_repo: FakeEventRepoWithSingleEvent,
+    limiter: FakeRateLimiter,
+    images: FakeImageStore,
+) -> None:
+    service = PostService(FailingPostRepository(), event_repo, limiter, images)
+
+    with pytest.raises(ExternalServiceError):
+        await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
+
+    assert images.files == {}
+    assert len(images.deleted) == 1
+
+
+async def test_tg96_deleting_a_post_deletes_its_image(
+    service: PostService, post_repo: FakePostRepository, images: FakeImageStore
+) -> None:
+    post = await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
+
+    await service.delete_post(post.id, AUTHOR_ID)
+
+    assert post_repo.posts == {}
+    assert images.deleted == [post.image_path]
+
+
+async def test_tg96_deleting_a_post_without_image_touches_no_file(
+    service: PostService, images: FakeImageStore
+) -> None:
+    post = await service.create_post(EVENT_ID, AUTHOR, "Lluna")
+
+    await service.delete_post(post.id, AUTHOR_ID)
+
+    assert images.deleted == []
+
+
+async def test_tg96_a_file_that_cannot_be_removed_does_not_undo_the_deletion(
+    post_repo: FakePostRepository,
+    event_repo: FakeEventRepoWithSingleEvent,
+    limiter: FakeRateLimiter,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    images = FakeImageStore(fails_delete=True)
+    service = PostService(post_repo, event_repo, limiter, images)
+    post = await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
+
+    with caplog.at_level(logging.WARNING):
+        await service.delete_post(post.id, AUTHOR_ID)
+
+    assert post_repo.posts == {}
+    assert any(post.image_path in record.getMessage() for record in caplog.records)
+
+
+async def test_tg96_editing_a_post_keeps_its_image(
+    service: PostService, images: FakeImageStore
+) -> None:
+    post = await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
+
+    edited = await service.update_post(post.id, AUTHOR_ID, "Lluna plena")
+
+    assert edited.image_path == post.image_path
+    assert images.deleted == []

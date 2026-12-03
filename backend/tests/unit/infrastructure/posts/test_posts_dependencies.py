@@ -1,6 +1,7 @@
 """Wiring of the post service: write rate limit over Redis (TG-645)."""
 
 import uuid
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
@@ -59,3 +60,8 @@ async def test_tg645_service_limits_writes_with_the_posts_counter() -> None:
 
     [(_script, keys, key, window)] = redis.calls
     assert (keys, key, window) == (1, f"ratelimit:posts:{user_id}", 30)
+
+
+def test_tg96_images_are_kept_in_the_media_folder_of_the_api_by_default() -> None:
+    # The Compose mounts the media_data volume at /app/media, the working dir of the API.
+    assert PostsSettings(_env_file=None).media_root == Path("media")
