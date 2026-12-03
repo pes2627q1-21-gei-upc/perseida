@@ -110,3 +110,16 @@ def test_property_token_is_always_stripped_and_nonempty(token: str) -> None:
 
     assert device.token == device.token.strip()
     assert device.token != ""
+
+
+def test_tg75_push_notification_has_no_android_channel_by_default() -> None:
+    # TG-75: the channel is optional; only the reminders set it
+    push = PushNotification(title="t", body="b")
+
+    assert push.android_channel_id is None
+    assert (
+        PushNotification(
+            title="t", body="b", android_channel_id="event-reminders"
+        ).android_channel_id
+        == "event-reminders"
+    )

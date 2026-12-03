@@ -236,6 +236,11 @@ forbidden_modules = [
     "app.application.streaks",
     "app.application.users",
 ]
+# TG-75: the reminders (domain rules and ports) take the event they remind of.
+ignore_imports = [
+    "app.domain.notifications.reminders -> app.domain.events.models",
+    "app.domain.notifications.ports -> app.domain.events.models",
+]
 
 [[tool.importlinter.contracts]]
 # TG-79: the supervision only reads other features' tables in the infrastructure;

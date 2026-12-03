@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import ClassVar
 
 from sqlalchemy import (
     CheckConstraint,
@@ -8,7 +9,9 @@ from sqlalchemy import (
     Double,
     ForeignKey,
     Integer,
+    Table,
     Text,
+    UniqueConstraint,
     Uuid,
     text,
 )
@@ -71,3 +74,40 @@ class NotificationPreferenceRow(SQLModel, table=True):
     )
     created_at: datetime | None = Field(default=None, sa_column=_timestamptz_now())
     updated_at: datetime | None = Field(default=None, sa_column=_timestamptz_now())
+
+
+class EventNotificationDeliveryRow(SQLModel, table=True):
+    """Table ``event_notification_deliveries`` (TG-75): one row per user, event and
+    lead time handled (sent, skipped or failed). The domain type is
+    ``DeliveryStatus``; deleting the user or the event deletes it."""
+
+    __tablename__ = "event_notification_deliveries"
+    # Set by SQLModel; declared so that type checkers see the table.
+    __table__: ClassVar[Table]
+    # The UNIQUE makes the claim atomic and serves the lookups by user.
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_id", "lead_time"),
+        CheckConstraint("lead_time IN ('1h', '1d', '7d')", name="lead_time"),
+        CheckConstraint("status IN ('sent', 'skipped', 'failed')", name="status"),
+    )
+
+    id: uuid.UUID = Field(
+        sa_column=Column(Uuid(), primary_key=True, server_default=text("uuidv7()"))
+    )
+    user_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    # Index: ``recorded`` and the cascade on deleting an event look up by event.
+    event_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("astronomical_events.id", ondelete="CASCADE"),
+            nullable=False,
+            index=True,
+        )
+    )
+    lead_time: str = Field(sa_column=Column(Text(), nullable=False))
+    status: str = Field(sa_column=Column(Text(), nullable=False))
+    created_at: datetime = Field(sa_column=_timestamptz_now())
