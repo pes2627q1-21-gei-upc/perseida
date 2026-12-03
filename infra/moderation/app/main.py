@@ -122,8 +122,10 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         loader.start()
-        yield
-        loader.close()
+        try:
+            yield
+        finally:
+            loader.close()
 
     app = FastAPI(title="Perseida moderation", lifespan=lifespan)
     register_problem_handlers(app)
