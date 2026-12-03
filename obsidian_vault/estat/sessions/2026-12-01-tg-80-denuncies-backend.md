@@ -18,13 +18,13 @@ Portar la PR 1 de TG-80 («Denúncies de contingut i cua de revisió»): domini,
 
 - Subtasques TG-729 a TG-732 passades a In progress abans d'escriure codi.
 - Branca `feature/TG-80-denuncies-backend` des de `origin/develop`.
-- TDD estricte: els commits `test:` (domini, servei, migració, repositori, adaptador, API i contracte OpenAPI) van abans dels `feat:` corresponents; el domini i el servei van en verd amb `69f44156` i la infraestructura amb `90cf038b`, `3b07c3ac` i `f4bdaf59`.
+- TDD estricte: els commits `test:` (domini, servei, migració, repositori, adaptador, API i contracte OpenAPI) van abans dels `feat:` corresponents; el domini i el servei van en verd amb `a2365587` i la infraestructura amb `f50d5af3`, `d3c7d921` i `18ec1361`.
 - Domini (`app/domain/reports`): `ContentReport`, enums, `resolve()`, errors i els ports `ContentReportRepository` i `ReportableContent`.
 - Servei (`ReportService`): crear, llistar amb cursor opac i resoldre amb log.
 - Infraestructura: taula `content_reports` amb `UNIQUE(reporter_id, content_type, content_id)` i índex `(status, created_at, id)`, repositori SQL, adaptador de contingut de 4 tipus i els 3 endpoints (`POST /api/reports`, `GET` i `PATCH /api/admin/reports`).
-- Còpia de l'OpenAPI del frontend regenerada (`8b3c4031`).
-- La revisió va trobar una cursa en resoldre una denúncia: es va corregir amb compare-and-set (`826404bf`); vegeu [[2026-12-01-tg-80-resolucio-concurrent-sense-compare-and-set]].
-- Refactor: `INVALID_CURSOR` viu al domini amb la resta de codis (`db7212f8`).
+- Còpia de l'OpenAPI del frontend regenerada (`a66c772f`).
+- La revisió va trobar una cursa en resoldre una denúncia: es va corregir amb compare-and-set (`f8d5da5f`); vegeu [[2026-12-01-tg-80-resolucio-concurrent-sense-compare-and-set]].
+- Refactor: `INVALID_CURSOR` viu al domini amb la resta de codis (`abacd158`).
 - Mutmut sobre `domain/reports`: 73,68 % (28 morts, 10 supervivents), per sobre del 70 % de [[0028-tdd-estricte-i-politica-de-testing-avancada]].
 
 ## Decisions preses

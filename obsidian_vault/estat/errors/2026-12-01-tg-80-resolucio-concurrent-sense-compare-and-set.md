@@ -8,7 +8,7 @@ font: "Revisió del subagent reviewer-arquitectura sobre la PR 1 de TG-80 (featu
 fase: review
 capa: infra
 regressio: "backend/tests/integration/reports/test_report_repository.py::test_two_concurrent_resolutions_of_the_same_report_keep_the_first"
-commit: "826404bf"
+commit: "f8d5da5f"
 llico: cap
 etiquetes: [error-testing]
 ---
