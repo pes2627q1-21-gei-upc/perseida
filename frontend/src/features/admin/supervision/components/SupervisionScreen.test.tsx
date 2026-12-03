@@ -255,6 +255,65 @@ describe('SupervisionScreen (TG-79)', () => {
     expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
   });
 
+  // Review of PR #199: a refetch of the first page (focus, reconnection) that fails keeps the
+  // pages already shown and marks the query as failed; the list must say so and offer a retry.
+  async function refetchEvents() {
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ['admin', 'supervision', 'events'] });
+    });
+  }
+
+  it('criterion 5: if a refetch fails, the events stay with the error and a retry', async () => {
+    let calls = 0;
+    serve({
+      events: () => {
+        calls += 1;
+        if (calls === 1) return jsonResponse({ items: [FIRST], next_cursor: null });
+        // The refetch and its single retry fail; the retry of the person loads the list.
+        return calls <= 3
+          ? problemResponse(503, 'DATABASE_UNAVAILABLE')
+          : jsonResponse({ items: [FIRST, SECOND], next_cursor: null });
+      },
+    });
+    await renderScreen();
+    expect(await screen.findByText('Gemínides')).toBeOnTheScreen();
+
+    await refetchEvents();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
+    );
+    expect(screen.getByText('Gemínides')).toBeOnTheScreen();
+    const retry = screen.getByRole('button', { name: 'Torna-ho a provar' });
+    expect(retry.props.accessibilityHint).toBe('Torna a carregar els esdeveniments');
+
+    await fireEvent.press(retry);
+
+    expect(await screen.findByText('Eclipsi de Lluna')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).not.toBeOnTheScreen();
+  });
+
+  it('criterion 5: a refetch that fails for good keeps the events with the error, without retry', async () => {
+    let calls = 0;
+    serve({
+      events: () => {
+        calls += 1;
+        return calls === 1
+          ? jsonResponse({ items: [FIRST], next_cursor: null })
+          : problemResponse(403, 'INSUFFICIENT_ROLE');
+      },
+    });
+    await renderScreen();
+    expect(await screen.findByText('Gemínides')).toBeOnTheScreen();
+
+    await refetchEvents();
+
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.getByText('Gemínides')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).not.toBeOnTheScreen();
+  });
+
   it('criterion 2: an event that starts and ends at once shows one date, and the source', async () => {
     serve({
       events: () =>
