@@ -1,46 +1,123 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { AppError } from '../../../shared/errors';
+import type { MapEventsRefetchResult } from './useEvents';
 
 interface Options {
   /** The loaded events; `undefined` while they load (nothing is opened or reported before). */
   events: readonly { id: string }[] | undefined;
+  /** Whether either map event list is currently being requested. */
+  isFetching: boolean;
+  /** Refreshes the active and upcoming lists and returns that fresh answer. */
+  refetch: () => Promise<MapEventsRefetchResult>;
   /** Opens the sheet of an event. */
   onOpen: (eventId: string) => void;
+  /** Closes any sheet that was open for a different reminder. */
+  onUnavailable: () => void;
+}
+
+type LookupStatus = 'idle' | 'unavailable' | 'error' | 'dismissed';
+
+interface LookupState {
+  id: string | null;
+  status: LookupStatus;
+  error?: AppError;
 }
 
 /**
  * The map opened from an event reminder, `/map?eventId=<id>` (TG-75): once the events are loaded
- * it opens that event's sheet, or reports that it is not among the loaded ones (`notFound`, until `dismiss`).
- * The param is cleared as soon as it is handled, so going back or refreshing never reopens the
- * sheet, and an event the person closed is not reopened by a re-render. A second reminder tapped
- * with the map already open carries a new id and is handled again.
+ * it opens that event's sheet, or refreshes the map lists before reporting that it is unavailable.
+ * The route param is cleared only after a successful lookup, so a failed refresh can be retried.
  */
-export function useReminderEvent({ events, onOpen }: Options) {
-  const router = useRouter();
+export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavailable }: Options) {
+  const navigation = useNavigation() as unknown as {
+    setParams: (params: { eventId?: undefined }) => void;
+  };
   const { eventId } = useLocalSearchParams<{ eventId?: string }>();
-  // The outcome for the last id handled; it is derived while rendering (not in an effect) so the
-  // error shows in the same pass the events arrive. `missing` outlives the param on purpose.
-  const [handled, setHandled] = useState<{ id: string | null; missing: boolean }>({
-    id: null,
-    missing: false,
-  });
-  const [dismissed, setDismissed] = useState(false);
+  const activeLookupId = useRef<string | null>(null);
+  const handledParamId = useRef<string | null>(null);
+  const [state, setState] = useState<LookupState>({ id: null, status: 'idle' });
   const wanted = typeof eventId === 'string' && eventId !== '' ? eventId : null;
 
-  if (wanted && events && handled.id !== wanted) {
-    setHandled({ id: wanted, missing: !events.some((event) => event.id === wanted) });
-    setDismissed(false);
-  } else if (!wanted && handled.id !== null) {
-    setHandled({ id: null, missing: handled.missing });
-  }
+  const clearParam = useCallback(() => {
+    navigation.setParams({ eventId: undefined });
+  }, [navigation]);
+
+  const resolveLookup = useCallback(
+    (id: string, result: MapEventsRefetchResult) => {
+      if (activeLookupId.current !== id) return;
+      if (result.error) {
+        setState({ id, status: 'error', error: result.error });
+        return;
+      }
+
+      if (result.data?.all.some((event) => event.id === id)) {
+        setState({ id, status: 'idle' });
+        onOpen(id);
+      } else {
+        setState({ id, status: 'unavailable' });
+        onUnavailable();
+      }
+      activeLookupId.current = null;
+      clearParam();
+    },
+    [clearParam, onOpen, onUnavailable],
+  );
+
+  const lookup = useCallback(
+    (id: string) => {
+      activeLookupId.current = id;
+      onUnavailable();
+      void refetch().then((result) => resolveLookup(id, result));
+    },
+    [onUnavailable, refetch, resolveLookup],
+  );
 
   useEffect(() => {
-    if (handled.id === null) return;
-    if (!handled.missing) onOpen(handled.id);
-    router.setParams({ eventId: undefined });
-  }, [handled, onOpen, router]);
+    if (!wanted) {
+      handledParamId.current = null;
+      return;
+    }
+    if (activeLookupId.current && activeLookupId.current !== wanted) {
+      activeLookupId.current = null;
+    }
+    if (handledParamId.current === wanted || !events) return;
+    handledParamId.current = wanted;
 
-  const dismiss = useCallback(() => setDismissed(true), []);
+    if (events.some((event) => event.id === wanted)) {
+      activeLookupId.current = null;
+      onOpen(wanted);
+      clearParam();
+      return;
+    }
 
-  return { notFound: handled.missing && !dismissed, dismiss };
+    void lookup(wanted);
+  }, [clearParam, events, lookup, onOpen, wanted]);
+
+  const retry = useCallback(() => {
+    if (wanted) lookup(wanted);
+  }, [lookup, wanted]);
+  const dismiss = useCallback(() => {
+    setState((current) =>
+      current.status === 'unavailable' ? { ...current, status: 'dismissed' } : current,
+    );
+  }, []);
+  const loadedTarget = Boolean(wanted && events?.some((event) => event.id === wanted));
+  const visibleState = loadedTarget
+    ? { id: wanted, status: 'idle' as const, error: undefined }
+    : wanted && isFetching
+      ? { id: wanted, status: 'checking' as const, error: undefined }
+      : state.id === wanted ||
+          (!wanted && (state.status === 'unavailable' || state.status === 'dismissed'))
+        ? state
+        : { id: wanted, status: 'idle' as const, error: undefined };
+
+  return {
+    status: visibleState.status,
+    error: visibleState.error,
+    retry,
+    notFound: visibleState.status === 'unavailable',
+    dismiss,
+  };
 }

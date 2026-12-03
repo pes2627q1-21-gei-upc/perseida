@@ -78,13 +78,29 @@ export default function MapScreen() {
   const closeSheet = useCallback(() => setSelectedId(null), []);
   const sheetActions = useEventSheetActions();
   // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available (it may exist but be over).
-  const reminder = useReminderEvent({ events: data?.all, onOpen: setSelectedId });
+  const reminder = useReminderEvent({
+    events: data?.all,
+    isFetching,
+    refetch,
+    onOpen: setSelectedId,
+    onUnavailable: closeSheet,
+  });
 
   // The Outings filter does not need the events: it waits for, and fails with, the outings.
   const source = onlyOutings ? outingsQuery : { data, error: eventsError, isFetching, refetch };
   const shown = events.length + (withOutings ? outings.length : 0);
   let status: ReactNode = null;
-  if (reminder.notFound) {
+  if (reminder.status === 'error' && reminder.error) {
+    status = (
+      <MapStatus
+        state="error"
+        code={reminder.error.code}
+        onRetry={reminder.error.retryable ? reminder.retry : undefined}
+      />
+    );
+  } else if (reminder.status === 'checking') {
+    status = <MapStatus state="loading" />;
+  } else if (reminder.notFound) {
     status = (
       <MapStatus state="error" code="REMINDER_EVENT_UNAVAILABLE" onDismiss={reminder.dismiss} />
     );
