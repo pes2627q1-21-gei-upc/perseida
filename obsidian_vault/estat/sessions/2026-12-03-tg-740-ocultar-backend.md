@@ -22,6 +22,7 @@ Primera PR de TG-740 (backend): quan una denúncia es marca com a revisada, el c
 - Missatges: `ChatMessage` i `DirectMessage` porten `hidden`; l'historial, els directes i l'últim missatge de les sales responen `hidden: true` i `text: ""`; la llista de converses, `last_message_hidden` i `last_message_preview: ""`. Els frames del WebSocket no canvien.
 - `ReportableContent.find` no troba un contingut ja ocultat (404).
 - OpenAPI i `schema.d.ts` regenerats; l'app compila amb el camp nou (`hidden: false` als missatges en directe i als fixtures).
+- Mutation testing del domini canviat (mutmut, `reports`): 93,18 % (277 morts, 23 supervivents, 37 timeouts). Stryker en local va esgotar el temps a la primera passada de tota la suite; els 2 mutants de la PR (`hidden: false`) els maten `directMessages.test.ts` i `useRoomLive.test.tsx`.
 - Verificació en local: 4.067 tests del backend (integració inclosa) i 3.485 del frontend en verd, diff-cover 100 % (40 línies), ruff, mypy, lint-imports, eslint i typecheck.
 
 ## Errors trobats
@@ -46,7 +47,7 @@ Decisions de Manel (03/12/2026), sense ADR nova (amplien TG-80):
 
 ## Pendent / següents passos
 
-- [ ] PR 2 (apilada): «Missatge ocultat per moderació» als xats i a la llista de converses, textos ca/es/en (tasca #825).
+- [x] PR 2 (apilada, `feature/TG-740-ocultar-app`): «Missatge ocultat per moderació» (`chat.message.hidden`, ca/es/en) a la bombolla, a l'últim missatge de la llista de sales i a la de converses (amb «Tu:» si era meu); la bombolla d'un missatge ocultat no ofereix «Denunciar» (tasca #825).
 - [ ] Fora d'abast: la sala de xat d'una sortida ocultada continua accessible per a les participants; la imatge d'una publicació ocultada (TG-96) es queda al disc.
 
 ## US de Taiga
