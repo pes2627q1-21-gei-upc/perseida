@@ -2870,6 +2870,185 @@
         }
       }
     },
+    "/api/outings/{outing_id}/participation": {
+      "put": {
+        "tags": [
+          "outings"
+        ],
+        "summary": "Apunta't a una sortida",
+        "description": "Fa que la usuària de la sessió participi en la sortida. És idempotent: si ja hi participava (l'autora sempre hi participa) respon 200 i no canvia res. Resposta sense cos.",
+        "operationId": "join_outing",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "outing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador de la sortida",
+              "title": "Outing Id"
+            },
+            "description": "Identificador de la sortida"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Participació creada."
+          },
+          "200": {
+            "description": "Ja hi participaves; no canvia res."
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La sortida no existeix (`OUTING_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "outings"
+        ],
+        "summary": "Deixa una sortida",
+        "description": "Treu la usuària de la sessió dels participants de la sortida. És idempotent: respon 204 també si no hi participava. L'autora no pot deixar la seva sortida; l'ha d'esborrar.",
+        "operationId": "leave_outing",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "outing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador de la sortida",
+              "title": "Outing Id"
+            },
+            "description": "Identificador de la sortida"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Ja no hi participes."
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La sortida no existeix (`OUTING_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "L'autora no pot deixar la seva sortida (`OUTING_AUTHOR_CANNOT_LEAVE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{event_id}/posts": {
       "post": {
         "tags": [
@@ -3333,8 +3512,8 @@
         "tags": [
           "chat"
         ],
-        "summary": "Sales de xat de les teves subscripcions",
-        "description": "Retorna les sales dels esdeveniments als quals està subscrita la usuària de la sessió, ordenades pel darrer missatge (o, si no en tenen, per creació) de més nou a més antic. Cada sala inclou el darrer missatge o `null`. Els esdeveniments sense sala encara no hi surten. Array buit si no n'hi ha cap.",
+        "summary": "Sales de xat de les teves subscripcions i sortides",
+        "description": "Retorna les sales dels esdeveniments als quals està subscrita la usuària de la sessió i de les sortides on participa (camp `kind`), ordenades pel darrer missatge (o, si no en tenen, per creació) de més nou a més antic. Cada sala inclou el darrer missatge o `null`. Els esdeveniments sense sala encara no hi surten. Array buit si no n'hi ha cap.",
         "operationId": "list_my_chat_rooms",
         "responses": {
           "200": {
@@ -3586,6 +3765,214 @@
           },
           "422": {
             "description": "`limit` fora de rang (`CHAT_INVALID_LIMIT`), cursor invàlid (`CHAT_INVALID_CURSOR`) o identificador d'esdeveniment invàlid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/outings/{outing_id}/chat/room": {
+      "put": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Obre la sala de xat d'una sortida",
+        "description": "Retorna la sala de la sortida, i la crea si encara no existeix. És idempotent: sempre respon 200 amb la mateixa sala. Inclou el darrer missatge o `null` si encara no en té. Cal participar a la sortida (l'autora sempre hi participa); si no, 403 i no es crea res.",
+        "operationId": "open_outing_chat_room",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "outing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Outing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La sala de la sortida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRoomResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No participes a la sortida (`FORBIDDEN`), o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La sortida no existeix (`OUTING_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador de sortida invàlid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/outings/{outing_id}/chat/messages": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Historial de xat d'una sortida",
+        "description": "Retorna una pàgina de l'historial, del missatge més nou al més antic. `limit` va de 1 a 50 (per defecte 50). `before` és el `next_cursor` de la pàgina anterior; `next_cursor` és `null` quan no hi ha missatges més antics. Cal participar a la sortida. Crea la sala si encara no existeix.",
+        "operationId": "list_outing_chat_messages",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "outing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Outing Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cursor de la pàgina anterior (opac).",
+              "title": "Before"
+            },
+            "description": "Cursor de la pàgina anterior (opac)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Missatges per pàgina (1 a 50).",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Missatges per pàgina (1 a 50)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una pàgina de missatges.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No participes a la sortida (`FORBIDDEN`), o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La sortida no existeix (`OUTING_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`limit` fora de rang (`CHAT_INVALID_LIMIT`), cursor invàlid (`CHAT_INVALID_CURSOR`) o identificador de sortida invàlid.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4268,6 +4655,367 @@
           }
         }
       }
+    },
+    "/api/observation-zones/recommended": {
+      "get": {
+        "tags": [
+          "observation-zones"
+        ],
+        "summary": "Zones d'observació recomanades",
+        "description": "Zones d'observació dins del radi, amb la nuvolositat a l'hora `at` (ara, si no s'indica), la contaminació lumínica i una puntuació de 0 a 100: `round(0,50 · (100 − núvols) + 0,35 · (9 − Bortle) / 8 · 100 + 0,15 · (1 − distància / radi) · 100)`, arrodonida cap amunt a partir de 0,5. Ordenades per puntuació descendent; empat per distància i per `id`.",
+        "operationId": "list_recommended_observation_zones",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "description": "Latitud de la usuària (WGS 84).",
+              "title": "Lat"
+            },
+            "description": "Latitud de la usuària (WGS 84)."
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "description": "Longitud de la usuària (WGS 84).",
+              "title": "Lon"
+            },
+            "description": "Longitud de la usuària (WGS 84)."
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 500,
+              "exclusiveMinimum": 0,
+              "description": "Radi de cerca en km.",
+              "default": 100,
+              "title": "Radius Km"
+            },
+            "description": "Radi de cerca en km."
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Hora de l'observació (ISO 8601 amb zona), d'ara a ara + 15 dies; per defecte, ara.",
+              "title": "At"
+            },
+            "description": "Hora de l'observació (ISO 8601 amb zona), d'ara a ara + 15 dies; per defecte, ara."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Les zones recomanades; buit si no n'hi ha cap al radi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecommendedZoneResponse"
+                  },
+                  "title": "Response List Recommended Observation Zones"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre absent o fora de rang (`VALIDATION_ERROR`), o `at` anterior a l'hora actual o posterior a 15 dies (`OBSERVATION_TIME_OUT_OF_RANGE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Open-Meteo no respon i no hi ha previsió desada (`WEATHER_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/asteroids/close-approaches": {
+      "get": {
+        "tags": [
+          "asteroids"
+        ],
+        "summary": "Asteroides que passen a prop de la Terra",
+        "description": "Aproximacions dels propers `days` dies a `max_dist_au` unitats astronòmiques o menys (JPL CNEOS CAD), per data i després per distància, cadascuna amb el risc d'impacte de Sentry (`null` si l'objecte no hi és). Es desen 6 h (Sentry, 24 h).",
+        "operationId": "list_close_approaches",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "description": "Dies a partir d'ara.",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Dies a partir d'ara."
+          },
+          {
+            "name": "max_dist_au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.2,
+              "exclusiveMinimum": 0,
+              "description": "Distància màxima en unitats astronòmiques.",
+              "default": 0.05,
+              "title": "Max Dist Au"
+            },
+            "description": "Distància màxima en unitats astronòmiques."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Les aproximacions; buit si no n'hi ha cap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AsteroidApproachResponse"
+                  },
+                  "title": "Response List Close Approaches"
+                },
+                "example": [
+                  {
+                    "designation": "99942",
+                    "approach_at": "2029-04-13T21:46:00Z",
+                    "distance_km": 38011.6,
+                    "distance_min_km": 38008.3,
+                    "distance_max_km": 38014.9,
+                    "distance_lunar": 0.0989,
+                    "velocity_km_s": 7.4225,
+                    "absolute_magnitude": 19.09,
+                    "impact_risk": {
+                      "impact_probability": 2.952e-06,
+                      "palermo_cumulative": -6.15,
+                      "palermo_max": -6.15,
+                      "torino_max": 0,
+                      "potential_impacts": 1,
+                      "years": "2064-2064",
+                      "diameter_km": 0.018
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/asteroids/{designation}": {
+      "get": {
+        "tags": [
+          "asteroids"
+        ],
+        "summary": "Detall d'un asteroide",
+        "description": "Risc d'impacte (Sentry) i aproximacions dels propers 10 anys a 0,2 ua o menys (CAD) d'un objecte. La designació va codificada a la URL (`2026%20WZ4`).",
+        "operationId": "get_asteroid",
+        "parameters": [
+          {
+            "name": "designation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Designació de JPL, p. ex. 99942 o 2026 WZ4.",
+              "title": "Designation"
+            },
+            "description": "Designació de JPL, p. ex. 99942 o 2026 WZ4."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsteroidDetailResponse"
+                },
+                "example": {
+                  "designation": "99942",
+                  "absolute_magnitude": 19.09,
+                  "impact_risk": {
+                    "impact_probability": 2.952e-06,
+                    "palermo_cumulative": -6.15,
+                    "palermo_max": -6.15,
+                    "torino_max": 0,
+                    "potential_impacts": 1,
+                    "years": "2064-2064",
+                    "diameter_km": 0.018
+                  },
+                  "approaches": [
+                    {
+                      "designation": "99942",
+                      "approach_at": "2029-04-13T21:46:00Z",
+                      "distance_km": 38011.6,
+                      "distance_min_km": 38008.3,
+                      "distance_max_km": 38014.9,
+                      "distance_lunar": 0.0989,
+                      "velocity_km_s": 7.4225,
+                      "absolute_magnitude": 19.09
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JPL no coneix la designació (`ASTEROID_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4534,6 +5282,137 @@
         ],
         "title": "ApodResponse"
       },
+      "AsteroidApproachResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL, p. ex. 2026 WZ4"
+          },
+          "approach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approach At",
+            "description": "Instant de màxima aproximació (UTC)"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km",
+            "description": "Distància nominal en km"
+          },
+          "distance_min_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Min Km",
+            "description": "Distància mínima (3σ)"
+          },
+          "distance_max_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Max Km",
+            "description": "Distància màxima (3σ)"
+          },
+          "distance_lunar": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Lunar",
+            "description": "Distància en distàncies lunars (384.400 km)"
+          },
+          "velocity_km_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Velocity Km S",
+            "description": "Velocitat relativa en km/s"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null si JPL no la dona"
+          },
+          "impact_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactRiskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Risc d'impacte de Sentry; null si l'objecte no hi és"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "approach_at",
+          "distance_km",
+          "distance_min_km",
+          "distance_max_km",
+          "distance_lunar",
+          "velocity_km_s",
+          "absolute_magnitude",
+          "impact_risk"
+        ],
+        "title": "AsteroidApproachResponse"
+      },
+      "AsteroidDetailResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null sense aproximacions"
+          },
+          "impact_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactRiskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Risc d'impacte de Sentry; null si l'objecte no hi és"
+          },
+          "approaches": {
+            "items": {
+              "$ref": "#/components/schemas/CloseApproachResponse"
+            },
+            "type": "array",
+            "title": "Approaches",
+            "description": "Aproximacions dels propers 10 anys a 0,2 ua o menys"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "absolute_magnitude",
+          "impact_risk",
+          "approaches"
+        ],
+        "title": "AsteroidDetailResponse"
+      },
       "ChatAuthorResponse": {
         "properties": {
           "id": {
@@ -4638,11 +5517,40 @@
             "title": "Id",
             "description": "Identificador de la sala."
           },
-          "event_id": {
+          "kind": {
             "type": "string",
-            "format": "uuid",
+            "enum": [
+              "event",
+              "outing"
+            ],
+            "title": "Kind",
+            "description": "De què penja la sala: un esdeveniment o una sortida."
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Event Id",
-            "description": "Esdeveniment de la sala (n'hi ha una per esdeveniment)."
+            "description": "Esdeveniment de la sala; `null` si és d'una sortida."
+          },
+          "outing_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outing Id",
+            "description": "Sortida de la sala; `null` si és d'un esdeveniment."
           },
           "created_at": {
             "type": "string",
@@ -4665,10 +5573,82 @@
         "type": "object",
         "required": [
           "id",
+          "kind",
           "event_id",
+          "outing_id",
           "created_at"
         ],
         "title": "ChatRoomResponse"
+      },
+      "CloseApproachResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL, p. ex. 2026 WZ4"
+          },
+          "approach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approach At",
+            "description": "Instant de màxima aproximació (UTC)"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km",
+            "description": "Distància nominal en km"
+          },
+          "distance_min_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Min Km",
+            "description": "Distància mínima (3σ)"
+          },
+          "distance_max_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Max Km",
+            "description": "Distància màxima (3σ)"
+          },
+          "distance_lunar": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Lunar",
+            "description": "Distància en distàncies lunars (384.400 km)"
+          },
+          "velocity_km_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Velocity Km S",
+            "description": "Velocitat relativa en km/s"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null si JPL no la dona"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "approach_at",
+          "distance_km",
+          "distance_min_km",
+          "distance_max_km",
+          "distance_lunar",
+          "velocity_km_s",
+          "absolute_magnitude"
+        ],
+        "title": "CloseApproachResponse"
       },
       "ConversationOverview": {
         "properties": {
@@ -5093,6 +6073,70 @@
         ],
         "title": "HealthStatus"
       },
+      "ImpactRiskResponse": {
+        "properties": {
+          "impact_probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Impact Probability",
+            "description": "Probabilitat acumulada d'impacte (Sentry)"
+          },
+          "palermo_cumulative": {
+            "type": "number",
+            "title": "Palermo Cumulative",
+            "description": "Escala de Palerm acumulada"
+          },
+          "palermo_max": {
+            "type": "number",
+            "title": "Palermo Max",
+            "description": "Escala de Palerm màxima"
+          },
+          "torino_max": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Torino Max",
+            "description": "Escala de Torí màxima"
+          },
+          "potential_impacts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Potential Impacts",
+            "description": "Nombre d'impactes possibles calculats"
+          },
+          "years": {
+            "type": "string",
+            "title": "Years",
+            "description": "Anys dels impactes possibles, p. ex. 2064-2064"
+          },
+          "diameter_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Km",
+            "description": "Diàmetre estimat en km; null si no se sap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "impact_probability",
+          "palermo_cumulative",
+          "palermo_max",
+          "torino_max",
+          "potential_impacts",
+          "years",
+          "diameter_km"
+        ],
+        "title": "ImpactRiskResponse"
+      },
       "Language": {
         "type": "string",
         "enum": [
@@ -5112,6 +6156,16 @@
         ],
         "title": "LeadTime",
         "description": "How long before an event the notification is sent."
+      },
+      "LightPollution": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "LightPollution",
+        "description": "How bright the night sky of a zone is, from its Bortle class (TG-69)."
       },
       "LogoutRequest": {
         "properties": {
@@ -5644,6 +6698,11 @@
             "format": "date-time",
             "title": "Updated At",
             "description": "Última edició (ISO 8601, UTC)"
+          },
+          "is_participant": {
+            "type": "boolean",
+            "title": "Is Participant",
+            "description": "Si la usuària de la sessió participa en la sortida; l'autora sempre hi participa"
           }
         },
         "additionalProperties": false,
@@ -5659,7 +6718,8 @@
           "event_id",
           "author",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "is_participant"
         ],
         "title": "OutingResponse"
       },
@@ -6145,6 +7205,68 @@
           "result"
         ],
         "title": "QuizTodayResponse"
+      },
+      "RecommendedZoneResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador (UUIDv7) de la zona"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Nom de la zona"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude",
+            "description": "Latitud de la zona (WGS 84)"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude",
+            "description": "Longitud de la zona (WGS 84)"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km",
+            "description": "Distància en km des de la ubicació de la petició"
+          },
+          "cloud_coverage": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Cloud Coverage",
+            "description": "Percentatge de cel cobert a l'hora `at`"
+          },
+          "light_pollution": {
+            "$ref": "#/components/schemas/LightPollution",
+            "description": "Contaminació lumínica segons la classe de Bortle"
+          },
+          "recommendation_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Recommendation Score",
+            "description": "Puntuació de 0 a 100; com més alta, millor per observar"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "latitude",
+          "longitude",
+          "distance_km",
+          "cloud_coverage",
+          "light_pollution",
+          "recommendation_score"
+        ],
+        "title": "RecommendedZoneResponse"
       },
       "RefreshRequest": {
         "properties": {

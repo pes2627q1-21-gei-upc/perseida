@@ -10,7 +10,10 @@ import * as tokenStorage from '../../auth/tokenStorage';
 import { ProfileScreen } from '../components/ProfileScreen';
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+}));
 
 // SecureStore is native: an in-memory map stands in for the device storage (language dropdown).
 jest.mock('expo-secure-store', () => {
@@ -67,6 +70,18 @@ afterEach(() => {
   queryClient.clear();
   jest.restoreAllMocks();
   mockReplace.mockClear();
+  mockPush.mockClear();
+});
+
+describe('ProfileScreen notifications button (TG-74)', () => {
+  it('TG-74 opens the notification preferences from the «Notificacions» button', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+    await renderProfile();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notificacions' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/notification-preferences');
+  });
 });
 
 describe('ProfileScreen (TG-385 #517)', () => {

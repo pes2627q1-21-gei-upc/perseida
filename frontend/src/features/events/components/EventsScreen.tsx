@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { MapTrifold } from 'phosphor-react-native';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,10 +28,13 @@ import { useTabBarInset } from '../../navigation/useTabBarInset';
 import type { EventCategory, EventSearchFilters, SearchRange } from '../api/getEvents';
 import { type ClassifiedEvent, statusOn } from '../classifyEvents';
 import { distanceKm } from '../distance';
-import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
 import { useEventSearch } from '../hooks/useEventSearch';
+import { useEventSheetActions } from '../hooks/useEventSheetActions';
 import { useMySubscriptions, useToggleSubscription } from '../hooks/useSubscriptions';
+import { useIsWide } from '../useIsWide';
 import { EventRow } from './EventRow';
+import { EventSheet } from './EventSheet';
 import { useMyEvents } from './MyEvents';
 
 /** Order of the category chips; the chosen ones are sent in this order. */
@@ -43,7 +46,9 @@ const SWITCH_HEIGHT = 31;
 
 /**
  * Events tab (TG-51): the events of the chosen categories and date range, and near the device
- * when «Near me» is on, with the distance to the ones that have a place. Rows open nothing yet.
+ * when «Near me» is on, with the distance to the ones that have a place. A row opens the summary
+ * of its event (TG-671): a modal sheet on phones, a panel beside the list on wide screens, as
+ * on the map; the list stays mounted under it, so closing it keeps the filters and the scroll.
  * The star of each row follows the event, and «Mine» lists the ones followed (TG-53).
  */
 export function EventsScreen() {
@@ -54,6 +59,11 @@ export function EventsScreen() {
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const location = useDeviceLocation();
+  const focused = useIsFocused();
+  const wide = useIsWide();
+  const sheetActions = useEventSheetActions();
+  const [selected, setSelected] = useState<ClassifiedEvent | null>(null);
+  const closeSheet = () => setSelected(null);
 
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [range, setRange] = useState<SearchRange>(DEFAULT_RANGE);
@@ -320,6 +330,7 @@ export function EventsScreen() {
         <EventRow
           event={item}
           distanceKm={distance}
+          onPress={() => setSelected(item)}
           subscribed={followed.has(item.id)}
           onToggleSubscription={() => toggleFollow(item)}
           subscriptionError={rowErrors[item.id]}
@@ -348,32 +359,57 @@ export function EventsScreen() {
 
   return (
     <SkyBackground>
-      <FlatList
-        data={onAll ? events : mine.events}
-        keyExtractor={(event) => event.id}
-        ListHeaderComponent={header}
-        ListEmptyComponent={onAll ? renderEmpty() : mine.empty}
-        renderItem={({ item }) =>
-          renderRow(
-            item,
-            // «Mine» has no distance; the results of the previous filters may not be the ones
-            // near the device.
-            onAll && near && item.location && !isPlaceholderData
-              ? distanceKm(near, item.location)
-              : undefined,
-          )
-        }
-        contentContainerStyle={contentStyle}
-        accessibilityState={{ busy }}
-        aria-busy={busy}
-        showsVerticalScrollIndicator={false}
-      />
+      {/* The list keeps its place in the tree when the side panel opens: it is never mounted
+          again, so the filters and the scroll stay (TG-671). */}
+      <View style={[styles.fill, wide && styles.wideRow]}>
+        <FlatList
+          style={styles.fill}
+          data={onAll ? events : mine.events}
+          keyExtractor={(event) => event.id}
+          ListHeaderComponent={header}
+          ListEmptyComponent={onAll ? renderEmpty() : mine.empty}
+          renderItem={({ item }) =>
+            renderRow(
+              item,
+              // «Mine» has no distance; the results of the previous filters may not be the ones
+              // near the device.
+              onAll && near && item.location && !isPlaceholderData
+                ? distanceKm(near, item.location)
+                : undefined,
+            )
+          }
+          contentContainerStyle={contentStyle}
+          accessibilityState={{ busy }}
+          aria-busy={busy}
+          showsVerticalScrollIndicator={false}
+        />
+        {wide && (
+          // Above the floating tab bar, whose height already has the bottom safe area. Only while
+          // the tab is on top: the tab stays mounted under other screens, and the panel would
+          // take their Escape (web) and back button (Android).
+          <View style={{ paddingBottom: Math.max(0, tabBarInset - insets.bottom) }}>
+            <EventSheet
+              side
+              event={focused ? selected : null}
+              onClose={closeSheet}
+              {...sheetActions}
+            />
+          </View>
+        )}
+      </View>
+      {/* On phones the sheet is a Modal, over every screen: it hides while another screen is on
+          top and comes back, with the same event, on going back (as on the map, TG-352). */}
+      {!wide && (
+        <EventSheet event={focused ? selected : null} onClose={closeSheet} {...sheetActions} />
+      )}
     </SkyBackground>
   );
 }
 
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
+  fill: { flex: 1 },
+  wideRow: { flexDirection: 'row' },
   row: { borderWidth: 1 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   title: { flex: 1 },

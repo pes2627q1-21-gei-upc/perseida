@@ -14,6 +14,9 @@ from app.infrastructure.chat.republish_guard import RedisRepublishGuard
 from app.infrastructure.events.subscription_repository import (
     SqlEventSubscriptionRepository,
 )
+from app.infrastructure.outings.participant_repository import (
+    SqlOutingParticipantRepository,
+)
 
 
 @lru_cache
@@ -38,6 +41,7 @@ def get_chat_service(conn: HTTPConnection, settings: ChatSettingsDep) -> ChatSer
         ApproveAllModerator(),
         RedisPubSub(state.redis),
         RedisRepublishGuard(state.redis),
+        outing_participants=SqlOutingParticipantRepository(state.session_factory),
         message_max_length=settings.chat_message_max_length,
     )
 

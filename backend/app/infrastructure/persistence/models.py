@@ -16,7 +16,7 @@ from app.infrastructure.achievements.tables import (  # noqa: E402, F401
 )
 from app.infrastructure.chat.tables import (  # noqa: E402, F401
     ChatMessageRow,
-    EventChatRoomRow,
+    ChatRoomRow,
 )
 from app.infrastructure.devices.tables import (  # noqa: E402, F401
     DeviceRegistrationRow,
@@ -37,7 +37,10 @@ from app.infrastructure.notifications.tables import (  # noqa: E402, F401
 from app.infrastructure.observation_zones.tables import (  # noqa: E402, F401
     ObservationZoneRow,
 )
-from app.infrastructure.outings.tables import OutingRow  # noqa: E402, F401
+from app.infrastructure.outings.tables import (  # noqa: E402, F401
+    OutingParticipantRow,
+    OutingRow,
+)
 from app.infrastructure.posts.tables import PostRow  # noqa: E402, F401
 from app.infrastructure.quiz.tables import (  # noqa: E402, F401
     QuizAnswerRow,

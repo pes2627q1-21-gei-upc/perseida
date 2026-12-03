@@ -43,6 +43,7 @@ describe('navigationConfig (TG-385 #388)', () => {
   it('defines hidden sub-routes that must not appear in tab bar', () => {
     expect(HIDDEN_ROUTES).toContain('map');
     expect(HIDDEN_ROUTES).toContain('apod');
+    expect(HIDDEN_ROUTES).toContain('notification-preferences'); // TG-74
   });
 
   it('declares every route of the (app) group as a tab or as a hidden route', () => {
@@ -94,6 +95,10 @@ describe('navigationConfig (TG-385 #388)', () => {
 
     it('declares the zones of an event (TG-72)', () => {
       expect(HIDDEN_NESTED_ROUTES).toContain('zones/[eventId]');
+    });
+
+    it('declares the public profile of a user (TG-669), hidden from the tab bar', () => {
+      expect(HIDDEN_NESTED_ROUTES).toContain('users/[id]');
     });
 
     it('leaves the folders with a layout to HIDDEN_ROUTES or the tabs', () => {

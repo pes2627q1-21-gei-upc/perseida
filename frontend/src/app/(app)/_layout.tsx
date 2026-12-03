@@ -45,11 +45,12 @@ export default function AppLayout() {
   const theme = useTheme();
   const reduceTransparency = useReduceTransparency();
   const insets = useSafeAreaInsets();
-  // In the room of an event the composer takes the bottom of the screen: no tab bar there.
+  // In the room of an event or of an outing the composer takes the bottom of the screen: no tab bar there.
   const segments: string[] = useSegments();
   const inChatRoom =
     segments[1] === 'chat' &&
     (segments[2] === '[eventId]' ||
+      (segments[2] === 'outing' && segments[3] === '[outingId]') ||
       (segments[2] === 'direct' && segments[3] === '[conversationId]'));
   const isReady = useSessionGuard();
   useStartupLanguage(isReady);

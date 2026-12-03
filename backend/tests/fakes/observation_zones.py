@@ -2,7 +2,12 @@ import asyncio
 
 from app.application.observation_zones.errors import WEATHER_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
-from app.domain.observation_zones.models import CloudForecast
+from app.domain.observation_zones.models import (
+    CloudForecast,
+    ObservationZone,
+    ZoneDistance,
+    ZoneProximity,
+)
 from app.domain.shared.location import Location
 
 
@@ -37,3 +42,19 @@ class SlowCloudForecastSource(FakeCloudForecastSource):
         if self.failing:
             raise ExternalServiceError(WEATHER_UNAVAILABLE, "Open-Meteo is down")
         return [self.forecasts_by_place[place] for place in locations]
+
+
+class FakeObservationZoneRepository:
+    """Read only: ``find_within`` returns ``found`` as is and ``searches``
+    records each call."""
+
+    def __init__(self, found: list[ZoneDistance]) -> None:
+        self.found = found
+        self.searches: list[ZoneProximity] = []
+
+    async def save(self, zone: ObservationZone) -> None:
+        raise NotImplementedError
+
+    async def find_within(self, near: ZoneProximity) -> list[ZoneDistance]:
+        self.searches.append(near)
+        return list(self.found)

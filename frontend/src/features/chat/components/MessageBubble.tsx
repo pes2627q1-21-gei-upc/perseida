@@ -20,6 +20,7 @@ import type { MessageItem, PendingItem } from '../chatItems';
 import { dateTimeFormat } from '../dateFormat';
 import { rowSurface } from '../rowSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
+import { UserName } from '../../profile/components/UserName';
 import { ActionSurface } from './ActionSurface';
 
 interface Props {
@@ -193,6 +194,18 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
 
   return (
     <Animated.View style={[styles.column, mine ? styles.mine : styles.others, enter]}>
+      {
+        // Stryker disable next-line ConditionalExpression: `item.kind` only narrows the type; `author` is never set for a pending item.
+        author !== undefined && item.kind === 'message' && (
+          // A link cannot live inside the bubble, which is read as one element: it goes above it,
+          // on the glass of the rows so it is legible over the whole scene (WCAG 1.4.3).
+          <ActionSurface>
+            <View style={styles.authorLink}>
+              <UserName userId={item.message.author.id} name={author} textStyle={styles.author} />
+            </View>
+          </ActionSurface>
+        )
+      }
       <View
         ref={bubble}
         testID={`chat-message-${item.key}`}
@@ -203,7 +216,6 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
         style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOthers]}
       >
         <BubbleSkin surface={surface} sending={sending} styles={styles} />
-        {author !== undefined && <Text style={styles.author}>{author}</Text>}
         <Text selectable style={styles.body}>
           {text}
         </Text>
@@ -294,7 +306,8 @@ function createStyles(
       left: HIGHLIGHT_INSET,
       right: HIGHLIGHT_INSET,
     },
-    author: { ...typography.caption, color: surface.secondaryText },
+    author: { ...typography.caption, color: colors.text.primary },
+    authorLink: { paddingHorizontal: spacing.md },
     body: { ...typography.body, color: surface.text },
     meta: { ...typography.caption, ...meta, color: surface.secondaryText },
     status: { ...meta, gap: spacing.xs },

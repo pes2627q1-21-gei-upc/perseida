@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import ClassVar
 
 from sqlalchemy import (
     CheckConstraint,
@@ -9,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     String,
+    Table,
     Uuid,
     text,
 )
@@ -89,6 +91,44 @@ class OutingRow(SQLModel, table=True):
         )
     )
     updated_at: datetime = Field(
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("now()")
+        )
+    )
+
+
+class OutingParticipantRow(SQLModel, table=True):
+    """Table ``outing_participants`` (TG-668): who takes part in which outing.
+
+    The domain has no entity for it: the ``OutingParticipants`` port only moves
+    ids. Deleting the outing or the user deletes the row.
+    """
+
+    __tablename__ = "outing_participants"
+    # Set by SQLModel; declared so that type checkers see the table.
+    __table__: ClassVar[Table]
+    # The primary key (outing, user) serves the lookups by outing and the batch
+    # ``participating`` (user and a list of outings); the index serves the
+    # cascade on deleting a user, which looks up by ``user_id`` alone.
+    __table_args__ = (Index("ix_outing_participants_user_id", "user_id"),)
+
+    outing_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("outings.id", ondelete="CASCADE"),
+            primary_key=True,
+            nullable=False,
+        )
+    )
+    user_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("users.id", ondelete="CASCADE"),
+            primary_key=True,
+            nullable=False,
+        )
+    )
+    joined_at: datetime = Field(
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=text("now()")
         )

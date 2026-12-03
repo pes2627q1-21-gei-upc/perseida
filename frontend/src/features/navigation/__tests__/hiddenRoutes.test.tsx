@@ -36,6 +36,7 @@ async function renderApp() {
       '(app)/profile': stub('profile-route'),
       '(app)/map': stub('map-route'),
       '(app)/apod': stub('apod-route'),
+      '(app)/notification-preferences': stub('notification-preferences-route'),
       login: stub('login-route'),
     },
     { initialUrl: '/' },
@@ -50,6 +51,7 @@ describe('Sub-routes hidden from the tab bar (TG-385 #388)', () => {
   it.each([
     ['/map', 'map-route'],
     ['/apod', 'apod-route'],
+    ['/notification-preferences', 'notification-preferences-route'],
   ])('%s opens from a tab instead of going back home', async (path, text) => {
     const app = await renderApp();
 

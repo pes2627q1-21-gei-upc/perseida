@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,8 @@ import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useMySubscriptions } from '../../events/hooks/useSubscriptions';
 import { useRooms } from '../hooks/useChat';
-import { buildRoomList } from '../roomList';
+import { useOutingsById } from '../../outings/hooks/useOutings';
+import { buildRoomList, roomEntryId, roomEntryPath } from '../roomList';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { ActionSurface } from './ActionSurface';
 import { ReloadFailedAlert } from './ReloadFailedAlert';
@@ -30,10 +31,21 @@ export function ChatRoomsScreen() {
   const tabBarInset = useTabBarInset();
   const subscriptions = useMySubscriptions();
   const rooms = useRooms();
+  // Only to give the rooms of outings a title: if one fails its row keeps a generic one.
+  const outingIds = useMemo(
+    () =>
+      rooms.data?.flatMap((room) =>
+        room.kind === 'outing' && room.outing_id ? [room.outing_id] : [],
+      ) ?? [],
+    [rooms.data],
+  );
+  const outings = useOutingsById(outingIds);
   const [refreshing, setRefreshing] = useState(false);
 
   const entries =
-    subscriptions.data && rooms.data ? buildRoomList(subscriptions.data, rooms.data) : undefined;
+    subscriptions.data && rooms.data
+      ? buildRoomList(subscriptions.data, rooms.data, outings)
+      : undefined;
   const error = subscriptions.error ?? rooms.error;
   const fetching = subscriptions.isFetching || rooms.isFetching;
   // A reload that failed, with the list the person already had still on screen.
@@ -73,13 +85,9 @@ export function ChatRoomsScreen() {
         accessibilityRole="list"
         accessibilityLabel={t('chat.list.label')}
         data={entries}
-        keyExtractor={(entry) => entry.eventId}
+        keyExtractor={roomEntryId}
         renderItem={({ item }) => (
-          <RoomListItem
-            entry={item}
-            now={now}
-            onPress={() => router.push(`/chat/${item.eventId}`)}
-          />
+          <RoomListItem entry={item} now={now} onPress={() => router.push(roomEntryPath(item))} />
         )}
         refreshControl={
           <RefreshControl

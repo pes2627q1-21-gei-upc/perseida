@@ -2,8 +2,8 @@
 titol: "Component: postgres"
 tipus: component
 estat: vigent
-data: "2026-11-26"
-us: ["TG-65", "TG-85", "TG-37", "TG-40", "TG-41", "TG-70", "TG-46", "TG-64", "TG-654"]
+data: "2026-12-01"
+us: ["TG-65", "TG-85", "TG-37", "TG-40", "TG-41", "TG-70", "TG-46", "TG-64", "TG-654", "TG-668"]
 font: "infra/README.md, backend/README.md, memòria §3.4.2, .env.example; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 (2026-10-22); TG-64, tasques #448 i #450 (persistència del xat, 2026-11-18); TG-654 (client_message_id, 2026-11-19); TG-70, tasques #496 i #498 (zones d'observació, 2026-11-25)"
 etiquetes: [component, postgres, postgis, base-de-dades]
 ---
@@ -32,7 +32,8 @@ Variables de `.env.example`: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
 | Taula | Contingut | Restriccions | Migració | US |
 |---|---|---|---|---|
 | `apod` | APOD rebuts de la NASA: `id` (UUIDv7), `apod_date`, `title`, `explanation`, `media_type`, `media_url`, `copyright` (opcional) | `pk_apod`, `uq_apod_apod_date` (una fila per data), `ck_apod_media_type` (`image`/`video`) | `8b892a8ae4b4_create_apod` | TG-46 |
-| `event_chat_rooms` | Sala de xat d'un esdeveniment: `id` (UUIDv7), `event_id`, `created_at` | `uq_event_chat_rooms_event_id` (una sala per esdeveniment), FK a `astronomical_events` `ON DELETE CASCADE` | `b3e9a6d2c581_create_chat` | TG-450 |
+| `chat_rooms` (abans `event_chat_rooms`) | Sala de xat d'un esdeveniment o d'una sortida: `id` (UUIDv7), `event_id` (nullable), `outing_id` (nullable), `created_at` | `uq_chat_rooms_event_id` i `uq_chat_rooms_outing_id` (una sala per objectiu; també serveixen les cerques), FK a `astronomical_events` i a `outings` totes dues `ON DELETE CASCADE`, `ck_chat_rooms_exactly_one_target` (`(event_id IS NOT NULL) <> (outing_id IS NOT NULL)`). El `downgrade` esborra les sales de sortida i els seus missatges | `b3e9a6d2c581_create_chat`, `c9a4e7d1b538_generalize_chat_rooms` | TG-450, TG-668 |
+| `outing_participants` | Qui participa en una sortida: `outing_id`, `user_id`, `joined_at` (`now()`). L'autora hi és des de la creació; la migració hi insereix l'autora de les sortides existents | `pk_outing_participants` `(outing_id, user_id)`, FK a `outings` i a `users` `ON DELETE CASCADE`, índex `ix_outing_participants_user_id` (per a la cascada en esborrar un usuari) | `b7d3f1a9c205_create_outing_participants` | TG-668, [[0038-xat-per-sortida-sala-generalitzada-i-participants]] |
 | `chat_messages` | Missatges de les sales: `id` (UUIDv7), `room_id`, `author_id`, `text`, `sent_at`, `client_message_id` | FK a la sala i a `users` `ON DELETE CASCADE`, `ck_chat_messages_text_length`, índex `(room_id, sent_at DESC, id DESC)`, `UNIQUE(author_id, client_message_id)` | `b3e9a6d2c581_create_chat`, `e7a3c5b9d104_add_chat_client_message_id` | TG-450, TG-654 |
 | `observation_zones` | Zones d'observació: `id` (UUIDv7), `name`, `latitude`, `longitude`, `bortle_class` (`SMALLINT`, 1–9, TG-69), `created_at`, `updated_at` | `ck_observation_zones_latitude_range`, `ck_observation_zones_longitude_range`, `ck_observation_zones_bortle_class_range`, índex GiST `ix_observation_zones_location` sobre `(ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography)` (la mateixa expressió que `astronomical_events`, TG-50) | `5b8d2f6e9a14_create_observation_zones`, `0e12f3af5139_add_observation_zone_bortle_class` | TG-70, TG-69 |
 | `direct_conversations` | Conversa entre dues persones: parella ordenada `user_a_id < user_b_id`, `created_at`, marques de lectura | `pair_ordered`, `uq_direct_conversations_pair`, índex per `user_b_id` | `a65d1ec70001_direct_chat` | TG-65 |
@@ -61,6 +62,7 @@ La taula `observation_zones` s'omple amb 9 zones de Catalunya (TG-70, criteri 5)
 - [[0006-postgresql-postgis-font-de-veritat]]
 - [[0005-redis-nomes-com-a-cache-lazy]]
 - [[0002-docker-compose-en-lloc-de-kubernetes]]
+- [[0038-xat-per-sortida-sala-generalitzada-i-participants]]
 
 ## US de Taiga relacionades
 
@@ -70,6 +72,7 @@ La taula `observation_zones` s'omple amb 9 zones de Catalunya (TG-70, criteri 5)
 - TG-70 (PostGIS i taula `observation_zones`: `SqlObservationZoneRepository.find_within` filtra amb `ST_DWithin` sobre l'expressió indexada, perquè sigui un `Index Cond`, i ordena per `ST_Distance`; vegeu [[model-de-domini#Zona d'observació (implementat al backend)]])
 - TG-46 (taula `apod`)
 - TG-448 i TG-450 (taules del xat d'esdeveniment, [[model-de-domini#Persistència del xat]] i [[chat]])
+- TG-668 (`outing_participants` i generalització de `chat_rooms`, [[0038-xat-per-sortida-sala-generalitzada-i-participants]])
 
 ## Estat d'implementació
 

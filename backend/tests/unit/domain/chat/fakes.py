@@ -6,24 +6,25 @@ from app.domain.chat.models import (
     ChatCursor,
     ChatMessage,
     ChatRepositoryPage,
+    ChatRoom,
     ChatRoomSummary,
-    EventChatRoom,
+    RoomTarget,
 )
 from app.domain.shared.moderation import ModerationResult
 
 
 class InMemoryChatRepository:
     def __init__(self) -> None:
-        self.rooms: dict[uuid.UUID, EventChatRoom] = {}
+        self.rooms: dict[RoomTarget, ChatRoom] = {}
         self.messages: list[ChatMessage] = []
 
-    async def require_event(self, event_id: uuid.UUID) -> None:
-        """This fake treats every event as existing."""
+    async def require_target(self, target: RoomTarget) -> None:
+        """This fake treats every event and outing as existing."""
 
-    async def get_or_create_room(self, event_id: uuid.UUID) -> EventChatRoom:
-        if event_id not in self.rooms:
-            self.rooms[event_id] = EventChatRoom.create(event_id=event_id)
-        return self.rooms[event_id]
+    async def get_or_create_room(self, target: RoomTarget) -> ChatRoom:
+        if target not in self.rooms:
+            self.rooms[target] = ChatRoom.create(target=target)
+        return self.rooms[target]
 
     async def find_by_client_id(
         self, author_id: uuid.UUID, client_message_id: uuid.UUID

@@ -10,6 +10,7 @@ ROOM_CHANNEL_PREFIX = "room:"
 REVOCATION_CHANNEL_PREFIX = "session-revoked:"
 ROOM_REVOCATION_CHANNEL_PREFIX = "room-revoked:"
 CHAT_EVENT_ROOM_PREFIX = "chat:event:"
+CHAT_OUTING_ROOM_PREFIX = "chat:outing:"
 
 
 class FrameType(StrEnum):
@@ -61,3 +62,8 @@ def room_revocation_channel(sub: str) -> str:
 def chat_event_room(event_id: uuid.UUID) -> str:
     """Room of the chat of an event."""
     return CHAT_EVENT_ROOM_PREFIX + str(event_id)
+
+
+def chat_outing_room(outing_id: uuid.UUID) -> str:
+    """Room of the chat of an outing."""
+    return CHAT_OUTING_ROOM_PREFIX + str(outing_id)

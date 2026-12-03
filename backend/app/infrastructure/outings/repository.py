@@ -15,7 +15,7 @@ from app.domain.outings.models import (
     OutingRepositoryPage,
 )
 from app.domain.shared.location import Location
-from app.infrastructure.outings.tables import OutingRow
+from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.users.tables import UserRow
 
 
@@ -88,6 +88,20 @@ class SqlOutingRepository:
     async def add(self, outing: Outing) -> None:
         async with self._session_factory() as session, session.begin():
             session.add(OutingRow(id=outing.id, **_to_values(outing)))
+
+    async def add_with_author_participant(self, outing: Outing) -> None:
+        async with self._session_factory() as session, session.begin():
+            session.add(OutingRow(id=outing.id, **_to_values(outing)))
+            # No ORM relationship links the two rows, so the outing is flushed
+            # first by hand: the participant row points to it.
+            await session.flush()
+            session.add(
+                OutingParticipantRow(
+                    outing_id=outing.id,
+                    user_id=outing.author_id,
+                    joined_at=outing.created_at,
+                )
+            )
 
     async def save(self, outing: Outing) -> None:
         async with self._session_factory() as session, session.begin():

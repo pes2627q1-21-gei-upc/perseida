@@ -1,15 +1,22 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Moon, RocketLaunch, ShootingStar, Sun } from 'phosphor-react-native';
+import { Binoculars, Moon, RocketLaunch, ShootingStar, Sun } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../../../shared/theme';
 import type { EventCategory } from '../api/getEvents';
 import { MARKER_SIZE, markerPalette } from './markerIcon';
 
-const ICONS = { lunar: Moon, solar: Sun, meteor_shower: ShootingStar, launch: RocketLaunch };
+const ICONS = {
+  lunar: Moon,
+  solar: Sun,
+  meteor_shower: ShootingStar,
+  launch: RocketLaunch,
+  // The outings of the chat list (TG-668) wear the binoculars of their marker on the map.
+  outing: Binoculars,
+};
 
 interface Props {
-  category: EventCategory;
+  category: EventCategory | 'outing';
   /** Happening now: a still ring of light (the moving halo lives only on the map). */
   active: boolean;
 }

@@ -19,6 +19,9 @@ from app.infrastructure.api.openapi import install_openapi_cleanup
 from app.infrastructure.api.security_headers import SecurityHeadersMiddleware
 from app.infrastructure.apod.config import NasaSettings
 from app.infrastructure.apod.router import router as apod_router
+from app.infrastructure.asteroids.config import JplSettings
+from app.infrastructure.asteroids.dependencies import build_jpl_client, jpl_timeout
+from app.infrastructure.asteroids.router import router as asteroids_router
 from app.infrastructure.auth.config import AuthSettings
 from app.infrastructure.auth.dependencies import build_auth_service
 from app.infrastructure.auth.router import router as auth_router
@@ -52,6 +55,9 @@ from app.infrastructure.observation_zones.config import OpenMeteoSettings
 from app.infrastructure.observation_zones.dependencies import (
     build_cloud_forecast_source,
     open_meteo_timeout,
+)
+from app.infrastructure.observation_zones.router import (
+    router as observation_zones_router,
 )
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
@@ -88,6 +94,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     events_settings = EventsSettings()
     spotwise_settings = SpotwiseSettings()
     open_meteo_settings = OpenMeteoSettings()
+    jpl_settings = JplSettings()
     scheduler = (
         get_job_scheduler() if get_scheduler_settings().scheduler_enabled else None
     )
@@ -149,6 +156,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     httpx.AsyncClient(
                         timeout=open_meteo_timeout(open_meteo_settings)
                     ) as open_meteo_http,
+                    httpx.AsyncClient(timeout=jpl_timeout(jpl_settings)) as jpl_http,
                 ):
                     # Spotwise without a token: its example answer (TG-352).
                     app.state.space_search = build_space_search(
@@ -159,6 +167,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         open_meteo_settings, open_meteo_http
                     )
                     app.state.sky_conditions_lock = asyncio.Lock()
+                    # JPL: close approaches and impact risk of asteroids (TG-54).
+                    app.state.jpl = build_jpl_client(jpl_settings, jpl_http)
+                    app.state.asteroids_approaches_lock = asyncio.Lock()
+                    app.state.asteroids_risks_lock = asyncio.Lock()
                     # One instance per process: LL2 enforces its quota and
                     # Skyfield loads the ephemeris once (ADR-0031).
                     app.state.event_sources = [
@@ -241,6 +253,8 @@ def create_app() -> FastAPI:
     app.include_router(chat_router, prefix="/api")
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
+    app.include_router(observation_zones_router, prefix="/api")
+    app.include_router(asteroids_router, prefix="/api")
     install_openapi_cleanup(app)
     return app
 

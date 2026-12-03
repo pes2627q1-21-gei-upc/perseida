@@ -102,4 +102,4 @@ El xat directe afegeix frames i un canal sense canviar l'embolcall:
 
 ## Enllaços
 
-[[0003-un-sol-proces-fastapi]] · [[0005-redis-nomes-com-a-cache-lazy]] · [[0008-google-oauth2-pkce-jwks-i-sessio-propia]] · [[0018-errors-rfc-9457-amb-codis-estables]] · [[redis]] · [[api]] · [[nginx-proxy-manager]]
+[[0038-xat-per-sortida-sala-generalitzada-i-participants]] (sala `chat:outing:` i revocació en deixar una sortida) · [[0003-un-sol-proces-fastapi]] · [[0005-redis-nomes-com-a-cache-lazy]] · [[0008-google-oauth2-pkce-jwks-i-sessio-propia]] · [[0018-errors-rfc-9457-amb-codis-estables]] · [[redis]] · [[api]] · [[nginx-proxy-manager]]

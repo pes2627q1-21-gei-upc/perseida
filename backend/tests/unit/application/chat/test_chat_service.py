@@ -9,7 +9,7 @@ from app.application.chat.errors import RateLimitedError
 from app.application.realtime.errors import RATE_LIMITED
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import CHAT_INVALID_CURSOR, CHAT_INVALID_LIMIT
-from app.domain.chat.models import ChatAuthor, ChatMessage
+from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     ConflictError,
@@ -26,14 +26,18 @@ def env() -> ChatFakes:
 
 @pytest.fixture
 def service(env: ChatFakes) -> ChatService:
-    return ChatService(env, env, env, env, env, env)
+    return ChatService(env, env, env, env, env, env, outing_participants=env)
 
 
 async def test_tg439_send_flow_and_cleaned_text(
     service: ChatService, env: ChatFakes
 ) -> None:
     message = await service.send_message(
-        env.user, env.event, " hola ", client_message_id=uuid.uuid4(), author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        " hola ",
+        client_message_id=uuid.uuid4(),
+        author_name=None,
     )
     assert message.text == "hola"
     assert env.calls == [
@@ -63,7 +67,11 @@ async def test_tg439_validation_stops_before_rate(
 ) -> None:
     with pytest.raises(ValidationError):
         await service.send_message(
-            env.user, env.event, "  ", client_message_id=uuid.uuid4(), author_name=None
+            env.user,
+            RoomTarget.event(env.event),
+            "  ",
+            client_message_id=uuid.uuid4(),
+            author_name=None,
         )
     assert env.calls == ["event", "subscription", "room"]
 
@@ -75,7 +83,7 @@ async def test_tg439_forbidden_prevents_access(
     with pytest.raises(ForbiddenError):
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hello",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -83,7 +91,7 @@ async def test_tg439_forbidden_prevents_access(
     assert env.calls == ["event", "subscription"]
     assert not env.messages and not env.published
     with pytest.raises(ForbiddenError):
-        await service.history(env.user, env.event)
+        await service.history(env.user, RoomTarget.event(env.event))
 
 
 @pytest.mark.parametrize("operation", ["room", "history", "send"])
@@ -93,13 +101,13 @@ async def test_tg64_unauthorized_user_does_not_create_room(
     env.subscribed = False
     with pytest.raises(ForbiddenError):
         if operation == "room":
-            await service.get_or_create_room(env.user, env.event)
+            await service.get_or_create_room(env.user, RoomTarget.event(env.event))
         elif operation == "history":
-            await service.history(env.user, env.event)
+            await service.history(env.user, RoomTarget.event(env.event))
         else:
             await service.send_message(
                 env.user,
-                env.event,
+                RoomTarget.event(env.event),
                 "hello",
                 client_message_id=uuid.uuid4(),
                 author_name=None,
@@ -114,7 +122,7 @@ async def test_tg439_rate_limit_stops_flow(
     with pytest.raises(RateLimitedError) as error:
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hello",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -128,7 +136,7 @@ async def test_tg439_rejection_stops_flow(service: ChatService, env: ChatFakes) 
     with pytest.raises(BusinessRuleViolation) as error:
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hello",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -152,7 +160,7 @@ async def test_tg442_save_failure_does_not_publish(
     with pytest.raises(ExternalServiceError):
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hello",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -168,7 +176,7 @@ async def test_tg442_publish_failure_keeps_message_with_stable_code(
     with pytest.raises(ExternalServiceError) as error:
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hello",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -186,7 +194,7 @@ async def test_tg439_missing_event_is_404_before_subscription(
     with pytest.raises(NotFoundError):
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hello",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -197,18 +205,18 @@ async def test_tg439_missing_event_is_404_before_subscription(
 async def test_tg439_room_idempotent_and_missing(
     service: ChatService, env: ChatFakes
 ) -> None:
-    first = await service.get_or_create_room(env.user, env.event)
-    second = await service.get_or_create_room(env.user, env.event)
+    first = await service.get_or_create_room(env.user, RoomTarget.event(env.event))
+    second = await service.get_or_create_room(env.user, RoomTarget.event(env.event))
     assert second == first
     env.missing = True
     with pytest.raises(NotFoundError):
-        await service.get_or_create_room(env.user, env.event)
+        await service.get_or_create_room(env.user, RoomTarget.event(env.event))
 
 
 async def test_tg453_open_room_returns_the_latest_message(
     service: ChatService, env: ChatFakes
 ) -> None:
-    empty = await service.open_room(env.user, env.event)
+    empty = await service.open_room(env.user, RoomTarget.event(env.event))
     assert empty.room == env.room
     assert empty.last_message is None
     now = datetime.now(UTC)
@@ -223,7 +231,7 @@ async def test_tg453_open_room_returns_the_latest_message(
         )
         for i in range(3)
     ]
-    summary = await service.open_room(env.user, env.event)
+    summary = await service.open_room(env.user, RoomTarget.event(env.event))
     assert summary.last_message == env.messages[2]
 
 
@@ -232,18 +240,18 @@ async def test_tg453_open_room_requires_subscription_and_event(
 ) -> None:
     env.subscribed = False
     with pytest.raises(ForbiddenError):
-        await service.open_room(env.user, env.event)
+        await service.open_room(env.user, RoomTarget.event(env.event))
     assert "room" not in env.calls
     env.subscribed = True
     env.missing = True
     with pytest.raises(NotFoundError):
-        await service.open_room(env.user, env.event)
+        await service.open_room(env.user, RoomTarget.event(env.event))
 
 
 async def test_tg439_cursor_order_and_limits(
     service: ChatService, env: ChatFakes
 ) -> None:
-    room = await service.get_or_create_room(env.user, env.event)
+    room = await service.get_or_create_room(env.user, RoomTarget.event(env.event))
     now = datetime.now(UTC)
     env.messages = [
         ChatMessage(
@@ -256,8 +264,10 @@ async def test_tg439_cursor_order_and_limits(
         )
         for i in range(55)
     ]
-    first = await service.history(env.user, env.event)
-    second = await service.history(env.user, env.event, before=first.next_cursor)
+    first = await service.history(env.user, RoomTarget.event(env.event))
+    second = await service.history(
+        env.user, RoomTarget.event(env.event), before=first.next_cursor
+    )
     assert len(first.messages) == 50
     assert first.next_cursor is not None
     assert second.next_cursor is None
@@ -267,16 +277,16 @@ async def test_tg439_cursor_order_and_limits(
     ]
     for cursor in ["bad!", "", "YWJj"]:
         with pytest.raises(ValidationError) as cursor_error:
-            await service.history(env.user, env.event, before=cursor)
+            await service.history(env.user, RoomTarget.event(env.event), before=cursor)
         assert cursor_error.value.code == CHAT_INVALID_CURSOR
     for limit in [0, 51]:
         with pytest.raises(ValidationError) as limit_error:
-            await service.history(env.user, env.event, limit=limit)
+            await service.history(env.user, RoomTarget.event(env.event), limit=limit)
         assert limit_error.value.code == CHAT_INVALID_LIMIT
 
 
 async def test_tg439_list_only_subscribed(service: ChatService, env: ChatFakes) -> None:
-    await service.get_or_create_room(env.user, env.event)
+    await service.get_or_create_room(env.user, RoomTarget.event(env.event))
     rooms = await service.list_rooms(env.user)
     assert [r.room.event_id for r in rooms] == [env.event]
     assert await service.list_rooms(uuid.uuid7()) == []
@@ -299,7 +309,7 @@ async def test_tg439_deep_cursor_is_validation_error(
         .rstrip("=")
     )
     with pytest.raises(ValidationError):
-        await service.history(env.user, env.event, before=cursor)
+        await service.history(env.user, RoomTarget.event(env.event), before=cursor)
 
 
 async def test_tg459_published_envelope_carries_the_origin_of_the_connection(
@@ -307,7 +317,7 @@ async def test_tg459_published_envelope_carries_the_origin_of_the_connection(
 ) -> None:
     message = await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=uuid.uuid4(),
         origin="conn-1",
@@ -330,7 +340,7 @@ async def test_tg459_without_origin_the_envelope_has_no_sender(
     if explicit_none:
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hola",
             client_message_id=uuid.uuid4(),
             origin=None,
@@ -339,7 +349,7 @@ async def test_tg459_without_origin_the_envelope_has_no_sender(
     else:
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "hola",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -372,7 +382,11 @@ async def test_tg654_a_new_message_keeps_the_client_message_id_and_looks_up_firs
     key = uuid.uuid4()
 
     message = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert message.client_message_id == key
@@ -397,12 +411,20 @@ async def test_tg654_an_identical_retry_returns_the_stored_message_without_new_w
     # cooldown (el primer publish consta) tampoc no es torna a publicar
     key = uuid.uuid4()
     first = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
     env.calls.clear()
 
     second = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert (second.id, second.sent_at) == (first.id, first.sent_at)
@@ -418,7 +440,7 @@ async def test_tg654_an_identical_retry_republishes_the_original_message(
     key = uuid.uuid4()
     first = await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=key,
         origin="conn-1",
@@ -429,7 +451,7 @@ async def test_tg654_an_identical_retry_republishes_the_original_message(
 
     await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=key,
         origin="conn-2",
@@ -460,11 +482,19 @@ async def test_tg654_a_retry_is_identical_when_the_cleaned_text_is_the_same(
     # TG-654: es compara el text net (retallat), no el cru
     key = uuid.uuid4()
     first = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     second = await service.send_message(
-        env.user, env.event, "  hola \n", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "  hola \n",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert second.id == first.id
@@ -477,14 +507,22 @@ async def test_tg654_an_identical_retry_ignores_rate_limit_and_moderator(
     # TG-654: ni un limit esgotat ni un moderador que ara rebutjaria bloquegen el retry
     key = uuid.uuid4()
     first = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
     env.allowed = False
     env.approved = False
     env.calls.clear()
 
     second = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert second.id == first.id
@@ -498,7 +536,11 @@ async def test_tg654_an_identical_retry_still_reports_a_pubsub_failure(
     # TG-654: si la republicacio falla, el client ha de poder tornar a provar
     key = uuid.uuid4()
     await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
     env.recent.clear()
     env.fail_publish = True
@@ -506,7 +548,11 @@ async def test_tg654_an_identical_retry_still_reports_a_pubsub_failure(
 
     with pytest.raises(ExternalServiceError) as error:
         await service.send_message(
-            env.user, env.event, "hola", client_message_id=key, author_name=None
+            env.user,
+            RoomTarget.event(env.event),
+            "hola",
+            client_message_id=key,
+            author_name=None,
         )
 
     assert error.value.code == "PUBSUB_UNAVAILABLE"
@@ -520,14 +566,18 @@ async def test_tg654_the_same_key_with_another_text_is_an_idempotency_conflict(
     # TG-654: ConflictError (409) amb codi nou; no desa, no modera, no republica
     key = uuid.uuid4()
     first = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
     env.calls.clear()
 
     with pytest.raises(ConflictError) as error:
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "un altre text",
             client_message_id=key,
             author_name=None,
@@ -549,7 +599,11 @@ async def test_tg654_the_same_key_in_another_room_is_an_idempotency_conflict(
 
     with pytest.raises(ConflictError) as error:
         await service.send_message(
-            env.user, env.event, "hola", client_message_id=key, author_name=None
+            env.user,
+            RoomTarget.event(env.event),
+            "hola",
+            client_message_id=key,
+            author_name=None,
         )
 
     assert error.value.code == "CHAT_IDEMPOTENCY_CONFLICT"
@@ -570,7 +624,11 @@ async def test_tg654_the_same_key_of_another_author_is_not_a_duplicate(
     )
 
     message = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert message.author.id == env.user
@@ -584,7 +642,11 @@ async def test_tg654_an_invalid_text_is_rejected_before_looking_up_the_key(
     # TG-654: la validacio del text segueix abans de qualsevol cerca
     with pytest.raises(ValidationError):
         await service.send_message(
-            env.user, env.event, "  ", client_message_id=uuid.uuid4(), author_name=None
+            env.user,
+            RoomTarget.event(env.event),
+            "  ",
+            client_message_id=uuid.uuid4(),
+            author_name=None,
         )
 
     assert env.calls == ["event", "subscription", "room"]
@@ -607,7 +669,11 @@ async def test_tg654_the_published_frame_does_not_carry_the_client_message_id(
 ) -> None:
     # TG-654: els receptors dedupliquen per id; la clau del client no es difon
     await service.send_message(
-        env.user, env.event, "hola", client_message_id=uuid.uuid4(), author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=uuid.uuid4(),
+        author_name=None,
     )
 
     payload = json.loads(env.published[0])["frame"]["payload"]
@@ -625,7 +691,7 @@ async def test_tg654_when_a_concurrent_retry_wins_its_message_is_published_and_r
 
     message = await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=key,
         origin="conn-9",
@@ -666,7 +732,11 @@ async def test_tg654_a_race_winner_with_another_text_or_room_is_a_conflict(
 
     with pytest.raises(ConflictError) as error:
         await service.send_message(
-            env.user, env.event, "hola", client_message_id=key, author_name=None
+            env.user,
+            RoomTarget.event(env.event),
+            "hola",
+            client_message_id=key,
+            author_name=None,
         )
 
     assert error.value.code == "CHAT_IDEMPOTENCY_CONFLICT"
@@ -683,7 +753,11 @@ async def test_tg654_a_race_winner_with_the_same_text_and_room_is_published_and_
     env.race_winner = winner
 
     message = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert message == winner
@@ -697,7 +771,11 @@ async def test_tg654_a_successful_publish_marks_the_message_as_published(
     key = uuid.uuid4()
 
     await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert env.recent == {(env.user, key)}
@@ -709,7 +787,11 @@ async def test_tg654_a_failure_marking_is_ignored_because_the_publish_went_out(
     env.fail_mark = True
 
     message = await service.send_message(
-        env.user, env.event, "hola", client_message_id=uuid.uuid4(), author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=uuid.uuid4(),
+        author_name=None,
     )
 
     assert env.messages == [message]
@@ -723,14 +805,22 @@ async def test_tg654_a_failed_publish_is_not_marked_and_the_retry_publishes_agai
     env.fail_publish = True
     with pytest.raises(ExternalServiceError):
         await service.send_message(
-            env.user, env.event, "hola", client_message_id=key, author_name=None
+            env.user,
+            RoomTarget.event(env.event),
+            "hola",
+            client_message_id=key,
+            author_name=None,
         )
     assert env.recent == set()
     env.fail_publish = False
     env.calls.clear()
 
     message = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
 
     assert env.calls == [
@@ -752,13 +842,17 @@ async def test_tg654_an_identical_retry_inside_the_cooldown_does_not_publish(
 ) -> None:
     key = uuid.uuid4()
     first = await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
     env.calls.clear()
 
     second = await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=key,
         origin="conn-2",
@@ -775,13 +869,21 @@ async def test_tg654_a_failure_asking_the_guard_is_pubsub_unavailable(
 ) -> None:
     key = uuid.uuid4()
     await service.send_message(
-        env.user, env.event, "hola", client_message_id=key, author_name=None
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
     )
     env.fail_recent = True
 
     with pytest.raises(ExternalServiceError) as error:
         await service.send_message(
-            env.user, env.event, "hola", client_message_id=key, author_name=None
+            env.user,
+            RoomTarget.event(env.event),
+            "hola",
+            client_message_id=key,
+            author_name=None,
         )
 
     assert error.value.code == "PUBSUB_UNAVAILABLE"
@@ -796,7 +898,7 @@ async def test_tg469_send_message_builds_the_author_from_the_profile_name(
 ) -> None:
     message = await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=uuid.uuid4(),
         author_name="Ada",
@@ -811,7 +913,7 @@ async def test_tg469_send_message_without_profile_name_has_a_null_name(
 ) -> None:
     message = await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=uuid.uuid4(),
         author_name=None,
@@ -825,7 +927,7 @@ async def test_tg469_the_published_frame_carries_the_author_id_and_name(
 ) -> None:
     await service.send_message(
         env.user,
-        env.event,
+        RoomTarget.event(env.event),
         "hola",
         client_message_id=uuid.uuid4(),
         author_name="Ada",
