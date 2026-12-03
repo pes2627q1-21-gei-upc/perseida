@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import logging
 import struct
 import sys
 import types
@@ -10,12 +11,16 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
+from httpx import Response
 from PIL import Image, ImageFile, ImageOps
 from PIL.JpegImagePlugin import JpegImageFile
 
 from app import image_classifier
 from app.classifiers import UnreadableImageError
 from app.image_classifier import FalconsaiImageClassifier
+from app.main import create_app
+from tests.fakes import Service, assert_problem, wait_until_loaded
 
 JPEG_PIXEL_LIMIT = 50_000_000  # also MPO
 OTHER_PIXEL_LIMIT = 25_000_000  # PNG, WEBP and GIF
@@ -610,3 +615,135 @@ def test_tg101_rotated_image_over_the_limit_is_not_decoded(
         _classify(data)
 
     assert decodes == []
+
+
+# Server failures: an invalid score or running out of memory.
+
+
+def _assert_server_failure(data: bytes) -> None:
+    with pytest.raises(Exception) as raised:  # noqa: B017  the type is not fixed
+        _classify(data)
+
+    assert not isinstance(raised.value, UnreadableImageError)
+
+
+@contextlib.contextmanager
+def _real_classifier_app(*, raise_server_exceptions: bool) -> Iterator[TestClient]:
+    """The app with the real image classifier and a simulated model."""
+    app = create_app(
+        text_provider=Service().load_text,
+        image_provider=lambda: FalconsaiImageClassifier(FakeModel(), object()),
+    )
+    with TestClient(app, raise_server_exceptions=raise_server_exceptions) as client:
+        wait_until_loaded(client)
+        yield client
+
+
+def _post_image(data: bytes) -> Response:
+    with _real_classifier_app(raise_server_exceptions=False) as client:
+        response: Response = client.post("/evaluate/image", content=data)
+    return response
+
+
+INVALID_SCORES = [
+    pytest.param(float("nan"), id="nan"),
+    pytest.param(float("inf"), id="inf"),
+    pytest.param(float("-inf"), id="minus-inf"),
+    pytest.param(-0.01, id="negative"),
+    pytest.param(1.01, id="above-one"),
+    pytest.param(True, id="true"),
+    pytest.param(False, id="false"),
+    pytest.param(None, id="none"),
+    pytest.param("0.5", id="text"),
+]
+
+
+@pytest.mark.parametrize("position", [0, 1], ids=["first-view", "second-view"])
+@pytest.mark.parametrize("invalid", INVALID_SCORES)
+def test_tg101_invalid_score_of_any_view_is_a_server_failure(
+    inference: Inference, invalid: Any, position: int
+) -> None:
+    inference.scores = [0.1, 0.1]
+    inference.scores[position] = invalid
+
+    _assert_server_failure(_palette_png("PNG"))
+
+
+@pytest.mark.parametrize("position", [0, 1], ids=["first-view", "second-view"])
+@pytest.mark.parametrize("invalid", INVALID_SCORES)
+def test_tg101_invalid_score_of_any_view_is_500(
+    inference: Inference, invalid: Any, position: int
+) -> None:
+    inference.scores = [0.1, 0.1]
+    inference.scores[position] = invalid
+
+    response = _post_image(_palette_png("PNG"))
+
+    assert_problem(response, 500, "INTERNAL_ERROR")
+    assert "allow" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("scores", "highest"),
+    [([0.0, 0.0], 0.0), ([0.0, 1.0], 1.0), ([1.0, 0.0], 1.0)],
+)
+def test_tg101_scores_at_the_range_limits_are_valid(
+    inference: Inference, scores: list[float], highest: float
+) -> None:
+    inference.scores = list(scores)
+
+    assert _classify(_palette_png("PNG")) == highest
+
+
+# One point of failure for each step of decoding and normalising.
+MEMORY_FAILURE_POINTS = [
+    pytest.param(Image, "open", id="open"),
+    pytest.param(ImageFile.ImageFile, "load", id="load"),
+    pytest.param(Image.Image, "convert", id="convert"),
+    pytest.param(Image.Image, "thumbnail", id="thumbnail"),
+    pytest.param(ImageOps, "exif_transpose", id="orientation"),
+    pytest.param(Image, "alpha_composite", id="composite"),
+]
+
+
+def _out_of_memory(*_: object, **__: object) -> None:
+    raise MemoryError("zzmarcador")
+
+
+@pytest.mark.parametrize(("target", "name"), MEMORY_FAILURE_POINTS)
+def test_tg101_memory_error_is_not_reported_as_unreadable(
+    inference: Inference,
+    monkeypatch: pytest.MonkeyPatch,
+    target: object,
+    name: str,
+) -> None:
+    data = _palette_png("PNG")
+    monkeypatch.setattr(target, name, _out_of_memory)
+
+    _assert_server_failure(data)
+
+    assert inference.images == []
+
+
+@pytest.mark.parametrize(("target", "name"), MEMORY_FAILURE_POINTS)
+def test_tg101_memory_error_is_500_and_logs_only_its_type(
+    inference: Inference,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    target: object,
+    name: str,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    data = _palette_png("PNG")
+
+    # An exception that escapes the app would be logged by the server with its
+    # message, so here the client re-raises it.
+    with _real_classifier_app(raise_server_exceptions=True) as client:
+        monkeypatch.setattr(target, name, _out_of_memory)
+        response = client.post("/evaluate/image", content=data)
+
+    assert_problem(response, 500, "INTERNAL_ERROR")
+    errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+    assert any("MemoryError" in message for message in errors)
+    assert "zzmarcador" not in caplog.text
+    assert all("zzmarcador" not in str(record.__dict__) for record in caplog.records)
