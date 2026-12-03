@@ -276,5 +276,13 @@ def test_tg75_notifications_off_wins_over_a_subscription() -> None:
     assert reminder_lead_times(_candidate(off, subscribed=True)) == ()
 
 
+def test_tg75_a_preference_without_categories_is_off_even_with_lead_times() -> None:
+    # The API allows categories=[] with lead_times=[1d]: no categories means off.
+    off = _preference([], [LeadTime.ONE_DAY])
+
+    assert reminder_lead_times(_candidate(off)) == ()
+    assert reminder_lead_times(_candidate(off, subscribed=True)) == ()
+
+
 def test_tg75_the_candidate_is_frozen() -> None:
     assert ReminderCandidate.model_config["frozen"] is True

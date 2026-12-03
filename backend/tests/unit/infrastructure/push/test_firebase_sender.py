@@ -246,3 +246,32 @@ async def test_tg73_logs_never_contain_the_whole_token(
 
     assert secret_token not in caplog.text
     assert other not in caplog.text
+
+
+# TG-75 (#775): the Android channel of the event reminders.
+async def test_tg75_an_android_channel_is_set_in_the_android_config(
+    sender: FirebasePushSender, send_each: FakeSendEach
+) -> None:
+    notification = PushNotification(
+        title="Lunar event in 1 day",
+        body="Tap to see the details.",
+        android_channel_id="event-reminders",
+    )
+
+    await sender.send(["tok-aaaaaa"], notification)
+
+    message = send_each.calls[0][0][0]
+    assert message.android is not None
+    assert message.android.notification is not None
+    assert message.android.notification.channel_id == "event-reminders"
+    # The common notification and data are untouched by the channel.
+    assert message.notification is not None
+    assert message.notification.title == "Lunar event in 1 day"
+
+
+async def test_tg75_without_a_channel_there_is_no_android_config(
+    sender: FirebasePushSender, send_each: FakeSendEach
+) -> None:
+    await sender.send(["tok-aaaaaa"], NOTIFICATION)
+
+    assert send_each.calls[0][0][0].android is None

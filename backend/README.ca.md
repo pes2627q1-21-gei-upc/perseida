@@ -151,6 +151,7 @@ APScheduler (`AsyncIOScheduler`) s'executa dins del procés de l'API: s'inicia a
 |---|---|---|
 | `SCHEDULER_ENABLED` | `true` | amb `false` no s'inicia el planificador ni apareix a `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | fus horari IANA del planificador |
+| `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | segons entre execucions de la tasca de recordatoris d'esdeveniments (> 0) |
 
 **Registrar una tasca** (l'únic lloc): afegeix una línia a `register_jobs` de `app/infrastructure/scheduler/jobs.py`, amb el port `JobScheduler` (`app/domain/scheduler/ports.py`):
 

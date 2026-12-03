@@ -126,10 +126,12 @@ def select_lead_time(
 
 def reminder_lead_times(candidate: ReminderCandidate) -> tuple[LeadTime, ...]:
     """The lead times the user wants: those of their preference, or one day when
-    they never saved one. A preference with notifications off gives none, even if
-    they are subscribed."""
+    they never saved one. A preference with notifications off (no categories) gives
+    none, even if it has lead times and they are subscribed."""
     if candidate.preference is None:
         return DEFAULT_LEAD_TIMES
+    if not candidate.preference.categories:
+        return ()
     return candidate.preference.lead_times
 
 
