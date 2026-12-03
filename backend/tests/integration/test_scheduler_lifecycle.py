@@ -207,6 +207,29 @@ async def test_tg75_the_lifespan_registers_the_event_notification_job(
     assert kwargs == {"interval_seconds": 120}
 
 
+async def test_tg75_c1_lifespan_uses_the_shared_event_service_builder(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.application.events.event_service import EventService
+
+    service = object()
+    calls: list[tuple[object, ...]] = []
+
+    def build_event_service(*args: object) -> EventService:
+        calls.append(args)
+        return service  # type: ignore[return-value]
+
+    monkeypatch.setattr(
+        "app.main.build_event_service", build_event_service, raising=False
+    )
+
+    async with app.router.lifespan_context(app):
+        notifications = app.state.event_notification_service
+
+    assert len(calls) == 1
+    assert notifications._events is service
+
+
 async def test_tg75_a_disabled_scheduler_registers_no_jobs(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
