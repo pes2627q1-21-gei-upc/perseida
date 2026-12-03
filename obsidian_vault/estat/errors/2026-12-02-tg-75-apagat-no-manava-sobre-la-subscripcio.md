@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/domain/notifications/test_reminders.py::test_tg75_a_preference_without_categories_is_off_even_with_lead_times"
-commit: "7f4156a1"
+commit: "66011180"
 llico: cap
 etiquetes: [error-testing]
 ---

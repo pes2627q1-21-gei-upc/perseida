@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/notifications/reminderPresentation.test.tsx"
-commit: "cd43547c"
+commit: "ce0226eb"
 llico: cap
 etiquetes: [error-testing]
 ---

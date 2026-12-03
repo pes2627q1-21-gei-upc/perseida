@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/test_event_notification_service.py::test_tg75_a_claim_that_raises_for_one_user_does_not_stop_the_others"
-commit: "ad9a02dc"
+commit: "0399b0d9"
 llico: cap
 etiquetes: [error-testing]
 ---

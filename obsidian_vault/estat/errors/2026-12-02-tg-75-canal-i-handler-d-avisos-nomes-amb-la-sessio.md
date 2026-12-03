@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/navigation/__tests__/rootLayoutReminderPresentation.test.tsx"
-commit: "5d11e575"
+commit: "bf513c5b"
 llico: cap
 etiquetes: [error-testing]
 ---

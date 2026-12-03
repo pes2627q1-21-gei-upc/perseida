@@ -4,7 +4,7 @@ tipus: sessio
 estat: vigent
 data: "2026-12-02"
 us: ["TG-75"]
-font: "Taiga: US TG-75 (tasques #771 a #777; absorbeix TG-94); decisions d'Oriol (02/12/2026); PR apilades #206, #207 i #209; codi a backend/app/*/notifications/ i frontend/src/features/notifications/"
+font: "Taiga: US TG-75 (tasques #771 a #777; absorbeix TG-94); decisions d'Oriol (02/12/2026); PR apilades #206, #207, #209 i #210 (fusió amb squash); codi a backend/app/*/notifications/ i frontend/src/features/notifications/"
 etiquetes: [sessio, sprint-3, notificacions, push, planificador]
 ---
 
@@ -30,7 +30,7 @@ Pila de tres PR (#206, #207 i #209) amb TDD estricte (`test:` en vermell abans d
 - Apagat no manava sobre la subscripció: [[2026-12-02-tg-75-apagat-no-manava-sobre-la-subscripcio]].
 - `run()` no aïllava els errors fora del push: [[2026-12-02-tg-75-run-no-aillava-els-errors-fora-del-push]].
 - Un enviament sense dispositius es comptava com a enviat: [[2026-12-02-tg-75-enviament-sense-dispositius-comptava-com-a-enviat]].
-- Els hooks del frontend no complien les regles de React (refs i `setState` dins d'efectes): reescrits sense `ref` ni `setState` en efectes (`5992c743`).
+- Els hooks del frontend no complien les regles de React (refs i `setState` dins d'efectes): reescrits sense `ref` ni `setState` en efectes (`c473cfef`).
 - El canal i el handler només s'aplicaven amb la sessió llesta: [[2026-12-02-tg-75-canal-i-handler-d-avisos-nomes-amb-la-sessio]].
 - Tornar a muntar el layout repetia la navegació a un avís tractat: [[2026-12-02-tg-75-navegacio-fantasma-en-tornar-a-muntar-el-layout]].
 - El handler de primer pla mostrava també els push del xat: [[2026-12-02-tg-75-handler-de-primer-pla-tambe-s-aplicava-al-xat]].

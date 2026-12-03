@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/test_event_notification_service.py::test_tg75_zero_devices_reached_is_marked_failed_and_counted_as_error"
-commit: "d30856bf"
+commit: "7fc07b4e"
 llico: cap
 etiquetes: [error-testing]
 ---
