@@ -271,13 +271,16 @@ async def suspend(
 
 # --------------------------------------------------------------------- access
 
+# Fix: els ids dels parametrize han de ser iguals a tots els workers de xdist
+ROUTE_USER_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
+
 
 @pytest.mark.parametrize(
     ("method", "path"),
     [
         ("GET", ADMIN_USERS),
-        ("PUT", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
-        ("DELETE", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
+        ("PUT", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
+        ("DELETE", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
     ],
 )
 async def test_without_a_session_every_route_is_a_401(
@@ -294,8 +297,8 @@ async def test_without_a_session_every_route_is_a_401(
     ("method", "path"),
     [
         ("GET", ADMIN_USERS),
-        ("PUT", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
-        ("DELETE", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
+        ("PUT", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
+        ("DELETE", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
     ],
 )
 async def test_a_user_or_a_moderator_is_a_403_on_every_route(
