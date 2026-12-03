@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/test_event_notification_service.py::test_tg75_zero_devices_reached_is_marked_failed_and_counted_as_error"
-commit: "0aa7afe1"
+commit: "869a3c21"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ El primer disseny només considerava un enviament fallit quan la crida llançava
 
 ## Correcció
 
-`reached == 0` marca l'entrada `failed` (motiu `NoDevicesReached`) i compta com a error, sense reintentar ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Commit `0aa7afe1`, després del `test:` `7c731a26`.
+`reached == 0` marca l'entrada `failed` (motiu `NoDevicesReached`) i compta com a error, sense reintentar ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Commit `869a3c21`, després del `test:` `c36bc82a`.
 
 ## Test de regressió
 

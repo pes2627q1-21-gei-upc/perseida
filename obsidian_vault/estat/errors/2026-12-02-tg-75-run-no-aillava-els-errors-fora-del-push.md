@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/test_event_notification_service.py::test_tg75_a_claim_that_raises_for_one_user_does_not_stop_the_others"
-commit: "e3670006"
+commit: "f2e688d0"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ Només la crida al push (`PushService.send_to_user`) era dins d'un `try`. El con
 
 ## Correcció
 
-`run()` aïlla els errors per esdeveniment i per usuari (i el de `mark_failed`), els registra amb l'identificador i la classe de l'error i segueix; una cancel·lació no s'empassa. De pas, no carrega l'audiència d'un esdeveniment sense antelació possible (`e3670006`, després del `test:` `6084f493`).
+`run()` aïlla els errors per esdeveniment i per usuari (i el de `mark_failed`), els registra amb l'identificador i la classe de l'error i segueix; una cancel·lació no s'empassa. De pas, no carrega l'audiència d'un esdeveniment sense antelació possible (`f2e688d0`, després del `test:` `e41ec4e5`).
 
 ## Test de regressió
 

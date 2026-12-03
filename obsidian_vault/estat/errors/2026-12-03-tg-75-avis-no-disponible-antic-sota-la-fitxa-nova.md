@@ -8,7 +8,7 @@ font: "Review de la PR #209 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/events/components/MapScreen.reminder.test.tsx::does not bring back an old unavailable notice when a later reminder opens from the cache"
-commit: "3fe28313"
+commit: "02d5fa95"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ L'estat del primer recordatori (`unavailable`) sobrevivia en canviar el paràmet
 
 ## Correcció
 
-En canviar el paràmetre, l'estat es reinicia mentre es renderitza (no en un efecte): un recordatori nou substitueix l'avís antic (`3fe28313`, amb el `test:` `3352a210` abans).
+En canviar el paràmetre, l'estat es reinicia mentre es renderitza (no en un efecte): un recordatori nou substitueix l'avís antic (`02d5fa95`, amb el `test:` `0be53f46` abans).
 
 ## Test de regressió
 

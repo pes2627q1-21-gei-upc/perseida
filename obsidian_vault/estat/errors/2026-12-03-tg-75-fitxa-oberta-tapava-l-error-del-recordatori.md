@@ -8,7 +8,7 @@ font: "Review de la PR #209 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/events/components/MapScreen.reminder.test.tsx::closes an existing event sheet when a refreshed reminder target is unavailable"
-commit: "a64c016d"
+commit: "520cc36a"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ El recordatori no tancava la fitxa que ja era oberta, així que l'estat del reco
 
 ## Correcció
 
-`useReminderEvent` rep `onUnavailable` (`closeSheet` a `map.tsx`) i el crida en començar la cerca i quan el resultat és no disponible, de manera que es tanca la fitxa oberta (`a64c016d`, amb el `test:` `3a890420` abans).
+`useReminderEvent` rep `onUnavailable` (`closeSheet` a `map.tsx`) i el crida en començar la cerca i quan el resultat és no disponible, de manera que es tanca la fitxa oberta (`520cc36a`, amb el `test:` `fe0a313a` abans).
 
 ## Test de regressió
 

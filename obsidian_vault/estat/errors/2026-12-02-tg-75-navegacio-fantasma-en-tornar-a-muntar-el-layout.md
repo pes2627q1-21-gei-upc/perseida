@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/notifications/hooks/useReminderNavigation.test.tsx"
-commit: "85a326f9"
+commit: "6cf2cda5"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ La resposta de l'avís es llegia de `expo-notifications` però no s'oblidava un 
 
 ## Correcció
 
-Després de tractar una resposta es crida `clearLastNotificationResponse()` (`85a326f9`, amb el `test:` `79160c1a` abans). No s'esborra la d'una notificació que no és un recordatori.
+Després de tractar una resposta es crida `clearLastNotificationResponse()` (`6cf2cda5`, amb el `test:` `255db808` abans). No s'esborra la d'una notificació que no és un recordatori.
 
 ## Test de regressió
 

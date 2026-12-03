@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/navigation/__tests__/rootLayoutReminderPresentation.test.tsx"
-commit: "3d753258"
+commit: "4291304e"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ Els tests de la primera passada només comprovaven que el hook cridava `expo-not
 
 ## Correcció
 
-El canal i el handler es creen al layout arrel, sense esperar la sessió; només la navegació espera `isReady` (`3d753258`, amb el `test:` `0d1ad429` abans).
+El canal i el handler es creen al layout arrel, sense esperar la sessió; només la navegació espera `isReady` (`4291304e`, amb el `test:` `ed73119a` abans).
 
 ## Test de regressió
 

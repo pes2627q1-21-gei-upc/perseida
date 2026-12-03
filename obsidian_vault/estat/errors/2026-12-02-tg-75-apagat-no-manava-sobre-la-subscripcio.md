@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/domain/notifications/test_reminders.py::test_tg75_a_preference_without_categories_is_off_even_with_lead_times"
-commit: "8a0fc173"
+commit: "9b28a975"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ Un usuari amb les notificacions apagades (preferència sense categories) però s
 
 ## Correcció
 
-`reminder_lead_times` retorna cap antelació si la preferència no té categories (`8a0fc173`, després del test en vermell `d2e073d6`). Decisió a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
+`reminder_lead_times` retorna cap antelació si la preferència no té categories (`9b28a975`, després del test en vermell `fded0fb8`). Decisió a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
 
 ## Test de regressió
 

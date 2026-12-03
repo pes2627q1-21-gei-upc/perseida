@@ -8,7 +8,7 @@ font: "Review de la PR #209 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/events/components/MapScreen.reminder.test.tsx::opens the sheet when a failed revalidation is followed by the lists refreshing with the event"
-commit: "3fe28313"
+commit: "02d5fa95"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ El paràmetre ja constava com a tractat (`handledParamId`) i l'efecte no el reav
 
 ## Correcció
 
-L'efecte considera un cas especial l'error pendent: si l'esdeveniment ja és entre els carregats, s'obre igualment i es neteja el paràmetre (`3fe28313`, amb el `test:` `3352a210` abans).
+L'efecte considera un cas especial l'error pendent: si l'esdeveniment ja és entre els carregats, s'obre igualment i es neteja el paràmetre (`02d5fa95`, amb el `test:` `0be53f46` abans).
 
 ## Test de regressió
 
