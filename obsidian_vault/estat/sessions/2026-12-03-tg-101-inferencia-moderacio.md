@@ -35,6 +35,7 @@ Implementar la inferència de `moderation` (tasca 2 de 7 de TG-101). Continua [[
 - [[2026-12-02-tg-101-mypy-httpx2-del-testclient]]
 - [[2026-12-02-tg-101-os-exit-del-loader-matava-pytest]]
 - [[2026-12-03-tg-101-ctx-checkpoints-aprovat-sense-mesurar]]
+- [[2026-12-03-tg-101-lifespan-sense-tancament]]
 - [[2026-12-03-tg-101-max-ocultava-un-score-invalid]]
 - [[2026-12-03-tg-101-memoryerror-com-a-imatge-illegible]]
 - [[2026-12-03-tg-101-transparencia-i-16-bits-com-a-imatge-llisa]]
