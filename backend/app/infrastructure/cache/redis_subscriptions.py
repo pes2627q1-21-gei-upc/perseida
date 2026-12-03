@@ -10,7 +10,7 @@ A subscriber that falls ``queue_size`` messages behind fails alone, after the
 messages it already has, so it never misses one without knowing (Redis does the
 same with a slow subscriber, through its output buffer limit). A lost connection
 fails every subscriber; the next subscription opens a new one. Decision:
-ADR-0040.
+ADR-0041.
 """
 
 import asyncio

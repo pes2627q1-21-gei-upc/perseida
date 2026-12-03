@@ -122,6 +122,6 @@ async def test_tg65_broadcaster_reports_recipient_subscribers_only(
         count = await DirectMessagePubSubBroadcaster(
             pubsub, timeout_seconds=RedisSettings().redis_socket_timeout_seconds
         ).deliver(message, recipient_id=recipient, origin=None)
-    # Redis counts processes, not sockets (ADR-0040): what the outbox needs is
+    # Redis counts processes, not sockets (ADR-0041): what the outbox needs is
     # whether the recipient is online, i.e. zero or not.
     assert count == min(recipient_connections, 1)

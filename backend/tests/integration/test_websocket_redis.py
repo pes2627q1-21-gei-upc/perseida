@@ -397,7 +397,7 @@ def test_tg663_more_websockets_than_the_pool_leave_redis_for_the_rest(
     # Issue TG-663: each socket keeps about 4 subscriptions (3 on auth and 1 per
     # room). With one connection per subscription, 25 users used up the pool of
     # 100 and the REST API answered 503. With the shared pub/sub connection
-    # (ADR-0040), 8 sockets (32 subscriptions) leave a pool of 5 for the rest.
+    # (ADR-0041), 8 sockets (32 subscriptions) leave a pool of 5 for the rest.
     app = build_app(proxy, max_connections=SMALL_POOL)
 
     async def probe(request: Request) -> dict[str, str]:
@@ -438,7 +438,7 @@ def test_tg663_more_websockets_than_the_pool_leave_redis_for_the_rest(
 def test_with_redis_refusing_new_connections_a_subscribe_uses_the_shared_one(
     harness: Harness, sub: str, room: str
 ) -> None:
-    # TG-63 criteri 11 with ADR-0040: every subscription of the process shares
+    # TG-63 criteri 11 with ADR-0041: every subscription of the process shares
     # one pub/sub connection, so Redis refusing new connections does not stop a
     # subscribe while it stays open. Losing it closes every socket with 1013
     # (test_a_connection_cut_in_the_middle_closes_with_1013); a subscribe Redis
