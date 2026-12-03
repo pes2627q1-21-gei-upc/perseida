@@ -8,9 +8,10 @@ export interface PanelSection {
 
 /**
  * Sections of the panel. Each user story adds its own entry here (and its route in
- * `src/app/(admin)/panel/`): reports (TG-80) is the first; users (TG-78) and supervision and
- * metrics (TG-79) are still to come.
+ * `src/app/(admin)/panel/`): reports (TG-80) and supervision and metrics (TG-79); users
+ * (TG-78) still to come.
  */
 export const PANEL_SECTIONS: readonly PanelSection[] = [
   { href: '/panel/reports', titleKey: 'admin.reports.title' },
+  { href: '/panel/supervision', titleKey: 'admin.supervision.title' },
 ];

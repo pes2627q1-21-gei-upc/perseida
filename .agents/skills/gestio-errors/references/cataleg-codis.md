@@ -180,6 +180,15 @@ Textos aprovats per la persona responsable (TG-80). `INSUFFICIENT_ROLE` (cua de 
 | `REPORT_ALREADY_RESOLVED` | 409 | `ConflictError` | No | Aquesta denúncia ja s'ha resolt. | Esta denuncia ya se ha resuelto. | This report has already been resolved. | domain/reports (resoldre una denúncia que ja no és pendent; cua de moderació) |
 | `INVALID_REPORT_RESOLUTION` | 422 | `ValidationError` | No | (no arriba al client) | (no arriba al client) | (no arriba al client) | domain/reports (resoldre com a `pending`: el client només envia `reviewed` o `dismissed`) |
 
+## Codis de la supervisió del panell (TG-79)
+
+Textos pendents d'aprovació a la review de la PR de TG-79. Clau i18n `errors.<CODE>` als tres idiomes.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `SUPERVISION_INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més esdeveniments. Torna a carregar la llista. | No se han podido cargar más eventos. Vuelve a cargar la lista. | More events could not be loaded. Reload the list. | application/supervision (`cursor` de `GET /api/admin/events` que l'API no ha donat) |
+| `SUPERVISION_INVALID_RANGE` | 422 | `ValidationError` | No | La data final no pot ser anterior a la inicial. | La fecha final no puede ser anterior a la inicial. | The end date can't be before the start date. | domain/supervision (`starts_to` anterior a `starts_from`) |
+
 ## Taula plantilla
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |

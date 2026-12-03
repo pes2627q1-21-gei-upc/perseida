@@ -76,6 +76,7 @@ from app.infrastructure.scheduler.dependencies import (
 )
 from app.infrastructure.scheduler.jobs import register_jobs
 from app.infrastructure.streaks.router import router as streaks_router
+from app.infrastructure.supervision.router import router as supervision_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
 from app.infrastructure.users.router import router as users_router
@@ -115,6 +116,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     expire_on_commit=False,
                 )
                 app.state.session_factory = session_factory
+                # Single-flight of the supervision metrics (TG-79, ADR-0017).
+                app.state.supervision_metrics_lock = asyncio.Lock()
                 app.state.health_service = build_health_service(
                     session_factory, redis, scheduler
                 )
@@ -249,6 +252,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router, prefix="/api")
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
+    app.include_router(supervision_router, prefix="/api")
     app.include_router(observation_zones_router, prefix="/api")
     app.include_router(asteroids_router, prefix="/api")
     install_openapi_cleanup(app)

@@ -44,11 +44,18 @@ describe('PanelHome (TG-77 criteri 6)', () => {
     expect(screen.getByRole('header', { name: WELCOME })).toBeOnTheScreen();
   });
 
-  // TG-80: the reports queue is the first section of the panel; TG-78 and TG-79 add theirs.
+  // TG-80: the reports queue is the first section of the panel; TG-79 adds supervision.
   it('registers the reports section of TG-80', () => {
     expect(PANEL_SECTIONS).toContainEqual({
       href: '/panel/reports',
       titleKey: 'admin.reports.title',
+    });
+  });
+
+  it('registers the supervision section of TG-79', () => {
+    expect(PANEL_SECTIONS).toContainEqual({
+      href: '/panel/supervision',
+      titleKey: 'admin.supervision.title',
     });
   });
 
@@ -60,6 +67,14 @@ describe('PanelHome (TG-77 criteri 6)', () => {
     await fireEvent.press(screen.getByRole('link', { name: 'Denúncies' }));
 
     expect(mockPush).toHaveBeenCalledWith('/panel/reports');
+  });
+
+  it('shows the card «Supervisió» that opens the supervision section (TG-79)', async () => {
+    await renderHome();
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Supervisió' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/panel/supervision');
   });
 
   describe('with sections registered by other user stories', () => {

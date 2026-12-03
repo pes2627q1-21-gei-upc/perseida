@@ -214,6 +214,19 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 - **Sense límit d'escriptura per usuària** a `POST /api/reports` (a diferència dels posts, TG-645): només el `UNIQUE` per contingut impedeix repetir una denúncia. Decidit a TG-80 (01/12/2026): no s'afegeix en aquesta US, perquè implica un port, una configuració i tests nous i el pla no el preveia; queda per a una US de seguiment si es vol inundar la cua amb denúncies de continguts diferents.
 - Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`); vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
 
+## Supervisió del panell (TG-79)
+
+Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-79)]]). Només rols `admin` i `moderator` (`require_role`): la resta rep 403 `INSUFFICIENT_ROLE`. Codi a `app/*/supervision`; el domini i l'aplicació no importen cap altra feature (contracte d'import-linter), i el repositori (infraestructura) llegeix les taules d'usuaris, ràtxes, esdeveniments, subscripcions, publicacions, sortides i xats.
+
+| Endpoint | Funció |
+|---|---|
+| `GET /api/admin/metrics` | Xifres agregades: usuaris (comptes `active` no esborrats), actius avui i en els últims 7 dies (inici de sessió o ratxa), registres nous, subscripcions, publicacions, sortides i missatges de xat (sales i directe) dels últims 7 i 30 dies. Els períodes són dies sencers en UTC, avui inclòs (`UsageWindows`). L'activitat compta totes les files, sigui quin sigui l'estat del compte de l'autor. Cache a Redis de 5 minuts (`supervision:metrics`) i un sol càlcul alhora per worker. Cap dada personal |
+| `GET /api/admin/events` | Esdeveniments amb el nombre de subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc i paginats per cursor (`limit` 1-100, 20 per defecte). Filtres: `category` i `starts_from`/`starts_to` (dies UTC, tots dos inclosos). 422 `SUPERVISION_INVALID_CURSOR` o `SUPERVISION_INVALID_RANGE` |
+
+- **Sense índexs nous (decisió de TG-79):** les mètriques filtren per `created_at`/`sent_at`/`last_login_at` sense índex, és a dir, recorren les taules. Es calculen com a molt un cop cada 5 minuts per worker (cache i un lock per procés, creat al lifespan i injectat al servei, sense estat global de mòdul: [[0017-injeccio-de-dependencies-i-services-singleton]]) i només per al personal; un índex a cada columna alentiria cada missatge i publicació que s'escriu. Es revisarà si les taules creixen prou perquè la consulta sigui lenta.
+- **Redis caigut:** la cache falla en silenci i cada petició torna a calcular les xifres, una darrere l'altra dins del worker.
+- **Sense límit de peticions:** només hi entra el personal i les mètriques van per cache.
+
 ## US de Taiga relacionades
 
 - TG-36 (Imatge Docker del backend i publicació a GHCR)
@@ -252,6 +265,7 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 - **Zones d'observació recomanades (TG-71)**: backend implementat (`ZoneRecommendationService`, `/api/observation-zones/recommended`); l'app és TG-72 (Raquel).
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).
 - **Dispositius i push (TG-73)**: implementat (`DeviceService`, `PushService`, `FirebasePushSender`, `FcmPushNotifier`, taula `device_registrations`, `/api/devices`, `/api/devices/unregister`, baixa opcional al logout i `/api/admin/devices/push-test`); l'app Android, implementada (vegeu [[frontend#Notificacions push i registre del dispositiu (TG-73)]]).
+- **Supervisió del panell (TG-79)**: implementat (`SupervisionService`, `SqlSupervisionRepository`, `/api/admin/metrics` i `/api/admin/events`); el panell, implementat (secció «Supervisió»).
 - **Migracions Alembic (TG-41)**: pendent.
 - **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `chat_rooms` (abans `event_chat_rooms`) i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
 - **Resta de serveis (moderació real, purga i notificacions programades)**: planificat.

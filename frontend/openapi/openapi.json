@@ -4620,6 +4620,226 @@
         }
       }
     },
+    "/api/admin/metrics": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Mètriques d'ús (administració)",
+        "description": "Xifres agregades de la plataforma: usuaris, actius, registres nous i activitat dels últims 7 i 30 dies. Es calculen com a molt cada 5 minuts.",
+        "operationId": "get_usage_metrics",
+        "responses": {
+          "200": {
+            "description": "Les mètriques del moment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageMetricsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/events": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Esdeveniments publicats (administració)",
+        "description": "Llista els esdeveniments amb les seves subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc, paginats per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Es pot filtrar per categoria i per dies d'inici (UTC, tots dos inclosos).",
+        "operationId": "list_supervised_events",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "lunar",
+                    "solar",
+                    "meteor_shower",
+                    "launch"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Categoria de l'esdeveniment",
+              "title": "Category"
+            },
+            "description": "Categoria de l'esdeveniment"
+          },
+          {
+            "name": "starts_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Primer dia d'inici (YYYY-MM-DD, UTC)",
+              "title": "Starts From"
+            },
+            "description": "Primer dia d'inici (YYYY-MM-DD, UTC)"
+          },
+          {
+            "name": "starts_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Últim dia d'inici (YYYY-MM-DD, UTC)",
+              "title": "Starts To"
+            },
+            "description": "Últim dia d'inici (YYYY-MM-DD, UTC)"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Esdeveniments per pàgina",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Esdeveniments per pàgina"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una pàgina d'esdeveniments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupervisedEventPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cursor invàlid (`SUPERVISION_INVALID_CURSOR`), rang de dates invertit (`SUPERVISION_INVALID_RANGE`) o paràmetres mal formats (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observation-zones/recommended": {
       "get": {
         "tags": [
@@ -7371,6 +7591,104 @@
         ],
         "title": "StreakResponse"
       },
+      "SupervisedEventPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SupervisedEventResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "De l'inici més tardà al més primerenc"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor opac de la pàgina següent; `null` si no n'hi ha més"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SupervisedEventPageResponse"
+      },
+      "SupervisedEventResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador de l'esdeveniment"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Títol"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Categoria de l'esdeveniment"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Font de les dades"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At",
+            "description": "Inici (UTC)"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At",
+            "description": "Final (UTC)"
+          },
+          "subscriptions": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Subscriptions",
+            "description": "Subscripcions"
+          },
+          "posts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Posts",
+            "description": "Publicacions"
+          },
+          "outings": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Outings",
+            "description": "Sortides"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "category",
+          "source",
+          "starts_at",
+          "ends_at",
+          "subscriptions",
+          "posts",
+          "outings"
+        ],
+        "title": "SupervisedEventResponse"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -7437,6 +7755,67 @@
         ],
         "title": "UpdateUserRequest"
       },
+      "UsageMetricsResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At",
+            "description": "Moment del càlcul (UTC)"
+          },
+          "total_users": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Users",
+            "description": "Comptes actius no esborrats"
+          },
+          "active_today": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Active Today",
+            "description": "Usuaris amb inici de sessió o ratxa avui (dia UTC)"
+          },
+          "active_last_7_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Active Last 7 Days",
+            "description": "Usuaris amb inici de sessió o ratxa en els últims 7 dies UTC"
+          },
+          "new_users": {
+            "$ref": "#/components/schemas/WindowCountsResponse",
+            "description": "Registres nous de comptes actius no esborrats"
+          },
+          "subscriptions": {
+            "$ref": "#/components/schemas/WindowCountsResponse",
+            "description": "Subscripcions a esdeveniments"
+          },
+          "posts": {
+            "$ref": "#/components/schemas/WindowCountsResponse",
+            "description": "Publicacions"
+          },
+          "outings": {
+            "$ref": "#/components/schemas/WindowCountsResponse",
+            "description": "Sortides creades"
+          },
+          "chat_messages": {
+            "$ref": "#/components/schemas/WindowCountsResponse",
+            "description": "Missatges de xat (sales i xat directe)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "total_users",
+          "active_today",
+          "active_last_7_days",
+          "new_users",
+          "subscriptions",
+          "posts",
+          "outings",
+          "chat_messages"
+        ],
+        "title": "UsageMetricsResponse"
+      },
       "UserResponse": {
         "properties": {
           "id": {
@@ -7499,6 +7878,28 @@
           "created_at"
         ],
         "title": "UserResponse"
+      },
+      "WindowCountsResponse": {
+        "properties": {
+          "last_7_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Last 7 Days",
+            "description": "Últims 7 dies sencers en UTC, avui inclòs"
+          },
+          "last_30_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Last 30 Days",
+            "description": "Últims 30 dies sencers en UTC, avui inclòs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "last_7_days",
+          "last_30_days"
+        ],
+        "title": "WindowCountsResponse"
       }
     },
     "securitySchemes": {

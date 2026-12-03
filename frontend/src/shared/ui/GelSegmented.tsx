@@ -25,6 +25,11 @@ interface Props<T extends string> {
    * filter or set something (announced as radio buttons, checked or not).
    */
   kind?: 'tabs' | 'choice';
+  /**
+   * Lets the options go onto another line when they do not fit (many options on a narrow
+   * screen, TG-79). Off by default: two or three options always share one line.
+   */
+  wrap?: boolean;
 }
 
 /**
@@ -37,6 +42,7 @@ export function GelSegmented<T extends string>({
   onChange,
   accessibilityLabel,
   kind = 'tabs',
+  wrap = false,
 }: Props<T>) {
   const theme = useTheme();
   const { gel, surface, text, focusRing } = theme.colors;
@@ -49,8 +55,10 @@ export function GelSegmented<T extends string>({
       accessibilityLabel={accessibilityLabel}
       style={[
         styles.track,
+        wrap && styles.wrap,
         {
-          borderRadius: theme.radii.pill,
+          // A wrapped track has more than one line: a pill would cut its corners.
+          borderRadius: wrap ? theme.radii.lg : theme.radii.pill,
           borderColor: surface.glassBorder,
           padding: theme.spacing.xs,
           gap: theme.spacing.xs,
@@ -78,7 +86,8 @@ export function GelSegmented<T extends string>({
             onFocus={() => setFocusedValue(option.value)}
             onBlur={() => setFocusedValue((current) => (current === option.value ? null : current))}
             style={{
-              flex: 1,
+              // Wrapped, each option keeps the width of its text and the line shares the rest.
+              ...(wrap ? { flexGrow: 1 } : { flex: 1 }),
               minHeight: theme.touch.min,
               borderRadius: theme.radii.pill,
               overflow: 'hidden',
@@ -113,6 +122,7 @@ export function GelSegmented<T extends string>({
 
 const styles = StyleSheet.create({
   track: { flexDirection: 'row', borderWidth: 1 },
+  wrap: { flexWrap: 'wrap' },
   highlight: { position: 'absolute', top: 0, left: 0, right: 0 },
   content: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });
