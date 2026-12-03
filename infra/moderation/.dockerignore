@@ -1,0 +1,6 @@
+# Llista d'admesos: al context només hi entra el que la imatge copia.
+*
+!pyproject.toml
+!uv.lock
+!app/**/*.py
+!MODELS_NOTICE.txt

@@ -4,6 +4,8 @@ import uuid
 from pydantic import BaseModel, ConfigDict
 
 from app.application.shared.cursor import decode_cursor, encode_cursor
+from app.application.shared.error_codes import RATE_LIMITED
+from app.application.shared.errors import ExternalServiceError, RateLimitedError
 from app.domain.reports.errors import (
     CANNOT_REPORT_OWN_CONTENT,
     INVALID_CURSOR,
@@ -17,7 +19,11 @@ from app.domain.reports.models import (
     ReportReason,
     ReportStatus,
 )
-from app.domain.reports.ports import ContentReportRepository, ReportableContent
+from app.domain.reports.ports import (
+    ContentReportRepository,
+    ReportableContent,
+    ReportRateLimiter,
+)
 from app.domain.shared.errors import BusinessRuleViolation, NotFoundError
 
 logger = logging.getLogger(__name__)
@@ -38,10 +44,31 @@ class ReportService:
     """Application use cases for reporting content and reviewing the reports."""
 
     def __init__(
-        self, reports: ContentReportRepository, content: ReportableContent
+        self,
+        reports: ContentReportRepository,
+        content: ReportableContent,
+        limiter: ReportRateLimiter,
+        *,
+        retry_after_seconds: int,
     ) -> None:
         self._reports = reports
         self._content = content
+        self._limiter = limiter
+        self._retry_after_seconds = retry_after_seconds
+
+    async def _check_report_rate(self, reporter_id: uuid.UUID) -> None:
+        # Fail open: Redis is only a cache (ADR-0005), so a down counter
+        # must not block reporting content.
+        try:
+            allowed = await self._limiter.hit(reporter_id)
+        except ExternalServiceError:
+            logger.warning(
+                "Report rate limiter unavailable; allowing the report",
+                exc_info=True,
+            )
+            return
+        if not allowed:
+            raise RateLimitedError(RATE_LIMITED, retry_after=self._retry_after_seconds)
 
     async def create_report(
         self,
@@ -52,6 +79,7 @@ class ReportService:
         details: str | None = None,
     ) -> ContentReport:
         """Report a content. The repository rejects a repeated report."""
+        await self._check_report_rate(reporter_id)
         content = await self._content.find(content_type, content_id, reporter_id)
         if content is None:
             raise NotFoundError(

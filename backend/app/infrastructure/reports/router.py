@@ -61,6 +61,20 @@ _STAFF_ONLY = _problem(
     f"és suspès (`{ACCOUNT_SUSPENDED}`) o esborrat (`{ACCOUNT_DELETED}`)."
 )
 _MODERATOR_OR_ADMIN = Depends(require_role(Role.MODERATOR, Role.ADMIN))
+# Sent by the API (TG-786): per-user limit on reporting content.
+_REPORT_RATE_LIMITED = _problem(
+    "Massa denúncies (`RATE_LIMITED`): per defecte, més de 5 per usuària cada "
+    "60 s (configurable amb `REPORTS_WRITE_RATE_LIMIT` i "
+    "`REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). La capçalera `Retry-After` "
+    "indica quants segons cal esperar."
+) | {
+    "headers": {
+        "Retry-After": {
+            "description": "Segons que cal esperar abans de tornar a denunciar.",
+            "schema": {"type": "integer"},
+        }
+    }
+}
 
 
 @router.post(
@@ -95,6 +109,7 @@ _MODERATOR_OR_ADMIN = Depends(require_role(Role.MODERATOR, Role.ADMIN))
             f"(`{REPORT_DETAILS_TOO_LONG}`) o el cos és mal format "
             "(`VALIDATION_ERROR`)."
         ),
+        429: _REPORT_RATE_LIMITED,
         503: _UNAVAILABLE,
     },
 )

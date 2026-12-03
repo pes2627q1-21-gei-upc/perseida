@@ -1,8 +1,55 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { MapStatus } from './MapStatus';
 
+beforeEach(() => jest.clearAllMocks());
+afterEach(() => jest.restoreAllMocks());
+
 describe('MapStatus', () => {
+  // The panel of a reminder whose event no longer exists appears on its own, after a tap on a
+  // notification: the screen reader focus must land on it, not stay on whatever was behind.
+  it('moves the screen reader focus to the dismissible error when it appears', async () => {
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
+
+    await render(<MapStatus state="error" code="EVENT_NOT_FOUND" onDismiss={jest.fn()} />);
+
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
+  });
+
+  it('on the web the error takes the focus itself, without native accessibility events', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
+
+    await render(<MapStatus state="error" code="EVENT_NOT_FOUND" onDismiss={jest.fn()} />);
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('says the event of a reminder is no longer available with its own error code', async () => {
+    await render(
+      <MapStatus state="error" code="REMINDER_EVENT_UNAVAILABLE" onDismiss={jest.fn()} />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Aquest esdeveniment ja no està disponible.',
+    );
+  });
+
+  it('leaves the focus alone for the other errors', async () => {
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
+
+    await render(<MapStatus state="error" code="INTERNAL_ERROR" onRetry={jest.fn()} />);
+
+    expect(focus).not.toHaveBeenCalled();
+  });
+
   it('shows that the events are loading, for screen readers too (criterion 5)', async () => {
     await render(<MapStatus state="loading" />);
 

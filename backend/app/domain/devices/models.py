@@ -35,6 +35,8 @@ class PushNotification(BaseModel):
     title: str
     body: str
     data: dict[str, str] = {}
+    # Android notification channel; None uses the app's default one.
+    android_channel_id: str | None = None
 
 
 class DeviceRegistration(BaseModel):

@@ -382,6 +382,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/events/{event_id}/push-test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Push de prova d'un recordatori d'esdeveniment (admin)
+     * @description Envia a l'administrador que fa la crida, i només a ell, el recordatori de l'esdeveniment, en el seu idioma preferit i amb el temps d'antelació més proper ja arribat (o 1 dia). No registra res al registre de lliuraments. Un administrador sense dispositius respon `sent: 0`.
+     */
+    post: operations['push_test_event'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/events/{event_id}/subscription': {
     parameters: {
       query?: never;
@@ -3451,6 +3471,82 @@ export interface operations {
       };
     };
   };
+  push_test_event: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Quants dispositius de l'administrador l'han rebut. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PushTestResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'identificador no és un UUID (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El proveïdor de push no respon (`PUSH_UNAVAILABLE`), no es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
   subscribe_to_event: {
     parameters: {
       query?: never;
@@ -4834,6 +4930,17 @@ export interface operations {
       /** @description El contingut és propi (`CANNOT_REPORT_OWN_CONTENT`), els detalls passen de 500 caràcters (`REPORT_DETAILS_TOO_LONG`) o el cos és mal format (`VALIDATION_ERROR`). */
       422: {
         headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa denúncies (`RATE_LIMITED`): per defecte, més de 5 per usuària cada 60 s (configurable amb `REPORTS_WRITE_RATE_LIMIT` i `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          /** @description Segons que cal esperar abans de tornar a denunciar. */
+          'Retry-After'?: number;
           [name: string]: unknown;
         };
         content: {

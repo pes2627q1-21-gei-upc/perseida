@@ -16,7 +16,7 @@ from app.infrastructure.notifications.tables import NotificationPreferenceRow
 METRES_PER_KM = 1000
 
 
-def _to_entity(row: NotificationPreferenceRow) -> NotificationPreference:
+def preference_to_entity(row: NotificationPreferenceRow) -> NotificationPreference:
     location = (
         None
         if row.latitude is None or row.longitude is None
@@ -60,6 +60,23 @@ def _within_own_radius(location: Location) -> ColumnElement[bool]:
     )
 
 
+def preference_matches(
+    category: NotificationCategory, location: Location | None
+) -> ColumnElement[bool]:
+    """The preference includes ``category`` and, when the event has a ``location``,
+    has none or the event is within its own radius. Shared with the reminders."""
+    has_category = col(NotificationPreferenceRow.categories).contains([category.value])
+    if location is None:
+        return has_category
+    return and_(
+        has_category,
+        or_(
+            col(NotificationPreferenceRow.latitude).is_(None),
+            _within_own_radius(location),
+        ),
+    )
+
+
 class SqlNotificationPreferenceRepository:
     """Notification preferences stored in PostgreSQL. Each call uses its own
     session."""
@@ -76,7 +93,7 @@ class SqlNotificationPreferenceRepository:
                     )
                 )
             ).scalar_one_or_none()
-            return None if row is None else _to_entity(row)
+            return None if row is None else preference_to_entity(row)
 
     async def save(self, preference: NotificationPreference) -> None:
         values = {
@@ -113,20 +130,9 @@ class SqlNotificationPreferenceRepository:
     async def list_matching(
         self, category: NotificationCategory, location: Location | None
     ) -> list[NotificationPreference]:
-        has_category = col(NotificationPreferenceRow.categories).contains(
-            [category.value]
-        )
-        condition = has_category
-        if location is not None:
-            condition = and_(
-                has_category,
-                or_(
-                    col(NotificationPreferenceRow.latitude).is_(None),
-                    _within_own_radius(location),
-                ),
-            )
+        condition = preference_matches(category, location)
         async with self._session_factory() as session:
             result = await session.execute(
                 select(NotificationPreferenceRow).where(condition)
             )
-            return [_to_entity(row) for row in result.scalars()]
+            return [preference_to_entity(row) for row in result.scalars()]

@@ -1,5 +1,6 @@
 import uuid
 
+from app.application.shared.errors import ExternalServiceError
 from app.domain.reports.errors import (
     ALREADY_REPORTED,
     REPORT_ALREADY_RESOLVED,
@@ -104,3 +105,18 @@ class FakeReportableContent:
         reporter_id: uuid.UUID,
     ) -> ReportedContent | None:
         return self.contents.get((content_type, content_id))
+
+
+class FakeReportRateLimiter:
+    """ReportRateLimiter fake: allows, denies or fails, and records every hit."""
+
+    def __init__(self, *, allowed: bool = True, fails: bool = False) -> None:
+        self.allowed = allowed
+        self.fails = fails
+        self.hits: list[uuid.UUID] = []
+
+    async def hit(self, user_id: uuid.UUID) -> bool:
+        self.hits.append(user_id)
+        if self.fails:
+            raise ExternalServiceError("PUBSUB_UNAVAILABLE")
+        return self.allowed

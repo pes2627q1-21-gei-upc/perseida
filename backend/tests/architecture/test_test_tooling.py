@@ -461,3 +461,16 @@ def test_tg384_frontend_audit_check_rejects_a_step_outside_frontend() -> None:
 
     with pytest.raises(AssertionError, match="must run in frontend/"):
         _assert_frontend_audit(without)
+
+
+def test_tg101_sonar_fails_instead_of_being_skipped_when_a_needed_job_fails() -> None:
+    """GitHub counts a skipped required check as passed, so ``sonar`` (required)
+    must always run and fail when a job it needs fails or is cancelled."""
+    job = _job(CI_WORKFLOW.read_text(encoding="utf-8"), "sonar")
+
+    assert re.search(r"^    if: always\(\)\s*$", job, re.MULTILINE), job
+    first = _steps_with_comments(job)[0]
+    assert "contains(needs.*.result, 'failure')" in first, first
+    assert "contains(needs.*.result, 'cancelled')" in first, first
+    assert re.search(r"run:\s*exit 1\b", first), first
+    _assert_blocking(first)

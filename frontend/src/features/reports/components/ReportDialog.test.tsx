@@ -251,6 +251,11 @@ describe('ReportDialog, when the server refuses (TG-80 criteri 1)', () => {
       "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
     ],
     [failure('VALIDATION_ERROR', 422), 'Revisa les dades introduïdes.'],
+    // TG-786: límit de denúncies per usuària.
+    [
+      failure('RATE_LIMITED', 429, true),
+      'Hi ha molta activitat ara mateix. Espera una mica i torna-ho a provar.',
+    ],
   ])('says %p inside the dialog, as an alert, and keeps it open', async (error, message) => {
     mockCreateReport.mockRejectedValue(error);
     const { onClose, onReported } = await renderDialog();
