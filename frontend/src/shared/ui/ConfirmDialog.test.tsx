@@ -155,6 +155,17 @@ describe('ConfirmDialog, long content (TG-80, text size and keyboard)', () => {
     expect(maxHeight as number).toBeLessThan(windowHeight);
   });
 
+  // `confirm-dialog-keyboard` is the KeyboardAvoidingView of the dialog. Its host view does not
+  // keep `behavior`, and Jest has no layout to measure: how far it moves is checked on a device.
+  it('keeps the panel, its field and its buttons inside the view that avoids the keyboard (WCAG 2.4.11)', async () => {
+    await renderDialog({ children: <Text>Motius de la denúncia</Text> });
+
+    const avoiding = screen.getByTestId('confirm-dialog-keyboard');
+    expect(within(avoiding).getByTestId('confirm-dialog-content')).toBeOnTheScreen();
+    expect(within(avoiding).getByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+    expect(within(avoiding).getByRole('button', { name: 'Cancel·la' })).toBeOnTheScreen();
+  });
+
   it('keeps both buttons outside the scrollable part, so they are never covered', async () => {
     await renderDialog({ children: <Text>Motius de la denúncia</Text> });
 
