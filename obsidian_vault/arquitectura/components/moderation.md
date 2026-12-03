@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-03"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68"]
-font: "US TG-101 (#510); US TG-101 (#511); infra/moderation (branca feature/TG-101-moderation-inferencia); informe de l'spike de moderació (§0 i §14); ADR-0041"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -20,9 +20,58 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 
 - Python i FastAPI a `infra/moderation/`: paquet pla `app/`, sense capes hexagonals (excepció a [[0004-arquitectura-hexagonal-i-tdd-al-domini]] i [[0016-ports-i-entitats-riques-al-domini]] perquè és un microservei a part).
 - Text: regles de spam (provisionals) i, si no coincideixen, SingGuard-0.8b (GGUF Q4_K_M, llama.cpp `e5cd6e3`, `thinking_type=fast`, `enable_thinking=false`) servit per un `llama-server` fill a `127.0.0.1` (un fil, `-c 2048`, `--cache-ram 0`).
-- Imatge: `Falconsai/nsfw_image_detection` (torch `2.15.0+cpu`, un fil; `transformers` `5.25.1`; Pillow `13.0.0`). Llicència sense verificar.
-- Els pesos i el binari es llegeixen de rutes locals; el servei no descarrega res.
+- Imatge: `Falconsai/nsfw_image_detection` (torch `2.15.0+cpu`, un fil; `transformers` `5.25.1`; Pillow `13.0.0`). Llicència: apache-2.0 declarada a la fitxa.
+- Els pesos i el binari es llegeixen de rutes locals; en execució el servei no descarrega res (a la imatge, els pesos es baixen durant el build).
 - Desplegament (previst): xarxa interna sense ports, sense descàrrega de pesos en execució, `cpus: 1.0` i `mem_limit: 2300m` (límit provat amb systemd, no amb Docker).
+
+## Imatge Docker
+
+`infra/moderation/Dockerfile`, amb context `infra/moderation/`. Ordres, versions, revisions, SHA-256 i llicències: [README del servei](../../../infra/moderation/README.md#imatge-docker).
+
+| Etapa | Contingut |
+|---|---|
+| `base` | `python:3.14.9-slim` fixada per digest |
+| `llama-build` | compila `llama-server` |
+| `deps` | entorn virtual de producció amb `uv` |
+| `runtime` | el servei sense pesos; és l'única que construeix la CI (vegeu [[qualitat]]) |
+| `download` | baixa els pesos per revisió fixada |
+| `verify` | comprova els SHA-256 |
+| `model` (per defecte) | `runtime` més els pesos verificats |
+
+- Els pesos van **dins la imatge**: es baixen al build per revisió i es comproven amb SHA-256.
+- Usuari amb UID 1001, port 8000, sense `HEALTHCHECK`.
+- No necessita xarxa en execució (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`).
+- `llama.cpp` es compila a la imatge amb una biblioteca de CPU per variant, que es tria en arrencar (`GGML_NATIVE=OFF`, `GGML_BACKEND_DL=ON`, `GGML_CPU_ALL_VARIANTS=ON`), sense UI ni TLS.
+- Els paquets apt no tenen versió fixada.
+- La baixada fa 3 intents per fitxer (60 s com a màxim sense resposta i 900 s per intent). Amb menys d'uns 0,6 MB/s, aquest límit no permet baixar el GGUF.
+
+### Llicències
+
+- SingGuard: Apache-2.0 declarada a la fitxa. Falconsai: apache-2.0 declarada a la fitxa.
+- La imatge completa porta els avisos dels pesos a `/models/NOTICE` i la llicència MIT de llama.cpp a `/opt/llama/LICENSE`.
+
+> [!todo] Pendent de decidir abans de publicar la imatge
+> No s'ha decidit si la imatge es publicarà. Abans caldria resoldre els avisos de llicència de les biblioteques incloses a llama.cpp i la procedència dels models base.
+
+### Mesures locals
+
+> [!warning] No són de la VM
+> Portàtil, perfil `balanced`, sense `cpus` ni `mem_limit`. Són orientatives.
+
+| Mesura | Resultat |
+|---|---|
+| Build de `runtime` des de zero | 282 s |
+| `/health` 200 des de l'arrencada | uns 13 s |
+| Avaluació d'un text | uns 1 s |
+| Avaluació d'una imatge llisa | uns 0,4 s |
+| `docker stop` amb els models carregats | uns 1,1 s, codi 0 |
+| `docker stop` durant la càrrega (dues execucions) | uns 0,35-0,7 s, codi 0 |
+| `.Size` de `runtime` | 1793 MiB |
+| `.Size` de `model` | 3417 MiB |
+
+Dins la imatge: entorn virtual 1,29 GB, pesos 871 MB i llama 43 MB.
+
+**No provat:** CPU Broadwell, memòria dins Docker i espai a la VM.
 
 ## Interfícies
 
@@ -56,7 +105,7 @@ Una sortida del model de tipus erroni o una puntuació no vàlida (en imatge, es
 
 - Les avaluacions es fan d'una en una, text i imatge comparteixen torn; `/health` respon mentrestant.
 - `/health` respon 200 quan els dos models s'han carregat i el de text s'ha escalfat. Qualsevol `BaseException` durant la càrrega o l'escalfament acaba el procés.
-- Si `llama-server` mor, el servei acaba amb codi 1. En apagar-se, el servei atura el fill; no està cobert l'apagat mentre els models encara es carreguen.
+- Si `llama-server` mor, el servei acaba amb codi 1. En apagar-se amb els models carregats, el servei atura el fill; si la càrrega encara no ha acabat, el servei no l'atura. La prova `--full` (local) comprova que el contenidor, també amb `docker stop` durant la càrrega, surt sense `SIGKILL` (codi 0 o 143); no comprova com acaba el fill.
 - Temps màxims (provisionals): 60 s per petició al model de text i 120 s per arrencar `llama-server`.
 
 ## Text: categories
@@ -106,10 +155,12 @@ El temps d'espera de 10 s per al client és una proposta sense validar.
 | El model de text pot ser manipulat | Acceptat; es mesurarà per idioma a la tasca 6/7 |
 | Fals positiu | Observat en local: una frase benigna en català marcada com a `unethical` |
 | `torch` `+cpu` sense paquet per a macOS | No provat |
-| La cua de peticions no té límit | Risc de memòria; tasques 3/7 a 5/7 |
+| La cua de peticions no té límit | Risc de memòria; tasca 5/7 |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
 | Memòria conjunta amb el servei real i imatges grans | **No mesurada** a la VM (tasca 4/7); cal incloure-hi un WEBP amb transparència de 25 milions de píxels |
-| Marge de memòria | La VM tindrà com a molt uns 2,4 GiB de RAM disponible i el contenidor té previst `mem_limit: 2300m`; marge no verificat |
+| Marge de memòria | La VM tindrà com a molt uns 2,4 GiB de RAM disponible (en principi, amb tota la pila en marxa) i el contenidor té previst `mem_limit: 2300m`; marge no verificat |
+| Imatge en una CPU Broadwell i espai a la VM | **No provats** |
+| Baixada dels pesos amb connexió lenta | Amb menys d'uns 0,6 MB/s el build falla pel límit de 900 s per intent |
 
 ## Moderador provisional del xat (TG-64)
 
@@ -134,7 +185,9 @@ Això és el comportament actual. Amb [[0041-moderacio-local-asincrona-amb-singg
 
 ## Estat d'implementació
 
-en curs: contracte HTTP (tasca 1 de 7 de TG-101) i **inferència** (tasca 2 de 7, #511): regles de spam, SingGuard, Falconsai i avaluació en sèrie. Els tests usen fakes i no carreguen els models reals. No hi ha Dockerfile ni client al backend, i el servei `moderation` d'`infra/docker-compose.yml` continua sent un stub (nginx, perfil `moderation`). El xat continua amb `ApproveAllModerator`.
+en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie) i **imatge Docker** (tasca 3 de 7, #512: `Dockerfile`, prova de la imatge i job `moderation-image`, encara no executat a GitHub). Els tests de `pytest` usen fakes; els models reals només es carreguen a la prova `--full`, en local.
+
+No fet: el servei `moderation` d'`infra/docker-compose.yml` continua sent un stub (nginx, perfil `moderation`) i no hi ha client al backend. El xat continua amb `ApproveAllModerator`.
 
 ## Enllaços
 

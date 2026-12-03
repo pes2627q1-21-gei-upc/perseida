@@ -59,6 +59,46 @@ uv run bandit -c pyproject.toml -r app -ll --ignore-nosec
 uv run pip-audit
 ```
 
+## Imatge Docker
+
+El context de build és `infra/moderation/` (`Dockerfile` i `.dockerignore`; al context només hi entra el que la imatge copia). L'etapa per defecte, `model`, porta els pesos; `runtime` és el servei sense pesos.
+
+```bash
+# des de l'arrel del repositori
+docker build --target runtime -t perseida-moderation:runtime infra/moderation   # sense pesos
+docker build -t perseida-moderation infra/moderation                            # amb pesos
+
+bash infra/scripts/test-moderation-image.sh          # prova sense pesos (la de la CI)
+bash infra/scripts/test-moderation-image.sh --full   # prova la imatge completa (baixa els pesos)
+```
+
+La CI (job `moderation-image`) passa `hadolint` i la prova sense pesos: no descarrega cap model. A les PR només s'executa si canvia el `Dockerfile`, `.dockerignore`, el codi d'`app/`, `pyproject.toml`, `uv.lock`, `MODELS_NOTICE.txt`, l'script de prova o `ci.yml`; als push a `develop` i `main`, sempre. La prova `--full` es fa en local.
+
+La baixada dels pesos fa 3 intents per fitxer, amb 60 s com a màxim sense resposta i 900 s per intent. Si tots fallen, el build falla.
+
+La imatge corre amb l'UID 1001, escolta al port 8000, no porta `HEALTHCHECK` i no necessita xarxa en execució (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`). `llama-server` es compila amb una biblioteca de CPU per variant i es tria en arrencar (`GGML_NATIVE=OFF`, `GGML_BACKEND_DL=ON`, `GGML_CPU_ALL_VARIANTS=ON`), sense UI ni TLS.
+
+### Versions
+
+| Component | Versió |
+|---|---|
+| Base | `python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8` (Debian 13) |
+| uv | `0.13.5` |
+| Dependències de Python | les d'`uv.lock`, sense les de desenvolupament (`torch==2.15.0+cpu`) |
+| llama.cpp | `e5cd6e34ba1070a3e39c49d2388d7f188ef4fe35` ([repositori](https://github.com/ggml-org/llama.cpp)) |
+| Paquets apt | `build-essential`, `cmake`, `git` (compilació) i `libgomp1` (final), sense versió fixada |
+
+### Pesos i llicències
+
+| Origen i revisió | Fitxer | SHA-256 | Llicència |
+|---|---|---|---|
+| [inclusionAI/SingGuard-0.8b-GGUF](https://huggingface.co/inclusionAI/SingGuard-0.8b-GGUF) `1b9798ab5769e5764a24cf8f34b1307f2c29277b` | `Sing-Guard-0.8b-Q4_K_M.gguf` | `ffdad28c5baa6b7575b6f63c3da52577476fc6f43f1348bb7dd489692fb54f49` | Apache-2.0 declarada a la fitxa |
+| [Falconsai/nsfw_image_detection](https://huggingface.co/Falconsai/nsfw_image_detection) `96cb0d0342c7afb80cab76ecc58b265fa44da256` | `model.safetensors` | `97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830` | apache-2.0 declarada a la fitxa |
+| mateixa | `config.json` | `cd8c0a19566f199b5c64da402f1d6a9daf80d094fe6536befb060a2cc59449c2` | mateixa |
+| mateixa | `preprocessor_config.json` | `a34861a24e781942424ad790b82bc99348404a2e64ea882de88c40905851698d` | mateixa |
+
+La imatge completa inclou aquests avisos a `/models/NOTICE` (font: `MODELS_NOTICE.txt`) i la llicència MIT de llama.cpp a `/opt/llama/LICENSE`.
+
 ## Contracte
 
 | Endpoint | Petició | Resposta 200 |
