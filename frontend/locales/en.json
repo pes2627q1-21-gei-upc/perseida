@@ -391,7 +391,10 @@
     "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
     "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
     "SUPERVISION_INVALID_RANGE": "The end date can't be before the start date.",
-    "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it."
+    "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it.",
+    "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
+    "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
+    "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while."
   },
   "events": {
     "category": {
@@ -612,7 +615,10 @@
       "hint": "Share observations and tips with the community.",
       "label": "Your post",
       "publish": "Post",
-      "save": "Save"
+      "save": "Save",
+      "addPhoto": "Add a photo",
+      "removePhoto": "Remove the photo",
+      "photoPreview": "Photo to be added to the post"
     },
     "item": {
       "anonymous": "User #{{tag}}",
@@ -621,7 +627,8 @@
       "deleteHint": "Asks for confirmation before deleting the post",
       "edit": "Edit",
       "editHint": "Edits the text of your post",
-      "edited": "edited"
+      "edited": "edited",
+      "photo": "Photo of the post by {{author}}"
     },
     "list": {
       "empty": "No posts yet. Share the first one!",

@@ -391,7 +391,10 @@
     "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
     "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
     "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial.",
-    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la."
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la.",
+    "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
+    "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
+    "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona."
   },
   "events": {
     "category": {
@@ -612,7 +615,10 @@
       "hint": "Comparteix observacions i consells amb la comunitat.",
       "label": "La teva publicació",
       "publish": "Publica",
-      "save": "Desa"
+      "save": "Desa",
+      "addPhoto": "Afegeix una foto",
+      "removePhoto": "Treu la foto",
+      "photoPreview": "Foto que s’afegirà a la publicació"
     },
     "item": {
       "anonymous": "Usuari/a #{{tag}}",
@@ -621,7 +627,8 @@
       "deleteHint": "Demana confirmació abans d'esborrar la publicació",
       "edit": "Edita",
       "editHint": "Edita el text de la teva publicació",
-      "edited": "editada"
+      "edited": "editada",
+      "photo": "Foto de la publicació de {{author}}"
     },
     "list": {
       "empty": "Encara no hi ha publicacions. Comparteix la primera!",

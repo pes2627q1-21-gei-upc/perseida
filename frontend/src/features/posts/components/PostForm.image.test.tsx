@@ -60,7 +60,7 @@ describe('PostForm, a photo with the post (TG-96)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
 
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('Saturn', undefined));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('Saturn'));
   });
 
   it('TG-96 the photo can be removed before publishing', async () => {
@@ -73,7 +73,7 @@ describe('PostForm, a photo with the post (TG-96)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
 
     expect(screen.queryByLabelText(PREVIEW)).toBeNull();
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('Saturn', undefined));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('Saturn'));
   });
 
   it('TG-96 closing the gallery leaves the form as it was', async () => {
