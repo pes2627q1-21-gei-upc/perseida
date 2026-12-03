@@ -43,6 +43,16 @@ describe('GelIconButton (TG-469)', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('when it opens and closes something, says whether it is open (WCAG 4.1.2)', async () => {
+    const { rerender } = await render(
+      <GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} expanded={false} />,
+    );
+    expect(screen.getByRole('button', { name: LABEL })).toBeCollapsed();
+
+    await rerender(<GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} expanded />);
+    expect(screen.getByRole('button', { name: LABEL })).toBeExpanded();
+  });
+
   it('is a round, comfortable touch target (WCAG 2.5.8)', async () => {
     await render(<GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} />);
 

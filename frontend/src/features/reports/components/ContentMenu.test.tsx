@@ -59,6 +59,16 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
     expect(style.minHeight).toBeGreaterThanOrEqual(48);
   });
 
+  it('the button says whether the menu is open (WCAG 4.1.2)', async () => {
+    await renderMenu();
+
+    expect(trigger()).toBeCollapsed();
+    await fireEvent.press(trigger());
+    expect(trigger()).toBeExpanded();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca el menú' }));
+    expect(trigger()).toBeCollapsed();
+  });
+
   it('opens a small menu with the only option «Denunciar»', async () => {
     await renderMenu();
 
