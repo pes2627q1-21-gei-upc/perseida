@@ -8,7 +8,7 @@ font: "Review de la PR #200 (feature/TG-80-denuncies-backend), canvis sol·licit
 fase: review
 capa: infra
 regressio: "backend/tests/integration/reports/test_reportable_content.py::test_a_message_of_an_event_chat_is_hidden_without_a_subscription"
-commit: "a5c78d2c"
+commit: "5fdb37b7"
 llico: cap
 etiquetes: [error-testing, seguretat]
 ---
