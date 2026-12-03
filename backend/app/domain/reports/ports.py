@@ -30,7 +30,9 @@ class ContentReportRepository(Protocol):
     async def update(self, report: ContentReport) -> ContentReport:
         """Persist the resolution of a report, only if it is still pending.
 
-        Compare-and-set: of two concurrent resolutions the first one is kept.
+        Compare-and-set: of two concurrent resolutions the first one is kept. If
+        the resolution hides the content (``report.hides_content``), the content
+        is hidden in the same transaction.
 
         Raises:
             NotFoundError: ``REPORT_NOT_FOUND`` if the report does not exist.

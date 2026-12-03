@@ -95,6 +95,11 @@ class OutingRow(SQLModel, table=True):
             DateTime(timezone=True), nullable=False, server_default=text("now()")
         )
     )
+    # Hidden by moderation when a report of it is reviewed (TG-740); nobody sees it.
+    hidden_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
 
 
 class OutingParticipantRow(SQLModel, table=True):

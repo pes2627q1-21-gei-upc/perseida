@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import Select, exists, or_, select
+from sqlalchemy import Select, Update, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
@@ -76,6 +76,28 @@ _LOOKUPS = {
     ReportedContentType.outing: _outing,
     ReportedContentType.post: _post,
 }
+
+_TABLES: dict[ReportedContentType, Any] = {
+    ReportedContentType.chat_message: ChatMessageRow,
+    ReportedContentType.direct_message: DirectMessageRow,
+    ReportedContentType.outing: OutingRow,
+    ReportedContentType.post: PostRow,
+}
+
+
+def hide_content(content_type: ReportedContentType, content_id: uuid.UUID) -> Update:
+    """Statement that hides a content by moderation (TG-740).
+
+    Only a visible content is touched, so a second reviewed report of the same
+    content keeps the moment it was first hidden. A content deleted meanwhile
+    matches no row.
+    """
+    table = _TABLES[content_type]
+    return (
+        update(table)
+        .where(col(table.id) == content_id, col(table.hidden_at).is_(None))
+        .values(hidden_at=func.now())
+    )
 
 
 class SqlReportableContent:
