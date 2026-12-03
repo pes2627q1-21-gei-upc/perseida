@@ -23,9 +23,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GlassPanel, QuietButton, StatusPanel } from '../../../shared/ui';
+import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
@@ -153,7 +154,10 @@ function useFollow(event: ClassifiedEvent) {
   };
 }
 
-/** Why the star is disabled when the subscriptions failed, with a retry if it may work. */
+/**
+ * Why the star is disabled when the subscriptions failed, with a retry if it may work. Inline in
+ * the sheet, which is already glass: no panel of its own, and it never grows (review of #218).
+ */
 function SubscriptionsUnavailable({
   subscriptions,
 }: {
@@ -167,16 +171,14 @@ function SubscriptionsUnavailable({
       <Text style={[typography.caption, { color: colors.text.secondary }]}>
         {t('events.subscription.unavailable')}
       </Text>
-      <StatusPanel
-        state="error"
-        texts={{
-          loadingLabel: t('events.loading'),
-          retry: t('events.retry'),
-          retryHint: t('events.retryHint'),
-        }}
-        code={error.code}
-        onRetry={error.retryable ? () => void subscriptions.refetch() : undefined}
-      />
+      <SubscriptionError message={errorMessage(t, error.code, error.retryable)} />
+      {error.retryable ? (
+        <GelButton
+          label={t('events.retry')}
+          accessibilityHint={t('events.retryHint')}
+          onPress={() => void subscriptions.refetch()}
+        />
+      ) : null}
     </View>
   );
 }
