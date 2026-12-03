@@ -42,8 +42,9 @@ class LlamaServer:
             binary,
             *("-m", model),
             *("-t", "1", "-np", "1", "-c", "2048"),
-            # No prompt cache nor context checkpoints: they grow with each text.
-            *("--cache-ram", "0", "--ctx-checkpoints", "0"),
+            # No prompt cache: its default size (8192 MiB) exceeds the memory
+            # limit of the service. The actual benefit has not been measured.
+            *("--cache-ram", "0"),
             *("--host", "127.0.0.1", "--port", str(port), "--jinja"),
         ]
         # The output is discarded: it may quote the evaluated content.

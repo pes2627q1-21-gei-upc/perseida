@@ -7,8 +7,9 @@ from PIL import Image, ImageOps
 
 from app.classifiers import UnreadableImageError
 
-# Checked on the declared size, before decoding. Provisional value.
-MAX_PIXELS = 50_000_000
+# Checked on the declared size, before decoding. Provisional values.
+_MAX_JPEG_PIXELS = 50_000_000  # also MPO
+_MAX_OTHER_PIXELS = 25_000_000  # PNG, WEBP and GIF
 # The processor rescales to 224: there is no point in working on a larger image.
 _WORKING_SIZE = (448, 448)
 # Pillow reports phone MPO photos through its JPEG parser.
@@ -30,7 +31,9 @@ def nsfw_probability(
 
 def _check(image: Image.Image) -> None:
     """Reject, before decoding, what is not going to be evaluated."""
-    if image.width * image.height > MAX_PIXELS:
+    jpeg = image.format in ("JPEG", "MPO")
+    limit = _MAX_JPEG_PIXELS if jpeg else _MAX_OTHER_PIXELS
+    if image.width * image.height > limit:
         raise UnreadableImageError
     # MPO (phone photos) holds extra pictures, not an animation: only the
     # first one is evaluated.

@@ -6,7 +6,7 @@ Servei de moderació de Perseida (TG-101). És un projecte independent: no impor
 
 Els proveïdors per defecte són a `app/classifiers.py`. El servei no descarrega cap pes: tots els fitxers han d'existir abans d'arrencar.
 
-- **Text:** primer les regles de spam (`app/spam.py`; si coincideixen, `flagged` amb categoria `spam` sense cridar el model) i després Sing-Guard 0.8B (GGUF) servit per un `llama-server` fill a `127.0.0.1:18081` (`-t 1 -np 1 -c 2048 --cache-ram 0 --ctx-checkpoints 0`, sense memòria cau de prompts ni punts de control de context). Només s'accepta (`allow`) si la primera línia de la sortida és `safe`. La sortida del fill es descarta.
+- **Text:** primer les regles de spam (`app/spam.py`; si coincideixen, `flagged` amb categoria `spam` sense cridar el model) i després Sing-Guard 0.8B (GGUF) servit per un `llama-server` fill a `127.0.0.1:18081` (`-t 1 -np 1 -c 2048 --cache-ram 0`; es desactiva la memòria cau de prompts, la mida per defecte de la qual, 8192 MiB, supera el límit de memòria del servei; el benefici real no s'ha mesurat). Només s'accepta (`allow`) si la primera línia de la sortida és `safe`. La sortida del fill es descarta.
 - **Imatge:** `Falconsai/nsfw_image_detection` amb `torch` (CPU, un fil) i `transformers`.
 
 Les avaluacions es fan d'una en una, text i imatge compartint torn; `/health` respon mentrestant. Si `llama-server` mor, el servei acaba amb codi 1. En apagar-se, el servei atura el fill; no està cobert l'apagat mentre els models encara es carreguen.
@@ -22,7 +22,7 @@ Les avaluacions es fan d'una en una, text i imatge compartint torn; `/health` re
 ### Límits d'imatge
 
 - Cos de `MODERATION_IMAGE_MAX_BYTES` com a màxim.
-- Més de 50 milions de píxels (mida declarada, abans de descodificar): `UNREADABLE_IMAGE`.
+- Límit de píxels (mida declarada, abans de descodificar): 50 milions per a JPEG i MPO, i 25 milions per a PNG, WEBP i GIF. Per sobre del límit: `UNREADABLE_IMAGE`.
 - Formats admesos: JPEG (també MPO), PNG, WEBP i GIF. Qualsevol altre és `UNREADABLE_IMAGE`.
 - Les imatges animades es rebutgen (`UNREADABLE_IMAGE`); de les fotos MPO només s'avalua la primera.
 - Els modes d'alta profunditat (`I`, `I;16`, `F`) es rebutgen (`UNREADABLE_IMAGE`).
@@ -34,7 +34,7 @@ Les avaluacions es fan d'una en una, text i imatge compartint torn; `/health` re
 - La qualitat de les regles de spam i dels dos models, i el llindar d'imatge.
 - La categoria de text: la resposta es talla a 8 tokens.
 - Els temps màxims: 60 s per petició al model de text i 120 s per arrencar `llama-server`.
-- El límit de 50 milions de píxels.
+- Els límits de píxels (50 i 25 milions).
 
 ### Limitacions observades en local
 
