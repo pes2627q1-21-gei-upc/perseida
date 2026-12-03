@@ -17,6 +17,7 @@ from app.application.shared.errors import (
     ApplicationError,
     ExternalServiceError,
     ForbiddenError,
+    RateLimitedError,
     UnauthorizedError,
 )
 from app.domain.shared.errors import (
@@ -120,6 +121,23 @@ def test_get_correlation_id_falls_back_to_context_var() -> None:
 
 def test_get_correlation_id_none_when_unbound() -> None:
     assert get_correlation_id(make_request()) is None
+
+
+async def test_tg786_rate_limited_with_retry_after_sends_the_header() -> None:
+    # TG-786: el 429 diu quants segons cal esperar (RFC 9110, Retry-After).
+    response = await error_handlers._handle_domain_or_application_error(
+        make_request(), RateLimitedError("RATE_LIMITED", retry_after=60)
+    )
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "60"
+
+
+async def test_tg786_rate_limited_without_retry_after_sends_no_header() -> None:
+    response = await error_handlers._handle_domain_or_application_error(
+        make_request(), RateLimitedError("RATE_LIMITED")
+    )
+    assert response.status_code == 429
+    assert "Retry-After" not in response.headers
 
 
 def test_problem_response_generates_id_when_unbound() -> None:
