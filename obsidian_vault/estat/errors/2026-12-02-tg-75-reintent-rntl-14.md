@@ -8,7 +8,7 @@ font: "CI de la PR #209 (run 46942572042); TG-75, tasca #776; verificació local
 fase: ci-mutants
 capa: frontend
 regressio: "frontend/src/features/events/components/MapScreen.reminder.test.tsx::keeps the event pending while the events fail to load, and opens it when a retry succeeds"
-commit: "a3e67216"
+commit: "c058cff7"
 llico: skill
 etiquetes: [error-testing, rntl, ci]
 ---
