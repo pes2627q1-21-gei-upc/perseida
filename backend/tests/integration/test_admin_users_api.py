@@ -731,6 +731,27 @@ async def test_a_user_id_that_is_not_a_uuid_is_a_422(
     assert error_fields(problem) == ["user_id"]
 
 
+async def test_an_unreadable_suspension_body_is_a_documented_400(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    # A body that is not JSON is answered 400 by FastAPI, so the operation must
+    # document it as problem+json, as every operation with a body (review PR #217).
+    admin = await make_admin(client, connection, tag)
+
+    response = await client.put(
+        f"{ADMIN_USERS}/{uuid.uuid4()}/suspension",
+        headers={**admin.headers, "Content-Type": "application/json"},
+        content=b"\xa5d)\x9c",
+    )
+
+    assert_problem(response, 400, "HTTP_400")
+    operation = create_app().openapi()["paths"][
+        f"{ADMIN_USERS}/{{user_id}}/suspension"
+    ]["put"]
+    content = operation["responses"]["400"]["content"]
+    assert list(content) == ["application/problem+json"]
+
+
 @pytest.mark.parametrize("verb", ["put", "delete"])
 async def test_an_unknown_account_is_a_404(
     client: AsyncClient, connection: AsyncConnection, tag: str, verb: str
