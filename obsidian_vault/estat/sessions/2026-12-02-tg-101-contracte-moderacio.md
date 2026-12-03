@@ -26,7 +26,7 @@ Fixar el contracte HTTP de `moderation` (tasca 1 de 7 de TG-101) i documentar la
 
 ## Decisions preses
 
-- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] (proposada), que substitueix [[0007-moderacio-local-kev-4b-sincrona]].
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], que substitueix [[0007-moderacio-local-kev-4b-sincrona]].
 - Contracte aprovat a la tasca 1 de 7: vegeu [[moderation]].
 
 ## Canvis al vault
