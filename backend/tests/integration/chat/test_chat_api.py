@@ -954,3 +954,60 @@ async def test_tg469_the_openapi_message_schema_has_author_and_no_author_id(
     assert "author" in schema["properties"]
     assert "author_id" not in schema["properties"]
     assert "author" in schema["required"]
+
+
+# --- hidden by moderation: TG-740 criteri 2 ------------------------------------
+
+
+async def hide_message(connection: AsyncConnection, message_id: uuid.UUID) -> None:
+    await connection.execute(
+        text("UPDATE chat_messages SET hidden_at = now() WHERE id = :id"),
+        {"id": message_id},
+    )
+
+
+async def test_tg740_a_hidden_message_stays_in_the_history_without_its_text(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    headers = await login_headers(client)
+    author = await user_id_of(client, headers)
+    event_id = await subscribed_event(client, connection, headers)
+    room_id = await seed_room(connection, event_id)
+    before = await seed_message(connection, room_id, author, NOW, "abans")
+    hidden = await seed_message(
+        connection, room_id, author, NOW + timedelta(minutes=1), "insult"
+    )
+    after = await seed_message(
+        connection, room_id, author, NOW + timedelta(minutes=2), "despres"
+    )
+    await hide_message(connection, hidden)
+
+    response = await client.get(messages_of(event_id), headers=headers)
+
+    messages = response.json()["messages"]
+    assert ids(messages) == [str(after), str(hidden), str(before)]
+    assert [(m["hidden"], m["text"]) for m in messages] == [
+        (False, "despres"),
+        (True, ""),
+        (False, "abans"),
+    ]
+    assert "insult" not in response.text
+
+
+async def test_tg740_the_rooms_show_a_hidden_last_message_without_its_text(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    headers = await login_headers(client)
+    author = await user_id_of(client, headers)
+    event_id = await subscribed_event(client, connection, headers)
+    room_id = await seed_room(connection, event_id)
+    hidden = await seed_message(connection, room_id, author, NOW, "insult")
+    await hide_message(connection, hidden)
+
+    rooms = await client.get(ROOMS, headers=headers)
+    room = await client.put(room_of(event_id), headers=headers)
+
+    for last in (rooms.json()[0]["last_message"], room.json()["last_message"]):
+        assert last["id"] == str(hidden)
+        assert (last["hidden"], last["text"]) == (True, "")
+    assert "insult" not in rooms.text + room.text
