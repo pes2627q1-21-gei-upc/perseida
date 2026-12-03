@@ -32,6 +32,7 @@ from app.infrastructure.events.tables import (  # noqa: E402, F401
     EventSubscriptionRow,
 )
 from app.infrastructure.notifications.tables import (  # noqa: E402, F401
+    EventNotificationDeliveryRow,
     NotificationPreferenceRow,
 )
 from app.infrastructure.observation_zones.tables import (  # noqa: E402, F401
@@ -48,6 +49,7 @@ from app.infrastructure.quiz.tables import (  # noqa: E402, F401
     QuizQuestionRow,
     QuizQuestionTranslationRow,
 )
+from app.infrastructure.reports.tables import ContentReportRow  # noqa: E402, F401
 from app.infrastructure.streaks.tables import StreakRow  # noqa: E402, F401
 from app.infrastructure.users.tables import (  # noqa: E402, F401
     UserIdentityRow,

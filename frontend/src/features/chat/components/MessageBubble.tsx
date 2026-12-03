@@ -1,8 +1,16 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Warning, WarningCircle } from 'phosphor-react-native';
-import { type ComponentRef, useEffect, useRef } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  type AccessibilityActionEvent,
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -21,6 +29,8 @@ import { dateTimeFormat } from '../dateFormat';
 import { rowSurface } from '../rowSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { UserName } from '../../profile/components/UserName';
+import type { ReportedContentType } from '../../reports/api/reports';
+import { ContentMenu } from '../../reports/components/ContentMenu';
 import { ActionSurface } from './ActionSurface';
 
 interface Props {
@@ -31,6 +41,8 @@ interface Props {
   onDiscard?: (clientMessageId: string) => void;
   /** It arrived while the room is open: it floats in, unless the person asked for reduced motion. */
   entering?: boolean;
+  /** What the message is when someone reports it: a message of a public room unless told otherwise. */
+  reportType?: Extract<ReportedContentType, 'chat_message' | 'direct_message'>;
 }
 
 type Styles = ReturnType<typeof createStyles>;
@@ -151,7 +163,13 @@ function useFloatIn(entering: boolean) {
  * glass tinted with the accent and the others' plain glass; a message on its way is busy and pulses, and one that did not go
  * says so in text, with an icon (never only colour), and offers to retry it next to the bubble.
  */
-export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Props) {
+export function MessageBubble({
+  item,
+  onRetry,
+  onDiscard,
+  entering = false,
+  reportType = 'chat_message',
+}: Props) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const reduceTransparency = useReduceTransparency();
@@ -160,7 +178,23 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
   // A <div> only takes the focus from code with a tab index; -1 keeps it out of the tab order.
   const webFocusable = Platform.OS === 'web' ? ({ tabIndex: -1 } as const) : {};
 
+  const [reportRequest, setReportRequest] = useState(0);
+
   const mine = item.kind === 'pending' || item.mine;
+  // Only a message of someone else that the server already has can be reported: it has an id.
+  const reportableId = item.kind === 'message' && !item.mine ? item.message.id : undefined;
+  // Only a reportable message is pressable: a long press or a custom action of a screen reader
+  // reach the same dialog as the button. The others are plain views.
+  const Bubble = reportableId ? Pressable : View;
+  const reportProps = reportableId
+    ? {
+        onLongPress: () => setReportRequest((count) => count + 1),
+        accessibilityActions: [{ name: 'report', label: t('reports.menu.report') }],
+        onAccessibilityAction: (event: AccessibilityActionEvent) => {
+          if (event.nativeEvent.actionName === 'report') setReportRequest((count) => count + 1);
+        },
+      }
+    : {};
   const surface = bubbleSurface(theme.colors, mine, reduceTransparency);
   const styles = createStyles(theme, surface, reduceTransparency);
   const you = t('chat.you');
@@ -206,12 +240,13 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
           </ActionSurface>
         )
       }
-      <View
+      <Bubble
         ref={bubble}
         testID={`chat-message-${item.key}`}
         accessible
         accessibilityLabel={label}
         accessibilityState={{ busy: sending }}
+        {...reportProps}
         {...webFocusable}
         style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOthers]}
       >
@@ -226,7 +261,15 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
             <Text style={styles.statusText}>{t('chat.message.sending')}</Text>
           </View>
         )}
-      </View>
+      </Bubble>
+      {reportableId && (
+        <ContentMenu
+          contentType={reportType}
+          contentId={reportableId}
+          reportRequest={reportRequest}
+          hiddenFromScreenReader
+        />
+      )}
       {item.kind === 'pending' && problem !== '' && (
         <>
           <ProblemNote failed={failed} text={problem} styles={styles} />

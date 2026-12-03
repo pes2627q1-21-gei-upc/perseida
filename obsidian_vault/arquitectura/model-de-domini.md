@@ -2,9 +2,9 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-01"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026)"
+data: "2026-12-02"
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75"]
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -55,7 +55,7 @@ Classes del diagrama UML de la incepció 2 (§7), agrupades pels seus quatre paq
 
 | Classe | Atributs |
 |---|---|
-| `ContentReport` | `reportId: ID`, `status: String`, `createdAt: DateTime` |
+| `ContentReport` | `reportId: ID`, `status: String`, `createdAt: DateTime`; implementat a TG-80: vegeu [[#Denúncia de contingut (implementat)]] |
 | `Notification` | `notificationId: ID`, `notificationType: String`, `scheduledAt: DateTime` |
 | `NotificationPreference` | `preferenceId: ID`, `eventType: String`, `dateCriteria: String`, `proximityCriteria: String` |
 
@@ -173,6 +173,22 @@ Mòdul `app/{domain,application,infrastructure}/devices/` (TG-73). Decisió a [[
 - **Persistència:** taula `device_registrations` (migració `c4e8a1d7b392`): `id` `UUID` amb `uuidv7()`, `user_id` amb FK a `users` `ON DELETE CASCADE` i índex, `token` `UNIQUE`, `CHECK` sobre `platform` i `created_at`/`updated_at` `timestamptz` ([[0023-convencions-del-model-de-dades]]).
 - **Esborrat de compte:** els dispositius cauen per `CASCADE` només amb l'esborrat real de la fila d'usuari.
 
+## Denúncia de contingut (implementat)
+
+Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona denuncia un missatge del xat d'esdeveniment, un missatge directe, una sortida o una publicació; un moderador o administrador revisa la cua des del panell. Resoldre només canvia l'estat: ocultar el contingut és una US a part (TG-740).
+
+| Entitat | Camps | Notes |
+|---|---|---|
+| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia |
+
+- **Enums:** `ReportedContentType` (`chat_message`, `direct_message`, `outing`, `post`; no hi ha `event`: un esdeveniment no es denuncia), `ReportReason` (`spam`, `harassment`, `offensive`, `other`) i `ReportStatus` (`pending`, `reviewed`, `dismissed`).
+- **Regles:** `details` s'ometen si queden buits i fan com a màxim 500 caràcters (`REPORT_DETAILS_TOO_LONG`). No es pot denunciar el contingut propi (`CANNOT_REPORT_OWN_CONTENT`, 422) ni dues vegades el mateix (`ALREADY_REPORTED`, 409), tampoc després que la primera denúncia es resolgui o es descarti. És volgut (criteri 3 de TG-80, confirmat a la review de la PR #200): una mateixa persona no pot insistir amb un contingut que moderació ja ha descartat, però altres persones sí que el poden denunciar. Només es resol una denúncia pendent: `resolve(pending)` és invàlid (`INVALID_REPORT_RESOLUTION`) i una ja resolta dona `REPORT_ALREADY_RESOLVED` (409).
+- **Excerpt:** `content_excerpt` és una còpia del text del contingut en el moment de denunciar, de fins a 500 caràcters (el tall el fa `create()`). No segueix les edicions ni els esborrats posteriors. Per a una sortida és el títol, més la descripció si n'hi ha. Privadesa: d'un missatge directe només es desa el missatge denunciat, no la conversa.
+- **Ports:** `ContentReportRepository` (`add`, `get`, `update`, `list_reports`) i `ReportableContent.find(content_type, content_id, reporter_id)`, que retorna `ReportedContent(author_id, excerpt)` o `None`. Un missatge directe d'una conversa on la denunciant no participa, o un missatge de xat d'una sala on no té accés (no està subscrita a l'esdeveniment ni participa a la sortida, la mateixa regla que el xat), dona el mateix `None` que un contingut inexistent: 404 `REPORTED_CONTENT_NOT_FOUND`, indistingible. L'accés es comprova en el moment de denunciar.
+- **Servei:** `ReportService` (`create_report`, `list_reports`, `resolve_report`); la resolució queda al log amb l'id de la denúncia, l'estat nou i el moderador.
+- **Persistència:** taula `content_reports` (migració `b7f4a2c9e815`): `id` amb `uuidv7()`, `reporter_id` amb FK a `users` `ON DELETE CASCADE`, `content_id` **sense FK** (apunta a quatre taules), `CHECK` sobre `content_type`, `reason` i `status`, `UNIQUE(reporter_id, content_type, content_id)` (cobreix la cursa de dues denúncies idèntiques) i índex `(status, created_at, id)` per a la cua ([[0023-convencions-del-model-de-dades]]). L'`UPDATE` de resoldre afegeix `AND status = 'pending'` perquè, de dues resolucions simultànies, es mantingui la primera.
+- **Cua:** de la denúncia més antiga a la més nova, amb cursor opac `(created_at, id)` i filtres per estat (per defecte `pending`) i tipus.
+
 ## Esdeveniment astronòmic (implementat)
 
 Entitat `AstronomicalEvent` a `app/domain/events/models.py`; port `EventRepository` a `app/domain/events/ports.py`; taula `astronomical_events` a `app/infrastructure/events/tables.py` (migració `create_astronomical_events`) i repositori de lectura `SqlEventRepository`. La va crear TG-351 en lloc de TG-50 (acord entre Raquel i Manel, 09/11/2026). Forma pública: [[contracte-esdeveniments]].
@@ -261,7 +277,7 @@ Entitat `Outing` a `app/domain/outings/models.py` (la ubicació és el `Location
 
 | Camp | Notes |
 |---|---|
-| `id` | `uuid` UUIDv7, el genera el domini; per defecte `uuidv7()` al servidor ([[0023-convencions-del-model-de-dades\|ADR-0023]]) |
+| `id` | `uuid` UUIDv7, el genera el domini; per defecte `uuidv7()` al servidor (ADR-0023, [[0023-convencions-del-model-de-dades]]) |
 | `author_id` | `uuid`, FK a `users.id` amb `ON DELETE RESTRICT` |
 | `event_id` | `uuid` o null: l'esdeveniment astronòmic relacionat. FK a `astronomical_events.id` amb `ON DELETE SET NULL` |
 | `title` | 1-120 caràcters, sense blancs als extrems ni caràcters de control |
@@ -398,6 +414,36 @@ Endpoints (privats, amb sessió; l'usuari surt de la sessió com a `GET /api/use
 | `GET /api/me/subscriptions` | Esdeveniments subscrits | `200` `EventResponse[]` ([[contracte-esdeveniments]]) |
 
 L'app els fa servir des de la pestanya Esdeveniments: l'estrella de cada fila i la pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
+
+## Recordatoris d'esdeveniments i registre de lliuraments (implementat)
+
+Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `notifications` (`app/domain/notifications/reminders.py`), cas d'ús a `app/application/notifications/event_notification_service.py` i adaptadors a `app/infrastructure/notifications/` (`delivery_log.py`, `reminder_audience.py`). Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
+
+| Peça | Què és |
+|---|---|
+| `ReminderCandidate` | Usuari que pot rebre l'avís: `user_id`, `language`, `subscribed` i `preference` (`None` si mai n'ha desat cap) |
+| `LeadTimeDecision` | Resultat de `select_lead_time`: `send` (l'antelació a enviar, si n'hi ha) i `skip` (les que es registren com a saltades) |
+| `DeliveryStatus` | `sent`, `skipped` o `failed`; qualsevol compta com a tractat i mai es torna a enviar |
+| `select_lead_time(starts_at, lead_times, now, recorded)` | Una antelació ha arribat des de `starts_at - delta` fins que l'esdeveniment comença; s'envia només la més propera arribada i no registrada, i les més llunyanes pendents es salten |
+| `reminder_lead_times(candidate)` | Antelacions de la preferència, 1 dia sense preferència i **cap** si la preferència no té categories (apagat mana sobre la subscripció) |
+| `build_reminder(event, lead_time, language)` | `PushNotification` en ca, es o en; `data = {type, event_id, category, lead_time}` i canal d'Android `event-reminders` |
+| `ReminderAudience` (port) | `candidates_for(event)`: usuaris actius amb dispositiu i subscrits, amb preferència coincident (categoria i radi) o sense preferència |
+| `ReminderDeliveryLog` (port) | `recorded(event_id)`, `claim(user, event, lead_time, status)` (cert només per a qui insereix) i `mark_failed` |
+
+`PushNotification` (TG-73) guanya el camp opcional `android_channel_id`; `FirebasePushSender` el posa a `AndroidConfig`.
+
+**Taula `event_notification_deliveries`** (migració `e5a2c8f1b7d3`, sobre `c9a4e7d1b538`):
+
+| Camp | Notes |
+|---|---|
+| `id` | `uuid` UUIDv7 (`uuidv7()`), clau primària |
+| `user_id` | FK a `users.id` amb `ON DELETE CASCADE` |
+| `event_id` | FK a `astronomical_events.id` amb `ON DELETE CASCADE`; índex `ix_event_notification_deliveries_event_id` |
+| `lead_time` | `text`, `CHECK` `1h`, `1d` o `7d` |
+| `status` | `text`, `CHECK` `sent`, `skipped` o `failed` |
+| `created_at` | `timestamptz`, `now()` per defecte |
+
+`UNIQUE (user_id, event_id, lead_time)` (`uq_event_notification_deliveries_user_id`) fa atòmic el `claim` (`INSERT ... ON CONFLICT DO NOTHING RETURNING id`) i serveix les consultes per usuari. L'expressió de coincidència de preferències (`preference_matches`, categoria i radi) és compartida amb `list_matching` de TG-74.
 
 ## Perfil públic d'un usuari (implementat)
 
@@ -554,6 +600,6 @@ Flux del motor (`AchievementService`):
 ## Enllaços
 
 - [[visio-general]], [[backend-hexagonal]], [[postgres]], [[chat]]
-- [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
+- [[0033-xat-per-esdeveniment-sala-missatge-i-flux]], [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
 - [[0004-arquitectura-hexagonal-i-tdd-al-domini]], [[0006-postgresql-postgis-font-de-veritat]]
 - [[epiques-i-us]]

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -34,6 +34,8 @@ interface Props {
   onRetry: (clientMessageId: string) => void;
   /** Drops a refused message from the room. */
   onDiscard?: (clientMessageId: string) => void;
+  /** What the messages are when someone reports them: of a public room unless told otherwise. */
+  reportType?: ComponentProps<typeof MessageBubble>['reportType'];
   listProps?: ListProps;
 }
 
@@ -82,6 +84,7 @@ export function MessageList({
   onLoadOlder,
   onRetry,
   onDiscard,
+  reportType,
   listProps,
 }: Props) {
   const { t } = useTranslation();
@@ -107,6 +110,7 @@ export function MessageList({
         onRetry={onRetry}
         onDiscard={onDiscard}
         entering={arrived.has(item.key)}
+        reportType={reportType}
       />
     );
 

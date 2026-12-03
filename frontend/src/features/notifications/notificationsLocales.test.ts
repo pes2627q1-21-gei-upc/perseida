@@ -35,6 +35,9 @@ const KEYS = [
   'proximity.radius.500',
   'proximity.denied',
   'proximity.unavailable',
+  // TG-75 (task TG-776): the Android channel of the event reminders.
+  'reminders.channel',
+  'reminders.channelDescription',
 ];
 
 /** Reads a dotted path under `notifications`; `undefined` when it does not exist. */
@@ -93,5 +96,29 @@ describe('texts of the notification preferences (TG-74)', () => {
     ['en', en, 'Notifications'],
   ])('%s has the text of the profile button', (_l, locale, name) => {
     expect(text(locale, 'profileButton')).toBe(name);
+  });
+
+  it.each([
+    [
+      'ca',
+      ca,
+      "Recordatoris d'esdeveniments",
+      "Avisos abans dels esdeveniments astronòmics que segueixes o que t'interessen.",
+    ],
+    [
+      'es',
+      es,
+      'Recordatorios de eventos',
+      'Avisos antes de los eventos astronómicos que sigues o que te interesan.',
+    ],
+    [
+      'en',
+      en,
+      'Event reminders',
+      'Alerts before the astronomical events you follow or care about.',
+    ],
+  ])('%s has the texts of the reminders channel', (_l, locale, name, description) => {
+    expect(text(locale, 'reminders.channel')).toBe(name);
+    expect(text(locale, 'reminders.channelDescription')).toBe(description);
   });
 });

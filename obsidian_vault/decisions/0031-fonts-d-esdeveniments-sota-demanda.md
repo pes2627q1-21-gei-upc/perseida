@@ -3,7 +3,7 @@ titol: "ADR-0031: Fonts d'esdeveniments astronòmics sota demanda"
 tipus: adr
 estat: proposada
 data: "2026-11-10"
-us: ["TG-50", "TG-351", "TG-64"]
+us: ["TG-50", "TG-351", "TG-64", "TG-75"]
 font: "US TG-50 i tasca #501 de Taiga; spike del 10/11/2026 (crides a ll.thespacedevs.com 2.3.0, aa.usno.navy.mil/api/eclipses/solar i /api/moon/phases, i PyPI de skyfield 1.55); decisions de Manel (SM) del 10/11/2026; backend/app/infrastructure/events/; calendaris de la IMO de 2026 i 2027 (taula 5)"
 etiquetes: [adr, backend, esdeveniments, serveis-externs, redis, cache]
 ---
@@ -56,6 +56,9 @@ Cada categoria té la seva font, darrere del port `EventSource` (nom, TTL i `fet
 ## Alternatives descartades
 
 - **Planificador que precarregui les fonts:** contradiu el patró sota demanda d'[[0005-redis-nomes-com-a-cache-lazy]] i crida les fonts encara que ningú consulti.
+
+> [!note] Matís (TG-75, 02/12/2026)
+> El planificador dels recordatoris crida `EventService.upcoming(7)` des d'una tasca periòdica, però **no precarrega les fonts pel seu compte**: només dispara el mateix refresc sota demanda, amb el mateix cache de Redis i els mateixos TTL, de manera que cap font es crida més sovint que abans. Vegeu [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
 - **Fases de la lluna de l'USNO en lloc de Skyfield:** evita la dependència, però l'USNO no té API d'eclipsis de lluna.
 - **Descarregar les efemèrides en temps d'execució:** la imatge seria més lleugera, però l'API dependria de la xarxa en arrencar.
 - **DE421 sencer (16,8 MB) baixat al Dockerfile:** el build dependria de ssd.jpl.nasa.gov i els tests necessitarien una altra còpia; el retall cobreix de sobres la vida del projecte.

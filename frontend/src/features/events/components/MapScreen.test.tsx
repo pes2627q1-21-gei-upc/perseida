@@ -17,12 +17,20 @@ const mockRouter = {
   canGoBack: jest.fn(() => true),
   push: jest.fn(),
   replace: jest.fn(),
+  setParams: jest.fn(),
 };
+const mockNavigation = { setParams: jest.fn() };
 
 // Whether the map is the screen on top (TG-352): a test sets it to false as if another screen
 // had been pushed over it, since the router is a mock here.
 let mockFocused = true;
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useNavigation: () => mockNavigation,
+  useIsFocused: () => mockFocused,
+  // TG-75: the map reads ?eventId (a reminder tap); here the screen is opened without it.
+  useLocalSearchParams: () => ({}),
+}));
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {

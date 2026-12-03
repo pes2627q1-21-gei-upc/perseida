@@ -70,7 +70,8 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0037-fonts-de-meteorologia-i-contaminacio-luminica|ADR-0037 Fonts de meteorologia i contaminació lumínica]]
 - [[0038-xat-per-sortida-sala-generalitzada-i-participants|ADR-0038 Xat per sortida: sala generalitzada i participants]]
 - [[0039-fonts-d-asteroides-propers-cad-i-sentry|ADR-0039 Fonts dels asteroides propers: CAD i Sentry de JPL]]
-- [[0040-una-connexio-de-pub-sub-per-proces|ADR-0040 Una connexió de pub/sub per procés]]
+- [[0040-recordatoris-d-esdeveniments-amb-el-planificador|ADR-0040 Recordatoris d'esdeveniments amb el planificador]]
+- [[0041-una-connexio-de-pub-sub-per-proces|ADR-0041 Una connexió de pub/sub per procés]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 

@@ -382,6 +382,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/events/{event_id}/push-test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Push de prova d'un recordatori d'esdeveniment (admin)
+     * @description Envia a l'administrador que fa la crida, i només a ell, el recordatori de l'esdeveniment, en el seu idioma preferit i amb el temps d'antelació més proper ja arribat (o 1 dia). No registra res al registre de lliuraments. Un administrador sense dispositius respon `sent: 0`.
+     */
+    post: operations['push_test_event'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/events/{event_id}/subscription': {
     parameters: {
       query?: never;
@@ -650,6 +670,66 @@ export interface paths {
     patch: operations['update_post'];
     trace?: never;
   };
+  '/api/reports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Denuncia un contingut
+     * @description Denuncia un missatge de xat, un missatge directe, una sortida o una publicació d'una altra usuària. Queda pendent de revisió. Un missatge directe només el pot denunciar qui és a la conversa, i un missatge de xat qui està subscrita a l'esdeveniment o participa a la sortida; per a la resta, és com si no existís.
+     */
+    post: operations['create_report'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/reports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cua de denúncies (moderació)
+     * @description Llista les denúncies d'un estat (per defecte, les pendents), de la més antiga a la més nova i paginades per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Només moderadors i administradors.
+     */
+    get: operations['list_reports'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/reports/{report_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Resol una denúncia (moderació)
+     * @description Marca una denúncia pendent com a revisada o descartada. No toca el contingut ni la denunciant. Només moderadors i administradors.
+     */
+    patch: operations['resolve_report'];
+    trace?: never;
+  };
   '/api/chat/rooms': {
     parameters: {
       query?: never;
@@ -832,6 +912,46 @@ export interface paths {
      * @description Espais de Spotwise a prop de la ubicació (arrodonida a 3 decimals) que encaixen amb el perfil: `watch_party` (apte per a grups, amb wifi) o `study` (silenciós; amb endolls, si n'hi ha), a 1.500 m com a màxim. En l'ordre de Spotwise; la resposta es desa 5 minuts.
      */
     get: operations['list_meeting_points'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/metrics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mètriques d'ús (administració)
+     * @description Xifres agregades de la plataforma: usuaris, actius, registres nous i activitat dels últims 7 i 30 dies. Es calculen com a molt cada 5 minuts.
+     */
+    get: operations['get_usage_metrics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Esdeveniments publicats (administració)
+     * @description Llista els esdeveniments amb les seves subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc, paginats per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Es pot filtrar per categoria i per dies d'inici (UTC, tots dos inclosos).
+     */
+    get: operations['list_supervised_events'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1218,6 +1338,24 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+    };
+    /** CreateReportRequest */
+    CreateReportRequest: {
+      /** @description Tipus de contingut denunciat (els esdeveniments no ho són) */
+      content_type: components['schemas']['ReportedContentType'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /** @description Motiu de la denúncia */
+      reason: components['schemas']['ReportReason'];
+      /**
+       * Details
+       * @description Detalls opcionals en text pla, fins a 500 caràcters un cop retallats els blancs dels extrems
+       */
+      details?: string | null;
     };
     /** DeviceResponse */
     DeviceResponse: {
@@ -2087,6 +2225,88 @@ export interface components {
       /** @description Sistema del dispositiu */
       platform: components['schemas']['Platform'];
     };
+    /** ReportPageResponse */
+    ReportPageResponse: {
+      /**
+       * Items
+       * @description De la més antiga a la més nova
+       */
+      items: components['schemas']['ReportResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /**
+     * ReportReason
+     * @description Why the reporter flags the content.
+     * @enum {string}
+     */
+    ReportReason: 'spam' | 'harassment' | 'offensive' | 'other';
+    /** ReportResponse */
+    ReportResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de la denúncia
+       */
+      id: string;
+      /**
+       * Reporter Id
+       * Format: uuid
+       * @description Usuària que denuncia
+       */
+      reporter_id: string;
+      /** @description Tipus de contingut */
+      content_type: components['schemas']['ReportedContentType'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /** @description Motiu de la denúncia */
+      reason: components['schemas']['ReportReason'];
+      /**
+       * Details
+       * @description Detalls de la denunciant; `null` si no n'ha donat
+       */
+      details: string | null;
+      /**
+       * Content Excerpt
+       * @description Còpia del text denunciat (fins a 500 caràcters) en el moment de la denúncia: es manté encara que l'autora l'editi o l'esborri. Text pla; el client no l'ha de renderitzar com a HTML.
+       */
+      content_excerpt: string;
+      /** @description Estat de revisió */
+      status: components['schemas']['ReportStatus'];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /**
+     * ReportStatus
+     * @description Review state of a report: ``pending`` until a moderator resolves it.
+     * @enum {string}
+     */
+    ReportStatus: 'pending' | 'reviewed' | 'dismissed';
+    /**
+     * ReportedContentType
+     * @description Kinds of user content that can be reported (events are not reportable).
+     * @enum {string}
+     */
+    ReportedContentType: 'chat_message' | 'direct_message' | 'outing' | 'post';
+    /** ResolveReportRequest */
+    ResolveReportRequest: {
+      /**
+       * Status
+       * @description Resolució: `reviewed` (revisada) o `dismissed` (descartada). Una denúncia ja resolta no es pot tornar a resoldre.
+       * @enum {string}
+       */
+      status: 'reviewed' | 'dismissed';
+    };
     /**
      * Role
      * @enum {string}
@@ -2109,6 +2329,70 @@ export interface components {
        * @description Dies consecutius d'activitat de la ratxa vigent
        */
       current_count: number;
+    };
+    /** SupervisedEventPageResponse */
+    SupervisedEventPageResponse: {
+      /**
+       * Items
+       * @description De l'inici més tardà al més primerenc
+       */
+      items: components['schemas']['SupervisedEventResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /** SupervisedEventResponse */
+    SupervisedEventResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      id: string;
+      /**
+       * Title
+       * @description Títol
+       */
+      title: string;
+      /**
+       * Category
+       * @description Categoria de l'esdeveniment
+       */
+      category: string;
+      /**
+       * Source
+       * @description Font de les dades
+       */
+      source: string;
+      /**
+       * Starts At
+       * Format: date-time
+       * @description Inici (UTC)
+       */
+      starts_at: string;
+      /**
+       * Ends At
+       * Format: date-time
+       * @description Final (UTC)
+       */
+      ends_at: string;
+      /**
+       * Subscriptions
+       * @description Subscripcions
+       */
+      subscriptions: number;
+      /**
+       * Posts
+       * @description Publicacions
+       */
+      posts: number;
+      /**
+       * Outings
+       * @description Sortides
+       */
+      outings: number;
     };
     /** TokenResponse */
     TokenResponse: {
@@ -2149,6 +2433,40 @@ export interface components {
       /** @description Nou idioma preferit */
       preferred_language: components['schemas']['Language'];
     };
+    /** UsageMetricsResponse */
+    UsageMetricsResponse: {
+      /**
+       * Generated At
+       * Format: date-time
+       * @description Moment del càlcul (UTC)
+       */
+      generated_at: string;
+      /**
+       * Total Users
+       * @description Comptes actius no esborrats
+       */
+      total_users: number;
+      /**
+       * Active Today
+       * @description Usuaris amb inici de sessió o ratxa avui (dia UTC)
+       */
+      active_today: number;
+      /**
+       * Active Last 7 Days
+       * @description Usuaris amb inici de sessió o ratxa en els últims 7 dies UTC
+       */
+      active_last_7_days: number;
+      /** @description Registres nous de comptes actius no esborrats */
+      new_users: components['schemas']['WindowCountsResponse'];
+      /** @description Subscripcions a esdeveniments */
+      subscriptions: components['schemas']['WindowCountsResponse'];
+      /** @description Publicacions */
+      posts: components['schemas']['WindowCountsResponse'];
+      /** @description Sortides creades */
+      outings: components['schemas']['WindowCountsResponse'];
+      /** @description Missatges de xat (sales i xat directe) */
+      chat_messages: components['schemas']['WindowCountsResponse'];
+    };
     /** UserResponse */
     UserResponse: {
       /**
@@ -2181,6 +2499,19 @@ export interface components {
        * @description Data d'alta del compte (UTC)
        */
       created_at: string;
+    };
+    /** WindowCountsResponse */
+    WindowCountsResponse: {
+      /**
+       * Last 7 Days
+       * @description Últims 7 dies sencers en UTC, avui inclòs
+       */
+      last_7_days: number;
+      /**
+       * Last 30 Days
+       * @description Últims 30 dies sencers en UTC, avui inclòs
+       */
+      last_30_days: number;
     };
   };
   responses: never;
@@ -3131,6 +3462,82 @@ export interface operations {
       };
       /** @description Error inesperat (code `INTERNAL_ERROR`). */
       500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  push_test_event: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Quants dispositius de l'administrador l'han rebut. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PushTestResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'identificador no és un UUID (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El proveïdor de push no respon (`PUSH_UNAVAILABLE`), no es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -4453,6 +4860,258 @@ export interface operations {
       };
     };
   };
+  create_report: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateReportRequest'];
+      };
+    };
+    responses: {
+      /** @description La denúncia creada, pendent de revisió. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReportResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El contingut no existeix o no el pots veure (`REPORTED_CONTENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Ja has denunciat aquest contingut (`ALREADY_REPORTED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El contingut és propi (`CANNOT_REPORT_OWN_CONTENT`), els detalls passen de 500 caràcters (`REPORT_DETAILS_TOO_LONG`) o el cos és mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa denúncies (`RATE_LIMITED`): per defecte, més de 5 per usuària cada 60 s (configurable amb `REPORTS_WRITE_RATE_LIMIT` i `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          /** @description Segons que cal esperar abans de tornar a denunciar. */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_reports: {
+    parameters: {
+      query?: {
+        /** @description Estat de les denúncies */
+        status?: components['schemas']['ReportStatus'];
+        /** @description Només les denúncies d'aquest tipus de contingut */
+        content_type?: components['schemas']['ReportedContentType'] | null;
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Denúncies per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de denúncies. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReportPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o filtre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  resolve_report: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        report_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResolveReportRequest'];
+      };
+    };
+    responses: {
+      /** @description La denúncia resolta. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReportResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La denúncia no existeix (`REPORT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La denúncia ja està resolta (`REPORT_ALREADY_RESOLVED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La resolució no és `reviewed` ni `dismissed`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
   list_my_chat_rooms: {
     parameters: {
       query?: never;
@@ -5263,6 +5922,120 @@ export interface operations {
         };
       };
       /** @description Spotwise no respon o falla (`MEETING_POINTS_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_usage_metrics: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les mètriques del moment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UsageMetricsResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_supervised_events: {
+    parameters: {
+      query?: {
+        /** @description Categoria de l'esdeveniment */
+        category?: ('lunar' | 'solar' | 'meteor_shower' | 'launch') | null;
+        /** @description Primer dia d'inici (YYYY-MM-DD, UTC) */
+        starts_from?: string | null;
+        /** @description Últim dia d'inici (YYYY-MM-DD, UTC) */
+        starts_to?: string | null;
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Esdeveniments per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina d'esdeveniments. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SupervisedEventPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`SUPERVISION_INVALID_CURSOR`), rang de dates invertit (`SUPERVISION_INVALID_RANGE`) o paràmetres mal formats (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;

@@ -92,7 +92,8 @@ describe('MessageBubble, message of the history (TG-469)', () => {
 
     await render(<MessageBubble item={item} onRetry={jest.fn()} />);
 
-    expect(screen.queryByRole('button')).not.toBeOnTheScreen();
+    // The only button of a message of someone else is «Més accions» (TG-80), not a retry.
+    expect(screen.queryByRole('button', { name: 'Reintenta' })).not.toBeOnTheScreen();
     expect(bubble(item.key).props.accessibilityState?.busy).toBeFalsy();
   });
 

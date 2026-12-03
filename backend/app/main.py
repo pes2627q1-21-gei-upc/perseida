@@ -8,6 +8,9 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.application.devices.device_service import DeviceService, PushService
+from app.application.notifications.event_notification_service import (
+    EventNotificationService,
+)
 from app.infrastructure.achievements.router import router as achievements_router
 from app.infrastructure.api.correlation import CorrelationIdMiddleware
 from app.infrastructure.api.cors import add_cors
@@ -26,6 +29,7 @@ from app.infrastructure.auth.config import AuthSettings
 from app.infrastructure.auth.dependencies import build_auth_service
 from app.infrastructure.auth.router import router as auth_router
 from app.infrastructure.cache.config import RedisSettings
+from app.infrastructure.cache.redis_cache import RedisCache
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.chat.router import router as chat_router
@@ -36,9 +40,12 @@ from app.infrastructure.direct_chat.broadcaster import DirectMessagePubSubBroadc
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
+from app.infrastructure.events.admin_router import router as events_admin_router
 from app.infrastructure.events.config import EventsSettings
+from app.infrastructure.events.dependencies import build_event_service
 from app.infrastructure.events.launch_library import LaunchLibraryEventSource
 from app.infrastructure.events.meteor_catalog import MeteorShowerCatalogSource
+from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.events.router import router as events_router
 from app.infrastructure.events.skyfield_source import SkyfieldLunarSource
 from app.infrastructure.events.subscriptions_router import (
@@ -51,6 +58,8 @@ from app.infrastructure.logging import configure_logging
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.router import router as meeting_points_router
+from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
+from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
 from app.infrastructure.notifications.router import router as notifications_router
 from app.infrastructure.observation_zones.config import OpenMeteoSettings
 from app.infrastructure.observation_zones.dependencies import (
@@ -69,12 +78,15 @@ from app.infrastructure.push.dependencies import build_push_sender, close_push_s
 from app.infrastructure.quiz.router import router as quiz_router
 from app.infrastructure.realtime.config import RealtimeSettings
 from app.infrastructure.realtime.router import router as realtime_router
+from app.infrastructure.reports.router import admin_router as reports_admin_router
+from app.infrastructure.reports.router import router as reports_router
 from app.infrastructure.scheduler.dependencies import (
     get_job_scheduler,
     get_scheduler_settings,
 )
 from app.infrastructure.scheduler.jobs import register_jobs
 from app.infrastructure.streaks.router import router as streaks_router
+from app.infrastructure.supervision.router import router as supervision_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
 from app.infrastructure.users.router import router as users_router
@@ -92,9 +104,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     spotwise_settings = SpotwiseSettings()
     open_meteo_settings = OpenMeteoSettings()
     jpl_settings = JplSettings()
-    scheduler = (
-        get_job_scheduler() if get_scheduler_settings().scheduler_enabled else None
-    )
+    scheduler_settings = get_scheduler_settings()
+    scheduler = get_job_scheduler() if scheduler_settings.scheduler_enabled else None
     timeout = redis_settings.redis_socket_timeout_seconds
     redis = Redis.from_url(
         redis_settings.redis_url,
@@ -122,6 +133,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     expire_on_commit=False,
                 )
                 app.state.session_factory = session_factory
+                # Single-flight of the supervision metrics (TG-79, ADR-0017).
+                app.state.supervision_metrics_lock = asyncio.Lock()
                 app.state.health_service = build_health_service(
                     session_factory, redis, scheduler
                 )
@@ -183,6 +196,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         SkyfieldLunarSource(),
                         MeteorShowerCatalogSource(),
                     ]
+                    # The same classes as the HTTP providers (ADR-0017). The admin
+                    # endpoint needs it even when the scheduler is disabled.
+                    event_repository = SqlEventRepository(session_factory)
+                    event_notifications = EventNotificationService(
+                        events=build_event_service(
+                            session_factory,
+                            app.state.event_sources,
+                            RedisCache(redis, redis_settings.cache_default_ttl_seconds),
+                        ),
+                        audience=SqlReminderAudience(session_factory),
+                        log=SqlReminderDeliveryLog(session_factory),
+                        push=push_service,
+                        event_repository=event_repository,
+                    )
+                    app.state.event_notification_service = event_notifications
                     app.state.nasa_http = nasa_http
                     app.state.nasa_api_key = nasa_settings.nasa_api_key
                     app.state.nasa_timeout_seconds = nasa_timeout
@@ -198,7 +226,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     outbox_task = asyncio.create_task(dispatcher.run())
                     try:
                         if scheduler:
-                            register_jobs(scheduler)
+                            register_jobs(
+                                scheduler,
+                                event_notifications,
+                                interval_seconds=(
+                                    scheduler_settings.event_notifications_interval_seconds
+                                ),
+                            )
                             scheduler.start()
                         yield
                     finally:
@@ -246,15 +280,19 @@ def create_app() -> FastAPI:
     app.include_router(devices_admin_router, prefix="/api")
     app.include_router(realtime_router, prefix="/api")
     app.include_router(events_router, prefix="/api")
+    app.include_router(events_admin_router, prefix="/api")
     app.include_router(subscriptions_router, prefix="/api")
     app.include_router(quiz_router, prefix="/api")
     app.include_router(streaks_router, prefix="/api")
     app.include_router(achievements_router, prefix="/api")
     app.include_router(outings_router, prefix="/api")
     app.include_router(posts_router, prefix="/api")
+    app.include_router(reports_router, prefix="/api")
+    app.include_router(reports_admin_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
+    app.include_router(supervision_router, prefix="/api")
     app.include_router(observation_zones_router, prefix="/api")
     app.include_router(asteroids_router, prefix="/api")
     install_openapi_cleanup(app)

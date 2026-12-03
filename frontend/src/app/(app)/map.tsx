@@ -17,6 +17,7 @@ import { toMapMarkers, toOutingMarkers } from '../../features/events/eventMarker
 import { describeEvent } from '../../features/events/formatEvent';
 import { useEventSheetActions } from '../../features/events/hooks/useEventSheetActions';
 import { useMapEvents } from '../../features/events/hooks/useEvents';
+import { useReminderEvent } from '../../features/events/hooks/useReminderEvent';
 import { useIsWide } from '../../features/events/useIsWide';
 import type { Outing } from '../../features/outings/api/outings';
 import { describeOuting } from '../../features/outings/formatOuting';
@@ -76,12 +77,35 @@ export default function MapScreen() {
   const selectedOuting = outings.find((outing) => outing.id === selectedId) ?? null;
   const closeSheet = useCallback(() => setSelectedId(null), []);
   const sheetActions = useEventSheetActions();
+  // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available
+  // (it may exist but be over).
+  const reminder = useReminderEvent({
+    events: data?.all,
+    isFetching,
+    refetch,
+    onOpen: setSelectedId,
+    onUnavailable: closeSheet,
+  });
 
   // The Outings filter does not need the events: it waits for, and fails with, the outings.
   const source = onlyOutings ? outingsQuery : { data, error: eventsError, isFetching, refetch };
   const shown = events.length + (withOutings ? outings.length : 0);
   let status: ReactNode = null;
-  if (!source.data) {
+  if (reminder.status === 'error' && reminder.error) {
+    status = (
+      <MapStatus
+        state="error"
+        code={reminder.error.code}
+        onRetry={reminder.error.retryable ? reminder.retry : undefined}
+      />
+    );
+  } else if (reminder.status === 'checking') {
+    status = <MapStatus state="loading" />;
+  } else if (reminder.notFound) {
+    status = (
+      <MapStatus state="error" code="REMINDER_EVENT_UNAVAILABLE" onDismiss={reminder.dismiss} />
+    );
+  } else if (!source.data) {
     // A retry shows the loading state again until the new answer arrives.
     status =
       source.error && !source.isFetching ? (

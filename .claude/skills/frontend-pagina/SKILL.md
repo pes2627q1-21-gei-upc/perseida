@@ -31,6 +31,7 @@ Preguntes concretes d'aquesta skill (abans d'escriure):
 ## Passos
 1. Llegeix el vault i l'estructura actual de `src/app`; reutilitza components i hooks existents.
 2. Resol les preguntes. Defineix la ruta dins del grup correcte (`src/app/(app)/...` o `src/app/(admin)/...`) i el `_layout.tsx` que li toqui (el layout fixa safe areas, capçalera i navegació).
+   - Reinicia l'estat d'avís lligat a un paràmetre de ruta quan canvia l'identificador o la pantalla perd el focus; cobreix aquestes transicions amb tests perquè no reapareguin avisos antics.
 3. Layout responsive mobile-first amb els breakpoints dels tokens; cap amplada fixa; sense scroll horitzontal; `maxWidth` de lectura a pantalles grans.
 4. Safe areas (notch/dynamic island/barra de gestos) a capçalera, barres i CTA fixos; contingut amb insets.
 5. Estats obligatoris: loading (esquelet o indicador), empty (invitació a l'acció), error (a través de l'ErrorBoundary/toast i, si cal, un estat inline amb "reintentar"; la política és a `gestio-errors`). Mai JSON/traça crus. Els tres estats hereten l'escena de cel viu: `empty` és una invitació a l'acció amb el motiu natural (no una il·lustració genèrica); `loading` és calma (bombolla o brillantor suau), no un spinner de plantilla.

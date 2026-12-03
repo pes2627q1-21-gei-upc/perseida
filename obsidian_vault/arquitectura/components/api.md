@@ -2,9 +2,9 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-12-01"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026)"
+data: "2026-12-03"
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -133,6 +133,7 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0022-logging-json-global-amb-stdlib]]
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
 - [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]
+- [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
 
 ## Publicacions d'esdeveniment (TG-628)
 
@@ -200,6 +201,47 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Limitacions:** sense límit de dispositius per usuari ni *rate limit* (fora d'abast).
 - `PUSH_UNAVAILABLE` (503, `ExternalServiceError`) és el codi d'error d'aquest mòdul; vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
 
+## Denúncies de contingut (TG-80)
+
+Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`require_role`, el rol es comprova abans de cercar res). Model a [[model-de-domini#Denúncia de contingut (implementat)]]. Errors RFC 9457: 401 `INVALID_SESSION`, 403 `INSUFFICIENT_ROLE`, `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`.
+
+| Endpoint | Funció |
+|---|---|
+| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
+| `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut. 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
+| `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED` |
+
+- **Resolució concurrent:** de dues resolucions simultànies, la segona rep 409.
+- **Límit de denúncies per usuària (TG-786):** 5 cada 60 s per defecte (`REPORTS_WRITE_RATE_LIMIT` i `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`), amb el port `ReportRateLimiter` i el `RedisSendRateLimiter` amb prefix `reports` ([[redis]]), com el límit d'escriptura dels posts (TG-645). Es comprova abans de cercar el contingut, perquè qui és al límit no pugui sondejar si un contingut existeix. En passar-se'n, 429 `RATE_LIMITED` amb `Retry-After` igual a la finestra (60 s), que és el màxim que cal esperar (decisió de Raquel, 03/12/2026). Si Redis cau, es deixa denunciar ([[0005-redis-nomes-com-a-cache-lazy|ADR-0005]]). A TG-80 (01/12/2026) es va decidir no posar-lo a la US i deixar-lo per a aquest seguiment.
+- **`Retry-After` als 429 de l'API:** `RateLimitedError` porta un `retry_after` opcional, i el handler d'errors el posa a la capçalera. Ara només l'envien les denúncies; el límit dels posts i el del xat no en porten.
+- Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`); vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
+
+## Supervisió del panell (TG-79)
+
+Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-79)]]). Només rols `admin` i `moderator` (`require_role`): la resta rep 403 `INSUFFICIENT_ROLE`. Codi a `app/*/supervision`; el domini i l'aplicació no importen cap altra feature (contracte d'import-linter), i el repositori (infraestructura) llegeix les taules d'usuaris, ràtxes, esdeveniments, subscripcions, publicacions, sortides i xats.
+
+| Endpoint | Funció |
+|---|---|
+| `GET /api/admin/metrics` | Xifres agregades: usuaris (comptes `active` no esborrats), actius avui i en els últims 7 dies (inici de sessió o ratxa), registres nous, subscripcions, publicacions, sortides i missatges de xat (sales i directe) dels últims 7 i 30 dies. Els períodes són dies sencers en UTC, avui inclòs (`UsageWindows`). L'activitat compta totes les files, sigui quin sigui l'estat del compte de l'autor. Cache a Redis de 5 minuts (`supervision:metrics`) i un sol càlcul alhora per worker. Cap dada personal |
+| `GET /api/admin/events` | Esdeveniments amb el nombre de subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc i paginats per cursor (`limit` 1-100, 20 per defecte). Filtres: `category` i `starts_from`/`starts_to` (dies UTC, tots dos inclosos). 422 `SUPERVISION_INVALID_CURSOR` o `SUPERVISION_INVALID_RANGE` |
+
+- **Sense índexs nous (decisió de TG-79):** les mètriques filtren per `created_at`/`sent_at`/`last_login_at` sense índex, és a dir, recorren les taules. Es calculen com a molt un cop cada 5 minuts per worker (cache i un lock per procés, creat al lifespan i injectat al servei, sense estat global de mòdul: [[0017-injeccio-de-dependencies-i-services-singleton]]) i només per al personal; un índex a cada columna alentiria cada missatge i publicació que s'escriu. Es revisarà si les taules creixen prou perquè la consulta sigui lenta.
+- **Redis caigut:** la cache falla en silenci i cada petició torna a calcular les xifres, una darrere l'altra dins del worker.
+- **Sense límit de peticions:** només hi entra el personal i les mètriques van per cache.
+
+## Recordatoris d'esdeveniments (TG-75)
+
+Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].
+
+- **Tasca `event-notifications`:** registrada a `register_jobs` (`app/infrastructure/scheduler/jobs.py`); cada `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` (300 per defecte, > 0) crida `EventNotificationService.run()`, que no llança mai i resumeix l'execució (`events_reviewed`, `sent`, `skipped`, `errors`) en un log. Obté els esdeveniments dels propers 7 dies amb `EventService.upcoming(7)` (mateix cache de Redis i TTL que l'API, [[0031-fonts-d-esdeveniments-sota-demanda]]).
+- **Servei al `lifespan`:** `EventNotificationService` es construeix a `app/main.py` amb les mateixes classes que els proveïdors HTTP i es desa a `app.state.event_notification_service`, també amb `SCHEDULER_ENABLED=false`.
+
+| Endpoint | Funció |
+|---|---|
+| `POST /api/admin/events/{event_id}/push-test` | Només rol `admin` (`require_role`). Envia el recordatori de l'esdeveniment als dispositius de l'administrador que crida, i només a ell, en el seu idioma preferit i amb l'antelació que tocaria ara (o 1 dia). No registra res al registre de lliuraments. 200 `{sent}` (0 si l'administrador no té dispositius); 401 `INVALID_SESSION`; 403 `INSUFFICIENT_ROLE`, `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`; 404 `EVENT_NOT_FOUND`; 422 `VALIDATION_ERROR`; 503 `PUSH_UNAVAILABLE`, `SESSION_UNAVAILABLE` o `DATABASE_UNAVAILABLE` |
+
+Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_test_event`; el contracte és a `frontend/openapi/openapi.json`.
+
 ## US de Taiga relacionades
 
 - TG-36 (Imatge Docker del backend i publicació a GHCR)
@@ -219,6 +261,7 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - TG-304 (Jerarquia d'errors i handler RFC 9457)
 - TG-629 (sortides d'observació creades pels usuaris)
 - TG-73 (integració amb FCM i registre de tokens de dispositiu)
+- TG-75 (recordatoris d'esdeveniments amb el planificador; absorbeix TG-94)
 
 ## Estat d'implementació
 
@@ -238,9 +281,11 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Zones d'observació recomanades (TG-71)**: backend implementat (`ZoneRecommendationService`, `/api/observation-zones/recommended`); l'app és TG-72 (Raquel).
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).
 - **Dispositius i push (TG-73)**: implementat (`DeviceService`, `PushService`, `FirebasePushSender`, `FcmPushNotifier`, taula `device_registrations`, `/api/devices`, `/api/devices/unregister`, baixa opcional al logout i `/api/admin/devices/push-test`); l'app Android, implementada (vegeu [[frontend#Notificacions push i registre del dispositiu (TG-73)]]).
+- **Supervisió del panell (TG-79)**: implementat (`SupervisionService`, `SqlSupervisionRepository`, `/api/admin/metrics` i `/api/admin/events`); el panell, implementat (secció «Supervisió»).
 - **Migracions Alembic (TG-41)**: pendent.
 - **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `chat_rooms` (abans `event_chat_rooms`) i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
-- **Resta de serveis (moderació real, purga i notificacions programades)**: planificat.
+- **Recordatoris d'esdeveniments (TG-75)**: implementat (`EventNotificationService`, tasca `event-notifications`, taula `event_notification_deliveries`, `/api/admin/events/{event_id}/push-test`); l'app mostra l'avís i obre l'esdeveniment (vegeu [[frontend#Recordatoris d'esdeveniments (TG-75)]]).
+- **Resta de serveis (moderació real i purga)**: planificat.
 
 ## Enllaços
 

@@ -26,6 +26,12 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
+// The call to the API of reports has its own tests: here it is the boundary.
+const mockCreateReport = jest.fn();
+jest.mock('../../reports/api/reports', () => ({
+  createReport: (...args: unknown[]) => mockCreateReport(...args),
+}));
+
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
@@ -74,6 +80,8 @@ beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockRouter.canGoBack.mockReturnValue(true);
+  mockCreateReport.mockReset();
+  mockCreateReport.mockResolvedValue({});
   me = () => jsonResponse(ME);
   remove = () => new Response(null, { status: 204 });
   fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -205,5 +213,41 @@ describe('OutingDetailScreen', () => {
       await screen.findByRole('header', { name: myOuting.title });
       expect(screen.queryByRole('button', { name: 'Edita' })).toBeNull();
     });
+  });
+});
+
+describe('OutingDetailScreen, report (TG-80 criteris 1 i 3)', () => {
+  it('offers «Més accions» to someone who is not the author and reports the outing', async () => {
+    me = () => jsonResponse(SOMEONE_ELSE);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Més accions' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+
+    await waitFor(() => expect(mockCreateReport).toHaveBeenCalledTimes(1));
+    expect(mockCreateReport.mock.calls[0]?.[0]).toMatchObject({
+      contentType: 'outing',
+      contentId: myOuting.id,
+      reason: 'spam',
+    });
+  });
+
+  it('offers nothing to report to the author, who gets the buttons to edit and delete', async () => {
+    await renderScreen();
+
+    expect(await screen.findByRole('button', { name: 'Edita' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+  });
+
+  it('offers nothing to report while it is not known who is looking (it could be the author)', async () => {
+    me = () => new Promise<Response>(() => {});
+    await renderScreen();
+
+    expect(await screen.findByRole('header', { name: myOuting.title })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
   });
 });

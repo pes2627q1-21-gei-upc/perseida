@@ -172,6 +172,7 @@ En el primer push, GitHub vincula el paquet al repositori mitjançant l'etiqueta
 | `REDIS_HOST` | Variable | `redis` (àlies de xarxa del servei de cache) |
 | `REDIS_PORT`, `CACHE_DEFAULT_TTL_SECONDS` | Variable | Port de Redis i TTL per defecte de la cache |
 | `SCHEDULER_ENABLED`, `SCHEDULER_TIMEZONE` | Variable | Interruptor del planificador i fus horari IANA |
+| `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | Variable | Segons entre execucions de la tasca de recordatoris d'esdeveniments (`300`) |
 | `APP_ENV` | Variable | `production` |
 | `GOOGLE_CLIENT_IDS` | Variable | Client ids OAuth (web, Android, iOS), separats per comes; valors públics |
 | `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS` | Variable | Durades de la sessió (`15` i `30`) |
