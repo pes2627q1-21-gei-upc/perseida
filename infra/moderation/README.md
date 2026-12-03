@@ -99,6 +99,20 @@ La imatge corre amb l'UID 1001, escolta al port 8000, no porta `HEALTHCHECK` i n
 
 La imatge completa inclou aquests avisos a `/models/NOTICE` (font: `MODELS_NOTICE.txt`) i la llicència MIT de llama.cpp a `/opt/llama/LICENSE`.
 
+## Ús amb Docker Compose
+
+El servei `moderation` té el perfil `moderation`: sense activar-lo no arrenca. Des d'`infra/`:
+
+```bash
+docker compose --profile moderation up -d --build moderation
+```
+
+- En local, l'override construeix la imatge amb pesos. Sense `--build`, Compose la construeix si falta, però no la reconstrueix quan canvia el codi (observat només amb Compose 5.8.1 i un projecte mínim).
+- `docker-compose.yml` sol no construeix ni descarrega la imatge: `perseida-moderation:latest` ha de ser ja a la màquina.
+- No publica ports: només és a la xarxa `internal`. `api` no en depèn per arrencar.
+- Límits: 1 CPU i 2300 MiB. El healthcheck demana `/health`, amb un `start_period` de 180 s sense validar.
+- Producció no l'arrenca.
+
 ## Contracte
 
 | Endpoint | Petició | Resposta 200 |
