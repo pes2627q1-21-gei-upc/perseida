@@ -77,7 +77,8 @@ export default function MapScreen() {
   const selectedOuting = outings.find((outing) => outing.id === selectedId) ?? null;
   const closeSheet = useCallback(() => setSelectedId(null), []);
   const sheetActions = useEventSheetActions();
-  // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available (it may exist but be over).
+  // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available
+  // (it may exist but be over).
   const reminder = useReminderEvent({
     events: data?.all,
     isFetching,

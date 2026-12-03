@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AppError } from '../../../shared/errors';
@@ -35,6 +35,7 @@ export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavai
     setParams: (params: { eventId?: undefined }) => void;
   };
   const { eventId } = useLocalSearchParams<{ eventId?: string }>();
+  const isFocused = useIsFocused();
   const activeLookupId = useRef<string | null>(null);
   const handledParamId = useRef<string | null>(null);
   const [state, setState] = useState<LookupState>({ id: null, status: 'idle' });
@@ -47,6 +48,8 @@ export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavai
     setPreviousWanted(wanted);
     if (wanted) setState({ id: null, status: 'idle' });
   }
+  // The notice is about a tap that happened then: it is not shown again when the map is revisited.
+  if (!isFocused && state.status === 'unavailable') setState({ ...state, status: 'dismissed' });
 
   const clearParam = useCallback(() => {
     navigation.setParams({ eventId: undefined });
