@@ -7,6 +7,7 @@ import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
+import { ContentMenu } from '../../reports/components/ContentMenu';
 import type { Post } from '../api/posts';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { PostForm } from './PostForm';
@@ -14,8 +15,11 @@ import { PostForm } from './PostForm';
 interface Props {
   eventId: string;
   post: Post;
-  /** The post is from the session owner: only then it can be edited or deleted (criteria 3-4). */
-  own: boolean;
+  /**
+   * The post is from the session owner (true: it can be edited or deleted) or from someone else
+   * (false: it can be reported). Undefined while the owner is not known: no actions at all.
+   */
+  own: boolean | undefined;
 }
 
 type Mode = 'view' | 'edit' | 'confirmDelete';
@@ -95,6 +99,12 @@ export function PostItem({ eventId, post, own }: Props) {
         </Text>
       )}
 
+      {own === false && (
+        <View style={styles.report}>
+          <ContentMenu contentType="post" contentId={post.id} />
+        </View>
+      )}
+
       {own && mode === 'view' && (
         <View style={[styles.actions, { gap: spacing.md }]}>
           <QuietButton
@@ -146,5 +156,6 @@ export function PostItem({ eventId, post, own }: Props) {
 const styles = StyleSheet.create({
   card: { borderWidth: 1 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' },
+  report: { alignItems: 'flex-end' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
 });

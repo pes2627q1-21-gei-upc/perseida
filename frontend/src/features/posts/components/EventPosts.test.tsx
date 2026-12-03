@@ -56,6 +56,18 @@ function mockApi(posts: (call: Call) => Response | Promise<Response>) {
   return calls;
 }
 
+/** Posts of me and of someone else; `/api/users/me` answers as the test says. */
+function mockApiWithMe(me: () => Response | Promise<Response>) {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (new URL(request.url).pathname === '/api/users/me') return me();
+    return jsonResponse({
+      items: [makePost(2, { author: OTHER, text: 'De Bru' }), makePost(1)],
+      next_cursor: null,
+    });
+  });
+}
+
 async function renderPosts() {
   return render(
     <QueryClientProvider client={client}>
@@ -114,6 +126,38 @@ describe('EventPosts', () => {
 
     expect(await screen.findByText('De Bru')).toBeTruthy();
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Edita' })).toHaveLength(2));
+  });
+
+  it('offers «Més accions» only on the posts of others once the session owner is known (TG-80 criteri 3)', async () => {
+    mockApi(() =>
+      jsonResponse({
+        items: [makePost(2, { author: OTHER, text: 'De Bru' }), makePost(1)],
+        next_cursor: null,
+      }),
+    );
+    await renderPosts();
+
+    expect(await screen.findByText('De Bru')).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Edita' })).toHaveLength(1));
+    expect(screen.getAllByRole('button', { name: 'Més accions' })).toHaveLength(1);
+  });
+
+  it('offers no «Més accions» while the session owner is not known yet (TG-80 criteri 3)', async () => {
+    mockApiWithMe(() => pending.neverAnswered());
+    await renderPosts();
+
+    await screen.findByTestId('event-posts-list');
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edita' })).toBeNull();
+  });
+
+  it('offers no «Més accions» when the session owner could not be loaded (TG-80 criteri 3)', async () => {
+    mockApiWithMe(() => problemResponse(503, 'SERVICE_UNAVAILABLE'));
+    await renderPosts();
+
+    await screen.findByTestId('event-posts-list');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
   });
 
   it('keeps the posts and warns when the next page fails, without the full retry', async () => {

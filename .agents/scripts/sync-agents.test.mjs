@@ -48,7 +48,7 @@ test('genera un fitxer per eina i agent, amb marca', () =>
   withTmp((root) => {
     repo(root);
     const { changed } = syncAgents({ root });
-    assert.equal(changed.length, ADAPTERS.length * 2 + 1);
+    assert.equal(changed.length, ADAPTERS.length * 2);
     for (const p of [
       '.claude/agents/backend.md',
       '.codex/agents/backend.toml',
@@ -66,12 +66,12 @@ test('read-only restringeix escriptura a cada eina; write no restringeix', () =>
     syncAgents({ root });
     const r = (p) => readFileSync(join(root, p), 'utf8');
     assert.match(r('.claude/agents/reviewer.md'), /disallowedTools: Edit, Write/);
-    assert.match(r('.codex/agents/reviewer.toml'), /sandbox_mode = "read-only"/);
+    assert.match(r('.codex/agents/reviewer.toml'), /No modifiquis cap fitxer/);
     assert.match(r('.opencode/agents/reviewer.md'), /edit: deny/);
     assert.match(r('.github/agents/reviewer.agent.md'), /tools: \['read'/);
     assert.match(r('.gemini/agents/reviewer.md'), /- grep_search/);
     assert.doesNotMatch(r('.claude/agents/backend.md'), /disallowedTools/);
-    assert.match(r('.codex/agents/backend.toml'), /workspace-write/);
+    assert.doesNotMatch(r('.codex/agents/backend.toml'), /No modifiquis cap fitxer/);
     assert.doesNotMatch(r('.gemini/agents/backend.md'), /tools:/);
   }));
 
@@ -86,7 +86,7 @@ test('TOML escapa barres i cometes triples del cos', () =>
 test('--check no escriu i detecta divergències', () =>
   withTmp((root) => {
     repo(root);
-    assert.equal(syncAgents({ root, check: true }).changed.length, ADAPTERS.length * 2 + 1);
+    assert.equal(syncAgents({ root, check: true }).changed.length, ADAPTERS.length * 2);
     assert.ok(!existsSync(join(root, '.claude')));
     syncAgents({ root });
     assert.deepEqual(syncAgents({ root, check: true }).changed, []);

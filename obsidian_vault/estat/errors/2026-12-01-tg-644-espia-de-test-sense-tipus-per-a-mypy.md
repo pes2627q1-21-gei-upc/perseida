@@ -9,7 +9,7 @@ fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/unit/application/test_outing_service.py::test_list_passes_the_decoded_cursor_and_limit_to_the_repository"
 commit: "c1b6674d"
-llico: cap
+llico: skill
 etiquetes: [error-testing]
 ---
 
@@ -36,4 +36,4 @@ El mateix test, amb `uv run mypy .` net. No cal un test nou: el que ho detecta �
 
 ## Lliçó
 
-Cap canvi aplicat: és un cas aïllat. Per no repetir-ho, qui escrigui tests de backend hauria d'executar `mypy` sobre els fitxers de test abans del commit `test:`. Ampliar la skill `testing-tdd` o el subagent `qa-tester` amb aquest pas ho decideix la persona; no s'ha fet.
+Aplicada a TG-738: `testing-tdd` i el subagent `qa-tester` demanen passar `mypy`/`tsc` sobre els tests abans del commit `test:`, i consultar aquest registre abans de planificar. Mateix patró a [[2026-12-02-tg-728-test-que-no-compila]] (frontend, `tsc`).

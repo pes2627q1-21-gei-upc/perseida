@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '../theme';
+import { focusRingShadow, useTheme } from '../theme';
 
 /** Same limit as GelButton: the highlight never lightens the body under the text. */
 const HIGHLIGHT_HEIGHT = '46%';
@@ -45,7 +45,9 @@ export function GelSegmented<T extends string>({
   wrap = false,
 }: Props<T>) {
   const theme = useTheme();
-  const { gel, surface, text } = theme.colors;
+  const { gel, surface, text, focusRing } = theme.colors;
+  // The option the keyboard is on (WCAG 2.4.7): only one at a time.
+  const [focusedValue, setFocusedValue] = useState<T | null>(null);
 
   return (
     <View
@@ -66,6 +68,12 @@ export function GelSegmented<T extends string>({
       {options.map((option) => {
         const selected = option.value === value;
         const color = selected ? gel.text : text.primary;
+        const shadows = [
+          focusedValue === option.value && focusRingShadow(focusRing),
+          selected && `0 4px 12px ${gel.rim}99`,
+        ]
+          .filter(Boolean)
+          .join(', ');
         return (
           <Pressable
             key={option.value}
@@ -75,13 +83,15 @@ export function GelSegmented<T extends string>({
             onPress={() => {
               if (!selected) onChange(option.value);
             }}
+            onFocus={() => setFocusedValue(option.value)}
+            onBlur={() => setFocusedValue((current) => (current === option.value ? null : current))}
             style={{
               // Wrapped, each option keeps the width of its text and the line shares the rest.
               ...(wrap ? { flexGrow: 1 } : { flex: 1 }),
               minHeight: theme.touch.min,
               borderRadius: theme.radii.pill,
               overflow: 'hidden',
-              boxShadow: selected ? `0 4px 12px ${gel.rim}99` : undefined,
+              boxShadow: shadows || undefined,
             }}
           >
             {selected && (

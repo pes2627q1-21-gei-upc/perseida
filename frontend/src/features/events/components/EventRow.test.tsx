@@ -9,7 +9,7 @@ import {
 
 import { launchEvent, lunarEvent } from '../../../../__mocks__/events';
 import i18n from '../../../shared/i18n';
-import { touch } from '../../../shared/theme';
+import { colors, focusRingShadow, spacing, touch, typography } from '../../../shared/theme';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { EventRow } from './EventRow';
 
@@ -212,11 +212,149 @@ describe('EventRow subscription star (TG-53, criteria 7 and 8)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('keeps the row itself not pressable: only the star is a button', async () => {
+  it('keeps the details not pressable when the row opens nothing: only the star is a button', async () => {
     await render(<EventRow event={fullMoon} subscribed={false} onToggleSubscription={jest.fn()} />);
 
     expect(screen.getByLabelText(/^Full Moon, Lluna, /)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Full Moon, / })).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+});
+
+describe('EventRow opens the summary beside the star (TG-671)', () => {
+  function renderBoth(onPress = jest.fn(), onToggle = jest.fn()) {
+    return render(
+      <EventRow
+        event={fullMoon}
+        subscribed={false}
+        onPress={onPress}
+        onToggleSubscription={onToggle}
+      />,
+    );
+  }
+
+  it('makes the details a button, named with all of the event, that says it opens the summary', async () => {
+    await renderBoth();
+
+    const details = screen.getByRole('button', { name: /^Full Moon, Lluna, / });
+    expect(details.props.accessibilityHint).toBe(i18n.t('events.sheet.openHint'));
+    expect(screen.getByRole('button', { name: follow(lunarEvent.title) })).toBeTruthy();
+  });
+
+  it('opens the summary when the details are pressed, without following the event', async () => {
+    const onPress = jest.fn();
+    const onToggle = jest.fn();
+    await renderBoth(onPress, onToggle);
+
+    await fireEvent.press(screen.getByRole('button', { name: /^Full Moon, / }));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it('follows the event when the star is pressed, without opening the summary', async () => {
+    const onPress = jest.fn();
+    const onToggle = jest.fn();
+    await renderBoth(onPress, onToggle);
+
+    await fireEvent.press(screen.getByRole('button', { name: follow(lunarEvent.title) }));
+
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('gives the details a touch target of at least touch.min high', async () => {
+    await renderBoth();
+
+    const size = touchSize(screen.getByRole('button', { name: /^Full Moon, / }));
+    expect(size.height).toBeGreaterThanOrEqual(touch.min);
+  });
+
+  it('shows the focus ring on the details with the keyboard, and loses it on leaving', async () => {
+    await renderBoth();
+    const details = screen.getByRole('button', { name: /^Full Moon, / });
+    const ring = focusRingShadow(colors.dia.focusRing);
+
+    expect(details).not.toHaveStyle({ boxShadow: ring });
+    await fireEvent(details, 'focus');
+    expect(screen.getByRole('button', { name: /^Full Moon, / })).toHaveStyle({ boxShadow: ring });
+    await fireEvent(details, 'blur');
+    expect(screen.getByRole('button', { name: /^Full Moon, / })).not.toHaveStyle({
+      boxShadow: ring,
+    });
+  });
+});
+
+/** The flattened style of a host element. */
+function styleOf(element: { props: { style?: unknown } }): ViewStyle {
+  return StyleSheet.flatten(element.props.style as StyleProp<ViewStyle>) ?? {};
+}
+
+// Layout of the row (review of the mutants of the PR #211): the details take the width beside
+// the star, and only there, so a row of the map list is not stretched.
+describe('EventRow layout (TG-671)', () => {
+  it('puts the details and the star side by side, the details taking the rest of the width', async () => {
+    await render(
+      <EventRow event={fullMoon} onPress={jest.fn()} onToggleSubscription={jest.fn()} />,
+    );
+
+    const details = screen.getByRole('button', { name: /^Full Moon, / });
+    expect(styleOf(details).flex).toBe(1);
+    const row = details.parent!;
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'row', gap: spacing.sm });
+    expect(styleOf(row.parent!)).toMatchObject({ gap: spacing.xs });
+  });
+
+  it('lets the details that open nothing take the width beside the star too', async () => {
+    await render(<EventRow event={fullMoon} onToggleSubscription={jest.fn()} />);
+
+    expect(styleOf(screen.getByLabelText(/^Full Moon, Lluna, /))).toMatchObject({
+      flex: 1,
+      gap: spacing.md,
+      flexDirection: 'row',
+    });
+  });
+
+  it('does not stretch a row without a star (the map list)', async () => {
+    await render(<EventRow event={fullMoon} onPress={jest.fn()} />);
+
+    expect(styleOf(screen.getByRole('button', { name: /^Full Moon, / })).flex).toBeUndefined();
+  });
+
+  it('does not stretch the details without a star that open nothing', async () => {
+    await render(<EventRow event={fullMoon} />);
+
+    expect(styleOf(screen.getByLabelText(/^Full Moon, Lluna, /)).flex).toBeUndefined();
+  });
+
+  it('centres the star on a transparent background until it is pressed', async () => {
+    await render(<EventRow event={fullMoon} onToggleSubscription={jest.fn()} />);
+
+    expect(styleOf(screen.getByRole('button', { name: follow(lunarEvent.title) }))).toMatchObject({
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'transparent',
+    });
+  });
+
+  it('draws the star outlined when not followed and filled when followed', async () => {
+    const view = await render(
+      <EventRow event={fullMoon} subscribed={false} onToggleSubscription={jest.fn()} />,
+    );
+    expect(screen.getByTestId('phosphor-react-native-star-regular')).toBeTruthy();
+
+    await view.rerender(<EventRow event={fullMoon} subscribed onToggleSubscription={jest.fn()} />);
+    expect(screen.getByTestId('phosphor-react-native-star-fill')).toBeTruthy();
+  });
+
+  it('writes the error of the subscription in the danger colour, as a caption', async () => {
+    await render(
+      <EventRow event={fullMoon} onToggleSubscription={jest.fn()} subscriptionError="Error" />,
+    );
+
+    expect(styleOf(screen.getByRole('alert'))).toMatchObject({
+      color: colors.dia.state.danger,
+      fontSize: typography.caption.fontSize,
+    });
   });
 });

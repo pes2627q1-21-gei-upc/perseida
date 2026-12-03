@@ -166,6 +166,20 @@ Els defineix el backend de TG-71 (`GET /api/observation-zones/recommended`, enca
 | `OBSERVATION_TIME_OUT_OF_RANGE` | 422 | `ValidationError` | No | Encara no hi ha previsió per a aquest esdeveniment. | Todavía no hay previsión para este evento. | There is no forecast for this event yet. | application/observation_zones (TG-71; `at` fora de l'interval ara..ara + 15 dies; el client no reintenta, TG-72) |
 | `WEATHER_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona. | Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato. | We can't check the weather right now. Please try again in a while. | application/observation_zones (TG-71; sense previsió ni cap desada; el client mostra el missatge amb reintent, TG-72) |
 
+## Codis de les denúncies (TG-80)
+
+Textos aprovats per la persona responsable (TG-80). `INSUFFICIENT_ROLE` (cua de moderació d'un rol sense permís) és a la secció d'autenticació.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `ALREADY_REPORTED` | 409 | `ConflictError` | No | Ja has denunciat aquest contingut. | Ya has denunciado este contenido. | You have already reported this content. | infrastructure/reports (restricció única denunciant + contingut; `POST /api/reports`) |
+| `REPORTED_CONTENT_NOT_FOUND` | 404 | `NotFoundError` | No | Aquest contingut ja no existeix. | Este contenido ya no existe. | This content no longer exists. | application/reports (el contingut no existeix o la persona no el pot veure) |
+| `CANNOT_REPORT_OWN_CONTENT` | 422 | `BusinessRuleViolation` | No | No pots denunciar el teu propi contingut. | No puedes denunciar tu propio contenido. | You cannot report your own content. | application/reports |
+| `REPORT_DETAILS_TOO_LONG` | 422 | `ValidationError` | No | Els detalls no poden passar de 500 caràcters. | Los detalles no pueden superar los 500 caracteres. | Details cannot be longer than 500 characters. | domain/reports (més de 500 caràcters un cop netejats; el camp de l'app ja limita a 500) |
+| `REPORT_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta denúncia ja no existeix. | Esta denuncia ya no existe. | This report no longer exists. | application/reports (resoldre una denúncia inexistent; cua de moderació) |
+| `REPORT_ALREADY_RESOLVED` | 409 | `ConflictError` | No | Aquesta denúncia ja s'ha resolt. | Esta denuncia ya se ha resuelto. | This report has already been resolved. | domain/reports (resoldre una denúncia que ja no és pendent; cua de moderació) |
+| `INVALID_REPORT_RESOLUTION` | 422 | `ValidationError` | No | (no arriba al client) | (no arriba al client) | (no arriba al client) | domain/reports (resoldre com a `pending`: el client només envia `reviewed` o `dismissed`) |
+
 ## Codis de la supervisió del panell (TG-79)
 
 Textos pendents d'aprovació a la review de la PR de TG-79. Clau i18n `errors.<CODE>` als tres idiomes.
