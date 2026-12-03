@@ -34,10 +34,11 @@ Resoldre la issue #666 de Taiga: des del mapa no hi havia manera de seguir un es
   - la fitxa no deia per què l'estrella estava desactivada si fallaven les subscripcions: [[2026-12-03-tg-666-fitxa-muda-si-fallen-les-subscripcions]];
   - l'error de la fila i el de la fitxa anaven per separat: [[2026-12-03-tg-666-error-de-fila-i-fitxa-desfasats]].
   Les dues primeres notes s'han afegit arran de la mateixa review: la convenció [[retroalimentacio-de-testing]] demana registrar-les.
+- Review de la PR #218 (Raquel, 03/12/2026): l'avís de subscripcions no disponibles de la fitxa era un `StatusPanel`, vidre dins de vidre que en pantalla ampla treia alçada al contingut: [[2026-12-03-tg-666-avis-amb-vidre-dins-la-fitxa]].
 
 ## Canvis al vault
 
-- [[frontend]]: l'estrella també és a la fitxa i els dos components compartits; després de la review, `aria-pressed`, l'avís de subscripcions a la fitxa i l'error compartit (`useSubscriptionErrors`).
+- [[frontend]]: l'estrella també és a la fitxa i els dos components compartits; després de la review, `aria-pressed`, l'avís de subscripcions a la fitxa i l'error compartit (`useSubscriptionErrors`); després de la review de Raquel, l'avís en línia a la fitxa.
 - [[api]] i [[model-de-domini]]: l'app segueix esdeveniments també des de la fitxa.
 
 ## Pendent / següents passos
