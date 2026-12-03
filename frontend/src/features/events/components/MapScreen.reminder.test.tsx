@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -280,6 +280,47 @@ describe('Map screen opened by a reminder (TG-75)', () => {
 
     expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
     expect(screen.queryByText('Aquest esdeveniment ja no està disponible.')).toBeNull();
+  });
+
+  it('opens the sheet when a failed revalidation is followed by the lists refreshing with the event', async () => {
+    mockParams = { eventId: launchEvent.id };
+    client.setQueryData(eventKeys.active(), [meteorShowerEvent]);
+    client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [lunarEvent]);
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname } = urlOf(input);
+      if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/posts')) return jsonResponse({ items: [], next_cursor: null });
+      return problemResponse(503, 'INTERNAL_ERROR');
+    });
+    await render(tree());
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(mockNavigation.setParams).not.toHaveBeenCalled();
+
+    // Another screen (or an invalidation) refreshes the lists, now with the event.
+    await act(async () => {
+      client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [launchEvent, lunarEvent]);
+    });
+
+    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockNavigation.setParams).toHaveBeenCalledWith({ eventId: undefined });
+  });
+
+  it('does not bring back an old unavailable notice when a later reminder opens from the cache', async () => {
+    mockParams = { eventId: UNKNOWN_ID };
+    mockEventsApi();
+    const view = await render(tree());
+    expect(await screen.findByRole('alert')).toBeTruthy();
+
+    mockParams = { eventId: launchEvent.id };
+    await view.rerender(tree());
+    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+
+    // The param is cleared once the sheet opened: the first reminder's notice must stay gone.
+    mockParams = {};
+    await view.rerender(tree());
+
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows no error and opens nothing without ?eventId', async () => {
