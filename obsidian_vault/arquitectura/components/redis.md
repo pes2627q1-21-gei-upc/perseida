@@ -2,8 +2,8 @@
 titol: "Component: redis"
 tipus: component
 estat: vigent
-data: "2026-11-26"
-us: ["TG-65", "TG-85", "TG-37", "TG-44", "TG-46", "TG-87", "TG-143", "TG-63", "TG-49", "TG-64", "TG-654", "TG-470", "TG-362"]
+data: "2026-12-03"
+us: ["TG-65", "TG-85", "TG-37", "TG-44", "TG-46", "TG-87", "TG-143", "TG-63", "TG-49", "TG-64", "TG-654", "TG-470", "TG-362", "TG-786"]
 font: "infra/README.md, backend/README.md, memòria §3.4.2, .env.example; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-87 (2026-10-16); Taiga TG-46 (2026-10-22); Taiga TG-143 (2026-10-22); TG-362 (tasca TG-381, review de la PR #131, 2026-11-21)"
 etiquetes: [component, redis, cache, pubsub]
 ---
@@ -55,6 +55,7 @@ Qui crida fa servir `<domini>:<id>` i `RedisCache` ho desa com `cache:<domini>:<
 | `cache:apod:unavailable:<AAAA-MM-DD\|latest>` | 15 min | `NasaApodProvider`: la crida a la NASA ha fallat i no es repeteix fins que caduqui | TG-46 |
 | `ratelimit:chat:<user_id>` | finestra (10 s per defecte, `CHAT_RATE_LIMIT_WINDOW_SECONDS`) | `RedisSendRateLimiter`: comptador de finestra fixa (script Lua `INCR` + `EXPIRE`) dels missatges de xat de l'usuari; el límit per defecte és de 10 (`CHAT_RATE_LIMIT_MESSAGES`) | TG-64 |
 | `ratelimit:dm-typing:<user_id>` | la mateixa finestra | `RedisSendRateLimiter` amb prefix `dm-typing`: límit de freqüència de `dm.typing`, separat del dels missatges | TG-65 |
+| `ratelimit:reports:<user_id>` | finestra (60 s per defecte, `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`) | `RedisSendRateLimiter` amb prefix `reports`: denúncies de contingut de la usuària; el límit per defecte és de 5 (`REPORTS_WRITE_RATE_LIMIT`) | TG-786 |
 | `cache:weather:<lat>,<lon>` | 1 h (com a molt fins a mitjanit UTC) | `SkyConditionsService`: previsió horària de núvols d'Open-Meteo d'una zona | TG-69 |
 | `cache:weather:last:<lat>,<lon>` | 24 h | `SkyConditionsService`: última previsió bona, servida si Open-Meteo falla | TG-69 |
 | `cache:weather:unavailable` | 15 min | `SkyConditionsService`: la crida a Open-Meteo ha fallat i no es repeteix fins que caduqui | TG-69 |

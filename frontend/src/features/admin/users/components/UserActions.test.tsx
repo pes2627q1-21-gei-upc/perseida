@@ -470,7 +470,7 @@ describe('UserActions: fila optimista, error i anuncis (TG-78 criteri 13)', () =
       'Un compte bloquejat o eliminat no es pot suspendre ni reactivar.',
     ],
     ['USER_NOT_FOUND', 404, 'No hem trobat aquest usuari.'],
-    ['INSUFFICIENT_ROLE', 403, 'No tens permís per fer aquesta acció.'],
+    ['INSUFFICIENT_ROLE', 403, 'El teu rol no permet fer aquesta acció.'],
   ])(
     'undoes the suspension and shows the text of %s when the API fails',
     async (code, status, text) => {

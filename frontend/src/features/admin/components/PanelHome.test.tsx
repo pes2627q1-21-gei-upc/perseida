@@ -54,8 +54,46 @@ describe('PanelHome (TG-77 criteri 6)', () => {
     expect(screen.getByRole('header', { name: WELCOME })).toBeOnTheScreen();
   });
 
+  // TG-80: the reports queue is the first section of the panel; TG-79 adds supervision and TG-78
+  // users, for admins only.
+  it('registers the reports section of TG-80', () => {
+    expect(PANEL_SECTIONS).toContainEqual({
+      href: '/panel/reports',
+      titleKey: 'admin.reports.title',
+    });
+  });
+
+  it('registers the supervision section of TG-79', () => {
+    expect(PANEL_SECTIONS).toContainEqual({
+      href: '/panel/supervision',
+      titleKey: 'admin.supervision.title',
+    });
+  });
+
   it('registers the users section of TG-78 in PANEL_SECTIONS, for admins only', async () => {
-    expect(PANEL_SECTIONS.map((section) => section.href)).toContain('/panel/users');
+    expect(PANEL_SECTIONS).toContainEqual({
+      href: '/panel/users',
+      titleKey: 'admin.users.title',
+      roles: ['admin'],
+    });
+  });
+
+  it('shows the card «Denúncies» that opens the reports queue (TG-80 criteri 5)', async () => {
+    await renderHome();
+
+    expect(screen.getByRole('link', { name: 'Denúncies' })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Denúncies' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/panel/reports');
+  });
+
+  it('shows the card «Supervisió» that opens the supervision section (TG-79)', async () => {
+    await renderHome();
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Supervisió' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/panel/supervision');
   });
 
   it('shows an admin the «Usuaris» card, as a link', async () => {
@@ -72,14 +110,15 @@ describe('PanelHome (TG-77 criteri 6)', () => {
     expect(mockPush).toHaveBeenCalledWith('/panel/users');
   });
 
-  it('shows a moderator no «Usuaris» card (it is for admins only)', async () => {
+  it('shows a moderator the reports and supervision cards but no «Usuaris» card (admins only)', async () => {
     mockUser = { role: 'moderator' };
 
     await renderHome();
 
     expect(screen.getByRole('header', { name: WELCOME })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: 'Denúncies' })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: 'Supervisió' })).toBeOnTheScreen();
     expect(screen.queryByRole('link', { name: 'Usuaris' })).not.toBeOnTheScreen();
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
   it('shows no card while the signed-in user is not loaded', async () => {

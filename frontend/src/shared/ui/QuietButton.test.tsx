@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRef } from 'react';
 import type { ComponentRef } from 'react';
-import type { Pressable } from 'react-native';
+import { type Pressable, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
+import { colors, focusRingShadow } from '../theme';
 import { QuietButton } from './QuietButton';
 
 describe('QuietButton', () => {
@@ -10,6 +11,21 @@ describe('QuietButton', () => {
     await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} />);
 
     expect(screen.getByRole('button', { name: 'Tanca la sessió' })).toBeOnTheScreen();
+  });
+
+  it('takes an accessible name that adds context after the visible label (WCAG 2.5.3)', async () => {
+    await render(
+      <QuietButton
+        label="Revisada"
+        accessibilityLabel="Revisada: denúncia de Sortida per Assetjament"
+        onPress={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Revisada: denúncia de Sortida per Assetjament' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Revisada')).toBeOnTheScreen();
   });
 
   it('calls onPress when tapped', async () => {
@@ -65,5 +81,34 @@ describe('QuietButton', () => {
 
     expect(ref.current).not.toBeNull();
     expect(ref.current).toBe(ref.current);
+  });
+
+  // Keyboard focus (WCAG 2.4.7, TG-80 review): the ring of the theme, as on the panel cards.
+  describe('focus ring', () => {
+    const ring = expect.stringContaining(focusRingShadow(colors.dia.focusRing));
+    const shadow = () =>
+      StyleSheet.flatten(
+        screen.getByRole('button', { name: 'Tanca la sessió' }).props.style as StyleProp<ViewStyle>,
+      )?.boxShadow;
+
+    it('shows the focus ring of the theme when the keyboard reaches it, and drops it on leaving', async () => {
+      await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} />);
+      const button = screen.getByRole('button', { name: 'Tanca la sessió' });
+      expect(shadow()).not.toEqual(ring);
+
+      await fireEvent(button, 'focus');
+      expect(shadow()).toEqual(ring);
+
+      await fireEvent(button, 'blur');
+      expect(shadow()).not.toEqual(ring);
+    });
+
+    it('keeps the ring while it is busy: a busy button can still have the focus', async () => {
+      await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} busy />);
+
+      await fireEvent(screen.getByRole('button', { name: 'Tanca la sessió', busy: true }), 'focus');
+
+      expect(shadow()).toEqual(ring);
+    });
   });
 });
