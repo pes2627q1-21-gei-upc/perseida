@@ -172,6 +172,7 @@ APScheduler (`AsyncIOScheduler`) runs inside the API process: it starts in the F
 |---|---|---|
 | `SCHEDULER_ENABLED` | `true` | `false` neither starts the scheduler nor reports it in `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | IANA time zone of the scheduler |
+| `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | seconds between runs of the event reminders job (> 0) |
 
 **Registering a job** (the only place): add a line to `register_jobs` in `app/infrastructure/scheduler/jobs.py`, using the `JobScheduler` port (`app/domain/scheduler/ports.py`):
 
@@ -354,6 +355,15 @@ All of them need a session (401 `INVALID_SESSION`) and validate the body (422 `V
 |---|---|---|
 | `FCM_CREDENTIALS_JSON` | (empty: push disabled) | Firebase service account JSON **on a single line**. Secret: never commit it. In production it comes from the `FCM_CREDENTIALS_JSON` GitHub secret |
 | `FCM_TIMEOUT_SECONDS` | `10` | Timeout of each call to FCM |
+
+## Event reminders (TG-75)
+
+The `event-notifications` job (registered in `register_jobs`, `app/infrastructure/scheduler/jobs.py`) runs `EventNotificationService.run()` every `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` seconds (`300` by default, must be > 0) and sends a push to the people who want to know about each event of the next 7 days, once per lead time (1 h, 1 d or 7 d) and in their language. It never raises: an error in one event or user is logged and the rest go on. Decision and rules: `obsidian_vault/decisions/0040-recordatoris-d-esdeveniments-amb-el-planificador.md`.
+
+- **Who:** active users with at least one registered device who are subscribed to the event, whose saved preference matches it (category and radius) or who never saved one (defaults: all categories, 1 day). A saved preference with no categories (notifications off) never gets the reminder, even if subscribed.
+- **Once:** every reminder is claimed in `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) before it is sent; a failed send, or one that reaches no device, is marked `failed` and not retried.
+- **Events:** the job reads them with `EventService.upcoming(7)`, with the same Redis cache and TTL as the API (it does not call the sources more often).
+- **Test endpoint:** `POST /api/admin/events/{event_id}/push-test` (admin role) sends the reminder to the calling admin's devices only, in their language and with the lead time that is due now (or 1 day), and records nothing. Answers 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
 
 ## Daily quiz
 

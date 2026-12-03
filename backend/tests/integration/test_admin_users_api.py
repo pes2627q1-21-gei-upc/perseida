@@ -271,13 +271,16 @@ async def suspend(
 
 # --------------------------------------------------------------------- access
 
+# Fix: els ids dels parametrize han de ser iguals a tots els workers de xdist
+ROUTE_USER_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
+
 
 @pytest.mark.parametrize(
     ("method", "path"),
     [
         ("GET", ADMIN_USERS),
-        ("PUT", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
-        ("DELETE", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
+        ("PUT", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
+        ("DELETE", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
     ],
 )
 async def test_without_a_session_every_route_is_a_401(
@@ -294,8 +297,8 @@ async def test_without_a_session_every_route_is_a_401(
     ("method", "path"),
     [
         ("GET", ADMIN_USERS),
-        ("PUT", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
-        ("DELETE", f"{ADMIN_USERS}/{uuid.uuid4()}/suspension"),
+        ("PUT", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
+        ("DELETE", f"{ADMIN_USERS}/{ROUTE_USER_ID}/suspension"),
     ],
 )
 async def test_a_user_or_a_moderator_is_a_403_on_every_route(
@@ -726,6 +729,27 @@ async def test_a_user_id_that_is_not_a_uuid_is_a_422(
 
     problem = assert_problem(response, 422, "VALIDATION_ERROR")
     assert error_fields(problem) == ["user_id"]
+
+
+async def test_an_unreadable_suspension_body_is_a_documented_400(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    # A body that is not JSON is answered 400 by FastAPI, so the operation must
+    # document it as problem+json, as every operation with a body (review PR #217).
+    admin = await make_admin(client, connection, tag)
+
+    response = await client.put(
+        f"{ADMIN_USERS}/{uuid.uuid4()}/suspension",
+        headers={**admin.headers, "Content-Type": "application/json"},
+        content=b"\xa5d)\x9c",
+    )
+
+    assert_problem(response, 400, "HTTP_400")
+    operation = create_app().openapi()["paths"][
+        f"{ADMIN_USERS}/{{user_id}}/suspension"
+    ]["put"]
+    content = operation["responses"]["400"]["content"]
+    assert list(content) == ["application/problem+json"]
 
 
 @pytest.mark.parametrize("verb", ["put", "delete"])

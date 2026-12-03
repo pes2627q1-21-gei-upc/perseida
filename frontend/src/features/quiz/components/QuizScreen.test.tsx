@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -33,6 +33,8 @@ const SAFE_AREA = {
 
 const LOADING = 'Carregant la pregunta del dia';
 const SUBMIT = 'Envia la resposta';
+const BACK = 'Torna';
+const TITLE = 'Pregunta del dia';
 const NETWORK_ERROR_TEXT = 'No hi ha connexió. Comprova la xarxa i torna-ho a provar.';
 const SESSION_UNAVAILABLE_TEXT =
   "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.";
@@ -60,9 +62,9 @@ function postedBodies(spy: jest.SpyInstance): Promise<unknown[]> {
 
 let client: QueryClient;
 
-async function renderScreen() {
+async function renderScreen(safeArea = SAFE_AREA) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={safeArea}>
       <QueryClientProvider client={client}>
         <QuizRoute />
       </QueryClientProvider>
@@ -332,31 +334,128 @@ describe('Quiz screen', () => {
     }
   });
 
-  it('TG-61 goes back to the menu from the result with a button of the app', async () => {
+  // Issue #665 (Taiga): the button to go back was at the end of the content; on the rest of the
+  // screens with one (the map, the APOD) it is on top, in the TopBar.
+  it('TG-61 TG-665 goes back to the menu from the result with the back button of the top bar', async () => {
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
+    await screen.findByRole('header', { name: "No l'has encertada" });
 
-    await fireEvent.press(await screen.findByRole('button', { name: "Torna a l'inici" }));
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
-  it('TG-61 goes home when there is nowhere to go back to (opened from a link)', async () => {
+  it('TG-61 TG-665 goes home when there is nowhere to go back to (opened from a link)', async () => {
     mockRouter.canGoBack.mockReturnValue(false);
     mockApi([() => jsonResponse(answeredQuestion)]);
     await renderScreen();
+    await screen.findByRole('header', { name: "No l'has encertada" });
 
-    await fireEvent.press(await screen.findByRole('button', { name: "Torna a l'inici" }));
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
-  it('TG-61 can also go back to the menu before answering', async () => {
+  it('TG-61 TG-665 can also go back to the menu before answering, from the top bar', async () => {
+    mockApi([() => jsonResponse(quizQuestion)]);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
+
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-665 has no back button at the end of the content any more', async () => {
+    mockApi([() => jsonResponse(quizQuestion)]);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+
+    expect(screen.queryByRole('button', { name: "Torna a l'inici" })).toBeNull();
+  });
+
+  it('TG-665 names the screen once, in the top bar, before the question in the reading order', async () => {
     mockApi([() => jsonResponse(quizQuestion)]);
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('button', { name: "Torna a l'inici" }));
+    const statement = await screen.findByText(quizQuestion.statement);
+    expect(screen.getAllByRole('header', { name: TITLE })).toHaveLength(1);
+    const nodes = screen.root!.queryAll(() => true);
+    const bar = nodes.indexOf(screen.getByTestId('quiz-top-bar'));
+    expect(bar).toBeGreaterThanOrEqual(0);
+    expect(bar).toBeLessThan(nodes.indexOf(statement));
+  });
+
+  describe('TG-665 the content starts under the top bar', () => {
+    /** Jest has no layout: the bar reports where it ends as a device would. */
+    async function layBar(y: number, height: number) {
+      await act(async () => {
+        await fireEvent(screen.getByTestId('quiz-top-bar'), 'layout', {
+          nativeEvent: { layout: { x: 0, y, width: 390, height } },
+        });
+      });
+    }
+    function contentTop() {
+      return StyleSheet.flatten(screen.getByTestId('quiz-page').props.contentContainerStyle)
+        .paddingTop;
+    }
+
+    it('below the bar, with a gap, once the bar reports its height', async () => {
+      mockApi([() => jsonResponse(quizQuestion)]);
+      await renderScreen();
+      await screen.findByText(quizQuestion.statement);
+
+      await layBar(8, 64);
+
+      expect(contentTop()).toBe(8 + 64 + 16);
+    });
+
+    it('below the safe area while the bar has not reported it yet', async () => {
+      mockApi([() => jsonResponse(quizQuestion)]);
+      await renderScreen({ ...SAFE_AREA, insets: { ...SAFE_AREA.insets, top: 47 } });
+      await screen.findByText(quizQuestion.statement);
+
+      expect(contentTop()).toBe(47 + 16);
+    });
+
+    it('the result too', async () => {
+      mockApi([() => jsonResponse(answeredQuestion)]);
+      await renderScreen();
+      await screen.findByRole('header', { name: "No l'has encertada" });
+
+      await layBar(8, 64);
+
+      expect(contentTop()).toBe(8 + 64 + 16);
+    });
+  });
+
+  it('TG-665 writes the header of the result in the colour of the text', async () => {
+    mockApi([() => jsonResponse(answeredQuestion)]);
+    await renderScreen();
+
+    const header = await screen.findByRole('header', { name: "No l'has encertada" });
+    const statement = screen.getByText(quizQuestion.statement);
+    const colour = StyleSheet.flatten(statement.props.style).color;
+    expect(colour).toBeDefined();
+    expect(StyleSheet.flatten(header.props.style).color).toBe(colour);
+  });
+
+  it('TG-665 keeps the back button while loading', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}));
+    await renderScreen();
+
+    expect(screen.getByLabelText(LOADING)).toBeTruthy();
+    expect(screen.getByRole('button', { name: BACK })).toBeOnTheScreen();
+  });
+
+  it('TG-665 keeps the back button when the question cannot be loaded', async () => {
+    mockApi([() => problemResponse(500, 'INTERNAL_ERROR')]);
+    await renderScreen();
+
+    await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
+    await fireEvent.press(screen.getByRole('button', { name: BACK }));
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });

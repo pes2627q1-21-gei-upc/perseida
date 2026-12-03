@@ -1,0 +1,77 @@
+[project]
+name = "moderation"
+version = "0.1.0"
+description = "Servei de moderació de Perseida (TG-101)"
+requires-python = "==3.14.*"
+dependencies = [
+    "fastapi==0.143.1",
+    "httpx==0.28.1",
+    "pillow==13.0.0",
+    "pydantic==2.14.1",
+    "torch==2.15.0+cpu",
+    "transformers==5.25.1",
+    "uvicorn==0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "bandit[toml]==1.9.4",
+    "diff-cover==11.0.1",
+    "mypy==2.4.0",
+    "pip-audit==2.10.1",
+    "pytest==9.1.1",
+    "pytest-cov==7.1.0",
+    "pytest-randomly==5.1.0",
+    "ruff==0.16.10",
+]
+
+# CPU-only build of torch: the one on PyPI brings the CUDA libraries.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[tool.bandit]
+# ``bandit -c pyproject.toml -r app -ll --ignore-nosec``, as in backend/ (TG-383).
+# B615 asks to pin a Hub revision. Models are only loaded from a local directory
+# with ``local_files_only=True``: nothing is downloaded.
+skips = ["B615"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+# E/W = estil PEP 8 · F = errors (imports i variables sense ús...) · I = ordre d'imports
+# B = males pràctiques habituals · UP = sintaxi moderna · N = convencions de noms
+# SIM = simplificacions · C90 = complexitat ciclomàtica
+select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "C90"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["^\\.venv/"]
+
+# transformers brings httpx2, which Starlette's TestClient then uses; the tests
+# annotate ``httpx.Response``.
+[[tool.mypy.overrides]]
+module = ["httpx2", "httpx2.*"]
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=app --cov-report=term-missing"
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.diff_cover]
+fail_under = 90

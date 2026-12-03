@@ -54,6 +54,8 @@ L'ordre dels commits és una regla d'equip documentada a skills, subagents i pla
 | Components i pantalles | Estats (disabled, loading, empty, error), rols i etiquetes | RNTL amb queries per rol (`getByRole`, `getByLabelText`), hooks amb `jest.mock`, text via `t()` |
 | Formularis | Validació (< 100 ms, sense xarxa), mapatge d'`errors` per camp | RNTL |
 
+**RNTL 14 és asíncron:** marca els tests com `async` i fes `await` a cada `render`, `fireEvent` i `act`. Una interacció no esperada pot deixar la UI sense actualitzar abans de les comprovacions.
+
 Patrons i exemples: [references/patrons-per-capa.md](references/patrons-per-capa.md).
 
 ## Derivar tests dels criteris

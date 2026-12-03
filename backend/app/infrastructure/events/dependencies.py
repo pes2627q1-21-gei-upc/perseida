@@ -1,10 +1,14 @@
+from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.requests import HTTPConnection
 
 from app.application.events.event_service import EventService
 from app.application.events.subscription_service import SubscriptionService
+from app.domain.events.ports import EventSource
+from app.domain.shared.ports import Cache
 from app.infrastructure.cache.dependencies import CacheDep, PubSubDep
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.events.subscription_repository import (
@@ -12,11 +16,22 @@ from app.infrastructure.events.subscription_repository import (
 )
 
 
+def build_event_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    sources: Sequence[EventSource],
+    cache: Cache,
+) -> EventService:
+    """Build the event service from the shared application resources."""
+    return EventService(SqlEventRepository(session_factory), sources, cache)
+
+
 def get_event_service(conn: HTTPConnection, cache: CacheDep) -> EventService:
     # Light objects over the lifespan resources (engine, sources, Redis).
     state = conn.app.state
-    return EventService(
-        SqlEventRepository(state.session_factory), state.event_sources, cache
+    return build_event_service(
+        state.session_factory,
+        state.event_sources,
+        cache,
     )
 
 

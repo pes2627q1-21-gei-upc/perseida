@@ -3,8 +3,8 @@ titol: "Component: api"
 tipus: component
 estat: vigent
 data: "2026-12-03"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-78", "TG-668", "TG-80", "TG-786"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (03/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026)"
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-78", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (03/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). Abans de difondre una publicació o un missatge de xat consulta [[moderation]] de manera síncrona. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); encara no hi ha client. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 
@@ -31,7 +31,7 @@ Estructura hexagonal: [[backend-hexagonal]].
 ## Interfícies
 
 - Qui el crida: [[nginx-proxy-manager]] (`proxy_pass`), que rep REST/WSS de l'app Android i del navegador d'admin; Spotwise, per `GET /api/events/active` i `/upcoming` ([[contracte-spotwise]]). El llistat filtrable de l'app és `GET /api/events` (TG-51), públic; filtres i errors a [[contracte-esdeveniments]].
-- A qui crida: [[postgres]] (font de veritat), [[redis]] (cache i pub/sub), [[moderation]] (HTTP síncron), NASA, APIs de meteorologia i contaminació lumínica, FCM, i Google (JWKS) ([[serveis-externs]]). Comparteix el volum de media amb nginx-proxy-manager.
+- A qui crida: [[postgres]] (font de veritat), [[redis]] (cache i pub/sub), [[moderation]] (HTTP, previst), NASA, APIs de meteorologia i contaminació lumínica, FCM, i Google (JWKS) ([[serveis-externs]]). Comparteix el volum de media amb nginx-proxy-manager.
 
 ## Healthcheck (TG-49)
 
@@ -160,12 +160,13 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0003-un-sol-proces-fastapi]]
 - [[0004-arquitectura-hexagonal-i-tdd-al-domini]]
 - [[0005-redis-nomes-com-a-cache-lazy]]
-- [[0007-moderacio-local-kev-4b-sincrona]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]
 - [[0008-google-oauth2-pkce-jwks-i-sessio-propia]]
 - [[0018-errors-rfc-9457-amb-codis-estables]]
 - [[0022-logging-json-global-amb-stdlib]]
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
 - [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]
+- [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
 
 ## Publicacions d'esdeveniment (TG-628)
 
@@ -261,6 +262,19 @@ Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-
 - **Redis caigut:** la cache falla en silenci i cada petició torna a calcular les xifres, una darrere l'altra dins del worker.
 - **Sense límit de peticions:** només hi entra el personal i les mètriques van per cache.
 
+## Recordatoris d'esdeveniments (TG-75)
+
+Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].
+
+- **Tasca `event-notifications`:** registrada a `register_jobs` (`app/infrastructure/scheduler/jobs.py`); cada `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` (300 per defecte, > 0) crida `EventNotificationService.run()`, que no llança mai i resumeix l'execució (`events_reviewed`, `sent`, `skipped`, `errors`) en un log. Obté els esdeveniments dels propers 7 dies amb `EventService.upcoming(7)` (mateix cache de Redis i TTL que l'API, [[0031-fonts-d-esdeveniments-sota-demanda]]).
+- **Servei al `lifespan`:** `EventNotificationService` es construeix a `app/main.py` amb les mateixes classes que els proveïdors HTTP i es desa a `app.state.event_notification_service`, també amb `SCHEDULER_ENABLED=false`.
+
+| Endpoint | Funció |
+|---|---|
+| `POST /api/admin/events/{event_id}/push-test` | Només rol `admin` (`require_role`). Envia el recordatori de l'esdeveniment als dispositius de l'administrador que crida, i només a ell, en el seu idioma preferit i amb l'antelació que tocaria ara (o 1 dia). No registra res al registre de lliuraments. 200 `{sent}` (0 si l'administrador no té dispositius); 401 `INVALID_SESSION`; 403 `INSUFFICIENT_ROLE`, `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`; 404 `EVENT_NOT_FOUND`; 422 `VALIDATION_ERROR`; 503 `PUSH_UNAVAILABLE`, `SESSION_UNAVAILABLE` o `DATABASE_UNAVAILABLE` |
+
+Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_test_event`; el contracte és a `frontend/openapi/openapi.json`.
+
 ## US de Taiga relacionades
 
 - TG-36 (Imatge Docker del backend i publicació a GHCR)
@@ -281,6 +295,7 @@ Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-
 - TG-629 (sortides d'observació creades pels usuaris)
 - TG-73 (integració amb FCM i registre de tokens de dispositiu)
 - TG-78 (gestió d'usuaris i suspensió de comptes)
+- TG-75 (recordatoris d'esdeveniments amb el planificador; absorbeix TG-94)
 
 ## Estat d'implementació
 
@@ -303,7 +318,8 @@ Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-
 - **Supervisió del panell (TG-79)**: implementat (`SupervisionService`, `SqlSupervisionRepository`, `/api/admin/metrics` i `/api/admin/events`); el panell, implementat (secció «Supervisió»).
 - **Migracions Alembic (TG-41)**: pendent.
 - **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `chat_rooms` (abans `event_chat_rooms`) i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
-- **Resta de serveis (moderació real, purga i notificacions programades)**: planificat.
+- **Recordatoris d'esdeveniments (TG-75)**: implementat (`EventNotificationService`, tasca `event-notifications`, taula `event_notification_deliveries`, `/api/admin/events/{event_id}/push-test`); l'app mostra l'avís i obre l'esdeveniment (vegeu [[frontend#Recordatoris d'esdeveniments (TG-75)]]).
+- **Resta de serveis (moderació real i purga)**: planificat.
 
 ## Enllaços
 
