@@ -33,6 +33,7 @@ Cap ADR nova. Decisions de la persona:
 - **Excepcions a [[0028-tdd-estricte-i-politica-de-testing-avancada|ADR-0028]]**, anotades en lloc de reordenar commits ja publicats:
   1. `cdbbc39d test(reports)`: el test del focus del camp de detalls de `ReportDialog` va arribar després del codi que el fa passar (`d4db8d7e feat(reports)`); no ha estat mai en vermell.
   2. `1ed85fdc feat(chat)` va trencar dos tests de la bombolla (`MessageBubble.test.tsx` i `MessageBubble.looks.test.tsx`), que no es van ajustar fins a `17cc42ca test(chat)`; entre tots dos commits la branca era vermella.
+  3. `942f1391 fix(reports)` (els motius com a ràdio) va trencar quatre tests que encara buscaven `checkbox` (`PostItem.test.tsx`, `OutingDetailScreen.test.tsx` i dos de `DirectConversationScreen.report.test.tsx`), que no es van ajustar fins a `e5685697 test(reports)`; entre tots dos commits la branca era vermella (review de la PR #202).
 - El límit d'escriptura de `POST /api/reports` queda fora de TG-80 (vegeu [[api]]).
 
 ## Canvis al vault
