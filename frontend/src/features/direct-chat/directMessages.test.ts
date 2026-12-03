@@ -22,8 +22,8 @@ describe('direct messages as chat messages (TG-740)', () => {
   });
 
   it('TG-740 reads a live message as never hidden', () => {
-    const { hidden: _ignored, ...frame } = message;
+    const frame = { id: 'm2', conversation_id: 'c1', sender_id: 'u1', text: 'hola', sent_at: '' };
 
-    expect(directEvent({ ...frame, text: 'hola' })?.hidden).toBe(false);
+    expect(directEvent(frame)?.hidden).toBe(false);
   });
 });

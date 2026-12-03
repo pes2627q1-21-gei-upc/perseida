@@ -58,7 +58,7 @@ async def test_tg439_send_flow_and_cleaned_text(
     assert envelope["frame"]["type"] == "message"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
     assert envelope["frame"]["payload"] == message.model_dump(
-        mode="json", exclude={"client_message_id"}
+        mode="json", exclude={"client_message_id", "hidden"}
     )
 
 
@@ -329,7 +329,7 @@ async def test_tg459_published_envelope_carries_the_origin_of_the_connection(
     assert envelope["frame"]["type"] == "message"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
     assert envelope["frame"]["payload"] == message.model_dump(
-        mode="json", exclude={"client_message_id"}
+        mode="json", exclude={"client_message_id", "hidden"}
     )
 
 
@@ -463,7 +463,7 @@ async def test_tg654_an_identical_retry_republishes_the_original_message(
     assert envelope["from"] == "conn-2"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
     assert envelope["frame"]["payload"] == first.model_dump(
-        mode="json", exclude={"client_message_id"}
+        mode="json", exclude={"client_message_id", "hidden"}
     )
     assert env.calls == [
         "event",

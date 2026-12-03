@@ -49,6 +49,7 @@ def _message(row: ChatMessageRow, author_name: str | None) -> ChatMessage:
         text=row.text,
         sent_at=row.sent_at,
         client_message_id=row.client_message_id,
+        hidden=row.hidden_at is not None,
     )
 
 
@@ -252,6 +253,7 @@ class SqlChatRepository:
                 last.c.text.label("text"),
                 last.c.sent_at.label("sent_at"),
                 last.c.client_message_id.label("client_message_id"),
+                last.c.hidden_at.label("hidden_at"),
             )
             .select_from(ChatRoomRow)
             .outerjoin(last, true())
@@ -284,6 +286,7 @@ class SqlChatRepository:
                         text=row.text,
                         sent_at=row.sent_at,
                         client_message_id=row.client_message_id,
+                        hidden=row.hidden_at is not None,
                     )
                 ),
             )

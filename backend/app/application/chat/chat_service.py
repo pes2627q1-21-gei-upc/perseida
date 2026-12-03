@@ -176,7 +176,10 @@ class ChatService:
             type=FrameType.MESSAGE,
             room=room,
             # The key is only meaningful to its author: do not expose it needlessly.
-            payload=message.model_dump(mode="json", exclude={"client_message_id"}),
+            # A live message is never hidden (TG-740): the frame keeps its fields.
+            payload=message.model_dump(
+                mode="json", exclude={"client_message_id", "hidden"}
+            ),
         )
         envelope = {"from": origin, "frame": frame.model_dump(mode="json")}
         try:
