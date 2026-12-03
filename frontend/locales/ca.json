@@ -168,6 +168,42 @@
         "on": "Suspès el {{date}}",
         "by": "per {{name}}",
         "byAdmin": "per un administrador"
+      },
+      "actions": {
+        "suspend": "Suspèn",
+        "reactivate": "Reactiva",
+        "disabled": {
+          "self": "No et pots suspendre a tu mateix.",
+          "admin": "No es pot suspendre un altre administrador."
+        }
+      },
+      "suspendDialog": {
+        "title": "Suspèn el compte",
+        "message": "Estàs a punt de suspendre el compte de {{name}}. No podrà fer servir l'app fins que el reactivis.",
+        "reasonLabel": "Motiu de la suspensió",
+        "reasonPlaceholder": "Explica per què se suspèn el compte",
+        "counter": "{{count}}/{{max}}",
+        "errors": {
+          "required": "Escriu el motiu de la suspensió.",
+          "tooLong": "El motiu no pot passar de {{max}} caràcters."
+        },
+        "continue": "Continua",
+        "cancel": "Cancel·la",
+        "back": "Enrere",
+        "confirmTitle": "Vols suspendre aquest compte?",
+        "confirmMessage": "Se suspendrà el compte de {{name}} amb aquest motiu: {{reason}}",
+        "confirm": "Suspèn el compte"
+      },
+      "reactivateDialog": {
+        "title": "Vols reactivar aquest compte?",
+        "message": "El compte de {{name}} tornarà a estar actiu.",
+        "confirm": "Reactiva",
+        "cancel": "Cancel·la"
+      },
+      "feedback": {
+        "suspended": "S'ha suspès el compte de {{name}}.",
+        "reactivated": "S'ha reactivat el compte d'{{name}}.",
+        "reactivated_consonant": "S'ha reactivat el compte de {{name}}."
       }
     }
   },

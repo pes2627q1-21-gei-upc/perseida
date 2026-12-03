@@ -168,6 +168,42 @@
         "on": "Suspendido el {{date}}",
         "by": "por {{name}}",
         "byAdmin": "por un administrador"
+      },
+      "actions": {
+        "suspend": "Suspender",
+        "reactivate": "Reactivar",
+        "disabled": {
+          "self": "No puedes suspenderte a ti mismo.",
+          "admin": "No se puede suspender a otro administrador."
+        }
+      },
+      "suspendDialog": {
+        "title": "Suspender la cuenta",
+        "message": "Vas a suspender la cuenta de {{name}}. No podrá usar la app hasta que la reactives.",
+        "reasonLabel": "Motivo de la suspensión",
+        "reasonPlaceholder": "Explica por qué se suspende la cuenta",
+        "counter": "{{count}}/{{max}}",
+        "errors": {
+          "required": "Escribe el motivo de la suspensión.",
+          "tooLong": "El motivo no puede pasar de {{max}} caracteres."
+        },
+        "continue": "Continuar",
+        "cancel": "Cancelar",
+        "back": "Atrás",
+        "confirmTitle": "¿Quieres suspender esta cuenta?",
+        "confirmMessage": "Se suspenderá la cuenta de {{name}} con este motivo: {{reason}}",
+        "confirm": "Suspender la cuenta"
+      },
+      "reactivateDialog": {
+        "title": "¿Quieres reactivar esta cuenta?",
+        "message": "La cuenta de {{name}} volverá a estar activa.",
+        "confirm": "Reactivar",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "suspended": "Se ha suspendido la cuenta de {{name}}.",
+        "reactivated": "Se ha reactivado la cuenta de {{name}}.",
+        "reactivated_consonant": "Se ha reactivado la cuenta de {{name}}."
       }
     }
   },

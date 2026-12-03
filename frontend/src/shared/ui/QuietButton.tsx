@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { useTheme } from '../theme';
@@ -11,23 +11,37 @@ interface Props {
   icon?: ReactNode;
   /** An action is in progress: the button is announced as busy and ignores taps. */
   busy?: boolean;
+  /** Cannot be pressed (WCAG 4.1.2); say why with `accessibilityHint` and a visible text. */
+  disabled?: boolean;
+  /** Lets the caller give the focus back to the button after a dialog closes. */
+  buttonRef?: Ref<ComponentRef<typeof Pressable>>;
 }
 
 /**
  * Secondary action: a pill with only a thin glass-coloured rim, no gel and no glass layer.
  * Gel is for the main action of a screen and glass is for floating layers (principis.md).
  */
-export function QuietButton({ label, onPress, accessibilityHint, icon, busy = false }: Props) {
+export function QuietButton({
+  label,
+  onPress,
+  accessibilityHint,
+  icon,
+  busy = false,
+  disabled = false,
+  buttonRef,
+}: Props) {
   const theme = useTheme();
   const { surface, text } = theme.colors;
+  const isDisabled = disabled || busy;
 
   return (
     <Pressable
+      ref={buttonRef}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
+      accessibilityState={{ disabled: isDisabled, busy }}
+      disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: theme.touch.min,
@@ -41,7 +55,7 @@ export function QuietButton({ label, onPress, accessibilityHint, icon, busy = fa
         borderWidth: 1,
         borderColor: surface.glassBorder,
         backgroundColor: pressed ? surface.onGlass : 'transparent',
-        opacity: busy ? 0.6 : 1,
+        opacity: isDisabled ? 0.6 : 1,
       })}
     >
       {icon}
