@@ -344,13 +344,15 @@ jobs:
 
   sonar:
     needs: [changes, backend, frontend, moderation]
-    if: |
-      always() &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Un check requerit omès compta com a superat: `sonar` ha de fallar, no ometre's (TG-101).
+      - name: Fallar si ha fallat un job anterior
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
