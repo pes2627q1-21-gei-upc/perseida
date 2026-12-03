@@ -115,7 +115,100 @@
       "message": "El teu compte no té permís per entrar al panell d'administració.",
       "title": "Sense accés"
     },
+    "reports": {
+      "detailsLabel": "Comentari del denunciant: {{details}}",
+      "empty": "No hi ha denúncies amb aquests filtres.",
+      "list": {
+        "label": "Llista de denúncies"
+      },
+      "loading": "Carregant les denúncies",
+      "more": "Carrega'n més",
+      "reason": {
+        "harassment": "Assetjament",
+        "offensive": "Contingut ofensiu",
+        "other": "Altre motiu",
+        "spam": "Brossa"
+      },
+      "resolve": {
+        "dismissed": "Descartada",
+        "name": "{{action}}: denúncia de {{type}} per {{reason}}",
+        "reviewed": "Revisada"
+      },
+      "resolved": {
+        "dismissed": "Denúncia marcada com a descartada.",
+        "reviewed": "Denúncia marcada com a revisada."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar les denúncies",
+      "status": {
+        "dismissed": "Descartades",
+        "label": "Estat de les denúncies",
+        "pending": "Pendents",
+        "reviewed": "Revisades"
+      },
+      "title": "Denúncies",
+      "type": {
+        "chat_message": "Xat d'esdeveniment",
+        "direct_message": "Missatge directe",
+        "label": "Tipus de contingut",
+        "outing": "Sortida",
+        "post": "Publicació"
+      }
+    },
     "skipToContent": "Salta al contingut",
+    "supervision": {
+      "backHome": "Torna a l'inici del panell",
+      "events": {
+        "allCategories": "Totes",
+        "categoryLabel": "Categoria",
+        "empty": "No hi ha cap esdeveniment amb aquests filtres.",
+        "loadMore": "Carrega'n més",
+        "loading": "Carregant els esdeveniments...",
+        "outings_one": "{{count}} sortida",
+        "outings_other": "{{count}} sortides",
+        "period": {
+          "all": "Tots",
+          "next30": "Propers 30 dies",
+          "next90": "Propers 90 dies",
+          "past30": "Últims 30 dies"
+        },
+        "periodLabel": "Període",
+        "posts_one": "{{count}} publicació",
+        "posts_other": "{{count}} publicacions",
+        "retryHint": "Torna a carregar els esdeveniments",
+        "shown_one": "Es mostra {{count}} esdeveniment.",
+        "shown_other": "Es mostren {{count}} esdeveniments.",
+        "source": {
+          "catalog": "Catàleg propi",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
+        "subscriptions_one": "{{count}} subscripció",
+        "subscriptions_other": "{{count}} subscripcions",
+        "title": "Esdeveniments publicats"
+      },
+      "metrics": {
+        "activeLast7Days": "Actius els últims 7 dies",
+        "activeToday": "Actius avui",
+        "chat_messages": "Missatges de xat",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Últims 30 dies",
+        "last7Days": "Últims 7 dies",
+        "loading": "Carregant les mètriques...",
+        "new_users": "Registres nous",
+        "outings": "Sortides creades",
+        "posts": "Publicacions",
+        "retryHint": "Torna a carregar les mètriques",
+        "subscriptions": "Subscripcions a esdeveniments",
+        "title": "Mètriques d'ús",
+        "totalUsers": "Usuaris",
+        "updatedAt": "Dades de les {{time}}. S'actualitzen cada 5 minuts. Els períodes són dies sencers en UTC, avui inclòs.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
+      },
+      "retry": "Torna-ho a provar",
+      "title": "Supervisió"
+    },
     "topBar": {
       "label": "Barra superior del panell"
     }
@@ -239,6 +332,7 @@
     "GOOGLE_SIGN_IN_EXPO_GO": "L'inici de sessió amb Google no funciona a Expo Go. Usa l'app instal·lada (build de desenvolupament).",
     "GOOGLE_SIGN_IN_UNAVAILABLE": "L'inici de sessió amb Google encara no està disponible.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
+    "INSUFFICIENT_ROLE": "El teu rol no permet fer aquesta acció.",
     "INTERNAL_ERROR": "Alguna cosa ha anat malament. Torna-ho a provar.",
     "INVALID_CURSOR": "No s'han pogut carregar més resultats. Torna-ho a provar.",
     "INVALID_GOOGLE_TOKEN": "No hem pogut verificar el teu compte de Google. Torna a iniciar sessió.",
@@ -263,6 +357,12 @@
     "QUIZ_ALREADY_ANSWERED": "Ja has respost la pregunta d'avui.",
     "QUIZ_EXPIRED": "Aquesta pregunta ja no es pot respondre: ha canviat el dia.",
     "QUIZ_QUESTION_MISMATCH": "Aquesta ja no és la pregunta d'avui.",
+    "REPORT_ALREADY_RESOLVED": "Aquesta denúncia ja s'ha resolt.",
+    "REPORT_NOT_FOUND": "Aquesta denúncia ja no existeix.",
+    "ALREADY_REPORTED": "Ja has denunciat aquest contingut.",
+    "REPORTED_CONTENT_NOT_FOUND": "Aquest contingut ja no existeix.",
+    "CANNOT_REPORT_OWN_CONTENT": "No pots denunciar el teu propi contingut.",
+    "REPORT_DETAILS_TOO_LONG": "Els detalls no poden passar de 500 caràcters.",
     "SESSION_UNAVAILABLE": "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.",
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
@@ -288,6 +388,8 @@
     "CONVERSATION_NOT_FOUND": "Aquesta conversa no existeix.",
     "USER_BLOCKED": "Ara no pots enviar missatges en aquesta conversa.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
+    "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
+    "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial.",
     "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la."
   },
   "events": {
@@ -593,6 +695,22 @@
     "saving": "Desant…",
     "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancel·la",
+      "confirm": "Denunciar",
+      "details": "Detalls (opcional)",
+      "message": "Ho revisarà l'equip de moderació.",
+      "reasonsLabel": "Motiu de la denúncia",
+      "title": "Denuncia aquest contingut"
+    },
+    "menu": {
+      "close": "Tanca el menú",
+      "report": "Denunciar",
+      "trigger": "Més accions"
+    },
+    "sent": "Denúncia enviada. Gràcies."
   },
   "outings": {
     "myTitle": "Les meves sortides",

@@ -115,7 +115,100 @@
       "message": "Your account doesn't have permission to open the admin panel.",
       "title": "No access"
     },
+    "reports": {
+      "detailsLabel": "Reporter's comment: {{details}}",
+      "empty": "No reports match these filters.",
+      "list": {
+        "label": "List of reports"
+      },
+      "loading": "Loading reports",
+      "more": "Load more",
+      "reason": {
+        "harassment": "Harassment",
+        "offensive": "Offensive content",
+        "other": "Other reason",
+        "spam": "Spam"
+      },
+      "resolve": {
+        "dismissed": "Dismissed",
+        "name": "{{action}}: report of {{type}} for {{reason}}",
+        "reviewed": "Reviewed"
+      },
+      "resolved": {
+        "dismissed": "Report marked as dismissed.",
+        "reviewed": "Report marked as reviewed."
+      },
+      "retry": "Try again",
+      "retryHint": "Load the reports again",
+      "status": {
+        "dismissed": "Dismissed",
+        "label": "Report status",
+        "pending": "Pending",
+        "reviewed": "Reviewed"
+      },
+      "title": "Reports",
+      "type": {
+        "chat_message": "Event chat",
+        "direct_message": "Direct message",
+        "label": "Content type",
+        "outing": "Outing",
+        "post": "Post"
+      }
+    },
     "skipToContent": "Skip to content",
+    "supervision": {
+      "backHome": "Back to the panel home",
+      "events": {
+        "allCategories": "All",
+        "categoryLabel": "Category",
+        "empty": "No events match these filters.",
+        "loadMore": "Load more",
+        "loading": "Loading events...",
+        "outings_one": "{{count}} outing",
+        "outings_other": "{{count}} outings",
+        "period": {
+          "all": "All",
+          "next30": "Next 30 days",
+          "next90": "Next 90 days",
+          "past30": "Last 30 days"
+        },
+        "periodLabel": "Period",
+        "posts_one": "{{count}} post",
+        "posts_other": "{{count}} posts",
+        "retryHint": "Load the events again",
+        "shown_one": "Showing {{count}} event.",
+        "shown_other": "Showing {{count}} events.",
+        "source": {
+          "catalog": "Own catalogue",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
+        "subscriptions_one": "{{count}} subscription",
+        "subscriptions_other": "{{count}} subscriptions",
+        "title": "Published events"
+      },
+      "metrics": {
+        "activeLast7Days": "Active in the last 7 days",
+        "activeToday": "Active today",
+        "chat_messages": "Chat messages",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Last 30 days",
+        "last7Days": "Last 7 days",
+        "loading": "Loading metrics...",
+        "new_users": "New sign-ups",
+        "outings": "Outings created",
+        "posts": "Posts",
+        "retryHint": "Load the metrics again",
+        "subscriptions": "Event subscriptions",
+        "title": "Usage metrics",
+        "totalUsers": "Users",
+        "updatedAt": "Data as of {{time}}. Updated every 5 minutes. Periods are whole UTC days, today included.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
+      },
+      "retry": "Try again",
+      "title": "Supervision"
+    },
     "topBar": {
       "label": "Panel top bar"
     }
@@ -239,6 +332,7 @@
     "GOOGLE_SIGN_IN_EXPO_GO": "Google sign-in doesn't work in Expo Go. Use the installed app (development build).",
     "GOOGLE_SIGN_IN_UNAVAILABLE": "Google sign-in isn't available yet.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google is unavailable right now. Please try again in a while.",
+    "INSUFFICIENT_ROLE": "Your role does not allow this action.",
     "INTERNAL_ERROR": "Something went wrong. Please try again.",
     "INVALID_CURSOR": "More results could not be loaded. Try again.",
     "INVALID_GOOGLE_TOKEN": "We couldn't verify your Google account. Please sign in again.",
@@ -263,6 +357,12 @@
     "QUIZ_ALREADY_ANSWERED": "You have already answered today's question.",
     "QUIZ_EXPIRED": "This question can no longer be answered: the day has changed.",
     "QUIZ_QUESTION_MISMATCH": "This is no longer today's question.",
+    "REPORT_ALREADY_RESOLVED": "This report has already been resolved.",
+    "REPORT_NOT_FOUND": "This report no longer exists.",
+    "ALREADY_REPORTED": "You have already reported this content.",
+    "REPORTED_CONTENT_NOT_FOUND": "This content no longer exists.",
+    "CANNOT_REPORT_OWN_CONTENT": "You cannot report your own content.",
+    "REPORT_DETAILS_TOO_LONG": "Details cannot be longer than 500 characters.",
     "SESSION_UNAVAILABLE": "We can't check your session right now. Please try again in a while.",
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
@@ -288,6 +388,8 @@
     "CONVERSATION_NOT_FOUND": "This conversation doesn't exist.",
     "USER_BLOCKED": "You can't send messages in this conversation right now.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
+    "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
+    "SUPERVISION_INVALID_RANGE": "The end date can't be before the start date.",
     "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it."
   },
   "events": {
@@ -593,6 +695,22 @@
     "saving": "Saving…",
     "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now."
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancel",
+      "confirm": "Report",
+      "details": "Details (optional)",
+      "message": "The moderation team will review it.",
+      "reasonsLabel": "Reason for the report",
+      "title": "Report this content"
+    },
+    "menu": {
+      "close": "Close menu",
+      "report": "Report",
+      "trigger": "More actions"
+    },
+    "sent": "Report sent. Thank you."
   },
   "outings": {
     "myTitle": "My outings",

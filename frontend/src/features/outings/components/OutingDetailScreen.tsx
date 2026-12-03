@@ -8,6 +8,7 @@ import { useTheme } from '../../../shared/theme';
 import { ConfirmDialog } from '../../../shared/ui';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
+import { ContentMenu } from '../../reports/components/ContentMenu';
 import { useDeleteOuting, useJoinOuting, useLeaveOuting, useOuting } from '../hooks/useOutings';
 import { OutingDetail } from './OutingDetail';
 import { OutingsFrame, ScrollColumn } from './OutingsFrame';
@@ -47,6 +48,10 @@ export function OutingDetailScreen({ id }: { id: string }) {
   const noticeText = notice ? t(`outings.detail.${notice}`) : undefined;
   useAnnounceOnIos(noticeText);
   const isAuthor = Boolean(outing.data && me.data && me.data.id === outing.data.author.id);
+
+  // Only once it is known who is looking: the author must never be offered to report their own.
+  const reportableId =
+    outing.data && me.data && me.data.id !== outing.data.author.id ? outing.data.id : null;
 
   async function confirmDelete() {
     try {
@@ -113,6 +118,9 @@ export function OutingDetailScreen({ id }: { id: string }) {
                   >
                     {noticeText}
                   </Text>
+                ) : null}
+                {reportableId ? (
+                  <ContentMenu contentType="outing" contentId={reportableId} />
                 ) : null}
                 {failure ? (
                   <Text

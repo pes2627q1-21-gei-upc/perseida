@@ -42,6 +42,8 @@ Projecte: `alexga03-astronomia-pes` (https://tree.taiga.io/project/alexga03-astr
 
 Skill `vault-context`: `obsidian_vault/00-index.md`, ADR vigents que toquin l'àrea, `arquitectura/` (backend hexagonal, frontend), `convencions/` (testing, qualitat, DoD). Després, el **codi existent** (cerca, no suposis): què ja fa part de la US, què es pot reutilitzar. Les ordres de lint, tipus i tests són als README de `backend/` i `frontend/`; no les suposis.
 
+**Registre d'errors, abans de planificar:** obre `obsidian_vault/estat/errors/errors-de-testing.base` o fes `Grep` a `obsidian_vault/estat/errors/` per `capa:` (`backend`/`frontend`) i per l'àrea que toques (mòdul, llibreria, pantalla). Porta al pla, a «Riscos», les lliçons que apliquin i copia-les a l'encàrrec dels subagents: una lliçó només arriba a un agent si algú la hi posa.
+
 ### 3. DoR
 
 Comprova la US contra la Definition of Ready (`obsidian_vault/convencions/definition-of-done.md`): format «Com a [rol] vull [funcionalitat] per a [benefici]», criteris d'acceptació **verificables** (entrada, condició, resultat esperat) i subtasques. El que falti o sigui ambigu **es pregunta**; no es completa en silenci. Si no es pot complir, proposa-ho com a comentari a Taiga (fase 6) i atura't fins a tenir resposta.

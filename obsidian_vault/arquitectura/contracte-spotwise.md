@@ -3,7 +3,7 @@ titol: "Contracte de serveis amb Spotwise"
 tipus: arquitectura
 estat: vigent
 data: "2026-11-22"
-us: ["TG-85", "TG-50", "TG-351", "TG-643", "TG-352"]
+us: ["TG-85", "TG-50", "TG-351", "TG-643", "TG-352", "TG-727"]
 font: "README.md (arrel), backend/README.md, incepció 2 §8; Taiga TG-50, tasca #387 (31/10/2026); ADR-0031 (10/11/2026); TG-351, tasca #477 (10/11/2026); documents de Spotwise «Respostes de Spotwise sobre el servei d'esdeveniments» i «Servei d'espais de Spotwise per a Perseida» (novembre de 2026)"
 etiquetes: [arquitectura, integracions, spotwise, contracte]
 ---
@@ -43,7 +43,7 @@ Detall del servei segons el document de Spotwise (novembre de 2026). Ja està de
 
 | Element | Valor |
 |---|---|
-| URL base | `http://nattech.fib.upc.edu:40420` (HTTP, no HTTPS) |
+| URL base | `http://nattech.fib.upc.edu:40420` (HTTP, no HTTPS). A producció, l'adreça privada `http://172.16.4.42:8080` (TG-727) |
 | Cerca d'espais | `GET /api/espais/` |
 | Detall d'un espai | `GET /api/espais/<id>/` (descripció i horari; no hi ha fitxa web) |
 | Autenticació | Capçalera `Authorization: Token <token>` |
@@ -132,6 +132,7 @@ Perseida exposa `GET /api/meeting-points?profile=&lat=&lon=` ([[api#Punts de tro
 - **Límit:** com a molt 60 crides per minut a Spotwise (finestra lliscant al client, una instància per procés). La 61a respon `503 MEETING_POINTS_UNAVAILABLE` sense cridar-los (decisió de Raquel, 22/11/2026).
 - **Logs:** les URL de les peticions d'httpx no es registren, perquè porten la ubicació de la usuària.
 - **Configuració:** `SPOTWISE_URL`, `SPOTWISE_API_TOKEN` (secret de GitHub obligatori al CD) i `SPOTWISE_TIMEOUT_SECONDS` (5 s).
+- **Producció (TG-727):** el servidor de Perseida no arriba a Spotwise pel port NAT públic `:40420` (el nom resol a la IP pública del mateix NAT i dona timeout), així que l'`api` hi va per l'adreça privada de la VM de Spotwise, `http://172.16.4.42:8080`, que ens va donar el seu equip. És la variable de GitHub `SPOTWISE_URL`, opcional al CD (`ENV_OPTIONAL` de `cd.yml`). Sense ella, el valor per defecte és el port NAT públic, que funciona des de fora de la UPC (desenvolupament).
 - **Sortides:** una sortida ([[api#Sortides d'observació (TG-629)]]) que tria un local en desa les coordenades i el nom i l'adreça (`place`; TG-661, decisió de Raquel, 24/11/2026). No en desa l'identificador de Spotwise.
 
 > [!warning] HTTP sense xifrar
