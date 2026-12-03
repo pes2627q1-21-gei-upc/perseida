@@ -3,7 +3,7 @@ titol: "Backend: arquitectura hexagonal"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-02"
-us: ["TG-85", "TG-39", "TG-40", "TG-41", "TG-45", "TG-46", "TG-88", "TG-205", "TG-304", "TG-629", "TG-75"]
+us: ["TG-85", "TG-39", "TG-40", "TG-41", "TG-45", "TG-46", "TG-88", "TG-205", "TG-304", "TG-629", "TG-75", "TG-101"]
 font: "backend/README.md, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07)"
 etiquetes: [arquitectura, backend, hexagonal]
 ---
@@ -24,7 +24,7 @@ flowchart LR
         DB[(Repositories<br/>PostgreSQL + PostGIS)]
         RC[(Redis)]
         EXT[NASA / weather<br/>clients]
-        MOD[Kev-4B client]
+        MOD[Moderation client]
         FCM[FCM client]
     end
     subgraph Application
@@ -71,7 +71,7 @@ Per exemple l'APOD: la primera petició crida l'API externa i desa el resultat a
 
 ## Stack
 
-Python, FastAPI (async), SQLModel (SQLAlchemy) + Alembic (s'executa a l'entrypoint del contenidor), PostgreSQL 18 + PostGIS, Redis 8, APScheduler, `uv`. Autenticació: Google OAuth2 + PKCE, validació de tokens de Google via JWKS i sessió pròpia (JWT) ([[0008-google-oauth2-pkce-jwks-i-sessio-propia]]). Moderació: microservei Kev-4B amb crida síncrona ([[0007-moderacio-local-kev-4b-sincrona]]).
+Python, FastAPI (async), SQLModel (SQLAlchemy) + Alembic (s'executa a l'entrypoint del contenidor), PostgreSQL 18 + PostGIS, Redis 8, APScheduler, `uv`. Autenticació: Google OAuth2 + PKCE, validació de tokens de Google via JWKS i sessió pròpia (JWT) ([[0008-google-oauth2-pkce-jwks-i-sessio-propia]]). Moderació: microservei amb models locals, asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]).
 
 ## Estructura planificada
 
@@ -85,7 +85,7 @@ backend/
 ├── tests/
 │   ├── fixtures/          # recorded NASA/weather responses, geo data
 │   ├── factories/         # users, events, messages, achievements
-│   └── moderation_dataset/# labeled Kev-4B evaluation set (ca/es/en)
+│   └── moderation_dataset/# labeled moderation evaluation set (ca/es/en)
 ├── pyproject.toml
 └── .env.example
 ```

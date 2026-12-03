@@ -41,12 +41,12 @@ flowchart LR
     subgraph VIRTECH[Virtech server - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, serves media + admin SPA]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai, planned]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(media volume)]
         NPM -- proxy_pass --> API
-        API -- sync HTTP --> MOD
+        API -. planned: async moderation .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -73,7 +73,7 @@ Details: [infrastructure](infra/README.md) · [backend architecture](backend/REA
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Data | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderation | Kev-4B (local model) |
+| Moderation | Planned: local models, asynchronous (spam rules + SingGuard for text, Falconsai for images) |
 | Auth | Google OAuth2 + PKCE |
 | Infrastructure | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Quality | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

@@ -2,9 +2,9 @@
 titol: "Qualitat del codi i Quality Gate"
 tipus: convencio
 estat: vigent
-data: "2026-11-27"
-us: ["TG-85", "TG-34", "TG-35", "TG-194", "TG-342", "TG-359", "TG-664"]
-font: "memòria §2.4; .github/workflows/ci.yml (PR #18, PR #24, PR #79, PR #82); frontend/package.json (script typecheck, TG-342); TG-194; TG-359; TG-664 (PR #176, release 0.3.0: Stryker cancel·lat als 60 min, 27/11/2026)"
+data: "2026-12-03"
+us: ["TG-85", "TG-34", "TG-35", "TG-194", "TG-342", "TG-359", "TG-664", "TG-101"]
+font: "memòria §2.4; .github/workflows/ci.yml (PR #18, PR #24, PR #79, PR #82); frontend/package.json (script typecheck, TG-342); TG-194; TG-359; TG-664 (PR #176, release 0.3.0: Stryker cancel·lat als 60 min, 27/11/2026); job moderation de ci.yml i ruleset de develop (TG-101, 03/12/2026; review de la PR #225)"
 etiquetes: [convencio, qualitat, ruff, mypy, eslint, sonarqube]
 ---
 
@@ -40,6 +40,12 @@ Des de TG-35, el mateix workflow executa el job `frontend` a cada PR i a cada pu
 Des de TG-359 (US #359), s'activen comprovacions de cobertura i mutation testing:
 - **Cobertura global:** `pnpm test --coverage --ci` fa complir el `coverageThreshold` del 80 % (línies, sentències, funcions i branques) definit a `jest.config.js`.
 - **Mutation testing a la lògica:** `pnpm test:mutation` (`node scripts/run-stryker-diff.mjs`) executa Stryker exclusivament sobre els fitxers de lògica modificats a la PR (`src/**/*.{ts,tsx}`, excloent tests, `.d.ts`, `index.ts` i `src/shared/ui/`) amb llindar `break: 70`. Si no hi ha canvis de lògica, el pas finalitza amb èxit immediatament. En una PR apilada, la base del diff és la branca pare de la PR (l'script la consulta a l'API REST), no el tronc que dona `github.base_ref` (vegeu [[pr-apilades-amb-gh-stack]]). En una PR `release/*` → `main`, la base és `origin/develop` (sense consultar l'API): contra `main` es mutaria tot l'sprint, que ja es va mutar a cada PR `feature/*` → `develop`, i el job passava dels 60 min (176 fitxers a la PR #176, TG-664). Així només es muten els bugfixes fets a la mateixa release.
+
+## CI del servei de moderació (TG-101)
+
+El job `moderation` de `.github/workflows/ci.yml` s'executa a les PR que canvien `infra/moderation/**` o el workflow, i a cada push cap a `develop` o `main`. Des d'`infra/moderation/` fa `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `bandit` (gravetat mitjana o superior), `pip-audit` de les dependències de producció i `pytest` amb cobertura mínima del 80 %; a les PR, a més, `diff-cover` amb mínim del 90 % del codi nou. Els tests usen fakes i no descarreguen cap model. Publica l'artefacte `moderation-coverage`, que el job `sonar` descarrega. No inclou mutation testing.
+
+`moderation` no és al ruleset de `develop`, però bloqueja la fusió a través de `sonar`, que sí que és requerit: si falla o es cancel·la un job del qual depèn (`changes`, `backend`, `frontend` o `moderation`), `sonar` s'executa i falla en lloc d'ometre's, perquè un check omès compta com a superat (TG-101, 03/12/2026).
 
 ## SonarQube Cloud (implementat a TG-194)
 
