@@ -20,7 +20,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from redis.asyncio import Redis
 from starlette.testclient import WebSocketTestSession
@@ -216,7 +216,7 @@ class Harness:
             await direct.delete(index)
 
 
-def build_app(proxy: TcpProxy) -> FastAPI:
+def build_app(proxy: TcpProxy, max_connections: int | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings = RedisSettings()
@@ -225,6 +225,7 @@ def build_app(proxy: TcpProxy) -> FastAPI:
             decode_responses=True,
             socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
             socket_timeout=SOCKET_TIMEOUT_SECONDS,
+            max_connections=max_connections,
         )
         direct = Redis.from_url(settings.redis_url, decode_responses=True)
         codec = JwtTokenCodec(JWT_SECRET)
@@ -382,6 +383,53 @@ def test_a_revoked_token_cannot_open_a_new_websocket(
     with harness.client.websocket_connect(URL) as ws:
         ws.send_json({"type": "auth", "token": token})
         harness.assert_closed(ws, CLOSE_UNAUTHENTICATED)
+
+
+# --- pool of connections (issue TG-663) ------------------------------------
+
+SMALL_POOL = 5
+SOCKETS_OVER_THE_POOL = 8
+
+
+def test_tg663_more_websockets_than_the_pool_leave_redis_for_the_rest(
+    proxy: TcpProxy, sub: str, room: str
+) -> None:
+    # Issue TG-663: each socket keeps about 4 subscriptions (3 on auth and 1 per
+    # room). With one connection per subscription, 25 users used up the pool of
+    # 100 and the REST API answered 503. With the shared pub/sub connection
+    # (ADR-0040), 8 sockets (32 subscriptions) leave a pool of 5 for the rest.
+    app = build_app(proxy, max_connections=SMALL_POOL)
+
+    async def probe(request: Request) -> dict[str, str]:
+        redis: Redis = request.app.state.redis
+        await redis.set(f"probe:{sub}", "ok", ex=60)
+        return {"cache": str(await redis.get(f"probe:{sub}"))}
+
+    app.add_api_route("/api/probe", probe)
+    with TestClient(app) as client:
+        env = Harness(client, proxy)
+        try:
+            with ExitStack() as stack:
+                sockets = [
+                    env.connect(env.login(f"{sub}-{i}"), stack)
+                    for i in range(SOCKETS_OVER_THE_POOL)
+                ]
+                for ws in sockets:
+                    env.join(ws, room)
+
+                response = client.get("/api/probe")
+                assert response.status_code == 200
+                assert response.json() == {"cache": "ok"}
+                assert env.login(f"{sub}-late")  # the session store too
+
+                sender, *listeners = sockets
+                sender.send_json({"type": "message", "room": room, "id": "m1"})
+                assert sender.receive_json()["id"] == "m1"
+                for ws in listeners:
+                    assert ws.receive_json()["payload"] == {}
+        finally:
+            env.call(env.purge)
+            env.call(env.state.direct_redis.delete, f"probe:{sub}")
 
 
 # --- Redis down ------------------------------------------------------------
