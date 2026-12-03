@@ -11,9 +11,13 @@ from app.infrastructure.supervision.repository import SqlSupervisionRepository
 def get_supervision_service(
     conn: HTTPConnection, cache: CacheDep
 ) -> SupervisionService:
-    # Light object over the session factory of the lifespan and the Redis cache.
+    # Light object over the session factory and the lock built in the lifespan, and
+    # the Redis cache. One lock per process: there is a single one (ADR-0017).
+    state = conn.app.state
     return SupervisionService(
-        SqlSupervisionRepository(conn.app.state.session_factory), cache
+        SqlSupervisionRepository(state.session_factory),
+        cache,
+        lock=state.supervision_metrics_lock,
     )
 
 

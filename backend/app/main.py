@@ -116,6 +116,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     expire_on_commit=False,
                 )
                 app.state.session_factory = session_factory
+                # Single-flight of the supervision metrics (TG-79, ADR-0017).
+                app.state.supervision_metrics_lock = asyncio.Lock()
                 app.state.health_service = build_health_service(
                     session_factory, redis, scheduler
                 )

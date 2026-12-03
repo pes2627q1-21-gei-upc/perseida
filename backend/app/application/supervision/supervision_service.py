@@ -1,5 +1,4 @@
 import asyncio
-import weakref
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -23,22 +22,6 @@ METRICS_CACHE_KEY = "supervision:metrics"
 METRICS_TTL_SECONDS = 300
 
 _METRICS = TypeAdapter(UsageMetrics)
-
-# One computation at a time per worker: concurrent misses wait and then find the
-# cached figures. With Redis down every call computes them again, one after the
-# other; across workers the cache is the only guard (accepted: staff only).
-# One lock per event loop: an asyncio.Lock belongs to the loop that first waits on it.
-_METRICS_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
-    weakref.WeakKeyDictionary()
-)
-
-
-def _metrics_lock() -> asyncio.Lock:
-    loop = asyncio.get_running_loop()
-    lock = _METRICS_LOCKS.get(loop)
-    if lock is None:
-        lock = _METRICS_LOCKS[loop] = asyncio.Lock()
-    return lock
 
 
 class SupervisedEventPage(BaseModel):
@@ -64,15 +47,23 @@ class SupervisionService:
         repository: SupervisionRepository,
         cache: Cache,
         clock: Callable[[], datetime] = _utc_now,
+        lock: asyncio.Lock | None = None,
     ) -> None:
+        """``lock`` is shared by the services of every request (it is built in the
+        lifespan, ADR-0017): concurrent misses of a worker wait and then find the
+        cached figures. With Redis down every call computes them again, one after
+        the other; across workers the cache is the only guard (accepted: staff
+        only).
+        """
         self._repository = repository
         self._cache = cache
         self._clock = clock
+        self._lock = lock or asyncio.Lock()
 
     async def usage_metrics(self) -> UsageMetrics:
         """Return the usage figures, cached ``METRICS_TTL_SECONDS``.
 
-        Concurrent calls of a worker compute them once (``_metrics_lock``).
+        Concurrent calls of a worker compute them once (the shared lock).
 
         Raises:
             ExternalServiceError: DATABASE_UNAVAILABLE on a miss with the
@@ -82,7 +73,7 @@ class SupervisionService:
         async def load() -> UsageMetrics:
             return await self._repository.usage_metrics(self._clock())
 
-        async with _metrics_lock():
+        async with self._lock:
             return await get_or_load(
                 self._cache, METRICS_CACHE_KEY, load, _METRICS, METRICS_TTL_SECONDS
             )
