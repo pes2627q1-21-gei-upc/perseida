@@ -48,12 +48,19 @@ export function UserActions({ user }: { user: AdminUser }) {
   const reactivateButton = useRef<PressableNode>(null);
   // The button to give the focus back to once the dialog is gone (never while it is open).
   const returnTo = useRef<Dialog>(null);
+  // Bumped once an action has settled, so the effect below looks at `returnTo` again.
+  const [settled, setSettled] = useState(0);
 
+  // Runs when the dialog closes, when the action settles and when the row changes: the new button
+  // after a confirmation does not exist until the (optimistic) update has rendered, so if the
+  // target is not there yet `returnTo` is kept and the next run tries again.
   useEffect(() => {
     if (dialog !== null || returnTo.current === null) return;
-    giveFocusTo((returnTo.current === 'suspend' ? suspendButton : reactivateButton).current);
+    const node = (returnTo.current === 'suspend' ? suspendButton : reactivateButton).current;
+    if (!node) return;
+    giveFocusTo(node);
     returnTo.current = null;
-  }, [dialog]);
+  }, [dialog, settled, user.status]);
 
   const name = user.display_name?.trim() || t('admin.users.noName');
 
@@ -74,17 +81,22 @@ export function UserActions({ user }: { user: AdminUser }) {
   };
 
   const run = async (action: () => Promise<unknown>, success: string) => {
+    const opener = dialog;
     setDialog(null);
     try {
       await action();
       setFeedback(success);
+      // On success the opener is gone: the focus goes to the button that takes its place.
+      returnTo.current = opener === 'suspend' ? 'reactivate' : 'suspend';
     } catch (error) {
+      returnTo.current = opener;
       setFailure(
         isAppError(error)
           ? { code: error.code, retryable: error.retryable }
           : { code: 'UNKNOWN', retryable: false },
       );
     }
+    setSettled((n) => n + 1);
   };
 
   return (

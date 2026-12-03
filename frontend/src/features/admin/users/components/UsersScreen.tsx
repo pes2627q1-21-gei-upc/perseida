@@ -142,6 +142,10 @@ export function UsersScreen({ renderActions }: Props) {
     retryHint: t('admin.users.retryHint'),
   };
 
+  // The error of «load more» or of a refetch keeps the list: retry asks for the next page if
+  // there is one, otherwise it refetches.
+  const retryLoaded = () => void (query.hasNextPage ? query.fetchNextPage() : query.refetch());
+
   let body: ReactNode;
   if (query.isPending) {
     body = <StatusPanel state="loading" texts={texts} />;
@@ -170,7 +174,15 @@ export function UsersScreen({ renderActions }: Props) {
         ) : (
           <UserCards users={users} renderActions={renderActions} />
         )}
-        {query.hasNextPage ? (
+        {query.isError ? (
+          <StatusPanel
+            state="error"
+            texts={texts}
+            code={query.error.code}
+            onRetry={query.error.retryable ? retryLoaded : undefined}
+          />
+        ) : null}
+        {query.hasNextPage && !query.isError ? (
           <GelButton
             label={t('admin.users.loadMore')}
             busy={query.isFetchingNextPage}
