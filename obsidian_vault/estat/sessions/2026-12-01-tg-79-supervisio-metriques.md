@@ -23,7 +23,7 @@ Donar als administradors i moderadors una secció del panell amb les mètriques 
 - **Proves:** unitàries del domini, el servei i el router (401, 403 `INSUFFICIENT_ROLE`, 200 per a admin i moderador, 422 amb els codis); integració del repositori contra PostgreSQL dins d'una transacció que es desfà, comparant les mètriques abans i després d'inserir files conegudes; al frontend, crides, períodes i la pantalla sencera.
 - **Prova a la web:** amb el backend local i un usuari `admin`, la secció mostra les mètriques i el llistat, i els filtres funcionen.
 
-## Resposta a la review d'Oriol (02/12/2026)
+## Primera ronda de review (02/12/2026)
 
 Decisions preses amb el responsable de la US:
 
@@ -34,16 +34,23 @@ Decisions preses amb el responsable de la US:
 
 Canvis: un sol càlcul de mètriques alhora per worker; cursor massa llarg com a `SUPERVISION_INVALID_CURSOR`; tests nous (sortides amb i sense esdeveniment, xat de sala i directe, autor suspès, límits exactes de la setmana, empat d'inici, filtre amb cursor, límit per defecte, compte suspès o esborrat, base de dades i Redis caiguts, hora en una altra zona); al panell, etiquetes amb la mètrica, error de la pàgina següent amb reintent, seccions sòlides, filtres que baixen de línia (`GelSegmented` amb `wrap`) i anunci del nombre de resultats.
 
-## Segona ronda de review (Raquel, 02/12/2026)
+## Segona ronda de review (02/12/2026)
 
 - **Criteri 2:** cada fila del llistat mostra també la data de final (un interval d'inici a final en UTC, o una sola data si l'esdeveniment és instantani) i la font traduïda.
 - **Períodes:** «30 dies» i «90 dies» del filtre són avui i 29 (o 89) dies més, igual que «últims 30 dies» de les mètriques.
 - **Criteri 3, «registres nous per setmana»:** es mostra com a registres dels últims 7 i 30 dies (dies UTC), no com una sèrie setmana a setmana: les gràfiques històriques són fora d'abast de la US.
 
-## Tercera ronda de review (Oriol, 02/12/2026)
+## Tercera ronda de review (02/12/2026)
 
 - **Dates del llistat:** es comparen els instants, no el text formatat. Un interval dins del mateix minut (per exemple, 21:00:05–21:00:45) es mostra amb els segons i conserva la data final; només un esdeveniment instantani mostra una sola data. La lògica és a `eventDates.ts`, amb tests propis i un de la pantalla.
 - **Merge de develop:** la taula `event_chat_rooms` ara és `chat_rooms` (TG-668); el test d'integració de les mètriques hi insereix la sala.
+
+## Quarta ronda de review (03/12/2026)
+
+- **Lock de les mètriques sense estat global (ADR-0017):** el lock del single-flight es crea al lifespan (`app.state.supervision_metrics_lock`) i la dependència l'injecta al servei, com el de les condicions del cel (TG-69). Tests: els serveis de peticions concurrents el comparteixen i dues aplicacions no.
+- **Error en tornar a carregar la llista:** si falla un refetch de la primera pàgina amb esdeveniments a la pantalla, la llista es queda amb l'error i un botó per reintentar (només si l'error és transitori). Tests dels dos casos.
+- **Dades personals al vault:** les rondes de review ja no porten noms.
+- **Merge de develop:** la secció de denúncies (TG-80) és la primera del panell i la de supervisió, la segona.
 
 ## Pendent
 
