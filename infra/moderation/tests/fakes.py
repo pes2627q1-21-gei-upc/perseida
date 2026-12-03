@@ -41,6 +41,7 @@ class FakeTextClassifier:
         self.prediction = TextPrediction(flagged=False)
         self.error: Exception | None = None
         self.gate = Gate()
+        self.closes = 0
 
     def classify(self, text: str) -> TextPrediction:
         self.gate.wait()
@@ -49,14 +50,19 @@ class FakeTextClassifier:
             raise self.error
         return self.prediction
 
+    def close(self) -> None:
+        self.closes += 1
+
 
 class FakeImageClassifier:
     def __init__(self) -> None:
         self.calls: list[bytes] = []
         self.score = 0.1
         self.error: Exception | None = None
+        self.gate = Gate()
 
     def classify(self, data: bytes) -> float:
+        self.gate.wait()
         self.calls.append(data)
         if self.error is not None:
             raise self.error
@@ -84,6 +90,7 @@ class Service:
         self.text_loading.open()
         self.image_loading.open()
         self.text.gate.open()
+        self.image.gate.open()
 
     @contextmanager
     def running(self, *, raise_server_exceptions: bool = False) -> Iterator[TestClient]:
