@@ -61,6 +61,7 @@ export function ContentMenu({
         <GelIconButton
           label={t('reports.menu.trigger')}
           icon={<DotsThree size={iconSizes.md} color={colors.gel.text} weight="bold" />}
+          expanded={open}
           onPress={() => {
             setSent(false);
             setOpen((current) => !current);

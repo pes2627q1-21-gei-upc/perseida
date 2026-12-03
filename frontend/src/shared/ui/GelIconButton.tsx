@@ -17,6 +17,8 @@ interface Props {
   disabled?: boolean;
   /** An action is in progress: announced as busy, a spinner replaces the icon, taps are ignored. */
   busy?: boolean;
+  /** Opens and closes something, such as a menu: whether it is open now (WCAG 4.1.2). */
+  expanded?: boolean;
 }
 
 /**
@@ -31,6 +33,7 @@ export function GelIconButton({
   accessibilityHint,
   disabled = false,
   busy = false,
+  expanded,
 }: Props) {
   const { colors, touch, radii, iconSizes } = useTheme();
   const { gel } = colors;
@@ -41,7 +44,7 @@ export function GelIconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: isDisabled, busy }}
+      accessibilityState={{ disabled: isDisabled, busy, expanded }}
       disabled={isDisabled}
       onPress={onPress}
       style={[
