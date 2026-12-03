@@ -9,7 +9,7 @@ fase: review
 capa: frontend
 regressio: "frontend/src/features/events/components/MapScreen.reminder.test.tsx::drops the unavailable notice when the map loses focus, so it is not stale on return"
 commit: "57f215fa"
-llico: cap
+llico: skill
 etiquetes: [error-testing]
 ---
 
@@ -36,4 +36,4 @@ El hook llegeix `useIsFocused()` i, si el mapa perd el focus amb l'estat `unavai
 
 ## Lliçó
 
-Cap de nova: un avís lligat a un toc no ha de sobreviure a la pèrdua de focus de la pantalla.
+La skill `.agents/skills/frontend-pagina/SKILL.md` ara indica que l'estat lligat a un paràmetre es reinicia quan canvia l'identificador o la pantalla perd el focus.

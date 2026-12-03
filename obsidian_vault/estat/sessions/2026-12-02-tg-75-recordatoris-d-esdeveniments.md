@@ -30,7 +30,8 @@ Pila de tres PR (#206, #207 i #209) amb TDD estricte (`test:` en vermell abans d
 - Apagat no manava sobre la subscripció: [[2026-12-02-tg-75-apagat-no-manava-sobre-la-subscripcio]].
 - `run()` no aïllava els errors fora del push: [[2026-12-02-tg-75-run-no-aillava-els-errors-fora-del-push]].
 - Un enviament sense dispositius es comptava com a enviat: [[2026-12-02-tg-75-enviament-sense-dispositius-comptava-com-a-enviat]].
-- Els hooks del frontend no complien les regles de React (refs i `setState` dins d'efectes): reescrits sense `ref` ni `setState` en efectes (`53f9b4ca`).
+- Els hooks del frontend actualitzaven estat dins d'efectes, contra les regles de React: es van reescriure per treure'n els `setState` (`53f9b4ca`). `useReminderEvent` fa servir `useRef` per seguir els identificadors de cerca i de paràmetre.
+- Aquesta troballa de la review queda registrada a [[2026-12-03-tg-75-setstate-dins-dun-efecte]].
 - El canal i el handler només s'aplicaven amb la sessió llesta: [[2026-12-02-tg-75-canal-i-handler-d-avisos-nomes-amb-la-sessio]].
 - Tornar a muntar el layout repetia la navegació a un avís tractat: [[2026-12-02-tg-75-navegacio-fantasma-en-tornar-a-muntar-el-layout]].
 - El handler de primer pla mostrava també els push del xat: [[2026-12-02-tg-75-handler-de-primer-pla-tambe-s-aplicava-al-xat]].

@@ -9,7 +9,7 @@ fase: review
 capa: frontend
 regressio: "frontend/src/features/events/components/MapScreen.reminder.test.tsx::does not bring back an old unavailable notice when a later reminder opens from the cache"
 commit: "02d5fa95"
-llico: cap
+llico: skill
 etiquetes: [error-testing]
 ---
 
@@ -36,4 +36,4 @@ En canviar el paràmetre, l'estat es reinicia mentre es renderitza (no en un efe
 
 ## Lliçó
 
-Cap de nova: l'estat lligat a un identificador es reinicia quan l'identificador canvia.
+La skill `.agents/skills/frontend-pagina/SKILL.md` ara indica que l'estat lligat a un paràmetre es reinicia quan canvia l'identificador o la pantalla perd el focus.
