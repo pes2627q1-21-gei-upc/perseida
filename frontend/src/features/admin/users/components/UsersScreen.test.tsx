@@ -667,3 +667,70 @@ describe('UsersScreen: in Spanish and English (TG-78 TG-691)', () => {
     ).toBeOnTheScreen();
   });
 });
+
+describe('UsersScreen: error amb la llista ja carregada (TG-78 criteri 12, TG-694)', () => {
+  const FIRST = [ANA, NONAME];
+  const network = new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true });
+  const forbidden = new AppError({
+    kind: 'http',
+    code: 'FORBIDDEN',
+    status: 403,
+    retryable: false,
+  });
+
+  it("shows an alert under the list, and keeps the list, when «Carrega'n més» fails", async () => {
+    api.mockResolvedValueOnce(makeAdminUserPage(FIRST, 'cursor-2')).mockRejectedValue(network);
+    await renderScreen();
+    await screen.findByTestId('users-table');
+
+    await fireEvent.press(screen.getByRole('button', { name: "Carrega'n més" }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(i18n.t('errors.NETWORK_ERROR'));
+    expect(screen.getByText('Ana Pérez')).toBeOnTheScreen();
+    expect(screen.getByTestId('users-table')).toBeOnTheScreen();
+  });
+
+  it('offers «Torna-ho a provar» for a retryable error, and it asks for the same page again', async () => {
+    api
+      .mockResolvedValueOnce(makeAdminUserPage(FIRST, 'cursor-2'))
+      .mockRejectedValueOnce(network)
+      .mockRejectedValueOnce(network)
+      .mockResolvedValue(makeAdminUserPage([SUSPENDED], null));
+    await renderScreen();
+    await screen.findByTestId('users-table');
+    await fireEvent.press(screen.getByRole('button', { name: "Carrega'n més" }));
+    await screen.findByRole('alert');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByText('Pol Vidal')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Ana Pérez')).toBeOnTheScreen();
+  });
+
+  it('offers no retry when the error of the next page will not be fixed by retrying', async () => {
+    api.mockResolvedValueOnce(makeAdminUserPage(FIRST, 'cursor-2')).mockRejectedValue(forbidden);
+    await renderScreen();
+    await screen.findByTestId('users-table');
+
+    await fireEvent.press(screen.getByRole('button', { name: "Carrega'n més" }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('errors.FORBIDDEN'));
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+    expect(screen.getByText('Ana Pérez')).toBeOnTheScreen();
+  });
+
+  it('shows an alert under the list, and keeps the list, when a refetch fails', async () => {
+    api.mockResolvedValueOnce(makeAdminUserPage(FIRST, null)).mockRejectedValue(network);
+    await renderScreen();
+    await screen.findByTestId('users-table');
+
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('errors.NETWORK_ERROR'));
+    expect(screen.getByText('Ana Pérez')).toBeOnTheScreen();
+  });
+});

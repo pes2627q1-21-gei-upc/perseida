@@ -612,6 +612,73 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
     await waitFor(() => expect(sendEvent).toHaveBeenCalledWith(expect.anything(), 'focus'));
   });
 
+  // TG-78 criteri 14 (TG-694): confirmar també tanca el diàleg i el focus no es pot perdre.
+  const focusTargets = () =>
+    sendEvent.mock.calls.filter(([, event]) => event === 'focus').map(([target]) => target);
+
+  // The target of the event is the instance of the button (a native tag on a device).
+  const focusedButton = () =>
+    (focusTargets()[0] as unknown as { props: { accessibilityLabel: string } }).props
+      .accessibilityLabel;
+
+  it('gives the focus to the new «Reactiva» button once a suspension is confirmed', async () => {
+    await openSuspend();
+    await fillReasonAndContinue('Insults al xat');
+    sendEvent.mockClear();
+
+    await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
+
+    await within(rowOf(TARGET)).findByRole('button', {
+      name: 'Reactiva',
+    });
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedButton()).toBe('Reactiva');
+  });
+
+  it('gives the focus to the new «Suspèn» button once a reactivation is confirmed', async () => {
+    await renderPage();
+    await press(buttonIn(SUSPENDED, 'Reactiva'));
+    sendEvent.mockClear();
+
+    await press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Reactiva' }),
+    );
+
+    await within(rowOf(SUSPENDED)).findByRole('button', { name: 'Suspèn' });
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedButton()).toBe('Suspèn');
+  });
+
+  it('gives the focus back to «Suspèn», the button that opened the dialog, when the suspension fails', async () => {
+    suspend.mockRejectedValue(apiError('USER_NOT_FOUND', 404));
+    await openSuspend();
+    await fillReasonAndContinue('Insults al xat');
+    sendEvent.mockClear();
+
+    await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
+
+    await screen.findByRole('alert');
+    expect(buttonIn(TARGET, 'Suspèn')).toBeOnTheScreen();
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedButton()).toBe('Suspèn');
+  });
+
+  it('gives the focus back to «Reactiva», the button that opened the dialog, when the reactivation fails', async () => {
+    reactivate.mockRejectedValue(apiError('ACCOUNT_NOT_SUSPENDABLE'));
+    await renderPage();
+    await press(buttonIn(SUSPENDED, 'Reactiva'));
+    sendEvent.mockClear();
+
+    await press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Reactiva' }),
+    );
+
+    await screen.findByRole('alert');
+    expect(buttonIn(SUSPENDED, 'Reactiva')).toBeOnTheScreen();
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedButton()).toBe('Reactiva');
+  });
+
   it('does not move the focus while the dialog is open', async () => {
     await renderPage();
     sendEvent.mockClear();
