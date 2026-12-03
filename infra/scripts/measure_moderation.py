@@ -25,7 +25,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any
 
 PEAK_LIMIT_BYTES = int(2.2 * 1024**3)
 START_MINIMUM_BYTES = int(2.4 * 1024**3)
@@ -54,6 +54,11 @@ SAMPLE_SECONDS = 1
 DOCKER_TIMEOUT_SECONDS = 30
 SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 EMIT_LOCK = threading.Lock()
+# Últim fil d'escriptura de cada descriptor del host.
+WRITERS: dict[int, threading.Thread] = {}
+WRITERS_LOCK = threading.Lock()
+# Espera màxima que s'acabi d'escriure; passada, es continua sense esperar.
+DRAIN_SECONDS = 1
 
 # WEBP de 5000x5000 (25 MP) d'un sol color semitransparent, generat amb el Pillow de la
 # imatge: Image.new("RGBA", (5000, 5000), (20, 40, 90, 128)) desat amb lossless=True,
@@ -233,20 +238,42 @@ def docker(*args: str) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def say(text: str, stream: TextIO) -> None:
-    """Escriu sense fallar mai, encara que el terminal ja no hi sigui."""
-    try:
-        print(text, file=stream, flush=True)
-    except (OSError, ValueError):
+def say(text: str, descriptor: int) -> None:
+    """Escriu en segon pla: ni falla ni s'espera, encara que el terminal no respongui."""
+    data = f"{text}\n".encode()
+
+    def write(previous: threading.Thread | None) -> None:
+        if previous is not None:
+            previous.join()
+        rest = data
         try:
-            # Perquè el buidatge final de Python no canviï el codi de sortida.
-            os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
-        except (OSError, ValueError):
+            # Sense `sys.stderr`: el seu pany encallaria el tancament de Python.
+            while rest:
+                rest = rest[os.write(descriptor, rest) :]
+        except OSError:
             pass
+
+    # El fil hereta la màscara: així les senyals sempre arriben al fil principal.
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+    try:
+        with WRITERS_LOCK:
+            previous = WRITERS.get(descriptor)
+            thread = threading.Thread(target=write, args=(previous,), daemon=True)
+            thread.start()
+            WRITERS[descriptor] = thread
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+
+
+def drain() -> None:
+    """Dona temps, amb un màxim, que surti el que queda per escriure."""
+    deadline = time.monotonic() + DRAIN_SECONDS
+    for thread in list(WRITERS.values()):
+        thread.join(max(0, deadline - time.monotonic()))
 
 
 def warn(text: str) -> None:
-    say(text, sys.stderr)
+    say(text, 2)
 
 
 def api_healthy() -> bool:
@@ -585,7 +612,9 @@ def measure(texts: int, without_api: bool) -> int:
         "duration_s": round(time.monotonic() - started),
         "by_kind": summarize(results),
     }
-    say(json.dumps(report, indent=2), sys.stdout)
+    # Els avisos, abans que l'informe si tots dos van al mateix terminal.
+    drain()
+    say(json.dumps(report, indent=2), 1)
     return 0 if complies else 1
 
 
@@ -607,7 +636,10 @@ def main() -> int:
     if args.load:
         run_load(args.texts)
         return 0
-    return measure(args.texts, args.without_api)
+    try:
+        return measure(args.texts, args.without_api)
+    finally:
+        drain()
 
 
 if __name__ == "__main__":
