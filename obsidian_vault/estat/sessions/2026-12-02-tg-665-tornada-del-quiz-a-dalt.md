@@ -29,7 +29,9 @@ Resoldre la issue #665 de Taiga: al quiz diari, el botó per tornar era al final
 
 ## Errors trobats
 
-- Un test en vermell esperava «L'has encertada!» amb el fixture `answeredQuestion`, que té el resultat incorrecte. Es va corregir en un commit `fix(test)` abans del `feat:`. No és un patró nou: no es registra a `estat/errors/`.
+- Un test en vermell esperava «L'has encertada!» amb el fixture `answeredQuestion`, que té el resultat incorrecte. Es va corregir en un commit `fix(test)` abans del `feat:`: [[2026-12-02-tg-665-fixture-contestat-amb-resultat-incorrecte]].
+- Stryker va donar un 37,5 % a la primera passada: [[2026-12-02-tg-665-mutants-del-marge-sota-la-topbar]].
+- Review de la PR #219 (Alex, 02/12/2026): els README del frontend encara parlaven del botó «Torna a l'inici»: [[2026-12-03-tg-665-readme-amb-el-boto-antic]]. Les dues primeres notes s'han afegit arran d'aquesta review: la convenció [[retroalimentacio-de-testing]] demana registrar-les.
 
 ## Canvis al vault
 
