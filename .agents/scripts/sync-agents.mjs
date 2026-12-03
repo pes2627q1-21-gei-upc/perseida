@@ -10,6 +10,7 @@ import { isMain } from './is-main.mjs';
 
 export const MARKER = 'GENERAT per .agents/scripts/sync-agents.mjs';
 const ACCESS = ['write', 'read-only'];
+const CODEX_READ_ONLY = "No modifiquis cap fitxer ni executis ordres que n'escriguin; només llegeix, cerca i informa.";
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;
 
 const normalize = (s) => s.replace(/\r\n/g, '\n');
@@ -58,11 +59,14 @@ export const ADAPTERS = [
     id: 'codex',
     dir: '.codex/agents',
     file: (a) => `${a.name}.toml`,
+    // Format autònom de Codex: name, description i developer_instructions obligatoris.
+    // sandbox_mode no s'hi aplica (s'hereta de la sessió), així que el read-only es demana per instrucció.
     render: (a) =>
       [
         `# ${MARKER}. No l'editis.`,
-        `sandbox_mode = ${quote(readOnly(a) ? 'read-only' : 'workspace-write')}`,
-        `developer_instructions = ${tomlMultiline(a.body)}`,
+        `name = ${quote(a.name)}`,
+        `description = ${quote(a.description)}`,
+        `developer_instructions = ${tomlMultiline(readOnly(a) ? `${CODEX_READ_ONLY}\n\n${a.body}` : a.body)}`,
         '',
       ].join('\n'),
   },
@@ -109,6 +113,26 @@ export const ADAPTERS = [
   },
 ];
 
+const LEGACY_BEGIN = '# BEGIN generated agents (sync-agents.mjs)';
+const LEGACY_END = '# END generated agents (sync-agents.mjs)';
+
+// Codex ja no necessita [agents.<nom>] config_file a config.toml: llegeix .codex/agents/*.toml.
+// Esborra el bloc generat per versions anteriors i deixa intacta la configuració manual.
+function removeLegacyCodexRegistry(root, check, changed) {
+  const path = join(root, '.codex', 'config.toml');
+  if (!existsSync(path)) return;
+  const current = normalize(readFileSync(path, 'utf8'));
+  const start = current.indexOf(LEGACY_BEGIN);
+  const finish = current.indexOf(LEGACY_END);
+  if (start < 0 && finish < 0) return;
+  if (start < 0 || finish < start) throw new Error('Invalid generated agent markers in .codex/config.toml');
+  const rest = (current.slice(0, start) + current.slice(finish + LEGACY_END.length)).replace(/\n{3,}/g, '\n\n').trim();
+  changed.push('.codex/config.toml');
+  if (check) return;
+  if (rest) writeFileSync(path, `${rest}\n`);
+  else rmSync(path);
+}
+
 export function loadAgents(src) {
   if (!existsSync(src)) throw new Error(`src no existeix: ${src}`);
   const files = readdirSync(src).filter((f) => f.endsWith('.md') && f.toLowerCase() !== 'readme.md').sort();
@@ -145,40 +169,7 @@ export function syncAgents({ root, src = join(root, '.agents', 'agents'), check 
       }
     }
   }
-  if (adapters.some((ad) => ad.id === 'codex')) {
-    const path = join(root, '.codex', 'config.toml');
-    const current = existsSync(path) ? normalize(readFileSync(path, 'utf8')) : '';
-    const begin = '# BEGIN generated agents (sync-agents.mjs)';
-    const end = '# END generated agents (sync-agents.mjs)';
-    const start = current.indexOf(begin);
-    const finish = current.indexOf(end);
-    if ((start < 0) !== (finish < 0) || (start >= 0 && finish < start)) {
-      throw new Error('Invalid generated agent markers in .codex/config.toml');
-    }
-    const manual = start < 0 ? current : current.slice(0, start) + current.slice(finish + end.length);
-    for (const agent of agents) {
-      const escaped = agent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (new RegExp(`^\\s*\\[agents\\.${escaped}\\]`, 'm').test(manual)) {
-        throw new Error(`Manual Codex role conflicts with generated role: ${agent.name}`);
-      }
-    }
-    const block = [begin, ...agents.flatMap((a) => [
-      `[agents.${a.name}]`,
-      `description = ${quote(a.description)}`,
-      `config_file = ${quote(`agents/${a.name}.toml`)}`,
-      '',
-    ]), end].join('\n');
-    const content = start < 0
-      ? `${current}${current && !current.endsWith('\n') ? '\n' : ''}${block}\n`
-      : current.slice(0, start) + block + current.slice(finish + end.length);
-    if (content !== current) {
-      changed.push('.codex/config.toml');
-      if (!check) {
-        mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, content);
-      }
-    }
-  }
+  if (adapters.some((ad) => ad.id === 'codex')) removeLegacyCodexRegistry(root, check, changed);
   return { changed: changed.sort() };
 }
 

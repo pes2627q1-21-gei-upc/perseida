@@ -1,0 +1,231 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+
+import { makeReport } from '../../../../__mocks__/reports';
+import { AppError } from '../../../shared/errors';
+import { ContentMenu } from './ContentMenu';
+
+// The call to the API has its own tests: here it is the boundary.
+const mockCreateReport = jest.fn();
+jest.mock('../api/reports', () => ({
+  createReport: (...args: unknown[]) => mockCreateReport(...args),
+}));
+
+const CONTENT_ID = makeReport(1).content_id;
+let client: QueryClient;
+
+async function renderMenu() {
+  await render(
+    <QueryClientProvider client={client}>
+      <ContentMenu contentType="outing" contentId={CONTENT_ID} />
+    </QueryClientProvider>,
+  );
+}
+
+function trigger() {
+  return screen.getByRole('button', { name: 'Més accions' });
+}
+
+async function openReportDialog() {
+  await fireEvent.press(trigger());
+  await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
+}
+
+beforeEach(() => {
+  client = new QueryClient();
+  mockCreateReport.mockReset();
+  mockCreateReport.mockResolvedValue(makeReport(1));
+});
+
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
+
+describe('ContentMenu (TG-80 criteri 1)', () => {
+  it('is a discreet button named «Més accions» and shows no option yet', async () => {
+    await renderMenu();
+
+    expect(trigger()).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+  });
+
+  it('the button is a comfortable touch target (WCAG 2.5.8)', async () => {
+    await renderMenu();
+
+    const style = StyleSheet.flatten(trigger().props.style);
+    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+  });
+
+  it('the button says whether the menu is open (WCAG 4.1.2)', async () => {
+    await renderMenu();
+
+    expect(trigger()).toBeCollapsed();
+    await fireEvent.press(trigger());
+    expect(trigger()).toBeExpanded();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca el menú' }));
+    expect(trigger()).toBeCollapsed();
+  });
+
+  it('opens a small menu with the only option «Denunciar»', async () => {
+    await renderMenu();
+
+    await fireEvent.press(trigger());
+
+    expect(screen.getByRole('button', { name: 'Denunciar' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Tanca el menú' })).toBeOnTheScreen();
+  });
+
+  it('closes the menu with «Tanca el menú» and opens no dialog', async () => {
+    await renderMenu();
+    await fireEvent.press(trigger());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca el menú' }));
+
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(trigger()).toBeOnTheScreen();
+  });
+
+  it('«Denunciar» opens the report dialog and the menu goes away', async () => {
+    await renderMenu();
+
+    await openReportDialog();
+
+    expect(screen.getByRole('header', { name: 'Denuncia aquest contingut' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Tanca el menú' })).toBeNull();
+  });
+
+  it('reports the content of its type and id, then closes the dialog and says it was sent', async () => {
+    await renderMenu();
+    await openReportDialog();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+    expect(mockCreateReport).toHaveBeenCalledTimes(1);
+    expect(mockCreateReport.mock.calls[0]?.[0]).toMatchObject({
+      contentType: 'outing',
+      contentId: CONTENT_ID,
+      reason: 'spam',
+    });
+    // The dialog is gone: the confirmation lives in the menu, which is still there, as a live region.
+    expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
+    expect(trigger()).toBeOnTheScreen();
+  });
+
+  it('reads the confirmation out on iOS, where a live region is not enough', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderMenu();
+    await openReportDialog();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+
+    await waitFor(() => expect(announce).toHaveBeenCalledWith('Denúncia enviada. Gràcies.'));
+  });
+
+  it('cancelling closes the dialog and says nothing was sent', async () => {
+    await renderMenu();
+    await openReportDialog();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel·la' }));
+
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockCreateReport).not.toHaveBeenCalled();
+    expect(trigger()).toBeOnTheScreen();
+  });
+
+  it('keeps the dialog open with the reason of the error when the server refuses', async () => {
+    mockCreateReport.mockRejectedValue(
+      new AppError({ kind: 'http', code: 'ALREADY_REPORTED', status: 409, retryable: false }),
+    );
+    await renderMenu();
+    await openReportDialog();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+
+    expect(await screen.findByText('Ja has denunciat aquest contingut.')).toBeOnTheScreen();
+    expect(screen.queryByText('Denúncia enviada. Gràcies.')).toBeNull();
+  });
+
+  it('after a new try the old confirmation is gone', async () => {
+    await renderMenu();
+    await openReportDialog();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+    await screen.findByText('Denúncia enviada. Gràcies.');
+
+    await fireEvent.press(trigger());
+
+    expect(screen.queryByText('Denúncia enviada. Gràcies.')).toBeNull();
+  });
+});
+
+describe('ContentMenu, after the report is sent (TG-80 criteri 1)', () => {
+  async function sendReport() {
+    await openReportDialog();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+    await screen.findByText('Denúncia enviada. Gràcies.');
+  }
+
+  it('announces the confirmation with one mechanism: a polite live region, not also an alert (Android reads both twice)', async () => {
+    await renderMenu();
+    await sendReport();
+
+    const notice = screen.getByText('Denúncia enviada. Gràcies.');
+    expect(notice.props.accessibilityLiveRegion).toBe('polite');
+    expect(notice.props.accessibilityRole).toBeUndefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not open the dialog again for the same content while the confirmation is shown', async () => {
+    const menu = (request: number) => (
+      <QueryClientProvider client={client}>
+        <ContentMenu contentType="outing" contentId={CONTENT_ID} reportRequest={request} />
+      </QueryClientProvider>
+    );
+    const view = await render(menu(0));
+    await fireEvent.press(trigger());
+    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+    await screen.findByText('Denúncia enviada. Gràcies.');
+
+    // The long press or the action of the screen reader ask for the dialog again.
+    await view.rerender(menu(1));
+
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
+  });
+
+  it('never shows the option «Denunciar» together with the confirmation', async () => {
+    await renderMenu();
+    await sendReport();
+
+    await fireEvent.press(trigger());
+
+    const confirmation = screen.queryByText('Denúncia enviada. Gràcies.');
+    const option = screen.queryByRole('button', { name: 'Denunciar' });
+    expect(confirmation !== null && option !== null).toBe(false);
+  });
+});

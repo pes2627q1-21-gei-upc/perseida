@@ -47,7 +47,8 @@ flowchart LR
         API --- VOL
         NPM --- VOL
     end
-    API --> NASA[NASA Open APIs<br/>APOD, NeoWs]
+    API --> NASA[NASA Open APIs<br/>APOD]
+    API --> JPL[JPL SSD API<br/>CAD, Sentry]
     API --> OTHER[Weather and<br/>light-pollution APIs]
     API --> FCM[Firebase Cloud Messaging]
     PHONE -- OAuth2 + PKCE --> GOOGLE[Google Identity]

@@ -68,7 +68,7 @@ export function EventPosts({ eventId }: { eventId: string }) {
               key={post.id}
               eventId={eventId}
               post={post}
-              own={me.data?.id === post.author.id}
+              own={me.data ? me.data.id === post.author.id : undefined}
             />
           ))}
         </View>

@@ -3114,6 +3114,363 @@
         }
       }
     },
+    "/api/reports": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Denuncia un contingut",
+        "description": "Denuncia un missatge de xat, un missatge directe, una sortida o una publicació d'una altra usuària. Queda pendent de revisió. Un missatge directe només el pot denunciar qui és a la conversa, i un missatge de xat qui està subscrita a l'esdeveniment o participa a la sortida; per a la resta, és com si no existís.",
+        "operationId": "create_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "La denúncia creada, pendent de revisió.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El contingut no existeix o no el pots veure (`REPORTED_CONTENT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ja has denunciat aquest contingut (`ALREADY_REPORTED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El contingut és propi (`CANNOT_REPORT_OWN_CONTENT`), els detalls passen de 500 caràcters (`REPORT_DETAILS_TOO_LONG`) o el cos és mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/reports": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Cua de denúncies (moderació)",
+        "description": "Llista les denúncies d'un estat (per defecte, les pendents), de la més antiga a la més nova i paginades per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Només moderadors i administradors.",
+        "operationId": "list_reports",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ReportStatus",
+              "description": "Estat de les denúncies",
+              "default": "pending"
+            },
+            "description": "Estat de les denúncies"
+          },
+          {
+            "name": "content_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReportedContentType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Només les denúncies d'aquest tipus de contingut",
+              "title": "Content Type"
+            },
+            "description": "Només les denúncies d'aquest tipus de contingut"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Denúncies per pàgina",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Denúncies per pàgina"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una pàgina de denúncies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cursor invàlid (`INVALID_CURSOR`) o filtre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/reports/{report_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Resol una denúncia (moderació)",
+        "description": "Marca una denúncia pendent com a revisada o descartada. No toca el contingut ni la denunciant. Només moderadors i administradors.",
+        "operationId": "resolve_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La denúncia resolta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La denúncia no existeix (`REPORT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La denúncia ja està resolta (`REPORT_ALREADY_RESOLVED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La resolució no és `reviewed` ni `dismissed`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chat/rooms": {
       "get": {
         "tags": [
@@ -4394,6 +4751,235 @@
           }
         }
       }
+    },
+    "/api/asteroids/close-approaches": {
+      "get": {
+        "tags": [
+          "asteroids"
+        ],
+        "summary": "Asteroides que passen a prop de la Terra",
+        "description": "Aproximacions dels propers `days` dies a `max_dist_au` unitats astronòmiques o menys (JPL CNEOS CAD), per data i després per distància, cadascuna amb el risc d'impacte de Sentry (`null` si l'objecte no hi és). Es desen 6 h (Sentry, 24 h).",
+        "operationId": "list_close_approaches",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "description": "Dies a partir d'ara.",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Dies a partir d'ara."
+          },
+          {
+            "name": "max_dist_au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.2,
+              "exclusiveMinimum": 0,
+              "description": "Distància màxima en unitats astronòmiques.",
+              "default": 0.05,
+              "title": "Max Dist Au"
+            },
+            "description": "Distància màxima en unitats astronòmiques."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Les aproximacions; buit si no n'hi ha cap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AsteroidApproachResponse"
+                  },
+                  "title": "Response List Close Approaches"
+                },
+                "example": [
+                  {
+                    "designation": "99942",
+                    "approach_at": "2029-04-13T21:46:00Z",
+                    "distance_km": 38011.6,
+                    "distance_min_km": 38008.3,
+                    "distance_max_km": 38014.9,
+                    "distance_lunar": 0.0989,
+                    "velocity_km_s": 7.4225,
+                    "absolute_magnitude": 19.09,
+                    "impact_risk": {
+                      "impact_probability": 2.952e-06,
+                      "palermo_cumulative": -6.15,
+                      "palermo_max": -6.15,
+                      "torino_max": 0,
+                      "potential_impacts": 1,
+                      "years": "2064-2064",
+                      "diameter_km": 0.018
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/asteroids/{designation}": {
+      "get": {
+        "tags": [
+          "asteroids"
+        ],
+        "summary": "Detall d'un asteroide",
+        "description": "Risc d'impacte (Sentry) i aproximacions dels propers 10 anys a 0,2 ua o menys (CAD) d'un objecte. La designació va codificada a la URL (`2026%20WZ4`).",
+        "operationId": "get_asteroid",
+        "parameters": [
+          {
+            "name": "designation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Designació de JPL, p. ex. 99942 o 2026 WZ4.",
+              "title": "Designation"
+            },
+            "description": "Designació de JPL, p. ex. 99942 o 2026 WZ4."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsteroidDetailResponse"
+                },
+                "example": {
+                  "designation": "99942",
+                  "absolute_magnitude": 19.09,
+                  "impact_risk": {
+                    "impact_probability": 2.952e-06,
+                    "palermo_cumulative": -6.15,
+                    "palermo_max": -6.15,
+                    "torino_max": 0,
+                    "potential_impacts": 1,
+                    "years": "2064-2064",
+                    "diameter_km": 0.018
+                  },
+                  "approaches": [
+                    {
+                      "designation": "99942",
+                      "approach_at": "2029-04-13T21:46:00Z",
+                      "distance_km": 38011.6,
+                      "distance_min_km": 38008.3,
+                      "distance_max_km": 38014.9,
+                      "distance_lunar": 0.0989,
+                      "velocity_km_s": 7.4225,
+                      "absolute_magnitude": 19.09
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (`INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JPL no coneix la designació (`ASTEROID_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4531,6 +5117,137 @@
           "url"
         ],
         "title": "ApodResponse"
+      },
+      "AsteroidApproachResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL, p. ex. 2026 WZ4"
+          },
+          "approach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approach At",
+            "description": "Instant de màxima aproximació (UTC)"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km",
+            "description": "Distància nominal en km"
+          },
+          "distance_min_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Min Km",
+            "description": "Distància mínima (3σ)"
+          },
+          "distance_max_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Max Km",
+            "description": "Distància màxima (3σ)"
+          },
+          "distance_lunar": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Lunar",
+            "description": "Distància en distàncies lunars (384.400 km)"
+          },
+          "velocity_km_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Velocity Km S",
+            "description": "Velocitat relativa en km/s"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null si JPL no la dona"
+          },
+          "impact_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactRiskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Risc d'impacte de Sentry; null si l'objecte no hi és"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "approach_at",
+          "distance_km",
+          "distance_min_km",
+          "distance_max_km",
+          "distance_lunar",
+          "velocity_km_s",
+          "absolute_magnitude",
+          "impact_risk"
+        ],
+        "title": "AsteroidApproachResponse"
+      },
+      "AsteroidDetailResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null sense aproximacions"
+          },
+          "impact_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactRiskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Risc d'impacte de Sentry; null si l'objecte no hi és"
+          },
+          "approaches": {
+            "items": {
+              "$ref": "#/components/schemas/CloseApproachResponse"
+            },
+            "type": "array",
+            "title": "Approaches",
+            "description": "Aproximacions dels propers 10 anys a 0,2 ua o menys"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "absolute_magnitude",
+          "impact_risk",
+          "approaches"
+        ],
+        "title": "AsteroidDetailResponse"
       },
       "ChatAuthorResponse": {
         "properties": {
@@ -4699,6 +5416,76 @@
         ],
         "title": "ChatRoomResponse"
       },
+      "CloseApproachResponse": {
+        "properties": {
+          "designation": {
+            "type": "string",
+            "title": "Designation",
+            "description": "Designació de JPL, p. ex. 2026 WZ4"
+          },
+          "approach_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approach At",
+            "description": "Instant de màxima aproximació (UTC)"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km",
+            "description": "Distància nominal en km"
+          },
+          "distance_min_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Min Km",
+            "description": "Distància mínima (3σ)"
+          },
+          "distance_max_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Max Km",
+            "description": "Distància màxima (3σ)"
+          },
+          "distance_lunar": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Lunar",
+            "description": "Distància en distàncies lunars (384.400 km)"
+          },
+          "velocity_km_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Velocity Km S",
+            "description": "Velocitat relativa en km/s"
+          },
+          "absolute_magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Magnitude",
+            "description": "Magnitud absoluta H; null si JPL no la dona"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "designation",
+          "approach_at",
+          "distance_km",
+          "distance_min_km",
+          "distance_max_km",
+          "distance_lunar",
+          "velocity_km_s",
+          "absolute_magnitude"
+        ],
+        "title": "CloseApproachResponse"
+      },
       "ConversationOverview": {
         "properties": {
           "conversation_id": {
@@ -4795,6 +5582,44 @@
         ],
         "title": "ConversationOverview",
         "description": "One row of the conversation list of a user."
+      },
+      "CreateReportRequest": {
+        "properties": {
+          "content_type": {
+            "$ref": "#/components/schemas/ReportedContentType",
+            "description": "Tipus de contingut denunciat (els esdeveniments no ho són)"
+          },
+          "content_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Content Id",
+            "description": "Identificador del contingut"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason",
+            "description": "Motiu de la denúncia"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "description": "Detalls opcionals en text pla, fins a 500 caràcters un cop retallats els blancs dels extrems"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "content_type",
+          "content_id",
+          "reason"
+        ],
+        "title": "CreateReportRequest"
       },
       "DeviceResponse": {
         "properties": {
@@ -5121,6 +5946,70 @@
           "down"
         ],
         "title": "HealthStatus"
+      },
+      "ImpactRiskResponse": {
+        "properties": {
+          "impact_probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Impact Probability",
+            "description": "Probabilitat acumulada d'impacte (Sentry)"
+          },
+          "palermo_cumulative": {
+            "type": "number",
+            "title": "Palermo Cumulative",
+            "description": "Escala de Palerm acumulada"
+          },
+          "palermo_max": {
+            "type": "number",
+            "title": "Palermo Max",
+            "description": "Escala de Palerm màxima"
+          },
+          "torino_max": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Torino Max",
+            "description": "Escala de Torí màxima"
+          },
+          "potential_impacts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Potential Impacts",
+            "description": "Nombre d'impactes possibles calculats"
+          },
+          "years": {
+            "type": "string",
+            "title": "Years",
+            "description": "Anys dels impactes possibles, p. ex. 2064-2064"
+          },
+          "diameter_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Km",
+            "description": "Diàmetre estimat en km; null si no se sap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "impact_probability",
+          "palermo_cumulative",
+          "palermo_max",
+          "torino_max",
+          "potential_impacts",
+          "years",
+          "diameter_km"
+        ],
+        "title": "ImpactRiskResponse"
       },
       "Language": {
         "type": "string",
@@ -6290,6 +7179,156 @@
           "platform"
         ],
         "title": "RegisterDeviceRequest"
+      },
+      "ReportPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "De la més antiga a la més nova"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor opac de la pàgina següent; `null` si no n'hi ha més"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ReportPageResponse"
+      },
+      "ReportReason": {
+        "type": "string",
+        "enum": [
+          "spam",
+          "harassment",
+          "offensive",
+          "other"
+        ],
+        "title": "ReportReason",
+        "description": "Why the reporter flags the content."
+      },
+      "ReportResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador de la denúncia"
+          },
+          "reporter_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reporter Id",
+            "description": "Usuària que denuncia"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ReportedContentType",
+            "description": "Tipus de contingut"
+          },
+          "content_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Content Id",
+            "description": "Identificador del contingut"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason",
+            "description": "Motiu de la denúncia"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "description": "Detalls de la denunciant; `null` si no n'ha donat"
+          },
+          "content_excerpt": {
+            "type": "string",
+            "title": "Content Excerpt",
+            "description": "Còpia del text denunciat (fins a 500 caràcters) en el moment de la denúncia: es manté encara que l'autora l'editi o l'esborri. Text pla; el client no l'ha de renderitzar com a HTML."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportStatus",
+            "description": "Estat de revisió"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reporter_id",
+          "content_type",
+          "content_id",
+          "reason",
+          "details",
+          "content_excerpt",
+          "status",
+          "created_at"
+        ],
+        "title": "ReportResponse"
+      },
+      "ReportStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "reviewed",
+          "dismissed"
+        ],
+        "title": "ReportStatus",
+        "description": "Review state of a report: ``pending`` until a moderator resolves it."
+      },
+      "ReportedContentType": {
+        "type": "string",
+        "enum": [
+          "chat_message",
+          "direct_message",
+          "outing",
+          "post"
+        ],
+        "title": "ReportedContentType",
+        "description": "Kinds of user content that can be reported (events are not reportable)."
+      },
+      "ResolveReportRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "Resolució: `reviewed` (revisada) o `dismissed` (descartada). Una denúncia ja resolta no es pot tornar a resoldre."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ResolveReportRequest"
       },
       "Role": {
         "type": "string",

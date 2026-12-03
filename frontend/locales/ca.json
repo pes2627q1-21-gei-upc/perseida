@@ -115,6 +115,46 @@
       "message": "El teu compte no té permís per entrar al panell d'administració.",
       "title": "Sense accés"
     },
+    "reports": {
+      "detailsLabel": "Comentari del denunciant: {{details}}",
+      "empty": "No hi ha denúncies amb aquests filtres.",
+      "list": {
+        "label": "Llista de denúncies"
+      },
+      "loading": "Carregant les denúncies",
+      "more": "Carrega'n més",
+      "reason": {
+        "harassment": "Assetjament",
+        "offensive": "Contingut ofensiu",
+        "other": "Altre motiu",
+        "spam": "Brossa"
+      },
+      "resolve": {
+        "dismissed": "Descartada",
+        "name": "{{action}}: denúncia de {{type}} per {{reason}}",
+        "reviewed": "Revisada"
+      },
+      "resolved": {
+        "dismissed": "Denúncia marcada com a descartada.",
+        "reviewed": "Denúncia marcada com a revisada."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar les denúncies",
+      "status": {
+        "dismissed": "Descartades",
+        "label": "Estat de les denúncies",
+        "pending": "Pendents",
+        "reviewed": "Revisades"
+      },
+      "title": "Denúncies",
+      "type": {
+        "chat_message": "Xat d'esdeveniment",
+        "direct_message": "Missatge directe",
+        "label": "Tipus de contingut",
+        "outing": "Sortida",
+        "post": "Publicació"
+      }
+    },
     "skipToContent": "Salta al contingut",
     "topBar": {
       "label": "Barra superior del panell"
@@ -239,6 +279,7 @@
     "GOOGLE_SIGN_IN_EXPO_GO": "L'inici de sessió amb Google no funciona a Expo Go. Usa l'app instal·lada (build de desenvolupament).",
     "GOOGLE_SIGN_IN_UNAVAILABLE": "L'inici de sessió amb Google encara no està disponible.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
+    "INSUFFICIENT_ROLE": "El teu rol no permet fer aquesta acció.",
     "INTERNAL_ERROR": "Alguna cosa ha anat malament. Torna-ho a provar.",
     "INVALID_CURSOR": "No s'han pogut carregar més resultats. Torna-ho a provar.",
     "INVALID_GOOGLE_TOKEN": "No hem pogut verificar el teu compte de Google. Torna a iniciar sessió.",
@@ -254,6 +295,8 @@
     "NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE": "Cal la ubicació i el radi alhora.",
     "NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE": "El radi ha d'estar entre 1 i 20.000 km.",
     "WEATHER_UNAVAILABLE": "Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona.",
+    "ASTEROID_NOT_FOUND": "No hem trobat aquest asteroide.",
+    "ASTEROID_DATA_UNAVAILABLE": "Ara no podem consultar els asteroides. Torna-ho a provar d'aquí a una estona.",
     "POST_FORBIDDEN": "Només qui ha escrit aquesta publicació la pot editar o esborrar.",
     "POST_NOT_FOUND": "Aquesta publicació ja no existeix.",
     "POST_TEXT_EMPTY": "Escriu alguna cosa abans de publicar.",
@@ -261,6 +304,12 @@
     "QUIZ_ALREADY_ANSWERED": "Ja has respost la pregunta d'avui.",
     "QUIZ_EXPIRED": "Aquesta pregunta ja no es pot respondre: ha canviat el dia.",
     "QUIZ_QUESTION_MISMATCH": "Aquesta ja no és la pregunta d'avui.",
+    "REPORT_ALREADY_RESOLVED": "Aquesta denúncia ja s'ha resolt.",
+    "REPORT_NOT_FOUND": "Aquesta denúncia ja no existeix.",
+    "ALREADY_REPORTED": "Ja has denunciat aquest contingut.",
+    "REPORTED_CONTENT_NOT_FOUND": "Aquest contingut ja no existeix.",
+    "CANNOT_REPORT_OWN_CONTENT": "No pots denunciar el teu propi contingut.",
+    "REPORT_DETAILS_TOO_LONG": "Els detalls no poden passar de 500 caràcters.",
     "SESSION_UNAVAILABLE": "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.",
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
@@ -591,6 +640,22 @@
     "saving": "Desant…",
     "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancel·la",
+      "confirm": "Denunciar",
+      "details": "Detalls (opcional)",
+      "message": "Ho revisarà l'equip de moderació.",
+      "reasonsLabel": "Motiu de la denúncia",
+      "title": "Denuncia aquest contingut"
+    },
+    "menu": {
+      "close": "Tanca el menú",
+      "report": "Denunciar",
+      "trigger": "Més accions"
+    },
+    "sent": "Denúncia enviada. Gràcies."
   },
   "outings": {
     "myTitle": "Les meves sortides",

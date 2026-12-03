@@ -58,6 +58,11 @@ Qui crida fa servir `<domini>:<id>` i `RedisCache` ho desa com `cache:<domini>:<
 | `cache:weather:<lat>,<lon>` | 1 h (com a molt fins a mitjanit UTC) | `SkyConditionsService`: previsió horària de núvols d'Open-Meteo d'una zona | TG-69 |
 | `cache:weather:last:<lat>,<lon>` | 24 h | `SkyConditionsService`: última previsió bona, servida si Open-Meteo falla | TG-69 |
 | `cache:weather:unavailable` | 15 min | `SkyConditionsService`: la crida a Open-Meteo ha fallat i no es repeteix fins que caduqui | TG-69 |
+| `cache:asteroids:cad:<dies>:<ua>` | 6 h | `AsteroidService`: aproximacions de CAD d'un període | TG-54 |
+| `cache:asteroids:cad:des:<designació>` | 6 h | `AsteroidService`: aproximacions d'un objecte (10 anys) | TG-54 |
+| `cache:asteroids:sentry` | 24 h | `AsteroidService`: llista de risc de Sentry | TG-54 |
+| `cache:asteroids:last:<nom>` | 7 dies | `AsteroidService`: última resposta bona de cada clau, servida si JPL falla | TG-54 |
+| `cache:asteroids:unavailable:<cad\|sentry>` | 15 min | `AsteroidService`: la crida a aquella font de JPL ha fallat i no es repeteix fins que caduqui | TG-54 |
 | `chat:republished:<author_id>:<client_message_id>` | 10 s | `RedisRepublishGuard`: marca que un missatge s'ha publicat fa poc, perquè un reintent amb la mateixa clau no el torni a difondre | TG-654 |
 
 Les sessions no passen per la cache: es desen com `session:<type>:<jti>` (`type` és `access` o `refresh`) amb un TTL igual a la caducitat del token. Un índex `user_sessions:<sub>` (set amb membres `<sid>:<type>:<jti>` i el TTL del token que viu més) permet revocar el parell d'una sessió o totes les d'un usuari; `delete` i la revocació són transaccions (`MULTI/EXEC`). Si Redis es reinicia, les sessions es perden i els usuaris tornen a iniciar sessió ([[0008-google-oauth2-pkce-jwks-i-sessio-propia]]).
