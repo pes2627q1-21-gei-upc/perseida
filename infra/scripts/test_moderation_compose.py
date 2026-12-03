@@ -76,8 +76,28 @@ class ModerationServiceChecks:
         self.assertTrue(check.get("test"), "`moderation` no té healthcheck")
         return check
 
-    def test_tg101_moderation_is_not_the_nginx_stub(self) -> None:
-        self.assertNotIn("nginx", self.service.get("image", ""))
+    def test_tg101_moderation_uses_the_local_image(self) -> None:
+        self.assertEqual(self.service.get("image"), IMAGE)
+        # Sense interpolar: `${VARIABLE:-...}` donaria el mateix valor resolt.
+        raw, _ = resolve(*self.FILES, interpolate=False)
+        self.assertEqual(raw["services"]["moderation"].get("image"), IMAGE)
+
+    def test_tg101_moderation_never_pulls_the_image(self) -> None:
+        # La imatge no és a cap registre: a la VM es carrega amb `docker load`.
+        self.assertEqual(self.service.get("pull_policy"), "never")
+
+    def test_tg101_moderation_runs_the_image_as_built(self) -> None:
+        # `config` dona `null` si no se sobreescriuen; `[]` ja anul·laria el de la imatge.
+        for key in ("command", "entrypoint"):
+            with self.subTest(key):
+                self.assertIsNone(self.service.get(key))
+        # `env_file` també apareix resolt dins d'`environment`.
+        for key in ("volumes", "environment"):
+            with self.subTest(key):
+                self.assertFalse(self.service.get(key))
+
+    def test_tg101_moderation_restarts_unless_stopped(self) -> None:
+        self.assertEqual(self.service.get("restart"), "unless-stopped")
 
     def test_tg101_moderation_keeps_its_profile(self) -> None:
         self.assertEqual(self.service.get("profiles"), ["moderation"])
@@ -89,6 +109,10 @@ class ModerationServiceChecks:
         self.assertEqual(list(self.service.get("networks", {})), ["internal"])
         self.assertIs(self.config["networks"]["internal"].get("internal"), True)
         self.assertNotIn("network_mode", self.service)
+
+    def test_tg101_api_shares_the_internal_network(self) -> None:
+        # Sense això, `api` no arribaria a `moderation`.
+        self.assertIn("internal", self.config["services"]["api"].get("networks", {}))
 
     def test_tg101_moderation_publishes_no_ports(self) -> None:
         self.assertFalse(self.service.get("ports"))
@@ -109,6 +133,12 @@ class ModerationServiceChecks:
         # La imatge `python:slim` no porta ni wget ni curl.
         self.assertNotRegex(command, r"\b(wget|curl)\b")
 
+    def test_tg101_healthcheck_timing(self) -> None:
+        check = self.healthcheck()
+        self.assertEqual(seconds(check.get("interval", "")), 10)
+        self.assertEqual(seconds(check.get("timeout", "")), 5)
+        self.assertEqual(check.get("retries"), 3)
+
     def test_tg101_healthcheck_waits_180s_for_the_models_to_load(self) -> None:
         self.assertEqual(seconds(self.healthcheck().get("start_period", "")), 180)
 
@@ -121,18 +151,8 @@ class ProductionComposeTest(ModerationServiceChecks, unittest.TestCase):
 
     FILES = (BASE,)
 
-    def test_tg101_production_image_is_the_loaded_one(self) -> None:
-        self.assertEqual(self.service.get("image"), IMAGE)
-        # Sense interpolar: `${VARIABLE:-...}` donaria el mateix valor resolt.
-        raw, _ = resolve(*self.FILES, interpolate=False)
-        self.assertEqual(raw["services"]["moderation"].get("image"), IMAGE)
-
     def test_tg101_production_does_not_build(self) -> None:
         self.assertNotIn("build", self.service)
-
-    def test_tg101_production_never_pulls_the_image(self) -> None:
-        # La imatge es carrega a la VM amb `docker load`; no és a cap registre.
-        self.assertEqual(self.service.get("pull_policy"), "never")
 
 
 class LocalComposeTest(ModerationServiceChecks, unittest.TestCase):
@@ -146,10 +166,11 @@ class LocalComposeTest(ModerationServiceChecks, unittest.TestCase):
         self.assertEqual(Path(build["context"]), self.infra / "moderation")
         self.assertEqual(build.get("dockerfile", "Dockerfile"), "Dockerfile")
         self.assertNotIn("dockerfile_inline", build)
+        self.assertFalse(build.get("args"))
         self.assertIn(build.get("target", "model"), ("model",))
         # Sense `target`, Docker construeix l'última etapa del Dockerfile.
         dockerfile = (INFRA / "moderation" / "Dockerfile").read_text(encoding="utf-8")
-        stages = re.findall(r"(?im)^FROM\s+\S+(?:\s+AS\s+(\S+))?\s*$", dockerfile)
+        stages = re.findall(r"(?im)^FROM\s+(?:--\S+\s+)*\S+(?:\s+AS\s+(\S+))?\s*$", dockerfile)
         self.assertEqual(stages[-1], "model")
 
 

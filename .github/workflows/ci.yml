@@ -69,6 +69,7 @@ jobs:
               - "infra/docker-compose.yml"
               - "infra/docker-compose.override.yml"
               - "infra/scripts/test_moderation_compose.py"
+              - "infra/moderation/Dockerfile"
               - ".github/workflows/ci.yml"
       - name: Mostrar resultat de la detecció
         run: |
