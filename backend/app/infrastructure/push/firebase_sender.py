@@ -77,12 +77,22 @@ class FirebasePushSender:
 
     @staticmethod
     def _message(token: str, notification: PushNotification) -> messaging.Message:
+        android = (
+            messaging.AndroidConfig(
+                notification=messaging.AndroidNotification(
+                    channel_id=notification.android_channel_id
+                )
+            )
+            if notification.android_channel_id
+            else None
+        )
         return messaging.Message(
             token=token,
             notification=messaging.Notification(
                 title=notification.title, body=notification.body
             ),
             data=dict(notification.data) or None,
+            android=android,
         )
 
     @staticmethod

@@ -172,6 +172,7 @@ The first time the workflow pushes the image, GitHub links the package to the re
 | `REDIS_HOST` | Variable | `redis` (network alias of the cache service) |
 | `REDIS_PORT`, `CACHE_DEFAULT_TTL_SECONDS` | Variable | Redis port and default cache TTL |
 | `SCHEDULER_ENABLED`, `SCHEDULER_TIMEZONE` | Variable | Scheduler switch and IANA time zone |
+| `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | Variable | Seconds between runs of the event reminders job (`300`) |
 | `APP_ENV` | Variable | `production` |
 | `GOOGLE_CLIENT_IDS` | Variable | OAuth client ids (web, Android, iOS), comma-separated; public values |
 | `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS` | Variable | Session lifetimes (`15` and `30`) |

@@ -236,7 +236,60 @@ forbidden_modules = [
     "app.application.streaks",
     "app.application.users",
 ]
+# TG-75: the reminders (domain rules and ports) take the event they remind of.
+ignore_imports = [
+    "app.domain.notifications.reminders -> app.domain.events.models",
+    "app.domain.notifications.ports -> app.domain.events.models",
+    # The service that sends them orchestrates the events (EventService, the stored
+    # event and its not-found error); nothing of the events imports it back.
+    "app.application.notifications.event_notification_service -> app.application.events.event_service",
+    "app.application.notifications.event_notification_service -> app.domain.events.errors",
+    "app.application.notifications.event_notification_service -> app.domain.events.models",
+    "app.application.notifications.event_notification_service -> app.domain.events.ports",
+]
 
+[[tool.importlinter.contracts]]
+# TG-79: the supervision only reads other features' tables in the infrastructure;
+# its domain and application import none of them.
+name = "The supervision does not import other features"
+type = "forbidden"
+source_modules = ["app.domain.supervision", "app.application.supervision"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.notifications",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.streaks",
+    "app.application.users",
+]
 [[tool.importlinter.contracts]]
 name = "The chat does not import other features"
 type = "forbidden"

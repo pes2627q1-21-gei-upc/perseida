@@ -302,6 +302,34 @@ async def test_a_moderator_can_report_too(
 # --- create errors: criteris 2 i 3 ----------
 
 
+async def test_tg786_the_sixth_report_in_a_minute_is_rate_limited(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # TG-786: 5 denúncies per usuària cada 60 s; la sisena és 429 amb Retry-After
+    # i no es desa.
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    for i in range(5):
+        await report(
+            client, reporter, "post", await insert_post(connection, author, f"P{i}")
+        )
+    sixth = await insert_post(connection, author, "P5")
+
+    response = await client.post(
+        REPORTS,
+        json={"content_type": "post", "content_id": str(sixth), "reason": "spam"},
+        headers=reporter.headers,
+    )
+
+    assert_problem(response, 429, "RATE_LIMITED")
+    assert response.headers["Retry-After"] == "60"
+    count = await connection.execute(
+        text("SELECT count(*) FROM content_reports WHERE content_id = :id"),
+        {"id": sixth},
+    )
+    assert count.scalar_one() == 0
+
+
 @pytest.mark.parametrize("kind", ["chat_message", "direct_message", "outing", "post"])
 async def test_a_content_that_does_not_exist_is_a_404(
     client: AsyncClient, connection: AsyncConnection, kind: str

@@ -156,6 +156,59 @@
       }
     },
     "skipToContent": "Salta al contenido",
+    "supervision": {
+      "backHome": "Vuelve al inicio del panel",
+      "events": {
+        "allCategories": "Todas",
+        "categoryLabel": "Categoría",
+        "empty": "No hay ningún evento con estos filtros.",
+        "loadMore": "Cargar más",
+        "loading": "Cargando los eventos...",
+        "outings_one": "{{count}} salida",
+        "outings_other": "{{count}} salidas",
+        "period": {
+          "all": "Todos",
+          "next30": "Próximos 30 días",
+          "next90": "Próximos 90 días",
+          "past30": "Últimos 30 días"
+        },
+        "periodLabel": "Periodo",
+        "posts_one": "{{count}} publicación",
+        "posts_other": "{{count}} publicaciones",
+        "retryHint": "Vuelve a cargar los eventos",
+        "shown_one": "Se muestra {{count}} evento.",
+        "shown_other": "Se muestran {{count}} eventos.",
+        "source": {
+          "catalog": "Catálogo propio",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
+        "subscriptions_one": "{{count}} suscripción",
+        "subscriptions_other": "{{count}} suscripciones",
+        "title": "Eventos publicados"
+      },
+      "metrics": {
+        "activeLast7Days": "Activos los últimos 7 días",
+        "activeToday": "Activos hoy",
+        "chat_messages": "Mensajes de chat",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Últimos 30 días",
+        "last7Days": "Últimos 7 días",
+        "loading": "Cargando las métricas...",
+        "new_users": "Registros nuevos",
+        "outings": "Salidas creadas",
+        "posts": "Publicaciones",
+        "retryHint": "Vuelve a cargar las métricas",
+        "subscriptions": "Suscripciones a eventos",
+        "title": "Métricas de uso",
+        "totalUsers": "Usuarios",
+        "updatedAt": "Datos de las {{time}}. Se actualizan cada 5 minutos. Los periodos son días enteros en UTC, hoy incluido.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
+      },
+      "retry": "Vuelve a intentarlo",
+      "title": "Supervisión"
+    },
     "topBar": {
       "label": "Barra superior del panel"
     }
@@ -314,6 +367,7 @@
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
     "SHARE_FAILED": "No se ha podido abrir el menú de compartir. Vuelve a intentarlo.",
+    "REMINDER_EVENT_UNAVAILABLE": "Este evento ya no está disponible.",
     "OUTING_TITLE_EMPTY": "Ponle un título a la salida.",
     "OUTING_TITLE_TOO_LONG": "El título puede tener como máximo 120 caracteres.",
     "OUTING_DESCRIPTION_TOO_LONG": "La descripción puede tener como máximo 2.000 caracteres.",
@@ -335,6 +389,8 @@
     "CONVERSATION_NOT_FOUND": "Esta conversación no existe.",
     "USER_BLOCKED": "Ahora no puedes enviar mensajes en esta conversación.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
+    "SUPERVISION_INVALID_CURSOR": "No se han podido cargar más eventos. Vuelve a cargar la lista.",
+    "SUPERVISION_INVALID_RANGE": "La fecha final no puede ser anterior a la inicial.",
     "OUTING_AUTHOR_CANNOT_LEAVE": "Quien organiza la salida no puede dejarla. Si no vas, bórrala."
   },
   "events": {
@@ -631,6 +687,10 @@
       },
       "denied": "No tenemos permiso para ver dónde estás. Si quieres este filtro, activa la ubicación en los ajustes del dispositivo. Puedes guardar las preferencias igualmente.",
       "unavailable": "Ahora mismo no podemos saber dónde estás. Comprueba que la ubicación del dispositivo esté activada e inténtalo de nuevo."
+    },
+    "reminders": {
+      "channel": "Recordatorios de eventos",
+      "channelDescription": "Avisos antes de los eventos astronómicos que sigues o que te interesan."
     },
     "retry": "Volver a intentarlo",
     "retryHint": "Vuelve a cargar las preferencias",

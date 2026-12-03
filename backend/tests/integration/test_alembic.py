@@ -25,6 +25,14 @@ def test_alembic_has_single_head() -> None:
     assert len(heads) == 1
 
 
+def test_tg75_notification_migration_follows_content_reports() -> None:
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("e5a2c8f1b7d3")
+
+    assert migration is not None
+    assert migration.down_revision == "b7f4a2c9e815"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",

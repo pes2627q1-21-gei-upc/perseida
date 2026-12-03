@@ -33,6 +33,7 @@ from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.observation_zones.open_meteo import OPEN_METEO_URL
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.dependencies import get_posts_settings
+from app.infrastructure.reports.dependencies import get_reports_settings
 from app.infrastructure.scheduler.dependencies import get_scheduler_settings
 from app.main import create_app
 from tests.factories.google import CLIENT_ID, KEY, jwk, token
@@ -87,7 +88,10 @@ REPORTS_OPERATIONS = (
 # operation_id and the error statuses each report operation documents as problem+json
 # (400: a body that cannot be decoded, as in every operation that takes a body).
 REPORTS_CONTRACT = {
-    ("/api/reports", "post"): ("create_report", ("400", "401", "404", "409", "422")),
+    ("/api/reports", "post"): (
+        "create_report",
+        ("400", "401", "404", "409", "422", "429"),
+    ),
     ("/api/admin/reports", "get"): ("list_reports", ("401", "403", "422")),
     ("/api/admin/reports/{report_id}", "patch"): (
         "resolve_report",
@@ -141,8 +145,12 @@ def api_schema() -> Iterator[Any]:
     # limit (TG-645) would turn them into 429 and hide the contract. Its 429 is
     # covered by the posts router and service tests.
     mp.setenv("POSTS_WRITE_RATE_LIMIT", "100000")
+    # The same for the per-user report limit (TG-786); its 429 is covered by the
+    # report service, dependency and API tests.
+    mp.setenv("REPORTS_WRITE_RATE_LIMIT", "100000")
     get_scheduler_settings.cache_clear()
     get_posts_settings.cache_clear()
+    get_reports_settings.cache_clear()
     _migrate()
     asyncio.run(_clean_state())
     apod = json.loads((FIXTURES / "nasa_apod_image.json").read_text(encoding="utf-8"))
@@ -282,6 +290,7 @@ def api_schema() -> Iterator[Any]:
             mp.undo()
             get_scheduler_settings.cache_clear()
             get_posts_settings.cache_clear()
+            get_reports_settings.cache_clear()
 
 
 schema = schemathesis.pytest.from_fixture("api_schema")
