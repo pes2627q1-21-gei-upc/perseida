@@ -26,7 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GlassPanel, QuietButton } from '../../../shared/ui';
+import { GlassPanel, QuietButton, StatusPanel } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
@@ -152,7 +152,42 @@ function useFollow(event: ClassifiedEvent) {
     });
   }
 
-  return { subscribed, disabled: subscriptions.data === undefined, error, press };
+  return {
+    subscribed,
+    disabled: subscriptions.data === undefined,
+    error,
+    press,
+    // Without the subscriptions the star stays disabled: the summary says why (review of #218).
+    unavailable: subscriptions.isError && subscriptions.data === undefined ? subscriptions : null,
+  };
+}
+
+/** Why the star is disabled when the subscriptions failed, with a retry if it may work. */
+function SubscriptionsUnavailable({
+  subscriptions,
+}: {
+  subscriptions: NonNullable<ReturnType<typeof useFollow>['unavailable']>;
+}) {
+  const { t } = useTranslation();
+  const { colors, spacing, typography } = useTheme();
+  const { error } = subscriptions;
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <Text style={[typography.caption, { color: colors.text.secondary }]}>
+        {t('events.subscription.unavailable')}
+      </Text>
+      <StatusPanel
+        state="error"
+        texts={{
+          loadingLabel: t('events.loading'),
+          retry: t('events.retry'),
+          retryHint: t('events.retryHint'),
+        }}
+        code={error.code}
+        onRetry={error.retryable ? () => void subscriptions.refetch() : undefined}
+      />
+    </View>
+  );
 }
 
 type EventBodyProps = Omit<BodyProps, 'event' | 'outing' | 'onOpenOuting'> & {
@@ -208,6 +243,7 @@ function SheetBody({
           <CloseButton onClose={onClose} />
         </View>
         <SubscriptionError message={follow.error} />
+        {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
 
         <ScrollView
           style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
