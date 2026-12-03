@@ -425,6 +425,7 @@ Presentació i navegació dels avisos push que envia el backend ([[0040-recordat
   - **Error de revalidació:** si el `refetch()` falla, l'estat és `error` amb el `AppError` i el botó de reintent (només si és reintentable) torna a fer la cerca amb el mateix `eventId`, que es conserva. Si abans del reintent les llistes es refresquen soles i ja porten l'esdeveniment, la fitxa s'obre igualment.
   - **Paràmetre:** es neteja amb `useNavigation().setParams({ eventId: undefined })` només quan la cerca s'ha resolt (obert o no disponible); mai després d'un error. Un identificador ja tractat no es repeteix, i una cerca en curs es descarta si el paràmetre canvia.
   - **Nou recordatori:** un segon avís tocat amb el mapa obert porta un identificador nou, es tracta de nou i substitueix l'avís antic: en canviar el paràmetre l'estat del hook es reinicia mentre es renderitza, de manera que un avís «no disponible» anterior no torna a sortir sota la fitxa nova.
+  - **Pèrdua de focus:** el hook llegeix `useIsFocused()`; quan el mapa perd el focus, l'avís «no disponible» passa a `dismissed` (ajust d'estat durant el render), perquè en tornar al mapa no es mostri un avís d'un toc antic.
   - **Regles de React:** el hook fa servir `useRef` (`activeLookupId`, `handledParamId`) per a la cerca activa i l'identificador ja tractat, que no es llegeixen en renderitzar; l'estat que depèn del paràmetre s'ajusta durant el render, no amb `setState` en un efecte, i els `setState` només es criden des de la promesa de la cerca o d'un gestor.
 
 > [!todo] Pendent
