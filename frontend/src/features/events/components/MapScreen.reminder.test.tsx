@@ -69,6 +69,8 @@ function mockEventsApi({ held = false } = {}) {
     if (pathname.endsWith('/posts')) return jsonResponse({ items: [], next_cursor: null });
     if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
     if (pathname === '/api/events/upcoming') return jsonResponse([launchEvent, lunarEvent]);
+    // The sheet shows the star of the event with the subscriptions of the user (issue #666).
+    if (pathname === '/api/me/subscriptions') return jsonResponse([]);
     throw new Error(`unexpected request to ${pathname}`);
   });
 }
