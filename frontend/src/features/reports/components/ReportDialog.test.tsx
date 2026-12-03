@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import { makeReport } from '../../../../__mocks__/reports';
 import { AppError } from '../../../shared/errors';
@@ -53,7 +53,10 @@ beforeEach(() => {
   mockCreateReport.mockResolvedValue(makeReport(1));
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 describe('ReportDialog, what it shows (TG-80 criteri 1)', () => {
   it('is a modal dialog titled «Denuncia aquest contingut» with its message', async () => {
@@ -266,6 +269,30 @@ describe('ReportDialog, when the server refuses (TG-80 criteri 1)', () => {
     expect(screen.getByLabelText('Detalls (opcional)').props.value).toBe('Em molesta');
     // And the button is not busy any more.
     expect(confirmButton().props.accessibilityState.busy).toBe(false);
+  });
+
+  it('is a polite live region, so TalkBack reads the error out on Android (WCAG 4.1.3)', async () => {
+    mockCreateReport.mockRejectedValue(failure('ALREADY_REPORTED', 409));
+    await renderDialog();
+    await choose('Brossa');
+
+    await fireEvent.press(confirmButton());
+
+    expect((await screen.findByRole('alert')).props.accessibilityLiveRegion).toBe('polite');
+  });
+
+  it('reads the error out on iOS, where a live region is not enough (WCAG 4.1.3)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockCreateReport.mockRejectedValue(failure('ALREADY_REPORTED', 409));
+    await renderDialog();
+    await choose('Brossa');
+
+    await fireEvent.press(confirmButton());
+
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith('Ja has denunciat aquest contingut.'),
+    );
   });
 
   it('never shows the raw code to the person', async () => {
