@@ -69,6 +69,14 @@ Registre d'errors de testing encara per escriure a `estat/errors/` (vegeu «Pend
 - [ ] Taiga: tancar les tasques del frontend (#690 a #692) i la US quan es fusioni.
 - [ ] Veure en verd a la CI els tests del backend (integració) de la PR anterior.
 
+## Review de la PR #231
+
+- Comentari [MITJANA] (WCAG 2.4.3 i 4.1.3, criteri 14): amb el filtre «Actius» o «Suspesos», la fila surt de la llista després de l'acció i s'emportava la regió viva de l'èxit i el destí del focus. Aplicat: una sola regió `polite` a `UsersScreen` (`users-feedback`) i el focus al títol de la pàgina si la fila desapareix (decisions de la persona). Detall a [[frontend]].
+- `mutateAsync` resol abans que la fila es desmunti (la re-renderització de TanStack Query va després), així que el focus alternatiu es dona a la neteja de l'efecte de `UserActions`, no just després de l'`await`.
+- CI `frontend` en vermell: cap test no fallava; el runner de GitHub va perdre la connexió durant Stryker. Cal tornar a llançar el job.
+- Verificat en local: lint, `tsc`, Jest (3938 tests) i Stryker de les línies canviades (77,78 %; els 4 supervivents són equivalents).
+- [ ] Portar a aquesta branca els últims commits de la base (#217) abans del push.
+
 ## US de Taiga
 
 - TG-78 (Sprint 3): tasques #686 a #689 (backend), #690 a #692 (frontend), #693 (8/8, vault, DoD i sessió), #820 (9/10, correccions de la revisió) i #821 (10/10, reforç dels tests de `UserAvatar`).
