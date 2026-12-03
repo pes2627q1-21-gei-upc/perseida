@@ -122,6 +122,100 @@ Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xar
 - Límits: 1 CPU i 2300 MiB. El healthcheck demana `/health`, amb un `start_period` de 180 s sense validar.
 - Producció no l'arrenca.
 
+## Mesura de càrrega a la VM
+
+`infra/scripts/measure_moderation.py` (stdlib) mesura el contenidor sota càrrega i en dona el veredicte. L'executa una persona a la VM, sense tocar `/opt/perseida` ni el projecte Compose.
+
+> [!warning] Pot deixar producció sense memòria
+> La VM és la de producció: 1 vCPU, 3,8 GiB, sense swap i uns 2,4 GiB disponibles amb tota la pila en marxa. El servei pot arribar a 2300 MiB i el contenidor de càrrega a 128 MiB més: la folgança és d'uns 0,15 GiB o menys, el pic en Docker a la VM no s'ha mesurat i la protecció d'`--oom-score-adj` no s'ha provat. Pot provocar un OOM. Feu-ho en hores de poc ús i amb algú pendent de l'API.
+
+### Preparació
+
+1. A la VM, comproveu el disc amb `df -h`. La imatge ocupa uns 3,6 GB, més l'arxiu copiat; l'espai lliure de la VM (uns 20 GB) no s'ha verificat.
+2. Al portàtil, des de l'arrel del repositori, construïu i deseu la imatge. No la publiqueu a cap registre.
+
+```bash
+docker build -t perseida-moderation infra/moderation
+docker save perseida-moderation:latest | gzip > perseida-moderation.tar.gz
+```
+
+3. Una persona copia a la VM `perseida-moderation.tar.gz` i `infra/scripts/measure_moderation.py`.
+4. A la VM, des de la carpeta amb els dos fitxers (el contenidor de càrrega llegeix l'script amb un altre usuari):
+
+```bash
+docker load -i perseida-moderation.tar.gz
+chmod 644 measure_moderation.py
+```
+
+### Mesura
+
+En un segon terminal, vigileu l'API i la memòria mentre dura:
+
+```bash
+watch -n 5 "docker inspect -f '{{.State.Health.Status}} {{.RestartCount}}' perseida-api; free -h"
+```
+
+Al primer terminal, **abans de cada mesura i abans d'arrencar el contenidor**, buideu la memòria cau del host (pas obligatori):
+
+```bash
+sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
+```
+
+> [!warning] Afecta producció
+> Buida la memòria cau de tot el host: durant una estona les lectures de disc, incloses les de la base de dades, aniran més lentes.
+
+El motiu, verificat en local: els fitxers dels pesos només es comptabilitzen al contenidor si és ell qui els llegeix primer. Amb la memòria cau calenta, `memory.peak` pot sortir molt més baix.
+
+Tot seguit, arrenqueu el servei i mesureu. `memory.peak` s'acumula: useu un contenidor nou a cada mesura.
+
+```bash
+docker run -d --name perseida-moderation-mesura --pull never --network perseida_internal \
+  --cpus 1.0 --memory 2300m --memory-swap 2300m --oom-score-adj 1000 \
+  perseida-moderation:latest
+python3 measure_moderation.py > resultat.json; echo "codi $?"
+```
+
+- L'script espera `/health` 200 i envia, des d'un contenidor temporal (`perseida-moderation-mesura-carrega`): imatges WEBP amb transparència de 25 MP (d'un sol color), ràfagues concurrents i una sèrie de textos diferents de 1000 caràcters (200 per defecte; `--texts N` la canvia).
+- No mostra progrés. No tanqueu la sessió: en local, 10 textos van trigar uns 4 minuts en total i cada text de la sèrie uns 5 s. A la VM no s'ha mesurat.
+- Si `perseida-api` deixa d'estar `healthy`, mata els dos contenidors de la mesura. El healthcheck de l'API triga desenes de segons a marcar-ho i no es vigila cap altre servei. Si veieu problemes abans, atureu-ho a mà.
+- Si l'API no existeix o no està `healthy` en començar, no mesura. `--without-api` força la mesura sense protecció: només per a proves fora de producció.
+- Codi de sortida: `0` compleix, `1` no compleix o avortada, `2` no s'ha començat.
+
+El veredicte falla si `memory.peak` supera 2,2 GiB, hi ha OOM o reinicis, falla alguna petició, no se'n fa cap o falta alguna dada. La resta només s'informa i **no decideix**: latències i aquestes xifres, en bytes, mostrejades amb una pausa d'1 s entre lectures (poden perdre pics curts):
+
+| Camp del JSON | Què és |
+|---|---|
+| `max_sampled_anon_bytes` | màxim de memòria anònima del contenidor |
+| `max_sampled_current_minus_inactive_file_bytes` | màxim de `memory.current` menys `inactive_file` del contenidor |
+| `host_mem_available_before_load_bytes` | `MemAvailable` del host just abans d'engegar la càrrega, amb el contenidor del servei ja arrencat |
+| `min_sampled_host_mem_available_bytes` | mínim de `MemAvailable` del host durant la càrrega |
+
+Dades d'unes proves en local:
+
+| Memòria cau en arrencar | `memory.peak` |
+|---|---|
+| calenta | 1305 MiB |
+| buida | 2300 MiB (el límit), sense OOM ni peticions fallides |
+
+El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. A la VM no s'ha mesurat.
+
+> [!note] Resultat probable
+> Amb la memòria cau buida, és probable que surti «no compleix» per memòria, perquè `memory.peak` inclou memòria cau recuperable. Enganxeu igualment el JSON sencer.
+
+Limitació acceptada: les imatges de la càrrega són d'un sol color. Una foto real pot gastar més memòria en descodificar-se; no s'ha mesurat.
+
+### Neteja (sempre, encara que falli)
+
+```bash
+docker rm -f perseida-moderation-mesura-carrega perseida-moderation-mesura   # «No such container» és normal
+docker ps -a | grep mesura                                                   # no ha de sortir res
+docker inspect -f '{{.State.Health.Status}}' perseida-api
+```
+
+Opcionalment, si no s'ha de repetir: `docker image rm perseida-moderation:latest` i `rm perseida-moderation.tar.gz` (a la VM i al portàtil).
+
+Com a resultat, enganxeu el JSON sencer de `resultat.json` (no conté el contingut enviat), el codi de sortida, els missatges d'error del terminal i si l'API s'ha mantingut `healthy`.
+
 ## Contracte
 
 | Endpoint | Petició | Resposta 200 |
