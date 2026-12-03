@@ -41,12 +41,12 @@ def test_tg101_default_command_and_startup_deadline(folder: Path) -> None:
         LlamaServer.start(binary, "/models/text.gguf")
 
     argv = json.loads((folder / "argv.json").read_text())
-    # The cache options are checked on their own, wherever they are placed.
-    for option in ("--cache-ram", "--ctx-checkpoints"):
-        position = argv.index(option)
-        assert argv[position + 1] == "0"
-        assert argv.count(option) == 1
-        del argv[position : position + 2]
+    assert "--ctx-checkpoints" not in argv
+    # The cache option is checked on its own, wherever it is placed.
+    position = argv.index("--cache-ram")
+    assert argv[position + 1] == "0"
+    assert argv.count("--cache-ram") == 1
+    del argv[position : position + 2]
     # The interpreter of the shebang does not add arguments of its own.
     assert argv == [
         binary,

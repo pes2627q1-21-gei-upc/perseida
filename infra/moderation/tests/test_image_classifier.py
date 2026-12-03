@@ -17,7 +17,8 @@ from app import image_classifier
 from app.classifiers import UnreadableImageError
 from app.image_classifier import FalconsaiImageClassifier
 
-PIXEL_LIMIT = 50_000_000
+JPEG_PIXEL_LIMIT = 50_000_000  # also MPO
+OTHER_PIXEL_LIMIT = 25_000_000  # PNG, WEBP and GIF
 
 
 class FakeModel:
@@ -229,12 +230,33 @@ def decodes(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     yield calls
 
 
-# The JPEG case also catches a check made after ``draft``, which shrinks the size.
-@pytest.mark.parametrize(("format_", "mode"), [("PNG", "1"), ("JPEG", "L")])
+def _sized(format_: str, size: tuple[int, int]) -> bytes:
+    if format_ == "MPO":
+        return _encode(
+            _image(size), format_, save_all=True, append_images=[_image(size)]
+        )
+    return _encode(_image(size, "L"), format_)
+
+
+# 10000 x 5000 and 5000 x 5000 are the limits. The JPEG case also catches a check
+# made after ``draft``, which shrinks the size.
+@pytest.mark.parametrize(
+    ("format_", "size"),
+    [
+        ("JPEG", (10_000, 5001)),
+        ("MPO", (10_000, 5001)),
+        ("PNG", (5000, 5001)),
+        ("WEBP", (5000, 5001)),
+        ("GIF", (5000, 5001)),
+    ],
+)
 def test_tg101_too_many_pixels_is_unreadable_before_decoding(
-    inference: Inference, decodes: list[str], format_: str, mode: str
+    inference: Inference,
+    decodes: list[str],
+    format_: str,
+    size: tuple[int, int],
 ) -> None:
-    data = _encode(_image((10_000, 5001), mode), format_)
+    data = _sized(format_, size)
     decodes.clear()
 
     with pytest.raises(UnreadableImageError):
@@ -244,11 +266,25 @@ def test_tg101_too_many_pixels_is_unreadable_before_decoding(
     assert inference.images == []
 
 
-def test_tg101_exactly_the_pixel_limit_is_evaluated(inference: Inference) -> None:
-    width, height = 10_000, 5000
-    assert width * height == PIXEL_LIMIT
+@pytest.mark.parametrize(
+    ("format_", "size", "limit"),
+    [
+        ("JPEG", (10_000, 5000), JPEG_PIXEL_LIMIT),
+        ("MPO", (10_000, 5000), JPEG_PIXEL_LIMIT),
+        ("PNG", (5000, 5000), OTHER_PIXEL_LIMIT),
+        ("WEBP", (5000, 5000), OTHER_PIXEL_LIMIT),
+        ("GIF", (5000, 5000), OTHER_PIXEL_LIMIT),
+    ],
+)
+def test_tg101_exactly_the_pixel_limit_is_evaluated(
+    inference: Inference, format_: str, size: tuple[int, int], limit: int
+) -> None:
+    assert size[0] * size[1] == limit
+    data = _sized(format_, size)
+    with Image.open(io.BytesIO(data)) as image:
+        assert image.format == format_
 
-    assert _classify(_encode(_image((width, height), "1"), "PNG")) == 0.25
+    assert _classify(data) == 0.25
 
 
 def test_tg101_model_failure_is_not_reported_as_unreadable(
