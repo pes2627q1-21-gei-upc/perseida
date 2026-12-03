@@ -553,3 +553,14 @@ describe('Locales of the users administration (TG-78 TG-691)', () => {
     });
   });
 });
+
+describe('Locales: nom del rol «user» (TG-78, TG-694)', () => {
+  // The profile screen is the reference: the admin list must call the role the same way.
+  it.each([
+    ['ca', ca],
+    ['es', es],
+    ['en', en],
+  ])('uses in admin.users.role.user (%s) the same term as the rest of the app', (_lang, json) => {
+    expect(json.admin.users.role.user).toBe(json.profile.role.user);
+  });
+});
