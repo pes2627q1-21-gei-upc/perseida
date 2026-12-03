@@ -2,9 +2,9 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-02"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026)"
+data: "2026-12-03"
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-96"]
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-96 i ADR-0042 (imatges de les publicacions, 03/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -312,7 +312,7 @@ Endpoints a [[api#Sortides d'observació (TG-629)]].
 
 ## Publicacions d'esdeveniment (implementat)
 
-Publicacions de text de la comunitat sota un esdeveniment (TG-628). Només text: les imatges vindran amb TG-68 i la moderació amb TG-81. Entitat `Post` (i el value object `PostAuthor`) a `app/domain/posts/models.py`; port `PostRepository` a `app/domain/posts/ports.py`; cas d'ús `PostService` a `app/application/posts/post_service.py`; taula `posts` a `app/infrastructure/posts/tables.py` (migració `create_posts`), repositori `SqlPostRepository` i router `app/infrastructure/posts/router.py`. Convencions de la taula: [[0023-convencions-del-model-de-dades]].
+Publicacions de la comunitat sota un esdeveniment (TG-628), amb una imatge opcional des de TG-96 ([[0042-imatges-de-les-publicacions-al-volum-de-media|ADR-0042]]). Entitat `Post` (i el value object `PostAuthor`) a `app/domain/posts/models.py`; port `PostRepository` a `app/domain/posts/ports.py`; cas d'ús `PostService` a `app/application/posts/post_service.py`; taula `posts` a `app/infrastructure/posts/tables.py` (migració `create_posts`), repositori `SqlPostRepository` i router `app/infrastructure/posts/router.py`. Convencions de la taula: [[0023-convencions-del-model-de-dades]].
 
 | Camp | Notes |
 |---|---|
@@ -321,6 +321,7 @@ Publicacions de text de la comunitat sota un esdeveniment (TG-628). Només text:
 | `user_id` | l'autora; FK a `users.id` amb `ON DELETE CASCADE`. Al domini és `author: PostAuthor(id, name)` |
 | `text` | `varchar(1000)`, `CHECK length(text) BETWEEN 1 AND 1000` |
 | `created_at`, `edited_at` | `timestamptz`; `edited_at` és `null` fins a la primera edició |
+| `image_path` | `varchar(255)`, nul·la: ruta de la imatge dins del volum de media (`posts/<uuid>.jpg` o `.png`; TG-96, migració `f1a96c3d2b40`). Al domini és `Post.image_path`; editar no la canvia |
 
 Índex `ix_posts_event_id_created_at_id` (`event_id`, `created_at DESC`, `id DESC`) per a la llista paginada.
 
@@ -330,13 +331,14 @@ Regles:
 - **Autoria:** només l'autora pot editar o esborrar (`POST_FORBIDDEN`, 403); una publicació inexistent dona `POST_NOT_FOUND` (404). El servei comprova primer l'existència i després l'autoria. L'autora surt sempre de la sessió, mai del cos ni de la ruta.
 - **Esdeveniment:** crear o llistar en un esdeveniment inexistent dona `EVENT_NOT_FOUND` (404), amb el port propi `EventLookup.exists` (`app/domain/posts/ports.py`), que compleix `SqlEventRepository`; `posts` no importa la feature `events` (vegeu [[backend-hexagonal]]).
 - **Nom de l'autora:** `display_name` del perfil, o `null` si no en té. El correu no surt mai: és una dada personal. L'app hi posa un nom genèric amb els 6 últims caràcters hexadecimals de l'`id` (`Usuari/a #3f9a2c`), que distingeix dues autores sense nom. Aquests caràcters són la part aleatòria del UUIDv7. L'`id` complet ja és públic a `author.id` i no dona cap permís (l'autoria es comprova amb la sessió), però porta la data de creació del compte (decisió de la persona responsable, 17/11/2026).
+- **Imatge (TG-96):** opcional, JPEG, PNG o WebP de fins a 5 MB (`IMAGE_TOO_LARGE`, 413, amb la classe nova `PayloadTooLargeError`); `INVALID_IMAGE` (422) si no és una imatge sencera d'aquests formats. El port `PostImageStore` (`save` i `delete`) la desa recodificada sense metadades; l'adaptador és `LocalImageStore` (`app/infrastructure/images/`). `PostService.create_post` la desa després de validar l'esdeveniment i el text, i l'esborra si la publicació no es pot desar; `delete_post` esborra el fitxer amb la publicació i, si no pot, ho registra al log sense desfer l'esborrat (`MEDIA_UNAVAILABLE`, 503, només quan no es pot desar). Detall a [[0042-imatges-de-les-publicacions-al-volum-de-media|ADR-0042]].
 - **Ordre i paginació:** de la més nova a la més antiga per `(created_at, id)`, amb cursor exclusiu. El cursor públic és opac: `[created_at, id]` en JSON i base64url sense farciment, de 256 caràcters com a màxim. Un cursor mal format o no canònic dona `INVALID_CURSOR` (422). `limit` d'1 a 50, per defecte 20.
 
 Endpoints (privats, amb sessió; 401 `INVALID_SESSION` sense sessió vàlida):
 
 | Ruta | Què fa | Resposta |
 |---|---|---|
-| `POST /api/events/{event_id}/posts` | Crea una publicació (`{"text": "..."}`) | `201` publicació; 404, 422 |
+| `POST /api/events/{event_id}/posts` | Crea una publicació: *multipart* (`text` i `image` opcional) o JSON (`{"text": "..."}`) | `201` publicació amb `image_url`; 404, 413, 422 |
 | `GET /api/events/{event_id}/posts?cursor=&limit=` | Llista les publicacions de l'esdeveniment | `200` `{"items": [...], "next_cursor": "..." \| null}`; 404, 422 |
 | `PATCH /api/posts/{post_id}` | Edita el text i desa `edited_at` | `200` publicació; 403, 404, 422 |
 | `DELETE /api/posts/{post_id}` | Esborra la publicació | `204`; 403, 404 |

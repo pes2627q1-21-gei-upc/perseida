@@ -132,7 +132,7 @@ Textos aprovats per la persona responsable (TG-60, 09/11/2026). Contracte a `obs
 
 ## Codis de les publicacions d'esdeveniment (TG-628)
 
-Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_NOT_FOUND` i `INVALID_CURSOR` tenen clau i18n des d'aquesta US.
+Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_NOT_FOUND` i `INVALID_CURSOR` tenen clau i18n des d'aquesta US. Els de la imatge (`INVALID_IMAGE`, `IMAGE_TOO_LARGE` i `MEDIA_UNAVAILABLE`, TG-96) són una proposta pendent d'aprovació. `PayloadTooLargeError` (413) és una classe nova de la capa d'aplicació.
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
 |---|---|---|---|---|---|---|---|
@@ -142,6 +142,9 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `POST_TEXT_EMPTY` | 422 | `ValidationError` | No | Escriu alguna cosa abans de publicar. | Escribe algo antes de publicar. | Write something before posting. | domain/posts |
 | `POST_TEXT_TOO_LONG` | 422 | `ValidationError` | No | El text pot tenir com a màxim 1.000 caràcters. | El texto puede tener como máximo 1.000 caracteres. | The text can be at most 1,000 characters long. | domain/posts |
 | `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més resultats. Torna-ho a provar. | No se han podido cargar más resultados. Vuelve a intentarlo. | More results could not be loaded. Try again. | application/posts, application/outings (TG-644) |
+| `INVALID_IMAGE` | 422 | `ValidationError` | No | La imatge no és vàlida. Tria una foto JPEG, PNG o WebP. | La imagen no es válida. Elige una foto JPEG, PNG o WebP. | The image is not valid. Choose a JPEG, PNG or WebP photo. | infrastructure/images (`LocalImageStore`: format no admès, fitxer malmès o massa píxels; TG-96) |
+| `IMAGE_TOO_LARGE` | 413 | `PayloadTooLargeError` | No | La imatge pot ocupar com a màxim 5 MB. | La imagen puede ocupar como máximo 5 MB. | The image can be at most 5 MB. | application/posts (TG-96). Per sobre de 6 MB talla el proxy amb un 413 sense `code` |
+| `MEDIA_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona. | No se ha podido guardar la imagen. Vuelve a intentarlo en un rato. | The image could not be saved. Please try again in a while. | infrastructure/images (el volum de media no es pot escriure o un fitxer no es pot esborrar; TG-96) |
 
 ## Codis de les subscripcions a esdeveniments (TG-53)
 
