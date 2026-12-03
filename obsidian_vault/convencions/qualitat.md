@@ -2,9 +2,9 @@
 titol: "Qualitat del codi i Quality Gate"
 tipus: convencio
 estat: vigent
-data: "2026-12-02"
+data: "2026-12-03"
 us: ["TG-85", "TG-34", "TG-35", "TG-194", "TG-342", "TG-359", "TG-664", "TG-101"]
-font: "memòria §2.4; .github/workflows/ci.yml (PR #18, PR #24, PR #79, PR #82); frontend/package.json (script typecheck, TG-342); TG-194; TG-359; TG-664 (PR #176, release 0.3.0: Stryker cancel·lat als 60 min, 27/11/2026); job moderation de ci.yml i ruleset de develop (TG-101, 02/12/2026)"
+font: "memòria §2.4; .github/workflows/ci.yml (PR #18, PR #24, PR #79, PR #82); frontend/package.json (script typecheck, TG-342); TG-194; TG-359; TG-664 (PR #176, release 0.3.0: Stryker cancel·lat als 60 min, 27/11/2026); job moderation de ci.yml i ruleset de develop (TG-101, 03/12/2026; review de la PR #225)"
 etiquetes: [convencio, qualitat, ruff, mypy, eslint, sonarqube]
 ---
 
@@ -45,8 +45,7 @@ Des de TG-359 (US #359), s'activen comprovacions de cobertura i mutation testing
 
 El job `moderation` de `.github/workflows/ci.yml` s'executa a les PR que canvien `infra/moderation/**` o el workflow, i a cada push cap a `develop` o `main`. Des d'`infra/moderation/` fa `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `bandit` (gravetat mitjana o superior), `pip-audit` de les dependències de producció i `pytest` amb cobertura mínima del 80 %; a les PR, a més, `diff-cover` amb mínim del 90 % del codi nou. Els tests usen fakes i no descarreguen cap model. Publica l'artefacte `moderation-coverage`, que el job `sonar` descarrega. No inclou mutation testing.
 
-> [!warning] Encara no és un check requerit
-> El ruleset de `develop` requereix `changes`, `backend`, `frontend`, `sonar` i `proxy`, però **no** `moderation` (consultat el 02/12/2026). A més, `sonar` s'omet si `moderation` falla, i un job omès compta com a superat: avui una fallada de `moderation` no bloqueja la fusió per aquests checks.
+`moderation` és un check requerit del ruleset de `develop`, amb `changes`, `backend`, `frontend`, `sonar` i `proxy` (TG-101, 03/12/2026). Cal que ho sigui: `sonar` s'omet si `moderation` falla, i un job omès compta com a superat.
 
 ## SonarQube Cloud (implementat a TG-194)
 
