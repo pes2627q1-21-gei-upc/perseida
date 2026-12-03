@@ -156,6 +156,59 @@
       }
     },
     "skipToContent": "Skip to content",
+    "supervision": {
+      "backHome": "Back to the panel home",
+      "events": {
+        "allCategories": "All",
+        "categoryLabel": "Category",
+        "empty": "No events match these filters.",
+        "loadMore": "Load more",
+        "loading": "Loading events...",
+        "outings_one": "{{count}} outing",
+        "outings_other": "{{count}} outings",
+        "period": {
+          "all": "All",
+          "next30": "Next 30 days",
+          "next90": "Next 90 days",
+          "past30": "Last 30 days"
+        },
+        "periodLabel": "Period",
+        "posts_one": "{{count}} post",
+        "posts_other": "{{count}} posts",
+        "retryHint": "Load the events again",
+        "shown_one": "Showing {{count}} event.",
+        "shown_other": "Showing {{count}} events.",
+        "source": {
+          "catalog": "Own catalogue",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
+        "subscriptions_one": "{{count}} subscription",
+        "subscriptions_other": "{{count}} subscriptions",
+        "title": "Published events"
+      },
+      "metrics": {
+        "activeLast7Days": "Active in the last 7 days",
+        "activeToday": "Active today",
+        "chat_messages": "Chat messages",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Last 30 days",
+        "last7Days": "Last 7 days",
+        "loading": "Loading metrics...",
+        "new_users": "New sign-ups",
+        "outings": "Outings created",
+        "posts": "Posts",
+        "retryHint": "Load the metrics again",
+        "subscriptions": "Event subscriptions",
+        "title": "Usage metrics",
+        "totalUsers": "Users",
+        "updatedAt": "Data as of {{time}}. Updated every 5 minutes. Periods are whole UTC days, today included.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
+      },
+      "retry": "Try again",
+      "title": "Supervision"
+    },
     "topBar": {
       "label": "Panel top bar"
     }
@@ -314,6 +367,7 @@
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
     "SHARE_FAILED": "We couldn't open the share menu. Please try again.",
+    "REMINDER_EVENT_UNAVAILABLE": "This event is no longer available.",
     "OUTING_TITLE_EMPTY": "Give the outing a title.",
     "OUTING_TITLE_TOO_LONG": "The title can be at most 120 characters.",
     "OUTING_DESCRIPTION_TOO_LONG": "The description can be at most 2,000 characters.",
@@ -335,6 +389,8 @@
     "CONVERSATION_NOT_FOUND": "This conversation doesn't exist.",
     "USER_BLOCKED": "You can't send messages in this conversation right now.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
+    "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
+    "SUPERVISION_INVALID_RANGE": "The end date can't be before the start date.",
     "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it."
   },
   "events": {
@@ -632,6 +688,10 @@
       },
       "denied": "We do not have permission to see where you are. For this filter, turn on location in your device settings. You can still save your preferences.",
       "unavailable": "We cannot tell where you are right now. Check that location is on for your device and try again."
+    },
+    "reminders": {
+      "channel": "Event reminders",
+      "channelDescription": "Alerts before the astronomical events you follow or care about."
     },
     "retry": "Try again",
     "retryHint": "Reloads the preferences",

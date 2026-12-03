@@ -9,7 +9,7 @@ fase: roig-inesperat
 capa: frontend
 regressio: "frontend/src/features/notifications/components/NotificationPreferencesScreen.test.tsx"
 commit: "be8ab216"
-llico: convencio
+llico: skill
 etiquetes: [error-testing]
 ---
 
@@ -36,4 +36,4 @@ Es van escriure amb l'API síncrona de React Native Testing Library; a la versi�
 
 ## Lliçó
 
-Segona vegada amb la mateixa causa (després de TG-73): als encàrrecs de `qa-tester` per al frontend s'avisa explícitament que a RNTL 14 tot és asíncron, i el roig només es dona per bo si el motiu de la fallada és el previst, no només «mòdul inexistent». Pendent de passar-ho a la skill `testing-tdd`.
+La mateixa causa s'ha repetit a TG-75. La skill `testing-tdd` ara especifica que a RNTL 14 cal esperar `render`, `fireEvent` i `act`, i que el test ha de ser asíncron. El roig només es dona per bo si falla pel motiu previst, no només per «mòdul inexistent».

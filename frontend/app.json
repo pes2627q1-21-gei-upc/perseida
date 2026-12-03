@@ -37,7 +37,14 @@
           "locationWhenInUsePermission": "Perseida usa la teva ubicació per mostrar els esdeveniments a prop teu i per proposar el lloc de trobada d'una sortida d'observació."
         }
       ],
-      "expo-notifications"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#5B5BF0",
+          "defaultChannel": "event-reminders"
+        }
+      ]
     ],
     "extra": {
       "eas": {

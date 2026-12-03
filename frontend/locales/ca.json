@@ -156,6 +156,59 @@
       }
     },
     "skipToContent": "Salta al contingut",
+    "supervision": {
+      "backHome": "Torna a l'inici del panell",
+      "events": {
+        "allCategories": "Totes",
+        "categoryLabel": "Categoria",
+        "empty": "No hi ha cap esdeveniment amb aquests filtres.",
+        "loadMore": "Carrega'n més",
+        "loading": "Carregant els esdeveniments...",
+        "outings_one": "{{count}} sortida",
+        "outings_other": "{{count}} sortides",
+        "period": {
+          "all": "Tots",
+          "next30": "Propers 30 dies",
+          "next90": "Propers 90 dies",
+          "past30": "Últims 30 dies"
+        },
+        "periodLabel": "Període",
+        "posts_one": "{{count}} publicació",
+        "posts_other": "{{count}} publicacions",
+        "retryHint": "Torna a carregar els esdeveniments",
+        "shown_one": "Es mostra {{count}} esdeveniment.",
+        "shown_other": "Es mostren {{count}} esdeveniments.",
+        "source": {
+          "catalog": "Catàleg propi",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
+        "subscriptions_one": "{{count}} subscripció",
+        "subscriptions_other": "{{count}} subscripcions",
+        "title": "Esdeveniments publicats"
+      },
+      "metrics": {
+        "activeLast7Days": "Actius els últims 7 dies",
+        "activeToday": "Actius avui",
+        "chat_messages": "Missatges de xat",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Últims 30 dies",
+        "last7Days": "Últims 7 dies",
+        "loading": "Carregant les mètriques...",
+        "new_users": "Registres nous",
+        "outings": "Sortides creades",
+        "posts": "Publicacions",
+        "retryHint": "Torna a carregar les mètriques",
+        "subscriptions": "Subscripcions a esdeveniments",
+        "title": "Mètriques d'ús",
+        "totalUsers": "Usuaris",
+        "updatedAt": "Dades de les {{time}}. S'actualitzen cada 5 minuts. Els períodes són dies sencers en UTC, avui inclòs.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
+      },
+      "retry": "Torna-ho a provar",
+      "title": "Supervisió"
+    },
     "topBar": {
       "label": "Barra superior del panell"
     }
@@ -314,6 +367,7 @@
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
     "SHARE_FAILED": "No s'ha pogut obrir el menú de compartir. Torna-ho a provar.",
+    "REMINDER_EVENT_UNAVAILABLE": "Aquest esdeveniment ja no està disponible.",
     "OUTING_TITLE_EMPTY": "Posa un títol a la sortida.",
     "OUTING_TITLE_TOO_LONG": "El títol pot tenir com a màxim 120 caràcters.",
     "OUTING_DESCRIPTION_TOO_LONG": "La descripció pot tenir com a màxim 2.000 caràcters.",
@@ -335,6 +389,8 @@
     "CONVERSATION_NOT_FOUND": "Aquesta conversa no existeix.",
     "USER_BLOCKED": "Ara no pots enviar missatges en aquesta conversa.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
+    "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
+    "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial.",
     "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la."
   },
   "events": {
@@ -632,6 +688,10 @@
       },
       "denied": "No tenim permís per veure on ets. Si vols aquest filtre, activa la ubicació als ajustos del dispositiu. Pots desar les preferències igualment.",
       "unavailable": "Ara mateix no podem saber on ets. Comprova que la ubicació del dispositiu estigui activada i torna-ho a provar."
+    },
+    "reminders": {
+      "channel": "Recordatoris d'esdeveniments",
+      "channelDescription": "Avisos abans dels esdeveniments astronòmics que segueixes o que t'interessen."
     },
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les preferències",

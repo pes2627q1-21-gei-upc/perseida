@@ -88,6 +88,40 @@ describe('GelSegmented', () => {
     expect(screen.queryAllByRole('tab')).toEqual([]);
   });
 
+  it('TG-79 can let many options go onto another line on a narrow screen', async () => {
+    await render(
+      <GelSegmented
+        options={OPTIONS}
+        value="map"
+        onChange={jest.fn()}
+        accessibilityLabel="Vista"
+        wrap
+      />,
+    );
+
+    expect(screen.getByLabelText('Vista')).toHaveStyle({ flexWrap: 'wrap' });
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveStyle({ flexGrow: 1 });
+      expect(tab).not.toHaveStyle({ flex: 1 });
+    }
+  });
+
+  it('keeps its options on one line by default', async () => {
+    await render(
+      <GelSegmented
+        options={OPTIONS}
+        value="map"
+        onChange={jest.fn()}
+        accessibilityLabel="Vista"
+      />,
+    );
+
+    expect(screen.getByLabelText('Vista')).not.toHaveStyle({ flexWrap: 'wrap' });
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveStyle({ flex: 1 });
+    }
+  });
+
   // Keyboard focus (WCAG 2.4.7, TG-80 review): the ring of the theme on the option the keyboard
   // is on, and only on that one; the selected one already has the shadow of the gel.
   describe('focus ring', () => {

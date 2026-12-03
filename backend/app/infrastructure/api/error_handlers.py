@@ -120,7 +120,10 @@ async def _handle_domain_or_application_error(
             "route": request.url.path,
         },
     )
-    return problem_response(request, status, exc.code, exc.message)
+    headers = None
+    if isinstance(exc, RateLimitedError) and exc.retry_after is not None:
+        headers = {"Retry-After": str(exc.retry_after)}
+    return problem_response(request, status, exc.code, exc.message, headers=headers)
 
 
 async def _handle_validation_error(request: Request, exc: Exception) -> Response:

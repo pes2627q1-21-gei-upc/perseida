@@ -28,6 +28,7 @@ Els genera el frontend, no el backend. Text en català aprovat per la persona re
 | `TOO_MANY_CONNECTIONS` | 429 | `AppError` `kind: 'http'` (client; el servidor tanca el WebSocket amb 4429, sense frame `error`) | No | Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar. | Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo. | You have too many connections open at once (on other devices or tabs). Close one and try again. | client: tancament 4429 del WebSocket, `shared/realtime` (TG-64; límit `WS_MAX_CONNECTIONS_PER_USER`, ADR-0030) |
 | `SEND_UNCERTAIN` | — | `AppError` `kind: 'network'` (client; l'últim intent d'enviament no va rebre resposta, o la connexió va acabar amb el missatge ja enviat) | Sí | No s'ha pogut confirmar l'enviament. Torna-ho a provar. | No se ha podido confirmar el envío. Vuelve a intentarlo. | We couldn't confirm the message was sent. Please try again. | client: cua de `send` de `shared/realtime` (TG-654; reintent amb el mateix `client_message_id`, ADR-0030) |
 | `SHARE_FAILED` | — | `AppError` `kind: 'http'` (client, `status: 0`; el menú de compartir del sistema falla; tancar-lo no és error) | Sí | No s'ha pogut obrir el menú de compartir. Torna-ho a provar. | No se ha podido abrir el menú de compartir. Vuelve a intentarlo. | We couldn't open the share menu. Please try again. | frontend `features/achievements/share/shareAchievement.ts` (TG-59) |
+| `REMINDER_EVENT_UNAVAILABLE` | — | Codi només del client (cap resposta de l'API; el mapa el passa a `MapStatus`) | No | Aquest esdeveniment ja no està disponible. | Este evento ya no está disponible. | This event is no longer available. | frontend `app/(app)/map.tsx` (TG-75, tasca #776; el recordatori porta un `eventId` que no és entre els esdeveniments carregats: el mapa només té els d'avui i dels 30 dies següents, així que pot existir però haver acabat; per això no és `EVENT_NOT_FOUND`) |
 
 Missatges genèrics (TG-91, clau `errors.<CODE>` a `frontend/locales/`): els errors **recuperables** sense text propi fan servir `errors.INTERNAL_ERROR` (el text d'`INTERNAL_ERROR` de dalt). Els **no recuperables** sense text propi fan servir `errors.GENERIC_FINAL`: «Alguna cosa ha anat malament.» / «Algo ha salido mal.» / «Something went wrong.» (decidit per la persona responsable a TG-91; no convida a reintentar perquè no hi ha botó de reintent). `NOT_FOUND`, `APOD_UNAVAILABLE`, `INTERNAL_ERROR` i `GENERIC_FINAL` també tenen clau al frontend.
 
@@ -179,6 +180,15 @@ Textos aprovats per la persona responsable (TG-80). `INSUFFICIENT_ROLE` (cua de 
 | `REPORT_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta denúncia ja no existeix. | Esta denuncia ya no existe. | This report no longer exists. | application/reports (resoldre una denúncia inexistent; cua de moderació) |
 | `REPORT_ALREADY_RESOLVED` | 409 | `ConflictError` | No | Aquesta denúncia ja s'ha resolt. | Esta denuncia ya se ha resuelto. | This report has already been resolved. | domain/reports (resoldre una denúncia que ja no és pendent; cua de moderació) |
 | `INVALID_REPORT_RESOLUTION` | 422 | `ValidationError` | No | (no arriba al client) | (no arriba al client) | (no arriba al client) | domain/reports (resoldre com a `pending`: el client només envia `reviewed` o `dismissed`) |
+
+## Codis de la supervisió del panell (TG-79)
+
+Textos pendents d'aprovació a la review de la PR de TG-79. Clau i18n `errors.<CODE>` als tres idiomes.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `SUPERVISION_INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més esdeveniments. Torna a carregar la llista. | No se han podido cargar más eventos. Vuelve a cargar la lista. | More events could not be loaded. Reload the list. | application/supervision (`cursor` de `GET /api/admin/events` que l'API no ha donat) |
+| `SUPERVISION_INVALID_RANGE` | 422 | `ValidationError` | No | La data final no pot ser anterior a la inicial. | La fecha final no puede ser anterior a la inicial. | The end date can't be before the start date. | domain/supervision (`starts_to` anterior a `starts_from`) |
 
 ## Taula plantilla
 

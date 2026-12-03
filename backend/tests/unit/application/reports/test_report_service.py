@@ -5,6 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.application.reports.report_service import ReportService
+from app.application.shared.error_codes import RATE_LIMITED
+from app.application.shared.errors import RateLimitedError
 from app.domain.reports.errors import (
     ALREADY_REPORTED,
     CANNOT_REPORT_OWN_CONTENT,
@@ -25,7 +27,11 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
-from tests.fakes.reports import FakeContentReportRepository, FakeReportableContent
+from tests.fakes.reports import (
+    FakeContentReportRepository,
+    FakeReportableContent,
+    FakeReportRateLimiter,
+)
 
 REPORTER_ID = uuid.uuid7()
 OTHER_REPORTER_ID = uuid.uuid7()
@@ -53,10 +59,17 @@ def content() -> FakeReportableContent:
 
 
 @pytest.fixture
+def limiter() -> FakeReportRateLimiter:
+    return FakeReportRateLimiter()
+
+
+@pytest.fixture
 def service(
-    repo: FakeContentReportRepository, content: FakeReportableContent
+    repo: FakeContentReportRepository,
+    content: FakeReportableContent,
+    limiter: FakeReportRateLimiter,
 ) -> ReportService:
-    return ReportService(repo, content)
+    return ReportService(repo, content, limiter, retry_after_seconds=60)
 
 
 async def _seed(
@@ -78,6 +91,62 @@ async def _seed(
 
 
 # --- Crear una denúncia ---
+
+
+async def test_tg786_create_report_counts_one_hit_for_the_reporter(
+    service: ReportService, limiter: FakeReportRateLimiter
+) -> None:
+    await service.create_report(
+        REPORTER_ID, ReportedContentType.post, CONTENT_ID, ReportReason.spam
+    )
+    assert limiter.hits == [REPORTER_ID]
+
+
+async def test_tg786_create_report_over_the_limit_is_rate_limited(
+    repo: FakeContentReportRepository, content: FakeReportableContent
+) -> None:
+    # TG-786: més denúncies de les permeses a la finestra -> RATE_LIMITED, amb
+    # els segons d'espera, i no es desa res.
+    service = ReportService(
+        repo, content, FakeReportRateLimiter(allowed=False), retry_after_seconds=60
+    )
+    with pytest.raises(RateLimitedError) as exc:
+        await service.create_report(
+            REPORTER_ID, ReportedContentType.post, CONTENT_ID, ReportReason.spam
+        )
+    assert exc.value.code == RATE_LIMITED
+    assert exc.value.retry_after == 60
+    assert repo.reports == {}
+
+
+async def test_tg786_the_limit_is_checked_before_looking_up_the_content(
+    repo: FakeContentReportRepository, content: FakeReportableContent
+) -> None:
+    # Una usuària al límit no pot sondejar si un contingut existeix.
+    service = ReportService(
+        repo, content, FakeReportRateLimiter(allowed=False), retry_after_seconds=60
+    )
+    with pytest.raises(RateLimitedError):
+        await service.create_report(
+            REPORTER_ID, ReportedContentType.post, uuid.uuid7(), ReportReason.spam
+        )
+
+
+async def test_tg786_create_report_is_allowed_when_the_counter_is_down(
+    repo: FakeContentReportRepository,
+    content: FakeReportableContent,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Fail open (ADR-0005): Redis caigut no impedeix denunciar.
+    service = ReportService(
+        repo, content, FakeReportRateLimiter(fails=True), retry_after_seconds=60
+    )
+    with caplog.at_level(logging.WARNING):
+        report = await service.create_report(
+            REPORTER_ID, ReportedContentType.post, CONTENT_ID, ReportReason.spam
+        )
+    assert repo.reports[report.id] == report
+    assert "rate limiter unavailable" in caplog.text
 
 
 async def test_create_report_fails_when_the_content_does_not_exist(
@@ -250,7 +319,9 @@ async def test_resolve_report_lets_the_conflict_of_a_lost_race_through(
             return stale
 
     raced = RacedRepository([pending])
-    service = ReportService(raced, content)
+    service = ReportService(
+        raced, content, FakeReportRateLimiter(), retry_after_seconds=60
+    )
 
     with pytest.raises(ConflictError) as exc:
         await service.resolve_report(pending.id, ReportStatus.dismissed, MODERATOR_ID)

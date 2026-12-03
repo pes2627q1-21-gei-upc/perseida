@@ -97,6 +97,7 @@ async def app(
 ) -> AsyncIterator[FastAPI]:
     # Imported here: the migration and repository tests of this package must not
     # depend on the adapters of the API tests to be collected.
+    from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
     from app.infrastructure.reports.content import SqlReportableContent
     from app.infrastructure.reports.repository import SqlContentReportRepository
 
@@ -104,9 +105,13 @@ async def app(
     async with httpx.AsyncClient() as google:
         app: FastAPI = create_app()
         app.state.session_factory = factory
+        app.state.redis = redis
         app.state.user_service = users
         app.state.report_service = ReportService(
-            SqlContentReportRepository(factory), SqlReportableContent(factory)
+            SqlContentReportRepository(factory),
+            SqlReportableContent(factory),
+            RedisSendRateLimiter(redis, 5, 60, key_prefix="reports"),
+            retry_after_seconds=60,
         )
         app.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),
