@@ -47,7 +47,7 @@ async def _subscription(_channel: str) -> AsyncIterator[AsyncIterator[str]]:
     yield messages()
 
 
-async def test_663_subscribe_goes_through_the_shared_subscriptions() -> None:
+async def test_tg663_subscribe_goes_through_the_shared_subscriptions() -> None:
     # Issue #663: one pub/sub connection per process, not one per subscription.
     redis = _redis()
     shared = MagicMock(spec=RedisSubscriptions)
@@ -70,7 +70,9 @@ def test_tg147_get_pubsub_builds_the_adapter_from_app_state() -> None:
     assert isinstance(get_pubsub(conn), RedisPubSub)
 
 
-async def test_663_get_pubsub_subscribes_through_the_subscriptions_of_the_app() -> None:
+async def test_tg663_get_pubsub_subscribes_through_the_subscriptions_of_the_app() -> (
+    None
+):
     app = FastAPI()
     app.state.redis = _redis()
     app.state.redis_subscriptions = MagicMock(spec=RedisSubscriptions)

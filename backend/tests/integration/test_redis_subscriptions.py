@@ -88,7 +88,7 @@ async def subscribed_to(
         yield
 
 
-async def test_663_every_subscription_shares_one_pubsub_connection(
+async def test_tg663_every_subscription_shares_one_pubsub_connection(
     redis: Redis, subscriptions: RedisSubscriptions, key: str
 ) -> None:
     pubsub = RedisPubSub(redis, subscriptions)
@@ -102,7 +102,7 @@ async def test_663_every_subscription_shares_one_pubsub_connection(
         assert len(await pubsub_clients(redis)) == 1
 
 
-async def test_663_a_message_reaches_every_subscriber_of_its_channel_only(
+async def test_tg663_a_message_reaches_every_subscriber_of_its_channel_only(
     redis: Redis, subscriptions: RedisSubscriptions, key: str
 ) -> None:
     pubsub = RedisPubSub(redis, subscriptions)
@@ -120,7 +120,7 @@ async def test_663_a_message_reaches_every_subscriber_of_its_channel_only(
             await asyncio.wait_for(anext(unrelated), timeout=0.3)
 
 
-async def test_663_the_subscription_is_active_once_the_block_is_entered(
+async def test_tg663_the_subscription_is_active_once_the_block_is_entered(
     redis: Redis, subscriptions: RedisSubscriptions, key: str
 ) -> None:
     pubsub = RedisPubSub(redis, subscriptions)
@@ -131,7 +131,7 @@ async def test_663_the_subscription_is_active_once_the_block_is_entered(
         assert await next_message(messages) == "ara"
 
 
-async def test_663_leaving_keeps_the_others_of_the_channel_subscribed(
+async def test_tg663_leaving_keeps_the_others_of_the_channel_subscribed(
     redis: Redis, subscriptions: RedisSubscriptions, key: str
 ) -> None:
     pubsub = RedisPubSub(redis, subscriptions)
@@ -145,7 +145,7 @@ async def test_663_leaving_keeps_the_others_of_the_channel_subscribed(
         assert await next_message(staying) == "encara"
 
 
-async def test_663_once_nobody_listens_the_connection_is_given_back(
+async def test_tg663_once_nobody_listens_the_connection_is_given_back(
     redis: Redis, subscriptions: RedisSubscriptions, key: str
 ) -> None:
     pubsub = RedisPubSub(redis, subscriptions)
@@ -162,7 +162,7 @@ async def test_663_once_nobody_listens_the_connection_is_given_back(
         assert await next_message(messages) == "de nou"
 
 
-async def test_663_a_subscriber_that_falls_behind_fails_alone(
+async def test_tg663_a_subscriber_that_falls_behind_fails_alone(
     redis: Redis, key: str
 ) -> None:
     shared = RedisSubscriptions(redis, queue_size=2)
@@ -190,7 +190,7 @@ async def test_663_a_subscriber_that_falls_behind_fails_alone(
         await shared.aclose()
 
 
-async def test_663_a_lost_connection_fails_every_subscriber_and_the_next_reconnects(
+async def test_tg663_a_lost_connection_fails_every_subscriber_and_the_next_reconnects(
     redis: Redis, subscriptions: RedisSubscriptions, key: str
 ) -> None:
     pubsub = RedisPubSub(redis, subscriptions)
@@ -212,7 +212,7 @@ async def test_663_a_lost_connection_fails_every_subscriber_and_the_next_reconne
         assert await next_message(messages) == "reconnectat"
 
 
-async def test_663_many_subscriptions_leave_the_pool_for_the_rest(key: str) -> None:
+async def test_tg663_many_subscriptions_leave_the_pool_for_the_rest(key: str) -> None:
     # A pool as small as the one that ran out, scaled down: 5 connections.
     small = named_client(max_connections=5)
     shared = RedisSubscriptions(small, queue_size=100)
@@ -230,7 +230,7 @@ async def test_663_many_subscriptions_leave_the_pool_for_the_rest(key: str) -> N
         await small.aclose()
 
 
-async def test_663_closing_ends_the_subscriptions_with_the_failure(
+async def test_tg663_closing_ends_the_subscriptions_with_the_failure(
     redis: Redis, key: str
 ) -> None:
     shared = RedisSubscriptions(redis, queue_size=100)

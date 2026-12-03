@@ -42,7 +42,7 @@ def _redis(subscribe: AsyncMock) -> MagicMock:
     return redis
 
 
-async def test_663_a_failed_subscribe_is_unavailable_and_closes_the_connection() -> (
+async def test_tg663_a_failed_subscribe_is_unavailable_and_closes_the_connection() -> (
     None
 ):
     redis = _redis(AsyncMock(side_effect=RedisConnectionError("down")))
@@ -60,7 +60,7 @@ async def test_663_a_failed_subscribe_is_unavailable_and_closes_the_connection()
     connection.aclose.assert_awaited_once()
 
 
-async def test_663_after_a_failed_subscribe_the_next_one_opens_a_new_connection() -> (
+async def test_tg663_after_a_failed_subscribe_the_next_one_opens_a_new_connection() -> (
     None
 ):
     redis = _redis(AsyncMock(side_effect=RedisConnectionError("down")))
@@ -75,7 +75,7 @@ async def test_663_after_a_failed_subscribe_the_next_one_opens_a_new_connection(
     await shared.aclose()
 
 
-async def test_663_a_subscribe_redis_never_confirms_is_pubsub_unavailable() -> None:
+async def test_tg663_a_subscribe_redis_never_confirms_is_pubsub_unavailable() -> None:
     redis = _redis(AsyncMock())
     shared = RedisSubscriptions(cast(Any, redis), queue_size=10, timeout_seconds=0.05)
 
@@ -87,7 +87,7 @@ async def test_663_a_subscribe_redis_never_confirms_is_pubsub_unavailable() -> N
     await shared.aclose()
 
 
-async def test_663_closing_without_subscriptions_does_nothing() -> None:
+async def test_tg663_closing_without_subscriptions_does_nothing() -> None:
     redis = _redis(AsyncMock())
 
     await RedisSubscriptions(cast(Any, redis), queue_size=10).aclose()
@@ -122,9 +122,7 @@ def _fake_redis(*connections: _FakePubSub) -> MagicMock:
     return redis
 
 
-async def test_663_a_subscriber_cancelled_while_subscribing_leaves_nothing_behind() -> (
-    None
-):
+async def test_tg663_a_subscriber_cancelled_while_subscribing_leaves_nothing() -> None:
     connection = _FakePubSub(confirm=False)
     shared = RedisSubscriptions(
         cast(Any, _fake_redis(connection)), queue_size=10, timeout_seconds=5
@@ -145,7 +143,7 @@ async def test_663_a_subscriber_cancelled_while_subscribing_leaves_nothing_behin
     connection.aclose.assert_awaited_once()
 
 
-async def test_663_a_failed_unsubscribe_fails_the_others_and_closes_it() -> None:
+async def test_tg663_a_failed_unsubscribe_fails_the_others_and_closes_it() -> None:
     connection = _FakePubSub()
     connection.unsubscribe.side_effect = RedisConnectionError("down")
     shared = RedisSubscriptions(cast(Any, _fake_redis(connection)), queue_size=10)
@@ -164,7 +162,7 @@ async def test_663_a_failed_unsubscribe_fails_the_others_and_closes_it() -> None
     connection.aclose.assert_awaited_once()
 
 
-async def test_663_a_connection_lost_before_the_confirmation_is_unavailable() -> None:
+async def test_tg663_a_connection_lost_before_the_confirmation_is_unavailable() -> None:
     connection = _FakePubSub(confirm=False)
     connection.items.put_nowait(RedisConnectionError("down"))
     shared = RedisSubscriptions(
