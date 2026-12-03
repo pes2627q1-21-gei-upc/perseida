@@ -38,7 +38,7 @@ Fixar el contracte HTTP de `moderation` (tasca 1 de 7 de TG-101) i documentar la
 ## Pendent / següents passos
 
 - [ ] Commitejar les correccions de la revisió i executar la CI a GitHub.
-- [x] `moderation` afegit als checks requerits del ruleset de `develop` (03/12/2026, review de la PR #225).
+- [x] Una fallada de `moderation` bloqueja la fusió: `sonar` falla en lloc d'ometre's, sense canviar el ruleset (03/12/2026, review de la PR #225).
 - [ ] Tasca 2/7: convertir a `float` la puntuació de numpy abans de retornar-la; el servei només accepta `int` o `float` (un `numpy.float32` donaria 500).
 - [ ] Resta de tasques de TG-101: models, imatge, compose i client del backend.
 - [x] ADR-0041 acceptada a la PR (03/12/2026): text síncron sense bloqueig, imatges amb cua i revisió humana.

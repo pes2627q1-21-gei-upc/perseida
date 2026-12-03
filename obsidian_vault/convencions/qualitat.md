@@ -45,7 +45,7 @@ Des de TG-359 (US #359), s'activen comprovacions de cobertura i mutation testing
 
 El job `moderation` de `.github/workflows/ci.yml` s'executa a les PR que canvien `infra/moderation/**` o el workflow, i a cada push cap a `develop` o `main`. Des d'`infra/moderation/` fa `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `bandit` (gravetat mitjana o superior), `pip-audit` de les dependències de producció i `pytest` amb cobertura mínima del 80 %; a les PR, a més, `diff-cover` amb mínim del 90 % del codi nou. Els tests usen fakes i no descarreguen cap model. Publica l'artefacte `moderation-coverage`, que el job `sonar` descarrega. No inclou mutation testing.
 
-`moderation` és un check requerit del ruleset de `develop`, amb `changes`, `backend`, `frontend`, `sonar` i `proxy` (TG-101, 03/12/2026). Cal que ho sigui: `sonar` s'omet si `moderation` falla, i un job omès compta com a superat.
+`moderation` no és al ruleset de `develop`, però bloqueja la fusió a través de `sonar`, que sí que és requerit: si falla o es cancel·la un job del qual depèn (`changes`, `backend`, `frontend` o `moderation`), `sonar` s'executa i falla en lloc d'ometre's, perquè un check omès compta com a superat (TG-101, 03/12/2026).
 
 ## SonarQube Cloud (implementat a TG-194)
 
