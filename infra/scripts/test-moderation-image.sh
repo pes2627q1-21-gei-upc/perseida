@@ -8,10 +8,11 @@
 #   - `model` (l'última, la que surt per defecte): `runtime` + pesos amb el SHA-256 comprovat.
 #
 # Per defecte (sense pesos) comprova:
-#   1. El Dockerfile fixa versions i revisions: base per digest, llama.cpp, pesos i SHA-256.
+#   1. El Dockerfile (sense comptar comentaris) fixa versions i revisions: imatges per digest,
+#      llama.cpp, pesos i SHA-256; i els pesos només arriben a `model` passant per `verify`.
 #   2. La imatge no s'executa com a root (UID 1001), té les variables d'entorn, CMD en forma
 #      exec al port 8000 i cap HEALTHCHECK.
-#   3. `llama-server` s'executa i les dependències de producció s'importen, sense xarxa.
+#   3. `llama-server` s'executa, hi ha les biblioteques de CPU de ggml i les dependències de producció s'importen, sense xarxa.
 #   4. No hi ha dependències de desenvolupament, ni tests, ni fitxers de pesos.
 #   5. Sense pesos, el servei acaba amb codi 1 i el log "model startup failed".
 #
@@ -51,6 +52,7 @@ RUN_TIMEOUT=180
 READY_TIMEOUT=300
 STOP_GRACE=30   # `docker stop -t`: passat aquest temps, Docker envia SIGKILL.
 STOP_MAX=20     # El que admet el test.
+SHA_ARGS=(TEXT_MODEL_SHA256 IMAGE_MODEL_SHA256 IMAGE_CONFIG_SHA256 IMAGE_PREPROCESSOR_SHA256)
 
 # Git Bash a Windows: MSYS no ha de reescriure els camins del contenidor.
 export MSYS_NO_PATHCONV=1
@@ -96,25 +98,83 @@ in_image() {
 # i podria baixar els pesos a la CI.
 docker buildx version >/dev/null 2>&1 || fail "cal Docker amb buildx (BuildKit)"
 
-grep -Eq '^FROM +python:3\.14\.9-slim@sha256:[0-9a-f]{64}' "$DOCKERFILE" \
+# Línies lògiques: sense comentaris i amb les continuacions unides. Així cap comprovació
+# no es compleix amb un comentari.
+LOGICAL="$WORK_DIR/Dockerfile.logical"
+awk '
+  /^[ \t]*#/ { next }
+  { sub(/\r$/, ""); if (sub(/\\[ \t]*$/, "")) { buf = buf $0; next } print buf $0; buf = "" }
+' "$DOCKERFILE" | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//' >"$LOGICAL"
+
+# `stage_lines <etapa>`: les línies lògiques d'una etapa.
+stage_lines() {
+  awk -v want="$1" '
+    toupper($1) == "FROM" { stage = (tolower($(NF - 1)) == "as") ? tolower($NF) : "" }
+    stage == want { print }
+  ' "$LOGICAL"
+}
+
+grep -Eq '^FROM python:3\.14\.9-slim@sha256:[0-9a-f]{64}( |$)' "$LOGICAL" \
   || fail "la base no és python:3.14.9-slim fixada per digest"
-if grep -E '^FROM +[^ ]+[:/]' "$DOCKERFILE" | grep -vq '@sha256:'; then
-  fail "hi ha una imatge externa sense fixar per digest"
-fi
-for stage in download runtime model; do
-  grep -Eiq "^FROM .+ AS +$stage *\$" "$DOCKERFILE" || fail "falta l'etapa '$stage'"
+for stage in download verify runtime model; do
+  grep -Eiq "^FROM .+ AS $stage\$" "$LOGICAL" || fail "falta l'etapa '$stage'"
 done
-grep -Ei '^FROM ' "$DOCKERFILE" | tail -1 | grep -Eiq ' AS +model *$' \
+grep -Ei '^FROM ' "$LOGICAL" | tail -1 | grep -Eiq ' AS model$' \
   || fail "l'última etapa (la per defecte) ha de ser 'model'"
-grep -q 'e5cd6e3' "$DOCKERFILE" || fail "llama.cpp no està fixat a la revisió e5cd6e3"
-grep -q 'GGML_NATIVE=OFF' "$DOCKERFILE" \
+
+# Referències a imatges (FROM, COPY/ADD --from i RUN --mount=from=): les externes van
+# fixades per digest, `download` només la fa servir `verify` i `verify` només `model`
+# (si no, els pesos es podrien baixar a la CI o saltar-se la comprovació).
+refs_error="$(awk '
+  function check(ref,   low, at) {
+    low = tolower(ref)
+    if (low == "download" || low == "verify") {
+      if (!((low == "download" && stage == "verify") || (low == "verify" && stage == "model")))
+        print "l\047etapa \047" stage "\047 no pot fer servir \047" low "\047"
+      return
+    }
+    if (low in defined || low == "scratch") return
+    at = index(low, "@sha256:")
+    if (at && length(substr(low, at + 8)) == 64 && substr(low, at + 8) !~ /[^0-9a-f]/) return
+    print "referència externa sense digest (o per índex d\047etapa): " ref
+  }
+  {
+    op = toupper($1)
+    if (op == "FROM") {
+      i = 2
+      while ($i ~ /^--/) i++
+      previous = stage
+      stage = (tolower($(i + 1)) == "as") ? tolower($(i + 2)) : ""
+      check($i)
+      if (stage != "") defined[stage] = 1
+    } else if (op == "COPY" || op == "ADD" || op == "RUN") {
+      for (i = 2; i <= NF && $i ~ /^--/; i++) {
+        if ($i ~ /^--from=/) check(substr($i, 8))
+        else if ($i ~ /^--mount=/ && match($i, /[=,]from=[^,]+/))
+          check(substr($i, RSTART + 6, RLENGTH - 6))
+      }
+    }
+  }
+' "$LOGICAL")"
+[ -z "$refs_error" ] || fail "$refs_error"
+
+stage_lines model | grep -Eq '^COPY (--[^ ]+ )*--from=verify ' \
+  || fail "l'etapa 'model' no copia els pesos de 'verify' (COPY --from=verify)"
+
+grep -Eq '^ARG LLAMA_CPP_REVISION=e5cd6e34[0-9a-f]{32}$' "$LOGICAL" \
+  || fail "llama.cpp no està fixat amb ARG LLAMA_CPP_REVISION=e5cd6e34... (40 hexadecimals)"
+grep -Eq '^RUN .*cmake .*-DGGML_NATIVE=OFF( |$)' "$LOGICAL" \
   || fail "llama-server s'ha de compilar sense optimitzacions de la màquina (GGML_NATIVE=OFF)"
 for arg in TEXT_MODEL_REVISION IMAGE_MODEL_REVISION; do
-  grep -Eq "^ARG +$arg=[0-9a-f]{40} *\$" "$DOCKERFILE" \
+  grep -Eq "^ARG $arg=[0-9a-f]{40}\$" "$LOGICAL" \
     || fail "falta ARG $arg amb una revisió completa (40 hexadecimals)"
 done
-for arg in TEXT_MODEL_SHA256 IMAGE_MODEL_SHA256; do
-  grep -Eq "^ARG +$arg=[0-9a-f]{64} *\$" "$DOCKERFILE" || fail "falta ARG $arg amb un SHA-256"
+checksum_run="$(stage_lines verify | grep -E '^RUN .*sha256sum --strict --check( |$)' || true)"
+[ -n "$checksum_run" ] || fail "l'etapa 'verify' no fa 'sha256sum --strict --check'"
+for arg in "${SHA_ARGS[@]}"; do
+  grep -Eq "^ARG $arg=[0-9a-f]{64}\$" "$LOGICAL" || fail "falta ARG $arg amb un SHA-256"
+  grep -Eq "\\\$(\\{$arg\\}|$arg([^A-Za-z0-9_]|\$))" <<<"$checksum_run" \
+    || fail "$arg no es fa servir a la comprovació 'sha256sum --strict --check'"
 done
 ok "el Dockerfile fixa versions, revisions i SHA-256"
 
@@ -158,6 +218,15 @@ check_contents() {
     "$MODERATION_LLAMA_SERVER_BIN" --version
   ' || fail "$image: variables d'entorn o llama-server (sense xarxa)"
   ok "$image: variables d'entorn i llama-server --version"
+
+  # `--version` passa sense elles, però sense una variant de CPU no es pot carregar cap
+  # model: la de les màquines amb AVX2 i la genèrica.
+  in_image "$image" 1001 '
+    for lib in /opt/llama/libggml-cpu-haswell.so /opt/llama/libggml-cpu-x64.so; do
+      [ -f "$lib" ] || { echo "falta $lib"; exit 1; }
+    done
+  ' || fail "$image: falten biblioteques de CPU de ggml"
+  ok "$image: biblioteques de CPU de ggml (haswell i x64)"
 
   in_image "$image" 1001 'python - <<"EOF"
 import sys
@@ -234,7 +303,7 @@ build -t "$MODEL_IMAGE" || fail "el build de la imatge completa falla"
 printf 'Temps de build (model): %s ms\n' "$(($(now_ms) - start))"
 
 ZEROS="$(printf '0%.0s' $(seq 1 64))"
-for arg in TEXT_MODEL_SHA256 IMAGE_MODEL_SHA256; do
+for arg in "${SHA_ARGS[@]}"; do
   log="$WORK_DIR/$arg.log"
   if build --progress=plain --build-arg "$arg=$ZEROS" >"$log" 2>&1; then
     fail "el build passa amb un $arg erroni"
