@@ -74,6 +74,26 @@ POSTS_OPERATIONS = (
     "GET /api/events/{event_id}/posts",
     "PATCH /api/posts/{post_id}",
 )
+# A valid report body still answers 404 (the content does not exist) or 409 / 422
+# (already reported, own content); the fuzzed session is a plain user, so the queue
+# and the resolution answer 403, and a cursor the schema accepts can be a 422
+# (INVALID_CURSOR) (TG-80): the schema cannot say so.
+REPORTS_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "409", "422", "5xx"]
+REPORTS_OPERATIONS = (
+    "POST /api/reports",
+    "GET /api/admin/reports",
+    "PATCH /api/admin/reports/{report_id}",
+)
+# operation_id and the error statuses each report operation documents as problem+json
+# (400: a body that cannot be decoded, as in every operation that takes a body).
+REPORTS_CONTRACT = {
+    ("/api/reports", "post"): ("create_report", ("400", "401", "404", "409", "422")),
+    ("/api/admin/reports", "get"): ("list_reports", ("401", "403", "422")),
+    ("/api/admin/reports/{report_id}", "patch"): (
+        "resolve_report",
+        ("400", "401", "403", "404", "409", "422"),
+    ),
+}
 
 
 def _migrate() -> None:
@@ -237,6 +257,17 @@ def api_schema() -> Iterator[Any]:
                         }
                         for name in POSTS_OPERATIONS
                     ),
+                    *(
+                        {
+                            "include-name": name,
+                            "checks": {
+                                "positive_data_acceptance": {
+                                    "expected-statuses": REPORTS_EXPECTED_STATUSES
+                                }
+                            },
+                        }
+                        for name in REPORTS_OPERATIONS
+                    ),
                 ],
             }
         )
@@ -279,6 +310,42 @@ def test_tg51_the_contract_covers_the_events_list(api_schema: Any) -> None:
     # Schemathesis fuzzes every operation of the OpenAPI: GET /api/events must be
     # one of them, with its 422 for filters that only fail together.
     assert "get" in api_schema.raw_schema["paths"]["/api/events"]
+
+
+@pytest.mark.parametrize(("path", "method"), list(REPORTS_CONTRACT))
+def test_tg80_the_contract_covers_the_reports_endpoints(
+    api_schema: Any, path: str, method: str
+) -> None:
+    # Schemathesis only fuzzes what the OpenAPI has: each report operation must be
+    # there, with the operation_id the frontend client is generated from and every
+    # error documented as problem+json (ADR-0018), not as a bare status.
+    operation = api_schema.raw_schema["paths"][path][method]
+    operation_id, error_statuses = REPORTS_CONTRACT[(path, method)]
+
+    assert operation["operationId"] == operation_id
+    for status in error_statuses:
+        content = operation["responses"][status]["content"]
+        assert list(content) == ["application/problem+json"], status
+        assert content["application/problem+json"]["schema"] == {
+            "$ref": "#/components/schemas/ProblemDetails"
+        }, status
+
+
+def test_tg80_the_report_responses_are_documented_with_their_schema(
+    api_schema: Any,
+) -> None:
+    paths = api_schema.raw_schema["paths"]
+
+    created = paths["/api/reports"]["post"]["responses"]["201"]["content"]
+    queue = paths["/api/admin/reports"]["get"]["responses"]["200"]["content"]
+    resolved = paths["/api/admin/reports/{report_id}"]["patch"]["responses"]["200"]
+
+    for content in (created, queue, resolved["content"]):
+        assert "application/json" in content
+    # The queue is a page: items and the cursor of the next one.
+    queue_ref = queue["application/json"]["schema"]["$ref"].rsplit("/", 1)[-1]
+    page = api_schema.raw_schema["components"]["schemas"][queue_ref]
+    assert {"items", "next_cursor"} <= set(page["properties"])
 
 
 @schema.parametrize()

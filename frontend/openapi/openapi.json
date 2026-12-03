@@ -3114,6 +3114,363 @@
         }
       }
     },
+    "/api/reports": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Denuncia un contingut",
+        "description": "Denuncia un missatge de xat, un missatge directe, una sortida o una publicació d'una altra usuària. Queda pendent de revisió. Un missatge directe només el pot denunciar qui és a la conversa, i un missatge de xat qui està subscrita a l'esdeveniment o participa a la sortida; per a la resta, és com si no existís.",
+        "operationId": "create_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "La denúncia creada, pendent de revisió.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El contingut no existeix o no el pots veure (`REPORTED_CONTENT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ja has denunciat aquest contingut (`ALREADY_REPORTED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El contingut és propi (`CANNOT_REPORT_OWN_CONTENT`), els detalls passen de 500 caràcters (`REPORT_DETAILS_TOO_LONG`) o el cos és mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/reports": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Cua de denúncies (moderació)",
+        "description": "Llista les denúncies d'un estat (per defecte, les pendents), de la més antiga a la més nova i paginades per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Només moderadors i administradors.",
+        "operationId": "list_reports",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ReportStatus",
+              "description": "Estat de les denúncies",
+              "default": "pending"
+            },
+            "description": "Estat de les denúncies"
+          },
+          {
+            "name": "content_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReportedContentType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Només les denúncies d'aquest tipus de contingut",
+              "title": "Content Type"
+            },
+            "description": "Només les denúncies d'aquest tipus de contingut"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Denúncies per pàgina",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Denúncies per pàgina"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una pàgina de denúncies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cursor invàlid (`INVALID_CURSOR`) o filtre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/reports/{report_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Resol una denúncia (moderació)",
+        "description": "Marca una denúncia pendent com a revisada o descartada. No toca el contingut ni la denunciant. Només moderadors i administradors.",
+        "operationId": "resolve_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La denúncia resolta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La denúncia no existeix (`REPORT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La denúncia ja està resolta (`REPORT_ALREADY_RESOLVED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La resolució no és `reviewed` ni `dismissed`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chat/rooms": {
       "get": {
         "tags": [
@@ -5226,6 +5583,44 @@
         "title": "ConversationOverview",
         "description": "One row of the conversation list of a user."
       },
+      "CreateReportRequest": {
+        "properties": {
+          "content_type": {
+            "$ref": "#/components/schemas/ReportedContentType",
+            "description": "Tipus de contingut denunciat (els esdeveniments no ho són)"
+          },
+          "content_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Content Id",
+            "description": "Identificador del contingut"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason",
+            "description": "Motiu de la denúncia"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "description": "Detalls opcionals en text pla, fins a 500 caràcters un cop retallats els blancs dels extrems"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "content_type",
+          "content_id",
+          "reason"
+        ],
+        "title": "CreateReportRequest"
+      },
       "DeviceResponse": {
         "properties": {
           "id": {
@@ -6784,6 +7179,156 @@
           "platform"
         ],
         "title": "RegisterDeviceRequest"
+      },
+      "ReportPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "De la més antiga a la més nova"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor opac de la pàgina següent; `null` si no n'hi ha més"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ReportPageResponse"
+      },
+      "ReportReason": {
+        "type": "string",
+        "enum": [
+          "spam",
+          "harassment",
+          "offensive",
+          "other"
+        ],
+        "title": "ReportReason",
+        "description": "Why the reporter flags the content."
+      },
+      "ReportResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador de la denúncia"
+          },
+          "reporter_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reporter Id",
+            "description": "Usuària que denuncia"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ReportedContentType",
+            "description": "Tipus de contingut"
+          },
+          "content_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Content Id",
+            "description": "Identificador del contingut"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason",
+            "description": "Motiu de la denúncia"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "description": "Detalls de la denunciant; `null` si no n'ha donat"
+          },
+          "content_excerpt": {
+            "type": "string",
+            "title": "Content Excerpt",
+            "description": "Còpia del text denunciat (fins a 500 caràcters) en el moment de la denúncia: es manté encara que l'autora l'editi o l'esborri. Text pla; el client no l'ha de renderitzar com a HTML."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportStatus",
+            "description": "Estat de revisió"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reporter_id",
+          "content_type",
+          "content_id",
+          "reason",
+          "details",
+          "content_excerpt",
+          "status",
+          "created_at"
+        ],
+        "title": "ReportResponse"
+      },
+      "ReportStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "reviewed",
+          "dismissed"
+        ],
+        "title": "ReportStatus",
+        "description": "Review state of a report: ``pending`` until a moderator resolves it."
+      },
+      "ReportedContentType": {
+        "type": "string",
+        "enum": [
+          "chat_message",
+          "direct_message",
+          "outing",
+          "post"
+        ],
+        "title": "ReportedContentType",
+        "description": "Kinds of user content that can be reported (events are not reportable)."
+      },
+      "ResolveReportRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "Resolució: `reviewed` (revisada) o `dismissed` (descartada). Una denúncia ja resolta no es pot tornar a resoldre."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ResolveReportRequest"
       },
       "Role": {
         "type": "string",
