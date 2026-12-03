@@ -2,8 +2,8 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-12-01"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668"]
+data: "2026-12-02"
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80"]
 font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
@@ -199,6 +199,20 @@ Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisi
 - **Sense credencials FCM** l'API arrenca i els enviaments no arriben (`DisabledPushSender`); la `firebase_admin.App` es tanca a l'aturada del `lifespan`.
 - **Limitacions:** sense límit de dispositius per usuari ni *rate limit* (fora d'abast).
 - `PUSH_UNAVAILABLE` (503, `ExternalServiceError`) és el codi d'error d'aquest mòdul; vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
+
+## Denúncies de contingut (TG-80)
+
+Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`require_role`, el rol es comprova abans de cercar res). Model a [[model-de-domini#Denúncia de contingut (implementat)]]. Errors RFC 9457: 401 `INVALID_SESSION`, 403 `INSUFFICIENT_ROLE`, `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`.
+
+| Endpoint | Funció |
+|---|---|
+| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`) |
+| `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut. 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
+| `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED` |
+
+- **Resolució concurrent:** de dues resolucions simultànies, la segona rep 409.
+- **Sense límit d'escriptura per usuària** a `POST /api/reports` (a diferència dels posts, TG-645): només el `UNIQUE` per contingut impedeix repetir una denúncia. Decidit a TG-80 (01/12/2026): no s'afegeix en aquesta US, perquè implica un port, una configuració i tests nous i el pla no el preveia; queda per a una US de seguiment si es vol inundar la cua amb denúncies de continguts diferents.
+- Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`); vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
 
 ## US de Taiga relacionades
 

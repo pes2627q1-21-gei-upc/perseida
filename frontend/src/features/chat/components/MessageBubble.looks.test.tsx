@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { makeMessage } from '../../../../__mocks__/chat';
@@ -67,9 +67,14 @@ describe('MessageBubble, material (TG-469)', () => {
   });
 
   it('the others’ is glass with only a highlight line and no veil', async () => {
-    await render(<MessageBubble item={messageItem(false)} />);
+    const item = messageItem(false);
+    await render(<MessageBubble item={item} />);
 
-    expect(gradients()).toEqual([gel.highlight]);
+    // Only the bubble: the round button «Més accions» next to it (TG-80) has its own gel.
+    const inBubble = within(screen.getByTestId(`chat-message-${item.key}`))
+      .queryAllByTestId('gradient', { includeHiddenElements: true })
+      .map((gradient) => gradient.props.stops);
+    expect(inBubble).toEqual([gel.highlight]);
     expect(veil()).toHaveLength(0);
   });
 });
