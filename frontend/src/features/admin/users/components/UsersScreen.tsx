@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { moveFocusTo } from '../../../../shared/a11y/moveFocusTo';
 import { focusRingShadow, type Theme, useTheme } from '../../../../shared/theme';
 import { GelButton, GelSegmented, GlassPanel, StatusPanel } from '../../../../shared/ui';
 import type { AdminUser, AdminUserStatus } from '../../api/adminUsers';
@@ -15,10 +16,23 @@ import { UserAvatar } from './UserAvatar';
 const SEARCH_DELAY_MS = 300;
 type StatusFilter = 'all' | AdminUserStatus;
 
+/**
+ * What the screen offers to the actions of a row. They live here, outside the rows, because with a
+ * state filter on the row leaves the list once the action is done (review de la #231).
+ */
+export interface ScreenActions {
+  /** Says `message` in the polite live region of the screen ('' empties it). */
+  announce: (message: string) => void;
+  /** Gives the focus to the title of the page, for when the button that had it is gone. */
+  focusTitle: () => void;
+}
+
 interface Props {
   /** What goes in each row or card of an account (suspend, reactivate): added by TG-692+. */
-  renderActions?: (user: AdminUser) => ReactNode;
+  renderActions?: (user: AdminUser, screen: ScreenActions) => ReactNode;
 }
+
+type RowProps = { users: AdminUser[]; screen: ScreenActions } & Props;
 
 function useUserTexts() {
   const { t, i18n } = useTranslation();
@@ -43,7 +57,7 @@ function StatusCell({ user, actions }: { user: AdminUser; actions: ReactNode }) 
   );
 }
 
-function UserTable({ users, renderActions }: { users: AdminUser[] } & Props) {
+function UserTable({ users, screen, renderActions }: RowProps) {
   const theme = useTheme();
   const { t, name, role, since } = useUserTexts();
   const styles = screenStyles(theme);
@@ -75,7 +89,7 @@ function UserTable({ users, renderActions }: { users: AdminUser[] } & Props) {
             <Text style={styles.text}>{role(user)}</Text>
           </View>
           <View testID="user-cell" role="cell" style={[styles.cell, styles.wide]}>
-            <StatusCell user={user} actions={renderActions?.(user)} />
+            <StatusCell user={user} actions={renderActions?.(user, screen)} />
           </View>
           <View testID="user-cell" role="cell" style={styles.cell}>
             <Text style={styles.text}>{since(user)}</Text>
@@ -86,7 +100,7 @@ function UserTable({ users, renderActions }: { users: AdminUser[] } & Props) {
   );
 }
 
-function UserCards({ users, renderActions }: { users: AdminUser[] } & Props) {
+function UserCards({ users, screen, renderActions }: RowProps) {
   const theme = useTheme();
   const { t, name, role, since } = useUserTexts();
   const styles = screenStyles(theme);
@@ -108,7 +122,7 @@ function UserCards({ users, renderActions }: { users: AdminUser[] } & Props) {
             </View>
           </View>
           <Text style={styles.text}>{role(user)}</Text>
-          <StatusCell user={user} actions={renderActions?.(user)} />
+          <StatusCell user={user} actions={renderActions?.(user, screen)} />
           <Text style={styles.text}>
             {t('admin.users.columns.memberSince')}: {since(user)}
           </Text>
@@ -130,6 +144,13 @@ export function UsersScreen({ renderActions }: Props) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const title = useRef<ComponentRef<typeof View>>(null);
+  // Stable, so a row does not think it is leaving each time the screen draws again.
+  const focusTitle = useCallback(() => {
+    if (title.current) moveFocusTo(title.current);
+  }, []);
+  const screenActions: ScreenActions = { announce: setFeedback, focusTitle };
   const q = useDebouncedValue(search.trim(), SEARCH_DELAY_MS);
   const query = useAdminUsers({ q, ...(status !== 'all' && { status }) });
   const styles = screenStyles(theme);
@@ -170,9 +191,9 @@ export function UsersScreen({ renderActions }: Props) {
     body = (
       <>
         {width >= theme.breakpoints.tablet ? (
-          <UserTable users={users} renderActions={renderActions} />
+          <UserTable users={users} screen={screenActions} renderActions={renderActions} />
         ) : (
-          <UserCards users={users} renderActions={renderActions} />
+          <UserCards users={users} screen={screenActions} renderActions={renderActions} />
         )}
         {query.isError ? (
           <StatusPanel
@@ -197,9 +218,10 @@ export function UsersScreen({ renderActions }: Props) {
     <View style={styles.page}>
       <GlassPanel>
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t('admin.users.title')}
-          </Text>
+          {/* The header is the view, so it can take the focus: on the web `tabIndex` is not for Text. */}
+          <View ref={title} accessible accessibilityRole="header" tabIndex={-1}>
+            <Text style={styles.title}>{t('admin.users.title')}</Text>
+          </View>
           <TextInput
             accessibilityRole="search"
             accessibilityLabel={t('admin.users.search.label')}
@@ -234,6 +256,10 @@ export function UsersScreen({ renderActions }: Props) {
             {query.data ? (
               <Text style={styles.text}>{t('admin.users.count', { count: users.length })}</Text>
             ) : null}
+          </View>
+          {/* The success of an action on a row: here and not in the row, which a filter can take away. */}
+          <View testID="users-feedback" accessibilityLiveRegion="polite" aria-live="polite">
+            {feedback ? <Text style={styles.text}>{feedback}</Text> : null}
           </View>
         </View>
       </GlassPanel>

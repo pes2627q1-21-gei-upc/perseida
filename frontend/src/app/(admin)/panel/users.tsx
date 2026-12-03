@@ -6,7 +6,7 @@ import { UsersScreen } from '../../../features/admin/users/components/UsersScree
 export default function UsersRoute() {
   return (
     <AdminOnly>
-      <UsersScreen renderActions={(user) => <UserActions user={user} />} />
+      <UsersScreen renderActions={(user, screen) => <UserActions user={user} {...screen} />} />
     </AdminOnly>
   );
 }

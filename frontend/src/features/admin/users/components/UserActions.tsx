@@ -9,6 +9,7 @@ import { useCurrentUser } from '../../../auth/hooks/useCurrentUser';
 import type { AdminUser } from '../../api/adminUsers';
 import { useReactivateUser, useSuspendUser } from '../../hooks/useAdminUserMutations';
 import { SuspendDialog } from './SuspendDialog';
+import type { ScreenActions } from './UsersScreen';
 
 type PressableNode = ComponentRef<typeof Pressable>;
 type Dialog = 'suspend' | 'reactivate' | null;
@@ -33,16 +34,16 @@ function giveFocusTo(node: PressableNode | null) {
  * What an administrator can do to one account (TG-78 criteris 13 i 14): «Suspèn» (reason, then
  * confirmation) on an active one and «Reactiva» (confirmation) on a suspended one; none on a
  * banned one. The row changes at once and goes back if the API fails. Success is announced in
- * a polite live region that is always there; an error in an assertive one inside the row.
+ * the polite live region of the screen, because with a state filter on the row leaves the list
+ * (then the focus goes to the title); an error, in an assertive one inside the row, which stays.
  */
-export function UserActions({ user }: { user: AdminUser }) {
+export function UserActions({ user, announce, focusTitle }: { user: AdminUser } & ScreenActions) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const me = useCurrentUser().data;
   const suspend = useSuspendUser();
   const reactivate = useReactivateUser();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [feedback, setFeedback] = useState('');
   const [failure, setFailure] = useState<Failure | null>(null);
   const suspendButton = useRef<PressableNode>(null);
   const reactivateButton = useRef<PressableNode>(null);
@@ -50,6 +51,14 @@ export function UserActions({ user }: { user: AdminUser }) {
   const returnTo = useRef<Dialog>(null);
   // Bumped once an action has settled, so the effect below looks at `returnTo` again.
   const [settled, setSettled] = useState(0);
+  // With a state filter on, the refetch after the action takes the row away before the focus
+  // could go back: if it was still owed when the row leaves, it goes to the title of the page.
+  useEffect(
+    () => () => {
+      if (returnTo.current !== null) focusTitle();
+    },
+    [focusTitle],
+  );
 
   // Runs when the dialog closes, when the action settles and when the row changes: the new button
   // after a confirmation does not exist until the (optimistic) update has rendered, so if the
@@ -72,7 +81,7 @@ export function UserActions({ user }: { user: AdminUser }) {
 
   const open = (which: Exclude<Dialog, null>) => {
     setFailure(null);
-    setFeedback('');
+    announce('');
     setDialog(which);
   };
   const cancel = () => {
@@ -85,7 +94,7 @@ export function UserActions({ user }: { user: AdminUser }) {
     setDialog(null);
     try {
       await action();
-      setFeedback(success);
+      announce(success);
       // On success the opener is gone: the focus goes to the button that takes its place.
       returnTo.current = opener === 'suspend' ? 'reactivate' : 'suspend';
     } catch (error) {
@@ -124,12 +133,6 @@ export function UserActions({ user }: { user: AdminUser }) {
           onPress={() => open('reactivate')}
         />
       ) : null}
-      {/* There from the start, empty, so a screen reader announces it when it fills. */}
-      <View testID={`user-feedback-${user.id}`} accessibilityLiveRegion="polite">
-        {feedback ? (
-          <Text style={[typography.body, { color: colors.text.primary }]}>{feedback}</Text>
-        ) : null}
-      </View>
       {failure ? (
         <Text
           accessibilityRole="alert"
