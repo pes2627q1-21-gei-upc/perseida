@@ -115,6 +115,46 @@
       "message": "Tu cuenta no tiene permiso para entrar al panel de administración.",
       "title": "Sin acceso"
     },
+    "reports": {
+      "detailsLabel": "Comentario de quien denuncia: {{details}}",
+      "empty": "No hay denuncias con estos filtros.",
+      "list": {
+        "label": "Lista de denuncias"
+      },
+      "loading": "Cargando las denuncias",
+      "more": "Cargar más",
+      "reason": {
+        "harassment": "Acoso",
+        "offensive": "Contenido ofensivo",
+        "other": "Otro motivo",
+        "spam": "Spam"
+      },
+      "resolve": {
+        "dismissed": "Descartada",
+        "name": "{{action}}: denuncia de {{type}} por {{reason}}",
+        "reviewed": "Revisada"
+      },
+      "resolved": {
+        "dismissed": "Denuncia marcada como descartada.",
+        "reviewed": "Denuncia marcada como revisada."
+      },
+      "retry": "Inténtalo de nuevo",
+      "retryHint": "Vuelve a cargar las denuncias",
+      "status": {
+        "dismissed": "Descartadas",
+        "label": "Estado de las denuncias",
+        "pending": "Pendientes",
+        "reviewed": "Revisadas"
+      },
+      "title": "Denuncias",
+      "type": {
+        "chat_message": "Chat de evento",
+        "direct_message": "Mensaje directo",
+        "label": "Tipo de contenido",
+        "outing": "Salida",
+        "post": "Publicación"
+      }
+    },
     "skipToContent": "Salta al contenido",
     "topBar": {
       "label": "Barra superior del panel"
@@ -239,6 +279,7 @@
     "GOOGLE_SIGN_IN_EXPO_GO": "El inicio de sesión con Google no funciona en Expo Go. Usa la app instalada (build de desarrollo).",
     "GOOGLE_SIGN_IN_UNAVAILABLE": "El inicio de sesión con Google aún no está disponible.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google no está disponible ahora mismo. Vuelve a intentarlo en un rato.",
+    "INSUFFICIENT_ROLE": "Tu rol no permite hacer esta acción.",
     "INTERNAL_ERROR": "Algo ha salido mal. Inténtalo de nuevo.",
     "INVALID_CURSOR": "No se han podido cargar más resultados. Vuelve a intentarlo.",
     "INVALID_GOOGLE_TOKEN": "No hemos podido verificar tu cuenta de Google. Vuelve a iniciar sesión.",
@@ -263,6 +304,8 @@
     "QUIZ_ALREADY_ANSWERED": "Ya has respondido la pregunta de hoy.",
     "QUIZ_EXPIRED": "Esta pregunta ya no se puede responder: ha cambiado el día.",
     "QUIZ_QUESTION_MISMATCH": "Esta ya no es la pregunta de hoy.",
+    "REPORT_ALREADY_RESOLVED": "Esta denuncia ya se ha resuelto.",
+    "REPORT_NOT_FOUND": "Esta denuncia ya no existe.",
     "SESSION_UNAVAILABLE": "No podemos comprobar tu sesión ahora mismo. Vuelve a intentarlo en un rato.",
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
