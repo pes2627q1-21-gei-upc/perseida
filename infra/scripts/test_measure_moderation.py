@@ -121,7 +121,10 @@ elif command == "inspect":
             fail()
         print("false 0")
 elif command == "create":
-    set_state(args[args.index("--name") + 1], "created")
+    name = args[args.index("--name") + 1]
+    if flag("create-fails-" + name):
+        fail()
+    set_state(name, "created")
 elif command == "start" and "--attach" not in args:
     set_state(target, "running")
     hang("start-service")
@@ -162,6 +165,8 @@ elif command == "stop":
         fail()
     set_state(target, "exited")
 elif command == "rm":
+    if flag("rm-fails-" + target):
+        fail()
     (root / ("state-" + target)).unlink(missing_ok=True)
 else:
     sys.exit(64)
@@ -657,6 +662,79 @@ class BlockedTerminalTest(MeasureCase):
             "L'API ha deixat d'estar healthy", "api_unhealthy"
         )
 
+    def assert_exits_without_draining(
+        self, code: int, remaining: list[str] | None = None
+    ) -> None:
+        """`measure()` neteja i acaba sense que ningú no llegeixi stderr."""
+        try:
+            returned = self.process.wait(timeout=REACTION_SECONDS)
+        except subprocess.TimeoutExpired:
+            self.fail(
+                f"Amb stderr bloquejat, en {REACTION_SECONDS} s measure() no acaba; "
+                f"contenidors que queden: {self.remaining()}; "
+                f"ordres: {self.commands()}"
+            )
+        self.assertEqual(self.remaining(), remaining or [], self.commands())
+        self.assertEqual(returned, code, self.commands())
+
+    def start_with_blocked_stderr(self) -> None:
+        fill_pipe(self.writer)
+        self.start(stderr=self.writer)
+
+    def test_tg101_signal_removes_everything_with_a_blocked_terminal(self) -> None:
+        for number in SIGNALS:
+            with self.subTest(number.name):
+                self.setUp()
+                self.await_load_and_block_stderr()
+                self.process.send_signal(number)
+                self.assert_exits_without_draining(1)
+                self.assertEqual(self.report()["aborted"], "interrupted")
+
+    def test_tg101_unreadable_peak_removes_the_service_with_a_blocked_terminal(
+        self,
+    ) -> None:
+        self.set("peak-unreadable")
+        self.start_with_blocked_stderr()
+        self.assert_exits_without_draining(2)
+        self.assertIn(["start", SERVICE], self.commands())
+        self.assertNotIn(["start", "--attach", LOADER], self.commands())
+
+    def test_tg101_failed_load_create_removes_the_service_with_a_blocked_terminal(
+        self,
+    ) -> None:
+        self.set(f"create-fails-{LOADER}")
+        self.start_with_blocked_stderr()
+        self.assert_exits_without_draining(2)
+        self.assertIn(["start", SERVICE], self.commands())
+        self.assertNotIn(["start", "--attach", LOADER], self.commands())
+
+    def test_tg101_failed_removal_does_not_stop_the_next_one_with_a_blocked_terminal(
+        self,
+    ) -> None:
+        # Amb la càrrega completa, la primera que s'elimina és la càrrega.
+        self.set("load-seconds", "2")
+        self.set(f"rm-fails-{LOADER}")
+        self.await_load_and_block_stderr()
+        self.assert_exits_without_draining(0, remaining=[LOADER])
+        self.assertIn(["rm", "-f", SERVICE], self.commands())
+        self.assertEqual(self.report()["verdict"], "compleix")
+
+    def test_tg101_critical_memory_exits_without_draining_a_blocked_terminal(
+        self,
+    ) -> None:
+        self.await_load_and_block_stderr()
+        self.set("mem", str(CRITICAL_BELOW - 1))
+        self.assert_exits_without_draining(1)
+        self.assertEqual(self.report()["aborted"], "host_memory")
+
+    def test_tg101_unhealthy_api_exits_without_draining_a_blocked_terminal(
+        self,
+    ) -> None:
+        self.await_load_and_block_stderr()
+        self.set("api-unhealthy")
+        self.assert_exits_without_draining(1)
+        self.assertEqual(self.report()["aborted"], "api_unhealthy")
+
 
 class CleanupTest(MeasureCase):
     def test_tg101_removes_both_containers_after_a_complete_load(self) -> None:
@@ -744,6 +822,14 @@ class CleanupTest(MeasureCase):
         self.assertEqual(self.finish(), 1, self.err())
         self.assertIn(f"docker rm -f {SERVICE}", self.err())
         self.assertEqual(self.remaining(), [])
+
+    def test_tg101_failed_removal_prints_the_manual_command(self) -> None:
+        self.set("load-seconds", "0")
+        self.set(f"rm-fails-{LOADER}")
+        self.start()
+        self.assertEqual(self.finish(), 0, self.err())
+        self.assertIn(f"docker rm -f {LOADER}", self.err())
+        self.assertEqual(self.remaining(), [LOADER])
 
     def test_tg101_creates_the_service_with_fixed_limits(self) -> None:
         self.set("load-seconds", "0")
