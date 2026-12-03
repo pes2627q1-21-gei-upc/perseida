@@ -1063,6 +1063,34 @@ async def test_tg740_a_report_that_loses_the_race_hides_nothing(
     assert await hidden_at(connection, "post", post_id) is None
 
 
+@pytest.mark.parametrize("kind", ["chat_message", "direct_message", "outing", "post"])
+async def test_tg740_a_hidden_content_cannot_be_reported_again(
+    client: AsyncClient, connection: AsyncConnection, kind: str
+) -> None:
+    # Already hidden: the same 404 as a content that does not exist.
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    content_id, _ = await _content(connection, kind, author, reporter.id)
+    created = await report(client, reporter, kind, content_id)
+    await resolve(client, await staff(client, connection), created["id"], "reviewed")
+    other = await login(client, connection)
+    if kind in ("chat_message", "direct_message"):
+        # The other reader of the room or the conversation: the same access.
+        other = reporter
+        await connection.execute(
+            text("DELETE FROM content_reports WHERE id = :id"),
+            {"id": uuid.UUID(created["id"])},
+        )
+
+    response = await client.post(
+        REPORTS,
+        json={"content_type": kind, "content_id": str(content_id), "reason": "spam"},
+        headers=other.headers,
+    )
+
+    assert_problem(response, 404, REPORTED_CONTENT_NOT_FOUND)
+
+
 async def test_a_report_that_does_not_exist_is_a_404(
     client: AsyncClient, connection: AsyncConnection
 ) -> None:
