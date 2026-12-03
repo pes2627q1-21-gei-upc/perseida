@@ -160,7 +160,10 @@ describe('EventSheet: follow the event (issue #666)', () => {
       failing ? problemResponse(500, 'INTERNAL_ERROR') : jsonResponse([launchEvent]);
     await renderSheet(launch);
 
-    expect(await screen.findByText(t('events.subscription.unavailable'))).toBeTruthy();
+    // A 500 is transient: the subscriptions are asked once more, about a second later.
+    expect(
+      await screen.findByText(t('events.subscription.unavailable'), {}, { timeout: 3000 }),
+    ).toBeTruthy();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Alguna cosa ha anat malament. Torna-ho a provar.',
     );
