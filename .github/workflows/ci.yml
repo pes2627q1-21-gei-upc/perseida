@@ -28,6 +28,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       proxy: ${{ steps.filter.outputs.proxy }}
       moderation: ${{ steps.filter.outputs.moderation }}
+      moderation_image: ${{ steps.filter.outputs.moderation_image }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Detectar canvis al backend i al frontend
@@ -44,6 +45,17 @@ jobs:
               - ".github/workflows/ci.yml"
             moderation:
               - "infra/moderation/**"
+              - ".github/workflows/ci.yml"
+            # Llista d'admesos, el que entra a la imatge: amb el predicate-quantifier per
+            # defecte (`some`) un patró `!` no exclou el que un altre patró inclou.
+            moderation_image:
+              - "infra/moderation/Dockerfile"
+              - "infra/moderation/.dockerignore"
+              - "infra/moderation/app/**/*.py"
+              - "infra/moderation/pyproject.toml"
+              - "infra/moderation/uv.lock"
+              - "infra/moderation/MODELS_NOTICE.txt"
+              - "infra/scripts/test-moderation-image.sh"
               - ".github/workflows/ci.yml"
             proxy:
               - "infra/nginx-proxy-manager/**"
@@ -62,6 +74,7 @@ jobs:
           echo "frontend changed = ${{ steps.filter.outputs.frontend }}"
           echo "proxy changed = ${{ steps.filter.outputs.proxy }}"
           echo "moderation changed = ${{ steps.filter.outputs.moderation }}"
+          echo "moderation_image changed = ${{ steps.filter.outputs.moderation_image }}"
 
   # Límit de peticions per IP del proxy (TG-351): nginx amb les confs versionades
   # d'nginx-proxy-manager i un upstream de prova; i NPM real amb el muntatge del Compose.
@@ -342,8 +355,26 @@ jobs:
           path: infra/moderation/coverage.xml
           if-no-files-found: error
 
+  # Imatge del servei de moderació (TG-101). La CI només construeix l'etapa `runtime`, sense pesos:
+  # no descarrega cap model (criteri 9). La imatge completa es prova en local amb --full.
+  moderation-image:
+    needs: changes
+    if: needs.changes.outputs.moderation_image == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Compilar llama-server sense memòria cau és la part llarga.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Lint del Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: infra/moderation/Dockerfile
+          failure-threshold: warning
+      - name: Construir i provar la imatge sense pesos
+        run: bash infra/scripts/test-moderation-image.sh
+
   sonar:
-    needs: [changes, backend, frontend, moderation]
+    needs: [changes, backend, frontend, moderation, moderation-image]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
