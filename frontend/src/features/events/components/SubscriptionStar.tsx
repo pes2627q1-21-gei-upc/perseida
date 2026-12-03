@@ -28,6 +28,8 @@ export function SubscriptionStar({ title, subscribed, disabled, onPress }: StarP
       accessibilityRole="button"
       accessibilityLabel={t('events.subscription.follow', { title })}
       accessibilityState={{ selected: subscribed, disabled }}
+      // react-native-web does not read accessibilityState: on the web it is a toggle button.
+      aria-pressed={subscribed}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
