@@ -1,33 +1,41 @@
 """Mesura de càrrega del contenidor `moderation` i veredicte (TG-101, #513; stdlib).
 
-L'executa una persona al host, amb el contenidor ja arrencat (guia a
-infra/moderation/README.md). La càrrega surt d'un segon contenidor temporal que executa
-aquest mateix fitxer amb `--load`. El host pot tenir Python 3.12.
+L'executa una persona al host (guia a infra/moderation/README.md). L'script arrenca el
+contenidor del servei i, per a la càrrega, un segon contenidor temporal que executa
+aquest mateix fitxer amb `--load`; en sortir, també si s'interromp, elimina tots dos.
+Codi de sortida: 0 compleix; 1 no compleix, avortada o interrompuda; 2 no s'ha començat.
+El host pot tenir Python 3.12.
 """
 
 import argparse
 import json
 import math
+import os
 import random
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 PEAK_LIMIT_BYTES = int(2.2 * 1024**3)
+START_MINIMUM_BYTES = int(2.4 * 1024**3)
+# Llindar sense validar.
+CRITICAL_BELOW_BYTES = 150 * 1024**2
 
 SERVICE = "perseida-moderation-mesura"
 LOADER = "perseida-moderation-mesura-carrega"
 API = "perseida-api"
 IMAGE = "perseida-moderation:latest"
 NETWORK = "perseida_internal"
+SERVICE_MEMORY = "2300m"
 # El client només fa peticions HTTP: no genera res gran en memòria.
 LOADER_MEMORY = "128m"
 
@@ -42,6 +50,8 @@ REQUEST_TIMEOUT_SECONDS = 900
 HEALTH_TIMEOUT_SECONDS = 600
 SAMPLE_SECONDS = 1
 DOCKER_TIMEOUT_SECONDS = 30
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+EMIT_LOCK = threading.Lock()
 
 # WEBP de 5000x5000 (25 MP) d'un sol color semitransparent, generat amb el Pillow de la
 # imatge: Image.new("RGBA", (5000, 5000), (20, 40, 90, 128)) desat amb lossless=True,
@@ -74,6 +84,7 @@ class Measurement:
     restarts: int | None
     requests: int | None
     failures: int | None
+    texts: int | None
 
 
 def verdict(m: Measurement) -> list[str]:
@@ -91,7 +102,23 @@ def verdict(m: Measurement) -> list[str]:
         reasons.append("no_requests")
     if m.failures:
         reasons.append("requests_failed")
+    if m.texts is not None:
+        if m.texts < DEFAULT_TEXTS:
+            reasons.append("too_few_texts")
+        outside_series = SINGLE_IMAGES + 2 * BURST_ROUNDS * (BURST_TEXTS + BURST_IMAGES)
+        if m.requests is not None and m.requests != outside_series + m.texts:
+            reasons.append("incomplete_load")
     return reasons
+
+
+def can_start(available: int | None) -> bool:
+    """Si hi ha prou memòria al host per començar; sense la dada, no."""
+    return available is not None and available >= START_MINIMUM_BYTES
+
+
+def host_memory_critical(available: int | None) -> bool:
+    """Si cal avortar per la memòria del host; sense la dada, sí."""
+    return available is None or available < CRITICAL_BELOW_BYTES
 
 
 # ── Càrrega (dins del contenidor temporal) ───────────────────────────────────
@@ -107,7 +134,10 @@ def make_text(index: int) -> str:
 
 
 def emit(message: dict[str, Any]) -> None:
-    print(json.dumps(message), flush=True)
+    # Una sola escriptura per línia i amb pany: les ràfegues escriuen des de fils.
+    with EMIT_LOCK:
+        sys.stdout.write(json.dumps(message) + "\n")
+        sys.stdout.flush()
 
 
 def send(kind: str, path: str, body: bytes, content_type: str) -> None:
@@ -143,10 +173,13 @@ def send_image(kind: str) -> None:
 
 def burst(first_index: int) -> None:
     with ThreadPoolExecutor(BURST_TEXTS + BURST_IMAGES) as pool:
-        for offset in range(BURST_TEXTS):
+        futures = [
             pool.submit(send_text, "burst_text", first_index + offset)
-        for _ in range(BURST_IMAGES):
-            pool.submit(send_image, "burst_image")
+            for offset in range(BURST_TEXTS)
+        ]
+        futures += [pool.submit(send_image, "burst_image") for _ in range(BURST_IMAGES)]
+    for future in futures:
+        future.result()
 
 
 def wait_until_ready() -> None:
@@ -190,10 +223,28 @@ def docker(*args: str) -> str | None:
             capture_output=True,
             text=True,
             timeout=DOCKER_TIMEOUT_SECONDS,
+            # Perquè un Ctrl-C al terminal no mati també les ordres de neteja.
+            start_new_session=True,
         )
-    except subprocess.TimeoutExpired:
+    except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout.strip() if result.returncode == 0 else None
+
+
+def say(text: str, stream: TextIO) -> None:
+    """Escriu sense fallar mai, encara que el terminal ja no hi sigui."""
+    try:
+        print(text, file=stream, flush=True)
+    except (OSError, ValueError):
+        try:
+            # Perquè el buidatge final de Python no canviï el codi de sortida.
+            os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+        except (OSError, ValueError):
+            pass
+
+
+def warn(text: str) -> None:
+    say(text, sys.stderr)
 
 
 def api_healthy() -> bool:
@@ -233,7 +284,14 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def ignore_signals() -> None:
+    for number in SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
+
+
 def interrupt(*_: object) -> None:
+    # Una segona senyal no ha d'interrompre la neteja.
+    ignore_signals()
     raise KeyboardInterrupt
 
 
@@ -241,11 +299,11 @@ def mem_available() -> int | None:
     """`MemAvailable` del host, en bytes."""
     try:
         content = Path("/proc/meminfo").read_text()
-    except OSError:
+        for line in content.splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
         return None
-    for line in content.splitlines():
-        if line.startswith("MemAvailable:"):
-            return int(line.split()[1]) * 1024
     return None
 
 
@@ -263,109 +321,208 @@ def sample_cgroup() -> tuple[int | None, int | None]:
     return counter(stat, "anon"), used
 
 
+def abort() -> None:
+    """Mata primer el servei, que és qui gasta memòria, i després la càrrega."""
+    for name in (SERVICE, LOADER):
+        if docker("kill", name) is None:
+            warn(f"No s'ha pogut matar {name}. Feu-ho a mà: docker rm -f {name}")
+
+
 def watch(
-    loader: subprocess.Popen[bytes], guard: bool
-) -> tuple[dict[str, int | None], bool]:
-    """Mostreja la memòria i vigila l'API fins que acaba la càrrega."""
-    anons: list[int] = []
-    useds: list[int] = []
-    availables: list[int] = []
-    aborted = False
+    loader: subprocess.Popen[bytes], guard: bool, samples: dict[str, list[int]]
+) -> str | None:
+    """Mostreja i vigila fins que acaba la càrrega; torna el motiu si s'avorta."""
     while loader.poll() is None:
-        anon, used = sample_cgroup()
         available = mem_available()
-        if anon is not None:
-            anons.append(anon)
-        if used is not None:
-            useds.append(used)
         if available is not None:
-            availables.append(available)
+            samples["available"].append(available)
+        if host_memory_critical(available):
+            warn("Memòria del host crítica o il·legible: s'avorta.")
+            abort()
+            return "host_memory"
+        anon, used = sample_cgroup()
+        if anon is not None:
+            samples["anon"].append(anon)
+        if used is not None:
+            samples["used"].append(used)
         if guard and not api_healthy():
-            print("L'API ha deixat d'estar healthy: s'avorta.", file=sys.stderr)
-            docker("kill", LOADER)
-            docker("kill", SERVICE)
-            aborted = True
-            break
+            warn("L'API ha deixat d'estar healthy: s'avorta.")
+            abort()
+            return "api_unhealthy"
         time.sleep(SAMPLE_SECONDS)
-    # Només informen: no entren al veredicte.
-    samples = {
-        "max_sampled_anon_bytes": max(anons, default=None),
-        "max_sampled_current_minus_inactive_file_bytes": max(useds, default=None),
-        "min_sampled_host_mem_available_bytes": min(availables, default=None),
-    }
-    return samples, aborted
+    return None
+
+
+def create(owned: list[str], name: str, *args: str) -> bool:
+    """Crea (sense arrencar) un contenidor i l'anota com a propi d'aquesta execució."""
+    # Les senyals esperen: si no, no se sabria si el contenidor ha quedat creat.
+    signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+    try:
+        created = docker("create", "--name", name, "--pull", "never", *args) is not None
+        if created:
+            owned.append(name)
+        else:
+            warn(
+                f"No s'ha pogut crear {name}. Comproveu amb `docker ps -a`; "
+                f"si hi és: docker rm -f {name}"
+            )
+    finally:
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, SIGNALS)
+    return created
+
+
+def remove(owned: list[str]) -> None:
+    # La càrrega primer: sense el servei, apuntaria errors que no són de la mesura.
+    for name in reversed(owned):
+        if docker("rm", "-f", name) is None:
+            warn(f"No s'ha pogut eliminar {name}. Feu-ho a mà: docker rm -f {name}")
+
+
+def read_service() -> tuple[str | None, str | None, str | None]:
+    """`memory.peak`, `memory.events` i l'estat del servei; cal fer-ho abans d'eliminar-lo."""
+    inspected = docker(
+        "inspect", "-f", "{{.State.OOMKilled}} {{.RestartCount}}", SERVICE
+    )
+    return cgroup("memory.peak"), cgroup("memory.events"), inspected
+
+
+def read_load(
+    output: bytes,
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None, bool]:
+    """Resultats, línia final i si alguna línia de la càrrega és il·legible."""
+    results: list[dict[str, Any]] = []
+    done = None
+    corrupt = False
+    for line in output.splitlines():
+        try:
+            message = json.loads(line)
+            if "kind" in message:
+                results.append(message)
+            elif message["done"]:
+                done = message
+        except (ValueError, KeyError, TypeError):
+            corrupt = True
+    return results, done, corrupt
 
 
 def measure(texts: int, without_api: bool) -> int:
     guard = api_healthy()
     if not guard and not without_api:
-        print(f"{API} no existeix o no està healthy: no es mesura.", file=sys.stderr)
+        warn(f"{API} no existeix o no està healthy: no es mesura.")
         return 2
-    if docker("inspect", "-f", "{{.State.Running}}", SERVICE) != "true":
-        print(f"El contenidor {SERVICE} no està en marxa.", file=sys.stderr)
+    names = docker("ps", "-a", "--format", "{{.Names}}")
+    if names is None:
+        warn("No es pot consultar Docker: no es mesura.")
+        return 2
+    existing = [name for name in (SERVICE, LOADER) if name in names.split()]
+    if existing:
+        warn(
+            f"Ja existeix {' i '.join(existing)}: no es mesura ni s'esborra. Si no hi "
+            f"ha cap altra mesura en marxa: docker rm -f {' '.join(existing)}"
+        )
+        return 2
+    available_before = mem_available()
+    if not can_start(available_before):
+        warn(f"Memòria disponible insuficient o il·legible ({available_before} bytes).")
         return 2
 
-    # Perquè una desconnexió o un `kill` també passin pel `finally`.
-    signal.signal(signal.SIGTERM, interrupt)
-    signal.signal(signal.SIGHUP, interrupt)
+    # Perquè Ctrl-C, una desconnexió o un `kill` passin pel `finally`.
+    for number in SIGNALS:
+        signal.signal(number, interrupt)
     script = Path(__file__).resolve()
-    command = [
-        *("docker", "run", "--rm", "--name", LOADER, "--pull", "never"),
+    service_args = (
+        *("--network", NETWORK, "--cpus", "1.0", "--oom-score-adj", "1000"),
+        *("--memory", SERVICE_MEMORY, "--memory-swap", SERVICE_MEMORY),
+        IMAGE,
+    )
+    loader_args = (
         *("--network", NETWORK, "--oom-score-adj", "1000"),
         *("--memory", LOADER_MEMORY, "--memory-swap", LOADER_MEMORY),
         *("-v", f"{script}:/measure.py:ro", IMAGE),
         *("python", "/measure.py", "--load", "--texts", str(texts)),
-    ]
-    available_before = mem_available()
+    )
+    owned: list[str] = []
+    samples: dict[str, list[int]] = {"anon": [], "used": [], "available": []}
+    loader = None
+    aborted = None
+    peak = events = inspected = None
     started = time.monotonic()
     with tempfile.TemporaryFile() as output:
-        loader = subprocess.Popen(command, stdout=output)
         try:
-            samples, aborted = watch(loader, guard)
-            loader.wait()
+            try:
+                if not create(owned, SERVICE, *service_args):
+                    return 2
+                if docker("start", SERVICE) is None:
+                    warn(f"No s'ha pogut arrencar {SERVICE}: no es mesura.")
+                    return 2
+                if cgroup("memory.peak") is None:
+                    warn("No es pot llegir memory.peak: no es mesura.")
+                    return 2
+                if not create(owned, LOADER, *loader_args):
+                    return 2
+                loader = subprocess.Popen(
+                    ["docker", "start", "--attach", LOADER],
+                    stdout=output,
+                    start_new_session=True,
+                )
+                aborted = watch(loader, guard, samples)
+                if aborted is None:
+                    loader.wait(timeout=DOCKER_TIMEOUT_SECONDS)
+            finally:
+                ignore_signals()
+        except KeyboardInterrupt:
+            aborted = "interrupted"
+            warn("Interrompuda: s'eliminen els contenidors.")
         finally:
-            # Sempre: matar el client de `docker run` no atura el contenidor.
-            loader.kill()
-            loader.wait()
-            docker("rm", "-f", LOADER)
+            try:
+                if SERVICE in owned:
+                    peak, events, inspected = read_service()
+            finally:
+                # Matar el client de Docker no atura el contenidor: cal eliminar-lo.
+                remove(owned)
+                if loader is not None:
+                    loader.kill()
+                    try:
+                        loader.wait(timeout=DOCKER_TIMEOUT_SECONDS)
+                    except subprocess.TimeoutExpired:
+                        warn("El client de la càrrega no acaba.")
         output.seek(0)
-        messages = [json.loads(line) for line in output if line.startswith(b"{")]
+        results, done, corrupt = read_load(output.read())
 
-    results = [m for m in messages if "kind" in m]
-    done = next((m for m in messages if m.get("done")), None)
-    events = cgroup("memory.events")
-    peak = cgroup("memory.peak")
-    inspected = docker(
-        "inspect", "-f", "{{.State.OOMKilled}} {{.RestartCount}}", SERVICE
-    )
     state = inspected.split() if inspected else None
-    # Una càrrega a mitges no pot donar el recompte per bo.
+    # Una càrrega a mitges o una línia il·legible no poden donar el recompte per bo.
+    complete = done is not None and not corrupt
     measurement = Measurement(
         peak_bytes=int(peak) if peak else None,
         oom_killed=state[0] == "true" if state else None,
         oom_kills=counter(events, "oom_kill"),
         restarts=int(state[1]) if state else None,
-        requests=len(results) if done else None,
-        failures=sum(1 for r in results if r["error"]) if done else None,
+        requests=len(results) if complete else None,
+        failures=sum(1 for r in results if r["error"]) if complete else None,
+        texts=texts,
     )
     reasons = verdict(measurement)
-    complies = not reasons and not aborted
+    complies = not reasons and aborted is None
+    # Les mostres només informen: no entren al veredicte.
     report = {
         "verdict": "compleix" if complies else "no compleix",
         "reasons": reasons,
-        "aborted_api_unhealthy": aborted,
+        "aborted": aborted,
         "api_watched": guard,
         "measurement": asdict(measurement),
         "memory_events": events.splitlines() if events else None,
-        "host_mem_available_before_load_bytes": available_before,
-        **samples,
-        "loader_peak_bytes": done["loader_peak_bytes"] if done else None,
-        "texts_in_series": texts,
+        "host_mem_available_before_service_bytes": available_before,
+        "max_sampled_anon_bytes": max(samples["anon"], default=None),
+        "max_sampled_current_minus_inactive_file_bytes": max(
+            samples["used"], default=None
+        ),
+        "min_sampled_host_mem_available_bytes": min(samples["available"], default=None),
+        "loader_peak_bytes": done.get("loader_peak_bytes") if done else None,
         "answered_requests": len(results),
         "duration_s": round(time.monotonic() - started),
         "by_kind": summarize(results),
     }
-    print(json.dumps(report, indent=2))
+    say(json.dumps(report, indent=2), sys.stdout)
     return 0 if complies else 1
 
 
@@ -380,7 +537,7 @@ def main() -> int:
     parser.add_argument(
         "--without-api",
         action="store_true",
-        help=f"mesura encara que {API} no estigui healthy (sense protecció)",
+        help=f"mesura encara que {API} no estigui healthy (sense vigilar l'API)",
     )
     parser.add_argument("--load", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
