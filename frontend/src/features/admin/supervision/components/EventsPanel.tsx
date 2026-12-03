@@ -66,6 +66,7 @@ export function EventsPanel() {
     fetchNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
+    isRefetching,
   } = useSupervisedEvents(query);
   const texts = {
     loadingLabel: t('admin.supervision.events.loading'),
@@ -101,11 +102,20 @@ export function EventsPanel() {
         {events.map((event) => (
           <EventRow key={event.id} event={event} />
         ))}
-        {/* The next page failed: the events already shown stay, with the error and a retry. */}
-        {isFetchNextPageError && error ? (
+        {/* The next page or a refetch (focus, reconnection) failed: the events already shown
+            stay, with the error and a retry (review of PR #199). */}
+        {isError && error ? (
           <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
             {errorMessage(t, error.code, error.retryable)}
           </Text>
+        ) : null}
+        {isError && !isFetchNextPageError && error?.retryable !== false ? (
+          <QuietButton
+            label={t('admin.supervision.retry')}
+            accessibilityHint={t('admin.supervision.events.retryHint')}
+            onPress={() => void refetch()}
+            busy={isRefetching}
+          />
         ) : null}
         {hasNextPage ? (
           <QuietButton
