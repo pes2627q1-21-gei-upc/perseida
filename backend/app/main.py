@@ -8,7 +8,6 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.application.devices.device_service import DeviceService, PushService
-from app.application.events.event_service import EventService
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
@@ -42,6 +41,7 @@ from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.events.admin_router import router as events_admin_router
 from app.infrastructure.events.config import EventsSettings
+from app.infrastructure.events.dependencies import build_event_service
 from app.infrastructure.events.launch_library import LaunchLibraryEventSource
 from app.infrastructure.events.meteor_catalog import MeteorShowerCatalogSource
 from app.infrastructure.events.repository import SqlEventRepository
@@ -191,8 +191,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     # endpoint needs it even when the scheduler is disabled.
                     event_repository = SqlEventRepository(session_factory)
                     event_notifications = EventNotificationService(
-                        events=EventService(
-                            event_repository,
+                        events=build_event_service(
+                            session_factory,
                             app.state.event_sources,
                             RedisCache(redis, redis_settings.cache_default_ttl_seconds),
                         ),
