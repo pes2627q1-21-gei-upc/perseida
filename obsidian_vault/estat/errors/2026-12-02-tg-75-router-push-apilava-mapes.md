@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/notifications/hooks/useReminderNavigation.test.tsx"
-commit: "245478b9"
+commit: "dd228345"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ La navegació usava `router.push('/map?eventId=…')`, que sempre apila, en lloc
 
 ## Correcció
 
-`router.navigate` reutilitza el mapa (`e98a4b0a`, amb el `test:` `eaf40c2e` abans).
+`router.navigate` reutilitza el mapa (`dd228345`, amb el `test:` `e22cf07e` abans).
 
 ## Test de regressió
 

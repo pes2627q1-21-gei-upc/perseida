@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/notifications/reminderPresentation.test.tsx"
-commit: "ce0226eb"
+commit: "f8a3e0b3"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ El handler no distingia pel `type` del `data` de la notificació; un handler d'`
 
 ## Correcció
 
-El handler només mostra els recordatoris; la resta es comporta com abans (`cd43547c`, amb el `test:` `dd20ab7e` abans).
+El handler només mostra els recordatoris; la resta es comporta com abans (`f8a3e0b3`, amb el `test:` `406332c6` abans).
 
 ## Test de regressió
 

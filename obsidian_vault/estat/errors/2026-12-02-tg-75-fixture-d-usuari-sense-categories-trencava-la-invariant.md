@@ -8,7 +8,7 @@ font: "Sessió de TG-75 (02/12/2026)"
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/unit/application/test_event_notification_service.py::test_tg75_a_user_without_lead_times_gets_nothing"
-commit: "c0798f80"
+commit: "cc4f50e8"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ L'ajudant `_candidate(lead_times=[])` fixava sempre la categoria `LUNAR`, i el d
 
 ## Correcció
 
-L'ajudant accepta `categories`, i el cas d'«apagat» passa `categories=[]` amb `lead_times=[]` (commit `test:` separat, `9c1a0e59`, abans del `feat:`). També es va afegir el tipus de retorn de `_event_in_23_hours` que demanava mypy.
+L'ajudant accepta `categories`, i el cas d'«apagat» passa `categories=[]` amb `lead_times=[]` (commit `test:` separat, `cc4f50e8`, abans del `feat:`). També es va afegir el tipus de retorn de `_event_in_23_hours` que demanava mypy.
 
 ## Test de regressió
 

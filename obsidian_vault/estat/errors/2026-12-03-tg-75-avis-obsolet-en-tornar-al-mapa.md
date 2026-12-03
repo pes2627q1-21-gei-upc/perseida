@@ -8,7 +8,7 @@ font: "Review de la PR #209 (02/12/2026)"
 fase: review
 capa: frontend
 regressio: "frontend/src/features/events/components/MapScreen.reminder.test.tsx::drops the unavailable notice when the map loses focus, so it is not stale on return"
-commit: "8ac25c3c"
+commit: "938f0d51"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ L'estat `unavailable` de `useReminderEvent` sobrevivia mentre el mapa quedava mu
 
 ## Correcció
 
-El hook llegeix `useIsFocused()` i, si el mapa perd el focus amb l'estat `unavailable`, el passa a `dismissed` (`8ac25c3c`, amb el `test:` `6bb32e72` abans).
+El hook llegeix `useIsFocused()` i, si el mapa perd el focus amb l'estat `unavailable`, el passa a `dismissed` (`938f0d51`, amb el `test:` `942012f9` abans).
 
 ## Test de regressió
 
