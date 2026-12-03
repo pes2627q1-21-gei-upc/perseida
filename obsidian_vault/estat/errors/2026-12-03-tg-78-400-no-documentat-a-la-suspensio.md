@@ -8,7 +8,7 @@ font: "Verificació local de la resposta a la review de la PR #217 (03/12/2026)"
 fase: ci-mutants
 capa: backend
 regressio: "backend/tests/integration/test_admin_users_api.py::test_an_unreadable_suspension_body_is_a_documented_400"
-commit: "pendent (commits `test:` i `fix(admin)` de la persona responsable)"
+commit: "9a530856"
 llico: cap
 etiquetes: [error-testing, contracte, openapi]
 ---
@@ -28,7 +28,7 @@ Quan el cos no és JSON, FastAPI respon 400 (`HTTP_400`) abans d'arribar a la ru
 
 ## Correcció
 
-`400: _problem("El cos de la petició no es pot llegir (codificació no vàlida).")` a la ruta `suspend_user` de `backend/app/infrastructure/users/admin_router.py`, i regeneració de `frontend/openapi/openapi.json` i `frontend/src/shared/api/schema.d.ts`.
+`400: _problem("El cos de la petició no es pot llegir (codificació no vàlida).")` a la ruta `suspend_user` de `backend/app/infrastructure/users/admin_router.py`, i regeneració de `frontend/openapi/openapi.json` i `frontend/src/shared/api/schema.d.ts` (`9a530856`, amb el `test:` `a644018b` abans).
 
 ## Test de regressió
 

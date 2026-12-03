@@ -8,7 +8,7 @@ font: "Review de la PR #217 (03/12/2026)"
 fase: review
 capa: backend
 regressio: "No automatitzable: el catàleg és documentació de la skill gestio-errors; es comprova a la review amb el checklist «Codi registrat al catàleg»"
-commit: "pendent (commit `docs(errors)` de la persona responsable)"
+commit: "244e0555"
 llico: cap
 etiquetes: [error-testing, errors]
 ---
