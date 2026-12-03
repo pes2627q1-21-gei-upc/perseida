@@ -19,6 +19,7 @@ from app.classifiers import (
     UnreadableImageError,
     get_image_classifier,
     get_text_classifier,
+    is_valid_score,
 )
 from app.config import load_settings
 from app.loading import ModelLoader, Models
@@ -104,12 +105,7 @@ def _text_result(prediction: TextPrediction) -> TextResult:
 
 def _image_result(score: float, threshold: float) -> ImageResult:
     # A wrong type, NaN or out of range score must never become an "allow".
-    # ``bool`` is a subclass of ``int``, so it is excluded explicitly.
-    if (
-        isinstance(score, bool)
-        or not isinstance(score, int | float)
-        or not 0.0 <= score <= 1.0
-    ):
+    if not is_valid_score(score):
         logger.error("evaluation failed: invalid score")
         raise InternalProblemError
     return ImageResult(verdict=_verdict(score >= threshold), score=score)

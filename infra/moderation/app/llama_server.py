@@ -42,7 +42,8 @@ class LlamaServer:
             binary,
             *("-m", model),
             *("-t", "1", "-np", "1", "-c", "2048"),
-            # No prompt cache: its default size (8192 MiB) exceeds the memory
+            # No prompt cache: its default size (8192 MiB in llama.cpp at
+            # revision e5cd6e3, checked with the local binary) exceeds the memory
             # limit of the service. The actual benefit has not been measured.
             *("--cache-ram", "0"),
             *("--host", "127.0.0.1", "--port", str(port), "--jinja"),

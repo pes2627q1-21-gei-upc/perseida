@@ -6,7 +6,7 @@ Servei de moderació de Perseida (TG-101). És un projecte independent: no impor
 
 Els proveïdors per defecte són a `app/classifiers.py`. El servei no descarrega cap pes: tots els fitxers han d'existir abans d'arrencar.
 
-- **Text:** primer les regles de spam (`app/spam.py`; si coincideixen, `flagged` amb categoria `spam` sense cridar el model) i després Sing-Guard 0.8B (GGUF) servit per un `llama-server` fill a `127.0.0.1:18081` (`-t 1 -np 1 -c 2048 --cache-ram 0`; es desactiva la memòria cau de prompts, la mida per defecte de la qual, 8192 MiB, supera el límit de memòria del servei; el benefici real no s'ha mesurat). Només s'accepta (`allow`) si la primera línia de la sortida és `safe`. La sortida del fill es descarta.
+- **Text:** primer les regles de spam (`app/spam.py`; si coincideixen, `flagged` amb categoria `spam` sense cridar el model) i després Sing-Guard 0.8B (GGUF) servit per un `llama-server` fill a `127.0.0.1:18081` (`-t 1 -np 1 -c 2048 --cache-ram 0`; es desactiva la memòria cau de prompts, la mida per defecte de la qual, 8192 MiB a llama.cpp en la revisió `e5cd6e3` (comprovat amb el binari local), supera el límit de memòria del servei; el benefici real no s'ha mesurat). Només s'accepta (`allow`) si la primera línia de la sortida és `safe`. La sortida del fill es descarta.
 - **Imatge:** `Falconsai/nsfw_image_detection` amb `torch` (CPU, un fil) i `transformers`.
 
 Les avaluacions es fan d'una en una, text i imatge compartint torn; `/health` respon mentrestant. Si `llama-server` mor, el servei acaba amb codi 1. En apagar-se, el servei atura el fill; no està cobert l'apagat mentre els models encara es carreguen.
@@ -81,7 +81,7 @@ uv run pip-audit
 | 413 | `IMAGE_TOO_LARGE` | imatge més gran que el màxim |
 | 413 | `TEXT_TOO_LARGE` | cos de `/evaluate/text` de més de 16384 bytes; es deixa de llegir en superar-los |
 | 422 | `VALIDATION_ERROR` | cos de text no vàlid o que no es pot interpretar |
-| 500 | `INTERNAL_ERROR` | fallada del model, sortida de tipus erroni o puntuació fora de rang |
+| 500 | `INTERNAL_ERROR` | fallada del model, sortida de tipus erroni, puntuació no vàlida (en imatge, es comprova la de cada avaluació) o falta de memòria (també en descodificar la imatge); el log només en recull el tipus d'error |
 | 503 | `MODEL_NOT_READY` | models encara carregant |
 
 El contingut avaluat no s'escriu mai als logs ni es repeteix als errors.

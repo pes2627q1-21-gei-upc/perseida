@@ -16,6 +16,20 @@ class TextPrediction:
     category: str | None = None
 
 
+class InvalidScoreError(Exception):
+    """The image model returned something that is not a score."""
+
+
+def is_valid_score(score: object) -> bool:
+    """A number from 0 to 1. NaN is out of range."""
+    # ``bool`` is a subclass of ``int``, so it is excluded explicitly.
+    return (
+        not isinstance(score, bool)
+        and isinstance(score, int | float)
+        and 0.0 <= score <= 1.0
+    )
+
+
 class UnreadableImageError(Exception):
     """The bytes cannot be decoded as an image."""
 

@@ -5,7 +5,7 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
-from app.classifiers import UnreadableImageError
+from app.classifiers import InvalidScoreError, UnreadableImageError, is_valid_score
 
 # Checked on the declared size, before decoding. Provisional values.
 _MAX_JPEG_PIXELS = 50_000_000  # also MPO
@@ -68,6 +68,13 @@ def _views(image: Image.Image) -> list[Image.Image]:
     ]
 
 
+def _checked(score: float) -> float:
+    # Checked before ``max``, which could hide an invalid value of one view.
+    if not is_valid_score(score):
+        raise InvalidScoreError
+    return score
+
+
 class FalconsaiImageClassifier:
     def __init__(self, model: Any, processor: Any) -> None:
         self._model = model
@@ -82,10 +89,15 @@ class FalconsaiImageClassifier:
     def classify(self, data: bytes) -> float:
         try:
             views = _views(_decode(data))
+        # Running out of memory is a server failure, not an unreadable image.
+        except MemoryError:
+            raise
         # Pillow raises many types on corrupt data.
         except Exception:
             raise UnreadableImageError from None
         return max(
-            nsfw_probability(self._model, self._processor, view, self._nsfw_index)
+            _checked(
+                nsfw_probability(self._model, self._processor, view, self._nsfw_index)
+            )
             for view in views
         )
