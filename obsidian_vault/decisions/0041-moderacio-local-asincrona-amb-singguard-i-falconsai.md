@@ -67,6 +67,7 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 - El contingut legítim marcat queda retingut fins que es revisa.
 - Cal revisió humana.
 - El que el model no detecta no arriba a la revisió.
+- El model de text pot ser manipulat: risc acceptat, que es mesurarà per idioma a la tasca 6/7 de TG-101 (vegeu [[moderation]]).
 
 ## Fora d'abast de TG-101
 
