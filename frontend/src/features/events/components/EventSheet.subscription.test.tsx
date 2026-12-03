@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -27,6 +28,14 @@ jest.mock('../../outings/hooks/useEventTitle', () => ({ useEventTitle: () => und
 jest.mock('../../auth/hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ data: undefined }),
 }));
+// Each BlurView is a View with a test id, so the test can count the glass layers.
+jest.mock('expo-blur', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    BlurView: (props: object) => createElement(View, { ...props, testID: 'blur-view' }),
+  };
+});
 // The posts of the event are tested on their own; here they would only add requests.
 jest.mock('../../posts/components/EventPosts', () => ({ EventPosts: () => null }));
 
@@ -183,6 +192,21 @@ describe('EventSheet: follow the event (issue #666)', () => {
     ).toBeTruthy();
     expect(screen.queryByText(t('events.subscription.unavailable'))).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // Review of the PR #218: a StatusPanel here was glass inside the glass of the sheet, and its
+  // `flex: 1` took half of the height of the side panel from the content.
+  it('says it inside the side panel, without a glass of its own or taking the height of the content', async () => {
+    api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
+    await renderSheet(launch, { side: true });
+
+    const alert = await screen.findByRole('alert');
+    expect(screen.getAllByTestId('blur-view')).toHaveLength(1);
+    // The first ancestor of the notice that grows is the column of the sheet, with the content.
+    let node = alert.parent;
+    while (node && !(Number(StyleSheet.flatten(node.props.style)?.flex) > 0)) node = node.parent;
+    expect(node).not.toBeNull();
+    expect(within(node!).getByText(t('events.sheet.start'))).toBeTruthy();
   });
 
   it('offers no retry when the failure of the subscriptions is not transient', async () => {
