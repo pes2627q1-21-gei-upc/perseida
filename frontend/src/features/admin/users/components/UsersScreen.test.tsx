@@ -541,7 +541,10 @@ describe('UsersScreen: table from tablet width (TG-78 TG-691)', () => {
         within(screen.getByTestId(`user-row-${user.id}`)).getByText(`Accions de ${user.email}`),
       ).toBeOnTheScreen();
     }
-    expect(renderActions).toHaveBeenCalledWith(expect.objectContaining({ id: ANA.id }));
+    expect(renderActions).toHaveBeenCalledWith(
+      expect.objectContaining({ id: ANA.id }),
+      expect.objectContaining({ announce: expect.any(Function), focusTitle: expect.any(Function) }),
+    );
   });
 });
 

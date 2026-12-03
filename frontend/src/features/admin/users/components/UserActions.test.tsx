@@ -77,7 +77,13 @@ function fakeServer() {
   server = ALL.map((user) => ({ ...user }));
   jest
     .spyOn(adminUsersApi, 'listAdminUsers')
-    .mockImplementation(async () => makeAdminUserPage(server.map((user) => ({ ...user }))));
+    .mockImplementation(async (filters) =>
+      makeAdminUserPage(
+        server
+          .filter((user) => !filters.status || user.status === filters.status)
+          .map((user) => ({ ...user })),
+      ),
+    );
   suspend = jest.spyOn(adminUsersApi, 'suspendUser').mockImplementation(async (userId, reason) => {
     const user = server.find((u) => u.id === userId)!;
     Object.assign(user, {
@@ -115,7 +121,9 @@ async function renderPage() {
   const view = await render(
     <QueryClientProvider client={client}>
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <UsersScreen renderActions={(user) => <UserActions user={user} />} />
+        <UsersScreen
+          renderActions={(user, screenActions) => <UserActions user={user} {...screenActions} />}
+        />
       </SafeAreaProvider>
     </QueryClientProvider>,
   );
@@ -431,7 +439,7 @@ describe('UserActions: fila optimista, error i anuncis (TG-78 criteri 13)', () =
 
     await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
 
-    const feedback = await screen.findByTestId(`user-feedback-${TARGET.id}`);
+    const feedback = screen.getByTestId('users-feedback');
     await waitFor(() => expect(feedback).toHaveTextContent("S'ha suspès el compte de Pol Vidal."));
     expect(feedback.props.accessibilityLiveRegion).toBe('polite');
   });
@@ -444,17 +452,18 @@ describe('UserActions: fila optimista, error i anuncis (TG-78 criteri 13)', () =
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Reactiva' }),
     );
 
-    const feedback = await screen.findByTestId(`user-feedback-${SUSPENDED.id}`);
+    const feedback = screen.getByTestId('users-feedback');
     await waitFor(() =>
       expect(feedback).toHaveTextContent("S'ha reactivat el compte d'Eva Soler."),
     );
     expect(feedback.props.accessibilityLiveRegion).toBe('polite');
   });
 
-  it('has the live region of the row there from the start, empty, so it is announced when it fills', async () => {
+  // Outside the rows (TG-78 criteri 14, review de la #231): a row can leave the list after the action.
+  it('has the live region of the screen there from the start, empty, so it is announced when it fills', async () => {
     await renderPage();
 
-    const feedback = screen.getByTestId(`user-feedback-${TARGET.id}`);
+    const feedback = screen.getByTestId('users-feedback');
 
     expect(feedback.props.accessibilityLiveRegion).toBe('polite');
     expect(feedback).toHaveTextContent('');
@@ -523,7 +532,7 @@ describe('UserActions: fila optimista, error i anuncis (TG-78 criteri 13)', () =
     await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
 
     await screen.findByRole('alert');
-    expect(screen.getByTestId(`user-feedback-${TARGET.id}`)).toHaveTextContent('');
+    expect(screen.getByTestId('users-feedback')).toHaveTextContent('');
   });
 
   it('clears the error of a previous attempt when a new action starts', async () => {
@@ -687,6 +696,71 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
 
     expect(screen.getByTestId('suspend-dialog')).toBeOnTheScreen();
     expect(sendEvent).not.toHaveBeenCalledWith(expect.anything(), 'focus');
+  });
+
+  // Review de la #231: with a state filter on, the row leaves the list once the action is done, and
+  // the button that should take the focus leaves with it.
+  async function filterBy(label: string, user: AdminUser) {
+    await renderPage();
+    await press(screen.getByRole('radio', { name: label }));
+    await waitFor(() => expect(rowOf(user)).toBeOnTheScreen());
+  }
+
+  async function suspendWithActiveFilter() {
+    await filterBy('Actius', TARGET);
+    await press(buttonIn(TARGET, 'Suspèn'));
+    await fillReasonAndContinue('Insults al xat');
+    sendEvent.mockClear();
+    await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
+    await waitFor(() => expect(screen.queryByTestId(`user-row-${TARGET.id}`)).toBeNull());
+  }
+
+  async function reactivateWithSuspendedFilter() {
+    await filterBy('Suspesos', SUSPENDED);
+    await press(buttonIn(SUSPENDED, 'Reactiva'));
+    sendEvent.mockClear();
+    await press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Reactiva' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId(`user-row-${SUSPENDED.id}`)).toBeNull());
+  }
+
+  const focusedRole = () =>
+    (focusTargets()[0] as unknown as { props: { accessibilityRole?: string } }).props
+      .accessibilityRole;
+
+  it('announces a suspension in the region of the screen even when the row leaves the list (filter «Actius»)', async () => {
+    await suspendWithActiveFilter();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('users-feedback')).toHaveTextContent(
+        "S'ha suspès el compte de Pol Vidal.",
+      ),
+    );
+  });
+
+  it('gives the focus to the title of the page when the suspended row leaves the list (filter «Actius»)', async () => {
+    await suspendWithActiveFilter();
+
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedRole()).toBe('header');
+  });
+
+  it('announces a reactivation in the region of the screen even when the row leaves the list (filter «Suspesos»)', async () => {
+    await reactivateWithSuspendedFilter();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('users-feedback')).toHaveTextContent(
+        "S'ha reactivat el compte d'Eva Soler.",
+      ),
+    );
+  });
+
+  it('gives the focus to the title of the page when the reactivated row leaves the list (filter «Suspesos»)', async () => {
+    await reactivateWithSuspendedFilter();
+
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedRole()).toBe('header');
   });
 
   it('has controls reachable by keyboard: the buttons and the field are accessible elements', async () => {
