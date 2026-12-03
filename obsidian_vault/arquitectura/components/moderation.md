@@ -12,7 +12,7 @@ etiquetes: [component, moderation, singguard, falconsai]
 
 ## Responsabilitat
 
-Microservei independent que avalua text i imatges amb models locals i retorna `allow` o `flagged`. La moderació és asíncrona: el que es marca va a revisió humana (TG-81) i `flagged` no és un rebuig. Les imatges esperen en una cua persistent abans de publicar-se (s'integra a TG-68). Decisió, mesures i límits no validats a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] (proposada).
+Microservei independent que avalua text i imatges amb models locals i retorna `allow` o `flagged`. El text s'avalua abans de publicar-se i les imatges esperen en una cua persistent (s'integra a TG-68). La revisió és asíncrona: el text marcat es publica i va a revisió humana (TG-81), la imatge marcada espera la revisió, i `flagged` no és un rebuig. Decisió, mesures i límits no validats a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]].
 
 No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni accions sobre comptes (fora d'abast de TG-101).
 
@@ -64,7 +64,7 @@ El temps d'espera de 10 s per al client és una proposta sense validar.
 
 El xat d'esdeveniment ([[chat]]) crida el moderador a través del port `MessageModerator` (`moderate(text) -> ModerationResult`). L'adaptador en ús continua sent `ApproveAllModerator` (`app/infrastructure/chat/moderator.py`), que aprova tots els textos; el xat directe també l'usa. El servei el crida després del límit de freqüència i abans de desar: un text no aprovat és `CHAT_MESSAGE_REJECTED` (422) i no es desa ni es difon ([[0033-xat-per-esdeveniment-sala-missatge-i-flux]]).
 
-Aquest flux és síncron i rebutja el missatge; com encaixa amb la moderació asíncrona i la revisió humana està pendent de decidir (TG-81).
+Això és el comportament actual. Amb [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], TG-81 mantindrà la crida síncrona, però un text marcat (o sense resposta de `moderation`) es desarà i difondrà amb marca per a revisió.
 
 ## Decisions relacionades
 

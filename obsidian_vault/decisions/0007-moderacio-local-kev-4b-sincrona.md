@@ -11,7 +11,7 @@ etiquetes: [adr, moderacio, kev-4b, privacitat]
 # ADR-0007 · Moderació local amb Kev-4B i crida síncrona
 
 > [!warning] Substituïda
-> Aquesta ADR la substitueix [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] (TG-101, 02/12/2026), encara `proposada`. Es conserva com a registre històric.
+> Aquesta ADR la substitueix [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] (TG-101, 02/12/2026). Es conserva com a registre històric.
 
 ## Context
 

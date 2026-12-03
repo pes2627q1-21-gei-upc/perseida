@@ -41,10 +41,11 @@ Fixar el contracte HTTP de `moderation` (tasca 1 de 7 de TG-101) i documentar la
 - [x] `moderation` afegit als checks requerits del ruleset de `develop` (03/12/2026, review de la PR #225).
 - [ ] Tasca 2/7: convertir a `float` la puntuació de numpy abans de retornar-la; el servei només accepta `int` o `float` (un `numpy.float32` donaria 500).
 - [ ] Resta de tasques de TG-101: models, imatge, compose i client del backend.
-- [ ] ADR-0041 continua `proposada`: acceptar-la a la PR.
+- [x] ADR-0041 acceptada a la PR (03/12/2026): text síncron sense bloqueig, imatges amb cua i revisió humana.
 - [ ] Validar la qualitat (conjunt revisat, TG-104; fotos reals) i el límit de memòria amb Docker.
 - [ ] Verificar la llicència de Falconsai i el temps d'espera de 10 s.
-- [ ] Decidir l'encaix amb el xat síncron d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] i el procés de revisió humana (TG-81).
+- [x] Encaix amb el xat d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] decidit (ADR-0041).
+- [ ] Definir el procés de revisió humana (TG-81).
 
 ## US de Taiga
 
