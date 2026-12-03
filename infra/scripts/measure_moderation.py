@@ -3,6 +3,8 @@
 L'executa una persona al host (guia a infra/moderation/README.md). L'script arrenca el
 contenidor del servei i, per a la càrrega, un segon contenidor temporal que executa
 aquest mateix fitxer amb `--load`; en sortir, també si s'interromp, elimina tots dos.
+La memòria del host la vigila un fil a part, perquè no depengui de cap ordre de Docker.
+Una execució avortada o interrompuda no llegeix res del servei abans d'eliminar-lo.
 Codi de sortida: 0 compleix; 1 no compleix, avortada o interrompuda; 2 no s'ha començat.
 El host pot tenir Python 3.12.
 """
@@ -321,35 +323,69 @@ def sample_cgroup() -> tuple[int | None, int | None]:
     return counter(stat, "anon"), used
 
 
-def abort() -> None:
+def abort(owned: list[str]) -> None:
     """Mata primer el servei, que és qui gasta memòria, i després la càrrega."""
-    for name in (SERVICE, LOADER):
+    # `owned` s'omple en ordre de creació: el servei és el primer.
+    for name in list(owned):
         if docker("kill", name) is None:
             warn(f"No s'ha pogut matar {name}. Feu-ho a mà: docker rm -f {name}")
 
 
-def watch(
-    loader: subprocess.Popen[bytes], guard: bool, samples: dict[str, list[int]]
-) -> str | None:
-    """Mostreja i vigila fins que acaba la càrrega; torna el motiu si s'avorta."""
-    while loader.poll() is None:
-        available = mem_available()
+def guard_host_memory(
+    owned: list[str],
+    samples: list[int],
+    critical: threading.Event,
+    stop: threading.Event,
+) -> None:
+    """Fil que vigila `MemAvailable` fins a `stop`; si és crítica, mata els contenidors."""
+    while not critical.is_set():
+        try:
+            available = mem_available()
+        except Exception:  # noqa: BLE001
+            # Si el fil morís, la mesura seguiria sense vigilància.
+            available = None
         if available is not None:
-            samples["available"].append(available)
+            samples.append(available)
         if host_memory_critical(available):
+            critical.set()
             warn("Memòria del host crítica o il·legible: s'avorta.")
-            abort()
-            return "host_memory"
+            abort(owned)
+        elif stop.wait(SAMPLE_SECONDS):
+            return
+    # El primer `kill` pot haver arribat abans que el contenidor corregués: s'insisteix.
+    while not stop.wait(SAMPLE_SECONDS):
+        for name in list(owned):
+            docker("kill", name)
+
+
+def start_guard(thread: threading.Thread) -> None:
+    # El fil hereta la màscara: així les senyals sempre arriben al fil principal.
+    signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+    try:
+        thread.start()
+    finally:
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, SIGNALS)
+
+
+def watch(
+    loader: subprocess.Popen[bytes],
+    owned: list[str],
+    guard_api: bool,
+    samples: dict[str, list[int]],
+    critical: threading.Event,
+) -> str | None:
+    """Mostreja i vigila l'API fins que acaba la càrrega; torna el motiu si s'avorta."""
+    while loader.poll() is None and not critical.is_set():
         anon, used = sample_cgroup()
         if anon is not None:
             samples["anon"].append(anon)
         if used is not None:
             samples["used"].append(used)
-        if guard and not api_healthy():
+        if guard_api and not api_healthy():
             warn("L'API ha deixat d'estar healthy: s'avorta.")
-            abort()
+            abort(owned)
             return "api_unhealthy"
-        time.sleep(SAMPLE_SECONDS)
+        critical.wait(SAMPLE_SECONDS)
     return None
 
 
@@ -371,9 +407,8 @@ def create(owned: list[str], name: str, *args: str) -> bool:
     return created
 
 
-def remove(owned: list[str]) -> None:
-    # La càrrega primer: sense el servei, apuntaria errors que no són de la mesura.
-    for name in reversed(owned):
+def remove(names: list[str]) -> None:
+    for name in names:
         if docker("rm", "-f", name) is None:
             warn(f"No s'ha pogut eliminar {name}. Feu-ho a mà: docker rm -f {name}")
 
@@ -406,8 +441,8 @@ def read_load(
 
 
 def measure(texts: int, without_api: bool) -> int:
-    guard = api_healthy()
-    if not guard and not without_api:
+    guard_api = api_healthy()
+    if not guard_api and not without_api:
         warn(f"{API} no existeix o no està healthy: no es mesura.")
         return 2
     names = docker("ps", "-a", "--format", "{{.Names}}")
@@ -445,47 +480,74 @@ def measure(texts: int, without_api: bool) -> int:
     samples: dict[str, list[int]] = {"anon": [], "used": [], "available": []}
     loader = None
     aborted = None
+    finished = False
     peak = events = inspected = None
+    critical = threading.Event()
+    stop = threading.Event()
+    guard_thread = threading.Thread(
+        target=guard_host_memory,
+        args=(owned, samples["available"], critical, stop),
+    )
     started = time.monotonic()
     with tempfile.TemporaryFile() as output:
         try:
             try:
+                start_guard(guard_thread)
                 if not create(owned, SERVICE, *service_args):
                     return 2
-                if docker("start", SERVICE) is None:
-                    warn(f"No s'ha pogut arrencar {SERVICE}: no es mesura.")
-                    return 2
-                if cgroup("memory.peak") is None:
-                    warn("No es pot llegir memory.peak: no es mesura.")
-                    return 2
-                if not create(owned, LOADER, *loader_args):
-                    return 2
-                loader = subprocess.Popen(
-                    ["docker", "start", "--attach", LOADER],
-                    stdout=output,
-                    start_new_session=True,
-                )
-                aborted = watch(loader, guard, samples)
-                if aborted is None:
-                    loader.wait(timeout=DOCKER_TIMEOUT_SECONDS)
+                # Amb la memòria crítica no s'arrenca res més, però sí que hi ha informe.
+                up = not critical.is_set() and docker("start", SERVICE) is not None
+                readable = up and cgroup("memory.peak") is not None
+                if not critical.is_set():
+                    if not up:
+                        warn(f"No s'ha pogut arrencar {SERVICE}: no es mesura.")
+                        return 2
+                    if not readable:
+                        warn("No es pot llegir memory.peak: no es mesura.")
+                        return 2
+                    if not create(owned, LOADER, *loader_args):
+                        return 2
+                if not critical.is_set():
+                    loader = subprocess.Popen(
+                        ["docker", "start", "--attach", LOADER],
+                        stdout=output,
+                        start_new_session=True,
+                    )
+                    aborted = watch(loader, owned, guard_api, samples, critical)
+                    if aborted is None and not critical.is_set():
+                        loader.wait(timeout=DOCKER_TIMEOUT_SECONDS)
+                        finished = True
             finally:
                 ignore_signals()
         except KeyboardInterrupt:
             aborted = "interrupted"
             warn("Interrompuda: s'eliminen els contenidors.")
         finally:
+            # Una lectura es pot encallar: només es fa si la càrrega ha acabat bé.
+            read = finished and not critical.is_set()
             try:
-                if SERVICE in owned:
+                if critical.is_set():
+                    # Els `kill` del fil no s'han de creuar amb l'eliminació.
+                    stop.set()
+                    guard_thread.join()
+                if read:
                     peak, events, inspected = read_service()
             finally:
                 # Matar el client de Docker no atura el contenidor: cal eliminar-lo.
-                remove(owned)
+                # Sense lectures, el servei primer, que és qui gasta memòria; si no, la
+                # càrrega primer, perquè no apunti errors que no són de la mesura.
+                remove(owned[::-1] if read else owned)
+                stop.set()
+                if guard_thread.ident is not None:
+                    guard_thread.join()
                 if loader is not None:
                     loader.kill()
                     try:
                         loader.wait(timeout=DOCKER_TIMEOUT_SECONDS)
                     except subprocess.TimeoutExpired:
                         warn("El client de la càrrega no acaba.")
+        if critical.is_set():
+            aborted = "host_memory"
         output.seek(0)
         results, done, corrupt = read_load(output.read())
 
@@ -508,7 +570,7 @@ def measure(texts: int, without_api: bool) -> int:
         "verdict": "compleix" if complies else "no compleix",
         "reasons": reasons,
         "aborted": aborted,
-        "api_watched": guard,
+        "api_watched": guard_api,
         "measurement": asdict(measurement),
         "memory_events": events.splitlines() if events else None,
         "host_mem_available_before_service_bytes": available_before,

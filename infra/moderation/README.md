@@ -134,16 +134,23 @@ Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xar
 
 ### Preparació
 
-1. A la VM, comproveu el disc amb `df -h`. No continueu amb menys de **8 GB lliures** al disc de Docker (`/var/lib/docker` per defecte) i de la carpeta on copieu l'arxiu. És una estimació: uns 3,6 GB de la imatge, uns 1,2 GB de l'arxiu i uns 3 GB de marge perquè producció no es quedi sense disc. L'espai lliure de la VM (uns 20 GB) no s'ha verificat.
-2. Al portàtil, des de l'arrel del repositori, construïu i deseu la imatge, amb l'arxiu fora de l'arbre del repositori. No la publiqueu a cap registre.
+1. A la VM, amb el vostre usuari, executeu `docker ps`. Ha de funcionar **sense `sudo`**: si falla, pareu aquí. L'script no es pot executar així, i no ho resolgueu amb `--without-api`.
+2. A la VM, comproveu el **disc** (no la memòria RAM):
+
+```bash
+df -h . /var/lib/docker /var/lib/containerd
+```
+
+   No continueu amb menys de **8 GB de disc lliures** a la partició de la carpeta on copieu l'arxiu i a la de la imatge, que pot anar a `/var/lib/docker` o a `/var/lib/containerd` (si una de les dues carpetes no existeix, `df` ho diu i compta l'altra). És una estimació: uns 3,6 GB de la imatge, uns 1,2 GB de l'arxiu i uns 3 GB de marge perquè producció no es quedi sense disc. L'espai lliure de la VM (uns 20 GB) no s'ha verificat.
+3. Al portàtil, des de l'arrel del repositori, construïu i deseu la imatge, amb l'arxiu fora de l'arbre del repositori. No la publiqueu a cap registre.
 
 ```bash
 docker build -t perseida-moderation infra/moderation
 docker save perseida-moderation:latest | gzip > ~/perseida-moderation.tar.gz
 ```
 
-3. Una persona copia a la VM `~/perseida-moderation.tar.gz` i `infra/scripts/measure_moderation.py`, en una carpeta fora de l'arbre del repositori.
-4. A la VM, des de la carpeta amb els dos fitxers (el contenidor de càrrega llegeix l'script amb un altre usuari):
+4. Una persona copia a la VM `~/perseida-moderation.tar.gz` i `infra/scripts/measure_moderation.py`, en una carpeta fora de l'arbre del repositori.
+5. A la VM, des de la carpeta amb els dos fitxers (el contenidor de càrrega llegeix l'script amb un altre usuari). `docker load` també carrega producció (disc i CPU): feu-ho en hores de poc ús i vigilant l'API.
 
 ```bash
 docker load -i perseida-moderation.tar.gz
@@ -151,6 +158,8 @@ chmod 644 measure_moderation.py
 ```
 
 ### Mesura
+
+Mentre dura, no llanceu còpies de seguretat ni altres tasques pesades a la VM.
 
 En un segon terminal, vigileu l'API i la memòria mentre dura:
 
@@ -178,10 +187,11 @@ python3 measure_moderation.py > resultat.json; echo "codi $?"
 - Arrenca `perseida-moderation-mesura` (1 CPU, 2300 MiB sense swap, sense reinici, xarxa `perseida_internal`) i un contenidor temporal (`perseida-moderation-mesura-carrega`) que espera `/health` 200 i envia: imatges WEBP amb transparència de 25 MP (d'un sol color), ràfagues concurrents i una sèrie de textos diferents de 1000 caràcters (200 per defecte; amb `--texts N` per sota de 200 mai compleix).
 - Durada amb 200 textos: uns 20 minuts, estimats a partir de proves locals; a la VM no s'ha mesurat. No mostra progrés i no s'ha de tancar la sessió.
 - No comença (codi `2`) si algun dels dos contenidors ja existeix, si hi ha menys de 2,4 GiB disponibles abans d'arrencar el servei, si l'API no existeix o no està `healthy`, o si no es pot arrencar el servei o llegir `memory.peak`.
-- Avorta (mata primer el servei i després la càrrega) si el host baixa de 150 MiB disponibles (llindar sense validar) o no es pot llegir la dada, o si `perseida-api` deixa d'estar `healthy`. El healthcheck de l'API triga desenes de segons a marcar-ho i no es vigila cap altre servei.
+- Avorta (mata primer el servei i després la càrrega) si el host baixa de 150 MiB disponibles (llindar sense validar) o no es pot llegir la dada, o si `perseida-api` deixa d'estar `healthy`. La memòria es vigila a part, també mentre el servei arrenca i carrega els models, encara que una ordre de Docker s'encalli. El healthcheck de l'API triga desenes de segons a marcar-ho i no es vigila cap altre servei.
 - `--without-api` mesura sense vigilar l'API (les guardes de memòria continuen): només per a proves fora de producció.
 - Amb Ctrl-C, SIGHUP o SIGTERM també elimina els contenidors abans de sortir; la neteja pot trigar uns segons i les senyals següents s'ignoren.
-- Codi de sortida: `0` compleix; `1` no compleix, avortada, interrompuda o error inesperat; `2` no s'ha començat. Si s'interromp abans de crear cap contenidor, el codi és el del senyal (p. ex. `130` amb Ctrl-C).
+- **No feu servir Ctrl-Z ni Ctrl-\\**: l'un deixa l'script aturat sense vigilar i l'altre el mata sense netejar, i en tots dos casos els contenidors continuen en marxa. Si passa, feu l'aturada manual.
+- Codi de sortida: `0` compleix; `1` no compleix, avortada, interrompuda o error inesperat; `2` no s'ha començat. Si el senyal arriba durant les comprovacions inicials, abans de crear cap contenidor, el codi és el del senyal al terminal: `130` (Ctrl-C), `143` (SIGTERM) o `129` (SIGHUP).
 
 ### Aturada manual i pèrdua de la connexió
 
@@ -193,14 +203,14 @@ docker rm -f perseida-moderation-mesura perseida-moderation-mesura-carrega
 
 Si cau l'SSH, torneu-vos a connectar **de seguida**, executeu l'ordre anterior i comproveu-ho amb la secció de neteja. No doneu per fet que l'script s'ha assabentat de la desconnexió, i si algú el mata amb `kill -9` no pot netejar res.
 
-El veredicte falla si `memory.peak` supera 2,2 GiB, hi ha OOM o reinicis, falla alguna petició, no se'n fa cap, la sèrie té menys de 200 textos, la càrrega no és completa (51 peticions més els textos de la sèrie) o falta alguna dada. Una mesura avortada o interrompuda (camp `aborted`) tampoc compleix. La resta només s'informa i **no decideix**: latències i aquestes xifres, en bytes, mostrejades amb una pausa d'1 s entre lectures (poden perdre pics curts):
+El veredicte falla si `memory.peak` supera 2,2 GiB, hi ha OOM o reinicis, falla alguna petició, no se'n fa cap, la sèrie té menys de 200 textos, la càrrega no és completa (51 peticions més els textos de la sèrie) o falta alguna dada. Una mesura avortada o interrompuda (camp `aborted`) tampoc compleix i queda sense `memory.peak`, `memory.events`, `OOMKilled` ni reinicis (`missing_data`): s'elimina el servei sense llegir-los. La resta només s'informa i **no decideix**: latències i aquestes xifres, en bytes, mostrejades amb una pausa d'1 s entre lectures (poden perdre pics curts):
 
 | Camp del JSON | Què és |
 |---|---|
 | `max_sampled_anon_bytes` | màxim de memòria anònima del contenidor |
 | `max_sampled_current_minus_inactive_file_bytes` | màxim de `memory.current` menys `inactive_file` del contenidor |
 | `host_mem_available_before_service_bytes` | `MemAvailable` del host abans d'arrencar el contenidor del servei |
-| `min_sampled_host_mem_available_bytes` | mínim de `MemAvailable` del host des que s'engega la càrrega, també mentre el servei carrega els models |
+| `min_sampled_host_mem_available_bytes` | mínim de `MemAvailable` del host des d'abans de crear el contenidor del servei, també mentre carrega els models |
 
 Dades d'unes proves en local, preses abans que l'script arrenqués el servei i tingués les guardes de memòria:
 
