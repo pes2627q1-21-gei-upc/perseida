@@ -1,0 +1,17 @@
+Pesos de tercers inclosos a la imatge del servei `moderation` de Perseida.
+Són còpies sense modificar.
+
+1. inclusionAI/SingGuard-0.8b-GGUF
+   Origen:    https://huggingface.co/inclusionAI/SingGuard-0.8b-GGUF
+   Revisió:   1b9798ab5769e5764a24cf8f34b1307f2c29277b
+   Fitxer:    Sing-Guard-0.8b-Q4_K_M.gguf
+   Llicència: Apache-2.0, declarada a la fitxa del model
+
+2. Falconsai/nsfw_image_detection
+   Origen:    https://huggingface.co/Falconsai/nsfw_image_detection
+   Revisió:   96cb0d0342c7afb80cab76ecc58b265fa44da256
+   Fitxers:   model.safetensors, config.json, preprocessor_config.json
+   Llicència: apache-2.0, declarada a la fitxa del model
+
+Text de la llicència Apache 2.0: /usr/share/common-licenses/Apache-2.0
+(dins la imatge) o https://www.apache.org/licenses/LICENSE-2.0
