@@ -66,7 +66,8 @@ describe('createPost with an image (TG-96)', () => {
 
     const request = sentRequest(fetchSpy);
     expect(request.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/);
-    const form = await request.formData();
+    // React Native types FormData without `get`; the request is the web (undici) one.
+    const form = (await request.formData()) as unknown as { get(name: string): unknown };
     expect(form.get('text')).toBe('Saturn');
     expect(form.get('image')).toBeInstanceOf(Blob);
     expect(post.image_url).toBe('/media/posts/a.jpg');
