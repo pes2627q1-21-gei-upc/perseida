@@ -12,6 +12,7 @@ import { eventKeys, MAP_UPCOMING_DAYS } from '../hooks/useEvents';
 
 // TG-75 (task TG-776): /map?eventId=<id>, the target of a reminder tap, opens that event's sheet.
 let mockParams: Record<string, string | undefined> = {};
+let mockFocused = true;
 const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
@@ -23,7 +24,7 @@ const mockNavigation = { setParams: jest.fn() };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useNavigation: () => mockNavigation,
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
   useLocalSearchParams: () => mockParams,
 }));
 
@@ -86,6 +87,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('ca');
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   mockParams = {};
+  mockFocused = true;
   mockRouter.setParams.mockReset();
   mockNavigation.setParams.mockReset();
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
@@ -318,6 +320,18 @@ describe('Map screen opened by a reminder (TG-75)', () => {
 
     // The param is cleared once the sheet opened: the first reminder's notice must stay gone.
     mockParams = {};
+    await view.rerender(tree());
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops the unavailable notice when the map loses focus, so it is not stale on return', async () => {
+    mockParams = { eventId: UNKNOWN_ID };
+    mockEventsApi();
+    const view = await render(tree());
+    expect(await screen.findByRole('alert')).toBeTruthy();
+
+    mockFocused = false;
     await view.rerender(tree());
 
     expect(screen.queryByRole('alert')).toBeNull();
