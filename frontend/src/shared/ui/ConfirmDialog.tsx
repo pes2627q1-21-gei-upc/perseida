@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { readingMaxWidth, useTheme } from '../theme';
 import { GelButton } from './GelButton';
@@ -54,48 +63,57 @@ export function ConfirmDialog({
       animationType="fade"
       onRequestClose={onCancel}
     >
-      <View
-        testID="confirm-dialog"
-        accessibilityViewIsModal
-        style={[styles.veil, { backgroundColor: colors.surface.scrim, padding: spacing.md }]}
+      {/* A field inside (e.g. the details of a report) must not end up under the keyboard
+          (WCAG 2.4.11). On Android the window of the Modal already resizes. */}
+      <KeyboardAvoidingView
+        testID="confirm-dialog-keyboard"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboard}
       >
-        <View style={[styles.panel, { maxWidth: readingMaxWidth }]}>
-          <GlassPanel>
-            <View style={{ gap: spacing.md }}>
-              <Text
-                accessibilityRole="header"
-                style={[typography.title, { color: colors.text.primary }]}
-              >
-                {title}
-              </Text>
-              <Text style={[typography.body, { color: colors.text.primary }]}>{message}</Text>
-              {children && (
-                <ScrollView
-                  testID="confirm-dialog-content"
-                  style={{ maxHeight: height * CONTENT_MAX_HEIGHT_RATIO }}
-                  keyboardShouldPersistTaps="handled"
+        <View
+          testID="confirm-dialog"
+          accessibilityViewIsModal
+          style={[styles.veil, { backgroundColor: colors.surface.scrim, padding: spacing.md }]}
+        >
+          <View style={[styles.panel, { maxWidth: readingMaxWidth }]}>
+            <GlassPanel>
+              <View style={{ gap: spacing.md }}>
+                <Text
+                  accessibilityRole="header"
+                  style={[typography.title, { color: colors.text.primary }]}
                 >
-                  {children}
-                </ScrollView>
-              )}
-              <View style={[styles.actions, { gap: spacing.sm }]}>
-                <QuietButton label={cancelLabel} onPress={onCancel} />
-                <GelButton
-                  label={confirmLabel}
-                  onPress={onConfirm}
-                  busy={busy}
-                  disabled={confirmDisabled}
-                />
+                  {title}
+                </Text>
+                <Text style={[typography.body, { color: colors.text.primary }]}>{message}</Text>
+                {children && (
+                  <ScrollView
+                    testID="confirm-dialog-content"
+                    style={{ maxHeight: height * CONTENT_MAX_HEIGHT_RATIO }}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {children}
+                  </ScrollView>
+                )}
+                <View style={[styles.actions, { gap: spacing.sm }]}>
+                  <QuietButton label={cancelLabel} onPress={onCancel} />
+                  <GelButton
+                    label={confirmLabel}
+                    onPress={onConfirm}
+                    busy={busy}
+                    disabled={confirmDisabled}
+                  />
+                </View>
               </View>
-            </View>
-          </GlassPanel>
+            </GlassPanel>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboard: { flex: 1 },
   veil: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   panel: { width: '100%' },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap' },
