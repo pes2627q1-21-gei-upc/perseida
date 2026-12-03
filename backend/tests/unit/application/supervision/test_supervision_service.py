@@ -179,6 +179,41 @@ async def test_c3_concurrent_misses_compute_the_metrics_once() -> None:
     assert results == [make_metrics(NOW)] * 3
 
 
+async def test_c3_the_services_of_concurrent_requests_share_the_lock() -> None:
+    # Review of PR #199 (ADR-0017): the lock comes from the lifespan, not from a
+    # global of the module, and one service per request shares it.
+    repo = FakeSupervisionRepository()
+    repo.release = asyncio.Event()
+    lock, cache = asyncio.Lock(), FakeCache()
+    services = [
+        SupervisionService(repo, cache, clock=lambda: NOW, lock=lock) for _ in range(3)
+    ]
+
+    calls = [asyncio.create_task(service.usage_metrics()) for service in services]
+    await asyncio.sleep(0)
+    repo.release.set()
+    results = await asyncio.gather(*calls)
+
+    assert len(repo.metrics_asked) == 1
+    assert results == [make_metrics(NOW)] * 3
+
+
+async def test_c3_services_with_their_own_lock_do_not_wait_for_each_other() -> None:
+    # Without a shared lock nothing is global: each service has its own.
+    repo = FakeSupervisionRepository()
+    repo.release = asyncio.Event()
+    services = [
+        SupervisionService(repo, FakeCache(), clock=lambda: NOW) for _ in range(2)
+    ]
+
+    calls = [asyncio.create_task(service.usage_metrics()) for service in services]
+    await asyncio.sleep(0)
+    repo.release.set()
+    await asyncio.gather(*calls)
+
+    assert len(repo.metrics_asked) == 2
+
+
 async def test_c3_with_the_database_down_it_fails_and_caches_nothing() -> None:
     repo = FakeSupervisionRepository(database_down=True)
     service, cache = _service(repo)
