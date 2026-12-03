@@ -45,6 +45,8 @@ export function GelIconButton({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy, expanded }}
+      // react-native-web 0.21 ignores accessibilityState.expanded: only this one reaches the HTML.
+      aria-expanded={expanded}
       disabled={isDisabled}
       onPress={onPress}
       style={[
