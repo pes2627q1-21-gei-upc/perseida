@@ -306,6 +306,10 @@
     "QUIZ_QUESTION_MISMATCH": "Esta ya no es la pregunta de hoy.",
     "REPORT_ALREADY_RESOLVED": "Esta denuncia ya se ha resuelto.",
     "REPORT_NOT_FOUND": "Esta denuncia ya no existe.",
+    "ALREADY_REPORTED": "Ya has denunciado este contenido.",
+    "REPORTED_CONTENT_NOT_FOUND": "Este contenido ya no existe.",
+    "CANNOT_REPORT_OWN_CONTENT": "No puedes denunciar tu propio contenido.",
+    "REPORT_DETAILS_TOO_LONG": "Los detalles no pueden superar los 500 caracteres.",
     "SESSION_UNAVAILABLE": "No podemos comprobar tu sesión ahora mismo. Vuelve a intentarlo en un rato.",
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
@@ -636,6 +640,22 @@
     "saving": "Guardando…",
     "title": "Notificaciones",
     "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancelar",
+      "confirm": "Denunciar",
+      "details": "Detalles (opcional)",
+      "message": "Lo revisará el equipo de moderación.",
+      "reasonsLabel": "Motivo de la denuncia",
+      "title": "Denuncia este contenido"
+    },
+    "menu": {
+      "close": "Cierra el menú",
+      "report": "Denunciar",
+      "trigger": "Más acciones"
+    },
+    "sent": "Denuncia enviada. Gracias."
   },
   "outings": {
     "myTitle": "Mis salidas",

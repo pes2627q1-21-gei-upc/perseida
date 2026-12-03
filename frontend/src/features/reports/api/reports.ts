@@ -7,6 +7,7 @@ export type Report = components['schemas']['ReportResponse'];
 export type ReportPage = components['schemas']['ReportPageResponse'];
 export type ReportStatus = components['schemas']['ReportStatus'];
 export type ReportedContentType = components['schemas']['ReportedContentType'];
+export type ReportReason = components['schemas']['ReportReason'];
 
 /** What the moderator can resolve a pending report as. */
 export type ResolvedStatus = Exclude<ReportStatus, 'pending'>;
@@ -46,6 +47,34 @@ export async function resolveReport(reportId: string, status: ResolvedStatus): P
   const { data, response } = await api.PATCH('/api/admin/reports/{report_id}', {
     params: { path: { report_id: reportId } },
     body: { status },
+    headers: await authHeaders(),
+  });
+  if (!data) throw invalidResponse(response.status);
+  return data;
+}
+
+export interface CreateReportParams {
+  contentType: ReportedContentType;
+  contentId: string;
+  reason: ReportReason;
+  /** Plain text of at most 500 characters; left out when there is none. */
+  details?: string;
+}
+
+/** Reports a piece of content; the server refuses the own content, a repeated report and a missing one. */
+export async function createReport({
+  contentType,
+  contentId,
+  reason,
+  details,
+}: CreateReportParams): Promise<Report> {
+  const { data, response } = await api.POST('/api/reports', {
+    body: {
+      content_type: contentType,
+      content_id: contentId,
+      reason,
+      ...(details === undefined ? {} : { details }),
+    },
     headers: await authHeaders(),
   });
   if (!data) throw invalidResponse(response.status);

@@ -306,6 +306,10 @@
     "QUIZ_QUESTION_MISMATCH": "Aquesta ja no és la pregunta d'avui.",
     "REPORT_ALREADY_RESOLVED": "Aquesta denúncia ja s'ha resolt.",
     "REPORT_NOT_FOUND": "Aquesta denúncia ja no existeix.",
+    "ALREADY_REPORTED": "Ja has denunciat aquest contingut.",
+    "REPORTED_CONTENT_NOT_FOUND": "Aquest contingut ja no existeix.",
+    "CANNOT_REPORT_OWN_CONTENT": "No pots denunciar el teu propi contingut.",
+    "REPORT_DETAILS_TOO_LONG": "Els detalls no poden passar de 500 caràcters.",
     "SESSION_UNAVAILABLE": "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.",
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
@@ -636,6 +640,22 @@
     "saving": "Desant…",
     "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancel·la",
+      "confirm": "Denunciar",
+      "details": "Detalls (opcional)",
+      "message": "Ho revisarà l'equip de moderació.",
+      "reasonsLabel": "Motiu de la denúncia",
+      "title": "Denuncia aquest contingut"
+    },
+    "menu": {
+      "close": "Tanca el menú",
+      "report": "Denunciar",
+      "trigger": "Més accions"
+    },
+    "sent": "Denúncia enviada. Gràcies."
   },
   "outings": {
     "myTitle": "Les meves sortides",

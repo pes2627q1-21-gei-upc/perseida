@@ -14,14 +14,26 @@ interface Props {
   onPress: () => void;
   /** Cannot be pressed; shown dimmed and announced as disabled. */
   disabled?: boolean;
+  /**
+   * `checkbox` (default) for a choice the person can turn on and off; `radio` for one option
+   * of a single choice, inside a `radiogroup` (WCAG 4.1.2). Same look and `checked` state.
+   */
+  role?: 'checkbox' | 'radio';
   testID?: string;
 }
 
 /**
- * Chip of a multiple choice (TG-51), announced as a checkbox. Chosen, it is gel with a tick
+ * Chip of a choice (TG-51), announced as a checkbox or, in a single choice, as a radio. Chosen, it is gel with a tick
  * (not only colour tells it apart); not chosen, a thin glass-coloured rim like QuietButton.
  */
-export function GelChip({ label, selected, onPress, disabled = false, testID }: Props) {
+export function GelChip({
+  label,
+  selected,
+  onPress,
+  disabled = false,
+  role = 'checkbox',
+  testID,
+}: Props) {
   const theme = useTheme();
   const { gel, surface, text, focusRing } = theme.colors;
   const [focused, setFocused] = useState(false);
@@ -34,7 +46,7 @@ export function GelChip({ label, selected, onPress, disabled = false, testID }: 
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="checkbox"
+      accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}

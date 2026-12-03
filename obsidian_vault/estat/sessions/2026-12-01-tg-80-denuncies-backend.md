@@ -42,7 +42,7 @@ Cap canvi als fitxers d'arquitectura: l'actualització de [[model-de-domini]] (a
 
 ## Pendent / següents passos
 
-- [ ] Decidir si es vol un límit d'escriptura per usuària a `POST /api/reports` (com els posts, TG-645). No és al pla; la revisió ho va assenyalar.
+- [x] Límit d'escriptura per usuària a `POST /api/reports`: decidit no afegir-lo a TG-80 (vegeu [[api]]); queda per a una US de seguiment.
 - [ ] Passar TG-729 a TG-732 a Ready for test (amb confirmació).
 - [ ] Obrir la pila amb `gh stack` i la PR cap a `develop` (decisió de la persona; vegeu [[pr-apilades-amb-gh-stack]]).
 - [ ] PR 2 (`feature/TG-80-cua-panell`) i PR 3 (`feature/TG-80-denunciar-app`), amb el vault actualitzat a la PR 3.
