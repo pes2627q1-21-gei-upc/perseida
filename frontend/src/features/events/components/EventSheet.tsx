@@ -1,5 +1,5 @@
 import { X } from 'phosphor-react-native';
-import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type Ref, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -23,7 +23,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppError, errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton, StatusPanel } from '../../../shared/ui';
@@ -34,7 +33,11 @@ import { UserName } from '../../profile/components/UserName';
 import { EventPosts } from '../../posts/components/EventPosts';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
-import { useMySubscriptions, useToggleSubscription } from '../hooks/useSubscriptions';
+import {
+  useMySubscriptions,
+  useSubscriptionErrors,
+  useToggleSubscription,
+} from '../hooks/useSubscriptions';
 import { EventOrb } from './EventOrb';
 import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
@@ -130,26 +133,14 @@ function CloseButton({ onClose }: { onClose: () => void }) {
  * could be wrong. A failure puts the star back and says why below the header.
  */
 function useFollow(event: ClassifiedEvent) {
-  const { t } = useTranslation();
   const subscriptions = useMySubscriptions();
   const toggle = useToggleSubscription();
-  // With the event it belongs to: another event in the same sheet starts without it.
-  const [failure, setFailure] = useState<{ eventId: string; message: string }>();
-  const error = failure?.eventId === event.id ? failure.message : undefined;
+  // The same error as the row of the list: a new try, here or there, clears it.
+  const error = useSubscriptionErrors().get(event.id);
   const subscribed = subscriptions.data?.some((item) => item.id === event.id) ?? false;
 
   function press() {
-    // A new try clears the error of the last one.
-    setFailure(undefined);
-    toggle.mutateAsync({ event, subscribed: !subscribed }).catch((caught: unknown) => {
-      setFailure({
-        eventId: event.id,
-        message:
-          caught instanceof AppError
-            ? errorMessage(t, caught.code, caught.retryable)
-            : t('errors.INTERNAL_ERROR'),
-      });
-    });
+    toggle.mutate({ event, subscribed: !subscribed });
   }
 
   return {
