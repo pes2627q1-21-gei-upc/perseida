@@ -40,6 +40,14 @@ export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavai
   const [state, setState] = useState<LookupState>({ id: null, status: 'idle' });
   const wanted = typeof eventId === 'string' && eventId !== '' ? eventId : null;
 
+  // A new reminder replaces the notice of the previous one, so it cannot come back once this param
+  // is cleared (state adjusted while rendering, not in an effect).
+  const [previousWanted, setPreviousWanted] = useState(wanted);
+  if (wanted !== previousWanted) {
+    setPreviousWanted(wanted);
+    if (wanted) setState({ id: null, status: 'idle' });
+  }
+
   const clearParam = useCallback(() => {
     navigation.setParams({ eventId: undefined });
   }, [navigation]);
@@ -82,10 +90,14 @@ export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavai
     if (activeLookupId.current && activeLookupId.current !== wanted) {
       activeLookupId.current = null;
     }
-    if (handledParamId.current === wanted || !events) return;
+    if (!events) return;
+    const inEvents = events.some((event) => event.id === wanted);
+    // A failed lookup stays pending: if the lists refresh by themselves with the event, open it.
+    const failedButNowLoaded = inEvents && state.id === wanted && state.status === 'error';
+    if (handledParamId.current === wanted && !failedButNowLoaded) return;
     handledParamId.current = wanted;
 
-    if (events.some((event) => event.id === wanted)) {
+    if (inEvents) {
       activeLookupId.current = null;
       onOpen(wanted);
       clearParam();
@@ -93,7 +105,7 @@ export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavai
     }
 
     void lookup(wanted);
-  }, [clearParam, events, lookup, onOpen, wanted]);
+  }, [clearParam, events, lookup, onOpen, state.id, state.status, wanted]);
 
   const retry = useCallback(() => {
     if (wanted) lookup(wanted);
