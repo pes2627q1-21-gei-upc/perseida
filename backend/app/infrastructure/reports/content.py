@@ -116,7 +116,11 @@ class SqlReportableContent:
         content_id: uuid.UUID,
         reporter_id: uuid.UUID,
     ) -> ReportedContent | None:
-        statement = _LOOKUPS[content_type](content_id, reporter_id)
+        # A content already hidden (TG-740) is not reported again.
+        table = _TABLES[content_type]
+        statement = _LOOKUPS[content_type](content_id, reporter_id).where(
+            col(table.hidden_at).is_(None)
+        )
         with database_errors():
             async with self._session_factory() as session:
                 record = (await session.execute(statement)).one_or_none()
