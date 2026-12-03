@@ -416,7 +416,7 @@ class MeasureCase(unittest.TestCase):
     def unset(self, name: str) -> None:
         (self.root / name).unlink(missing_ok=True)
 
-    def start(self) -> None:
+    def start(self, stderr: int | None = None) -> None:
         # Sense cap altre directori al PATH, i amb un dimoni inexistent per si de cas:
         # no es pot arribar al Docker real.
         environment = {
@@ -438,7 +438,7 @@ class MeasureCase(unittest.TestCase):
                 env=environment,
                 stdin=subprocess.DEVNULL,
                 stdout=out,
-                stderr=err,
+                stderr=err if stderr is None else stderr,
                 start_new_session=True,
             )
         self.processes.append(process)
@@ -572,6 +572,90 @@ class HostMemoryWatchedWhileDockerHangsTest(MeasureCase):
         self.start()
         self.assert_killed_while_hung("exec-service")
         self.assertNotIn(["start", "--attach", LOADER], self.commands())
+
+
+def fill_pipe(descriptor: int) -> None:
+    """Omple el pipe fins a l'últim byte: la propera escriptura s'hi encalla."""
+    # El mode és compartit amb el procés fill: cal restaurar-lo.
+    os.set_blocking(descriptor, False)
+    try:
+        for chunk in (b"." * 4096, b"."):
+            try:
+                while True:
+                    os.write(descriptor, chunk)
+            except BlockingIOError:
+                pass
+    finally:
+        os.set_blocking(descriptor, True)
+
+
+class BlockedTerminalTest(MeasureCase):
+    """stderr és un pipe que ningú no llegeix, com un terminal bloquejat."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.reader, self.writer = os.pipe()
+        # Es tanquen abans de matar els processos: qui hi estigui escrivint es
+        # desencalla amb un error.
+        self.addCleanup(os.close, self.writer)
+        self.addCleanup(os.close, self.reader)
+
+    def await_load_and_block_stderr(self) -> None:
+        self.start(stderr=self.writer)
+        self.await_entry(lambda e: e["args"] == ["start", "--attach", LOADER])
+        self.await_entry(lambda e: any("memory.current" in a for a in e["args"]))
+        fill_pipe(self.writer)
+
+    def drain_until_exit(self) -> str:
+        """Torna a llegir stderr fins que `measure()` acaba."""
+        os.set_blocking(self.reader, False)
+        received = bytearray()
+        deadline = time.monotonic() + PATIENCE_SECONDS
+        while True:
+            exited = self.process.poll() is not None
+            try:
+                while chunk := os.read(self.reader, 65536):
+                    received += chunk
+            except BlockingIOError:
+                pass
+            if exited:
+                return received.decode()
+            if time.monotonic() >= deadline:
+                self.fail(f"measure() no acaba: {self.commands()}")
+            time.sleep(0.05)
+
+    def assert_killed_before_warning(self, notice: str, aborted: str) -> None:
+        for name in (SERVICE, LOADER):
+            expected = ["kill", name]
+            kill = self.find(
+                lambda e, args=expected: e["args"] == args, REACTION_SECONDS
+            )
+            self.assertIsNotNone(
+                kill,
+                f"Amb stderr bloquejat, en {REACTION_SECONDS} s no hi ha hagut cap "
+                f"`docker kill {name}`",
+            )
+        self.assertIn(notice, self.drain_until_exit())
+        self.assertEqual(self.process.returncode, 1)
+        self.assertEqual(self.report()["aborted"], aborted)
+        self.assert_service_stopped_first()
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_critical_memory_kills_before_warning_a_blocked_terminal(
+        self,
+    ) -> None:
+        self.await_load_and_block_stderr()
+        self.set("mem", str(CRITICAL_BELOW - 1))
+        self.assert_killed_before_warning("Memòria del host crítica", "host_memory")
+
+    def test_tg101_unhealthy_api_kills_before_warning_a_blocked_terminal(
+        self,
+    ) -> None:
+        self.await_load_and_block_stderr()
+        self.set("api-unhealthy")
+        self.assert_killed_before_warning(
+            "L'API ha deixat d'estar healthy", "api_unhealthy"
+        )
 
 
 class CleanupTest(MeasureCase):
