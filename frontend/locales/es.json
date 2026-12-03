@@ -253,7 +253,8 @@
       "failed": "No se ha podido enviar el mensaje.",
       "uncertain": "Es posible que el mensaje ya se haya enviado. Si lo reintentas, no se duplicará.",
       "retry": "Reintentar",
-      "discard": "Descartar"
+      "discard": "Descartar",
+      "hidden": "Mensaje ocultado por moderación"
     },
     "composer": {
       "label": "Escribe un mensaje",
