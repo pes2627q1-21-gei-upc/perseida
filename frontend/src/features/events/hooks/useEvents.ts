@@ -24,6 +24,11 @@ export const MAP_UPCOMING_DAYS = 30;
 // Launch times change often, so the events stay fresh for five minutes only.
 export const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
+export interface MapEventsRefetchResult {
+  data?: ClassifiedEvents;
+  error?: AppError;
+}
+
 // One retry, and only when the error is transient (network, 408, 429, 5xx).
 export function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
   return failureCount < 1 && error.retryable;
@@ -61,8 +66,12 @@ export function useMapEvents() {
 
   const refetchActive = active.refetch;
   const refetchUpcoming = upcoming.refetch;
-  const refetch = useCallback(async () => {
-    await Promise.all([refetchActive(), refetchUpcoming()]);
+  const refetch = useCallback(async (): Promise<MapEventsRefetchResult> => {
+    const [activeResult, upcomingResult] = await Promise.all([refetchActive(), refetchUpcoming()]);
+    const error = activeResult.error ?? upcomingResult.error ?? undefined;
+    if (activeResult.isError || upcomingResult.isError) return { error };
+    if (!activeResult.data || !upcomingResult.data) return { error };
+    return { data: classifyEvents(activeResult.data, upcomingResult.data) };
   }, [refetchActive, refetchUpcoming]);
 
   return {
