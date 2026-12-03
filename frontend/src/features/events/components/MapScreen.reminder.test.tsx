@@ -8,6 +8,7 @@ import { outingPage } from '../../../../__mocks__/outings';
 import MapScreen from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
+import { eventKeys, MAP_UPCOMING_DAYS } from '../hooks/useEvents';
 
 // TG-75 (task TG-776): /map?eventId=<id>, the target of a reminder tap, opens that event's sheet.
 let mockParams: Record<string, string | undefined> = {};
@@ -18,8 +19,10 @@ const mockRouter = {
   replace: jest.fn(),
   setParams: jest.fn(),
 };
+const mockNavigation = { setParams: jest.fn() };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useNavigation: () => mockNavigation,
   useIsFocused: () => true,
   useLocalSearchParams: () => mockParams,
 }));
@@ -84,6 +87,7 @@ beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   mockParams = {};
   mockRouter.setParams.mockReset();
+  mockNavigation.setParams.mockReset();
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
 });
 
@@ -135,8 +139,11 @@ describe('Map screen opened by a reminder (TG-75)', () => {
 
     await render(tree());
 
-    await waitFor(() => expect(mockRouter.setParams).toHaveBeenCalledWith({ eventId: undefined }));
-    expect(mockRouter.setParams).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(mockNavigation.setParams).toHaveBeenCalledWith({ eventId: undefined }),
+    );
+    expect(mockNavigation.setParams).toHaveBeenCalledTimes(1);
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
   });
 
   it('does not reopen the sheet after the person closes it, even if the param is still there', async () => {
@@ -189,7 +196,63 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(mockRouter.setParams).toHaveBeenCalledWith({ eventId: undefined });
+    expect(mockNavigation.setParams).toHaveBeenCalledWith({ eventId: undefined });
+  });
+
+  it('revalidates cached events and opens a reminder when the event is newly available', async () => {
+    mockParams = { eventId: launchEvent.id };
+    client.setQueryData(eventKeys.active(), [meteorShowerEvent]);
+    client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [lunarEvent]);
+    const fetchSpy = mockEventsApi();
+
+    await render(tree());
+
+    expect(await screen.findByText(launchEvent.title)).toBeTruthy();
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  it('closes an existing event sheet when a refreshed reminder target is unavailable', async () => {
+    mockParams = { eventId: launchEvent.id };
+    client.setQueryData(eventKeys.active(), [meteorShowerEvent]);
+    client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [launchEvent, lunarEvent]);
+    mockEventsApi();
+    const view = await render(tree());
+    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+
+    mockParams = { eventId: UNKNOWN_ID };
+    await view.rerender(tree());
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+  });
+
+  it('keeps the reminder pending when revalidation fails and retries the lookup', async () => {
+    mockParams = { eventId: launchEvent.id };
+    client.setQueryData(eventKeys.active(), [meteorShowerEvent]);
+    client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [lunarEvent]);
+    let failing = true;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname } = urlOf(input);
+      if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/posts')) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      if (failing) return problemResponse(503, 'INTERNAL_ERROR');
+      if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
+      if (pathname === '/api/events/upcoming') return jsonResponse([launchEvent, lunarEvent]);
+      throw new Error(`unexpected request to ${pathname}`);
+    });
+
+    await render(tree());
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(mockNavigation.setParams).not.toHaveBeenCalled();
+
+    failing = false;
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    expect(mockNavigation.setParams).toHaveBeenCalledWith({ eventId: undefined });
   });
 
   it('keeps the event pending while the events fail to load, and opens it when a retry succeeds', async () => {
