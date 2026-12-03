@@ -65,7 +65,7 @@ flowchart LR
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Dades | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderació | Previst: models locals i revisió asíncrona: regles de spam + SingGuard (text), Falconsai (imatge); [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] |
+| Moderació | Previst: models locals i asíncrona: regles de spam + SingGuard (text), Falconsai (imatge); [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] |
 | Autenticació | Google OAuth2 + PKCE |
 | Infraestructura | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Qualitat | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

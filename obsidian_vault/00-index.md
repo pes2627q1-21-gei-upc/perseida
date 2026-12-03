@@ -71,7 +71,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0038-xat-per-sortida-sala-generalitzada-i-participants|ADR-0038 Xat per sortida: sala generalitzada i participants]]
 - [[0039-fonts-d-asteroides-propers-cad-i-sentry|ADR-0039 Fonts dels asteroides propers: CAD i Sentry de JPL]]
 - [[0040-recordatoris-d-esdeveniments-amb-el-planificador|ADR-0040 Recordatoris d'esdeveniments amb el planificador]]
-- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai|ADR-0041 Moderació local i revisió asíncrona]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai|ADR-0041 Moderació local asíncrona]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 

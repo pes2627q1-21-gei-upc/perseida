@@ -11,7 +11,7 @@ etiquetes: [adr, backend, xat, websocket, redis, postgres, moderacio]
 # ADR-0033 · Xat per esdeveniment, model sala-missatge i flux d'enviament
 
 > [!info] Actualització (TG-101, 03/12/2026)
-> [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] modifica el pas 4: quan TG-81 connecti el moderador real, un text marcat es publica i va a revisió humana en lloc de rebutjar-se.
+> [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] canvia el flux quan TG-81 connecti el moderador real: el missatge es desa com a pendent, l'enviament respon sense esperar el model i només es difon amb `allow`.
 
 ## Context
 

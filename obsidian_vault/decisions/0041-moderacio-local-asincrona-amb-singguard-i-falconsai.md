@@ -1,14 +1,14 @@
 ---
-titol: "Moderació local amb SingGuard i Falconsai i revisió asíncrona"
+titol: "Moderació local asíncrona amb SingGuard i Falconsai"
 tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
-# ADR-0041 · Moderació local amb SingGuard i Falconsai i revisió asíncrona
+# ADR-0041 · Moderació local asíncrona amb SingGuard i Falconsai
 
 Substitueix [[0007-moderacio-local-kev-4b-sincrona]].
 
@@ -21,10 +21,13 @@ Substitueix [[0007-moderacio-local-kev-4b-sincrona]].
 - La moderació continua sent local: un servei `moderation` a la xarxa interna de Docker, sense ports publicats i sense descarregar pesos en execució.
 - **Text:** regles de spam (provisionals) i SingGuard-0.8b (GGUF Q4_K_M, llama.cpp `e5cd6e3`, `thinking_type=fast`, `enable_thinking=false`).
 - **Imatge:** `Falconsai/nsfw_image_detection` (torch `2.15.0+cpu`).
-- **Revisió humana asíncrona:** el que es marca (`flagged`) va a revisió humana (TG-81); `flagged` no és un rebuig.
-- **Text:** s'avalua de manera síncrona, abans de desar i difondre. Si es marca, es publica igualment, amb la marca per revisar-lo. Si `moderation` no respon, també es publica i es marca.
-- **Imatge:** espera en una cua persistent i no es publica fins que s'ha avaluat; si es marca, no es publica fins que es revisa (s'integra a TG-68).
-- **Xat:** quan TG-81 connecti el servei, un text marcat deixa de ser `CHAT_MESSAGE_REJECTED` (422). Això modifica el pas 4 d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]]; l'ordre del flux no canvia. Fins llavors el codi no canvia.
+- **Moderació asíncrona (TG-81):** el text es desa com a pendent en una cua persistent i la petició respon sense esperar el model. Un sol worker avalua d'un en un, per ordre d'arribada.
+- **Res es difon sense avaluar:** el contingut pendent o marcat no surt als historials, previsualitzacions, comptadors de no llegits ni difusions dels altres.
+- **`allow`:** passa a aprovat i es difon.
+- **`flagged`:** passa a revisió humana. No es difon, no es rebutja automàticament i el compte no canvia.
+- **Servei no disponible** (timeout, error o resposta invàlida): no s'aprova mai per defecte; l'avaluació es reintenta sense duplicats, també després de reiniciar l'API.
+- **Imatge:** espera a la cua persistent i no es publica sense avaluar (s'integra a TG-68).
+- **Xat:** TG-81 modificarà el flux d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] (i l'enviament del xat directe, [[0034-outbox-xat-directe]]). Fins llavors el codi no canvia.
 - Límits previstos del contenidor: `cpus: 1.0`, `mem_limit: 2300m`.
 
 El contracte HTTP i l'estructura del servei són a [[moderation]]. El servei és un paquet pla, sense capes hexagonals: excepció a [[0004-arquitectura-hexagonal-i-tdd-al-domini]] i [[0016-ports-i-entitats-riques-al-domini]] perquè és un microservei a part.
@@ -59,8 +62,9 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 
 ### Negatives (assumides)
 
-- Es perd la garantia d'ADR-0007 que el contingut infractor no es difon: un text marcat es veu fins que es revisa, i si `moderation` no respon es publica sense avaluar.
-- L'enviament de text suma el temps d'avaluació (p95 0,63 s mesurat fora de Docker).
+- El contingut triga més a veure's: espera torn a la cua, i si `moderation` no respon queda pendent.
+- Cal una cua persistent i estats de moderació (TG-81).
+- El contingut legítim marcat queda retingut fins que es revisa.
 - Cal revisió humana.
 - El que el model no detecta no arriba a la revisió.
 
@@ -70,13 +74,15 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 
 ## Pendent de decidir
 
-- El temps d'espera del client de `moderation` i com s'avaluen després els textos publicats sense resposta.
-- Qui revisa i en quin termini, què veu l'autor mentrestant i com es detecta el que el model deixa passar.
+- Qui revisa, en quin termini i amb quina US es fa la cua de revisió. La moderació no s'activa a producció sense aquesta cua.
+- Què veu l'autor mentre està pendent o en revisió, i si el contingut es rebutja.
+- Quants reintents es fan i què passa quan s'esgoten.
+- Si s'accepta la qualitat de text mesurada i quin mínim s'exigeix.
 
 ## Alternatives descartades
 
 - Kev-4B (ADR-0007): latència.
-- Rebutjar automàticament el text marcat: massa falsos positius (16/66 al conjunt de l'spike).
+- Publicar el text marcat o sense avaluar i revisar-lo després: contradiu els criteris d'acceptació de TG-81.
 - Llama Guard 3 1B: amb Falconsai no cap en el criteri de memòria (estimació) i no detecta insults.
 - mDeBERTa (zero-shot): molts falsos positius i no cap en memòria amb Falconsai.
 - `textdetox`: detecta poc i amb Falconsai superaria el criteri de memòria (estimació).
