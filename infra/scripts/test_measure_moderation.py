@@ -2,8 +2,10 @@
 
     python3 infra/scripts/test_measure_moderation.py
 
-Només la lògica pura de decisió (criteris 3 i 10): el veredicte i les guardes de memòria
-del host; no cal Docker ni cap contenidor.
+La lògica pura de decisió (criteris 3 i 10), el veredicte i les guardes de memòria del
+host, i el cicle de vida de `measure()`: neteja, senyals i vigilància. No cal Docker ni
+cap contenidor: `measure()` s'executa en un procés fill amb un `docker` fals com a únic
+executable del PATH, que anota cada ordre i permet fer-les fallar o encallar-les.
 `verdict()` torna els codis de TOTS els motius d'incompliment, cadascun un sol cop i en
 qualsevol ordre; una llista buida vol dir que compleix. La latència i la memòria anònima
 s'informen però no decideixen: per això no formen part de `Measurement`.
@@ -25,8 +27,16 @@ Les 51 peticions de fora de la sèrie són 3 imatges soltes i 2 tandes de 3 ràf
 comença i es considera crítica.
 """
 
+import json
+import os
+import shutil
+import signal
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
+from collections.abc import Callable
 from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
@@ -40,6 +50,146 @@ LIMIT = int(2.2 * 1024**3)
 
 START_MINIMUM = int(2.4 * 1024**3)
 CRITICAL_BELOW = 150 * 1024**2
+
+SCRIPTS = Path(__file__).resolve().parent
+SERVICE = measure_moderation.SERVICE
+LOADER = measure_moderation.LOADER
+API = measure_moderation.API
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+PLENTY = str(8 * 1024**3)
+# Una ordre encallada ho està molt més que el marge que es dona per reaccionar.
+HANG_SECONDS = 20
+REACTION_SECONDS = 5
+PATIENCE_SECONDS = 15
+
+# El `docker` fals. L'estat dels contenidors i el que ha de fallar o encallar-se són
+# fitxers del directori on és; cada ordre rebuda s'afegeix a `log` amb l'hora.
+FAKE_DOCKER = r"""
+import json, os, sys, time
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+args = sys.argv[1:]
+SERVICE, LOADER, API = @NAMES@
+
+
+def log(**extra):
+    entry = {"t": time.monotonic(), "pid": os.getpid(), "args": args, **extra}
+    line = json.dumps(entry)
+    with open(root / "log", "a") as stream:
+        stream.write(line + "\n")
+
+
+def flag(name):
+    return (root / name).exists()
+
+
+def state(name):
+    try:
+        return (root / ("state-" + name)).read_text()
+    except OSError:
+        return None
+
+
+def set_state(name, value):
+    (root / ("state-" + name)).write_text(value)
+
+
+def hang(name):
+    if flag("hang-" + name):
+        log(hung=name)
+        end = time.monotonic() + @HANG@
+        while flag("hang-" + name) and time.monotonic() < end:
+            time.sleep(0.05)
+
+
+def fail():
+    sys.exit(1)
+
+
+log()
+command, target = args[0], args[-1]
+if command == "ps":
+    print("\n".join(n for n in (SERVICE, LOADER) if state(n)))
+elif command == "inspect":
+    if target == API:
+        hang("inspect-api")
+        print("unhealthy" if flag("api-unhealthy") else "healthy")
+    else:
+        hang("inspect-service")
+        if not state(target):
+            fail()
+        print("false 0")
+elif command == "create":
+    set_state(args[args.index("--name") + 1], "created")
+elif command == "start" and "--attach" not in args:
+    set_state(target, "running")
+    hang("start-service")
+elif command == "start":
+    set_state(target, "running")
+    seconds = float((root / "load-seconds").read_text())
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if state(target) != "running":
+            sys.exit(137)
+        time.sleep(0.05)
+    for _ in range(251):
+        print(json.dumps({"kind": "text", "seconds": 0.1, "error": None}))
+    print(json.dumps({"done": True, "loader_peak_bytes": 1}))
+    set_state(target, "exited")
+elif command == "exec":
+    hang("exec-service")
+    if state(args[1]) != "running":
+        fail()
+    for path in args[3:]:
+        name = path.rsplit("/", 1)[-1]
+        if name == "memory.peak":
+            if flag("peak-unreadable"):
+                fail()
+            print(1024**3)
+        elif name == "memory.current":
+            print(1024**3)
+        elif name == "memory.stat":
+            print("anon 1000\ninactive_file 10")
+        else:
+            print("oom 0\noom_kill 0")
+elif command == "kill":
+    if flag("kill-fails") or state(target) != "running":
+        fail()
+    set_state(target, "exited")
+elif command == "stop":
+    if not state(target):
+        fail()
+    set_state(target, "exited")
+elif command == "rm":
+    (root / ("state-" + target)).unlink(missing_ok=True)
+else:
+    sys.exit(64)
+"""
+
+# Executa `measure()` amb la memòria del host llegida d'un fitxer. Abans comprova que
+# l'únic `docker` que es pot trobar és el fals.
+LAUNCHER = """
+import shutil, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+if shutil.which("docker") != str(root / "docker"):
+    sys.exit(97)
+sys.path.insert(0, sys.argv[2])
+import measure_moderation
+
+
+def mem_available():
+    value = (root / "mem").read_text()
+    if value == "raise":
+        raise RuntimeError("fallada provocada")
+    return None if value == "none" else int(value)
+
+
+measure_moderation.mem_available = mem_available
+sys.exit(measure_moderation.measure(200, False))
+"""
 
 
 def passing() -> Measurement:
@@ -213,6 +363,319 @@ class HostMemoryCriticalTest(unittest.TestCase):
 
     def test_tg101_unknown_available_memory_is_critical(self) -> None:
         self.assertIs(measure_moderation.host_memory_critical(None), True)
+
+
+def read_log(root: Path) -> list[dict[str, Any]]:
+    try:
+        content = (root / "log").read_text()
+    except OSError:
+        return []
+    # L'última línia pot estar a mig escriure.
+    return [json.loads(line) for line in content.split("\n")[:-1]]
+
+
+def kill_processes(root: Path, processes: list[subprocess.Popen[bytes]]) -> None:
+    for path in root.glob("hang-*"):
+        path.unlink()
+    for process in processes:
+        process.kill()
+        process.wait()
+    # Les ordres de Docker tenen sessió pròpia: es maten una per una.
+    for pid in {entry["pid"] for entry in read_log(root)}:
+        try:
+            if str(root).encode() in Path(f"/proc/{pid}/cmdline").read_bytes():
+                os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+class MeasureCase(unittest.TestCase):
+    """`measure()` en un procés fill contra el `docker` fals."""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        fake = FAKE_DOCKER.replace("@NAMES@", repr((SERVICE, LOADER, API)))
+        fake = fake.replace("@HANG@", str(HANG_SECONDS))
+        (self.root / "docker").write_text(f"#!{sys.executable} -IS\n{fake}")
+        (self.root / "docker").chmod(0o755)
+        (self.root / "launcher.py").write_text(LAUNCHER)
+        self.set("mem", PLENTY)
+        self.set("load-seconds", "60")
+        # Un test amb subtests crida `setUp` més d'un cop: cada neteja rep el seu
+        # directori i els seus processos. S'executa abans d'esborrar el directori.
+        self.processes: list[subprocess.Popen[bytes]] = []
+        self.addCleanup(kill_processes, self.root, self.processes)
+
+    def set(self, name: str, value: str = "") -> None:
+        temporary = self.root / f"{name}.tmp"
+        temporary.write_text(value)
+        temporary.replace(self.root / name)
+
+    def unset(self, name: str) -> None:
+        (self.root / name).unlink(missing_ok=True)
+
+    def start(self) -> None:
+        # Sense cap altre directori al PATH, i amb un dimoni inexistent per si de cas:
+        # no es pot arribar al Docker real.
+        environment = {
+            "PATH": str(self.root),
+            "DOCKER_HOST": f"unix://{self.root}/no-hi-ha-dimoni",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        self.assertEqual(
+            shutil.which("docker", path=environment["PATH"]), str(self.root / "docker")
+        )
+        # Sortides a fitxer: un procés orfe no pot deixar la prova esperant.
+        with (
+            open(self.root / "stdout", "wb") as out,
+            open(self.root / "stderr", "wb") as err,
+        ):
+            process = subprocess.Popen(
+                [sys.executable, str(self.root / "launcher.py")]
+                + [str(self.root), str(SCRIPTS)],
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=err,
+                start_new_session=True,
+            )
+        self.processes.append(process)
+        self.process = process
+
+    def log(self) -> list[dict[str, Any]]:
+        return read_log(self.root)
+
+    def commands(self) -> list[list[str]]:
+        return [entry["args"] for entry in self.log() if "hung" not in entry]
+
+    def find(
+        self, match: Callable[[dict[str, Any]], bool], seconds: float
+    ) -> dict[str, Any] | None:
+        deadline = time.monotonic() + seconds
+        while True:
+            found = next((e for e in self.log() if match(e)), None)
+            if found is not None or time.monotonic() >= deadline:
+                return found
+            time.sleep(0.05)
+
+    def await_entry(self, match: Callable[[dict[str, Any]], bool]) -> None:
+        if self.find(match, PATIENCE_SECONDS) is None:
+            self.fail(f"No ha arribat l'ordre esperada: {self.commands()} {self.err()}")
+
+    def await_load(self) -> None:
+        """Espera que la càrrega corri i que ja s'hagi mostrejat el servei."""
+        self.start()
+        self.await_entry(lambda e: e["args"] == ["start", "--attach", LOADER])
+        self.await_entry(lambda e: any("memory.current" in a for a in e["args"]))
+
+    def await_hung(self, name: str) -> None:
+        self.await_entry(lambda e: e.get("hung") == name)
+
+    def finish(self) -> int:
+        try:
+            return self.process.wait(timeout=PATIENCE_SECONDS)
+        except subprocess.TimeoutExpired:
+            self.fail(f"measure() no acaba: {self.commands()} {self.err()}")
+
+    def err(self) -> str:
+        return (self.root / "stderr").read_text()
+
+    def report(self) -> dict[str, Any]:
+        output = (self.root / "stdout").read_text()
+        self.assertTrue(output, f"No hi ha cap informe: {self.err()}")
+        return json.loads(output)
+
+    def remaining(self) -> list[str]:
+        return [n for n in (SERVICE, LOADER) if (self.root / f"state-{n}").exists()]
+
+    def stops(self, name: str) -> list[int]:
+        """Posicions de les ordres que aturen o eliminen el contenidor."""
+        return [
+            position
+            for position, args in enumerate(self.commands())
+            if args[0] in ("kill", "stop", "rm") and args[-1] == name
+        ]
+
+    def assert_service_stopped_first(self) -> None:
+        service, loader = self.stops(SERVICE), self.stops(LOADER)
+        self.assertTrue(service, self.commands())
+        if loader:
+            self.assertLess(service[0], loader[0], self.commands())
+
+
+class InterruptStopsServiceFirstTest(MeasureCase):
+    def test_tg101_signal_stops_the_service_without_waiting_for_its_reads(
+        self,
+    ) -> None:
+        for number in SIGNALS:
+            with self.subTest(number.name):
+                self.setUp()
+                self.await_load()
+                self.set("hang-exec-service")
+                self.set("hang-inspect-service")
+                sent = time.monotonic()
+                self.process.send_signal(number)
+                stop = self.find(
+                    lambda e: (
+                        e["args"][0] in ("kill", "stop", "rm")
+                        and e["args"][-1] == SERVICE
+                    ),
+                    REACTION_SECONDS,
+                )
+                reads = [e["args"] for e in self.log() if e["t"] > sent]
+                self.assertIsNotNone(
+                    stop,
+                    f"{REACTION_SECONDS} s després de {number.name} el servei encara "
+                    f"no s'ha aturat; ordres des de la senyal: {reads}",
+                )
+                self.unset("hang-exec-service")
+                self.unset("hang-inspect-service")
+                self.assertEqual(self.finish(), 1, self.err())
+                self.assertEqual(self.report()["aborted"], "interrupted")
+                self.assertEqual(self.remaining(), [])
+
+
+class HostMemoryWatchedWhileDockerHangsTest(MeasureCase):
+    def assert_killed_while_hung(self, name: str) -> None:
+        self.await_hung(name)
+        dropped = time.monotonic()
+        self.set("mem", str(CRITICAL_BELOW - 1))
+        kill = self.find(
+            lambda e: e["args"] == ["kill", SERVICE] and e["t"] >= dropped,
+            REACTION_SECONDS,
+        )
+        self.assertIsNotNone(
+            kill,
+            f"Amb {name} encallat i la memòria crítica, en {REACTION_SECONDS} s no "
+            f"hi ha hagut cap `docker kill {SERVICE}`",
+        )
+        self.unset(f"hang-{name}")
+        self.assertEqual(self.finish(), 1, self.err())
+        self.assertEqual(self.report()["aborted"], "host_memory")
+        self.assert_service_stopped_first()
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_kills_the_service_while_a_sampling_exec_hangs(self) -> None:
+        self.await_load()
+        self.set("hang-exec-service")
+        self.assert_killed_while_hung("exec-service")
+
+    def test_tg101_kills_the_service_while_the_api_inspect_hangs(self) -> None:
+        self.await_load()
+        self.set("hang-inspect-api")
+        self.assert_killed_while_hung("inspect-api")
+
+    def test_tg101_kills_the_service_while_an_exec_hangs_during_startup(self) -> None:
+        self.set("hang-exec-service")
+        self.start()
+        self.assert_killed_while_hung("exec-service")
+        self.assertNotIn(["start", "--attach", LOADER], self.commands())
+
+
+class CleanupTest(MeasureCase):
+    def test_tg101_removes_both_containers_after_a_complete_load(self) -> None:
+        self.set("load-seconds", "1.5")
+        self.start()
+        self.assertEqual(self.finish(), 0, self.err())
+        self.assertEqual(self.report()["verdict"], "compleix")
+        self.assertIn(["start", "--attach", LOADER], self.commands())
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_removes_both_containers_when_signalled_during_the_load(
+        self,
+    ) -> None:
+        for number in SIGNALS:
+            with self.subTest(number.name):
+                self.setUp()
+                self.await_load()
+                self.process.send_signal(number)
+                self.assertEqual(self.finish(), 1, self.err())
+                self.assertEqual(self.report()["aborted"], "interrupted")
+                self.assertEqual(self.remaining(), [])
+
+    def test_tg101_removes_the_service_when_signalled_while_it_starts(self) -> None:
+        for number in SIGNALS:
+            with self.subTest(number.name):
+                self.setUp()
+                self.set("hang-start-service")
+                self.start()
+                self.await_hung("start-service")
+                self.process.send_signal(number)
+                self.assertEqual(self.finish(), 1, self.err())
+                self.assertEqual(self.report()["aborted"], "interrupted")
+                self.assertEqual(self.remaining(), [])
+
+    def test_tg101_removes_both_containers_after_an_unexpected_exception(
+        self,
+    ) -> None:
+        self.await_load()
+        self.set("mem", "raise")
+        self.assertNotEqual(self.finish(), 0)
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_leaves_an_existing_container_untouched(self) -> None:
+        for name in (SERVICE, LOADER):
+            with self.subTest(name):
+                self.setUp()
+                self.set(f"state-{name}", "running")
+                self.start()
+                self.assertEqual(self.finish(), 2, self.err())
+                self.assertEqual(self.remaining(), [name])
+                for args in self.commands():
+                    self.assertIn(args[0], ("inspect", "ps"))
+
+    def test_tg101_does_not_start_without_enough_known_memory(self) -> None:
+        for value in (str(START_MINIMUM - 1), "none"):
+            with self.subTest(value):
+                self.setUp()
+                self.set("mem", value)
+                self.start()
+                self.assertEqual(self.finish(), 2, self.err())
+                self.assertEqual(self.remaining(), [])
+                for args in self.commands():
+                    self.assertIn(args[0], ("inspect", "ps"))
+
+    def test_tg101_leaves_nothing_when_memory_peak_is_unreadable(self) -> None:
+        self.set("peak-unreadable")
+        self.start()
+        self.assertEqual(self.finish(), 2, self.err())
+        self.assertEqual(self.remaining(), [])
+        self.assertNotIn(["start", "--attach", LOADER], self.commands())
+
+    def test_tg101_unhealthy_api_kills_the_service_first(self) -> None:
+        self.await_load()
+        self.set("api-unhealthy")
+        self.assertEqual(self.finish(), 1, self.err())
+        self.assertEqual(self.report()["aborted"], "api_unhealthy")
+        self.assertIn(["kill", SERVICE], self.commands())
+        self.assert_service_stopped_first()
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_failed_kill_prints_the_manual_command(self) -> None:
+        self.await_load()
+        self.set("kill-fails")
+        self.set("api-unhealthy")
+        self.assertEqual(self.finish(), 1, self.err())
+        self.assertIn(f"docker rm -f {SERVICE}", self.err())
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_creates_the_service_with_fixed_limits(self) -> None:
+        self.set("load-seconds", "0")
+        self.start()
+        self.finish()
+        created = next(a for a in self.commands() if a[0] == "create" and SERVICE in a)
+        for option, value in (
+            ("--memory", "2300m"),
+            ("--memory-swap", "2300m"),
+            ("--cpus", "1.0"),
+            ("--oom-score-adj", "1000"),
+            ("--pull", "never"),
+        ):
+            with self.subTest(option):
+                self.assertIn(option, created)
+                self.assertEqual(created[created.index(option) + 1], value)
 
 
 if __name__ == "__main__":
