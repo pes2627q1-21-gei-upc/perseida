@@ -23,6 +23,7 @@ Resoldre la issue #663 de Taiga: cada subscripció del xat prenia una connexió 
 - Els arnesos d'integració que munten `app.state.redis` també munten `app.state.redis_subscriptions`.
 - Tests adaptats al comportament nou: el recompte de `PUBLISH`/`PUBSUB NUMSUB` és per procés (presència i dues instàncies del xat directe) i, amb Redis refusant connexions noves, subscriure's a una sala fa servir la connexió compartida (criteri 11 de TG-63).
 - Suite completa del backend dues vegades seguides: 3.613 tests en verd i 99,35 % de cobertura.
+- 03/12: test d'integració que demana la issue (`test_websocket_redis.py`): 8 WebSockets (32 subscripcions) amb un pool de 5 connexions; un endpoint REST que fa servir el pool continua responent, es pot iniciar una sessió i els missatges arriben. Amb el `RedisPubSub` anterior falla amb `MaxConnectionsError: Too many connections`. Els tests es reanomenen `test_tg663_*` (convenció del backend). Suite completa: 3.617 tests en verd i 99 % de cobertura.
 
 ## Problemes trobats
 
