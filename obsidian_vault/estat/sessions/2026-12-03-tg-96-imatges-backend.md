@@ -37,6 +37,7 @@ Primera PR de TG-96: el backend accepta una imatge opcional en crear una publica
   - frontend: 3.483 tests i typecheck;
   - proxy: `test-upload-size.sh`, `test-public-pages.sh`, `test-rate-limit.sh` i `test-npm-startup.sh`;
   - la imatge Docker construïda, amb `/app/media` de l'`appuser`, i un volum nou on l'API pot escriure.
+  - mutation testing del domini canviat (mutmut, `posts`): 92,27 % (187 morts, 18 supervivents, 28 timeouts).
 
 ## Errors trobats
 
