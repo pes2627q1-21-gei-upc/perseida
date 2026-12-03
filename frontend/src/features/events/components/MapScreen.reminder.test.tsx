@@ -335,6 +335,11 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     await view.rerender(tree());
 
     expect(screen.queryByRole('alert')).toBeNull();
+
+    mockFocused = true;
+    await view.rerender(tree());
+
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows no error and opens nothing without ?eventId', async () => {
