@@ -68,3 +68,15 @@ class ReportableContent(Protocol):
         of an event she is not subscribed to or an outing she does not take part
         in)."""
         ...
+
+
+class ReportRateLimiter(Protocol):
+    """Per-user counter that limits how often content is reported."""
+
+    async def hit(self, user_id: uuid.UUID) -> bool:
+        """Count one report of ``user_id``; return False if the limit is exceeded.
+
+        Raises:
+            ExternalServiceError: if the counter is not available.
+        """
+        ...
