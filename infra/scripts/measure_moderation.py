@@ -326,9 +326,10 @@ def sample_cgroup() -> tuple[int | None, int | None]:
 def abort(owned: list[str]) -> None:
     """Mata primer el servei, que és qui gasta memòria, i després la càrrega."""
     # `owned` s'omple en ordre de creació: el servei és el primer.
-    for name in list(owned):
-        if docker("kill", name) is None:
-            warn(f"No s'ha pogut matar {name}. Feu-ho a mà: docker rm -f {name}")
+    failed = [name for name in list(owned) if docker("kill", name) is None]
+    # Els avisos, al final: escriure'ls es pot encallar i no ha d'ajornar cap `kill`.
+    for name in failed:
+        warn(f"No s'ha pogut matar {name}. Feu-ho a mà: docker rm -f {name}")
 
 
 def guard_host_memory(
@@ -348,8 +349,8 @@ def guard_host_memory(
             samples.append(available)
         if host_memory_critical(available):
             critical.set()
-            warn("Memòria del host crítica o il·legible: s'avorta.")
             abort(owned)
+            warn("Memòria del host crítica o il·legible: s'avorta.")
         elif stop.wait(SAMPLE_SECONDS):
             return
     # El primer `kill` pot haver arribat abans que el contenidor corregués: s'insisteix.
@@ -382,8 +383,8 @@ def watch(
         if used is not None:
             samples["used"].append(used)
         if guard_api and not api_healthy():
-            warn("L'API ha deixat d'estar healthy: s'avorta.")
             abort(owned)
+            warn("L'API ha deixat d'estar healthy: s'avorta.")
             return "api_unhealthy"
         critical.wait(SAMPLE_SECONDS)
     return None
