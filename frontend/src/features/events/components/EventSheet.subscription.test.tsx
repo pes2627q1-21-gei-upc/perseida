@@ -153,6 +153,55 @@ describe('EventSheet: follow the event (issue #666)', () => {
     ).toBeTruthy();
   });
 
+  // Review of the PR #218: from the map nothing else says it (gestio-errors).
+  it('says why the star is disabled when the subscriptions fail, and a retry enables it', async () => {
+    let failing = true;
+    api.mine = () =>
+      failing ? problemResponse(500, 'INTERNAL_ERROR') : jsonResponse([launchEvent]);
+    await renderSheet(launch);
+
+    expect(await screen.findByText(t('events.subscription.unavailable'))).toBeTruthy();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Alguna cosa ha anat malament. Torna-ho a provar.',
+    );
+    expect(
+      screen.getByRole('button', { name: follow(launchEvent.title), disabled: true }),
+    ).toBeTruthy();
+
+    failing = false;
+    await fireEvent.press(screen.getByRole('button', { name: t('events.retry') }));
+
+    expect(
+      await screen.findByRole('button', {
+        name: follow(launchEvent.title),
+        selected: true,
+        disabled: false,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText(t('events.subscription.unavailable'))).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('offers no retry when the failure of the subscriptions is not transient', async () => {
+    api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
+    await renderSheet(launch);
+
+    expect(await screen.findByText(t('events.subscription.unavailable'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('events.retry') })).toBeNull();
+  });
+
+  it('says nothing about the subscriptions while they load or once they are here', async () => {
+    let answer!: (response: Response) => void;
+    api.mine = () => new Promise<Response>((done) => (answer = done));
+    await renderSheet(launch);
+    await screen.findByRole('button', { name: follow(launchEvent.title), disabled: true });
+
+    expect(screen.queryByText(t('events.subscription.unavailable'))).toBeNull();
+    await act(async () => answer(jsonResponse([])));
+    await screen.findByRole('button', { name: follow(launchEvent.title), disabled: false });
+    expect(screen.queryByText(t('events.subscription.unavailable'))).toBeNull();
+  });
+
   it('follows the event when the star is pressed', async () => {
     // As the API: once followed, the subscriptions asked again have it.
     let followed: (typeof launchEvent)[] = [];
