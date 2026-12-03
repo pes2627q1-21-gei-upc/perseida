@@ -4,7 +4,7 @@ tipus: convencio
 estat: vigent
 data: "2026-12-03"
 us: ["TG-85", "TG-34", "TG-35", "TG-194", "TG-342", "TG-359", "TG-664", "TG-101"]
-font: "memòria §2.4; .github/workflows/ci.yml (PR #18, PR #24, PR #79, PR #82); frontend/package.json (script typecheck, TG-342); TG-194; TG-359; TG-664 (PR #176, release 0.3.0: Stryker cancel·lat als 60 min, 27/11/2026); job moderation de ci.yml i ruleset de develop (TG-101, 03/12/2026; review de la PR #225)"
+font: "memòria §2.4; .github/workflows/ci.yml (PR #18, PR #24, PR #79, PR #82); frontend/package.json (script typecheck, TG-342); TG-194; TG-359; TG-664 (PR #176, release 0.3.0: Stryker cancel·lat als 60 min, 27/11/2026); job moderation de ci.yml i ruleset de develop (TG-101, 03/12/2026; review de la PR #225); job moderation-image de ci.yml i infra/scripts/test-moderation-image.sh (TG-101, #512, branca feature/TG-101-moderation-imatge, 03/12/2026)"
 etiquetes: [convencio, qualitat, ruff, mypy, eslint, sonarqube]
 ---
 
@@ -45,11 +45,35 @@ Des de TG-359 (US #359), s'activen comprovacions de cobertura i mutation testing
 
 El job `moderation` de `.github/workflows/ci.yml` s'executa a les PR que canvien `infra/moderation/**` o el workflow, i a cada push cap a `develop` o `main`. Des d'`infra/moderation/` fa `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy`, `bandit` (gravetat mitjana o superior), `pip-audit` de les dependències de producció i `pytest` amb cobertura mínima del 80 %; a les PR, a més, `diff-cover` amb mínim del 90 % del codi nou. Els tests usen fakes i no descarreguen cap model. Publica l'artefacte `moderation-coverage`, que el job `sonar` descarrega. No inclou mutation testing.
 
-`moderation` no és al ruleset de `develop`, però bloqueja la fusió a través de `sonar`, que sí que és requerit: si falla o es cancel·la un job del qual depèn (`changes`, `backend`, `frontend` o `moderation`), `sonar` s'executa i falla en lloc d'ometre's, perquè un check omès compta com a superat (TG-101, 03/12/2026).
+`moderation` no és al ruleset de `develop`, però bloqueja la fusió a través de `sonar`, que sí que és requerit: si falla o es cancel·la un job del qual depèn (`changes`, `backend`, `frontend`, `moderation` o `moderation-image`), `sonar` s'executa i falla en lloc d'ometre's, perquè un check omès compta com a superat (TG-101, 03/12/2026).
+
+### Imatge Docker (job `moderation-image`)
+
+El job `moderation-image` construeix i prova la imatge de [[moderation]] **sense pesos**:
+
+- `hadolint` sobre `infra/moderation/Dockerfile`, amb `failure-threshold: warning`.
+- `bash infra/scripts/test-moderation-image.sh` (sense `--full`): construeix només l'etapa `runtime`. La CI no descarrega cap model; la imatge completa es prova en local amb `--full`.
+- `timeout-minutes: 45`.
+
+**Quan s'executa:** a cada push cap a `develop` o `main`, sempre; a les PR, només si canvia algun fitxer de la llista d'admesos del filtre `moderation_image`:
+
+- `infra/moderation/Dockerfile`
+- `infra/moderation/.dockerignore`
+- `infra/moderation/app/**/*.py`
+- `infra/moderation/pyproject.toml`
+- `infra/moderation/uv.lock`
+- `infra/moderation/MODELS_NOTICE.txt`
+- `infra/scripts/test-moderation-image.sh`
+- `.github/workflows/ci.yml`
+
+`sonar` en depèn: si `moderation-image` falla o es cancel·la, `sonar` falla.
+
+> [!note] Encara no executat a GitHub
+> A 03/12/2026 aquest job no s'ha executat mai a GitHub Actions; no se'n coneix el resultat ni la durada.
 
 ## SonarQube Cloud (implementat a TG-194)
 
-El workflow de CI, a cada PR cap a `develop` o `main`, executa el job `sonar` després dels jobs de `backend` i `frontend`. Aquest job descarrega els informes de cobertura (`backend/coverage.xml` i `frontend/coverage/lcov.info`) i executa l'escaneig de SonarQube Cloud amb `-Dsonar.qualitygate.wait=true`. Si el Quality Gate no se supera, el job falla i la PR no es pot fusionar.
+El workflow de CI, a cada PR i a cada push cap a `develop` o `main`, executa el job `sonar` després dels jobs `changes`, `backend`, `frontend`, `moderation` i `moderation-image`. Aquest job descarrega els informes de cobertura (`backend/coverage.xml`, `frontend/coverage/lcov.info` i `infra/moderation/coverage.xml`) i executa l'escaneig de SonarQube Cloud amb `-Dsonar.qualitygate.wait=true`. Si el Quality Gate no se supera, el job falla i la PR no es pot fusionar.
 
 - **Organització:** `pes2627q1-21-gei-upc`
 - **Projecte:** `pes2627q1-21-gei-upc_perseida`
