@@ -61,7 +61,7 @@ function mockEventsApi({ held = false } = {}) {
   const gate = new Promise<void>((resolve) => {
     releaseEvents = resolve;
   });
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const { pathname } = urlOf(input);
     if (held) await gate;
     if (pathname === '/api/outings') return jsonResponse(outingPage([]));
