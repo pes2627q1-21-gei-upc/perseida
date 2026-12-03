@@ -17,6 +17,7 @@ def _to_domain(row: PostRow, author_name: str | None) -> Post:
         text=row.text,
         created_at=row.created_at,
         edited_at=row.edited_at,
+        image_path=row.image_path,
     )
 
 
@@ -34,6 +35,7 @@ class SqlPostRepository:
             text=post.text,
             created_at=post.created_at,
             edited_at=post.edited_at,
+            image_path=post.image_path,
         )
         async with self._session_factory() as session, session.begin():
             session.add(row)

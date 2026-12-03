@@ -2761,7 +2761,7 @@
           "posts"
         ],
         "summary": "Publica un text en un esdeveniment",
-        "description": "Crea una publicació de text de la usuària de la sessió.",
+        "description": "Crea una publicació de la usuària de la sessió. Amb `multipart/form-data` pot portar una imatge (`image`), que el servidor redimensiona a un costat màxim de 2048 px i torna a codificar sense metadades (TG-96); amb JSON, només text.",
         "operationId": "create_event_post",
         "security": [
           {
@@ -2780,16 +2780,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PostTextRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "201": {
             "description": "La publicació creada.",
@@ -2822,7 +2812,7 @@
             }
           },
           "503": {
-            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2851,8 +2841,18 @@
               }
             }
           },
+          "413": {
+            "description": "La imatge passa de 5 MB (`IMAGE_TOO_LARGE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`).",
+            "description": "Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2868,6 +2868,36 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text pla de la publicació."
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Imatge opcional: JPEG, PNG o WebP de fins a 5 MB."
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostTextRequest"
               }
             }
           }
@@ -7101,6 +7131,18 @@
             ],
             "title": "Edited At",
             "description": "Última edició; `null` si no s'ha editat mai"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
           }
         },
         "type": "object",
@@ -7109,7 +7151,8 @@
           "author",
           "text",
           "created_at",
-          "edited_at"
+          "edited_at",
+          "image_url"
         ],
         "title": "PostResponse"
       },

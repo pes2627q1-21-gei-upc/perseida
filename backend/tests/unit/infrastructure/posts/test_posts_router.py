@@ -20,8 +20,8 @@ from app.domain.auth.models import GoogleIdentity
 from app.domain.posts.errors import (
     IMAGE_TOO_LARGE,
     INVALID_IMAGE,
-    POST_IMAGE_MAX_BYTES,
     POST_FORBIDDEN,
+    POST_IMAGE_MAX_BYTES,
     POST_NOT_FOUND,
     POST_TEXT_EMPTY,
     POST_TEXT_TOO_LONG,
@@ -157,7 +157,7 @@ async def test_create_post_returns_201_with_the_trimmed_post_of_the_session_user
     assert body["text"] == "Es veu Júpiter"
     assert body["author"] == {"id": str(ME.id), "name": "Ana"}
     assert body["edited_at"] is None
-    assert set(body) == {"id", "author", "text", "created_at", "edited_at"}
+    assert set(body) == {"id", "author", "text", "created_at", "edited_at", "image_url"}
     assert [str(p.id) for p in repo.posts.values()] == [body["id"]]
 
 
@@ -250,6 +250,7 @@ async def test_list_posts_returns_the_contract_fields() -> None:
             "text": "Cel net",
             "created_at": "2026-11-17T10:00:00Z",
             "edited_at": None,
+            "image_url": None,
         }
     ]
 
@@ -493,7 +494,9 @@ async def test_tg96_an_image_over_5_mb_is_413() -> None:
         response = await client.post(
             POSTS_OF_EVENT,
             data={"text": "Saturn"},
-            files={"image": ("big.jpg", b"x" * (POST_IMAGE_MAX_BYTES + 1), "image/jpeg")},
+            files={
+                "image": ("big.jpg", b"x" * (POST_IMAGE_MAX_BYTES + 1), "image/jpeg")
+            },
             headers=auth,
         )
 
@@ -530,7 +533,8 @@ async def test_tg96_a_file_that_is_not_an_image_is_422() -> None:
     ],
 )
 async def test_tg96_a_malformed_multipart_form_is_422(
-    fields: dict[str, tuple[str | None, object, str] | tuple[None, str]], field: str
+    fields: dict[str, tuple[str | None, bytes | str] | tuple[str, bytes, str]],
+    field: str,
 ) -> None:
     async for client, auth in _client(FakePostRepository()):
         response = await client.post(POSTS_OF_EVENT, files=fields, headers=auth)

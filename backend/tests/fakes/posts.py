@@ -67,7 +67,7 @@ class FakeRateLimiter:
 
 
 class FakeImageStore:
-    """PostImageStore fake: keeps the paths of the files it would have on disk (TG-96)."""
+    """PostImageStore fake: the files it would have on disk, by path (TG-96)."""
 
     def __init__(self, *, invalid: bool = False, fails_delete: bool = False) -> None:
         self.invalid = invalid

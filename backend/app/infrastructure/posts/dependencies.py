@@ -7,6 +7,7 @@ from starlette.requests import HTTPConnection
 from app.application.posts.post_service import PostService
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
 from app.infrastructure.events.repository import SqlEventRepository
+from app.infrastructure.images.image_store import LocalImageStore
 from app.infrastructure.posts.config import PostsSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 
@@ -31,6 +32,7 @@ def get_post_service(conn: HTTPConnection, settings: PostsSettingsDep) -> PostSe
             settings.posts_write_rate_limit_window_seconds,
             key_prefix="posts",
         ),
+        LocalImageStore(settings.media_root),
     )
 
 

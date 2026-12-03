@@ -521,6 +521,7 @@ async def test_tg96_a_file_that_cannot_be_removed_does_not_undo_the_deletion(
         await service.delete_post(post.id, AUTHOR_ID)
 
     assert post_repo.posts == {}
+    assert post.image_path is not None
     assert any(post.image_path in record.getMessage() for record in caplog.records)
 
 

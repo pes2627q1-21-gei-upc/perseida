@@ -63,5 +63,5 @@ async def test_tg645_service_limits_writes_with_the_posts_counter() -> None:
 
 
 def test_tg96_images_are_kept_in_the_media_folder_of_the_api_by_default() -> None:
-    # The Compose mounts the media_data volume at /app/media, the working dir of the API.
+    # The Compose mounts the media_data volume at /app/media, the API working dir.
     assert PostsSettings(_env_file=None).media_root == Path("media")
