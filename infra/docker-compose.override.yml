@@ -12,8 +12,8 @@ services:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
   moderation:
-    # `pull_policy: never` (heretat) construeix la imatge si falta, però no la reconstrueix:
-    # per recollir canvis cal `up --build`.
+    # Observat amb Compose 5.8.1 i un projecte mínim: amb `pull_policy: never` (heretat),
+    # construeix la imatge si falta, però per recollir canvis cal `up --build`.
     build: ./moderation
 
   db:

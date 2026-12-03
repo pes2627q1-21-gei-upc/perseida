@@ -107,6 +107,15 @@ El servei `moderation` té el perfil `moderation`: sense activar-lo no arrenca. 
 docker compose --profile moderation up -d --build moderation
 ```
 
+Per aturar i netejar també cal el perfil:
+
+```bash
+docker compose --profile moderation down                # tot el projecte
+docker compose --profile moderation rm -sf moderation   # només aquest servei
+```
+
+Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xarxa i surt amb codi 0 (observat amb Compose 5.8.1 i un projecte mínim).
+
 - En local, l'override construeix la imatge amb pesos. Sense `--build`, Compose la construeix si falta, però no la reconstrueix quan canvia el codi (observat només amb Compose 5.8.1 i un projecte mínim).
 - `docker-compose.yml` sol no construeix ni descarrega la imatge: `perseida-moderation:latest` ha de ser ja a la màquina.
 - No publica ports: només és a la xarxa `internal`. `api` no en depèn per arrencar.
