@@ -29,10 +29,9 @@ class IcalEventCalendarRenderer:
         vevent.add("DTSTART", start)
         vevent.add("DTEND", end)
         vevent.add("SUMMARY", event.title)
-        if event.source_url is not None:
+        if event.source_url is not None and event.source_url.startswith("https://"):
             description = f"{description}\n{event.source_url}"
-            if event.source_url.startswith("https://"):
-                vevent.add("URL", event.source_url)
+            vevent.add("URL", event.source_url)
         vevent.add("DESCRIPTION", description)
         vevent.add("CATEGORIES", [event.category.value])
         if event.location is not None:
