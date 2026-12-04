@@ -7,6 +7,7 @@ fixture has none of these fields: its launches must stay valid.
 """
 
 import json
+import logging
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -188,14 +189,53 @@ async def test_tg55_c3_a_configuration_without_a_usable_family_gives_null(
 
 
 @pytest.mark.parametrize("broken", ["Go", 7, [], {"name": 5}, {"name": "  "}])
-async def test_tg55_c3_a_badly_shaped_field_gives_null_and_keeps_the_launch(
-    source: LaunchLibraryEventSource, broken: Any
+async def test_tg55_c8_a_badly_shaped_field_gives_null_warns_and_keeps_the_launch(
+    source: LaunchLibraryEventSource, broken: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
-    draft = await fetch_one(source, lambda record: record.update(status=broken))
+    with caplog.at_level(
+        logging.WARNING, logger="app.infrastructure.events.launch_library"
+    ):
+        draft = await fetch_one(source, lambda record: record.update(status=broken))
 
     assert draft.technical_data is not None
     assert draft.technical_data["status"] is None
     assert draft.technical_data["provider"] == "ExPace"
+    assert technical_page()["results"][0]["id"] in caplog.text
+    assert "status" in caplog.text
+
+
+async def test_tg55_c8_a_family_with_an_unusable_shape_warns_and_keeps_the_launch(
+    source: LaunchLibraryEventSource, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(
+        logging.WARNING, logger="app.infrastructure.events.launch_library"
+    ):
+        draft = await fetch_one(
+            source,
+            lambda record: record["rocket"]["configuration"].update(families=["x"]),
+        )
+
+    assert draft.technical_data is not None
+    assert draft.technical_data["rocket_family"] is None
+    assert technical_page()["results"][0]["id"] in caplog.text
+    assert "rocket_family" in caplog.text
+
+
+async def test_tg55_c3_text_with_nul_is_discarded_with_a_warning(
+    source: LaunchLibraryEventSource, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(
+        logging.WARNING, logger="app.infrastructure.events.launch_library"
+    ):
+        draft = await fetch_one(
+            source, lambda record: record["mission"].update(type="Tech\x00nology")
+        )
+
+    assert draft.technical_data is not None
+    assert draft.technical_data["mission_type"] is None
+    assert draft.title.startswith("Kuaizhou 11")
+    assert technical_page()["results"][0]["id"] in caplog.text
+    assert "mission_type" in caplog.text
 
 
 async def test_tg55_c3_the_text_is_stripped(
