@@ -176,3 +176,20 @@ describe('a stale delete of an outing (TG-66, review of the PR 3)', () => {
     expect(queryClient.getQueryData(outingKeys.detail(myOuting.id))).toEqual(current);
   });
 });
+
+describe('a STALE_WRITE whose current outing has no id (TG-66, review of the PR 3)', () => {
+  it.each(['outing.update', 'outing.delete'])(
+    '%s keeps the detail and invalidates it, to read it again',
+    (kind) => {
+      const detailKey = outingKeys.detail(myOuting.id);
+      queryClient.setQueryData(detailKey, myOuting);
+
+      executor(kind).onStale!(entry(kind, myOuting.id, { client_updated_at: AT }), {
+        title: 'Sense id',
+      });
+
+      expect(queryClient.getQueryData(detailKey)).toEqual(myOuting);
+      expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
+    },
+  );
+});

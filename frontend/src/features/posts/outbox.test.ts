@@ -177,3 +177,23 @@ describe('a stale delete of a post (TG-66, review of the PR 3)', () => {
     expect(queryClient.getQueryState(postKeys.list(EVENT_ID))?.isInvalidated).toBe(true);
   });
 });
+
+describe('a STALE_WRITE whose current post has no id (TG-66, review of the PR 3)', () => {
+  it.each(['post.update', 'post.delete'])(
+    '%s keeps the list and invalidates it, to read it again',
+    (kind) => {
+      const list = {
+        pages: [{ items: [POST, OTHER], next_cursor: null }],
+        pageParams: [undefined],
+      };
+      queryClient.setQueryData(postKeys.list(EVENT_ID), list);
+
+      executor(kind).onStale!(entry(kind, POST.id, { event_id: EVENT_ID, client_updated_at: AT }), {
+        text: 'Sense id',
+      });
+
+      expect(queryClient.getQueryData(postKeys.list(EVENT_ID))).toEqual(list);
+      expect(queryClient.getQueryState(postKeys.list(EVENT_ID))?.isInvalidated).toBe(true);
+    },
+  );
+});
