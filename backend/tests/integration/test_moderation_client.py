@@ -53,13 +53,17 @@ def _capture_every_log(caplog: pytest.LogCaptureFixture) -> None:
         caplog.set_level(logging.DEBUG, logger=name)
 
 
-def assert_nothing_leaks(error: Exception, caplog: pytest.LogCaptureFixture) -> None:
+def assert_nothing_leaks(
+    error: Exception,
+    caplog: pytest.LogCaptureFixture,
+    sent: tuple[str, ...] = (TEXT,),
+) -> None:
     """Neither the content sent nor the answer reaches the error or the logs."""
     shown = "".join(traceback.format_exception(error))
     logged = "\n".join(
         [caplog.text, *(repr(record.__dict__) for record in caplog.records)]
     )
-    for secret in (TEXT, ANSWER_MARK):
+    for secret in (*sent, ANSWER_MARK):
         assert secret not in shown
         assert secret not in str(error)
         assert secret not in repr(error)
@@ -207,6 +211,27 @@ async def test_tg101_a_rejected_input_is_a_validation_error(
     assert raised.value.code == MODERATION_REJECTED_INPUT == "MODERATION_REJECTED_INPUT"
     assert route.call_count == 1
     assert_nothing_leaks(raised.value, caplog)
+
+
+@pytest.mark.parametrize("surrogate", ["\ud800", "\udc00"], ids=["high", "low"])
+@respx.mock
+async def test_tg101_a_lone_surrogate_is_a_rejected_input(
+    evaluator: ContentEvaluator,
+    caplog: pytest.LogCaptureFixture,
+    surrogate: str,
+) -> None:
+    head, tail = "synthetic-head-tg101", "synthetic-tail-tg101"
+    text = f"{head}{surrogate}{tail}"
+    route = respx.post(TEXT_URL).respond(json=ALLOW)
+
+    with pytest.raises(ValidationError) as raised:
+        await evaluator.evaluate_text(text)
+
+    assert raised.value.code == MODERATION_REJECTED_INPUT
+    assert not route.called
+    # A traceback or a log may show the content raw, in part or escaped.
+    escaped = surrogate.encode("unicode_escape").decode()
+    assert_nothing_leaks(raised.value, caplog, (text, head, tail, surrogate, escaped))
 
 
 # --- the service is unavailable: never an allow ---------------------------------
