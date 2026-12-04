@@ -318,6 +318,37 @@ describe('Quiz screen', () => {
     }
   });
 
+  it('TG-66 once the answer is saved for later, it stays chosen and nothing can be sent again', async () => {
+    const fetchSpy = mockApi(
+      [() => jsonResponse(quizQuestion)],
+      [() => jsonResponse(rightResult, 201)],
+    );
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+    await fireEvent.press(option('Venus'));
+
+    try {
+      onlineManager.setOnline(false);
+      await fireEvent.press(screen.getByRole('button', { name: SUBMIT }));
+      await screen.findByText('Resposta desada. Veuràs el resultat quan tinguis connexió.');
+
+      expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
+      for (const text of quizQuestion.options) {
+        expect(option(text)).toBeDisabled();
+      }
+
+      await fireEvent.press(option('Mart'));
+      await fireEvent.press(screen.getByRole('button', { name: SUBMIT }));
+
+      expect(option('Venus')).toBeChecked();
+      expect(option('Mart')).not.toBeChecked();
+      expect(await postedBodies(fetchSpy)).toEqual([]);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it('TG-61 c7 shows a translated error with a retry when the question cannot be loaded', async () => {
     mockApi([
       () => {
