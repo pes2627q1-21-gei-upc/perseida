@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Verdict(StrEnum):
@@ -21,7 +21,9 @@ class TextEvaluation(BaseModel):
 
 
 class ImageEvaluation(BaseModel):
-    """Verdict of an image and the score given by the service."""
+    """Verdict of an image and the score given by the service, from 0 to 1."""
+
+    model_config = ConfigDict(frozen=True)
 
     verdict: Verdict
-    score: float
+    score: float = Field(ge=0, le=1, allow_inf_nan=False)
