@@ -8,7 +8,7 @@ font: "prova manual a Chrome de la tasca #788 (export web servit amb el static.c
 fase: prova-manual
 capa: infra
 regressio: "infra/scripts/test-admin-headers.sh"
-commit: "23f3e91e"
+commit: "5fa993a1"
 llico: cap
 etiquetes: [error-testing]
 ---
