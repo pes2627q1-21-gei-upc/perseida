@@ -18,7 +18,7 @@ from app.application.moderation.errors import (
     MODERATION_UNAVAILABLE,
 )
 from app.application.shared.errors import ExternalServiceError
-from app.domain.moderation.models import TextEvaluation, Verdict
+from app.domain.moderation.models import ImageEvaluation, TextEvaluation, Verdict
 from app.domain.shared.errors import ValidationError
 
 TEXT_PATH = "/evaluate/text"
@@ -71,6 +71,9 @@ class HttpContentEvaluator:
                 MODERATION_UNAVAILABLE, "Moderation answered an unusable body"
             ) from None
         return TextEvaluation(verdict=answer.verdict, category=answer.category)
+
+    async def evaluate_image(self, image: bytes) -> ImageEvaluation:
+        raise NotImplementedError
 
     async def _post(self, path: str, **content: Any) -> bytes:
         """The body of the 200 answered to ``content``, or the port's error."""

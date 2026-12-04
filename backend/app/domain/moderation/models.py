@@ -18,3 +18,10 @@ class TextEvaluation(BaseModel):
 
     verdict: Verdict
     category: str | None
+
+
+class ImageEvaluation(BaseModel):
+    """Verdict of an image and the score given by the service."""
+
+    verdict: Verdict
+    score: float
