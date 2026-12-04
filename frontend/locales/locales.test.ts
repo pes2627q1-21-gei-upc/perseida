@@ -451,6 +451,7 @@ describe('Locales of the users administration (TG-78 TG-691)', () => {
     'suspendDialog.counter',
     'suspendDialog.errors.required',
     'suspendDialog.errors.tooLong',
+    'suspendDialog.errors.invalid',
     'suspendDialog.continue',
     'suspendDialog.cancel',
     'suspendDialog.back',

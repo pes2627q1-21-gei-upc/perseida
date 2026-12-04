@@ -11,12 +11,26 @@ import { useCurrentUser } from '../../../auth/hooks/useCurrentUser';
 import type { AdminUser, AdminUserPage } from '../../api/adminUsers';
 import { adminUserKeys } from '../../hooks/useAdminUsers';
 import { useReactivateUser, useSuspendUser } from '../../hooks/useAdminUserMutations';
-import { SuspendDialog } from './SuspendDialog';
+import { type ReasonError, SuspendDialog } from './SuspendDialog';
 import type { ScreenActions } from './UsersScreen';
 
 type PressableNode = ComponentRef<typeof Pressable>;
 type Dialog = 'suspend' | 'reactivate' | null;
 type ListCache = InfiniteData<AdminUserPage, string | undefined>;
+/** A reason the server refused: the dialog opens again with it and the error on the field. */
+interface RefusedReason {
+  text: string;
+  error: ReasonError;
+}
+
+/** The error of a 422 about the reason, or null if the failure is about something else. */
+function reasonErrorOf(error: unknown): ReasonError | null {
+  if (!isAppError(error) || error.status !== 422) return null;
+  if (error.code === 'SUSPENSION_REASON_EMPTY') return 'required';
+  if (error.code === 'SUSPENSION_REASON_TOO_LONG') return 'tooLong';
+  const about = error.fieldErrors?.some((item) => /(^|\.)reason$/.test(item.field));
+  return error.code === 'VALIDATION_ERROR' && about ? 'invalid' : null;
+}
 
 /** Catalan elides «de» before a vowel or an «h»: «d'Eva», «de Pol». */
 const STARTS_WITH_VOWEL = /^[aeiouhàèéíïòóúü]/i;
@@ -42,6 +56,7 @@ export function UserActions({
   const reactivate = useReactivateUser();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [refused, setRefused] = useState<RefusedReason | null>(null);
   const suspendButton = useRef<PressableNode>(null);
   const reactivateButton = useRef<PressableNode>(null);
   // The button to give the focus back to once the dialog is gone (never while it is open).
@@ -95,6 +110,7 @@ export function UserActions({
   const open = (which: Exclude<Dialog, null>) => {
     alert('');
     announce('');
+    setRefused(null);
     setDialog(which);
   };
   const cancel = () => {
@@ -102,7 +118,7 @@ export function UserActions({
     setDialog(null);
   };
 
-  const run = async (action: () => Promise<unknown>, success: string) => {
+  const run = async (action: () => Promise<unknown>, success: string, reason?: string) => {
     const opener = dialog;
     setDialog(null);
     try {
@@ -111,6 +127,16 @@ export function UserActions({
       // On success the opener is gone: the focus goes to the button that takes its place.
       returnTo.current = opener === 'suspend' ? 'reactivate' : 'suspend';
     } catch (error) {
+      // The server refused the reason: back to the field, with the text kept, and no message on
+      // the screen (the error is on the field, where the person can fix it).
+      const refusal = reason === undefined ? null : reasonErrorOf(error);
+      if (refusal && reason !== undefined) {
+        setRefused({ text: reason, error: refusal });
+        setDialog('suspend');
+        returnTo.current = null;
+        setSettled((n) => n + 1);
+        return;
+      }
       alert(
         isAppError(error)
           ? errorMessage(t, error.code, error.retryable)
@@ -157,11 +183,14 @@ export function UserActions({
       {dialog === 'suspend' ? (
         <SuspendDialog
           name={name}
+          initialReason={refused?.text}
+          initialError={refused?.error}
           onCancel={cancel}
           onConfirm={(reason) =>
             void run(
               () => suspend.mutateAsync({ userId: user.id, reason }),
               t('admin.users.feedback.suspended', { name }),
+              reason,
             )
           }
         />

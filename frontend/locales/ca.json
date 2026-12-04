@@ -278,7 +278,8 @@
         "counter": "{{count}}/{{max}}",
         "errors": {
           "required": "Escriu el motiu de la suspensió.",
-          "tooLong": "El motiu no pot passar de {{max}} caràcters."
+          "tooLong": "El motiu no pot passar de {{max}} caràcters.",
+          "invalid": "El motiu no és vàlid."
         },
         "continue": "Continua",
         "cancel": "Cancel·la",

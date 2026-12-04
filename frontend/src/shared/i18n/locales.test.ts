@@ -186,6 +186,7 @@ describe('locales', () => {
         'admin.users.suspendDialog.counter',
         'admin.users.suspendDialog.errors.required',
         'admin.users.suspendDialog.errors.tooLong',
+        'admin.users.suspendDialog.errors.invalid',
         'admin.users.suspendDialog.continue',
         'admin.users.suspendDialog.cancel',
         'admin.users.suspendDialog.back',

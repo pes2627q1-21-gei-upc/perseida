@@ -278,7 +278,8 @@
         "counter": "{{count}}/{{max}}",
         "errors": {
           "required": "Escribe el motivo de la suspensión.",
-          "tooLong": "El motivo no puede pasar de {{max}} caracteres."
+          "tooLong": "El motivo no puede pasar de {{max}} caracteres.",
+          "invalid": "El motivo no es válido."
         },
         "continue": "Continuar",
         "cancel": "Cancelar",
