@@ -528,15 +528,28 @@ describe('UserActions: fila optimista, error i anuncis (TG-78 criteri 13)', () =
     );
   });
 
-  it('shows the error in an assertive live region inside the row of that account', async () => {
+  // Review de la #231: outside the rows, because after some errors the row leaves the list.
+  it('shows the error in the assertive live region of the screen, not inside the row', async () => {
     suspend.mockRejectedValue(apiError('USER_NOT_FOUND', 404));
     await openSuspend();
     await fillReasonAndContinue('Insults al xat');
 
     await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
 
-    const alert = await within(rowOf(TARGET)).findByRole('alert');
-    expect(alert.props.accessibilityLiveRegion).toBe('assertive');
+    const region = screen.getByTestId('users-error');
+    await waitFor(() => expect(region).toHaveTextContent('No hem trobat aquest usuari.'));
+    expect(region.props.accessibilityLiveRegion).toBe('assertive');
+    expect(within(region).getByRole('alert')).toBeOnTheScreen();
+    expect(within(rowOf(TARGET)).queryByRole('alert')).toBeNull();
+  });
+
+  it('has the error region of the screen there from the start, empty', async () => {
+    await renderPage();
+
+    const region = screen.getByTestId('users-error');
+
+    expect(region.props.accessibilityLiveRegion).toBe('assertive');
+    expect(region).toHaveTextContent('');
   });
 
   it('does not show a success message when the API fails', async () => {
@@ -774,6 +787,90 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
   it('gives the focus to the title of the page when the reactivated row leaves the list (filter «Suspesos»)', async () => {
     await reactivateWithSuspendedFilter();
 
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedRole()).toBe('header');
+  });
+
+  // Review de la #231: some errors mean the account changed on the server meanwhile, so the refetch
+  // after the error takes the row away or changes its button. The error and the focus must survive.
+  /** The API refuses the action because the account is already in `change` on the server. */
+  function changedOnServer(
+    spy: jest.SpyInstance,
+    user: AdminUser,
+    change: Partial<AdminUser> | 'deleted',
+    code: string,
+    status = 409,
+  ) {
+    spy.mockImplementation(async () => {
+      const index = server.findIndex((u) => u.id === user.id);
+      if (change === 'deleted') server.splice(index, 1);
+      else Object.assign(server[index]!, change);
+      throw apiError(code, status);
+    });
+  }
+  const ALREADY_SUSPENDED: Partial<AdminUser> = {
+    status: 'suspended',
+    suspension: { reason: 'Spam', at: '2026-12-02T09:00:00Z', by: ME.id, by_display_name: 'Ana' },
+  };
+
+  it('keeps the error on the screen when the row leaves the list after it (filter «Actius», ACCOUNT_ALREADY_SUSPENDED)', async () => {
+    changedOnServer(suspend, TARGET, ALREADY_SUSPENDED, 'ACCOUNT_ALREADY_SUSPENDED');
+
+    await suspendWithActiveFilter();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('users-error')).toHaveTextContent('Aquest compte ja està suspès.'),
+    );
+  });
+
+  it('gives the focus to the title when the row leaves the list after an error (filter «Actius»)', async () => {
+    changedOnServer(suspend, TARGET, ALREADY_SUSPENDED, 'ACCOUNT_ALREADY_SUSPENDED');
+
+    await suspendWithActiveFilter();
+
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedRole()).toBe('header');
+  });
+
+  it('gives the focus to the title when the account no longer exists (USER_NOT_FOUND, no filter)', async () => {
+    changedOnServer(reactivate, SUSPENDED, 'deleted', 'USER_NOT_FOUND', 404);
+    await renderPage();
+    await press(buttonIn(SUSPENDED, 'Reactiva'));
+    sendEvent.mockClear();
+
+    await press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Reactiva' }),
+    );
+
+    await waitFor(() => expect(screen.queryByTestId(`user-row-${SUSPENDED.id}`)).toBeNull());
+    expect(screen.getByTestId('users-error')).toHaveTextContent('No hem trobat aquest usuari.');
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedRole()).toBe('header');
+  });
+
+  it('gives the focus to the button the row has now when the account changed meanwhile (no filter)', async () => {
+    changedOnServer(suspend, TARGET, ALREADY_SUSPENDED, 'ACCOUNT_ALREADY_SUSPENDED');
+    await openSuspend();
+    await fillReasonAndContinue('Insults al xat');
+    sendEvent.mockClear();
+
+    await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
+
+    await within(rowOf(TARGET)).findByRole('button', { name: 'Reactiva' });
+    expect(screen.getByTestId('users-error')).toHaveTextContent('Aquest compte ja està suspès.');
+    await waitFor(() => expect(focusTargets()).toHaveLength(1));
+    expect(focusedButton()).toBe('Reactiva');
+  });
+
+  it('gives the focus to the title when the account was banned meanwhile and has no buttons left', async () => {
+    changedOnServer(suspend, TARGET, { status: 'banned' }, 'ACCOUNT_NOT_SUSPENDABLE');
+    await openSuspend();
+    await fillReasonAndContinue('Insults al xat');
+    sendEvent.mockClear();
+
+    await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
+
+    await waitFor(() => expect(within(rowOf(TARGET)).getByText('Bloquejat')).toBeOnTheScreen());
     await waitFor(() => expect(focusTargets()).toHaveLength(1));
     expect(focusedRole()).toBe('header');
   });
