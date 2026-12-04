@@ -41,7 +41,9 @@ _ENDS_AT = "Fi (ISO 8601 amb zona horària); no pot ser anterior a l'inici"
 _EVENT_ID = "Esdeveniment astronòmic relacionat; null si no n'hi ha"
 _CLIENT_ID = (
     "Clau d'idempotència que genera el client. Si l'autora ja ha creat una sortida "
-    "amb aquesta clau, es retorna aquella (201) i no se'n crea cap altra."
+    "amb aquesta clau, es retorna aquella tal com es va crear la primera vegada "
+    "(201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea "
+    "cap altra."
 )
 _PLACE = (
     "Local recomanat triat com a lloc de trobada (nom i adreça); null si el lloc "

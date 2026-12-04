@@ -2095,7 +2095,7 @@ export interface components {
       event_id?: string | null;
       /**
        * Client Id
-       * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una sortida amb aquesta clau, es retorna aquella (201) i no se'n crea cap altra.
+       * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una sortida amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
        */
       client_id?: string | null;
     };
@@ -2311,7 +2311,7 @@ export interface components {
       text: string;
       /**
        * Client Id
-       * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una publicació amb aquesta clau, es retorna aquella (201) i no se'n crea cap altra.
+       * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una publicació amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
        */
       client_id?: string | null;
     };
