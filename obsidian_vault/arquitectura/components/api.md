@@ -64,7 +64,7 @@ Tres rutes sota `/api/admin/users`, **només per a `admin`** (`require_role(Role
 | Endpoint | Què fa |
 |---|---|
 | `GET /api/admin/users` | Pàgina de comptes no esborrats, dels més nous als més antics (`created_at` descendent i després `id`). Paràmetres: `q` (fins a 100 caràcters; cerca parcial sense distingir majúscules a `email` i `display_name`), `status`, `role`, `limit` (1 a 100, per defecte 25) i `cursor`. Resposta `{items, next_cursor}`; mai `google_sub`. 422 `VALIDATION_ERROR` si un paràmetre és fora de rang i 422 `INVALID_USER_CURSOR` si el cursor no l'ha emès l'API |
-| `PUT /api/admin/users/{user_id}/suspension` | Cos `{reason}` (1 a 500 caràcters, retallat de blancs). Suspèn un compte `active`, en tanca les sessions i retorna l'usuari. `suspended_at` i `suspended_by` els posa el servidor; qualsevol altre camp del cos s'ignora |
+| `PUT /api/admin/users/{user_id}/suspension` | Cos `{reason}`: text net amb `clean_user_text` ([[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss|ADR-0024]]), de 1 a 500 caràcters un cop net; no es retalla mai. Suspèn un compte `active`, en tanca les sessions i retorna l'usuari. `suspended_at` i `suspended_by` els posa el servidor; qualsevol altre camp del cos s'ignora. 400 si el cos no es pot llegir |
 | `DELETE /api/admin/users/{user_id}/suspension` | Reactiva un compte suspès i retorna l'usuari. Idempotent: si ja és `active`, 200 sense canvis. No restaura sessions |
 
 **Resposta d'un usuari:** `id`, `email`, `display_name`, `avatar_url`, `role`, `status`, `created_at`, `last_login_at` i `suspension` (`reason`, `at`, `by`, `by_display_name`) o `null` si no és suspès. `by_display_name` és el nom de qui va suspendre, perquè el panell no mostri mai un id; és `null` si aquesta persona no en té o s'ha esborrat.
@@ -81,10 +81,15 @@ Tres rutes sota `/api/admin/users`, **només per a `admin`** (`require_role(Role
 | 409 | `CANNOT_SUSPEND_ADMIN` | el compte és un altre administrador |
 | 409 | `ACCOUNT_ALREADY_SUSPENDED` | ja és suspès; el motiu no canvia |
 | 409 | `ACCOUNT_NOT_SUSPENDABLE` | el compte és `banned`, o l'estat ha canviat entremig i el reintent tampoc ha pogut desar |
-| 422 | `VALIDATION_ERROR` | `user_id` no és un UUID, o el motiu és buit, massa llarg o absent (`errors[]` per camp) |
+| 422 | `VALIDATION_ERROR` | `user_id` no és un UUID, o el cos és invàlid o sense motiu (`errors[]` per camp) |
+| 422 | `SUSPENSION_REASON_EMPTY` | el motiu no té text visible un cop net |
+| 422 | `SUSPENSION_REASON_TOO_LONG` | el motiu supera els 500 caràcters un cop net |
 | 503 | `SESSION_UNAVAILABLE` / `DATABASE_UNAVAILABLE` | no es pot comprovar la sessió o la base de dades no respon |
 
-Si Redis cau en suspendre, la resposta continua sent 200 (la suspensió ja és desada) i es registra un avís.
+- **Desat condicional:** la suspensió i la reactivació només es desen si l'estat guardat és encara el que s'ha llegit; si ha canviat, es torna a llegir el compte, es reaplica la regla i es reintenta una vegada.
+- **Sessions:** en suspendre, s'esborren totes les sessions del compte de Redis ([[0008-google-oauth2-pkce-jwks-i-sessio-propia|ADR-0008]]) i es publica la revocació per pub/sub perquè es tanquin els WebSocket oberts ([[0030-protocol-websocket-i-revocacio-per-pub-sub|ADR-0030]]). Si Redis cau, la resposta continua sent 200 (la suspensió ja és desada), es registra un avís i cada petició protegida rebutja el compte amb 403 `ACCOUNT_SUSPENDED`.
+- **Sense memòria cau:** les respostes porten `Cache-Control: no-store`, com tot `/api/admin` (vegeu [[#Seguretat (TG-45)]]).
+- Codi a `app/infrastructure/users/admin_router.py` i `app/application/users/admin_user_service.py`; catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`).
 
 **Rendiment conegut:** la taula `users` no té índex per a `created_at` ni per a la cerca (`ILIKE` sobre `email` i `display_name`, sense `pg_trgm`). Amb el volum actual és una cerca seqüencial acceptable; si el nombre de comptes creix, caldria un índex sobre `(created_at, id)` i un d'`pg_trgm` per a `q`. La cerca lliga `q` com a paràmetre i n'escapa `%`, `_` i `\` ([[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss]]).
 
@@ -248,22 +253,6 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 - **Límit de denúncies per usuària (TG-786):** 5 cada 60 s per defecte (`REPORTS_WRITE_RATE_LIMIT` i `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`), amb el port `ReportRateLimiter` i el `RedisSendRateLimiter` amb prefix `reports` ([[redis]]), com el límit d'escriptura dels posts (TG-645). Es comprova abans de cercar el contingut, perquè qui és al límit no pugui sondejar si un contingut existeix. En passar-se'n, 429 `RATE_LIMITED` amb `Retry-After` igual a la finestra (60 s), que és el màxim que cal esperar (decisió de Raquel, 03/12/2026). Si Redis cau, es deixa denunciar ([[0005-redis-nomes-com-a-cache-lazy|ADR-0005]]). A TG-80 (01/12/2026) es va decidir no posar-lo a la US i deixar-lo per a aquest seguiment.
 - **`Retry-After` als 429 de l'API:** `RateLimitedError` porta un `retry_after` opcional, i el handler d'errors el posa a la capçalera. Ara només l'envien les denúncies; el límit dels posts i el del xat no en porten.
 - Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`); vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
-
-## Gestió d'usuaris (TG-78)
-
-Llistat i suspensió de comptes per al panell d'administració. Només rol `admin` (`require_role`, que es comprova abans de cercar res). Codi a `app/infrastructure/users/admin_router.py` i `app/application/users/admin_user_service.py`; model a [[model-de-domini#Usuari (implementat)]]. Errors RFC 9457 comuns: 401 `INVALID_SESSION`, 403 `INSUFFICIENT_ROLE`, `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`, 503 `SESSION_UNAVAILABLE` o `DATABASE_UNAVAILABLE`.
-
-| Endpoint | Funció |
-|---|---|
-| `GET /api/admin/users` | Comptes no esborrats, del més nou al més antic, paginats per cursor opac (`limit` 1-100, 25 per defecte; `cursor` fins a 256 caràcters). Filtres: `q` (fins a 100 caràcters, sense NUL; cerca al correu o al nom amb `ILIKE` escapat), `status` i `role`. Cada element porta correu, nom, avatar, rol, estat, dates i `suspension` (`reason`, `at`, `by`, `by_display_name`) o `null`; mai el `google_sub`. 200 `{items, next_cursor}`; 422 `VALIDATION_ERROR` o `INVALID_USER_CURSOR` |
-| `PUT /api/admin/users/{user_id}/suspension` | Cos `{reason}` (fins a 500 caràcters un cop net; l'HTTP només talla els abusos a 2000 i la llargada real la decideix el domini). Suspèn el compte, en tanca les sessions i retorna el compte suspès; l'hora i l'administrador els posa el servidor. 400 si el cos no es pot llegir; 404 `USER_NOT_FOUND`; 409 `CANNOT_SUSPEND_SELF`, `CANNOT_SUSPEND_ADMIN`, `ACCOUNT_ALREADY_SUSPENDED` o `ACCOUNT_NOT_SUSPENDABLE`; 422 `VALIDATION_ERROR`, `SUSPENSION_REASON_EMPTY` o `SUSPENSION_REASON_TOO_LONG` |
-| `DELETE /api/admin/users/{user_id}/suspension` | Reactiva el compte i n'esborra els camps de suspensió. Idempotent: un compte actiu respon 200 sense canvis. 404 `USER_NOT_FOUND`; 409 `ACCOUNT_NOT_SUSPENDABLE` si està vetat |
-
-- **Desat condicional:** la suspensió i la reactivació només es desen si l'estat guardat és encara el que s'ha llegit; si ha canviat, es torna a llegir el compte, es reaplica la regla i es reintenta una vegada.
-- **Sessions:** en suspendre, s'esborren totes les sessions del compte de Redis ([[0008-google-oauth2-pkce-jwks-i-sessio-propia|ADR-0008]]) i es publica la revocació per pub/sub perquè es tanquin els WebSocket oberts ([[0030-protocol-websocket-i-revocacio-per-pub-sub|ADR-0030]]). Si Redis no respon, la suspensió es manté igualment: cada petició protegida llegeix l'estat de la base de dades i la rebutja amb 403 `ACCOUNT_SUSPENDED`.
-- **Auditoria:** cada suspensió i reactivació deixa un log amb els identificadors, sense correu ni motiu ([[0022-logging-json-global-amb-stdlib|ADR-0022]]).
-- **Sense memòria cau:** les respostes porten `Cache-Control: no-store`, com tot `/api/admin` (vegeu [[#Seguretat (TG-45)]]).
-- Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`).
 
 ## Supervisió del panell (TG-79)
 
