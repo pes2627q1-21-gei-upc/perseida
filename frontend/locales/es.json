@@ -591,7 +591,8 @@
       "loading": "Cargando la ficha técnica",
       "notAvailable": "no disponible",
       "sectionData": "Datos técnicos",
-      "sectionExplanation": "Por qué ocurre"
+      "sectionExplanation": "Por qué ocurre",
+      "phase": { "waxing": "Luna creciente", "waning": "Luna menguante" }
     }
   },
   "home": {

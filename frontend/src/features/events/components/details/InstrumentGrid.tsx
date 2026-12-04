@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { spacing } from '../../../../shared/theme';
 import { InstrumentCard, type InstrumentCardProps } from './InstrumentCard';
@@ -9,17 +9,18 @@ import { SectionHeading } from './SectionHeading';
 export const MIN_CELL = spacing.xxl * 3;
 const MAX_COLUMNS = 2;
 
+/** Two columns when two cells and their gap fit at the user's current text scale. */
+export function gridColumns(width: number, fontScale = 1) {
+  const minimumCellWidth = MIN_CELL * fontScale;
+  const fit = Math.floor((width + spacing.md) / (minimumCellWidth + spacing.md));
+  return Math.min(MAX_COLUMNS, Math.max(1, fit));
+}
+
 export interface InstrumentGroup {
   key: string;
   /** Title of the section, or `null` for a group without one. */
   heading: string | null;
   cards: (InstrumentCardProps & { key: string })[];
-}
-
-/** Two columns when two cards and their gap fit, one otherwise (small phone, 200 % text). */
-export function gridColumns(width: number) {
-  const fit = Math.floor((width + spacing.md) / (MIN_CELL + spacing.md));
-  return Math.min(MAX_COLUMNS, Math.max(1, fit));
 }
 
 function cellWidth(width: number | null, columns: number, featured: boolean) {
@@ -33,8 +34,9 @@ function cellWidth(width: number | null, columns: number, featured: boolean) {
  * window, so it is right inside the reading column; a featured card takes the whole row.
  */
 export function InstrumentGrid({ groups }: { groups: InstrumentGroup[] }) {
+  const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState<number | null>(null);
-  const columns = gridColumns(width ?? 0);
+  const columns = gridColumns(width ?? 0, fontScale);
 
   return (
     <View

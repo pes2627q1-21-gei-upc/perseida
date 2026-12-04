@@ -591,7 +591,8 @@
       "loading": "Loading the technical sheet",
       "notAvailable": "not available",
       "sectionData": "Technical data",
-      "sectionExplanation": "Why it happens"
+      "sectionExplanation": "Why it happens",
+      "phase": { "waxing": "Waxing Moon", "waning": "Waning Moon" }
     }
   },
   "home": {

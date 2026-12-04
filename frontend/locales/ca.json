@@ -591,7 +591,8 @@
       "loading": "Carregant la fitxa tècnica",
       "notAvailable": "no disponible",
       "sectionData": "Dades tècniques",
-      "sectionExplanation": "Per què passa"
+      "sectionExplanation": "Per què passa",
+      "phase": { "waxing": "Lluna creixent", "waning": "Lluna minvant" }
     }
   },
   "home": {

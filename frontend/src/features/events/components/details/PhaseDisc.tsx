@@ -1,8 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { phaseDiscPath } from '../../details/phaseDisc';
 import { radii, spacing, useTheme } from '../../../../shared/theme';
+import { phaseDiscPath } from '../../details/phaseDisc';
 
 // The disc is drawn on a 100 x 100 box centred on the origin, with room for the rim.
 const RADIUS = 46;
@@ -13,14 +14,13 @@ interface Props {
   illuminationPct: number | null;
   waxing: boolean | null;
   size?: number;
-  /** Says the phase to the screen reader. Without it the disc is decoration: the figure beside it tells. */
+  /** An optional more complete label, e.g. one that also includes the illumination. */
   accessibilityLabel?: string;
 }
 
 /**
- * The phase of the Moon as a disc: the lit part in the moon colour of the theme, the dark part
- * a shade of the text colour, a rim around both. The glow around the lit part is the only soft
- * light of the card.
+ * The phase of the Moon as a disc: the lit part uses the theme glow and the opaque shadow uses
+ * a semantic surface token with at least 3:1 contrast. Waxing or waning is named for screen readers.
  */
 export function PhaseDisc({
   illuminationPct,
@@ -28,10 +28,17 @@ export function PhaseDisc({
   size = DEFAULT_SIZE,
   accessibilityLabel,
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, name } = useTheme();
+  const { t } = useTranslation();
   const lit = phaseDiscPath(illuminationPct, waxing, RADIUS);
-  const a11y = accessibilityLabel
-    ? ({ accessible: true, accessibilityRole: 'image', accessibilityLabel } as const)
+  const shadowColor = name === 'dia' ? colors.text.primary : colors.surface.glassSolid;
+  const phaseLabel =
+    accessibilityLabel ??
+    (waxing === null
+      ? undefined
+      : t(waxing ? 'events.details.phase.waxing' : 'events.details.phase.waning'));
+  const a11y = phaseLabel
+    ? ({ accessible: true, accessibilityRole: 'image', accessibilityLabel: phaseLabel } as const)
     : ({
         accessibilityElementsHidden: true,
         importantForAccessibility: 'no-hide-descendants',
@@ -53,8 +60,7 @@ export function PhaseDisc({
           cx={0}
           cy={0}
           r={RADIUS}
-          fill={colors.text.primary}
-          fillOpacity={0.22}
+          fill={shadowColor}
           stroke={colors.text.secondary}
           strokeWidth={2}
         />
