@@ -17,6 +17,7 @@ import httpx
 import pytest
 import respx
 
+import app.infrastructure.events.usno_local as usno_local
 from app.domain.events.ports import SolarEclipseLocalCircumstances
 from app.infrastructure.events.usno_local import (
     FAILURE_TTL_SECONDS,
@@ -106,6 +107,23 @@ async def test_tg55_no_eclipse_that_day_is_none_and_is_cached_long(
 ) -> None:
     route = respx.get(USNO_LOCAL_URL).mock(
         return_value=httpx.Response(400, json=NO_ECLIPSE)
+    )
+
+    assert await adapter.get(date(2026, 8, 13), 41.39, 2.17) is None
+    assert await adapter.get(date(2026, 8, 13), 41.39, 2.17) is None
+
+    assert route.call_count == 1
+    assert set(cache.ttls.values()) == {LOCAL_TTL_SECONDS}
+
+
+@respx.mock
+async def test_tg55_eclipse_not_visible_is_none_and_is_cached_long(
+    adapter: UsnoSolarEclipseLocal, cache: FakeCache
+) -> None:
+    route = respx.get(USNO_LOCAL_URL).mock(
+        return_value=httpx.Response(
+            400, json={"error": "Eclipse not visible from selected location"}
+        )
     )
 
     assert await adapter.get(date(2026, 8, 13), 41.39, 2.17) is None
@@ -269,6 +287,59 @@ async def test_tg55_a_failure_is_remembered_briefly_not_as_a_circumstance(
     route.mock(return_value=httpx.Response(200, json=PARTIAL))
     assert await adapter.get(DAY, 41.39, 2.17) is not None
     assert route.call_count == 2
+
+
+@respx.mock
+async def test_tg55_http_call_has_a_ten_second_total_timeout(
+    adapter: UsnoSolarEclipseLocal,
+    cache: FakeCache,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Keep the test fast while exercising the same total-timeout boundary.
+    monkeypatch.setattr(usno_local, "_TOTAL_TIMEOUT_SECONDS", 1, raising=False)
+    started = asyncio.Event()
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        started.set()
+        await asyncio.sleep(1.5)
+        return httpx.Response(200, json=PARTIAL)
+
+    respx.get(USNO_LOCAL_URL).mock(side_effect=slow)
+
+    assert await adapter.get(DAY, 41.39, 2.17) is None
+
+    assert started.is_set()
+    assert list(cache.ttls.values()) == [FAILURE_TTL_SECONDS]
+
+
+@respx.mock
+async def test_tg55_outbound_usno_limit_is_global_30_per_minute_with_burst_5(
+    adapter: UsnoSolarEclipseLocal,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr(
+        usno_local,
+        "time",
+        type("Clock", (), {"monotonic": staticmethod(lambda: now[0])}),
+        raising=False,
+    )
+    route = respx.get(USNO_LOCAL_URL).mock(
+        return_value=httpx.Response(200, json=PARTIAL)
+    )
+
+    initial = [
+        await adapter.get(DAY, 41.0 + index * 0.1, 2.0)
+        for index in range(7)
+    ]
+
+    assert all(result is not None for result in initial[:5])
+    assert initial[5:] == [None, None]
+    assert route.call_count == 5
+
+    now[0] += 2
+    assert await adapter.get(DAY, 42.0, 2.0) is not None
+    assert route.call_count == 6
 
 
 @respx.mock

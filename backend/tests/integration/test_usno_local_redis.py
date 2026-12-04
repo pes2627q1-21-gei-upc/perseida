@@ -76,6 +76,30 @@ async def test_tg55_the_circumstances_are_cached_in_redis_for_a_week(
         await redis.delete(key)
 
 
+async def test_tg55_not_visible_eclipse_result_is_cached_in_redis_for_a_week(
+    redis: Redis, day: date
+) -> None:
+    key = f"cache:eclipse:local:{day.isoformat()}:41.4:2.2"
+    async with httpx.AsyncClient() as http:
+        adapter = UsnoSolarEclipseLocal(http, RedisCache(redis, 3600))
+        with respx.mock:
+            route = respx.get(USNO_LOCAL_URL).mock(
+                return_value=httpx.Response(
+                    400,
+                    json={"error": "Eclipse not visible from selected location"},
+                )
+            )
+
+            assert await adapter.get(day, 41.39, 2.17) is None
+            assert await adapter.get(day, 41.39, 2.17) is None
+
+        assert route.call_count == 1
+        assert await redis.get(key) == "null"
+        ttl = await redis.ttl(key)
+        assert LOCAL_TTL_SECONDS - 60 < ttl <= LOCAL_TTL_SECONDS
+        await redis.delete(key)
+
+
 async def test_tg55_a_failure_is_cached_for_a_minute_and_not_as_a_value(
     redis: Redis, day: date
 ) -> None:
