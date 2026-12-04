@@ -24,7 +24,9 @@ DOCS_CSP = (
 DOCS_PATHS = ("/api/docs", "/api/redoc")
 # One year; browsers only honour HSTS over HTTPS (TLS ends at nginx-proxy-manager).
 HSTS = "max-age=31536000; includeSubDomains"
-NO_STORE_PREFIXES = ("/api/auth", "/api/users")
+# Credentials and personal data; /api/admin answers e-mails, suspension reasons and
+# reports (TG-78).
+NO_STORE_PREFIXES = ("/api/auth", "/api/users", "/api/admin")
 
 STATIC_HEADERS = {
     "X-Content-Type-Options": "nosniff",
