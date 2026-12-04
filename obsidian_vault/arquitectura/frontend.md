@@ -316,6 +316,30 @@ SQLite local com a outbox i cache de lectura, sincronitzats més tard amb polít
 
 TG-66 (en curs, 5 PR apilades). La PR 1 deixa a punt el backend (`client_id` i `client_updated_at`, 409 `STALE_WRITE`, [[api#Escriptures sense connexió (TG-66)]]) i la web: `expo-sqlite` 58.0.18, `.wasm` com a asset de Metro i les capçaleres COOP/COEP al servidor de desenvolupament (`metro.config.js`) i a [[nginx-proxy-manager#Aïllament entre orígens per a expo-sqlite (TG-66)]]. El codi offline de l'app (`shared/offline`) arriba a les PR 2 a 5.
 
+**PR 2 (tasques #789 i #790).** Tot és a `src/shared/offline/`, que no importa res de `features/`:
+
+- **Base local** (`db.ts`): `openOfflineDb()` obre `perseida-offline.db` una sola vegada i fa les migracions amb `PRAGMA user_version`. La v1 crea les taules `outbox` i `query_cache`; aquesta segona no s'omple fins a la PR 5. En obrir la base, les files que han quedat en `sending` tornen a `pending`.
+- **Esborrat:** `wipeOfflineDb()` buida les dues taules. La crida `clearSession()`, és a dir, el logout i el 401 `INVALID_SESSION`, i si falla no bloqueja el tancament de la sessió.
+- **Web sense aïllament (Safari):** fa servir un magatzem en memòria (`memoryOutboxStore.ts`) amb la mateixa interfície `OutboxStore`. `isOfflineStoragePersistent()` diu si la cua es conserva. L'avís a la persona arriba a la PR 5.
+- **Connexió:** `useConnectivity()`, sobre `expo-network` 58.0.6, retorna `online` o `offline`. Si l'estat encara no se sap, compta `online`. També alimenta l'`onlineManager` de TanStack Query, amb una lectura inicial perquè, si l'app arrenca sense xarxa, les consultes comencin aturades.
+- **`OfflineBanner`** (a `(app)/_layout.tsx`): franja de vidre a dalt de tot, dins de l'àrea segura, amb el mateix patró que `NotificationsNotice`. La regió viva (`polite`/`status`) es manté sempre muntada; a iOS, que no en té, es fa servir `announceForAccessibility`. Textos a `offline.banner` (ca, es i en), aprovats per Raquel.
+- **Motor de la cua** (`outbox.ts`): `enqueue`, `registerExecutor`, `drain`, `retry`, `discard` i `subscribe`. Sempre treballa amb el `userId` de la sessió: mai llegeix ni envia una fila d'una altra persona.
+  - Envia en ordre FIFO, amb un sol `drain` alhora.
+  - Fusió: crear + editar dona un sol crear amb el payload combinat (`{...create, ...update}`), i crear + esborrar no deixa res. Només es fusiona si el crear és `pending` i té `attempts = 0`: un crear ja intentat potser va arribar al servidor. La fusió és **condicional a l'store** (`merge` i `removeUntried` amb `status='pending' AND attempts=0`). Si no toca cap fila, l'operació s'insereix a part. `save` mai reescriu el `payload`, i l'enviament rellegeix la fila després de marcar-la `sending`, així que una edició que es creua amb l'enviament no es perd (revisió de la PR 2, 04/12/2026).
+  - Un error reintentable atura el buidatge i el reprèn amb espera exponencial i jitter (base d'1 s, sostre de 5 min).
+  - Un error no reintentable deixa l'operació `failed` amb el codi d'error.
+  - Un 409 `STALE_WRITE` treu l'operació, passa `current` (que ara també és a `AppError.current`) a l'executor i emet l'esdeveniment `stale`.
+  - Un `kind` sense executor es queda `pending`.
+  - Un error que no és `AppError` deixa l'operació `failed` amb `INTERNAL_ERROR`.
+  - Si l'store o `onStale` fallen, l'operació torna a `pending` i cap promesa queda rebutjada sense gestionar.
+  - Quan una operació torna de `sending` a `pending` (l'app es va tancar a mig enviament, o hi va haver una excepció), es compta com a intentada (`attempts >= 1`). Potser ja va arribar al servidor, així que no s'hi fusiona res.
+  - Si un error reintentable atura el `drain`, el reintent s'espera al backoff, encara que mentrestant s'hagi demanat un altre `drain`.
+  - Si es demana un `drain` mentre n'acaba un altre, el bucle torna a començar (marca `again`).
+  - Sense connexió, ni el primer pla ni el temporitzador de reintent envien res. La recuperació de la connexió ja engega el `drain`.
+  - La migració v1 és idempotent (`CREATE TABLE IF NOT EXISTS`, `user_version < 1`). Un error en obrir la base no la deixa memoritzada, i la pròxima obertura ho torna a provar.
+- **`useOutboxSync(userId)`:** buida la cua en arrencar, quan es recupera la connexió i quan l'app torna al primer pla. El `userId` surt de `useCurrentUser(isReady)`. Fins que la PR 5 persisteixi la cache, una arrencada en fred sense xarxa no té `userId` (decisió de Raquel, 04/12/2026).
+- **Tests:** hi ha `__mocks__/expo-sqlite.js` (sobre el `node:sqlite` de Node) i `__mocks__/expo-network.ts`, activats amb `jest.mock` a `jest.setup.js`. Els tests de propietats de la cua són amb fast-check 4.11.0.
+
 ## Panell d'administració
 
 SPA amb React Native Web: gestió i suspensió d'usuaris, supervisió d'esdeveniments publicats, mètriques d'ús i cua de revisió d'informes. Accés per rol. El bundle estàtic el serveix [[nginx-proxy-manager]] ([[0009-nginx-proxy-manager-serveix-media-i-spa-admin]]).
