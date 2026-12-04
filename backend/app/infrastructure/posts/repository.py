@@ -22,7 +22,9 @@ def _to_domain(row: PostRow, author_name: str | None) -> Post:
         text=row.text,
         created_at=row.created_at,
         edited_at=row.edited_at,
-        updated_at=row.updated_at,
+        # NOT NULL in the table; a row built in memory without it gets the value
+        # the migration gave the stored posts, COALESCE(edited_at, created_at).
+        updated_at=row.updated_at or row.edited_at or row.created_at,
         client_id=row.client_id,
     )
 
