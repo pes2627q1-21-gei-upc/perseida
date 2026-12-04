@@ -10,7 +10,7 @@ executable del PATH, que anota cada ordre i permet fer-les fallar o encallar-les
 qualsevol ordre; una llista buida vol dir que compleix. La latència i la memòria anònima
 s'informen però no decideixen: per això no formen part de `Measurement`.
 
-    memory           el pic de memòria (`memory.peak`) supera 2,2 GiB
+    memory           `max` de `memory.events` > 0: el servei ha tocat el límit
     oom              `State.OOMKilled` o `oom_kill` > 0 a `memory.events`
     restarts         el contenidor s'ha reiniciat
     requests_failed  ha fallat alguna petició
@@ -22,11 +22,17 @@ s'informen però no decideixen: per això no formen part de `Measurement`.
 Les 51 peticions de fora de la sèrie són 3 imatges soltes i 2 tandes de 3 ràfegues de
 6 textos i 2 imatges.
 
+La VM de producció té un kernel 5.15 (cgroup v2), sense `memory.peak`: el `docker` fals
+es comporta igual i llegir-lo sempre falla. El límit del contenidor del servei (2252 MiB,
+no més de 2,2 GiB) fa de llindar. Sense `memory.events`, o sense `max`, falta una dada.
+
 `can_start()` només deixa començar amb 2,4 GiB o més de memòria disponible, i
 `host_memory_critical()` la dona per crítica per sota de 150 MiB. Sense la dada, no es
 comença i es considera crítica.
 """
 
+import builtins
+import io
 import json
 import os
 import shutil
@@ -37,16 +43,16 @@ import tempfile
 import time
 import unittest
 from collections.abc import Callable
+from contextlib import redirect_stdout
 from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import measure_moderation  # noqa: E402
 from measure_moderation import Measurement, verdict  # noqa: E402
-
-LIMIT = int(2.2 * 1024**3)
 
 START_MINIMUM = int(2.4 * 1024**3)
 CRITICAL_BELOW = 150 * 1024**2
@@ -57,6 +63,7 @@ LOADER = measure_moderation.LOADER
 API = measure_moderation.API
 SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 PLENTY = str(8 * 1024**3)
+READ_EVENTS = ["exec", SERVICE, "cat", "/sys/fs/cgroup/memory.events"]
 # Una ordre encallada ho està molt més que el marge que es dona per reaccionar.
 HANG_SECONDS = 20
 REACTION_SECONDS = 5
@@ -140,7 +147,7 @@ elif command == "start":
         time.sleep(0.05)
     for _ in range(251):
         print(json.dumps({"kind": "text", "seconds": 0.1, "error": None}))
-    print(json.dumps({"done": True, "loader_peak_bytes": 1}))
+    print(json.dumps({"done": True}))
     set_state(target, "exited")
 elif command == "exec":
     hang("exec-service")
@@ -148,16 +155,21 @@ elif command == "exec":
         fail()
     for path in args[3:]:
         name = path.rsplit("/", 1)[-1]
-        if name == "memory.peak":
-            if flag("peak-unreadable"):
-                fail()
-            print(1024**3)
-        elif name == "memory.current":
+        if name == "memory.current":
             print(1024**3)
         elif name == "memory.stat":
             print("anon 1000\ninactive_file 10")
+        elif name == "memory.events":
+            if flag("events-unreadable"):
+                fail()
+            custom = root / "memory-events"
+            if custom.exists():
+                print(custom.read_text())
+            else:
+                print("low 0\nhigh 0\nmax 0\noom 0\noom_kill 0")
         else:
-            print("oom 0\noom_kill 0")
+            # Kernel 5.15: no hi ha `memory.peak`; qualsevol altre fitxer tampoc.
+            fail()
 elif command == "kill":
     if flag("kill-fails") or state(target) != "running":
         fail()
@@ -217,7 +229,7 @@ sys.exit(measure_moderation.main())
 def passing() -> Measurement:
     """Una càrrega completa que compleix: 200 textos de sèrie i 51 + 200 peticions."""
     return Measurement(
-        peak_bytes=1024**3,
+        memory_max_events=0,
         oom_killed=False,
         oom_kills=0,
         restarts=0,
@@ -264,11 +276,13 @@ class VerdictTest(unittest.TestCase):
     def test_tg101_reports_short_series_and_incomplete_load_together(self) -> None:
         self.assert_reasons(["incomplete_load", "too_few_texts"], texts=199)
 
-    def test_tg101_complies_with_a_peak_of_exactly_2_2_gib(self) -> None:
-        self.assert_reasons([], peak_bytes=LIMIT)
+    def test_tg101_fails_when_the_service_has_hit_its_memory_limit(self) -> None:
+        for count in (1, 5000):
+            with self.subTest(count):
+                self.assert_reasons(["memory"], memory_max_events=count)
 
-    def test_tg101_fails_with_one_byte_over_2_2_gib(self) -> None:
-        self.assert_reasons(["memory"], peak_bytes=LIMIT + 1)
+    def test_tg101_fails_without_the_max_counter(self) -> None:
+        self.assert_reasons(["missing_data"], memory_max_events=None)
 
     def test_tg101_fails_when_docker_reports_oom_killed(self) -> None:
         self.assert_reasons(["oom"], oom_killed=True)
@@ -312,7 +326,7 @@ class VerdictTest(unittest.TestCase):
                 "too_few_texts",
             ],
             texts=199,
-            peak_bytes=LIMIT + 1,
+            memory_max_events=3,
             oom_killed=True,
             oom_kills=1,
             restarts=2,
@@ -322,7 +336,7 @@ class VerdictTest(unittest.TestCase):
     def test_tg101_missing_data_does_not_hide_the_other_reasons(self) -> None:
         self.assert_reasons(
             ["missing_data", "memory", "restarts"],
-            peak_bytes=LIMIT + 1,
+            memory_max_events=1,
             restarts=1,
             oom_killed=None,
         )
@@ -385,6 +399,33 @@ class HostMemoryCriticalTest(unittest.TestCase):
 
     def test_tg101_unknown_available_memory_is_critical(self) -> None:
         self.assertIs(measure_moderation.host_memory_critical(None), True)
+
+
+class LoaderWithoutMemoryPeakTest(unittest.TestCase):
+    """`run_load()` en un kernel sense `memory.peak`, sense cap petició real."""
+
+    def test_tg101_load_ends_with_done_without_memory_peak(self) -> None:
+        real_open = io.open
+
+        def kernel_5_15(file: Any, *args: Any, **kwargs: Any) -> Any:
+            if str(file).endswith("memory.peak"):
+                raise FileNotFoundError(2, "No such file or directory", str(file))
+            return real_open(file, *args, **kwargs)
+
+        output = io.StringIO()
+        with (
+            mock.patch.object(measure_moderation, "wait_until_ready"),
+            mock.patch.object(measure_moderation, "send_text") as send_text,
+            mock.patch.object(measure_moderation, "send_image"),
+            mock.patch.object(io, "open", kernel_5_15),
+            mock.patch.object(builtins, "open", kernel_5_15),
+            redirect_stdout(output),
+        ):
+            measure_moderation.run_load(1)
+
+        self.assertTrue(send_text.called)
+        lines = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(lines, [{"done": True}])
 
 
 def read_log(root: Path) -> list[dict[str, Any]]:
@@ -707,13 +748,14 @@ class BlockedTerminalTest(MeasureCase):
                 self.assert_exits_without_draining(1)
                 self.assertEqual(self.report()["aborted"], "interrupted")
 
-    def test_tg101_unreadable_peak_removes_the_service_with_a_blocked_terminal(
+    def test_tg101_unreadable_events_removes_the_service_with_a_blocked_terminal(
         self,
     ) -> None:
-        self.set("peak-unreadable")
+        self.set("events-unreadable")
         self.start_with_blocked_stderr()
         self.assert_exits_without_draining(2)
         self.assertIn(["start", SERVICE], self.commands())
+        self.assertIn(READ_EVENTS, self.commands())
         self.assertNotIn(["start", "--attach", LOADER], self.commands())
 
     def test_tg101_failed_load_create_removes_the_service_with_a_blocked_terminal(
@@ -723,6 +765,11 @@ class BlockedTerminalTest(MeasureCase):
         self.start_with_blocked_stderr()
         self.assert_exits_without_draining(2)
         self.assertIn(["start", SERVICE], self.commands())
+        # Ha de sortir per la creació fallida, no abans.
+        self.assertTrue(
+            any(a[0] == "create" and LOADER in a for a in self.commands()),
+            self.commands(),
+        )
         self.assertNotIn(["start", "--attach", LOADER], self.commands())
 
     def test_tg101_failed_removal_does_not_stop_the_next_one_with_a_blocked_terminal(
@@ -918,11 +965,13 @@ class CleanupTest(MeasureCase):
                 for args in self.commands():
                     self.assertIn(args[0], ("inspect", "ps"))
 
-    def test_tg101_leaves_nothing_when_memory_peak_is_unreadable(self) -> None:
-        self.set("peak-unreadable")
+    def test_tg101_leaves_nothing_when_memory_events_is_unreadable(self) -> None:
+        self.set("events-unreadable")
         self.start()
         self.assertEqual(self.finish(), 2, self.err())
         self.assertEqual(self.remaining(), [])
+        self.assertIn(READ_EVENTS, self.commands())
+        self.assertIn("memory.events", self.err())
         self.assertNotIn(["start", "--attach", LOADER], self.commands())
 
     def test_tg101_unhealthy_api_kills_the_service_first(self) -> None:
@@ -956,8 +1005,8 @@ class CleanupTest(MeasureCase):
         self.finish()
         created = next(a for a in self.commands() if a[0] == "create" and SERVICE in a)
         for option, value in (
-            ("--memory", "2300m"),
-            ("--memory-swap", "2300m"),
+            ("--memory", "2252m"),
+            ("--memory-swap", "2252m"),
             ("--cpus", "1.0"),
             ("--oom-score-adj", "1000"),
             ("--pull", "never"),
@@ -965,6 +1014,78 @@ class CleanupTest(MeasureCase):
             with self.subTest(option):
                 self.assertIn(option, created)
                 self.assertEqual(created[created.index(option) + 1], value)
+
+    def test_tg101_creates_the_loader_with_its_own_limits(self) -> None:
+        self.set("load-seconds", "0")
+        self.start()
+        self.finish()
+        created = next(
+            (a for a in self.commands() if a[0] == "create" and LOADER in a), None
+        )
+        self.assertIsNotNone(created, self.err())
+        for option in ("--memory", "--memory-swap"):
+            with self.subTest(option):
+                self.assertEqual(created[created.index(option) + 1], "128m")
+
+
+class MemoryEventsVerdictTest(MeasureCase):
+    """El veredicte surt de `memory.events` llegit quan la càrrega ja ha acabat."""
+
+    def finish_after_changing(self, name: str, value: str = "") -> int:
+        # El canvi arriba amb la càrrega en marxa: una lectura d'abans no el veu.
+        self.set("load-seconds", "3")
+        self.await_load()
+        self.set(name, value)
+        return self.finish()
+
+    def test_tg101_complies_without_reading_memory_peak(self) -> None:
+        self.set("load-seconds", "1.5")
+        self.start()
+        self.assertEqual(self.finish(), 0, self.err())
+        report = self.report()
+        self.assertEqual(report["verdict"], "compleix")
+        self.assertEqual(report["reasons"], [])
+        self.assertEqual(report["measurement"]["memory_max_events"], 0)
+        self.assertNotIn("peak_bytes", report["measurement"])
+        self.assertNotIn("loader_peak_bytes", report)
+        self.assertEqual(
+            [a for a in self.commands() if any("memory.peak" in x for x in a)], []
+        )
+
+    def test_tg101_does_not_comply_when_the_limit_has_been_hit(self) -> None:
+        events = "low 0\nhigh 0\nmax 7\noom 0\noom_kill 0"
+        self.assertEqual(
+            self.finish_after_changing("memory-events", events), 1, self.err()
+        )
+        report = self.report()
+        self.assertEqual(report["verdict"], "no compleix")
+        self.assertEqual(report["reasons"], ["memory"])
+        self.assertIsNone(report["aborted"])
+        self.assertEqual(report["measurement"]["memory_max_events"], 7)
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_does_not_comply_without_the_max_counter(self) -> None:
+        events = "low 0\nhigh 0\noom 0\noom_kill 0"
+        self.assertEqual(
+            self.finish_after_changing("memory-events", events), 1, self.err()
+        )
+        report = self.report()
+        self.assertEqual(report["verdict"], "no compleix")
+        self.assertEqual(report["reasons"], ["missing_data"])
+        self.assertIsNone(report["measurement"]["memory_max_events"])
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_does_not_comply_when_events_cannot_be_read_at_the_end(
+        self,
+    ) -> None:
+        self.assertEqual(
+            self.finish_after_changing("events-unreadable"), 1, self.err()
+        )
+        report = self.report()
+        self.assertEqual(report["verdict"], "no compleix")
+        self.assertEqual(report["reasons"], ["missing_data"])
+        self.assertIsNone(report["measurement"]["memory_max_events"])
+        self.assertEqual(self.remaining(), [])
 
 
 if __name__ == "__main__":
