@@ -33,6 +33,7 @@ Cap ADR nova; es manté [[0041-moderacio-local-asincrona-amb-singguard-i-falcons
 - [[2026-12-04-tg-101-mutmut-amb-fitxers-sense-funcions]]
 - [[2026-12-04-tg-101-configuracio-que-no-es-pot-cridar]]
 - [[2026-12-04-tg-101-test-de-redireccions-que-no-comprovava-res]]
+- [[2026-12-04-tg-101-sonar-pr-apilada]]: pila rebasada sobre `develop`; pendent de comprovar-ho a SonarQube Cloud.
 
 ## Pendent / següents passos
 
