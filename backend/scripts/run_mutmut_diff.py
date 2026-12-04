@@ -98,9 +98,9 @@ def get_changed_domain_files(base_branch: str) -> list[str] | None:
             clean = clean[len("backend/") :]
         if not Path(clean).is_file():
             continue
-        # Un fitxer de codis d'error només amb constants tampoc no té cap funció
-        # que mutar: mutmut s'atura igual amb "no test case for any mutant".
-        if Path(clean).name == "errors.py" and _has_no_functions(clean):
+        # Un fitxer sense cap funció ni mètode (constants, models només amb camps,
+        # `__init__.py`) no té res a mutar: mutmut s'atura igual.
+        if _has_no_functions(clean):
             continue
         files.append(clean)
 
