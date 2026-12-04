@@ -29,6 +29,12 @@ Primer PR de TG-97: el joc al servidor (repte, ronda, puntuació, caducitat, rè
 - **Temps controlat pel servidor:** l'inici es fixa en donar la ronda; tornar-la a demanar no dona més temps. Respostes fora del minut (més 5 segons de marge per a la xarxa) compten 0. Sense límit de temps no hi ha tope (WCAG 2.2.1).
 - **Només entre usuaris amb conversa directa i sense bloqueig:** com demana la US (reptes sense conversa prèvia, fora d'abast).
 
+## Primera ronda de review (04/12/2026)
+
+- **Migració:** la de TG-97 penja ara de la de TG-78 (`b7d2e5f8a031`), que també penjava de `e5a2c8f1b7d3`; un test comprova l'ordre i que hi ha un sol head.
+- **Partida començada abans de caducar:** es pot acabar encara que el repte caduqui mentrestant, també sense límit de temps; així ningú perd una partida a mitges.
+- **Sense límit de temps i el rival:** el missatge de resultat del xat (PR 2) dirà si algú ha jugat sense límit.
+
 ## Pendent
 
 - PR 2: missatges de repte i de resultat a l'històric del xat directe (#765).
