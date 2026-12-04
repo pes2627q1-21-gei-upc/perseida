@@ -37,7 +37,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0004-arquitectura-hexagonal-i-tdd-al-domini|ADR-0004 Hexagonal i TDD]]
 - [[0005-redis-nomes-com-a-cache-lazy|ADR-0005 Redis cache lazy]]
 - [[0006-postgresql-postgis-font-de-veritat|ADR-0006 PostgreSQL/PostGIS]]
-- [[0007-moderacio-local-kev-4b-sincrona|ADR-0007 Moderació local]]
+- [[0007-moderacio-local-kev-4b-sincrona|ADR-0007 Moderació local (substituïda per ADR-0041)]]
 - [[0008-google-oauth2-pkce-jwks-i-sessio-propia|ADR-0008 Google OAuth2 PKCE]]
 - [[0009-nginx-proxy-manager-serveix-media-i-spa-admin|ADR-0009 Nginx Proxy Manager]]
 - [[0010-gitflow-i-politica-de-pull-requests|ADR-0010 Gitflow i PR]]
@@ -71,6 +71,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0038-xat-per-sortida-sala-generalitzada-i-participants|ADR-0038 Xat per sortida: sala generalitzada i participants]]
 - [[0039-fonts-d-asteroides-propers-cad-i-sentry|ADR-0039 Fonts dels asteroides propers: CAD i Sentry de JPL]]
 - [[0040-recordatoris-d-esdeveniments-amb-el-planificador|ADR-0040 Recordatoris d'esdeveniments amb el planificador]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai|ADR-0041 Moderació local asíncrona]]
 - [[0041-una-connexio-de-pub-sub-per-proces|ADR-0041 Una connexió de pub/sub per procés]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]

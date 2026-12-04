@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errorMessage } from '../../../shared/errors';
 import { DEFAULT_LANGUAGE, type Language, SUPPORTED_LANGUAGES } from '../../../shared/i18n';
-import { SkyBackground } from '../../../shared/ui';
+import { SkyBackground, TopBar } from '../../../shared/ui';
 import { QUESTION_CHANGED_CODES, useAnswerQuiz, useQuizToday } from '../hooks/useQuiz';
 import { QuizQuestionView } from './QuizQuestionView';
 import { QuizResultView } from './QuizResultView';
@@ -17,6 +17,8 @@ function appLanguage(code: string): Language {
 /**
  * Daily quiz screen (TG-61): the question, or the result once answered. It asks for the
  * question in the language of the app. Retrying after an error shows the loading state again.
+ * The back button is on top, in the TopBar, as on the rest of the screens and in every state
+ * (issue #665).
  */
 export function QuizScreen() {
   const { t, i18n } = useTranslation();
@@ -29,6 +31,7 @@ export function QuizScreen() {
   // `answer.isPending` only changes on the next render: a second press before it would send
   // the answer again (TG-653). The ref blocks it at once and lets it go when the answer settles.
   const sending = useRef(false);
+  const [barBottom, setBarBottom] = useState(0);
 
   function submit(date: string, questionId: string, chosenOption: number) {
     if (sending.current) return;
@@ -57,7 +60,7 @@ export function QuizScreen() {
     const onRetry = error.retryable ? () => void refetch() : undefined;
     content = <QuizStatus state="error" code={error.code} onRetry={onRetry} />;
   } else if (data?.result) {
-    content = <QuizResultView question={data} result={data.result} onBack={goBack} />;
+    content = <QuizResultView question={data} result={data.result} topInset={barBottom} />;
   } else if (data) {
     content = (
       <QuizQuestionView
@@ -65,7 +68,7 @@ export function QuizScreen() {
         key={data.question_id}
         question={data}
         sending={answer.isPending}
-        onBack={goBack}
+        topInset={barBottom}
         onSubmit={(chosenOption) => submit(data.date, data.question_id, chosenOption)}
         notice={questionChanged ? t('quiz.questionChanged') : undefined}
         error={
@@ -79,5 +82,16 @@ export function QuizScreen() {
     content = <QuizStatus state="loading" />;
   }
 
-  return <SkyBackground>{content}</SkyBackground>;
+  return (
+    <SkyBackground>
+      {/* First in the tree so the reading and Tab order match the visual one (WCAG 1.3.2, 2.4.3). */}
+      <TopBar
+        title={t('quiz.title')}
+        testID="quiz-top-bar"
+        onBack={goBack}
+        onLayout={setBarBottom}
+      />
+      {content}
+    </SkyBackground>
+  );
 }
