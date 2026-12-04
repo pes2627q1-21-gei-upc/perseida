@@ -802,9 +802,13 @@ describe('EventSheet add to calendar (TG-76)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: retryLabel() }));
 
     await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(2));
-    const retry = screen.getByRole('button', { name: retryLabel() });
-    expect(retry.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
-    await fireEvent.press(retry);
+    // The call starts before React paints the busy state: wait for the state, not for the call.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: retryLabel() }).props.accessibilityState,
+      ).toMatchObject({ busy: true, disabled: true }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: retryLabel() }));
     expect(exportMock).toHaveBeenCalledTimes(2);
   });
 
