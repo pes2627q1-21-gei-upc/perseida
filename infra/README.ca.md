@@ -488,6 +488,7 @@ L'app guarda una base de dades SQLite local també a la web (React Native Web, e
 
 - `Cross-Origin-Embedder-Policy: credentialless` (al costat del `Cross-Origin-Opener-Policy: same-origin` que ja hi era). `credentialless`, no `require-corp`: les imatges de tercers sense `Cross-Origin-Resource-Policy` (APOD, tessel·les del mapa, avatars de Google) es continuen carregant, només que sense galetes. Safari no suporta `credentialless`: allà la pàgina no queda aïllada.
 - `'wasm-unsafe-eval'` a `script-src`: permet compilar WebAssembly; `eval()` continua bloquejat.
+- `worker-src 'self' blob:`: amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des d'un URL `blob:`, que `script-src` no permet; sense aquesta directiva la base no s'obre mai i no surt cap error. Només afecta els workers.
 - Un `location ~* \.wasm$` niat que serveix els `.wasm` com a `application/wasm`: el `mime.types` de la imatge de NPM no té `wasm` i els enviaria com a `application/octet-stream`. Un `.wasm` que no és al paquet dona 404.
 
 En desenvolupament, `frontend/metro.config.js` envia les mateixes dues capçaleres des del servidor de Metro i empaqueta els `.wasm` com a asset (documentació d'Expo, expo-sqlite, *Web setup*).
@@ -500,6 +501,8 @@ curl -sI https://perseida.duckdns.org:40431/admin/ | grep -i '^cross-origin'
 # Cross-Origin-Embedder-Policy: credentialless
 curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "script-src [^;]*"
 # script-src 'self' 'wasm-unsafe-eval'
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "worker-src [^;]*"
+# worker-src 'self' blob:
 curl -sI "https://perseida.duckdns.org:40431/admin/assets/<camí del .wasm al paquet>" | grep -i '^content-type'
 # Content-Type: application/wasm
 ```
