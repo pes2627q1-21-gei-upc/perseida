@@ -28,6 +28,8 @@ export function QuizScreen() {
   const answer = useAnswerQuiz(lang);
   const sendError = answer.error;
   const questionChanged = sendError !== null && QUESTION_CHANGED_CODES.has(sendError.code);
+  // Kept in the outbox (TG-66): the result comes once it is sent.
+  const savedForLater = answer.isSuccess && answer.data === null;
   // `answer.isPending` only changes on the next render: a second press before it would send
   // the answer again (TG-653). The ref blocks it at once and lets it go when the answer settles.
   const sending = useRef(false);
@@ -70,7 +72,13 @@ export function QuizScreen() {
         sending={answer.isPending}
         topInset={barBottom}
         onSubmit={(chosenOption) => submit(data.date, data.question_id, chosenOption)}
-        notice={questionChanged ? t('quiz.questionChanged') : undefined}
+        notice={
+          questionChanged
+            ? t('quiz.questionChanged')
+            : savedForLater
+              ? t('offline.quizSaved')
+              : undefined
+        }
         error={
           sendError && !questionChanged && sendError.code !== 'QUIZ_ALREADY_ANSWERED'
             ? errorMessage(t, sendError.code, true)

@@ -18,6 +18,7 @@ import {
 import { useReminderNavigation } from '../../features/notifications/hooks/useReminderNavigation';
 import { registerOutingExecutors } from '../../features/outings/outbox';
 import { registerPostExecutors } from '../../features/posts/outbox';
+import { registerQuizExecutors } from '../../features/quiz/outbox';
 import { OfflineBanner } from '../../shared/offline/OfflineBanner';
 import { useOutboxSync } from '../../shared/offline/useOutboxSync';
 import { useTheme } from '../../shared/theme';
@@ -30,6 +31,7 @@ export { SESSION_REFRESH_INTERVAL_MS } from '../../features/auth/hooks/useSessio
 registerOutingExecutors();
 registerPostExecutors();
 registerSubscriptionExecutors();
+registerQuizExecutors();
 
 // Floating glass bar over the scene: purely visual, left out of mutation testing on purpose
 // (convencions/testing.md, «Mutation testing»). Screens keep clear of it with useTabBarInset.
