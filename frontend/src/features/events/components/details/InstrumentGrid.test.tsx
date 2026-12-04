@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import * as ReactNative from 'react-native';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { spacing } from '../../../../shared/theme';
 import { gridColumns, InstrumentGrid, type InstrumentGroup, MIN_CELL } from './InstrumentGrid';
+
+function setFontScale(fontScale: number) {
+  const size = { width: 390, height: 844, scale: 1, fontScale };
+  Dimensions.set({ window: size, screen: size });
+}
 
 const card = (key: string, featured = false) => ({
   key,
@@ -27,6 +31,10 @@ async function measure(width: number) {
 
 const cellWidth = (key: string) =>
   StyleSheet.flatten(screen.getByTestId(`instrument-cell-${key}`).props.style).width;
+
+beforeEach(() => {
+  setFontScale(1);
+});
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -75,18 +83,12 @@ describe('InstrumentGrid', () => {
   });
 
   it('TG-55: uses the 200% system font scale when choosing a column count', async () => {
-    const dimensions = jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({
-      width: 390,
-      height: 844,
-      scale: 1,
-      fontScale: 2,
-    });
+    setFontScale(2);
 
     await render(<InstrumentGrid groups={groups} />);
 
     await measure(328);
 
-    expect(dimensions).toHaveBeenCalled();
     expect(cellWidth('b')).toBe(328);
   });
 
