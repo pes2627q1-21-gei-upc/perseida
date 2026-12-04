@@ -119,16 +119,21 @@ function lunarSpecs(
   t: TFunction,
   locale: string,
 ) {
+  const illumination = card(
+    t,
+    'illumination',
+    'Moon',
+    orDash(data.illumination_pct, (v) => formatPercent(v, locale)),
+    { featured: true },
+  );
+  const phaseLabel =
+    data.illumination_pct !== null && data.waxing !== null
+      ? t(data.waxing ? 'events.details.phase.waxing' : 'events.details.phase.waning')
+      : null;
   const specs = [
-    card(
-      t,
-      'illumination',
-      'Moon',
-      orDash(data.illumination_pct, (v) => formatPercent(v, locale)),
-      {
-        featured: true,
-      },
-    ),
+    phaseLabel
+      ? { ...illumination, a11yLabel: `${illumination.a11yLabel}, ${phaseLabel}` }
+      : illumination,
     card(
       t,
       'distance',
