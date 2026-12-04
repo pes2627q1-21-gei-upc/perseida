@@ -22,11 +22,7 @@ interface Props {
  * The phase of the Moon as a disc: the lit part uses the theme glow and the opaque shadow uses
  * a semantic surface token with at least 3:1 contrast. Waxing or waning is named for screen readers.
  */
-export function PhaseDisc({
-  illuminationPct,
-  waxing,
-  accessibilityLabel,
-}: Props) {
+export function PhaseDisc({ illuminationPct, waxing, accessibilityLabel }: Props) {
   const { colors, name } = useTheme();
   const { t } = useTranslation();
   const lit = phaseDiscPath(illuminationPct, waxing, RADIUS);
