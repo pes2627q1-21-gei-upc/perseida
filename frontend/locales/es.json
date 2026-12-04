@@ -756,7 +756,9 @@
     "title": "Pregunta del día"
   },
   "offline": {
-    "banner": "Sin conexión. Lo que hagas se guardará y se enviará cuando vuelvas a tener red."
+    "banner": "Sin conexión. Lo que hagas se guardará y se enviará cuando vuelvas a tener red.",
+    "saved": "Guardado. Se enviará cuando vuelvas a tener conexión.",
+    "quizSaved": "Respuesta guardada. Verás el resultado cuando tengas conexión."
   },
   "notifications": {
     "categories": {

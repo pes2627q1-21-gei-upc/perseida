@@ -756,7 +756,9 @@
     "title": "Question of the day"
   },
   "offline": {
-    "banner": "You're offline. What you do is saved and sent when you're back online."
+    "banner": "You're offline. What you do is saved and sent when you're back online.",
+    "saved": "Saved. It will be sent when you're back online.",
+    "quizSaved": "Answer saved. You'll see the result when you're back online."
   },
   "notifications": {
     "categories": {
