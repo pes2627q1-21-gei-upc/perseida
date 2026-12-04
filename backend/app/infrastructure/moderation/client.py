@@ -1,19 +1,91 @@
-"""HTTP client of the moderation service (TG-101). Skeleton: signatures only."""
+"""HTTP client of the moderation service, ``POST /evaluate/text`` (TG-101).
+
+Contract: vault ``arquitectura/components/moderation.md``. Neither the content
+nor the answer appears in error messages: only the kind of failure and the HTTP
+status. The original exceptions are dropped (``from None``) because they may
+quote them.
+"""
+
+from http import HTTPStatus
+from typing import Any
 
 import httpx
+from pydantic import BaseModel
+from pydantic import ValidationError as PydanticValidationError
 
-from app.domain.moderation.models import TextEvaluation
+from app.application.moderation.errors import (
+    MODERATION_REJECTED_INPUT,
+    MODERATION_UNAVAILABLE,
+)
+from app.application.shared.errors import ExternalServiceError
+from app.domain.moderation.models import TextEvaluation, Verdict
+from app.domain.shared.errors import ValidationError
+
+TEXT_PATH = "/evaluate/text"
+# The service does not accept the content: unreadable, too large or invalid.
+_REJECTED_STATUSES = frozenset(
+    {
+        HTTPStatus.BAD_REQUEST,
+        HTTPStatus.CONTENT_TOO_LARGE,
+        HTTPStatus.UNPROCESSABLE_CONTENT,
+    }
+)
+
+
+class _TextAnswer(BaseModel):
+    """Body of a 200. Both fields are required; the rest are ignored."""
+
+    verdict: Verdict
+    category: str | None
 
 
 def build_moderation_http() -> httpx.AsyncClient:
-    raise NotImplementedError
+    """Client for the internal service: the content must not go through the
+    proxies of the environment nor follow a redirect elsewhere."""
+    return httpx.AsyncClient(trust_env=False, follow_redirects=False)
 
 
 class HttpContentEvaluator:
+    """Implements ``ContentEvaluator`` over the moderation service."""
+
     def __init__(
         self, http: httpx.AsyncClient, base_url: str, timeout_seconds: float
     ) -> None:
-        pass
+        self._http = http
+        self._base_url = base_url.rstrip("/")
+        self._timeout_seconds = timeout_seconds
 
     async def evaluate_text(self, text: str) -> TextEvaluation:
-        raise NotImplementedError
+        body = await self._post(TEXT_PATH, json={"text": text})
+        try:
+            answer = _TextAnswer.model_validate_json(body)
+        except PydanticValidationError:
+            raise ExternalServiceError(
+                MODERATION_UNAVAILABLE, "Moderation answered an unusable body"
+            ) from None
+        return TextEvaluation(verdict=answer.verdict, category=answer.category)
+
+    async def _post(self, path: str, **content: Any) -> bytes:
+        """The body of the 200 answered to ``content``, or the port's error."""
+        try:
+            response = await self._http.post(
+                self._base_url + path,
+                timeout=self._timeout_seconds,
+                follow_redirects=False,
+                **content,
+            )
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+            # InvalidURL does not inherit from HTTPError (TG-352).
+            raise ExternalServiceError(
+                MODERATION_UNAVAILABLE, f"Moderation failed: {type(exc).__name__}"
+            ) from None
+        status = response.status_code
+        if status in _REJECTED_STATUSES:
+            raise ValidationError(
+                MODERATION_REJECTED_INPUT, f"Moderation answered {status}"
+            )
+        if status != HTTPStatus.OK:
+            raise ExternalServiceError(
+                MODERATION_UNAVAILABLE, f"Moderation answered {status}"
+            )
+        return response.content

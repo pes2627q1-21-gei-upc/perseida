@@ -1,15 +1,20 @@
-"""Evaluation of a content (TG-101). Skeleton: names and signatures only."""
+"""Evaluation of a content by the moderation service (TG-101)."""
 
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class Verdict(StrEnum):
-    ALLOW = "todo-allow"
-    FLAGGED = "todo-flagged"
+    ALLOW = "allow"
+    # Not a rejection: the content goes to human review (TG-81).
+    FLAGGED = "flagged"
 
 
 class TextEvaluation(BaseModel):
+    """Verdict of a text; ``category`` may be None also when it is flagged."""
+
+    model_config = ConfigDict(frozen=True)
+
     verdict: Verdict
     category: str | None
