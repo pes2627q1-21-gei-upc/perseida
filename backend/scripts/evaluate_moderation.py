@@ -11,6 +11,7 @@ quote the set.
 
 import argparse
 import asyncio
+import hashlib
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -69,10 +70,15 @@ def load_dataset(path: Path) -> list[Case]:
     """Read a JSONL set, one case per line.
 
     Raises:
-        ValueError: if the set is empty, a line is not a valid case or a text is
-            repeated. The message gives the line number, never its content.
+        ValueError: if the set is not UTF-8 or is empty, a line is not a valid case
+            or a text is repeated. The message gives at most the line number, never
+            the content.
     """
-    content = path.read_text(encoding="utf-8")
+    try:
+        content = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        # ``from None``: the original error carries the whole file.
+        raise ValueError(f"{path}: el conjunt no és UTF-8") from None
     if not content:
         raise ValueError(f"{path}: el conjunt és buit")
     cases: list[Case] = []
@@ -194,8 +200,11 @@ def main(argv: Sequence[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    results = asyncio.run(_evaluate_service(load_dataset(args.dataset), args.url))
-    print(render_report(results))
+    cases = load_dataset(args.dataset)
+    digest = hashlib.sha256(args.dataset.read_bytes()).hexdigest()
+    results = asyncio.run(_evaluate_service(cases, args.url))
+    title, body = render_report(results).split("\n", 1)
+    print(f"{title}\n\nConjunt: {len(cases)} casos, SHA-256 {digest}.\n{body}")
     return int(any(result.verdict is None for result in results))
 
 
