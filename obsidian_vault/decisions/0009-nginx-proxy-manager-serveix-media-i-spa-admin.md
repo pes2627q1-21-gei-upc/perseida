@@ -46,4 +46,4 @@ nginx-proxy-manager és el punt d'entrada únic: termina HTTPS (certificats TLS 
 - [[frontend]]
 - [[api]]
 - [[0002-docker-compose-en-lloc-de-kubernetes]]
-- [[0042-imatges-de-les-publicacions-al-volum-de-media]] (com arriben les imatges de les publicacions al volum)
+- [[0043-imatges-de-les-publicacions-al-volum-de-media]] (com arriben les imatges de les publicacions al volum)

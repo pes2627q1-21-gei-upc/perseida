@@ -48,13 +48,13 @@ Primera PR de TG-96: el backend accepta una imatge opcional en crear una publica
 
 ## Decisions preses
 
-- [[0042-imatges-de-les-publicacions-al-volum-de-media|ADR-0042]] (decisions de Manel, 03/12/2026): imatge al mateix POST, 5 MB, 2.048 px, JPEG/PNG/WebP, recodificar sempre i esborrar el fitxer amb la publicació.
+- [[0043-imatges-de-les-publicacions-al-volum-de-media|ADR-0043]] (decisions de Manel, 03/12/2026): imatge al mateix POST, 5 MB, 2.048 px, JPEG/PNG/WebP, recodificar sempre i esborrar el fitxer amb la publicació.
 - JSON continua acceptat al POST perquè les versions de l'app ja instal·lades no es trenquin.
 - `client_max_body_size` de 6 MB per a tot el host: cap altre endpoint necessita cossos més grans.
 
 ## Canvis al vault
 
-- [[0042-imatges-de-les-publicacions-al-volum-de-media|ADR-0042]] nova, a l'índex i enllaçada des de l'ADR-0009.
+- [[0043-imatges-de-les-publicacions-al-volum-de-media|ADR-0043]] nova, a l'índex i enllaçada des de l'ADR-0009.
 - [[api]], [[model-de-domini]] i [[nginx-proxy-manager]].
 
 ## Pendent / següents passos
