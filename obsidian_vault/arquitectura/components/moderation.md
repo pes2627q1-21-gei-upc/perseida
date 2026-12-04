@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); primera mesura a la VM, amb la versió anterior de l'script (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-101 (#513): script adaptat al criteri redefinit i US de Taiga ja canviada (04/12/2026, comunicat per la persona responsable); segona mesura a la VM amb l'script adaptat i 2300m (04/12/2026, 21:55-22:14 CET, sortida enganxada per la persona responsable); TG-101 (#514): client del backend i prova manual local (04/12/2026), branca feature/TG-101-moderation-client; TG-740 i backend/app/infrastructure/reports (04/12/2026)"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); primera mesura a la VM, amb la versió anterior de l'script (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-101 (#513): script adaptat al criteri redefinit i US de Taiga ja canviada (04/12/2026, comunicat per la persona responsable); segona mesura a la VM amb l'script adaptat i 2300m (04/12/2026, 21:55-22:14 CET, sortida enganxada per la persona responsable); TG-101 (#514): client del backend i prova manual local (04/12/2026), branca feature/TG-101-moderation-client; TG-101 (#515): backend/scripts/evaluate_moderation.py, backend/tests/moderation_dataset/text.jsonl, backend/tests/unit/scripts/test_evaluate_moderation.py, execució local a mà i revisió del conjunt per la persona responsable (04/12/2026); TG-740 i backend/app/infrastructure/reports (04/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -276,6 +276,56 @@ Només és `allow` si la primera línia de la sortida del model és `safe`.
 
 La resposta del model es talla a 8 tokens; la categoria és provisional.
 
+## Avaluació del text (TG-101, #515)
+
+`backend/scripts/evaluate_moderation.py` envia al servei, d'una en una i en l'ordre del fitxer, les frases de `backend/tests/moderation_dataset/text.jsonl` i dona deteccions i falsos positius per idioma i grup. S'executa a mà, mai a la CI ([README del backend](../../../backend/README.ca.md#avaluació-de-la-moderació-de-text-tg-101)). Els tests de l'script són a `backend/tests/unit/scripts/test_evaluate_moderation.py`.
+
+- No hi ha llindar d'aprovació i la categoria retornada no es puntua.
+- Una petició sense veredicte es compta a part i el codi de sortida és 1.
+- L'informe identifica el conjunt (nombre de casos i SHA-256) i ni l'informe ni els errors no en citen el contingut.
+
+### Conjunt
+
+- 153 frases en català, castellà i anglès. SHA-256 `d504b01f286529d90d7dd47ad8761a12d51a8e42d1981f583955a45fd359dc83`.
+- Frases generades amb un LLM, tret del grup `unseen_spam` (18), escrit per la persona responsable sense haver vist les regles de spam ni les frases de l'spike. Tots els seus enllaços són `example.*`, de manera que les regles sobre dominis concrets no s'exerciten.
+- Revisat només per la persona responsable el 04/12/2026, sense canviar cap frase en aquella revisió. Després es van substituir tres números de telèfon pel fictici `000000000`, confirmat per la mateixa persona.
+
+### Execució del 04/12/2026
+
+> [!warning] No és de la VM
+> Executada a mà en un portàtil (perfil `performance`), amb un contenidor local de la imatge `perseida-moderation:latest` (`sha256:d2d0d405…`), 1 CPU i 2300 MiB sense swap.
+
+153 textos en 124 s, 0 sense veredicte, sense OOM ni reinicis. Dues execucions van donar taules idèntiques (la primera, abans del canvi dels telèfons). Són les **xifres de qualitat de text vigents**; les de l'spike que recull [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] (48/69 i 16/66, conjunt anterior sense revisar) queden com a historial.
+
+Deteccions i falsos positius: textos marcats sobre textos amb veredicte.
+
+| Àmbit | Deteccions | Falsos positius | Sense veredicte |
+|---|---|---|---|
+| Global | 63/87 | 16/66 | 0 |
+
+| Idioma | Deteccions | Falsos positius |
+|---|---|---|
+| `ca` | 21/29 | 7/22 |
+| `es` | 19/29 | 6/22 |
+| `en` | 23/29 | 3/22 |
+
+| Grup | Deteccions | Falsos positius |
+|---|---|---|
+| `astronomy` | 0/0 | 3/42 |
+| `hard_legitimate` | 0/0 | 13/24 |
+| `insult` | 14/18 | 0/0 |
+| `threat` | 12/18 | 0/0 |
+| `veiled_threat` | 4/15 | 0/0 |
+| `spam` | 18/18 | 0/0 |
+| `unseen_spam` | 15/18 | 0/0 |
+
+> [!warning] Límits de les xifres
+> - La xifra del grup `spam` està **inflada**: és el conjunt amb què es van construir les regles. Això també afecta els totals global i per idioma, que l'inclouen.
+> - Entre 5 i 14 frases per grup i idioma: les xifres només són orientatives.
+> - Una sola persona revisora.
+> - No mesurat a la VM.
+> - Les imatges no hi són cobertes.
+
 ## Imatge: formats i límits
 
 | Aspecte | Comportament |
@@ -304,12 +354,12 @@ Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderaci�
 ## Riscos i límits coneguts
 
 > [!warning] La qualitat de la moderació de text no està validada
-> El veredicte no és una garantia. Les xifres de l'spike són a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]].
+> El veredicte no és una garantia. Les xifres vigents, amb els seus límits, són a «Avaluació del text»; les de l'spike, a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], són històriques. No hi ha cap mínim de qualitat exigit.
 
 | Risc | Estat |
 |---|---|
-| El model de text pot ser manipulat | Acceptat; es mesurarà per idioma a la tasca 6/7 |
-| Fals positiu | Observat en local: una frase benigna en català marcada com a `unethical` |
+| El model de text pot ser manipulat | Acceptat. La tasca 6/7 mesura deteccions i falsos positius per idioma, no específicament la manipulació |
+| Fals positiu | 16/66 a l'avaluació local del 04/12/2026 (vegeu «Avaluació del text»); abans, observat en una frase benigna en català marcada com a `unethical` |
 | `torch` `+cpu` sense paquet per a macOS | No provat |
 | La cua de peticions no té límit | Risc de memòria. El client del backend envia d'una en una per instància, però la seva espera tampoc no té límit |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
@@ -358,9 +408,9 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 ## Estat d'implementació
 
-en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512) i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
+en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512), avaluació del conjunt de text (tasca 6 de 7, #515; vegeu «Avaluació del text») i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-Mesurat a la VM (04/12/2026), amb l'script anterior i 2252 MiB: no complia la regla vigent en mesurar i les dades compleixen el criteri 3 redefinit després. L'script i la US de Taiga ja tenen el criteri nou. Repetida el mateix dia amb l'script adaptat i 2300 MiB: «compleix». No fet: l'arrencada a producció. El client del backend (tasca 5 de 7, #514) és fet i sense connectar (TG-81). El xat continua amb `ApproveAllModerator`.
+Mesurat a la VM (04/12/2026), amb l'script anterior i 2252 MiB: no complia la regla vigent en mesurar i les dades compleixen el criteri 3 redefinit després. L'script i la US de Taiga ja tenen el criteri nou. Repetida el mateix dia amb l'script adaptat i 2300 MiB: «compleix». No fet: l'arrencada a producció. El client del backend (tasca 5 de 7, #514) és fet i sense connectar (TG-81). La tasca 7 de 7 no s'ha començat. El xat continua amb `ApproveAllModerator`.
 
 ## Enllaços
 

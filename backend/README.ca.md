@@ -27,7 +27,7 @@ Un únic procés FastAPI integra tres responsabilitats:
 | Cache / pub-sub | Redis 8 (cache lazy amb TTL; res es persisteix només aquí) |
 | Planificador | APScheduler |
 | Autenticació | Google OAuth2 + PKCE · validació de tokens de Google via JWKS · sessió pròpia del backend (JWT) |
-| Moderació | Microservei Kev-4B (model local, crida síncrona) |
+| Moderació | Microservei local `moderation`: SingGuard (text, amb regles de spam) i Falconsai (imatges), pensat per a moderació asíncrona ([ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md)); encara no el fa servir cap funcionalitat ni és desplegat a producció |
 | Dependències | `uv` (versions exactes, `uv.lock` versionat) |
 | Qualitat | `ruff` (lint + format, complexitat màx. 10), `mypy` estricte, SonarQube Cloud, `bandit` (seguretat del codi), `pip-audit` (vulnerabilitats de les dependències, OSV) |
 | Tests | `pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-randomly`, `pytest-xdist`, `httpx`, `respx` |
@@ -38,7 +38,7 @@ Un únic procés FastAPI integra tres responsabilitats:
 flowchart TB
     subgraph Infrastructure
         CTRL[Controllers<br/>rutes FastAPI]
-        REPO[(Repositoris i clients<br/>PostgreSQL, Redis, NASA,<br/>Kev-4B, FCM)]
+        REPO[(Repositoris i clients<br/>PostgreSQL, Redis, NASA,<br/>moderation, FCM)]
     end
     subgraph Application
         SVC["Services<br/>(casos d'ús)"]
@@ -83,7 +83,7 @@ backend/
 │   ├── fakes/             # ports en memòria per als tests
 │   ├── fixtures/          # respostes enregistrades de NASA/meteo, dades geo
 │   ├── factories/         # usuaris, esdeveniments, missatges, fites
-│   └── moderation_dataset/# joc etiquetat d'avaluació de Kev-4B (ca/es/en)
+│   └── moderation_dataset/# conjunt d'avaluació de la moderació de text (ca/es/en)
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -285,6 +285,34 @@ L'API no arrenca sense `NASA_API_KEY`. En producció ve del secret de GitHub `NA
 | `SPOTWISE_API_TOKEN` | (buida: mock) | Token que Spotwise ens passa per privat. S'envia a la capçalera `Authorization: Token …`, mai a la URL ni als logs. En producció ve del secret de GitHub `SPOTWISE_API_TOKEN`; mai en facis commit. |
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise només serveix HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Temps d'espera de cada petició (el que recomana Spotwise) |
+
+## Avaluació de la moderació de text (TG-101)
+
+`scripts/evaluate_moderation.py` envia d'una en una les frases de `tests/moderation_dataset/text.jsonl` al servei `moderation` i escriu un informe en Markdown amb les deteccions i els falsos positius per idioma i grup. S'executa a mà, mai a la CI, amb el servei en marxa.
+
+Per exposar el servei en local:
+
+```bash
+docker run -d --name perseida-moderation-eval --cpus 1 --memory 2300m --memory-swap 2300m -p 127.0.0.1:8000:8000 perseida-moderation:latest
+```
+
+Espera que `http://127.0.0.1:8000/health` respongui 200 abans d'executar l'script.
+
+```bash
+cd backend                    # des de l'arrel del repositori
+uv run python -m scripts.evaluate_moderation   # opcions: --dataset PATH, --url URL
+```
+
+Després d'executar-lo, elimina el contenidor:
+
+```bash
+docker rm -f perseida-moderation-eval
+```
+
+- La URL per defecte és `http://127.0.0.1:8000`. El Docker Compose no publica cap port de `moderation`, de manera que cal arrencar un contenidor a part amb la imatge construïda en local (`perseida-moderation:latest`). El port 8000 ha d'estar lliure (l'API el fa servir per defecte).
+- Cada petició fa servir `MODERATION_TIMEOUT_SECONDS`.
+- No hi ha llindar d'aprovació i la categoria retornada no es puntua. Les peticions sense veredicte es compten a part i fan que el codi de sortida sigui 1.
+- Xifres vigents i límits: `obsidian_vault/arquitectura/components/moderation.md`.
 
 ## Notificacions push (FCM, TG-73)
 

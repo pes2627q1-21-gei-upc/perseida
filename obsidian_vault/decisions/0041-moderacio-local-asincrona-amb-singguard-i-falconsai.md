@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
@@ -68,6 +68,9 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 > - **`off_topic`:** sense solució (9/20).
 > - El temps d'espera de 10 s és una proposta sense validar.
 > - La llicència de Falconsai no s'ha verificat.
+
+> [!note] Xifres de text vigents (04/12/2026, TG-101 #515)
+> Les 48/69 i 16/66 de dalt són històriques (conjunt sense revisar). Les vigents, d'un altre conjunt i per tant no comparables directament, són 63/87 deteccions i 16/66 falsos positius, en local. La part de spam continua inflada. La decisió d'aquesta ADR no canvia. Detall i límits a [[moderation#Avaluació del text (TG-101, #515)]].
 
 ## Conseqüències
 

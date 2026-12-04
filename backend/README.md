@@ -27,7 +27,7 @@ Main functional areas: astronomical events (catalog, filters, map, subscriptions
 | Cache / pub-sub | Redis 8 (lazy cache with TTL; nothing persisted only here) |
 | Scheduler | APScheduler |
 | Auth | Google OAuth2 + PKCE · Google token validation via JWKS · own backend session (JWT) |
-| Moderation | Kev-4B microservice (local model, synchronous call) |
+| Moderation | Local `moderation` microservice: SingGuard (text, plus spam rules) and Falconsai (images), designed for asynchronous moderation ([ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md)); not yet used by any feature or deployed to production |
 | Dependencies | `uv` (`uv.lock` committed) |
 | Quality | `ruff` (lint + format, max complexity 10), `mypy` strict, SonarQube Cloud, `bandit` (code security), `pip-audit` (dependency vulnerabilities, OSV) |
 | Tests | `pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-randomly`, `pytest-xdist`, `httpx`, `respx` |
@@ -38,7 +38,7 @@ Main functional areas: astronomical events (catalog, filters, map, subscriptions
 flowchart TB
     subgraph Infrastructure
         CTRL[Controllers<br/>FastAPI routers]
-        REPO[(Repositories and clients<br/>PostgreSQL, Redis, NASA,<br/>Kev-4B, FCM)]
+        REPO[(Repositories and clients<br/>PostgreSQL, Redis, NASA,<br/>moderation, FCM)]
     end
     subgraph Application
         SVC["Services<br/>(use cases)"]
@@ -84,7 +84,7 @@ backend/
 │   ├── fakes/             # in-memory ports for the tests
 │   ├── fixtures/          # recorded NASA/weather responses, geo data
 │   ├── factories/         # users, events, messages, achievements
-│   └── moderation_dataset/# labeled Kev-4B evaluation set (ca/es/en)
+│   └── moderation_dataset/# text moderation evaluation set (ca/es/en)
 ├── .env.example
 ├── pyproject.toml
 └── uv.lock
@@ -340,6 +340,34 @@ Client of the internal `moderation` service (`app/infrastructure/moderation`). N
 |---|---|---|
 | `MODERATION_URL` | `http://moderation:8000` | `http` or `https` base URL. Invalid port or host, port 0, query, fragment, credentials or a leading space are rejected when the settings are loaded |
 | `MODERATION_TIMEOUT_SECONDS` | `10` | Total deadline of a request, without the wait for its turn. Positive and finite; the value is not validated yet |
+
+## Text moderation evaluation (TG-101)
+
+`scripts/evaluate_moderation.py` sends the sentences of `tests/moderation_dataset/text.jsonl` to the `moderation` service one at a time and prints a Markdown report of detections and false positives by language and group. Run it by hand, never in CI, with the service up.
+
+To expose the service locally:
+
+```bash
+docker run -d --name perseida-moderation-eval --cpus 1 --memory 2300m --memory-swap 2300m -p 127.0.0.1:8000:8000 perseida-moderation:latest
+```
+
+Wait until `http://127.0.0.1:8000/health` returns 200 before running the script.
+
+```bash
+cd backend                    # from the repository root
+uv run python -m scripts.evaluate_moderation   # options: --dataset PATH, --url URL
+```
+
+Remove the container afterwards:
+
+```bash
+docker rm -f perseida-moderation-eval
+```
+
+- The default URL is `http://127.0.0.1:8000`. Docker Compose publishes no port for `moderation`, so start a separate container from the image built locally (`perseida-moderation:latest`). Port 8000 must be free (the API uses it by default).
+- Each request uses `MODERATION_TIMEOUT_SECONDS`.
+- There is no pass threshold and the returned category is not scored. Requests without a verdict are counted apart and make the exit code 1.
+- Current figures and their limits: `obsidian_vault/arquitectura/components/moderation.md`.
 
 ## Push notifications (FCM, TG-73)
 
