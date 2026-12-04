@@ -39,8 +39,9 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 - **#221:** 230 tests unitaris i 37 tests d'integració passats; `infra/scripts/test-rate-limit.sh` confirma que el límit general continua actiu, les crides a detalls no es bloquegen per query i els logs NPM no exposen coordenades; Ruff i mypy passats.
 - **#222:** suite d'esdeveniments (507 tests abans del rebase) i 23 tests dirigits després de la correcció, typecheck, lint i Prettier passats.
 - **#223:** suite d'esdeveniments completa, després del rebase i les correccions finals, 43 suites / 613 tests passats. La regressió d'accessibilitat nova va fallar en vermell amb l'etiqueta incompleta; després de corregir-la, les dues suites dirigides van passar (54 tests), així com TypeScript, ESLint i Prettier.
+- **#223, correcció de CI:** el test de `EventDetailsRoute` estava dins `src/app`, on Expo Router el detectava com una ruta. S'ha mogut a `src/features/events/routes.test.tsx` en el commit `be5d4906`. Després del canvi, els 3 tests de rutes (23 assertions), `pnpm test --coverage --ci` (300 suites / 3.728 tests), `pnpm lint` i `pnpm typecheck` passen localment.
 - Les proves visuals i d'accessibilitat en dispositiu Android/iOS no es poden completar en aquest entorn. La validació manual de dispositius, TalkBack/VoiceOver, preferències del sistema i text ampliat queda a Taiga **#833**, al Sprint 3.
-- Les comprovacions CI originals eren verdes. No s'han recuperat les puntuacions exactes de mutmut/Stryker i no s'han tornat a executar localment.
+- La CI de les #220–#222 és verda. La #223 va fallar inicialment perquè detectava el test sota `src/app`; després de moure'l, la CI sobre `be5d4906` també ha acabat verda (backend 3m30s, frontend i Stryker 13m9s, Sonar 1m39s i Docker 39s). No s'han recuperat les puntuacions numèriques exactes de mutmut/Stryker de les execucions.
 
 ## Taiga i pendents
 
@@ -48,9 +49,9 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 - **#833**, verificar la fitxa TG-55 en dispositius reals, creada al Sprint 3.
 - No s'ha trobat una quota numèrica oficial publicada per l'USNO. La persona responsable ha confirmat 30 crides/minut i ràfega 5 com a sostre operatiu provisional; cal revisar-lo si USNO publica o comunica un límit.
 - L'ADR continua `proposada` fins que l'equip l'accepti. Queden per decidir la geolocalització automàtica en obrir un eclipsi i el títol quan l'esdeveniment no és a la llista; la millora general del focus visible de `GelButton`/`QuietButton` queda fora de TG-55.
-- Confirmat: el sostre USNO és provisional, 30 crides/minut i ràfega 5, pendent de revisar quan hi hagi una quota oficial publicada.
-- Confirmat: en dades parcials de Lluna amb `illumination_pct` conegut i `waxing=null`, es manté el disc creixent per defecte; l'etiqueta accessible omet la direcció desconeguda.
-- Les respostes als comentaris de GitHub no s'han publicat. Les correccions són en commits locals; no s'ha fet push ni merge.
+- Sostre USNO provisional confirmat per la persona responsable: 30 crides/minut i ràfega 5; revisar-lo si USNO publica o comunica una quota oficial.
+- En dades parcials de Lluna amb `illumination_pct` conegut i `waxing=null`, es manté el disc creixent per defecte; l'etiqueta accessible omet la direcció desconeguda.
+- Les respostes de seguiment es van publicar a les [PR #220](https://github.com/pes2627q1-21-gei-upc/perseida/pull/220#issuecomment-7413497496), [#221](https://github.com/pes2627q1-21-gei-upc/perseida/pull/221#issuecomment-7413501159), [#222](https://github.com/pes2627q1-21-gei-upc/perseida/pull/222#issuecomment-7413504632) i [#223](https://github.com/pes2627q1-21-gei-upc/perseida/pull/223#issuecomment-7413508021). També s'han aclarit la numeració ADR a [#220](https://github.com/pes2627q1-21-gei-upc/perseida/pull/220#issuecomment-7414949675) i la numeració ADR i la fallada de CI a [#223](https://github.com/pes2627q1-21-gei-upc/perseida/pull/223#issuecomment-7414949434). AlexGa03 i manelav han rebut una nova sol·licitud de review a les quatre PR. Les quatre branques s'han pujat amb `gh stack push`; no s'ha fet merge.
 
 ## US de Taiga
 
