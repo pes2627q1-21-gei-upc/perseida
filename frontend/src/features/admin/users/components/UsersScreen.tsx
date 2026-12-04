@@ -23,6 +23,8 @@ type StatusFilter = 'all' | AdminUserStatus;
 export interface ScreenActions {
   /** Says `message` in the polite live region of the screen ('' empties it). */
   announce: (message: string) => void;
+  /** Says `message` in the assertive error region of the screen ('' empties it). */
+  alert: (message: string) => void;
   /** Gives the focus to the title of the page, for when the button that had it is gone. */
   focusTitle: () => void;
 }
@@ -145,12 +147,13 @@ export function UsersScreen({ renderActions }: Props) {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [searchFocused, setSearchFocused] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [failure, setFailure] = useState('');
   const title = useRef<ComponentRef<typeof View>>(null);
   // Stable, so a row does not think it is leaving each time the screen draws again.
   const focusTitle = useCallback(() => {
     if (title.current) moveFocusTo(title.current);
   }, []);
-  const screenActions: ScreenActions = { announce: setFeedback, focusTitle };
+  const screenActions: ScreenActions = { announce: setFeedback, alert: setFailure, focusTitle };
   const q = useDebouncedValue(search.trim(), SEARCH_DELAY_MS);
   const query = useAdminUsers({ q, ...(status !== 'all' && { status }) });
   const styles = screenStyles(theme);
@@ -261,6 +264,14 @@ export function UsersScreen({ renderActions }: Props) {
           <View testID="users-feedback" accessibilityLiveRegion="polite" aria-live="polite">
             {feedback ? <Text style={styles.text}>{feedback}</Text> : null}
           </View>
+          {/* Its error too: after some errors (the account changed meanwhile) the row leaves as well. */}
+          <View testID="users-error" accessibilityLiveRegion="assertive" aria-live="assertive">
+            {failure ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {failure}
+              </Text>
+            ) : null}
+          </View>
         </View>
       </GlassPanel>
       {body}
@@ -287,6 +298,7 @@ function screenStyles(theme: Theme) {
       ...typography.body,
     },
     text: { ...typography.body, color: colors.text.primary },
+    error: { ...typography.body, color: colors.state.danger },
     strong: { ...typography.bodyStrong, color: colors.text.primary, flexShrink: 1 },
     headerText: { ...typography.bodyStrong, color: colors.text.secondary },
     emptyText: { ...typography.body, textAlign: 'center', color: colors.text.primary },

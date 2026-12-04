@@ -1,3 +1,4 @@
+import { type InfiniteData, useQueryClient } from '@tanstack/react-query';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
@@ -7,18 +8,15 @@ import { errorMessage, isAppError } from '../../../../shared/errors';
 import { useTheme } from '../../../../shared/theme';
 import { ConfirmDialog, QuietButton } from '../../../../shared/ui';
 import { useCurrentUser } from '../../../auth/hooks/useCurrentUser';
-import type { AdminUser } from '../../api/adminUsers';
+import type { AdminUser, AdminUserPage } from '../../api/adminUsers';
+import { adminUserKeys } from '../../hooks/useAdminUsers';
 import { useReactivateUser, useSuspendUser } from '../../hooks/useAdminUserMutations';
 import { SuspendDialog } from './SuspendDialog';
 import type { ScreenActions } from './UsersScreen';
 
 type PressableNode = ComponentRef<typeof Pressable>;
 type Dialog = 'suspend' | 'reactivate' | null;
-
-interface Failure {
-  code: string;
-  retryable: boolean;
-}
+type ListCache = InfiniteData<AdminUserPage, string | undefined>;
 
 /** Catalan elides «de» before a vowel or an «h»: «d'Eva», «de Pol». */
 const STARTS_WITH_VOWEL = /^[aeiouhàèéíïòóúü]/i;
@@ -28,16 +26,22 @@ const STARTS_WITH_VOWEL = /^[aeiouhàèéíïòóúü]/i;
  * confirmation) on an active one and «Reactiva» (confirmation) on a suspended one; none on a
  * banned one. The row changes at once and goes back if the API fails. Success is announced in
  * the polite live region of the screen, because with a state filter on the row leaves the list
- * (then the focus goes to the title); an error, in an assertive one inside the row, which stays.
+ * (then the focus goes to the title); an error, in the assertive one of the screen, because after
+ * some errors (the account changed meanwhile) the row leaves or changes as well.
  */
-export function UserActions({ user, announce, focusTitle }: { user: AdminUser } & ScreenActions) {
+export function UserActions({
+  user,
+  announce,
+  alert,
+  focusTitle,
+}: { user: AdminUser } & ScreenActions) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const me = useCurrentUser().data;
   const suspend = useSuspendUser();
   const reactivate = useReactivateUser();
+  const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [failure, setFailure] = useState<Failure | null>(null);
   const suspendButton = useRef<PressableNode>(null);
   const reactivateButton = useRef<PressableNode>(null);
   // The button to give the focus back to once the dialog is gone (never while it is open).
@@ -73,8 +77,23 @@ export function UserActions({ user, announce, focusTitle }: { user: AdminUser } 
   else if (user.role === 'admin') disabledReason = t('admin.users.actions.disabled.admin');
   const suspendDisabled = !me || disabledReason !== undefined;
 
+  // The state of the account in the list on screen, already refetched once the action has settled
+  // (`onSettled` waits for it); undefined if the account is no longer in it.
+  const statusNow = () => {
+    const lists = queryClient.getQueriesData<ListCache>({
+      queryKey: adminUserKeys.all,
+      type: 'active',
+    });
+    for (const [, data] of lists)
+      for (const page of data?.pages ?? []) {
+        const found = page.items.find((item) => item.id === user.id);
+        if (found) return found.status;
+      }
+    return undefined;
+  };
+
   const open = (which: Exclude<Dialog, null>) => {
-    setFailure(null);
+    alert('');
     announce('');
     setDialog(which);
   };
@@ -92,12 +111,20 @@ export function UserActions({ user, announce, focusTitle }: { user: AdminUser } 
       // On success the opener is gone: the focus goes to the button that takes its place.
       returnTo.current = opener === 'suspend' ? 'reactivate' : 'suspend';
     } catch (error) {
-      returnTo.current = opener;
-      setFailure(
+      alert(
         isAppError(error)
-          ? { code: error.code, retryable: error.retryable }
-          : { code: 'UNKNOWN', retryable: false },
+          ? errorMessage(t, error.code, error.retryable)
+          : errorMessage(t, 'UNKNOWN', false),
       );
+      // The error may mean the account changed meanwhile: the focus goes to the button the row has
+      // now, and to the title if the row has none left or is no longer in the list.
+      const now = statusNow();
+      if (now === 'active') returnTo.current = 'suspend';
+      else if (now === 'suspended') returnTo.current = 'reactivate';
+      else {
+        returnTo.current = null;
+        focusTitle();
+      }
     }
     setSettled((n) => n + 1);
   };
@@ -126,15 +153,6 @@ export function UserActions({ user, announce, focusTitle }: { user: AdminUser } 
           label={t('admin.users.actions.reactivate')}
           onPress={() => open('reactivate')}
         />
-      ) : null}
-      {failure ? (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="assertive"
-          style={[typography.body, { color: colors.state.danger }]}
-        >
-          {errorMessage(t, failure.code, failure.retryable)}
-        </Text>
       ) : null}
       {dialog === 'suspend' ? (
         <SuspendDialog
