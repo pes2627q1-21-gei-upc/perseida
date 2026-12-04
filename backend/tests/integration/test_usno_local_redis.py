@@ -34,6 +34,13 @@ PARTIAL = json.loads(
         / "usno_solar_eclipse_local_2026-08-12.json"
     ).read_text(encoding="utf-8")
 )
+NOT_VISIBLE = json.loads(
+    (
+        Path(__file__).resolve().parents[1]
+        / "fixtures"
+        / "usno_solar_eclipse_local_not_visible.json"
+    ).read_text(encoding="utf-8")
+)
 
 
 @pytest.fixture
@@ -86,7 +93,7 @@ async def test_tg55_not_visible_eclipse_result_is_cached_in_redis_for_a_week(
             route = respx.get(USNO_LOCAL_URL).mock(
                 return_value=httpx.Response(
                     400,
-                    json={"error": "Eclipse not visible from selected location"},
+                    json=NOT_VISIBLE,
                 )
             )
 

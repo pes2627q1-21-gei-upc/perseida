@@ -193,11 +193,38 @@ def test_tg55_c7_total_solar_eclipse_copy_has_phase_specific_eye_safety(
 
 
 @pytest.mark.parametrize(
-    ("language", "annular", "total"),
+    ("language", "annular", "total", "safety_claims"),
     [
-        (Language.CA, "anul·lar en alguns punts", "total en d'altres"),
-        (Language.ES, "anular en algunos puntos", "total en otros"),
-        (Language.EN, "annular at some points", "total at others"),
+        (
+            Language.CA,
+            "anul·lar en alguns punts",
+            "total en d'altres",
+            ("tot l'eclipsi", "fase anular", "només", "dins la franja", "completament"),
+        ),
+        (
+            Language.ES,
+            "anular en algunos puntos",
+            "total en otros",
+            (
+                "todo el eclipse",
+                "fase anular",
+                "solo",
+                "dentro de la franja",
+                "completamente",
+            ),
+        ),
+        (
+            Language.EN,
+            "annular at some points",
+            "total at others",
+            (
+                "entire eclipse",
+                "annular phase",
+                "only",
+                "inside the path",
+                "completely",
+            ),
+        ),
     ],
 )
 def test_tg55_c7_hybrid_solar_eclipse_copy_names_annular_and_total_phases(
@@ -205,8 +232,10 @@ def test_tg55_c7_hybrid_solar_eclipse_copy_names_annular_and_total_phases(
     language: Language,
     annular: str,
     total: str,
+    safety_claims: tuple[str, ...],
 ) -> None:
     body = catalog.get("solar.hybrid", language).body.lower()
 
     assert annular in body
     assert total in body
+    assert all(claim in body for claim in safety_claims)

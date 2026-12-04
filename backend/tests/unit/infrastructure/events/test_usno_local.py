@@ -38,6 +38,22 @@ def fixture(name: str) -> Any:
 PARTIAL = fixture("usno_solar_eclipse_local_2026-08-12.json")
 TOTAL = fixture("usno_solar_eclipse_local_total_2026-08-12.json")
 NO_ECLIPSE = fixture("usno_solar_eclipse_local_no_eclipse.json")
+NOT_VISIBLE = fixture("usno_solar_eclipse_local_not_visible.json")
+
+
+async def test_tg55_usno_rate_limit_burst_and_refill() -> None:
+    limiter_type = getattr(usno_local, "UsnoRateLimiter", None)
+    assert limiter_type is not None, "USNO adapters need a shared token bucket"
+
+    now = [100.0]
+    limiter = limiter_type(clock=lambda: now[0])
+    burst = await asyncio.gather(*(limiter.acquire() for _ in range(6)))
+
+    assert burst == [True, True, True, True, True, False]
+
+    now[0] += 2
+    assert await limiter.acquire()
+    assert not await limiter.acquire()
 
 
 @pytest.fixture
@@ -121,9 +137,7 @@ async def test_tg55_eclipse_not_visible_is_none_and_is_cached_long(
     adapter: UsnoSolarEclipseLocal, cache: FakeCache
 ) -> None:
     route = respx.get(USNO_LOCAL_URL).mock(
-        return_value=httpx.Response(
-            400, json={"error": "Eclipse not visible from selected location"}
-        )
+        return_value=httpx.Response(400, json=NOT_VISIBLE)
     )
 
     assert await adapter.get(date(2026, 8, 13), 41.39, 2.17) is None
