@@ -8,9 +8,9 @@ import { showToast } from '../../shared/ui/Toast';
 import type { CurrentUser } from '../auth/api/getCurrentUser';
 import { currentUserKeys } from '../auth/hooks/useCurrentUser';
 
-/** The client_id of a new resource: Web Crypto where there is one, the native module otherwise. */
+/** The client_id of a new resource (a UUID v4). */
 export function newClientId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? Crypto.randomUUID();
+  return Crypto.randomUUID();
 }
 
 /**
