@@ -10,6 +10,8 @@
 #      credentialless (no require-corp: les imatges de tercers sense CORP es continuen veient).
 #   2. La CSP permet compilar WebAssembly ('wasm-unsafe-eval') i res més: ni 'unsafe-eval'
 #      ni 'unsafe-inline' a script-src, i la resta de capçaleres del panell hi continuen.
+#      A més, worker-src 'self' blob: (amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des
+#      d'un blob:, i sense aquesta directiva s'aplica script-src, que no el permet).
 #   3. Els `.wasm` del paquet surten amb `application/wasm` i amb les mateixes capçaleres; un
 #      `.wasm` que no hi és dona 404 (no l'index.html); la resta de tipus no canvien i les rutes
 #      de l'SPA continuen tornant l'index.html.
@@ -128,6 +130,9 @@ csp="$(grep -i '^content-security-policy:' "$WORK_DIR/index-headers" | tr -d '\r
 script_src="$(printf '%s' "$csp" | grep -o "script-src [^;]*")" || fail "la CSP de /admin/ no té script-src"
 [ "$script_src" = "script-src 'self' 'wasm-unsafe-eval'" ] \
   || fail "script-src de /admin/ és «$script_src» (s'esperava «script-src 'self' 'wasm-unsafe-eval'»)"
+worker_src="$(printf '%s' "$csp" | grep -o "worker-src [^;]*")" || fail "la CSP de /admin/ no té worker-src"
+[ "$worker_src" = "worker-src 'self' blob:" ] \
+  || fail "worker-src de /admin/ és «$worker_src» (s'esperava «worker-src 'self' blob:»)"
 for directive in "default-src 'self'" "connect-src 'self'" "object-src 'none'" "frame-ancestors 'none'" \
   "frame-src https://www.youtube.com https://apod.nasa.gov"; do
   printf '%s' "$csp" | grep -qF "$directive" || fail "la CSP de /admin/ ha perdut «$directive»"
