@@ -255,7 +255,10 @@ describe('EditOutingScreen', () => {
     const [request] = requests('PATCH');
     expect(new URL(request.url).pathname).toBe(`/api/outings/${myOuting.id}`);
     expect(request.headers.get('Authorization')).toBe('Bearer access-1');
-    expect(await request.json()).toEqual({ title: 'Nou títol' });
+    expect(await request.json()).toEqual({
+      title: 'Nou títol',
+      client_updated_at: expect.any(String),
+    });
   });
 
   it('calls nothing and goes back when nothing changed', async () => {
