@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppError, errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import {
   GelChip,
@@ -31,7 +30,11 @@ import { distanceKm } from '../distance';
 import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
 import { useEventSearch } from '../hooks/useEventSearch';
 import { useEventSheetActions } from '../hooks/useEventSheetActions';
-import { useMySubscriptions, useToggleSubscription } from '../hooks/useSubscriptions';
+import {
+  useMySubscriptions,
+  useSubscriptionErrors,
+  useToggleSubscription,
+} from '../hooks/useSubscriptions';
 import { useIsWide } from '../useIsWide';
 import { EventRow } from './EventRow';
 import { EventSheet } from './EventSheet';
@@ -69,8 +72,8 @@ export function EventsScreen() {
   const [range, setRange] = useState<SearchRange>(DEFAULT_RANGE);
   const [nearOn, setNearOn] = useState(false);
   const [tab, setTab] = useState<'all' | 'mine'>('all');
-  // Message of the last failed subscription of each event, by its id.
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  // Shared with the summary: the last failed follow of each event, by its id.
+  const subscriptionErrors = useSubscriptionErrors();
   const subscriptions = useMySubscriptions();
   const toggleSubscription = useToggleSubscription();
   const mine = useMyEvents(tab === 'mine');
@@ -125,21 +128,8 @@ export function EventsScreen() {
   }
 
   function toggleFollow(event: ClassifiedEvent) {
-    // A new try clears the error of the last one.
-    setRowErrors((errors) => {
-      const others = { ...errors };
-      delete others[event.id];
-      return others;
-    });
-    toggleSubscription
-      .mutateAsync({ event, subscribed: !followed.has(event.id) })
-      .catch((failure: unknown) => {
-        const message =
-          failure instanceof AppError
-            ? errorMessage(t, failure.code, failure.retryable)
-            : t('errors.INTERNAL_ERROR');
-        setRowErrors((others) => ({ ...others, [event.id]: message }));
-      });
+    // A new try clears the error of the last one, here and in the summary.
+    toggleSubscription.mutate({ event, subscribed: !followed.has(event.id) });
   }
 
   function toggleNear(on: boolean) {
@@ -333,7 +323,7 @@ export function EventsScreen() {
           onPress={() => setSelected(item)}
           subscribed={followed.has(item.id)}
           onToggleSubscription={() => toggleFollow(item)}
-          subscriptionError={rowErrors[item.id]}
+          subscriptionError={subscriptionErrors.get(item.id)}
           // Until the subscriptions arrive, the star would show a state that may be wrong.
           subscriptionDisabled={subscriptions.data === undefined}
         />
