@@ -6,7 +6,7 @@ import i18n from '../../shared/i18n';
 import { enqueue, type OutboxOperation } from '../../shared/offline/outbox';
 import { showToast } from '../../shared/ui/Toast';
 import type { CurrentUser } from '../auth/api/getCurrentUser';
-import { currentUserKeys } from '../auth/hooks/useCurrentUser';
+import { currentUserKeys } from '../auth/currentUserKeys';
 
 /** The client_id of a new resource (a UUID v4). */
 export function newClientId(): string {
