@@ -28,6 +28,8 @@ COUNTS = {
     "outing_participants": text("SELECT count(*) FROM outing_participants"),
     "chat_rooms": text("SELECT count(*) FROM chat_rooms"),
     "chat_messages": text("SELECT count(*) FROM chat_messages"),
+    "minigame_challenges": text("SELECT count(*) FROM minigame_challenges"),
+    "minigame_plays": text("SELECT count(*) FROM minigame_plays"),
 }
 
 
