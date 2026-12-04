@@ -121,6 +121,15 @@ def test_tg76_https_source_url_goes_to_url_and_after_the_summary() -> None:
     assert str(vevent["DESCRIPTION"]) == f"A batch of satellites.\n{URL}"
 
 
+def test_tg76_non_https_source_url_is_in_neither_url_nor_description() -> None:
+    event = _event(summary="A batch of satellites.", source_url="javascript:alert(1)")
+
+    vevent = _vevent(_render(event))
+
+    assert "URL" not in vevent
+    assert str(vevent["DESCRIPTION"]) == "A batch of satellites."
+
+
 def test_tg76_without_source_url_there_is_no_url_property() -> None:
     text = _render(_event(source_url=None))
 
