@@ -20,7 +20,7 @@ jest.mock('../../../features/events/components/details/EventDetailsScreen', () =
       const [localState, setLocalState] = React.useState('fresh');
       return (
         <View>
-          <Text>{eventId}</Text>
+          <Text testID="event-id">{eventId}</Text>
           <Text>{localState}</Text>
           <Pressable accessibilityRole="button" onPress={() => setLocalState('changed')}>
             <Text>Change local state</Text>
@@ -58,5 +58,12 @@ describe('EventDetailsRoute (TG-55)', () => {
 
     expect(screen.getByText('event-B')).toBeOnTheScreen();
     expect(screen.getByText('fresh')).toBeOnTheScreen();
+  });
+
+  it('passes an empty id when the route parameter is missing', async () => {
+    mockParams.id = undefined;
+    await render(<EventDetailsRoute />);
+
+    expect(screen.getByTestId('event-id').props.children).toBe('');
   });
 });
