@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); primera mesura a la VM, amb la versió anterior de l'script (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-101 (#513): script adaptat al criteri redefinit i US de Taiga ja canviada (04/12/2026, comunicat per la persona responsable); segona mesura a la VM amb l'script adaptat i 2300m (04/12/2026, 21:55-22:14 CET, sortida enganxada per la persona responsable); TG-740 i backend/app/infrastructure/reports (04/12/2026)"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); primera mesura a la VM, amb la versió anterior de l'script (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-101 (#513): script adaptat al criteri redefinit i US de Taiga ja canviada (04/12/2026, comunicat per la persona responsable); segona mesura a la VM amb l'script adaptat i 2300m (04/12/2026, 21:55-22:14 CET, sortida enganxada per la persona responsable); TG-101 (#514): client del backend i prova manual local (04/12/2026), branca feature/TG-101-moderation-client; TG-740 i backend/app/infrastructure/reports (04/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -199,7 +199,7 @@ Les ràfegues superen el temps d'espera de 10 s proposat per al client. Decisió
 
 ## Interfícies
 
-- Qui el crida: [[api]] per HTTP intern (previst).
+- Qui el crida: [[api]] per HTTP intern (previst: el client existeix, però encara no el fa servir cap funcionalitat).
 - A qui crida: cap servei extern.
 
 | Endpoint | Entrada | Resposta |
@@ -224,6 +224,38 @@ Errors en `problem+json` mínim, **sense `correlation_id`** (a diferència de [[
 | `INTERNAL_ERROR` | 500 |
 
 Una sortida del model de tipus erroni o una puntuació no vàlida (en imatge, es comprova la de cada avaluació) és un `INTERNAL_ERROR`, mai un `allow`. La falta de memòria, també en descodificar la imatge, és un `INTERNAL_ERROR` i no un `UNREADABLE_IMAGE`; el log només en recull el tipus d'error. El contingut avaluat no s'escriu als logs ni es repeteix als errors.
+
+## Client del backend (TG-101, #514)
+
+Port `ContentEvaluator` (`app/domain/moderation/ports.py`) amb `evaluate_text` i `evaluate_image`, i adaptador `HttpContentEvaluator` (`app/infrastructure/moderation/client.py`). **Encara sense consumidor**: connectar-lo al xat i a `main.py` és de TG-81. No hi ha fake del port.
+
+| Aspecte | Comportament |
+|---|---|
+| Resposta | `TextEvaluation` (`verdict`, `category`) o `ImageEvaluation` (`verdict`, `score` de 0 a 1). `flagged` no és un rebuig |
+| `MODERATION_REJECTED_INPUT` (422) | el servei respon 400, 413 o 422, o el text no es pot codificar en UTF-8 |
+| `MODERATION_UNAVAILABLE` (503) | temps esgotat, error de connexió, qualsevol altre estat o cos inservible. Mai un `allow` per defecte |
+| Torn | una petició cada vegada, text i imatge, sense límit d'espera. El torn és **per instància**: TG-81 ha de crear el client una sola vegada |
+| Reintents i cache | cap |
+| HTTP | `build_moderation_http()`: sense proxies de l'entorn ni redireccions |
+| Privacitat | ni el contingut ni la resposta surten als errors del client |
+
+| Variable | Per defecte | Nota |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | `http` o `https`. Es rebutja en carregar: port o host invàlid, port 0, query, fragment, credencials o espai inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Positiu i finit. Termini total de la petició, sense comptar l'espera del torn. **Sense validar** |
+
+La validació no garanteix que el host existeixi: en aquest cas la crida acaba en `MODERATION_UNAVAILABLE`. El text de l'error de configuració no inclou el valor, però `errors()` i `json()` de pydantic sí: no s'han de registrar.
+
+Si el client talla per temps, el servei pot continuar avaluant aquella petició (no mesurat).
+
+### Prova manual local (04/12/2026)
+
+> [!warning] No és de la VM
+> Portàtil, contenidor local, 1 CPU i 2300 MiB, una sola passada amb dades sintètiques.
+
+- Un text: uns 0,9-1,0 s; una imatge: 0,84 s; quatre textos de 900 caràcters alhora: acaben entre 3,3 i 5,0 s.
+- Les entrades rebutjades donen `MODERATION_REJECTED_INPUT`; el termini esgotat i el contenidor aturat, `MODERATION_UNAVAILABLE`.
+- Una frase normal en català sobre astronomia va sortir `flagged` (fals positiu, una sola mostra).
 
 ## Comportament
 
@@ -267,7 +299,7 @@ Un format no admès, un límit superat o un rebuig d'aquesta taula és `UNREADAB
 | `MODERATION_IMAGE_THRESHOLD` | `0.5` | Provisional; `flagged` si `score >= llindar` |
 | `MODERATION_IMAGE_MAX_BYTES` | `10485760` | Mida màxima de la imatge |
 
-Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderació **d'una en una** i la resta esperarà a la cua (tasca 5/7, **sense implementar**). El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
+Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderació **d'una en una** i la resta esperarà a la cua (fet al client a la tasca 5/7, encara sense connectar; vegeu «Client del backend»). El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
 
 ## Riscos i límits coneguts
 
@@ -279,11 +311,11 @@ Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderaci�
 | El model de text pot ser manipulat | Acceptat; es mesurarà per idioma a la tasca 6/7 |
 | Fals positiu | Observat en local: una frase benigna en català marcada com a `unethical` |
 | `torch` `+cpu` sense paquet per a macOS | No provat |
-| La cua de peticions no té límit | Risc de memòria; tasca 5/7 |
+| La cua de peticions no té límit | Risc de memòria. El client del backend envia d'una en una per instància, però la seva espera tampoc no té límit |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
 | Criteri 3 de memòria | Redefinit el 04/12/2026; la mesura repetida amb l'script d'ara i 2300 MiB el compleix (mínim mostrejat d'uns 1,83 GiB), amb els matisos de «Redefinició del criteri 3». Amb la regla anterior no complia (`max` 447). Script i US de Taiga adaptats; es revisarà amb usuaris reals |
 | Memòria amb imatges grans reals | Mesurada a la VM només amb un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
-| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client. El backend enviarà d'una en una (tasca 5/7, sense implementar) |
+| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client. El client envia d'una en una (tasca 5/7, sense connectar) |
 | Marge de memòria | A la VM s'han observat 3,0 GiB disponibles amb la pila en marxa (04/12/2026); el mínim mostrejat va ser d'uns 1,94 GiB a la primera mesura (2252 MiB) i d'uns 1,83 GiB a la segona (2300 MiB). Estimacions no mesurades: durant la mesura, 3072 − 2300 (servei) − 128 (càrrega) = 644 MiB (uns 0,63 GiB); amb el servei sol, 3072 − 2300 = 772 MiB (uns 0,75 GiB). Amb el mínim per començar la mesura, 2457,6 − 2300 − 128 = 29,6 MiB |
 | `start_period` de 180 s | Sense validar |
 | Llindar d'avortament de la mesura (150 MiB) i protecció d'`--oom-score-adj` | Sense validar |
@@ -328,7 +360,7 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512) i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-Mesurat a la VM (04/12/2026), amb l'script anterior i 2252 MiB: no complia la regla vigent en mesurar i les dades compleixen el criteri 3 redefinit després. L'script i la US de Taiga ja tenen el criteri nou. Repetida el mateix dia amb l'script adaptat i 2300 MiB: «compleix». No fet: l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
+Mesurat a la VM (04/12/2026), amb l'script anterior i 2252 MiB: no complia la regla vigent en mesurar i les dades compleixen el criteri 3 redefinit després. L'script i la US de Taiga ja tenen el criteri nou. Repetida el mateix dia amb l'script adaptat i 2300 MiB: «compleix». No fet: l'arrencada a producció. El client del backend (tasca 5 de 7, #514) és fet i sense connectar (TG-81). El xat continua amb `ApproveAllModerator`.
 
 ## Enllaços
 

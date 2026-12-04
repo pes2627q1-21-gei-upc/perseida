@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); encara no hi ha client. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat (TG-81). No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 

@@ -332,6 +332,15 @@ The API does not start without `NASA_API_KEY`. In production it comes from the `
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | Spotwise base URL (Spotwise serves HTTP only) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Timeout of each request (recommended by Spotwise) |
 
+## Moderation client (TG-101)
+
+Client of the internal `moderation` service (`app/infrastructure/moderation`). Nothing uses it yet (TG-81 will connect it). Contract and behaviour: `obsidian_vault/arquitectura/components/moderation.md`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | `http` or `https` base URL. Invalid port or host, port 0, query, fragment, credentials or a leading space are rejected when the settings are loaded |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Total deadline of a request, without the wait for its turn. Positive and finite; the value is not validated yet |
+
 ## Push notifications (FCM, TG-73)
 
 The API sends push notifications to Android devices through Firebase Cloud Messaging with `firebase-admin` 7.7.0 (decision: `obsidian_vault/decisions/0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens.md`; provider: `obsidian_vault/arquitectura/serveis-externs.md`). The app registers the FCM token of each device; the direct chat is the first consumer (when the recipient has no open WebSocket).
