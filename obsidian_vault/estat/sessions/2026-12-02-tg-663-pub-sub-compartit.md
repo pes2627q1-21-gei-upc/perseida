@@ -32,15 +32,15 @@ Resoldre la issue #663 de Taiga: cada subscripció del xat prenia una connexió 
 
 ## Decisions preses
 
-- [[0041-una-connexio-de-pub-sub-per-proces]]: Manel tria el pub/sub compartit (no només pujar `max_connections`) i que un subscriptor lent falli sol, sense descartar missatges.
+- [[0042-una-connexio-de-pub-sub-per-proces]]: Manel tria el pub/sub compartit (no només pujar `max_connections`) i que un subscriptor lent falli sol, sense descartar missatges.
 - Valors per defecte proposats: pool de 100 (el de redis-py) i cua de 1.000 missatges per subscriptor; configurables per variable d'entorn.
 - Els tests d'integració donen un nom propi al client de Redis i només miren (i maten) les seves connexions, per no tocar les d'altres workers de pytest ni les de l'API que corre en local.
 
 ## Canvis al vault
 
-- ADR nova [[0041-una-connexio-de-pub-sub-per-proces]] i enllaç a l'índex.
+- ADR nova [[0042-una-connexio-de-pub-sub-per-proces]] i enllaç a l'índex.
 - [[redis]]: variables i subscripcions compartides.
-- [[0030-protocol-websocket-i-revocacio-per-pub-sub]]: la feina futura de les connexions de pub/sub queda resolta per l'ADR-0041.
+- [[0030-protocol-websocket-i-revocacio-per-pub-sub]]: la feina futura de les connexions de pub/sub queda resolta per l'ADR-0042.
 
 ## Pendent / següents passos
 

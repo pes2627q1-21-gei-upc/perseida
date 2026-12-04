@@ -8,7 +8,7 @@ font: "Taiga: issue #663 (prova de càrrega del 26/11/2026, sprint report de l'S
 etiquetes: [adr, backend, redis, pubsub, websocket, rendiment]
 ---
 
-# ADR-0041 · Una connexió de pub/sub de Redis per procés per a totes les subscripcions
+# ADR-0042 · Una connexió de pub/sub de Redis per procés per a totes les subscripcions
 
 ## Context
 
