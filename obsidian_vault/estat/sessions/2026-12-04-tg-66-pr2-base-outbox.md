@@ -50,7 +50,7 @@ Segona de les cinc PR apilades de TG-66, sobre `feature/TG-66-1-backend-web`. In
   - No es fa cap `drain` sense connexió.
   - S'accepten els tests escrits després del codi.
   - El mock `expo-sqlite.js` es queda com està.
-  - Amb 403 mutants, es parteix la PR en la 2a i la 2b (la PR 1 passa a ser «1/6»).
+  - Amb 403 mutants, es parteix la PR en la 2a i la 2b; la numeració continua d'1 a 5 (#238 1/5, #239 2a/5, #240 2b/5).
 - **Tècniques:**
   - fusió superficial;
   - un `kind` sense executor es queda `pending`;
