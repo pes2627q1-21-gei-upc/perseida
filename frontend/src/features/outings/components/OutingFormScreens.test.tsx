@@ -1,11 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { mockUserProfile } from '../../../../__mocks__/profile';
 import { AppError } from '../../../shared/errors';
+import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
 import { type OutingFormValues, outingToValues } from '../outingForm';
 import { EditOutingScreen } from './EditOutingScreen';
@@ -154,6 +156,41 @@ describe('NewOutingScreen', () => {
       location: { latitude: 42.05, longitude: 0.73 },
       place: null,
       event_id: 'event-1',
+      // TG-66: a retry after a network failure does not create it twice.
+      client_id: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+    });
+  });
+
+  describe('without connection (TG-66)', () => {
+    beforeEach(() => {
+      client.setQueryData(currentUserKeys.me(), mockUserProfile);
+      onlineManager.setOnline(false);
+    });
+
+    afterEach(() => {
+      onlineManager.setOnline(true);
+    });
+
+    it('keeps the outing to send later and goes back, not to /outings/undefined', async () => {
+      mockSubmitted = values;
+      await wrap(<NewOutingScreen />);
+
+      await fireEvent.press(screen.getByRole('button', { name: 'send form' }));
+
+      await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(requests('POST')).toHaveLength(0);
+    });
+
+    it('goes to the outings when there is nowhere to go back to', async () => {
+      mockRouter.canGoBack.mockReturnValue(false);
+      mockSubmitted = values;
+      await wrap(<NewOutingScreen />);
+
+      await fireEvent.press(screen.getByRole('button', { name: 'send form' }));
+
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/outings'));
+      expect(mockRouter.back).not.toHaveBeenCalled();
     });
   });
 
