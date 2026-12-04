@@ -81,9 +81,7 @@ def _text(value: Any, record: Any, field: str) -> str | None:
     if not value.strip() or "\x00" in value:
         _warn_unusable_field(record, field)
         return None
-    if isinstance(value, str):
-        return value.strip()[:MAX_TEXT_LENGTH].rstrip()
-    return None
+    return value.strip()[:MAX_TEXT_LENGTH].rstrip()
 
 
 def _at(record: Any, *path: str) -> Any:
