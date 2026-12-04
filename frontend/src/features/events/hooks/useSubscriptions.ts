@@ -70,8 +70,9 @@ export function useToggleSubscription() {
     },
     // Only when the last toggle ends: a refetch in between would undo the ones still in flight.
     // The rooms of the chat are the ones of the followed events.
-    onSettled: async () => {
-      if (client.isMutating({ mutationKey }) !== 1) return;
+    // Kept in the outbox (null), a refetch would bring the server as it was and undo the change.
+    onSettled: async (result) => {
+      if (result === null || client.isMutating({ mutationKey }) !== 1) return;
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: chatKeys.rooms }),
