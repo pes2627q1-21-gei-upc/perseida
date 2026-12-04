@@ -246,8 +246,10 @@ export function UsersScreen({ renderActions }: Props) {
               searchFocused && { boxShadow: focusRingShadow(theme.colors.focusRing) },
             ]}
           />
+          {/* Four states do not fit in one line at 360 px: the filter goes on to a second one. */}
           <GelSegmented<StatusFilter>
             kind="choice"
+            wrap
             accessibilityLabel={t('admin.users.filter.label')}
             value={status}
             onChange={setStatus}
