@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Linking } from 'react-native';
+import { AccessibilityInfo, Linking, Platform } from 'react-native';
 
 import { solarDetails, solarGlobalDetails } from '../../../../../__mocks__/eventDetails';
 import { AppError } from '../../../../shared/errors';
@@ -151,6 +151,19 @@ describe('SolarLocalPanel', () => {
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
 
+  it('TG-55 explains browser permission settings without calling native settings', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    locate('denied');
+    await render(<SolarLocalPanel eventId={EVENT_ID} />);
+    await fireEvent.press(screen.getByRole('button', { name: t('events.details.local.ask') }));
+
+    expect(screen.getByText(t('events.details.local.browserSettingsHint'))).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: t('events.details.local.openSettings') }),
+    ).toBeNull();
+    expect(openSettings).not.toHaveBeenCalled();
+  });
   it('does not break when the device cannot open its settings', async () => {
     jest.spyOn(Linking, 'openSettings').mockRejectedValue(new Error('no settings'));
     locate('denied');
