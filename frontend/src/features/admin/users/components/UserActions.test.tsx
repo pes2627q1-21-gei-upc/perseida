@@ -512,6 +512,52 @@ describe('UserActions: fila optimista, error i anuncis (TG-78 criteri 13)', () =
     },
   );
 
+  // TG-78 criteri 13, 3a review: un 422 del motiu torna al camp, no a la regió de la pantalla.
+  const reasonError = (code: string, fieldErrors?: AppError['fieldErrors']) =>
+    new AppError({ kind: 'http', code, status: 422, fieldErrors, retryable: false });
+
+  it.each([
+    ['SUSPENSION_REASON_EMPTY', undefined, 'Escriu el motiu de la suspensió.'],
+    ['SUSPENSION_REASON_TOO_LONG', undefined, 'El motiu no pot passar de 500 caràcters.'],
+    [
+      'VALIDATION_ERROR',
+      [{ field: 'reason', message: 'Field required', type: 'missing' }],
+      'El motiu no és vàlid.',
+    ],
+  ])(
+    'reopens the dialog at the reason step with the text and the error on the field (%s)',
+    async (code, fieldErrors, text) => {
+      suspend.mockRejectedValue(reasonError(code, fieldErrors));
+      await openSuspend();
+      await fillReasonAndContinue('Insults al xat');
+
+      await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
+
+      const dialog = await screen.findByTestId('suspend-dialog');
+      expect(within(dialog).getByLabelText('Motiu de la suspensió')).toHaveDisplayValue(
+        'Insults al xat',
+      );
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(text);
+      // The error is on the field, not in the region of the screen.
+      expect(screen.getByTestId('users-error')).toHaveTextContent('');
+      // The optimistic change is undone.
+      expect(buttonIn(TARGET, 'Suspèn')).toBeEnabled();
+    },
+  );
+
+  it('keeps the error of a 422 that is not about the reason on the screen', async () => {
+    suspend.mockRejectedValue(
+      reasonError('VALIDATION_ERROR', [{ field: 'user_id', message: 'Bad id', type: 'uuid' }]),
+    );
+    await openSuspend();
+    await fillReasonAndContinue('Insults al xat');
+
+    await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
+
+    await waitFor(() => expect(screen.getByTestId('users-error')).not.toHaveTextContent(/^$/));
+    expect(screen.queryByTestId('suspend-dialog')).toBeNull();
+  });
+
   it('undoes the reactivation and shows the error when the API fails', async () => {
     reactivate.mockRejectedValue(apiError('ACCOUNT_NOT_SUSPENDABLE'));
     await renderPage();
