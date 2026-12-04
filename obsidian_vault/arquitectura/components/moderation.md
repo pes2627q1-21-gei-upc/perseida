@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); mesura a la VM amb l'script de 88ab2a2c (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; TG-740 i backend/app/infrastructure/reports (04/12/2026)"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); mesura a la VM amb l'script de 88ab2a2c (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-740 i backend/app/infrastructure/reports (04/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -51,7 +51,7 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 - La imatge completa porta els avisos dels pesos a `/models/NOTICE` i la llicència MIT de llama.cpp a `/opt/llama/LICENSE`.
 
 > [!todo] Pendent de decidir abans de publicar la imatge
-> No s'ha decidit si la imatge es publicarà. Abans caldria resoldre els avisos de llicència de les biblioteques incloses a llama.cpp i la procedència dels models base.
+> No s'ha decidit de manera definitiva si la imatge es publicarà; provisionalment es copia a mà (vegeu «Docker Compose»). Abans caldria resoldre els avisos de llicència de les biblioteques incloses a llama.cpp i la procedència dels models base.
 
 ### Mesures locals
 
@@ -88,14 +88,14 @@ Servei `moderation` d'`infra/docker-compose.yml` (TG-101, #513). Ordres per arre
 | Healthcheck | `python` amb `urllib` contra `/health`; `interval` 10 s, `timeout` 5 s, 3 reintents, `start_period` 180 s **sense validar** |
 
 - **Producció no l'arrenca.** `cd.yml` i `deploy.sh` no han canviat.
-- La imatge no és a cap registre: a la VM hi ha d'arribar amb `docker save` i `docker load` (pas manual).
+- La imatge no és a cap registre: a la VM hi ha d'arribar amb `docker save` i `docker load` (pas manual). **Provisional, no tancat** (04/12/2026): de moment arribarà a producció així; publicar-la en un registre exigiria revisar abans les llicències.
 - `infra/scripts/test_moderation_compose.py` comprova el Compose resolt (només `config`, sense contenidors) i s'executa a la CI.
 
 ## Mesura de càrrega i criteri de memòria
 
 `infra/scripts/measure_moderation.py` arrenca el servei i un contenidor de càrrega, vigila la memòria del host i dona el veredicte. La preparació, els riscos per a producció i la neteja són a la [guia de mesura](../../../infra/moderation/README.md#mesura-de-càrrega-a-la-vm).
 
-El criteri 3 de la US TG-101 demana un pic de 2,2 GiB com a màxim, però **no defineix què es mesura**. Decisió de l'equip, que concreta la mesura sense canviar [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]:
+El criteri 3 de la US TG-101 (text a Taiga, encara sense canviar) demana un pic de 2,2 GiB com a màxim, però **no defineix què es mesura**. La llista següent és la regla vigent en mesurar, que l'script encara aplica; el criteri s'ha redefinit després (vegeu «Redefinició del criteri 3»). Concretava la mesura sense canviar [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]:
 
 - El contenidor mesurat té `--memory` i `--memory-swap` de 2252 MiB (no més de 2,2 GiB); el Compose continua en `2300m`.
 - Compleix la memòria si `max` de `memory.events` és 0; si la dada falta, no compleix.
@@ -141,13 +141,30 @@ Kernel 5.15, script de `88ab2a2c`, límit de 2252 MiB, `drop_caches` confirmat i
 | Ràfega de text (36) | 13,77 | 27,24 | 27,25 |
 | Ràfega d'imatge (12) | 28,67 | 30,09 | 30,09 |
 
-> [!warning] El criteri 3 NO es compleix
-> Decisió de la persona responsable (04/12/2026): no es canvien el límit, el criteri ni [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]; la possible redefinició del criteri es porta a l'equip. No bloqueja fusionar la PR (producció no arrenca `moderation`), però la tasca #513 no es dona per acabada. El criteri 10 queda amb les mesures preses a la VM i dins el contenidor, anotades aquí. **No s'obté la xifra del pic.**
+> [!warning] Amb la regla vigent en mesurar (`max` igual a 0), no complia
+> En acabar la mesura, el criteri 3 es va donar per no complert i la seva possible redefinició es va portar a l'equip, sense canviar el límit ni [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. No bloquejava fusionar la PR (producció no arrenca `moderation`) i la tasca #513 no es donava per acabada. El criteri 10 queda amb les mesures preses a la VM i dins el contenidor, anotades aquí. **No s'obté la xifra del pic.** La redefinició posterior és a la secció següent.
+
+### Redefinició del criteri 3 (decisió de l'equip, 04/12/2026)
+
+El criteri passa a ser: **sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles**. Es revisarà quan el servei s'activi amb usuaris reals. La decisió la comunica la persona responsable.
+
+Amb la mesura del 04/12/2026, el criteri redefinit **es compleix**: 251 de 251 peticions sense errors, `oom` 0, `oom_kill` 0, 0 reinicis i un mínim disponible mostrejat de 2084278272 bytes (uns 1,94 GiB).
+
+Matisos:
+
+- Es va mesurar amb un límit de 2252 MiB. El Compose continua en `2300m`, i amb aquest límit no s'ha mesurat.
+- El mínim disponible és mostrejat: pot perdre baixades curtes.
+- El llindar de 500 MiB no està validat.
+- Les imatges de la càrrega són d'un sol color i es va mesurar en una hora de poc ús.
+
+> [!todo] Pendent
+> - `measure_moderation.py` **encara aplica `max` igual a 0 i no comprova els 500 MiB**: el seu veredicte no equival al criteri. Cal adaptar-lo; no s'ha decidit quan.
+> - El criteri 3 de la US a Taiga **encara no s'ha canviat**.
 
 > [!note] Inferència, no mesura
 > Que els 447 topalls vinguin de memòria cau recuperable és una inferència (no hi ha OOM i els màxims mostrejats queden per sota del límit); el mostreig pot perdre pics curts i no s'ha comprovat l'origen.
 
-Les ràfegues superen el temps d'espera de 10 s proposat per al client: es tracta a la tasca 5/7.
+Les ràfegues superen el temps d'espera de 10 s proposat per al client. Decisió per a la tasca 5/7: vegeu «Interfícies».
 
 ## Interfícies
 
@@ -219,7 +236,7 @@ Un format no admès, un límit superat o un rebuig d'aquesta taula és `UNREADAB
 | `MODERATION_IMAGE_THRESHOLD` | `0.5` | Provisional; `flagged` si `score >= llindar` |
 | `MODERATION_IMAGE_MAX_BYTES` | `10485760` | Mida màxima de la imatge |
 
-El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
+Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderació **d'una en una** i la resta esperarà a la cua (tasca 5/7, **sense implementar**). El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
 
 ## Riscos i límits coneguts
 
@@ -233,9 +250,9 @@ El temps d'espera de 10 s per al client és una proposta sense validar; a la VM,
 | `torch` `+cpu` sense paquet per a macOS | No provat |
 | La cua de peticions no té límit | Risc de memòria; tasca 5/7 |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
-| Criteri 3 de memòria | **No complert** a la VM: `max` 447 amb 2252 MiB, sense OOM. Redefinició pendent de l'equip |
+| Criteri 3 de memòria | Redefinit el 04/12/2026 i complert amb la mesura d'aquell dia (amb els matisos de «Redefinició del criteri 3»). Amb la regla anterior no complia (`max` 447). Script i US de Taiga pendents d'adaptar; es revisarà amb usuaris reals |
 | Memòria amb imatges grans reals | Mesurada a la VM només amb un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
-| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client; tasca 5/7 |
+| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client. El backend enviarà d'una en una (tasca 5/7, sense implementar) |
 | Marge de memòria | A la VM s'han observat 3,0 GiB disponibles amb la pila en marxa (04/12/2026). Durant la mesura el mínim disponible mostrejat va ser d'uns 1,94 GiB. Marge estimat en el pitjor cas, no mesurat: uns 0,68 GiB durant la mesura (2252 MiB del servei i 128 MiB de la càrrega). Amb el `mem_limit: 2300m` del Compose, uns 0,75 GiB sense el contenidor de càrrega (amb ell, uns 0,63 GiB) |
 | `start_period` de 180 s | Sense validar |
 | Llindar d'avortament de la mesura (150 MiB) i protecció d'`--oom-score-adj` | Sense validar |
@@ -280,7 +297,7 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512) i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-Mesurat a la VM (04/12/2026): el criteri 3 no es compleix i la tasca #513 no es dona per acabada. No fet: l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
+Mesurat a la VM (04/12/2026): no complia la regla vigent en mesurar i compleix el criteri 3 redefinit després. Pendent: adaptar l'script i canviar el criteri a Taiga. No fet: l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
 
 ## Enllaços
 

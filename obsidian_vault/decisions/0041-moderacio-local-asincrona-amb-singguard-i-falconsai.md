@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
@@ -45,7 +45,14 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 | Primera petició de text en fred | 6,6 s |
 
 > [!note] Mesura posterior dins de Docker (04/12/2026, TG-101 #513)
-> A la VM, amb un límit de 2252 MiB i la memòria cau buidada: 251 de 251 peticions sense fallides, sense OOM ni reinicis, però `max` de `memory.events` 447, de manera que **el criteri de memòria de la US (2,2 GiB) no es compleix**. p95 de text 4,88 s; en ràfega, fins a uns 30 s. La decisió d'aquesta ADR no canvia; la possible redefinició del criteri està pendent de l'equip. Detall a [[moderation#Mesura a la VM (04/12/2026)]].
+> A la VM, amb un límit de 2252 MiB i la memòria cau buidada: 251 de 251 peticions sense fallides, sense OOM ni reinicis, però `max` de `memory.events` 447, de manera que, amb la regla vigent en mesurar, el criteri de memòria de la US (2,2 GiB) no es complia. p95 de text 4,88 s; en ràfega, fins a uns 30 s. La decisió d'aquesta ADR no canvia. Detall a [[moderation#Mesura a la VM (04/12/2026)]].
+
+> [!note] Decisions de l'equip posteriors a la mesura (04/12/2026, TG-101)
+> - El criteri 3 passa a ser «sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles» (llindar sense validar); es revisarà amb usuaris reals. La mesura anterior el compleix (mínim mostrejat d'uns 1,94 GiB, amb límit de 2252 MiB; els `2300m` no s'han mesurat). L'script i la US a Taiga encara no s'han adaptat.
+> - El backend enviarà les peticions de moderació d'una en una i la resta esperarà a la cua (tasca 5/7, sense implementar). El temps d'espera continua sense validar.
+> - Provisional, no tancat: la imatge arribarà a producció copiada a mà (`docker save` i `docker load`); publicar-la en un registre exigiria revisar abans les llicències.
+>
+> Detall a [[moderation#Redefinició del criteri 3 (decisió de l'equip, 04/12/2026)]].
 
 ## Límits no validats
 

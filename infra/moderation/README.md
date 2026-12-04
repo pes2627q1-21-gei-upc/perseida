@@ -126,6 +126,9 @@ Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xar
 
 `infra/scripts/measure_moderation.py` (stdlib) mesura el contenidor sota càrrega i en dona el veredicte. L'executa una persona a la VM, sense tocar `/opt/perseida` ni el projecte Compose.
 
+> [!warning] El veredicte de l'script no equival al criteri de la US
+> El 04/12/2026 l'equip va redefinir el criteri 3: sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles (llindar sense validar). L'script **encara exigeix `max` de `memory.events` igual a 0 i no comprova els 500 MiB** (pendent d'adaptar). El text del criteri a Taiga encara no s'ha canviat. Detall a [la nota del component](../../obsidian_vault/arquitectura/components/moderation.md).
+
 > [!warning] Pot deixar producció sense memòria
 > La VM és la de producció: 1 vCPU, 3,8 GiB, sense swap. El 04/12/2026 s'hi van observar 3,0 GiB disponibles amb la pila en marxa (pot variar). Durant la mesura el servei pot arribar a 2252 MiB i el contenidor de càrrega a 128 MiB més: el marge estimat (no mesurat), calculat restant tots dos límits als 3,0 GiB, és d'uns 0,68 GiB. A la mesura del 04/12/2026 el mínim disponible mostrejat va ser d'uns 1,94 GiB, però ni la protecció d'`--oom-score-adj` ni el llindar d'avortament per memòria s'han validat. Pot provocar un OOM.
 >
@@ -188,7 +191,7 @@ Tot seguit, executeu l'script. No arrenqueu cap contenidor a mà: ho fa ell i, e
 python3 measure_moderation.py > resultat.json; echo "codi $?"
 ```
 
-- El límit mesurat són 2252 MiB (`--memory` i `--memory-swap`), no més dels 2,2 GiB del criteri; el Compose continua en 2300 MiB. El kernel de la VM (5.15) no té `memory.peak` (arriba amb el 5.19), així que el límit del contenidor fa de llindar i el comptador `max` de `memory.events` diu quantes vegades s'ha topat amb ell. **No s'obté la xifra del pic.**
+- El límit mesurat són 2252 MiB (`--memory` i `--memory-swap`), no més dels 2,2 GiB del criteri anterior; el Compose continua en 2300 MiB. El kernel de la VM (5.15) no té `memory.peak` (arriba amb el 5.19), així que el límit del contenidor fa de llindar i el comptador `max` de `memory.events` diu quantes vegades s'ha topat amb ell. **No s'obté la xifra del pic.**
 - Arrenca `perseida-moderation-mesura` (1 CPU, 2252 MiB sense swap, sense reinici, xarxa `perseida_internal`) i un contenidor temporal (`perseida-moderation-mesura-carrega`) que espera `/health` 200 i envia: imatges WEBP amb transparència de 25 MP (d'un sol color), ràfagues concurrents i una sèrie de textos diferents de 1000 caràcters (200 per defecte; amb `--texts N` per sota de 200 mai compleix).
 - Durada amb 200 textos: a la VM, 1111 s (uns 19 minuts) el 04/12/2026. No mostra progrés i no s'ha de tancar la sessió.
 - No comença (codi `2`) si algun dels dos contenidors ja existeix, si hi ha menys de 2,4 GiB disponibles abans d'arrencar el servei, si l'API no existeix o no està `healthy`, o si no es pot arrencar el servei o llegir `memory.events`.
@@ -230,7 +233,7 @@ Dades d'unes proves en local amb la versió anterior (límit de 2300 MiB i `memo
 El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. Amb la versió actual (2252 MiB i `max`) hi ha una sola prova local (04/12/2026, `--without-api --texts 10`, sense buidar la memòria cau, estat no controlat): `max` 1692, sense OOM ni peticions fallides, «no compleix» per `memory` i `too_few_texts`.
 
 > [!note] Resultat a la VM (04/12/2026)
-> Amb la memòria cau buidada: «no compleix», únic motiu `memory` (`max` 447), sense OOM, reinicis ni peticions fallides (251 de 251). Que els topalls vinguin de memòria cau recuperable és una inferència, no una mesura. Dades completes a [la nota del component](../../obsidian_vault/arquitectura/components/moderation.md). En repetir-la, enganxeu igualment el JSON sencer.
+> Amb la memòria cau buidada: «no compleix», únic motiu `memory` (`max` 447), sense OOM, reinicis ni peticions fallides (251 de 251). Que els topalls vinguin de memòria cau recuperable és una inferència, no una mesura. És el veredicte de l'script; el criteri redefinit després sí que es compleix amb aquestes dades. Dades completes a [la nota del component](../../obsidian_vault/arquitectura/components/moderation.md). En repetir-la, enganxeu igualment el JSON sencer.
 
 Limitació acceptada: les imatges de la càrrega són d'un sol color. Una foto real pot gastar més memòria en descodificar-se; no s'ha mesurat.
 

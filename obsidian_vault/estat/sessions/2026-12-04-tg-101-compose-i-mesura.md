@@ -29,9 +29,16 @@ Posar `moderation` al Docker Compose i preparar la mesura de càrrega (tasca 4 d
 
 Cap ADR nova ni canvi a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. L'equip ha concretat com es mesura el criteri 3 de la US; vegeu «Mesura de càrrega i criteri de memòria» a [[moderation]]. Aprovat després: sense `memory.peak`, límit mesurat de 2252 MiB, `max` igual a 0 i sense la xifra del pic. Després de mesurar: el criteri 3 queda **no complert**; no es canvien límit, criteri ni ADR; no bloqueja fusionar la PR (producció no arrenca `moderation`) i la tasca #513 no es dona per acabada.
 
+Decisions posteriors de l'equip (04/12/2026, comunicades per la persona responsable):
+
+- Criteri 3 redefinit: sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles. La mesura del dia el compleix; l'script i la US a Taiga encara no s'han adaptat. Detall i matisos a [[moderation]].
+- El backend enviarà les peticions de moderació d'una en una (tasca 5/7, sense implementar).
+- Provisional, no tancat: la imatge arribarà a producció copiada a mà.
+
 ## Canvis al vault
 
 - [[moderation]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]: notes amb la mesura i les decisions posteriors, sense canviar la Decisió.
 - [[arquitectura-fisica]]: també la limitació sobre la memòria mesurada a la VM.
 - [[testing]]: dues lliçons de causes repetides i la dels dobles d'infraestructura, com a convenció.
 - [[2026-12-03-tg-101-test-imatge-amb-falsos-verds]]: enllaç a la convenció.
@@ -45,8 +52,11 @@ Cap ADR nova ni canvi a [[0041-moderacio-local-asincrona-amb-singguard-i-falcons
 
 ## Pendent / següents passos
 
-- [ ] Portar a l'equip la possible redefinició del criteri 3 (no complert). El criteri 10 té les mesures preses i anotades.
-- [ ] Tasca 5/7: les ràfegues superen els 10 s proposats per al client.
+- [ ] Canviar el criteri 3 a la US de Taiga. El criteri 10 té les mesures preses i anotades.
+- [ ] Adaptar `measure_moderation.py` al criteri redefinit (encara aplica `max` igual a 0); sense data decidida.
+- [ ] Revisar el criteri quan el servei s'activi amb usuaris reals.
+- [ ] Tasca 5/7: enviar d'una en una i validar el temps d'espera (les ràfegues superen els 10 s proposats).
+- [ ] Tancar com arriba la imatge a producció (ara, còpia manual provisional).
 - [ ] Validar el `start_period` de 180 s, el llindar d'avortament i `--oom-score-adj`.
 - [ ] Tasca 5/7: client del backend. El xat continua amb `ApproveAllModerator`.
 
