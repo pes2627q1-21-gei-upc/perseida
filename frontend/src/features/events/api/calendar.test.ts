@@ -1,0 +1,300 @@
+import { Platform } from 'react-native';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+import { problemResponse } from '../../../../__mocks__/apod';
+import { AppError } from '../../../shared/errors';
+import { exportEventCalendar } from './calendar';
+
+// TG-76 (task #683): deliver the .ics of an event to the phone (share sheet) and to the web
+// (download). The endpoint is public: no session, no token, no calendar permission.
+
+// expo-file-system and expo-sharing are native: an in-memory file system and a spy stand in.
+// The fake mirrors the class API of SDK 58 (`new File(Paths.cache, name)`, `create`, `write`,
+// `delete`, `exists`, `uri`) so the tests check what is on "disk" at every moment.
+jest.mock('expo-file-system', () => {
+  const files = new Map<string, string>();
+  const created: string[] = [];
+  const join = (parts: (string | { uri: string })[]) =>
+    parts
+      .map((part) => (typeof part === 'string' ? part : part.uri))
+      .join('/')
+      .replace(/\/{2,}/g, '/')
+      .replace('file:/', 'file:///');
+  class File {
+    readonly uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = join(parts);
+    }
+    get exists() {
+      return files.has(this.uri);
+    }
+    create() {
+      files.set(this.uri, '');
+      created.push(this.uri);
+    }
+    write(content: string) {
+      files.set(this.uri, content);
+    }
+    delete() {
+      if (!files.delete(this.uri)) throw new Error('file does not exist');
+    }
+  }
+  return {
+    File,
+    Paths: { cache: { uri: 'file:///mock/cache/' } },
+    __files: files,
+    __created: created,
+  };
+});
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(),
+  shareAsync: jest.fn(),
+}));
+
+const EVENT_ID = 'evt-123';
+const ICS = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n';
+const CACHE_URI = 'file:///mock/cache/perseida-evt-123.ics';
+
+const files = (FileSystem as unknown as { __files: Map<string, string> }).__files;
+const created = (FileSystem as unknown as { __created: string[] }).__created;
+const isAvailableAsync = Sharing.isAvailableAsync as jest.Mock;
+const shareAsync = Sharing.shareAsync as jest.Mock;
+
+function icsResponse(body = ICS) {
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/calendar' } });
+}
+
+function mockFetch(response: () => Response) {
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async () => response());
+}
+
+function sent(spy: jest.SpyInstance) {
+  const request = spy.mock.calls[0][0] as Request;
+  return { url: new URL(request.url), method: request.method, request };
+}
+
+beforeEach(() => {
+  files.clear();
+  created.length = 0;
+  isAvailableAsync.mockReset().mockResolvedValue(true);
+  shareAsync.mockReset().mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+describe('exportEventCalendar on the phone (TG-76, criterion 12)', () => {
+  it('asks the public GET /api/events/{id}/calendar.ics once, with no session', async () => {
+    const spy = mockFetch(() => icsResponse());
+
+    await exportEventCalendar(EVENT_ID);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    const { url, method, request } = sent(spy);
+    expect(method).toBe('GET');
+    expect(url.origin).toBe('http://api.test');
+    expect(url.pathname).toBe('/api/events/evt-123/calendar.ics');
+    expect(request.headers.get('authorization')).toBeNull();
+  });
+
+  it('opens the share sheet with the downloaded file, text/calendar and the calendar UTI', async () => {
+    mockFetch(() => icsResponse());
+    let contentWhenShared: string | undefined;
+    shareAsync.mockImplementation(async () => {
+      contentWhenShared = files.get(CACHE_URI);
+    });
+
+    await expect(exportEventCalendar(EVENT_ID)).resolves.toBeUndefined();
+
+    expect(isAvailableAsync).toHaveBeenCalledTimes(1);
+    expect(shareAsync).toHaveBeenCalledTimes(1);
+    expect(shareAsync).toHaveBeenCalledWith(CACHE_URI, {
+      mimeType: 'text/calendar',
+      UTI: 'public.calendar-event',
+    });
+    // The file the sheet receives holds exactly the .ics the server sent.
+    expect(contentWhenShared).toBe(ICS);
+  });
+
+  it('stores the temporary file in the cache under a name derived from the id only', async () => {
+    mockFetch(() => icsResponse());
+
+    await exportEventCalendar(EVENT_ID);
+
+    expect(shareAsync.mock.calls[0][0]).toBe('file:///mock/cache/perseida-evt-123.ics');
+    expect(created.every((uri) => uri.startsWith('file:///mock/cache/'))).toBe(true);
+  });
+
+  it('deletes the temporary file once the sheet is closed', async () => {
+    mockFetch(() => icsResponse());
+
+    await exportEventCalendar(EVENT_ID);
+
+    expect(created).toContain(CACHE_URI);
+    expect(files.size).toBe(0);
+  });
+
+  it('deletes the temporary file and rethrows when sharing fails', async () => {
+    mockFetch(() => icsResponse());
+    const sharingFailure = new Error('share sheet crashed');
+    shareAsync.mockRejectedValue(sharingFailure);
+
+    await expect(exportEventCalendar(EVENT_ID)).rejects.toBe(sharingFailure);
+
+    expect(created).toContain(CACHE_URI);
+    expect(files.size).toBe(0);
+  });
+
+  it('rejects with a non-retryable AppError and cleans up when the device cannot share', async () => {
+    mockFetch(() => icsResponse());
+    isAvailableAsync.mockResolvedValue(false);
+
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ code: 'SHARING_UNAVAILABLE', retryable: false });
+    expect(shareAsync).not.toHaveBeenCalled();
+    expect(files.size).toBe(0);
+  });
+
+  it('rejects with the AppError of the problem when the event does not exist (404)', async () => {
+    mockFetch(() => problemResponse(404, 'EVENT_NOT_FOUND'));
+
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({
+      kind: 'http',
+      code: 'EVENT_NOT_FOUND',
+      status: 404,
+      retryable: false,
+    });
+    expect(isAvailableAsync).not.toHaveBeenCalled();
+    expect(shareAsync).not.toHaveBeenCalled();
+    expect(files.size).toBe(0);
+  });
+
+  it('rejects with a retryable NETWORK_ERROR AppError when there is no connection', async () => {
+    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Network request failed'));
+
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ kind: 'network', code: 'NETWORK_ERROR', retryable: true });
+    expect(shareAsync).not.toHaveBeenCalled();
+    expect(files.size).toBe(0);
+  });
+});
+
+describe('exportEventCalendar on the web (TG-76, criterion 12)', () => {
+  const BLOB_URL = 'blob:http://localhost/abc-123';
+  let anchor: {
+    href: string;
+    download: string;
+    style: Record<string, string>;
+    click: jest.Mock;
+    remove: jest.Mock;
+  };
+  let hrefWhenClicked: string | undefined;
+  let createObjectURL: jest.Mock;
+  let revokeObjectURL: jest.Mock;
+  const originalDocument = (globalThis as { document?: unknown }).document;
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    hrefWhenClicked = undefined;
+    anchor = {
+      href: '',
+      download: '',
+      style: {},
+      click: jest.fn(() => {
+        hrefWhenClicked = anchor.href;
+      }),
+      remove: jest.fn(),
+    };
+    // Jest runs in Node: there is no DOM, so the browser pieces the download needs are stubs.
+    (globalThis as { document?: unknown }).document = {
+      createElement: jest.fn(() => anchor),
+      body: { appendChild: jest.fn(), removeChild: jest.fn() },
+    };
+    createObjectURL = jest.fn(() => BLOB_URL);
+    revokeObjectURL = jest.fn();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  });
+
+  afterEach(() => {
+    (globalThis as { document?: unknown }).document = originalDocument;
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+  });
+
+  it('downloads perseida-<id>.ics from the public endpoint', async () => {
+    const spy = mockFetch(() => icsResponse());
+
+    await expect(exportEventCalendar(EVENT_ID)).resolves.toBeUndefined();
+
+    const { url, method } = sent(spy);
+    expect(method).toBe('GET');
+    expect(url.pathname).toBe('/api/events/evt-123/calendar.ics');
+    expect(anchor.download).toBe('perseida-evt-123.ics');
+    expect(hrefWhenClicked).toBe(BLOB_URL);
+    expect(anchor.click).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds the file from the .ics the server sent, typed text/calendar', async () => {
+    mockFetch(() => icsResponse());
+
+    await exportEventCalendar(EVENT_ID);
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0][0] as Blob;
+    expect(blob.type).toContain('text/calendar');
+    expect(await blob.text()).toBe(ICS);
+  });
+
+  it('releases the object URL after the download', async () => {
+    mockFetch(() => icsResponse());
+
+    await exportEventCalendar(EVENT_ID);
+
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith(BLOB_URL);
+  });
+
+  it('does not use expo-sharing nor the file system', async () => {
+    mockFetch(() => icsResponse());
+
+    await exportEventCalendar(EVENT_ID);
+
+    expect(isAvailableAsync).not.toHaveBeenCalled();
+    expect(shareAsync).not.toHaveBeenCalled();
+    expect(created).toHaveLength(0);
+  });
+
+  it('rejects with the AppError of the problem on a 404 and downloads nothing', async () => {
+    mockFetch(() => problemResponse(404, 'EVENT_NOT_FOUND'));
+
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ code: 'EVENT_NOT_FOUND', status: 404 });
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(anchor.click).not.toHaveBeenCalled();
+  });
+
+  it('rejects with a retryable NETWORK_ERROR AppError when there is no connection', async () => {
+    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ kind: 'network', code: 'NETWORK_ERROR', retryable: true });
+    expect(anchor.click).not.toHaveBeenCalled();
+  });
+});
