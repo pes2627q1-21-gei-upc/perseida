@@ -238,8 +238,8 @@ EOF2
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
 [ "$code" = "200" ] || fail "/api/health ha quedat limitat ($code)"
 
-# 6. Detall amb `lat` i `lon` (crida l'API USNO, de quota no documentada): zona pròpia
-#    Ingress stays on the general event bucket; the stricter USNO quota is server-side.
+# 6. El detall amb `lat` i `lon` només gasta el límit general d'entrada d'esdeveniments.
+#    La quota de sortida de l'USNO s'aplica al backend; Nginx no limita per IP ni per query.
 #    Les zones anteriors han deixat el comptador general esgotat: s'espera que es refaci.
 sleep 4
 DETAILS="/api/events/3f2b1c9e-0000-4000-8000-000000000001/details"
