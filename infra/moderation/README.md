@@ -127,7 +127,7 @@ Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xar
 `infra/scripts/measure_moderation.py` (stdlib) mesura el contenidor sota càrrega i en dona el veredicte. L'executa una persona a la VM, sense tocar `/opt/perseida` ni el projecte Compose.
 
 > [!warning] Pot deixar producció sense memòria
-> La VM és la de producció: 1 vCPU, 3,8 GiB, sense swap i, en principi (sense verificar), uns 2,4 GiB disponibles amb tota la pila en marxa. El servei pot arribar a 2300 MiB i el contenidor de càrrega a 128 MiB més: el marge és d'uns 0,03 GiB. El pic en Docker a la VM no s'ha mesurat, i ni la protecció d'`--oom-score-adj` ni el llindar d'avortament per memòria s'han validat. Pot provocar un OOM.
+> La VM és la de producció: 1 vCPU, 3,8 GiB, sense swap. El 04/12/2026 s'hi van observar 3,0 GiB disponibles amb la pila en marxa (pot variar). Durant la mesura el servei pot arribar a 2252 MiB i el contenidor de càrrega a 128 MiB més: el marge estimat (no mesurat), calculat restant tots dos límits als 3,0 GiB, és d'uns 0,68 GiB. La mesura a la VM encara no s'ha fet, i ni la protecció d'`--oom-score-adj` ni el llindar d'avortament per memòria s'han validat. Pot provocar un OOM.
 >
 > - Feu-ho en hores de poc ús i amb algú pendent de l'API, que anirà lenta mentre dura (una sola vCPU).
 > - **No desplegueu** mentre dura la mesura.
@@ -167,6 +167,8 @@ En un segon terminal, vigileu l'API i la memòria mentre dura:
 watch -n 5 "docker inspect -f '{{.State.Health.Status}} {{.RestartCount}}' perseida-api; free -h"
 ```
 
+Si la VM no reconeix el vostre terminal (per exemple, `xterm-kitty`), poseu `TERM=xterm-256color` davant de `watch`.
+
 Al primer terminal, **abans de cada mesura**, buideu la memòria cau del host (pas obligatori):
 
 ```bash
@@ -176,7 +178,9 @@ sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'
 > [!warning] Afecta producció
 > Buida la memòria cau de tot el host: durant una estona les lectures de disc, incloses les de la base de dades, aniran més lentes.
 
-El motiu, verificat en local: els fitxers dels pesos només es comptabilitzen al contenidor si és ell qui els llegeix primer. Amb la memòria cau calenta, `memory.peak` pot sortir molt més baix.
+El motiu, verificat en local: els fitxers dels pesos només es comptabilitzen al contenidor si és ell qui els llegeix primer. Amb la memòria cau calenta, el contenidor gasta molt menys del seu límit i el veredicte pot sortir diferent.
+
+L'script no comprova ni registra si la memòria cau s'ha buidat: un «compleix» obtingut sense haver-la buidat just abans **no és vàlid**. Si `sudo` o `drop_caches` fallen, **no mesureu**.
 
 Tot seguit, executeu l'script. No arrenqueu cap contenidor a mà: ho fa ell i, en acabar, els elimina.
 
@@ -184,9 +188,10 @@ Tot seguit, executeu l'script. No arrenqueu cap contenidor a mà: ho fa ell i, e
 python3 measure_moderation.py > resultat.json; echo "codi $?"
 ```
 
-- Arrenca `perseida-moderation-mesura` (1 CPU, 2300 MiB sense swap, sense reinici, xarxa `perseida_internal`) i un contenidor temporal (`perseida-moderation-mesura-carrega`) que espera `/health` 200 i envia: imatges WEBP amb transparència de 25 MP (d'un sol color), ràfagues concurrents i una sèrie de textos diferents de 1000 caràcters (200 per defecte; amb `--texts N` per sota de 200 mai compleix).
+- El límit mesurat són 2252 MiB (`--memory` i `--memory-swap`), no més dels 2,2 GiB del criteri; el Compose continua en 2300 MiB. El kernel de la VM (5.15) no té `memory.peak` (arriba amb el 5.19), així que el límit del contenidor fa de llindar i el comptador `max` de `memory.events` diu quantes vegades s'ha topat amb ell. **No s'obté la xifra del pic.**
+- Arrenca `perseida-moderation-mesura` (1 CPU, 2252 MiB sense swap, sense reinici, xarxa `perseida_internal`) i un contenidor temporal (`perseida-moderation-mesura-carrega`) que espera `/health` 200 i envia: imatges WEBP amb transparència de 25 MP (d'un sol color), ràfagues concurrents i una sèrie de textos diferents de 1000 caràcters (200 per defecte; amb `--texts N` per sota de 200 mai compleix).
 - Durada amb 200 textos: uns 20 minuts, estimats a partir de proves locals; a la VM no s'ha mesurat. No mostra progrés i no s'ha de tancar la sessió.
-- No comença (codi `2`) si algun dels dos contenidors ja existeix, si hi ha menys de 2,4 GiB disponibles abans d'arrencar el servei, si l'API no existeix o no està `healthy`, o si no es pot arrencar el servei o llegir `memory.peak`.
+- No comença (codi `2`) si algun dels dos contenidors ja existeix, si hi ha menys de 2,4 GiB disponibles abans d'arrencar el servei, si l'API no existeix o no està `healthy`, o si no es pot arrencar el servei o llegir `memory.events`.
 - Avorta (mata primer el servei i després la càrrega) si el host baixa de 150 MiB disponibles (llindar sense validar) o no es pot llegir la dada, o si `perseida-api` deixa d'estar `healthy`. La memòria es vigila a part, també mentre el servei arrenca i carrega els models, encara que una ordre de Docker s'encalli. El healthcheck de l'API triga desenes de segons a marcar-ho i no es vigila cap altre servei.
 - `--without-api` mesura sense vigilar l'API (les guardes de memòria continuen): només per a proves fora de producció.
 - Amb Ctrl-C, SIGHUP o SIGTERM també elimina els contenidors abans de sortir; la neteja pot trigar uns segons i les senyals següents s'ignoren.
@@ -204,7 +209,7 @@ docker rm -f perseida-moderation-mesura perseida-moderation-mesura-carrega
 
 Si cau l'SSH, torneu-vos a connectar **de seguida**, executeu l'ordre anterior i comproveu-ho amb la secció de neteja. No doneu per fet que l'script s'ha assabentat de la desconnexió, i si algú el mata amb `kill -9` no pot netejar res.
 
-El veredicte falla si `memory.peak` supera 2,2 GiB, hi ha OOM o reinicis, falla alguna petició, no se'n fa cap, la sèrie té menys de 200 textos, la càrrega no és completa (51 peticions més els textos de la sèrie) o falta alguna dada. Una mesura avortada o interrompuda (camp `aborted`) tampoc compleix i queda sense `memory.peak`, `memory.events`, `OOMKilled` ni reinicis (`missing_data`): s'elimina el servei sense llegir-los. La resta només s'informa i **no decideix**: latències i aquestes xifres, en bytes, mostrejades amb una pausa d'1 s entre lectures (poden perdre pics curts):
+El veredicte falla si `max` de `memory.events` és més gran que 0 (motiu `memory`), hi ha OOM o reinicis, falla alguna petició, no se'n fa cap, la sèrie té menys de 200 textos, la càrrega no és completa (51 peticions més els textos de la sèrie) o falta alguna dada. Una mesura avortada o interrompuda (camp `aborted`) tampoc compleix i queda sense `memory.events`, `OOMKilled` ni reinicis (`missing_data`): s'elimina el servei sense llegir-los. La resta només s'informa i **no decideix**: latències i aquestes xifres, en bytes, mostrejades amb una pausa d'1 s entre lectures (poden perdre pics curts):
 
 | Camp del JSON | Què és |
 |---|---|
@@ -213,17 +218,19 @@ El veredicte falla si `memory.peak` supera 2,2 GiB, hi ha OOM o reinicis, falla 
 | `host_mem_available_before_service_bytes` | `MemAvailable` del host abans d'arrencar el contenidor del servei |
 | `min_sampled_host_mem_available_bytes` | mínim de `MemAvailable` del host des d'abans de crear el contenidor del servei, també mentre carrega els models |
 
-Dades d'unes proves en local, preses abans que l'script arrenqués el servei i tingués les guardes de memòria:
+El camp que decideix la memòria és `measurement.memory_max_events` (`max` de `memory.events`; ha de ser 0). `memory_events` porta el fitxer sencer.
+
+Dades d'unes proves en local amb la versió anterior (límit de 2300 MiB i `memory.peak`), preses abans que l'script arrenqués el servei i tingués les guardes de memòria:
 
 | Memòria cau en arrencar | `memory.peak` |
 |---|---|
 | calenta | 1305 MiB |
 | buida | 2300 MiB (el límit), sense OOM ni peticions fallides |
 
-El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. A la VM no s'ha mesurat.
+El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. Amb la versió actual (2252 MiB i `max`) hi ha una sola prova local (04/12/2026, `--without-api --texts 10`, sense buidar la memòria cau, estat no controlat): `max` 1692, sense OOM ni peticions fallides, «no compleix» per `memory` i `too_few_texts`. A la VM no s'ha mesurat.
 
 > [!note] Resultat probable
-> Amb la memòria cau buida, és probable que surti «no compleix» per memòria, perquè `memory.peak` inclou memòria cau recuperable. Enganxeu igualment el JSON sencer.
+> Amb la memòria cau buida, és probable que surti «no compleix» per memòria: la memòria cau recuperable també compta per al límit, i `max` puja encara que no hi hagi OOM. És una inferència de les proves anteriors, no una mesura. Enganxeu igualment el JSON sencer.
 
 Limitació acceptada: les imatges de la càrrega són d'un sol color. Una foto real pot gastar més memòria en descodificar-se; no s'ha mesurat.
 
@@ -237,7 +244,7 @@ docker inspect -f '{{.State.Health.Status}}' perseida-api
 
 Opcionalment, si no s'ha de repetir: `docker image rm perseida-moderation:latest` i esborrar `perseida-moderation.tar.gz` (a la VM i al portàtil).
 
-Com a resultat, enganxeu el JSON sencer de `resultat.json` (no conté el contingut enviat), el codi de sortida, els missatges d'error del terminal i si l'API s'ha mantingut `healthy`.
+Com a resultat, enganxeu el JSON sencer de `resultat.json` (no conté el contingut enviat), el codi de sortida, els missatges d'error del terminal i si l'API s'ha mantingut `healthy`. Junt amb el JSON, indiqueu que l'ordre de buidar la memòria cau s'ha executat sense error just abans de mesurar.
 
 ## Contracte
 

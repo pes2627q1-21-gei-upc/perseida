@@ -4,6 +4,8 @@ L'executa una persona al host (guia a infra/moderation/README.md). L'script arre
 contenidor del servei i, per a la càrrega, un segon contenidor temporal que executa
 aquest mateix fitxer amb `--load`; en sortir, també si s'interromp, elimina tots dos.
 La memòria del host la vigila un fil a part, perquè no depengui de cap ordre de Docker.
+La memòria del servei es jutja amb el comptador `max` de `memory.events`: no es fa
+servir `memory.peak`, que el kernel 5.15 de la VM no té.
 Una execució avortada o interrompuda no llegeix res del servei abans d'eliminar-lo.
 Codi de sortida: 0 compleix; 1 no compleix, avortada o interrompuda; 2 no s'ha començat.
 El host pot tenir Python 3.12.
@@ -27,7 +29,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-PEAK_LIMIT_BYTES = int(2.2 * 1024**3)
 START_MINIMUM_BYTES = int(2.4 * 1024**3)
 # Llindar sense validar.
 CRITICAL_BELOW_BYTES = 150 * 1024**2
@@ -37,7 +38,8 @@ LOADER = "perseida-moderation-mesura-carrega"
 API = "perseida-api"
 IMAGE = "perseida-moderation:latest"
 NETWORK = "perseida_internal"
-SERVICE_MEMORY = "2300m"
+# No més de 2,2 GiB: el límit fa de llindar (el Compose en dona 2300m).
+SERVICE_MEMORY = "2252m"
 # El client només fa peticions HTTP: no genera res gran en memòria.
 LOADER_MEMORY = "128m"
 
@@ -87,7 +89,7 @@ SENTENCES = (
 class Measurement:
     """Dades que decideixen el veredicte; `None` vol dir que no s'han pogut llegir."""
 
-    peak_bytes: int | None
+    memory_max_events: int | None
     oom_killed: bool | None
     oom_kills: int | None
     restarts: int | None
@@ -101,7 +103,7 @@ def verdict(m: Measurement) -> list[str]:
     reasons = []
     if None in asdict(m).values():
         reasons.append("missing_data")
-    if m.peak_bytes is not None and m.peak_bytes > PEAK_LIMIT_BYTES:
+    if m.memory_max_events:
         reasons.append("memory")
     if m.oom_killed or m.oom_kills:
         reasons.append("oom")
@@ -217,8 +219,7 @@ def run_load(texts: int) -> None:
     for _ in range(BURST_ROUNDS):
         burst(next_index)
         next_index += BURST_TEXTS
-    peak = Path("/sys/fs/cgroup/memory.peak")
-    emit({"done": True, "loader_peak_bytes": int(peak.read_text())})
+    emit({"done": True})
 
 
 # ── Mesura (al host) ─────────────────────────────────────────────────────────
@@ -456,12 +457,12 @@ def remove(names: list[str]) -> None:
             warn(f"No s'ha pogut eliminar {name}. Feu-ho a mà: docker rm -f {name}")
 
 
-def read_service() -> tuple[str | None, str | None, str | None]:
-    """`memory.peak`, `memory.events` i l'estat del servei; cal fer-ho abans d'eliminar-lo."""
+def read_service() -> tuple[str | None, str | None]:
+    """`memory.events` i l'estat del servei; cal fer-ho abans d'eliminar-lo."""
     inspected = docker(
         "inspect", "-f", "{{.State.OOMKilled}} {{.RestartCount}}", SERVICE
     )
-    return cgroup("memory.peak"), cgroup("memory.events"), inspected
+    return cgroup("memory.events"), inspected
 
 
 def read_load(
@@ -524,7 +525,7 @@ def measure(texts: int, without_api: bool) -> int:
     loader = None
     aborted = None
     finished = False
-    peak = events = inspected = None
+    events = inspected = None
     critical = threading.Event()
     stop = threading.Event()
     guard_thread = threading.Thread(
@@ -540,13 +541,13 @@ def measure(texts: int, without_api: bool) -> int:
                     return 2
                 # Amb la memòria crítica no s'arrenca res més, però sí que hi ha informe.
                 up = not critical.is_set() and docker("start", SERVICE) is not None
-                readable = up and cgroup("memory.peak") is not None
+                readable = up and cgroup("memory.events") is not None
                 if not critical.is_set():
                     if not up:
                         warn(f"No s'ha pogut arrencar {SERVICE}: no es mesura.")
                         return 2
                     if not readable:
-                        warn("No es pot llegir memory.peak: no es mesura.")
+                        warn("No es pot llegir memory.events: no es mesura.")
                         return 2
                     if not create(owned, LOADER, *loader_args):
                         return 2
@@ -574,7 +575,7 @@ def measure(texts: int, without_api: bool) -> int:
                     stop.set()
                     guard_thread.join()
                 if read:
-                    peak, events, inspected = read_service()
+                    events, inspected = read_service()
             finally:
                 # Matar el client de Docker no atura el contenidor: cal eliminar-lo.
                 # Sense lectures, el servei primer, que és qui gasta memòria; si no, la
@@ -598,7 +599,7 @@ def measure(texts: int, without_api: bool) -> int:
     # Una càrrega a mitges o una línia il·legible no poden donar el recompte per bo.
     complete = done is not None and not corrupt
     measurement = Measurement(
-        peak_bytes=int(peak) if peak else None,
+        memory_max_events=counter(events, "max"),
         oom_killed=state[0] == "true" if state else None,
         oom_kills=counter(events, "oom_kill"),
         restarts=int(state[1]) if state else None,
@@ -622,7 +623,6 @@ def measure(texts: int, without_api: bool) -> int:
             samples["used"], default=None
         ),
         "min_sampled_host_mem_available_bytes": min(samples["available"], default=None),
-        "loader_peak_bytes": done.get("loader_peak_bytes") if done else None,
         "answered_requests": len(results),
         "duration_s": round(time.monotonic() - started),
         "by_kind": summarize(results),
