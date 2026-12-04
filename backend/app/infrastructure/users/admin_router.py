@@ -16,7 +16,12 @@ from app.application.shared.error_codes import (
     USER_NOT_FOUND,
 )
 from app.application.users.errors import INVALID_USER_CURSOR
-from app.domain.users.models import AccountStatus, Role, User
+from app.domain.users.models import (
+    SUSPENSION_REASON_MAX_LENGTH,
+    AccountStatus,
+    Role,
+    User,
+)
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.users.dependencies import UserAdminServiceDep, require_role
 
@@ -50,15 +55,31 @@ _SUSPENSION_ERRORS: dict[int | str, dict[str, Any]] = {
     **_COMMON_ERRORS,
     404: _problem(f"El compte no existeix o s'ha esborrat (`{USER_NOT_FOUND}`)."),
     422: _problem(
-        "`user_id` no és un UUID o el motiu és invàlid (`VALIDATION_ERROR`)."
+        "`user_id` no és un UUID o el cos és invàlid (`VALIDATION_ERROR`), o el "
+        "motiu és buit un cop net (`SUSPENSION_REASON_EMPTY`) o supera els "
+        f"{SUSPENSION_REASON_MAX_LENGTH} caràcters un cop net "
+        "(`SUSPENSION_REASON_TOO_LONG`)."
     ),
 }
+
+# Only a wide guard against abuse: the real limit is decided by the domain, on the
+# cleaned text (invisible characters do not count).
+_REASON_HTTP_MAX_LENGTH = 2000
 
 
 class SuspendUserRequest(BaseModel):
     reason: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
-    ] = Field(..., description="Motiu de la suspensió (1-500 caràcters, retallat)")
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=_REASON_HTTP_MAX_LENGTH
+        ),
+    ] = Field(
+        ...,
+        description=(
+            f"Motiu de la suspensió (fins a {SUSPENSION_REASON_MAX_LENGTH} "
+            "caràcters un cop net)"
+        ),
+    )
 
 
 class SuspensionResponse(BaseModel):

@@ -679,7 +679,7 @@ async def test_the_client_cannot_set_who_suspends_nor_when(
 
 @pytest.mark.parametrize(
     "body",
-    [{"reason": ""}, {"reason": "   "}, {"reason": "x" * 501}, {}, {"reason": 5}],
+    [{"reason": ""}, {"reason": "   "}, {"reason": "x" * 2001}, {}, {"reason": 5}],
 )
 async def test_an_invalid_reason_is_a_422_on_the_reason_field(
     client: AsyncClient,
@@ -687,7 +687,7 @@ async def test_an_invalid_reason_is_a_422_on_the_reason_field(
     tag: str,
     body: dict[str, Any],
 ) -> None:
-    # TG-78 criteri 4: motiu obligatori, retallat, 1-500 caràcters
+    # TG-78 criteri 4: motiu obligatori; l'HTTP només talla abusos (>2000)
     admin = await make_admin(client, connection, tag)
     target = await make_account(client, tag)
     target_id = await user_id_of(connection, target.email)
@@ -716,6 +716,51 @@ async def test_a_reason_of_500_characters_is_accepted(
 
     assert response.status_code == 200
     assert response.json()["suspension"]["reason"] == "x" * 500
+
+
+async def test_the_length_limit_is_decided_on_the_cleaned_reason(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    # TG-78 review PR #217: 500 caràcters visibles + invisibles s'accepten
+    admin = await make_admin(client, connection, tag)
+    target = await make_account(client, tag)
+    reason = "x" * 500 + "\u200b" * 10
+
+    response = await suspend(
+        client, admin, await user_id_of(connection, target.email), reason
+    )
+
+    assert response.status_code == 200
+    assert response.json()["suspension"]["reason"] == "x" * 500
+
+
+async def test_a_reason_over_500_visible_characters_is_suspension_reason_too_long(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    admin = await make_admin(client, connection, tag)
+    target = await make_account(client, tag)
+
+    response = await suspend(
+        client, admin, await user_id_of(connection, target.email), "x" * 501
+    )
+
+    assert_problem(response, 422, "SUSPENSION_REASON_TOO_LONG")
+
+
+async def test_a_reason_of_only_invisible_characters_is_suspension_reason_empty(
+    client: AsyncClient, connection: AsyncConnection, tag: str
+) -> None:
+    admin = await make_admin(client, connection, tag)
+    target = await make_account(client, tag)
+    target_id = await user_id_of(connection, target.email)
+
+    response = await suspend(client, admin, target_id, "\u200b\u200b")
+
+    assert_problem(response, 422, "SUSPENSION_REASON_EMPTY")
+    listing = await client.get(
+        ADMIN_USERS, headers=admin.headers, params={"q": target.email}
+    )
+    assert listing.json()["items"][0]["status"] == "active"
 
 
 @pytest.mark.parametrize("verb", ["put", "delete"])

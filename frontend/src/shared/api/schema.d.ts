@@ -2500,7 +2500,7 @@ export interface components {
     SuspendUserRequest: {
       /**
        * Reason
-       * @description Motiu de la suspensió (1-500 caràcters, retallat)
+       * @description Motiu de la suspensió (fins a 500 caràcters un cop net)
        */
       reason: string;
     };
@@ -3251,7 +3251,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description `user_id` no és un UUID o el motiu és invàlid (`VALIDATION_ERROR`). */
+      /** @description `user_id` no és un UUID o el cos és invàlid (`VALIDATION_ERROR`), o el motiu és buit un cop net (`SUSPENSION_REASON_EMPTY`) o supera els 500 caràcters un cop net (`SUSPENSION_REASON_TOO_LONG`). */
       422: {
         headers: {
           [name: string]: unknown;
