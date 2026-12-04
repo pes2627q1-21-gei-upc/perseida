@@ -125,7 +125,7 @@ def test_suspend_rejects_an_empty_or_blank_reason(reason: str) -> None:
 
 @pytest.mark.parametrize(
     "reason",
-    ["​​", " ​ ⁠ ", "‍", "﻿‮", "⠀"],
+    ["\u200b\u200b", " \u200b \u2060 ", "\u200d", "\ufeff\u202e", "\u2800"],
 )
 def test_suspend_rejects_a_reason_of_only_invisible_characters(reason: str) -> None:
     # TG-78 criteri 4 i ADR-0024: un motiu invisible és un motiu buit
@@ -145,7 +145,7 @@ def test_suspend_keeps_the_line_breaks_and_tabs_of_the_reason() -> None:
 
 
 def test_suspend_drops_control_and_dangerous_invisible_characters() -> None:
-    result = _user().suspend("Sp\x00am‮ re​petit\x07", ADMIN_ID, AT)
+    result = _user().suspend("Sp\x00am\u202e re\u200bpetit\x07", ADMIN_ID, AT)
 
     assert result.suspension_reason == "Spam repetit"
 
@@ -153,7 +153,7 @@ def test_suspend_drops_control_and_dangerous_invisible_characters() -> None:
 def test_the_length_limit_counts_the_reason_after_cleaning() -> None:
     reason = "a" * 500
 
-    result = _user().suspend(f"{reason}​‮", ADMIN_ID, AT)
+    result = _user().suspend(f"{reason}\u200b\u202e", ADMIN_ID, AT)
 
     assert result.suspension_reason == reason
 
