@@ -184,6 +184,20 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 
 Tots demanen sessió (`CurrentSessionDep`) i tots els errors són `application/problem+json`. Els dos de `/api/events/{event_id}/posts` també poden rebre el 429 `RATE_LIMITED` del proxy (el bloc `/api/events/` de `rate-limit.conf`); `PATCH` i `DELETE` de `/api/posts/` tenen un límit per usuària a l'API (TG-645): 10 edicions o esborrats per finestra fixa de 60 s, amb un sol comptador per a tots dos (`POSTS_WRITE_RATE_LIMIT`, `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). `PostService` el comprova abans de buscar la publicació, amb el port `PostWriteRateLimiter` i el `RedisSendRateLimiter` del xat (clau `ratelimit:posts:{user_id}`), i respon 429 `RATE_LIMITED`. No va al proxy perquè el NAT de la UPC amaga la IP del client i un límit per IP hi seria global (TG-643). Si [[redis]] no respon, deixa passar la petició i en registra un avís ([[0005-redis-nomes-com-a-cache-lazy]]). `RateLimitedError` i el codi `RATE_LIMITED` són a `app.application.shared` perquè els comparteixen el xat i les publicacions. Regles, taula i cursor a [[model-de-domini#Publicacions d'esdeveniment (implementat)]].
 
+## Escriptures sense connexió (TG-66)
+
+Contracte de la cua offline de l'app ([[0011-client-offline-sqlite-last-write-wins|ADR-0011]]):
+
+| Endpoint | Camp nou (opcional) | Efecte |
+|---|---|---|
+| `POST /api/outings`, `POST /api/events/{event_id}/posts` | `client_id` (UUID) al cos | Si es reenvia, retorna el recurs ja creat amb el mateix 201; no se'n crea cap altre |
+| `PATCH /api/outings/{id}`, `PATCH /api/posts/{post_id}` | `client_updated_at` (data amb zona) al cos | Last-write-wins |
+| `DELETE /api/outings/{id}`, `DELETE /api/posts/{post_id}` | `client_updated_at` com a paràmetre de consulta (sense zona, 422) | Last-write-wins |
+
+- **Last-write-wins:** `t = min(client_updated_at, ara)`. Si l'`updated_at` desat és posterior a `t`, la resposta és **409 `STALE_WRITE`** (`StaleWriteError`) amb l'extensió `current`, que és el recurs amb l'esquema del GET (`PostStaleWriteProblem` i `OutingStaleWriteProblem` a l'OpenAPI). Si `t` és igual, l'escriptura s'aplica. La condició va a l'SQL, i dues escriptures simultànies acaben amb la més nova guanyant (s'ha provat amb `asyncio.gather`, lliçó de TG-80). Les comprovacions de 404, 403 i 429 es fan abans.
+- **Cossos separats** a les publicacions: `PostCreateRequest` porta `client_id` i `PostUpdateRequest` porta `client_updated_at`. Cada un rebutja el camp de l'altre (422).
+- Els textos ca/es/en de `STALE_WRITE` són al catàleg de la skill `gestio-errors`.
+
 ## Subscripcions a esdeveniments (TG-53)
 
 | Endpoint | Què fa |

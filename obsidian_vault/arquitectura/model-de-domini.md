@@ -300,7 +300,8 @@ Entitat `Outing` a `app/domain/outings/models.py` (la ubicació és el `Location
 | `starts_at`, `ends_at` | `timestamptz`; `CHECK ends_at >= starts_at` |
 | `latitude`, `longitude` | obligatòries; `CHECK` de rang −90..90 i −180..180 |
 | `place_name`, `place_address` | `varchar(120)` i `varchar(200)`, o null: el local recomanat triat com a lloc (TG-661). O les dues són null o cap; `CHECK` perquè el nom no sigui buit. L'adreça pot ser buida. Al domini és el value object `OutingPlace` |
-| `created_at`, `updated_at` | les posa el servei amb el rellotge injectat; per defecte `now()` al servidor |
+| `created_at`, `updated_at` | les posa el servei amb el rellotge injectat; per defecte `now()` al servidor. Amb last-write-wins, `updated_at` és `min(client_updated_at, ara)` (TG-66) |
+| `client_id` | `uuid` o null: clau d'idempotència de la cua offline, `UNIQUE(author_id, client_id)` (TG-66) |
 
 Regles:
 
@@ -336,6 +337,8 @@ Publicacions de text de la comunitat sota un esdeveniment (TG-628). Només text:
 | `user_id` | l'autora; FK a `users.id` amb `ON DELETE CASCADE`. Al domini és `author: PostAuthor(id, name)` |
 | `text` | `varchar(1000)`, `CHECK length(text) BETWEEN 1 AND 1000` |
 | `created_at`, `edited_at` | `timestamptz`; `edited_at` és `null` fins a la primera edició |
+| `updated_at` | `timestamptz` NOT NULL: l'última escriptura, per al last-write-wins (TG-66). En crear, és `created_at`; `Post.edit(text, at=t)` hi posa `t`, i també a `edited_at`. Per a les files que ja existien, la migració hi va posar `COALESCE(edited_at, created_at)` |
+| `client_id` | `uuid` o null: clau d'idempotència, `UNIQUE(user_id, client_id)` (TG-66) |
 
 Índex `ix_posts_event_id_created_at_id` (`event_id`, `created_at DESC`, `id DESC`) per a la llista paginada.
 
@@ -362,6 +365,10 @@ A l'app (`src/features/posts/`), la secció `EventPosts` va al final de la fitxa
 
 > [!todo] Pendent
 > - Moderació del text (TG-81) i imatges (TG-68).
+
+### Last-write-wins de sortides i publicacions (TG-66)
+
+`effective_write_time(client_updated_at, now)` i `is_stale(write_time, stored)` són a `app/domain/shared/last_write_wins.py`, amb tests de propietats (hypothesis). L'error `StaleWriteError(code, *, current)` és a `app/domain/shared/errors.py` i és un `ConflictError` que porta l'estat actual. Els ports `PostRepository` i `OutingRepository` en fixen el contracte: `update`/`save` i `delete(id, *, at)` són condicionals a l'SQL. `find_by_client_id` i la creació amb `ON CONFLICT (autora, client_id) DO NOTHING` fan la creació idempotent. A les sortides, la regla «no començar en el passat» fa servir l'hora real del servidor, no `t`. Decisió: [[0011-client-offline-sqlite-last-write-wins#Concreció a TG-66 (04/12/2026)]]; endpoints a [[api#Escriptures sense connexió (TG-66)]].
 
 ## Zona d'observació (implementat al backend)
 
