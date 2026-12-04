@@ -177,6 +177,35 @@ describe('exportEventCalendar on the phone (TG-76, criterion 12)', () => {
     expect(files.size).toBe(0);
   });
 
+  // openapi-fetch returns `data: undefined` (not a string) for a 204 or a `content-length: 0`.
+  it.each([
+    ['a 204', () => new Response(null, { status: 204 }), 204],
+    [
+      'a 200 with content-length 0',
+      () => new Response(null, { status: 200, headers: { 'content-length': '0' } }),
+      200,
+    ],
+  ])(
+    'rejects with a non-retryable INVALID_RESPONSE AppError on %s and shares nothing',
+    async (_label, response, status) => {
+      mockFetch(response);
+
+      const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(AppError);
+      expect(failure).toMatchObject({
+        kind: 'http',
+        code: 'INVALID_RESPONSE',
+        status,
+        retryable: false,
+      });
+      expect(isAvailableAsync).not.toHaveBeenCalled();
+      expect(shareAsync).not.toHaveBeenCalled();
+      expect(created).toHaveLength(0);
+      expect(files.size).toBe(0);
+    },
+  );
+
   it('rejects with a retryable NETWORK_ERROR AppError when there is no connection', async () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Network request failed'));
 
