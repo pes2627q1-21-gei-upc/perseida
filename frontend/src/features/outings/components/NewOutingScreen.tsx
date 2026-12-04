@@ -19,7 +19,10 @@ export function NewOutingScreen({ eventId }: { eventId?: string }) {
 
   async function submit(values: OutingFormValues) {
     const created = await create.mutateAsync(toDraft(values));
-    router.replace(`/outings/${created.id}`);
+    if (created) router.replace(`/outings/${created.id}`);
+    // Kept to send later (TG-66): it has no detail yet, so back to where she came from.
+    else if (router.canGoBack()) router.back();
+    else router.replace('/outings');
   }
 
   return (
