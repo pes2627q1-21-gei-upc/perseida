@@ -160,3 +160,19 @@ describe('registerOutingExecutors (TG-66)', () => {
     },
   );
 });
+
+describe('a stale delete of an outing (TG-66, review of the PR 3)', () => {
+  it('invalidates the lists, so the outing the delete took out comes back to them', () => {
+    const listKey = outingKeys.list({ mine: true });
+    queryClient.setQueryData(listKey, { pages: [{ outings: [] }], pageParams: [undefined] });
+    const current = { ...myOuting, title: 'Canviada per una altra', updated_at: AT };
+
+    executor('outing.delete').onStale!(
+      entry('outing.delete', myOuting.id, { client_updated_at: AT }),
+      current,
+    );
+
+    expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(outingKeys.detail(myOuting.id))).toEqual(current);
+  });
+});

@@ -161,3 +161,19 @@ describe('registerPostExecutors (TG-66)', () => {
     },
   );
 });
+
+describe('a stale delete of a post (TG-66, review of the PR 3)', () => {
+  it('invalidates the list of its event, so the post the delete took out comes back', () => {
+    queryClient.setQueryData(postKeys.list(EVENT_ID), {
+      pages: [{ items: [OTHER], next_cursor: null }],
+      pageParams: [undefined],
+    });
+
+    executor('post.delete').onStale!(
+      entry('post.delete', POST.id, { event_id: EVENT_ID, client_updated_at: AT }),
+      makePost(1, { text: 'Canviat abans', edited_at: AT }),
+    );
+
+    expect(queryClient.getQueryState(postKeys.list(EVENT_ID))?.isInvalidated).toBe(true);
+  });
+});
