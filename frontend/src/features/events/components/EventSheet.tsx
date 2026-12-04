@@ -1,5 +1,5 @@
 import { X } from 'phosphor-react-native';
-import { type ComponentRef, type Ref, useEffect, useRef } from 'react';
+import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -132,15 +132,24 @@ function AddToCalendar({ eventId }: { eventId: string }) {
   const { t } = useTranslation();
   const { typography, colors } = useTheme();
   const { mutate, isPending, error } = useAddToCalendar();
+  // Kept apart from `error`, which is cleared when a retry starts: the retry button that has the
+  // focus must not unmount while it runs (WCAG 2.4.3).
+  const [canRetry, setCanRetry] = useState(false);
   const message = error ? errorMessage(t, error.code, error.retryable) : undefined;
   useAnnounceOnIos(message);
+
+  const run = () =>
+    mutate(eventId, {
+      onSuccess: () => setCanRetry(false),
+      onError: (failure) => setCanRetry(failure.retryable),
+    });
 
   return (
     <>
       <QuietButton
         label={isPending ? t('events.calendar.preparing') : t('events.calendar.add')}
         busy={isPending}
-        onPress={() => mutate(eventId)}
+        onPress={run}
       />
       {message !== undefined && (
         <Text
@@ -151,8 +160,8 @@ function AddToCalendar({ eventId }: { eventId: string }) {
           {message}
         </Text>
       )}
-      {error?.retryable && !isPending && (
-        <QuietButton label={t('events.calendar.retry')} onPress={() => mutate(eventId)} />
+      {canRetry && (
+        <QuietButton label={t('events.calendar.retry')} busy={isPending} onPress={run} />
       )}
     </>
   );
