@@ -6,6 +6,7 @@ import AppLayout from '../../../app/(app)/_layout';
 import i18n from '../../../shared/i18n';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // TG-66 #789 (criteri 1): the (app) layout tells the person when the app is offline.
 
@@ -42,7 +43,7 @@ async function renderApp() {
       '(app)/apod': stub('apod-route'),
       login: stub('login-route'),
     },
-    { initialUrl: '/' },
+    { initialUrl: '/', wrapper: currentUserProviders().wrapper },
   );
   await screen.findByText('home-route');
 }

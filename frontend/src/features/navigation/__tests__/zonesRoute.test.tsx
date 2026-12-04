@@ -7,6 +7,7 @@ import AppLayout from '../../../app/(app)/_layout';
 import ZonesRoute from '../../../app/(app)/zones/[eventId]';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // The screen has its own tests: here only that the route opens inside the app, off the tab bar.
 jest.mock('../../zones/components/ZonesScreen', () => {
@@ -50,7 +51,7 @@ async function renderApp(initialUrl: string) {
       '(app)/zones/[eventId]': ZonesRoute,
       login: stub('login-route'),
     },
-    { initialUrl },
+    { initialUrl, wrapper: currentUserProviders().wrapper },
   );
 }
 
