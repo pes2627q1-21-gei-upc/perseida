@@ -328,10 +328,7 @@ async def test_tg55_outbound_usno_limit_is_global_30_per_minute_with_burst_5(
         return_value=httpx.Response(200, json=PARTIAL)
     )
 
-    initial = [
-        await adapter.get(DAY, 41.0 + index * 0.1, 2.0)
-        for index in range(7)
-    ]
+    initial = [await adapter.get(DAY, 41.0 + index * 0.1, 2.0) for index in range(7)]
 
     assert all(result is not None for result in initial[:5])
     assert initial[5:] == [None, None]
