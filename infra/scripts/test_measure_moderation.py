@@ -10,7 +10,8 @@ executable del PATH, que anota cada ordre i permet fer-les fallar o encallar-les
 qualsevol ordre; una llista buida vol dir que compleix. La latència i la memòria anònima
 s'informen però no decideixen: per això no formen part de `Measurement`.
 
-    memory           `max` de `memory.events` > 0: el servei ha tocat el límit
+    memory           el mínim mostrejat de `MemAvailable` del host és de menys de
+                     500 MiB (llindar sense validar)
     oom              `State.OOMKilled` o `oom_kill` > 0 a `memory.events`
     restarts         el contenidor s'ha reiniciat
     requests_failed  ha fallat alguna petició
@@ -23,8 +24,9 @@ Les 51 peticions de fora de la sèrie són 3 imatges soltes i 2 tandes de 3 ràf
 6 textos i 2 imatges.
 
 La VM de producció té un kernel 5.15 (cgroup v2), sense `memory.peak`: el `docker` fals
-es comporta igual i llegir-lo sempre falla. El límit del contenidor del servei (2252 MiB,
-no més de 2,2 GiB) fa de llindar. Sense `memory.events`, o sense `max`, falta una dada.
+es comporta igual i llegir-lo sempre falla. El contenidor del servei té un límit de
+2300 MiB. Tocar-lo (`max` de `memory.events` > 0) no incompleix: les línies només
+s'informen. Sense `memory.events`, o sense `oom_kill`, falta una dada.
 
 `can_start()` només deixa començar amb 2,4 GiB o més de memòria disponible, i
 `host_memory_critical()` la dona per crítica per sota de 150 MiB. Sense la dada, no es
@@ -56,6 +58,7 @@ from measure_moderation import Measurement, verdict  # noqa: E402
 
 START_MINIMUM = int(2.4 * 1024**3)
 CRITICAL_BELOW = 150 * 1024**2
+HOST_MINIMUM = 500 * 1024**2
 
 SCRIPTS = Path(__file__).resolve().parent
 SERVICE = measure_moderation.SERVICE
@@ -200,8 +203,17 @@ sys.path.insert(0, sys.argv[2])
 import measure_moderation
 
 
+calls = []
+
+
 def mem_available():
     value = (root / "mem").read_text()
+    # Amb `mem-only-first`, només es pot llegir abans de començar.
+    if calls and (root / "mem-only-first").exists():
+        value = "none"
+    calls.append(value)
+    with open(root / "mem-reads", "a") as stream:
+        stream.write(value + "\\n")
     if value == "raise":
         raise RuntimeError("fallada provocada")
     return None if value == "none" else int(value)
@@ -229,7 +241,7 @@ sys.exit(measure_moderation.main())
 def passing() -> Measurement:
     """Una càrrega completa que compleix: 200 textos de sèrie i 51 + 200 peticions."""
     return Measurement(
-        memory_max_events=0,
+        min_host_available_bytes=8 * 1024**3,
         oom_killed=False,
         oom_kills=0,
         restarts=0,
@@ -276,13 +288,21 @@ class VerdictTest(unittest.TestCase):
     def test_tg101_reports_short_series_and_incomplete_load_together(self) -> None:
         self.assert_reasons(["incomplete_load", "too_few_texts"], texts=199)
 
-    def test_tg101_fails_when_the_service_has_hit_its_memory_limit(self) -> None:
-        for count in (1, 5000):
-            with self.subTest(count):
-                self.assert_reasons(["memory"], memory_max_events=count)
+    def test_tg101_complies_with_exactly_500_mib_of_host_memory(self) -> None:
+        self.assert_reasons([], min_host_available_bytes=HOST_MINIMUM)
 
-    def test_tg101_fails_without_the_max_counter(self) -> None:
-        self.assert_reasons(["missing_data"], memory_max_events=None)
+    def test_tg101_fails_with_one_byte_less_than_500_mib_of_host_memory(self) -> None:
+        self.assert_reasons(["memory"], min_host_available_bytes=HOST_MINIMUM - 1)
+
+    def test_tg101_fails_without_any_available_host_memory(self) -> None:
+        # Zero és una mostra, no una dada que falta.
+        self.assert_reasons(["memory"], min_host_available_bytes=0)
+
+    def test_tg101_fails_without_host_memory_samples(self) -> None:
+        self.assert_reasons(["missing_data"], min_host_available_bytes=None)
+
+    def test_tg101_the_memory_limit_counter_is_not_part_of_the_verdict(self) -> None:
+        self.assertNotIn("memory_max_events", [f.name for f in fields(Measurement)])
 
     def test_tg101_fails_when_docker_reports_oom_killed(self) -> None:
         self.assert_reasons(["oom"], oom_killed=True)
@@ -326,7 +346,7 @@ class VerdictTest(unittest.TestCase):
                 "too_few_texts",
             ],
             texts=199,
-            memory_max_events=3,
+            min_host_available_bytes=HOST_MINIMUM - 1,
             oom_killed=True,
             oom_kills=1,
             restarts=2,
@@ -336,7 +356,7 @@ class VerdictTest(unittest.TestCase):
     def test_tg101_missing_data_does_not_hide_the_other_reasons(self) -> None:
         self.assert_reasons(
             ["missing_data", "memory", "restarts"],
-            memory_max_events=1,
+            min_host_available_bytes=HOST_MINIMUM - 1,
             restarts=1,
             oom_killed=None,
         )
@@ -1005,8 +1025,8 @@ class CleanupTest(MeasureCase):
         self.finish()
         created = next(a for a in self.commands() if a[0] == "create" and SERVICE in a)
         for option, value in (
-            ("--memory", "2252m"),
-            ("--memory-swap", "2252m"),
+            ("--memory", "2300m"),
+            ("--memory-swap", "2300m"),
             ("--cpus", "1.0"),
             ("--oom-score-adj", "1000"),
             ("--pull", "never"),
@@ -1029,7 +1049,7 @@ class CleanupTest(MeasureCase):
 
 
 class MemoryEventsVerdictTest(MeasureCase):
-    """El veredicte surt de `memory.events` llegit quan la càrrega ja ha acabat."""
+    """`memory.events` es llegeix quan la càrrega ja ha acabat."""
 
     def finish_after_changing(self, name: str, value: str = "") -> int:
         # El canvi arriba amb la càrrega en marxa: una lectura d'abans no el veu.
@@ -1045,46 +1065,107 @@ class MemoryEventsVerdictTest(MeasureCase):
         report = self.report()
         self.assertEqual(report["verdict"], "compleix")
         self.assertEqual(report["reasons"], [])
-        self.assertEqual(report["measurement"]["memory_max_events"], 0)
+        self.assertEqual(report["measurement"]["oom_kills"], 0)
         self.assertNotIn("peak_bytes", report["measurement"])
         self.assertNotIn("loader_peak_bytes", report)
         self.assertEqual(
             [a for a in self.commands() if any("memory.peak" in x for x in a)], []
         )
 
-    def test_tg101_does_not_comply_when_the_limit_has_been_hit(self) -> None:
-        events = "low 0\nhigh 0\nmax 7\noom 0\noom_kill 0"
+    def assert_complies_with_events(self, events: str) -> None:
         self.assertEqual(
-            self.finish_after_changing("memory-events", events), 1, self.err()
+            self.finish_after_changing("memory-events", events), 0, self.err()
         )
         report = self.report()
-        self.assertEqual(report["verdict"], "no compleix")
-        self.assertEqual(report["reasons"], ["memory"])
+        self.assertEqual(report["verdict"], "compleix")
+        self.assertEqual(report["reasons"], [])
         self.assertIsNone(report["aborted"])
-        self.assertEqual(report["measurement"]["memory_max_events"], 7)
+        self.assertNotIn("memory_max_events", report["measurement"])
+        self.assertEqual(report["memory_events"], events.splitlines())
         self.assertEqual(self.remaining(), [])
 
-    def test_tg101_does_not_comply_without_the_max_counter(self) -> None:
-        events = "low 0\nhigh 0\noom 0\noom_kill 0"
+    def test_tg101_complies_when_the_limit_has_been_hit(self) -> None:
+        self.assert_complies_with_events("low 0\nhigh 0\nmax 7\noom 0\noom_kill 0")
+
+    def test_tg101_complies_without_the_max_line(self) -> None:
+        self.assert_complies_with_events("low 0\nhigh 0\noom 0\noom_kill 0")
+
+    def test_tg101_does_not_comply_without_the_oom_kill_line(self) -> None:
+        events = "low 0\nhigh 0\nmax 0\noom 0"
         self.assertEqual(
             self.finish_after_changing("memory-events", events), 1, self.err()
         )
         report = self.report()
         self.assertEqual(report["verdict"], "no compleix")
         self.assertEqual(report["reasons"], ["missing_data"])
-        self.assertIsNone(report["measurement"]["memory_max_events"])
+        self.assertIsNone(report["measurement"]["oom_kills"])
         self.assertEqual(self.remaining(), [])
 
     def test_tg101_does_not_comply_when_events_cannot_be_read_at_the_end(
         self,
     ) -> None:
-        self.assertEqual(
-            self.finish_after_changing("events-unreadable"), 1, self.err()
-        )
+        self.assertEqual(self.finish_after_changing("events-unreadable"), 1, self.err())
         report = self.report()
         self.assertEqual(report["verdict"], "no compleix")
         self.assertEqual(report["reasons"], ["missing_data"])
-        self.assertIsNone(report["measurement"]["memory_max_events"])
+        self.assertIsNone(report["measurement"]["oom_kills"])
+        self.assertEqual(self.remaining(), [])
+
+
+class HostMemoryVerdictTest(MeasureCase):
+    """El veredicte surt del mínim mostrejat de `MemAvailable` del host."""
+
+    def await_sample(self, value: int) -> None:
+        """Espera que s'hagi llegit aquest valor de la memòria del host."""
+        path = self.root / "mem-reads"
+        deadline = time.monotonic() + PATIENCE_SECONDS
+        while str(value) not in path.read_text().split():
+            if time.monotonic() >= deadline:
+                self.fail(f"No s'ha mostrejat {value}: {self.err()}")
+            time.sleep(0.05)
+
+    def test_tg101_does_not_comply_when_host_memory_dropped_below_500_mib(
+        self,
+    ) -> None:
+        low = HOST_MINIMUM - 1
+        self.set("load-seconds", "5")
+        self.await_load()
+        self.set("mem", str(low))
+        self.await_sample(low)
+        # Es recupera abans d'acabar: compta el mínim, no l'última mostra.
+        self.set("mem", PLENTY)
+        self.assertEqual(self.finish(), 1, self.err())
+        report = self.report()
+        self.assertEqual(report["verdict"], "no compleix")
+        self.assertEqual(report["reasons"], ["memory"])
+        self.assertIsNone(report["aborted"])
+        self.assertEqual(report["measurement"]["min_host_available_bytes"], low)
+        self.assertEqual(report["min_sampled_host_mem_available_bytes"], low)
+        self.assertNotIn(["kill", SERVICE], self.commands())
+        self.assertEqual(self.remaining(), [])
+
+    def test_tg101_a_critical_abort_also_reports_the_memory_reason(self) -> None:
+        self.await_load()
+        self.set("mem", str(CRITICAL_BELOW - 1))
+        self.assertEqual(self.finish(), 1, self.err())
+        report = self.report()
+        self.assertEqual(report["aborted"], "host_memory")
+        self.assertIn("memory", report["reasons"])
+        self.assertEqual(
+            report["measurement"]["min_host_available_bytes"], CRITICAL_BELOW - 1
+        )
+
+    def test_tg101_without_samples_the_minimum_is_missing(self) -> None:
+        # La lectura d'abans de començar no és una mostra de la mesura.
+        self.set("mem-only-first")
+        self.start()
+        self.assertEqual(self.finish(), 1, self.err())
+        report = self.report()
+        self.assertEqual(report["aborted"], "host_memory")
+        self.assertIn("min_host_available_bytes", report["measurement"])
+        self.assertIsNone(report["measurement"]["min_host_available_bytes"])
+        self.assertEqual(report["reasons"].count("missing_data"), 1)
+        self.assertNotIn("memory", report["reasons"])
         self.assertEqual(self.remaining(), [])
 
 
