@@ -20,6 +20,11 @@ Verificar la tasca #683 (4/6 de la US TG-76, exportació d'esdeveniments al cale
 - **Verificació:** `pnpm lint` i `pnpm typecheck` nets; jest a `features/events/api` 50 tests en verd; cobertura de `calendar.ts` 100 % de línies i 87,5 % de branques.
 - **Mutants:** Stryker sobre el diff contra `origin/develop`: 50 mutants, score 90 % (llindar 70 %). Sobreviuen 5; un d'ells és el `kind` de `SHARING_UNAVAILABLE`, que cap test comprova.
 - **Revisió (`reviewer-arquitectura`):** cap troballa CRÍTICA ni ALTA. TDD correcte (`test:` abans de `feat:`).
+- **Resposta a la revisió (segon cicle TDD):** primer els tests en vermell (5 fallaven pel motiu esperat) i després `calendar.ts`.
+  - Mòbil: els errors de `create`, `write` i `shareAsync` es converteixen en `AppError` `SHARE_FAILED` retryable (com `shareAchievement`); `SHARING_UNAVAILABLE` es manté i el temporal s'esborra sempre.
+  - Web: l'`<a>` s'afegeix al DOM i s'elimina després del clic, i `revokeObjectURL` es crida amb `setTimeout` (constant `REVOKE_DELAY_MS`, 1000 ms, valor triat durant la sessió).
+  - El test de `SHARING_UNAVAILABLE` comprova també `kind: 'http'`.
+  - Resultat: 53 tests en verd, cobertura de `calendar.ts` 100 % de línies i de branques, lint i tipus nets; Stryker 43 mutants, score 93 %.
 
 ## Decisions preses
 
@@ -28,6 +33,7 @@ Cap ADR nova. Diferències respecte a la descripció de la tasca a Taiga, tal co
 - Un sol `calendar.ts` amb `Platform.OS === 'web'`, en lloc d'un `.web.ts` separat.
 - El nom del fitxer és sempre `perseida-<id>.ics`; no es llegeix `Content-Disposition`.
 - No hi ha encara el hook `useAddToCalendar`.
+- Els errors natius del mòbil es converteixen en `SHARE_FAILED` i la revocació de l'URL a web és diferida (decisió de la persona en acceptar les recomanacions de la revisió).
 - Clau d'i18n nova `errors.SHARING_UNAVAILABLE` (ca, es, en).
 
 ## Canvis al vault
@@ -36,11 +42,8 @@ Cap ADR nova. Diferències respecte a la descripció de la tasca a Taiga, tal co
 
 ## Pendent / següents passos
 
-- [ ] La persona ha de decidir les troballes MITJANES de la revisió:
-  - revocar l'URL de l'objecte de manera diferida a web (ara és síncron i alguns navegadors poden cancel·lar la descàrrega);
-  - convertir els errors natius de `create`, `write` i `shareAsync` en `AppError` `SHARE_FAILED`, com fa `shareAchievement.ts`;
-  - mantenir `kind: 'http'` a `SHARING_UNAVAILABLE` (és coherent amb `SHARE_FAILED`).
-- [ ] BAIXES: sanejar `eventId` al nom del fitxer, afegir test del camí «`create`/`write` llança», afegir `kind: 'http'` al test de `SHARING_UNAVAILABLE` i executar `npx expo install --check`.
+- [ ] Troballes de la revisió que s'han deixat fora a propòsit: sanejar `eventId` al nom del fitxer (és un UUID del servidor) i ampliar `AppErrorKind` per a `SHARING_UNAVAILABLE` (es manté `kind: 'http'`, com `SHARE_FAILED`).
+- [ ] Executar `npx expo install --check` per confirmar les versions de les dependències amb Expo 58.
 - [ ] Confirmar que hi ha tasca per al botó i el hook (nom accessible, objectiu d'almenys 44 pt, error anunciat amb `errorMessage`).
 - [ ] Provar al dispositiu Android que el full de compartir llista el calendari (cal l'APK o la build de desenvolupament, TG-329); iOS no es prova.
 - [ ] Push, PR, revisió d'una altra persona, CI verda i tancar la subtasca a Taiga.
