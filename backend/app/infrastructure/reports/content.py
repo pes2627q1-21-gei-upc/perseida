@@ -22,8 +22,9 @@ _Lookup = Select[*tuple[Any, ...]]
 
 def _chat_message(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
     # The same access as the chat itself: the subscribers of the event or the
-    # participants of the outing see the room. For anyone else the message does not
-    # exist (the same answer as an id that was never used).
+    # participants of the outing see the room, and the room of a hidden outing
+    # (TG-740) is seen by no one. For anyone else the message does not exist (the
+    # same answer as an id that was never used).
     subscribed = exists().where(
         col(EventSubscriptionRow.event_id) == col(ChatRoomRow.event_id),
         col(EventSubscriptionRow.user_id) == reporter_id,
@@ -31,6 +32,10 @@ def _chat_message(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
     participating = exists().where(
         col(OutingParticipantRow.outing_id) == col(ChatRoomRow.outing_id),
         col(OutingParticipantRow.user_id) == reporter_id,
+        exists().where(
+            col(OutingRow.id) == col(ChatRoomRow.outing_id),
+            col(OutingRow.hidden_at).is_(None),
+        ),
     )
     return (
         select(col(ChatMessageRow.author_id), col(ChatMessageRow.text))

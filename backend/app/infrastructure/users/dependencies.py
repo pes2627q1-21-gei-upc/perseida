@@ -2,15 +2,22 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.requests import HTTPConnection
 
 from app.application.shared.error_codes import INSUFFICIENT_ROLE
 from app.application.shared.errors import ForbiddenError
+from app.application.users.admin_user_service import UserAdminService
 from app.application.users.user_service import UserService
 from app.domain.users.models import Role, User
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.users.repository import SqlUserRepository
+from app.infrastructure.auth.redis_session_store import RedisSessionStore
+from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.users.repository import (
+    SqlUserAdminRepository,
+    SqlUserRepository,
+)
 
 
 def build_user_service(
@@ -27,6 +34,25 @@ def get_user_service(conn: HTTPConnection) -> UserService:
 
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+
+
+def build_user_admin_service(
+    session_factory: async_sessionmaker[AsyncSession], redis: Redis
+) -> UserAdminService:
+    """Wire the admin user service; called once from the lifespan."""
+    return UserAdminService(
+        SqlUserRepository(session_factory),
+        SqlUserAdminRepository(session_factory),
+        RedisSessionStore(redis, RedisPubSub(redis)),
+    )
+
+
+def get_user_admin_service(conn: HTTPConnection) -> UserAdminService:
+    service: UserAdminService = conn.app.state.user_admin_service
+    return service
+
+
+UserAdminServiceDep = Annotated[UserAdminService, Depends(get_user_admin_service)]
 
 
 def require_role(*roles: Role) -> Callable[..., Awaitable[User]]:

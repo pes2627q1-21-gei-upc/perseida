@@ -35,6 +35,7 @@ from tests.integration.reports.support import (
     insert_chat_message,
     insert_direct_message,
     insert_outing,
+    insert_outing_chat_message,
     insert_post,
     insert_user,
     login,
@@ -1089,6 +1090,39 @@ async def test_tg740_a_hidden_content_cannot_be_reported_again(
     )
 
     assert_problem(response, 404, REPORTED_CONTENT_NOT_FOUND)
+
+
+async def test_tg740_a_message_of_the_room_of_a_hidden_outing_cannot_be_reported(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # The chat treats the room of a hidden outing as if it did not exist, so a
+    # report of one of its messages gets the same 404 and none of its text.
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    message_id = await insert_outing_chat_message(
+        connection, author, "Secret", participants=[reporter.id]
+    )
+    await connection.execute(
+        text(
+            "UPDATE outings SET hidden_at = now() WHERE id = ("
+            "SELECT r.outing_id FROM chat_rooms r"
+            " JOIN chat_messages m ON m.room_id = r.id WHERE m.id = :id)"
+        ),
+        {"id": message_id},
+    )
+
+    response = await client.post(
+        REPORTS,
+        json={
+            "content_type": "chat_message",
+            "content_id": str(message_id),
+            "reason": "spam",
+        },
+        headers=reporter.headers,
+    )
+
+    assert_problem(response, 404, REPORTED_CONTENT_NOT_FOUND)
+    assert "Secret" not in response.text
 
 
 async def test_a_report_that_does_not_exist_is_a_404(

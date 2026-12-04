@@ -888,6 +888,65 @@ describe('Events tab: subscriptions (TG-53)', () => {
     });
   });
 
+  // Review of the PR #218: the row and the summary each kept their own error, so one could
+  // still say the follow failed after the other one had followed the event.
+  describe('one error of the star for each event, in the row and in the summary', () => {
+    /** The stars of an event: the row's first, then the summary's once it is open. */
+    // Only the error of the star: the summary also asks for things this file does not answer.
+    const followErrors = () => screen.queryAllByText(ALREADY_ENDED);
+    const stars = () => screen.getAllByRole('button', { name: follow(launchEvent.title) });
+
+    async function openSummary() {
+      await fireEvent.press(
+        screen.getByRole('button', { name: new RegExp(`^${launchEvent.title}, `) }),
+      );
+      await waitFor(() => expect(stars()).toHaveLength(2));
+    }
+
+    it('clears the error of the row when the summary follows the event', async () => {
+      let calls = 0;
+      subscriptionsApi.subscribe = () => {
+        calls += 1;
+        return calls === 1
+          ? problemResponse(409, 'EVENT_ALREADY_ENDED')
+          : new Response(null, { status: 201 });
+      };
+      await renderScreen();
+      await fireEvent.press(
+        await screen.findByRole('button', { name: follow(launchEvent.title), disabled: false }),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(ALREADY_ENDED);
+
+      await openSummary();
+      await fireEvent.press(stars()[1]);
+
+      await waitFor(() => expect(followErrors()).toHaveLength(0));
+      expect(calls).toBe(2);
+    });
+
+    it('shows the error of the summary in the row too, and a new try in the row clears both', async () => {
+      let calls = 0;
+      subscriptionsApi.subscribe = () => {
+        calls += 1;
+        return calls === 1
+          ? problemResponse(409, 'EVENT_ALREADY_ENDED')
+          : new Promise<Response>(() => undefined);
+      };
+      await renderScreen();
+      await screen.findByRole('button', { name: follow(launchEvent.title), disabled: false });
+      await openSummary();
+
+      await fireEvent.press(stars()[1]);
+
+      // In the summary and in the row.
+      await waitFor(() => expect(followErrors()).toHaveLength(2));
+
+      await fireEvent.press(stars()[0]);
+
+      await waitFor(() => expect(followErrors()).toHaveLength(0));
+    });
+  });
+
   describe('Mine: states (criterion 7)', () => {
     it('shows that the subscriptions are loading', async () => {
       subscriptionsApi.mine = () => new Promise<Response>(() => undefined);

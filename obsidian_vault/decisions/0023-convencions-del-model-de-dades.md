@@ -3,7 +3,7 @@ titol: "Convencions del model de dades i taules d'usuari"
 tipus: adr
 estat: acceptada
 data: "2026-10-21"
-us: ["TG-45", "TG-135"]
+us: ["TG-45", "TG-135", "TG-78"]
 font: "sessió de treball del 2026-10-21 (TG-135); decisió de la persona responsable"
 etiquetes: [adr, backend, postgres, model-de-dades, migracions]
 ---
@@ -24,6 +24,10 @@ TG-135 crea les primeres taules d'aplicació (`users` i `user_identities`) i, pe
 - **Soft delete d'usuaris:** `users.deleted_at` (nul = actiu). L'estat d'esborrat **no** es duplica a `status` (`active`/`suspended`/`banned`). `email` i `google_sub` segueixen únics també per als esborrats, de manera que un compte esborrat no es pot tornar a crear.
 - **Email:** únic i guardat en minúscules (`CHECK email = lower(email)`); és un atribut, no clau de cap FK.
 - **Sancions:** `users.status` és només l'estat actual; l'historial (motiu, durada, qui) serà una taula pròpia a les US de moderació.
+
+> [!note] Esmena (TG-78)
+> La gestió d'usuaris (TG-78) afegeix a `users` els camps `suspension_reason`, `suspended_at` i `suspended_by` (FK a `users.id`, `ON DELETE SET NULL`). Són **només l'estat de la suspensió vigent**, igual que `status`: es posen en suspendre i s'esborren en reactivar, i un `CHECK` exigeix un motiu d'1 a 500 caràcters quan n'hi ha. No substitueixen l'historial de sancions (motiu, durada, qui, al llarg del temps), que continua previst en una taula pròpia a les US de moderació. Detall a [[model-de-domini#Usuari (implementat)]].
+
 - **Domini ≠ taules:** l'entitat `User` del domini no ha de coincidir amb les taules (p. ex. `google_sub` viu a `user_identities`); el repositori fa el mapeig ([[0016-ports-i-entitats-riques-al-domini]]).
 - **Alembic:** `env.py` ignora les taules que pertanyen a una extensió (PostGIS) perquè l'*autogenerate* no proposi esborrar-les.
 

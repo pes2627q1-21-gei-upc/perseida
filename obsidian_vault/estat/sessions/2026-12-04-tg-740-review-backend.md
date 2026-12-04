@@ -35,6 +35,12 @@ Atendre la review de la PR #234: tres camins per on el contingut ocultat encara 
 
 - [ ] Actualitzar la PR apilada #235 amb aquests canvis.
 
+## Review de Simona (tarda)
+
+- Denúncies: `SqlReportableContent` no troba un missatge de la sala d'una sortida ocultada (abans responia 201 amb el text a `content_excerpt`); ara aplica la mateixa regla que el xat. Test d'integració en vermell abans (ADR-0028).
+- [[postgres]]: `hidden_at` i la migració `c4d7e2a9f740` a `chat_messages` i `direct_messages`, i files noves per a `outings` i `posts`, que no hi eren.
+- Merge de `develop` (TG-78): conflicte al frontmatter d'[[api]] i [[model-de-domini]] (es mantenen TG-740 i TG-78) i dos heads d'Alembic; `c4d7e2a9f740` ara penja de `b7d2e5f8a031` (suspensió), com es va fer a TG-78. Suite: 4268 tests verds.
+
 ## US de Taiga
 
 - TG-740
