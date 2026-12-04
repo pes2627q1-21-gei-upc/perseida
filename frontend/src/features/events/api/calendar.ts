@@ -6,6 +6,7 @@ import { api } from '../../../shared/api/client';
 import { AppError } from '../../../shared/errors';
 
 const MIME_TYPE = 'text/calendar';
+const REVOKE_DELAY_MS = 1000;
 
 function invalidResponse(status: number): AppError {
   return new AppError({ kind: 'http', code: 'INVALID_RESPONSE', status, retryable: false });
@@ -18,22 +19,31 @@ function downloadOnWeb(ics: string, fileName: string): void {
     const link = document.createElement('a');
     link.href = url;
     link.download = fileName;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
   } finally {
-    URL.revokeObjectURL(url);
+    // Revoked later: some browsers cancel the download if the URL disappears right at the click.
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   }
 }
 
-/** Phone: a temporary file in the cache goes to the share sheet and is always removed. */
+/**
+ * Phone: a temporary file in the cache goes to the share sheet and is always removed. Failures of
+ * the file system or of the sheet become SHARE_FAILED, never the technical text of the system.
+ */
 async function shareOnPhone(ics: string, fileName: string): Promise<void> {
   const file = new File(Paths.cache, fileName);
-  file.create({ overwrite: true });
   try {
+    file.create({ overwrite: true });
     file.write(ics);
     if (!(await Sharing.isAvailableAsync())) {
       throw new AppError({ kind: 'http', code: 'SHARING_UNAVAILABLE', retryable: false });
     }
     await Sharing.shareAsync(file.uri, { mimeType: MIME_TYPE, UTI: 'public.calendar-event' });
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError({ kind: 'http', code: 'SHARE_FAILED', status: 0, retryable: true });
   } finally {
     if (file.exists) file.delete();
   }
