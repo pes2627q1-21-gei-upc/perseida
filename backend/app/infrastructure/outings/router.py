@@ -28,6 +28,7 @@ from app.domain.shared.errors import StaleWriteError
 from app.domain.shared.location import Location
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.api.stale_write import (
+    CLIENT_UPDATED_AT_DESCRIPTION,
     STALE_WRITE_DESCRIPTION,
     stale_write_problem,
     with_current,
@@ -35,7 +36,6 @@ from app.infrastructure.api.stale_write import (
 from app.infrastructure.auth.dependencies import CurrentSessionDep
 from app.infrastructure.outings.dependencies import OutingServiceDep
 from app.infrastructure.outings.schemas import (
-    CLIENT_UPDATED_AT,
     OutingCreate,
     OutingPageResponse,
     OutingResponse,
@@ -314,7 +314,7 @@ async def delete_outing(
     users: UserServiceDep,
     service: OutingServiceDep,
     client_updated_at: Annotated[
-        AwareDatetime | None, Query(description=CLIENT_UPDATED_AT)
+        AwareDatetime | None, Query(description=CLIENT_UPDATED_AT_DESCRIPTION)
     ] = None,
 ) -> None:
     user = await users.get_profile(session.sub)

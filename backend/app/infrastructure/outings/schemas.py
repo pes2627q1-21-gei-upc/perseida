@@ -21,6 +21,7 @@ from app.domain.outings.models import (
     OutingDetails,
 )
 from app.infrastructure.api.schemas import ProblemDetails
+from app.infrastructure.api.stale_write import CLIENT_UPDATED_AT_DESCRIPTION
 from app.infrastructure.events.schemas import EventLocation, UtcDatetime
 
 # Validated as UUIDv7, published as the standard ``uuid`` format (as EventId).
@@ -38,12 +39,6 @@ _DESCRIPTION = f"Descripció, de 0 a {DESCRIPTION_MAX_LENGTH} caràcters"
 _STARTS_AT = "Inici (ISO 8601 amb zona horària); no pot ser en el passat"
 _ENDS_AT = "Fi (ISO 8601 amb zona horària); no pot ser anterior a l'inici"
 _EVENT_ID = "Esdeveniment astronòmic relacionat; null si no n'hi ha"
-CLIENT_UPDATED_AT = (
-    "Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les "
-    "escriptures fetes sense connexió (last-write-wins). Si és més antic que "
-    "l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el "
-    "futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara."
-)
 _CLIENT_ID = (
     "Clau d'idempotència que genera el client. Si l'autora ja ha creat una sortida "
     "amb aquesta clau, es retorna aquella (201) i no se'n crea cap altra."
@@ -114,7 +109,9 @@ class OutingUpdate(BaseModel):
     location: EventLocation | None = Field(None, description="Lloc de trobada")
     place: OutingPlaceBody | None = Field(None, description=_PLACE)
     event_id: SentEventId | None = Field(None, description=_EVENT_ID)
-    client_updated_at: AwareDatetime | None = Field(None, description=CLIENT_UPDATED_AT)
+    client_updated_at: AwareDatetime | None = Field(
+        None, description=CLIENT_UPDATED_AT_DESCRIPTION
+    )
 
     @model_validator(mode="after")
     def _only_event_id_may_be_null(self) -> Self:

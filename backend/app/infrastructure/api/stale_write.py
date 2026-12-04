@@ -13,6 +13,14 @@ STALE_WRITE_DESCRIPTION = (
     "la resposta del GET."
 )
 
+# The ``client_updated_at`` of every last-write-wins write (body or query).
+CLIENT_UPDATED_AT_DESCRIPTION = (
+    "Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les "
+    "escriptures fetes sense connexió (last-write-wins). Si és més antic que "
+    "l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el "
+    "futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara."
+)
+
 
 def stale_write_problem(
     description: str, schema_name: str, model: type[BaseModel]

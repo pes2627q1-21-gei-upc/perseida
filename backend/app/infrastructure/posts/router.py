@@ -22,6 +22,7 @@ from app.domain.shared.errors import StaleWriteError
 from app.domain.users.models import User
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.api.stale_write import (
+    CLIENT_UPDATED_AT_DESCRIPTION,
     STALE_WRITE_DESCRIPTION,
     stale_write_problem,
     with_current,
@@ -93,14 +94,6 @@ class PostTextRequest(BaseModel):
     )
 
 
-_CLIENT_UPDATED_AT = (
-    "Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les "
-    "escriptures fetes sense connexió (last-write-wins). Si és més antic que "
-    "l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el "
-    "futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara."
-)
-
-
 class PostCreateRequest(PostTextRequest):
     client_id: uuid.UUID | None = Field(
         None,
@@ -114,7 +107,7 @@ class PostCreateRequest(PostTextRequest):
 
 class PostUpdateRequest(PostTextRequest):
     client_updated_at: AwareDatetime | None = Field(
-        None, description=_CLIENT_UPDATED_AT
+        None, description=CLIENT_UPDATED_AT_DESCRIPTION
     )
 
 
@@ -312,7 +305,7 @@ async def delete_post(
     users: UserServiceDep,
     posts: PostServiceDep,
     client_updated_at: Annotated[
-        AwareDatetime | None, Query(description=_CLIENT_UPDATED_AT)
+        AwareDatetime | None, Query(description=CLIENT_UPDATED_AT_DESCRIPTION)
     ] = None,
 ) -> None:
     """Esborra una publicació de la usuària."""
