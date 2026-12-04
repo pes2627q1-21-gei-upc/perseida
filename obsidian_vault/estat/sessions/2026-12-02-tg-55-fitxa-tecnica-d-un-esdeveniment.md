@@ -25,12 +25,12 @@ TG-55 es lliura com una pila de quatre PR apilades (`gh stack`), cadascuna amb T
 | PR3 | `feature/TG-55-frontend-components` | Crida i hook (`getEventDetails`, `useEventDetails`), lògica de `details/`, components de `components/details/`, textos `events.details.*` ca/es/en i OpenAPI regenerat |
 | PR4 | `feature/TG-55-frontend-pantalla` | Ruta oculta `/events/[id]`, pestanya `events/index.tsx` i el vault (tasca #804) |
 
-- **Vault (tasca #804):** ADR-0041 i les notes llistades a «Canvis al vault».
+- **Vault (tasca #804):** ADR-0043 i les notes llistades a «Canvis al vault».
 - **Errors de testing:** tres notes a `estat/errors/` (vegeu més avall).
 
 ## Decisions preses
 
-Les decisions inicials d'Oriol del 02/12/2026 són a [[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] (estat `proposada` fins que l'equip l'accepti a la PR):
+Les decisions inicials d'Oriol del 02/12/2026 són a [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] (estat `proposada` fins que l'equip l'accepti a la PR):
 
 - `technical_data` JSONB nul·lable; `dict` a la frontera del domini per una importació circular; un valor fora de rang passa a `null` amb un avís.
 - `EventResponse` i el contracte amb Spotwise no canvien; DTO separat per a la fitxa.
@@ -44,7 +44,7 @@ Les decisions inicials d'Oriol del 02/12/2026 són a [[0041-dades-tecniques-dels
 
 ## Canvis al vault
 
-- Nova: [[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] i entrada a [[00-index]].
+- Nova: [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] i entrada a [[00-index]].
 - Actualitzades: [[model-de-domini#Esdeveniment astronòmic (implementat)]], [[contracte-esdeveniments]] (no canvia), [[api#Fitxa d'un esdeveniment (TG-55)]], [[serveis-externs#Fitxa tècnica (TG-55)]], [[frontend#Fitxa tècnica d'un esdeveniment (TG-55)]] i [[nginx-proxy-manager]].
 - README de `backend/` actualitzats en els tres idiomes (`README.md`, `README.ca.md` i `README.es.md`).
 - Errors: [[2026-12-02-tg-55-durada-local-descartada-en-el-viatge-json]], [[2026-12-02-tg-55-mutants-als-controls-de-rang-inabastables]] i [[2026-12-02-tg-55-quart-creixent-amb-banda-massa-estreta]].
@@ -78,7 +78,7 @@ Feta en web contra un backend local amb dades sembrades, **només al tema `nit`*
 
 ## Resolució de la review de les PR (2026-12-04)
 
-- L'ADR passa a **ADR-0041**, perquè `develop` ja té l'ADR acceptada 0040 de TG-75. S'han actualitzat l'índex i els enllaços.
+- L'ADR passa a **ADR-0043**, perquè ADR-0040 i ADR-0041 ja són a `develop` (TG-75 i TG-101) i ADR-0042 està assignat a la branca activa de TG-663. S'han actualitzat l'índex i els enllaços.
 - Radiants: s'aplica el mapa de límits de constel·lació de la IAU, amb l'excepció `Per` per a les Perseides. La constel·lació es mostra amb nom localitzat.
 - USNO: quota de sortida agregada de 30 crides/minut i ràfega 5 al procés únic del backend, no un límit Nginx per IP o pels paràmetres `lat`/`lon`; timeout total 10 s i connexió 3 s. Els 400 «no eclipse/not visible» es cachegen com a resultat buit.
 - Privadesa: els logs d'accés i error d'Nginx estan desactivats a les rutes d'esdeveniments i al handler intern del 429; els logs de caché no inclouen les claus amb coordenades. El cost és perdre els diagnòstics d'error d'NPM per aquestes rutes.

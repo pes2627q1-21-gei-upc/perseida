@@ -31,7 +31,7 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 - UUID malformat: 422.
 - Els errors de xarxa també tenen estat de reintent al web.
 - El problema de logging antic de `/api/events` és factible dins #221 i s'ha corregit, no s'ha separat.
-- L'ADR passa de 0040 a [[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]], ja que el número 0040 està ocupat a `develop` per una decisió de TG-75.
+- L'ADR passa a [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]: ADR-0040 és de TG-75, ADR-0041 és de TG-101 i ADR-0042 està assignat a la branca activa de TG-663.
 
 ## Verificació
 

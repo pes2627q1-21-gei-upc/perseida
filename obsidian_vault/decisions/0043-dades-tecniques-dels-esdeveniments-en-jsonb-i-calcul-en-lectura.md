@@ -8,7 +8,7 @@ font: "Taiga: US TG-55 (criteris d'acceptació); decisions d'Oriol (02/12/2026 i
 etiquetes: [adr, backend, esdeveniments, serveis-externs, redis, privacitat, nginx]
 ---
 
-# ADR-0041 · Dades tècniques dels esdeveniments: JSONB, càlcul en lectura i circumstàncies locals
+# ADR-0043 · Dades tècniques dels esdeveniments: JSONB, càlcul en lectura i circumstàncies locals
 
 ## Context
 

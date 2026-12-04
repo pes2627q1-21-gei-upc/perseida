@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-04"
 us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0041 (04/12/2026)"
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -172,7 +172,7 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
 - [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]
 - [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
-- [[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]
+- [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]
 
 ## Publicacions d'esdeveniment (TG-628)
 
@@ -187,7 +187,7 @@ Tots demanen sessió (`CurrentSessionDep`) i tots els errors són `application/p
 
 ## Fitxa d'un esdeveniment (TG-55)
 
-`GET /api/events/{event_id}/details?lang=&lat=&lon=`: públic, sense sessió ([[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]). Torna les dades tècniques de l'esdeveniment i una explicació física curada. `EventResponse` i [[contracte-esdeveniments]] no canvien.
+`GET /api/events/{event_id}/details?lang=&lat=&lon=`: públic, sense sessió ([[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]). Torna les dades tècniques de l'esdeveniment i una explicació física curada. `EventResponse` i [[contracte-esdeveniments]] no canvien.
 
 - **Paràmetres:** `lang` (`ca`, `es` o `en`; per defecte `en`), i `lat` (−90 a 90) i `lon` (−180 a 180), que només tenen efecte en els eclipsis solars (la vista des d'aquell lloc) i s'han de donar tots dos.
 - **Resposta:** `EventDetailsResponse`, una unió discriminada per `category` (`launch`, `lunar`, `meteor_shower`, `solar`) amb `event_id`, `technical_data` i `explanation` (`title` i `body`, text pla). Tots els camps hi són sempre, nul·lables. `duration` en segons, `obscuration` de 0 a 1. Codi: `schemas.py` i `router.py` de `app/infrastructure/events/`, cas d'ús `EventDetailsService`.

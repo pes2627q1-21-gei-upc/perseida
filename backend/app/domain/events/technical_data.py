@@ -1,4 +1,4 @@
-"""Technical data and physical explanation of an event (TG-55, ADR-0041).
+"""Technical data and physical explanation of an event (TG-55, ADR-0043).
 
 Every field is optional: None means the source does not give it. A value out
 of its physical range is discarded to None with a warning and never raises, so
