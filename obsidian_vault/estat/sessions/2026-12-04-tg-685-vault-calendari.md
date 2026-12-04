@@ -28,12 +28,14 @@ Revisar què quedava de la US TG-76 i tancar la tasca #685 (6/6, vault i DoD). L
 ## Decisions preses
 
 - La ruta `GET /api/events/{event_id}/calendar.ics` i el `DTEND` d'una hora per als instantanis passen de provisionals a definitius (confirmat per la persona). Cap ADR nova.
+- **Filtre de l'enllaç (troballa MITJANA de la revisió, decidit per la persona):** `DESCRIPTION` només porta `source_url` si comença per `https://`, igual que `URL`. Test en vermell `test_tg76_non_https_source_url_is_in_neither_url_nor_description` i després el canvi a `calendar.py`; `contracte-esdeveniments` actualitzat.
+- **`DTSTAMP = starts_at` (troballa BAIXA, decidit per la persona):** es manté, perquè el criteri 3 demana el mateix text a cada petició. Risc acceptat: algun calendari podria llegir-lo com una versió antiga en reimportar; no s'ha provat amb Google ni Apple Calendar.
+- **Dos botons després d'un error (troballa BAIXA, decidit per la persona):** es mantenen. El botó de reintent no es desmunta mentre s'executa, perquè el focus no es perdi (WCAG 2.4.3).
 - No s'ha tocat [[serveis-externs]]: `icalendar` és una llibreria local, no un servei extern.
 
 ## Pendent / següents passos
 
 - [ ] Els tests d'integració de l'API no s'han executat en aquesta sessió (cal PostgreSQL i Redis); ho valida la CI.
-- [ ] Decidir les troballes de la revisió: filtrar l'esquema de `source_url` a `DESCRIPTION` (seria un `fix:` amb el `test:` en vermell abans), mantenir `DTSTAMP = starts_at` i acceptar els dos botons després d'un error. Pendent de la persona.
 - [ ] Provar al dispositiu Android que el full de compartir llisti el calendari (APK o *build* de desenvolupament).
 - [ ] La branca va per darrere de `develop`: cal posar-la al dia abans de la PR.
 - [ ] Push, PR, revisió d'una altra persona, CI verda i tancar les subtasques a Taiga.
