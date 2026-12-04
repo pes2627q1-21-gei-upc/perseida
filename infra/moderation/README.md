@@ -97,6 +97,13 @@ La imatge corre amb l'UID 1001, escolta al port 8000, no porta `HEALTHCHECK` i n
 | mateixa | `config.json` | `cd8c0a19566f199b5c64da402f1d6a9daf80d094fe6536befb060a2cc59449c2` | mateixa |
 | mateixa | `preprocessor_config.json` | `a34861a24e781942424ad790b82bc99348404a2e64ea882de88c40905851698d` | mateixa |
 
+Comprovació de la llicència de Falconsai (04/12/2026, API i fitxa de Hugging Face, revisió `96cb0d0342c7afb80cab76ecc58b265fa44da256`). **No és una revisió legal.**
+
+- Les metadades de la fitxa declaren `license: apache-2.0`.
+- El repositori del model no conté cap fitxer `LICENSE` ni `NOTICE`.
+- La fitxa diu que el model s'ha ajustat amb un conjunt propietari d'unes 80.000 imatges, no publicat.
+- El model base que cita, `google/vit-base-patch16-224-in21k`, també declara apache-2.0 (comprovat a la revisió d'aquell dia, no fixada).
+
 La imatge completa inclou aquests avisos a `/models/NOTICE` (font: `MODELS_NOTICE.txt`) i la llicència MIT de llama.cpp a `/opt/llama/LICENSE`.
 
 ## Ús amb Docker Compose
