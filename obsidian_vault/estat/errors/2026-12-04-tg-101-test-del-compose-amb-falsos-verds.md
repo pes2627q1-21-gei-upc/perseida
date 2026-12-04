@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "Primera review del test del Compose (tasca 4/7, #513); commits edae8886 i 65d2b4bd"
+font: "Primera review del test del Compose (tasca 4/7, #513); infra/scripts/test_moderation_compose.py"
 fase: review
 capa: infra
 regressio: "infra/scripts/test_moderation_compose.py"
-commit: "65d2b4bd"
+commit:
 llico: convencio
 etiquetes: [error-testing, moderacio, docker]
 ---
@@ -20,7 +20,7 @@ etiquetes: [error-testing, moderacio, docker]
 
 ## Símptoma
 
-La primera versió del test (`edae8886`) no hauria detectat:
+La primera versió del test no hauria detectat:
 
 - a local, una imatge diferent de la prevista o descarregable (imatge i `pull_policy` només es comprovaven a producció);
 - `command`, `entrypoint`, `volumes` o `environment` que sobreescrivissin la imatge, ni un canvi de `restart`;
@@ -36,7 +36,7 @@ El test comprovava uns quants valors i l'absència del stub anterior, no totes l
 
 ## Correcció
 
-A `65d2b4bd` s'exigeixen aquestes propietats als dos Compose resolts, s'admeten opcions a les línies `FROM` i `infra/moderation/Dockerfile` entra al filtre de la CI.
+Amb la correcció s'exigeixen aquestes propietats als dos Compose resolts, s'admeten opcions a les línies `FROM` i `infra/moderation/Dockerfile` entra al filtre de la CI.
 
 ## Test de regressió
 

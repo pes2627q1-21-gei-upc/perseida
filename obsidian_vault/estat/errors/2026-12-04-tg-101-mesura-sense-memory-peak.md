@@ -8,7 +8,7 @@ font: "Prova manual a la VM (04/12/2026); branca feature/TG-101-moderation-compo
 fase: prova-manual
 capa: infra
 regressio: "infra/scripts/test_measure_moderation.py"
-commit: 88ab2a2c
+commit:
 llico: convencio
 etiquetes: [error-testing, moderacio, docker]
 ---

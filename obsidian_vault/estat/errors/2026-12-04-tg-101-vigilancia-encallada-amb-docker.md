@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "Review de la tasca 4/7 (#513); commits 3f117dc8, aba4a047 i 83a21902"
+font: "Review de la tasca 4/7 (#513); infra/scripts/measure_moderation.py"
 fase: review
 capa: infra
 regressio: "infra/scripts/test_measure_moderation.py::HostMemoryWatchedWhileDockerHangsTest"
-commit: "83a21902"
+commit:
 llico: convencio
 etiquetes: [error-testing, moderacio, docker]
 ---
@@ -28,11 +28,11 @@ La comprovació de memòria era al mateix flux seqüencial que les ordres de Doc
 
 ## Correcció
 
-A `83a21902` la memòria es vigila en un fil a part, des d'abans d'arrencar el servei.
+Amb la correcció, la memòria es vigila en un fil a part, des d'abans d'arrencar el servei.
 
 ## Test de regressió
 
-`infra/scripts/test_measure_moderation.py::HostMemoryWatchedWhileDockerHangsTest` (vermell a `aba4a047`).
+`infra/scripts/test_measure_moderation.py::HostMemoryWatchedWhileDockerHangsTest`.
 
 ## Lliçó
 

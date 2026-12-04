@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "Reviews de la tasca 4/7 (#513); commits fc416e4c, 1339705f, 3f4fdccf, 9c4938f2, 259ecd7a i c09efa90"
+font: "Reviews de la tasca 4/7 (#513); infra/scripts/measure_moderation.py"
 fase: review
 capa: infra
 regressio: "infra/scripts/test_measure_moderation.py::BlockedTerminalTest, ::SlowReportReaderTest i ::WriterThreadFailureTest"
-commit: "9c4938f2"
+commit:
 llico: convencio
 etiquetes: [error-testing, moderacio, docker]
 ---
@@ -30,16 +30,16 @@ L'escriptura de missatges, que pot bloquejar o fallar, era al camí de l'aturada
 
 ## Correcció
 
-- `1339705f`: primer es mata i després s'avisa.
-- `9c4938f2`: avisos i informe s'escriuen en segon pla.
-- `c09efa90`: s'espera l'informe amb un màxim de 30 s i es neteja encara que falli un fil.
+- Primera correcció: primer es mata i després s'avisa.
+- Segona: avisos i informe s'escriuen en segon pla.
+- Tercera: s'espera l'informe amb un màxim de 30 s i es neteja encara que falli un fil.
 
 Límit conegut: si l'informe no es llegeix a temps, es pot perdre o quedar tallat.
 
 ## Test de regressió
 
-- `infra/scripts/test_measure_moderation.py::BlockedTerminalTest` (vermells a `fc416e4c` i `3f4fdccf`).
-- `::SlowReportReaderTest` i `::WriterThreadFailureTest` (vermells a `259ecd7a`).
+- `infra/scripts/test_measure_moderation.py::BlockedTerminalTest`.
+- `::SlowReportReaderTest` i `::WriterThreadFailureTest`.
 
 ## Lliçó
 

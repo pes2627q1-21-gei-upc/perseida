@@ -127,7 +127,7 @@ Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xar
 `infra/scripts/measure_moderation.py` (stdlib) mesura el contenidor sota càrrega i en dona el veredicte. L'executa una persona a la VM, sense tocar `/opt/perseida` ni el projecte Compose.
 
 > [!note] Criteri que aplica l'script
-> Criteri 3 de la US, redefinit el 04/12/2026: sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles (llindar sense validar). L'script d'ara l'aplica, però **no s'ha executat amb un Docker real** ni s'ha repetit la mesura a la VM. No comprova els reinicis ni els OOM de la resta de la pila (vegeu «Com llegir l'informe»).
+> Criteri 3 de la US, redefinit el 04/12/2026: sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles (llindar sense validar). L'script l'aplica, i a la mesura del 04/12/2026 a la VM va donar «compleix». No comprova els reinicis ni els OOM de la resta de la pila (vegeu «Com llegir l'informe»).
 
 > [!warning] Pot deixar producció sense memòria
 > La VM és la de producció: 1 vCPU, 3,8 GiB, sense swap. El 04/12/2026 s'hi van observar 3,0 GiB disponibles amb la pila en marxa (pot variar). Durant la mesura el servei pot arribar a 2300 MiB i el contenidor de càrrega a 128 MiB més. Marges estimats, no mesurats (1 GiB = 1024 MiB):
@@ -135,7 +135,7 @@ Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xar
 > - Amb els 3,0 GiB observats: 3072 − 2300 − 128 = 644 MiB (uns 0,63 GiB).
 > - Amb el mínim per començar, 2,4 GiB: 2457,6 − 2300 − 128 = 29,6 MiB, per sota dels 150 MiB de l'avortament i dels 500 MiB del criteri. **Poder començar no garanteix que hi hagi marge.**
 >
-> La mesura del 04/12/2026 (script anterior, límit de 2252 MiB) va mostrejar un mínim disponible d'uns 1,94 GiB. Ni la protecció d'`--oom-score-adj` ni el llindar d'avortament s'han validat. Pot provocar un OOM.
+> La mesura del 04/12/2026 amb l'script d'ara (2300 MiB) va mostrejar un mínim disponible d'uns 1,83 GiB. Ni la protecció d'`--oom-score-adj` ni el llindar d'avortament s'han validat. Pot provocar un OOM.
 >
 > - Feu-ho en hores de poc ús i amb algú pendent de l'API, que anirà lenta mentre dura (una sola vCPU).
 > - **No desplegueu** mentre dura la mesura.
@@ -198,7 +198,7 @@ python3 measure_moderation.py > resultat.json; echo "codi $?"
 
 - El contenidor mesurat té 2300 MiB (`--memory` i `--memory-swap`), el mateix límit que al Compose. El Compose no fixa `memswap_limit`; la diferència només importa en un host amb swap, i la VM no en té. El kernel de la VM (5.15) no té `memory.peak` (arriba amb el 5.19) i l'script no el fa servir: **no s'obté la xifra del pic** del contenidor.
 - Arrenca `perseida-moderation-mesura` (1 CPU, 2300 MiB sense swap, sense política de reinici, xarxa `perseida_internal`) i un contenidor temporal (`perseida-moderation-mesura-carrega`) que espera `/health` 200 i envia: imatges WEBP amb transparència de 25 MP (d'un sol color), ràfagues concurrents i una sèrie de textos diferents de 1000 caràcters (200 per defecte; amb `--texts N` per sota de 200 mai compleix).
-- Durada amb 200 textos: a la VM, 1111 s (uns 19 minuts) el 04/12/2026, amb l'script anterior. No mostra progrés i no s'ha de tancar la sessió.
+- Durada amb 200 textos: a la VM, 1110 s (uns 19 minuts) el 04/12/2026. No mostra progrés i no s'ha de tancar la sessió.
 - No comença (codi `2`) si algun dels dos contenidors ja existeix, si hi ha menys de 2,4 GiB disponibles abans d'arrencar el servei, si l'API no existeix o no està `healthy`, o si no es pot arrencar el servei o llegir `memory.events`.
 - Avorta (mata primer el servei i després la càrrega) si el host baixa de 150 MiB disponibles (llindar sense validar) o no es pot llegir la dada, o si `perseida-api` deixa d'estar `healthy`. La memòria es vigila a part, també mentre el servei arrenca i carrega els models, encara que una ordre de Docker s'encalli. El healthcheck de l'API triga desenes de segons a marcar-ho i no es vigila cap altre servei.
 - `--without-api` mesura sense vigilar l'API (les guardes de memòria continuen): només per a proves fora de producció.
@@ -255,10 +255,10 @@ Dades històriques d'unes proves en local amb la primera versió (límit de 2300
 | calenta | 1305 MiB |
 | buida | 2300 MiB (el límit), sense OOM ni peticions fallides |
 
-El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. Amb la versió de `88ab2a2c` (2252 MiB i `max`) hi ha una sola prova local (04/12/2026, `--without-api --texts 10`, sense buidar la memòria cau, estat no controlat): `max` 1692, sense OOM ni peticions fallides, «no compleix» per `memory` i `too_few_texts`.
+El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. Amb la versió anterior (2252 MiB i `max`) hi ha una sola prova local (04/12/2026, `--without-api --texts 10`, sense buidar la memòria cau, estat no controlat): `max` 1692, sense OOM ni peticions fallides, «no compleix» per `memory` i `too_few_texts`.
 
-> [!note] Resultat a la VM (04/12/2026), amb l'script anterior
-> Script de `88ab2a2c`, límit de 2252 MiB i memòria cau buidada: «no compleix», únic motiu `memory` (`max` 447), sense OOM, reinicis ni peticions fallides (251 de 251), mínim disponible mostrejat d'uns 1,94 GiB (1988 MiB). Aquestes dades compleixen el criteri redefinit després, però **la mesura no s'ha repetit** amb l'script d'ara ni amb 2300 MiB. Dades completes a [la nota del component](../../obsidian_vault/arquitectura/components/moderation.md). En repetir-la, enganxeu igualment el JSON sencer.
+> [!note] Resultat a la VM (04/12/2026, 21:55-22:14 CET)
+> Script d'ara, límit de 2300 MiB i memòria cau buidada: «compleix», codi 0, sense OOM, reinicis ni peticions fallides (251 de 251), mínim disponible mostrejat d'uns 1,83 GiB (1876 MiB), `max` 274. Dades completes, i les de la mesura anterior, a [la nota del component](../../obsidian_vault/arquitectura/components/moderation.md).
 
 Limitació acceptada: les imatges de la càrrega són d'un sol color. Una foto real pot gastar més memòria en descodificar-se; no s'ha mesurat.
 

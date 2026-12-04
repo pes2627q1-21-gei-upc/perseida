@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "Proves de càrrega locals de la tasca 4/7 (#513); commit adca8f52; decisió de l'equip sobre el criteri 3"
+font: "Proves de càrrega locals de la tasca 4/7 (#513); infra/moderation/README.md; decisió de l'equip sobre el criteri 3"
 fase: prova-manual
 capa: infra
 regressio: "manual: guia de mesura (infra/moderation/README.md)"
-commit: "adca8f52"
+commit:
 llico: cap
 etiquetes: [error-testing, moderacio, docker]
 ---
@@ -28,7 +28,7 @@ El mateix contenidor donava un `memory.peak` de 1305-1626 MiB amb la memòria ca
 
 ## Correcció
 
-La guia (`adca8f52`) obliga a buidar la memòria cau (`drop_caches`) abans de cada mesura. La definició del criteri és a [[moderation]].
+La guia (`infra/moderation/README.md`) obliga a buidar la memòria cau (`drop_caches`) abans de cada mesura. La definició del criteri és a [[moderation]].
 
 ## Test de regressió
 
