@@ -145,7 +145,7 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 
 ## Codis de les escriptures sense connexió (TG-66)
 
-Codi aprovat per Raquel al contracte de TG-66 (04/12/2026). **Textos ca/es/en proposats, pendents d'aprovació** (no s'han d'usar al frontend fins que s'aprovin). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).
+Codi i textos ca/es/en aprovats per Raquel (04/12/2026, TG-66). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
 |---|---|---|---|---|---|---|---|
