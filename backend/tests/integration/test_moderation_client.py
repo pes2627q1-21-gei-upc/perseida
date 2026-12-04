@@ -266,14 +266,17 @@ async def test_tg101_any_other_status_is_unavailable(
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
 @respx.mock
 async def test_tg101_a_redirect_is_not_followed(
-    evaluator: ContentEvaluator, caplog: pytest.LogCaptureFixture, status: int
+    caplog: pytest.LogCaptureFixture, status: int
 ) -> None:
     target = respx.route(url=f"{BASE_URL}/elsewhere").respond(json=ALLOW)
     respx.post(TEXT_URL).respond(
         status, headers={"Location": f"{BASE_URL}/elsewhere"}, text=ANSWER_MARK
     )
 
-    await assert_unavailable(evaluator, caplog)
+    # The injected client would follow it: the request itself must forbid it.
+    async with httpx.AsyncClient(follow_redirects=True) as http:
+        evaluator = HttpContentEvaluator(http, BASE_URL, TIMEOUT_SECONDS)
+        await assert_unavailable(evaluator, caplog)
 
     assert not target.called
 
