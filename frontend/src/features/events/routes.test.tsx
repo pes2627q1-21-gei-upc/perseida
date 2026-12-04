@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import EventDetailsRoute from './[id]';
+import EventDetailsRoute from '../../app/(app)/events/[id]';
 
 const mockParams: { id?: string } = { id: 'event-A' };
 const mockFocusCallbacks: Array<() => void> = [];
@@ -11,7 +11,7 @@ jest.mock('expo-router', () => ({
   },
 }));
 
-jest.mock('../../../features/events/components/details/EventDetailsScreen', () => {
+jest.mock('./components/details/EventDetailsScreen', () => {
   const React = jest.requireActual('react');
   const { Pressable, Text, View } = jest.requireActual('react-native');
 
