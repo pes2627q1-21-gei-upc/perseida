@@ -1,5 +1,6 @@
 import { queryClient } from '../../shared/api/queryClient';
 import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox';
+import { isResource } from '../offline/isResource';
 import {
   createOuting,
   deleteOuting,
@@ -7,7 +8,6 @@ import {
   type OutingDraft,
   updateOuting,
 } from './api/outings';
-import { isResource } from '../offline/isResource';
 import { outingKeys } from './hooks/useOutings';
 
 /** Like the hooks: after any change every list and detail of the outings is stale. */
