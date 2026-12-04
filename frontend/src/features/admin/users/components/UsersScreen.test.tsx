@@ -267,6 +267,16 @@ describe('UsersScreen: search and filter (TG-78 TG-691)', () => {
     expect(api.mock.calls.map(([filters]) => filters.q?.length ?? 0)).not.toContain(101);
   });
 
+  // Review de la #231: at 360 px the four states do not fit in one line («Suspendidos» and
+  // «Bloqueados» were cut, seen in the browser), so the filter wraps into a second one.
+  it('lets the state filter go on to a second line, so its four texts fit in a narrow screen', async () => {
+    await renderScreen();
+
+    const filter = screen.getByLabelText('Filtra per estat');
+
+    expect(StyleSheet.flatten(filter.props.style).flexWrap).toBe('wrap');
+  });
+
   it('keeps the text in the field while the results of the search load', async () => {
     await renderScreen();
     await screen.findByTestId('users-table');
