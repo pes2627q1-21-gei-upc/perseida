@@ -1,0 +1,36 @@
+import { onlineManager } from '@tanstack/react-query';
+import {
+  addNetworkStateListener,
+  getNetworkStateAsync,
+  type NetworkState,
+  useNetworkState,
+} from 'expo-network';
+import { useEffect } from 'react';
+
+export type Connectivity = 'online' | 'offline';
+
+// While the state is still unknown it counts as online, so no false notice shows.
+function toConnectivity({ isConnected, isInternetReachable }: NetworkState): Connectivity {
+  return isConnected === false || isInternetReachable === false ? 'offline' : 'online';
+}
+
+let onlineManagerConnected = false;
+
+/** TanStack Query pauses and resumes its queries and mutations with the network. */
+function connectOnlineManager(): void {
+  if (onlineManagerConnected) return;
+  onlineManagerConnected = true;
+  onlineManager.setEventListener((setOnline) => {
+    const update = (state: NetworkState) => setOnline(toConnectivity(state) === 'online');
+    void getNetworkStateAsync().then(update);
+    const subscription = addNetworkStateListener(update);
+    return () => subscription.remove();
+  });
+}
+
+/** Whether the app is online (TG-66, criteri 1), read from expo-network. */
+export function useConnectivity(): Connectivity {
+  const state = useNetworkState();
+  useEffect(connectOnlineManager, []);
+  return toConnectivity(state);
+}
