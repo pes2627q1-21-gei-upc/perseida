@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
 import { AccessibilityInfo, BackHandler, Linking, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -11,8 +11,10 @@ import {
   solarEvent,
 } from '../../../../__mocks__/events';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
 import { colors } from '../../../shared/theme/colors';
+import { exportEventCalendar } from '../api/calendar';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
 import { formatEventDateTime } from '../formatEvent';
 import { EventSheet } from './EventSheet';
@@ -27,6 +29,7 @@ jest.mock('../../auth/hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ data: mockCurrentUserId ? { id: mockCurrentUserId } : undefined }),
 }));
 const mockPush = jest.fn();
+jest.mock('../api/calendar');
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 jest.mock('expo-secure-store', () => ({
@@ -590,5 +593,253 @@ describe('EventSheet with an outing (TG-646)', () => {
     expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
     expect(onBack()).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// TG-76: from the summary of an event to the calendar of the phone (the .ics).
+describe('EventSheet add to calendar (TG-76)', () => {
+  const exportMock = jest.mocked(exportEventCalendar);
+  const label = () => i18n.t('events.calendar.add');
+  const preparing = () => i18n.t('events.calendar.preparing');
+  const retryLabel = () => i18n.t('events.calendar.retry');
+  const networkError = () =>
+    new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true });
+  const notFound = () =>
+    new AppError({ kind: 'http', code: 'EVENT_NOT_FOUND', status: 404, retryable: false });
+
+  beforeEach(() => {
+    exportMock.mockReset();
+    exportMock.mockResolvedValue(undefined);
+    // The announce is already a jest.fn() of the setup: only its calls are cleared.
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  });
+
+  async function renderWith(
+    event: ClassifiedEvent,
+    props: { onClose?: () => void; side?: boolean } = {},
+  ) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const sheet = (shown: ClassifiedEvent) => (
+      <QueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <EventSheet event={shown} onClose={props.onClose ?? jest.fn()} side={props.side} />
+        </SafeAreaProvider>
+      </QueryClientProvider>
+    );
+    const view = await render(sheet(event));
+    return { ...view, show: (next: ClassifiedEvent) => view.rerender(sheet(next)) };
+  }
+
+  const addButton = () => screen.getByRole('button', { name: label() });
+
+  it('has its own text in the three languages', () => {
+    for (const key of ['add', 'preparing', 'retry']) {
+      expect(i18n.t(`events.calendar.${key}`)).not.toBe(`events.calendar.${key}`);
+    }
+    for (const language of ['ca', 'es', 'en']) {
+      const text = i18n.getFixedT(language)('events.calendar.add');
+      expect(text).not.toBe('events.calendar.add');
+    }
+    expect(i18n.getFixedT('es')('events.calendar.add')).not.toBe(
+      i18n.getFixedT('en')('events.calendar.add'),
+    );
+  });
+
+  it('has the button on the summary of an event, on phones and on wide screens', async () => {
+    const phone = await renderWith(launch);
+    expect(addButton()).toBeTruthy();
+    await phone.unmount();
+
+    await renderWith(launch, { side: true });
+    expect(addButton()).toBeTruthy();
+  });
+
+  it('has the button for an event that has already ended too', async () => {
+    const ended = { ...launch, status: 'ended' } as unknown as ClassifiedEvent;
+    await renderWith(ended);
+
+    expect(addButton()).toBeTruthy();
+  });
+
+  it('has the button without any callback from the screen', async () => {
+    await renderWith(eclipse);
+
+    expect(addButton()).toBeTruthy();
+  });
+
+  it('comes after the source link and before the buttons of the outings', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(
+      <QueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <EventSheet event={eclipse} onClose={jest.fn()} onShowOutings={jest.fn()} />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+
+    const order = screen
+      .getAllByRole('link')
+      .concat(screen.getAllByRole('button'))
+      .map((node) => node.props.accessibilityLabel);
+    const at = (name: string) => order.indexOf(name);
+    expect(at('Més informació')).toBeGreaterThanOrEqual(0);
+    expect(at(label())).toBeGreaterThan(at('Més informació'));
+    expect(at("Sortides d'aquest esdeveniment")).toBeGreaterThan(at(label()));
+  });
+
+  it('has a touch target of at least 48 pt', async () => {
+    await renderWith(launch);
+
+    const style = StyleSheet.flatten(
+      typeof addButton().props.style === 'function'
+        ? addButton().props.style({ pressed: false })
+        : addButton().props.style,
+    );
+    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+  });
+
+  it('exports the calendar of the event when it is pressed', async () => {
+    await renderWith(launch);
+
+    await fireEvent.press(addButton());
+
+    await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(1));
+    expect(exportMock.mock.calls[0][0]).toBe(launch.id);
+  });
+
+  it('shows no error and no message after a successful export', async () => {
+    const onClose = jest.fn();
+    await renderWith(launch, { onClose });
+
+    await fireEvent.press(addButton());
+
+    await waitFor(() => expect(exportMock).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: label() })).toBeTruthy();
+    expect(screen.queryByText(i18n.t('errors.NETWORK_ERROR'))).toBeNull();
+    expect(screen.queryByText(preparing())).toBeNull();
+    expect(screen.queryByRole('button', { name: retryLabel() })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says it is preparing while the export lasts, busy, and ignores a second press', async () => {
+    let finish: () => void = () => undefined;
+    exportMock.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    await renderWith(launch);
+
+    await fireEvent.press(addButton());
+
+    const busy = await screen.findByRole('button', { name: preparing() });
+    expect(busy.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(screen.queryByRole('button', { name: label() })).toBeNull();
+
+    await fireEvent.press(busy);
+    expect(exportMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish());
+    expect(await screen.findByRole('button', { name: label() })).toBeTruthy();
+    expect(screen.queryByText(preparing())).toBeNull();
+  });
+
+  it.each([
+    ['NETWORK_ERROR', networkError, true],
+    ['EVENT_NOT_FOUND', notFound, false],
+    [
+      'SHARING_UNAVAILABLE',
+      () => new AppError({ kind: 'http', code: 'SHARING_UNAVAILABLE', retryable: false }),
+      false,
+    ],
+    [
+      'SHARE_FAILED',
+      () => new AppError({ kind: 'http', code: 'SHARE_FAILED', status: 0, retryable: true }),
+      true,
+    ],
+  ])(
+    'shows the text of %s in a live region without closing the sheet',
+    async (code, make, retryable) => {
+      exportMock.mockRejectedValue(make());
+      const onClose = jest.fn();
+      await renderWith(launch, { onClose });
+
+      await fireEvent.press(addButton());
+
+      expect(i18n.t(`errors.${code}`)).not.toBe(`errors.${code}`);
+      const alert = await screen.findByText(i18n.t(`errors.${code}`));
+      expect(alert.props.accessibilityRole).toBe('alert');
+      expect(alert.props.accessibilityLiveRegion).toBe('polite');
+      expect(!!screen.queryByRole('button', { name: retryLabel() })).toBe(retryable);
+      expect(onClose).not.toHaveBeenCalled();
+      // The sheet keeps working: the button is back and the close button still closes it.
+      expect(screen.getByRole('button', { name: label() })).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('announces the error on iOS', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    exportMock.mockRejectedValue(notFound());
+    await renderWith(launch);
+
+    await fireEvent.press(addButton());
+
+    await screen.findByText(i18n.t('errors.EVENT_NOT_FOUND'));
+    expect(announce).toHaveBeenCalledWith(i18n.t('errors.EVENT_NOT_FOUND'));
+  });
+
+  it('does not announce anything before there is an error', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderWith(launch);
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('exports again when the retry is pressed, and the error goes away on success', async () => {
+    exportMock.mockRejectedValueOnce(networkError());
+    await renderWith(launch);
+    await fireEvent.press(addButton());
+    await fireEvent.press(await screen.findByRole('button', { name: retryLabel() }));
+
+    await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(2));
+    expect(exportMock.mock.calls[1][0]).toBe(launch.id);
+    await waitFor(() => expect(screen.queryByText(i18n.t('errors.NETWORK_ERROR'))).toBeNull());
+    expect(screen.queryByRole('button', { name: retryLabel() })).toBeNull();
+  });
+
+  it('keeps showing the error when the retry fails again', async () => {
+    exportMock.mockRejectedValue(networkError());
+    await renderWith(launch);
+    await fireEvent.press(addButton());
+    await fireEvent.press(await screen.findByRole('button', { name: retryLabel() }));
+
+    await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(i18n.t('errors.NETWORK_ERROR'))).toBeTruthy();
+  });
+
+  it('does not carry the error of an event to another one while the panel stays open', async () => {
+    exportMock.mockRejectedValue(notFound());
+    const view = await renderWith(launch, { side: true });
+    await fireEvent.press(addButton());
+    await screen.findByText(i18n.t('errors.EVENT_NOT_FOUND'));
+
+    await view.show(eclipse);
+
+    expect(screen.getByRole('header', { name: solarEvent.title })).toBeTruthy();
+    expect(screen.queryByText(i18n.t('errors.EVENT_NOT_FOUND'))).toBeNull();
+    expect(screen.queryByRole('button', { name: retryLabel() })).toBeNull();
+    expect(addButton()).toBeTruthy();
+  });
+
+  it('has no button on the summary of an outing', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(
+      <QueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <EventSheet event={null} outing={myOuting} onClose={jest.fn()} />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: label() })).toBeNull();
   });
 });

@@ -443,6 +443,11 @@
       "meetingPoints": "Punts de trobada",
       "zones": "Zones per observar"
     },
+    "calendar": {
+      "add": "Afegeix al calendari",
+      "preparing": "Preparant...",
+      "retry": "Torna-ho a provar"
+    },
     "status": {
       "active": "Actiu ara"
     },

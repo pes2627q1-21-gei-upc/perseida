@@ -443,6 +443,11 @@
       "meetingPoints": "Meeting points",
       "zones": "Places to observe"
     },
+    "calendar": {
+      "add": "Add to calendar",
+      "preparing": "Preparing...",
+      "retry": "Try again"
+    },
     "status": {
       "active": "Happening now"
     },

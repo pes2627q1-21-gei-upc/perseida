@@ -167,4 +167,27 @@ describe('locales', () => {
       expect((locale.errors as Record<string, string>).EVENT_ALREADY_ENDED).toBe(text);
     },
   );
+
+  // TG-76: texts of the «Add to calendar» button of the event sheet. The parity test only
+  // compares the languages with each other, so each new key is named here.
+  it.each(Object.entries(locales))(
+    '%s has the texts of the add to calendar button (TG-76)',
+    (_language, locale) => {
+      const keys = keysOf(locale);
+
+      for (const key of [
+        'events.calendar.add',
+        'events.calendar.preparing',
+        'events.calendar.retry',
+      ]) {
+        expect(keys).toContain(key);
+      }
+    },
+  );
+
+  it('says «Add to calendar» in the three languages (TG-76)', () => {
+    expect(ca.events.calendar.add).toBe('Afegeix al calendari');
+    expect(es.events.calendar.add).toBe('Añadir al calendario');
+    expect(en.events.calendar.add).toBe('Add to calendar');
+  });
 });
