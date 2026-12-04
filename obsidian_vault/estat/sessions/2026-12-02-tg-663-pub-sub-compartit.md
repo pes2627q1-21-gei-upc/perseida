@@ -44,7 +44,8 @@ Resoldre la issue #663 de Taiga: cada subscripció del xat prenia una connexió 
 
 ## Pendent / següents passos
 
-- [ ] Obrir la PR de `feature/TG-663-pool-redis-xat` cap a `develop`.
+- [x] Obrir la PR de `feature/TG-663-pool-redis-xat` cap a `develop` (#233).
+- [x] Review de la #233: l'ADR passa a la 0042 i es tanca la carrera de la reconnexió ([[2026-12-04-tg-663-review-pub-sub]]).
 - [ ] Repetir la prova de càrrega de l'Sprint 2 (26/11) amb el canvi desplegat.
 
 ## US de Taiga
