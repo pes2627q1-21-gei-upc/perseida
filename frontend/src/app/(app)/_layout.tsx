@@ -8,6 +8,7 @@ import { NotificationsNotice } from '../../features/auth/components/Notification
 import { useCurrentUser } from '../../features/auth/hooks/useCurrentUser';
 import { useDeviceRegistration } from '../../features/auth/hooks/useDeviceRegistration';
 import { useSessionGuard } from '../../features/auth/hooks/useSessionGuard';
+import { registerSubscriptionExecutors } from '../../features/events/outbox';
 import { useStartupLanguage } from '../../features/language';
 import {
   HIDDEN_NESTED_ROUTES,
@@ -28,6 +29,7 @@ export { SESSION_REFRESH_INTERVAL_MS } from '../../features/auth/hooks/useSessio
 // TG-66: once, before any drain, how each kind kept in the outbox is sent.
 registerOutingExecutors();
 registerPostExecutors();
+registerSubscriptionExecutors();
 
 // Floating glass bar over the scene: purely visual, left out of mutation testing on purpose
 // (convencions/testing.md, «Mutation testing»). Screens keep clear of it with useTabBarInset.

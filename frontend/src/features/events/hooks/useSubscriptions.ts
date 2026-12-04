@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppError, errorMessage } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
+import { sendOrQueue } from '../../offline/sendOrQueue';
 import type { AstronomicalEvent } from '../api/getEvents';
 import { listMySubscriptions, subscribe, unsubscribe } from '../api/subscriptions';
 import { byStartThenId } from '../classifyEvents';
@@ -32,17 +33,29 @@ export interface SubscriptionToggle {
 
 /**
  * Follows or stops following an event. The subscriptions change at once (optimistic), go back
- * as they were if the API fails, and are asked again when it ends.
+ * as they were if the API fails, and are asked again when it ends. Without connection, or when the
+ * call fails for the network, the toggle goes to the outbox and resolves null (TG-66): the change
+ * stays.
  */
 export function useToggleSubscription() {
   const client = useQueryClient();
   const key = eventKeys.subscriptions();
   const mutationKey = toggleKey();
 
-  return useMutation<void, AppError, SubscriptionToggle>({
+  return useMutation<void | null, AppError, SubscriptionToggle>({
     mutationKey,
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
     mutationFn: ({ event, subscribed }) =>
-      subscribed ? subscribe(event.id) : unsubscribe(event.id),
+      sendOrQueue(
+        client,
+        {
+          kind: subscribed ? 'subscription.subscribe' : 'subscription.unsubscribe',
+          resourceKey: event.id,
+          payload: { event_id: event.id },
+        },
+        () => (subscribed ? subscribe(event.id) : unsubscribe(event.id)),
+      ),
     onMutate: async ({ event, subscribed }) => {
       await client.cancelQueries({ queryKey: key });
       client.setQueryData<AstronomicalEvent[]>(key, (current) =>
