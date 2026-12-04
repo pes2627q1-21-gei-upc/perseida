@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); TG-740 i backend/app/infrastructure/reports (04/12/2026)"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); mesura a la VM amb l'script de 88ab2a2c (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; TG-740 i backend/app/infrastructure/reports (04/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -71,7 +71,7 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 
 Dins la imatge: entorn virtual 1,29 GB, pesos 871 MB i llama 43 MB.
 
-**No provat:** CPU Broadwell, memòria dins Docker a la VM i espai a la VM. Les dades de memòria amb límit de Docker són a «Mesura de càrrega i criteri de memòria».
+Aquestes xifres són locals. La imatge s'ha executat a la VM sota càrrega; la memòria dins Docker i les latències de la VM són a «Mesura de càrrega i criteri de memòria». L'espai de disc a la VM no s'ha anotat.
 
 ## Docker Compose
 
@@ -117,8 +117,37 @@ Proves amb la versió anterior de l'script (límit de 2300 MiB i `memory.peak`):
 
 Sense buidar la memòria cau, el resultat no és reproduïble ([[2026-12-04-tg-101-pic-de-memoria-segons-la-cache]]).
 
-> [!warning] A la VM no s'ha mesurat res
-> Els criteris 3 i 10 de la US continuen pendents. El primer intent (04/12/2026) va sortir sense mesurar per la manca de `memory.peak`. En les proves anteriors, amb la memòria cau buida, el pic superava els 2,2 GiB: és probable que `max` surti per sobre de 0.
+### Mesura a la VM (04/12/2026, 15:44-16:03 CET)
+
+Kernel 5.15, script de `88ab2a2c`, límit de 2252 MiB, `drop_caches` confirmat i API vigilada. El primer intent del mateix dia no havia mesurat res per la manca de `memory.peak`.
+
+| Dada | Resultat |
+|---|---|
+| Veredicte | codi 1, «no compleix», únic motiu `memory` |
+| `memory.events` | `max` 447, `oom` 0, `oom_kill` 0 |
+| Reinicis i avortament | 0 reinicis, no avortada |
+| Peticions | 251 de 251 sense fallides (200 textos de sèrie) |
+| Durada | 1111 s |
+| `max_sampled_anon_bytes` | 1265684480 (uns 1,18 GiB) |
+| `max_sampled_current_minus_inactive_file_bytes` | 1942216704 (uns 1,81 GiB) |
+| `host_mem_available_before_service_bytes` | 3279970304 (uns 3,05 GiB) |
+| `min_sampled_host_mem_available_bytes` | 2084278272 (uns 1,94 GiB) |
+| Després | API `healthy` amb 0 reinicis i cap contenidor de mesura |
+
+| Latència (s) | p50 | p95 | màx. |
+|---|---|---|---|
+| Text de la sèrie (200) | 4,51 | 4,88 | 5,11 |
+| Imatge solta (3) | 1,4 | 3,39 | 3,39 |
+| Ràfega de text (36) | 13,77 | 27,24 | 27,25 |
+| Ràfega d'imatge (12) | 28,67 | 30,09 | 30,09 |
+
+> [!warning] El criteri 3 NO es compleix
+> Decisió de la persona responsable (04/12/2026): no es canvien el límit, el criteri ni [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]; la possible redefinició del criteri es porta a l'equip. No bloqueja fusionar la PR (producció no arrenca `moderation`), però la tasca #513 no es dona per acabada. El criteri 10 queda amb les mesures preses a la VM i dins el contenidor, anotades aquí. **No s'obté la xifra del pic.**
+
+> [!note] Inferència, no mesura
+> Que els 447 topalls vinguin de memòria cau recuperable és una inferència (no hi ha OOM i els màxims mostrejats queden per sota del límit); el mostreig pot perdre pics curts i no s'ha comprovat l'origen.
+
+Les ràfegues superen el temps d'espera de 10 s proposat per al client: es tracta a la tasca 5/7.
 
 ## Interfícies
 
@@ -190,7 +219,7 @@ Un format no admès, un límit superat o un rebuig d'aquesta taula és `UNREADAB
 | `MODERATION_IMAGE_THRESHOLD` | `0.5` | Provisional; `flagged` si `score >= llindar` |
 | `MODERATION_IMAGE_MAX_BYTES` | `10485760` | Mida màxima de la imatge |
 
-El temps d'espera de 10 s per al client és una proposta sense validar.
+El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
 
 ## Riscos i límits coneguts
 
@@ -204,11 +233,13 @@ El temps d'espera de 10 s per al client és una proposta sense validar.
 | `torch` `+cpu` sense paquet per a macOS | No provat |
 | La cua de peticions no té límit | Risc de memòria; tasca 5/7 |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
-| Memòria conjunta amb el servei real i imatges grans | **No mesurada** a la VM. L'script inclou un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
-| Marge de memòria | A la VM s'han observat 3,0 GiB disponibles amb la pila en marxa (04/12/2026). Marge estimat, no mesurat: uns 0,68 GiB durant la mesura (2252 MiB del servei i 128 MiB de la càrrega). Amb el `mem_limit: 2300m` del Compose, uns 0,75 GiB sense el contenidor de càrrega (amb ell, uns 0,63 GiB) |
+| Criteri 3 de memòria | **No complert** a la VM: `max` 447 amb 2252 MiB, sense OOM. Redefinició pendent de l'equip |
+| Memòria amb imatges grans reals | Mesurada a la VM només amb un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
+| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client; tasca 5/7 |
+| Marge de memòria | A la VM s'han observat 3,0 GiB disponibles amb la pila en marxa (04/12/2026). Durant la mesura el mínim disponible mostrejat va ser d'uns 1,94 GiB. Marge estimat en el pitjor cas, no mesurat: uns 0,68 GiB durant la mesura (2252 MiB del servei i 128 MiB de la càrrega). Amb el `mem_limit: 2300m` del Compose, uns 0,75 GiB sense el contenidor de càrrega (amb ell, uns 0,63 GiB) |
 | `start_period` de 180 s | Sense validar |
 | Llindar d'avortament de la mesura (150 MiB) i protecció d'`--oom-score-adj` | Sense validar |
-| Imatge en una CPU Broadwell i espai a la VM | **No provats** |
+| Espai de disc a la VM | No anotat |
 | Baixada dels pesos amb connexió lenta | Amb menys d'uns 0,6 MB/s el build falla pel límit de 900 s per intent |
 
 ## Moderador provisional del xat (TG-64)
@@ -249,7 +280,7 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512) i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-No fet: la mesura a la VM (l'script ja no depèn de `memory.peak`), l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
+Mesurat a la VM (04/12/2026): el criteri 3 no es compleix i la tasca #513 no es dona per acabada. No fet: l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
 
 ## Enllaços
 

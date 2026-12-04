@@ -114,7 +114,7 @@ Els secrets i variables viuen a GitHub *Secrets and variables*; el `.env` mai es
 
 ## Limitacions acceptades
 
-La memòria de la VM amb [[moderation]] en marxa no s'ha mesurat.
+La memòria de la VM amb [[moderation]] en marxa només s'ha mesurat en una prova de càrrega (04/12/2026, no compleix el criteri de memòria); producció no l'arrenca.
 
 Sense escalat horitzontal; el servidor és un punt únic de fallada. Les còpies de la base de dades (abans de migrar i de fer un downgrade, [[0035-copies-de-seguretat-de-postgresql-al-cd]]) són a la mateixa VM: no protegeixen contra la seva pèrdua.
 

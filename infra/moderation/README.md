@@ -127,7 +127,7 @@ Sense `--profile`, `down` deixa en marxa el servei del perfil, no esborra la xar
 `infra/scripts/measure_moderation.py` (stdlib) mesura el contenidor sota càrrega i en dona el veredicte. L'executa una persona a la VM, sense tocar `/opt/perseida` ni el projecte Compose.
 
 > [!warning] Pot deixar producció sense memòria
-> La VM és la de producció: 1 vCPU, 3,8 GiB, sense swap. El 04/12/2026 s'hi van observar 3,0 GiB disponibles amb la pila en marxa (pot variar). Durant la mesura el servei pot arribar a 2252 MiB i el contenidor de càrrega a 128 MiB més: el marge estimat (no mesurat), calculat restant tots dos límits als 3,0 GiB, és d'uns 0,68 GiB. La mesura a la VM encara no s'ha fet, i ni la protecció d'`--oom-score-adj` ni el llindar d'avortament per memòria s'han validat. Pot provocar un OOM.
+> La VM és la de producció: 1 vCPU, 3,8 GiB, sense swap. El 04/12/2026 s'hi van observar 3,0 GiB disponibles amb la pila en marxa (pot variar). Durant la mesura el servei pot arribar a 2252 MiB i el contenidor de càrrega a 128 MiB més: el marge estimat (no mesurat), calculat restant tots dos límits als 3,0 GiB, és d'uns 0,68 GiB. A la mesura del 04/12/2026 el mínim disponible mostrejat va ser d'uns 1,94 GiB, però ni la protecció d'`--oom-score-adj` ni el llindar d'avortament per memòria s'han validat. Pot provocar un OOM.
 >
 > - Feu-ho en hores de poc ús i amb algú pendent de l'API, que anirà lenta mentre dura (una sola vCPU).
 > - **No desplegueu** mentre dura la mesura.
@@ -190,7 +190,7 @@ python3 measure_moderation.py > resultat.json; echo "codi $?"
 
 - El límit mesurat són 2252 MiB (`--memory` i `--memory-swap`), no més dels 2,2 GiB del criteri; el Compose continua en 2300 MiB. El kernel de la VM (5.15) no té `memory.peak` (arriba amb el 5.19), així que el límit del contenidor fa de llindar i el comptador `max` de `memory.events` diu quantes vegades s'ha topat amb ell. **No s'obté la xifra del pic.**
 - Arrenca `perseida-moderation-mesura` (1 CPU, 2252 MiB sense swap, sense reinici, xarxa `perseida_internal`) i un contenidor temporal (`perseida-moderation-mesura-carrega`) que espera `/health` 200 i envia: imatges WEBP amb transparència de 25 MP (d'un sol color), ràfagues concurrents i una sèrie de textos diferents de 1000 caràcters (200 per defecte; amb `--texts N` per sota de 200 mai compleix).
-- Durada amb 200 textos: uns 20 minuts, estimats a partir de proves locals; a la VM no s'ha mesurat. No mostra progrés i no s'ha de tancar la sessió.
+- Durada amb 200 textos: a la VM, 1111 s (uns 19 minuts) el 04/12/2026. No mostra progrés i no s'ha de tancar la sessió.
 - No comença (codi `2`) si algun dels dos contenidors ja existeix, si hi ha menys de 2,4 GiB disponibles abans d'arrencar el servei, si l'API no existeix o no està `healthy`, o si no es pot arrencar el servei o llegir `memory.events`.
 - Avorta (mata primer el servei i després la càrrega) si el host baixa de 150 MiB disponibles (llindar sense validar) o no es pot llegir la dada, o si `perseida-api` deixa d'estar `healthy`. La memòria es vigila a part, també mentre el servei arrenca i carrega els models, encara que una ordre de Docker s'encalli. El healthcheck de l'API triga desenes de segons a marcar-ho i no es vigila cap altre servei.
 - `--without-api` mesura sense vigilar l'API (les guardes de memòria continuen): només per a proves fora de producció.
@@ -227,10 +227,10 @@ Dades d'unes proves en local amb la versió anterior (límit de 2300 MiB i `memo
 | calenta | 1305 MiB |
 | buida | 2300 MiB (el límit), sense OOM ni peticions fallides |
 
-El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. Amb la versió actual (2252 MiB i `max`) hi ha una sola prova local (04/12/2026, `--without-api --texts 10`, sense buidar la memòria cau, estat no controlat): `max` 1692, sense OOM ni peticions fallides, «no compleix» per `memory` i `too_few_texts`. A la VM no s'ha mesurat.
+El màxim mostrejat de `memory.current - inactive_file` va ser de 2131 MiB. Amb la versió actual (2252 MiB i `max`) hi ha una sola prova local (04/12/2026, `--without-api --texts 10`, sense buidar la memòria cau, estat no controlat): `max` 1692, sense OOM ni peticions fallides, «no compleix» per `memory` i `too_few_texts`.
 
-> [!note] Resultat probable
-> Amb la memòria cau buida, és probable que surti «no compleix» per memòria: la memòria cau recuperable també compta per al límit, i `max` puja encara que no hi hagi OOM. És una inferència de les proves anteriors, no una mesura. Enganxeu igualment el JSON sencer.
+> [!note] Resultat a la VM (04/12/2026)
+> Amb la memòria cau buidada: «no compleix», únic motiu `memory` (`max` 447), sense OOM, reinicis ni peticions fallides (251 de 251). Que els topalls vinguin de memòria cau recuperable és una inferència, no una mesura. Dades completes a [la nota del component](../../obsidian_vault/arquitectura/components/moderation.md). En repetir-la, enganxeu igualment el JSON sencer.
 
 Limitació acceptada: les imatges de la càrrega són d'un sol color. Una foto real pot gastar més memòria en descodificar-se; no s'ha mesurat.
 
