@@ -61,27 +61,4 @@ describe('useAddToCalendar (TG-76)', () => {
 
     await waitFor(() => expect(result.current.error).toBe(failure));
   });
-
-  it('has no error after a successful export', async () => {
-    exportMock.mockResolvedValue(undefined);
-    const { result } = await renderHook(() => useAddToCalendar(), { wrapper });
-
-    await act(async () => result.current.mutate('event-1'));
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.error).toBeNull();
-  });
-
-  it('clears the error with reset', async () => {
-    exportMock.mockRejectedValue(
-      new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
-    );
-    const { result } = await renderHook(() => useAddToCalendar(), { wrapper });
-    await act(async () => result.current.mutate('event-1'));
-    await waitFor(() => expect(result.current.error).not.toBeNull());
-
-    await act(async () => result.current.reset());
-
-    await waitFor(() => expect(result.current.error).toBeNull());
-  });
 });

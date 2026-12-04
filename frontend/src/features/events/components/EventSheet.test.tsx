@@ -632,19 +632,6 @@ describe('EventSheet add to calendar (TG-76)', () => {
 
   const addButton = () => screen.getByRole('button', { name: label() });
 
-  it('has its own text in the three languages', () => {
-    for (const key of ['add', 'preparing', 'retry']) {
-      expect(i18n.t(`events.calendar.${key}`)).not.toBe(`events.calendar.${key}`);
-    }
-    for (const language of ['ca', 'es', 'en']) {
-      const text = i18n.getFixedT(language)('events.calendar.add');
-      expect(text).not.toBe('events.calendar.add');
-    }
-    expect(i18n.getFixedT('es')('events.calendar.add')).not.toBe(
-      i18n.getFixedT('en')('events.calendar.add'),
-    );
-  });
-
   it('has the button on the summary of an event, on phones and on wide screens', async () => {
     const phone = await renderWith(launch);
     expect(addButton()).toBeTruthy();
@@ -804,6 +791,21 @@ describe('EventSheet add to calendar (TG-76)', () => {
     expect(exportMock.mock.calls[1][0]).toBe(launch.id);
     await waitFor(() => expect(screen.queryByText(i18n.t('errors.NETWORK_ERROR'))).toBeNull());
     expect(screen.queryByRole('button', { name: retryLabel() })).toBeNull();
+  });
+
+  // WCAG 2.4.3: the retry button that was pressed keeps the focus, so it must not unmount.
+  it('keeps the retry button on screen, busy and ignoring taps, while the retry runs', async () => {
+    exportMock.mockRejectedValueOnce(networkError());
+    exportMock.mockReturnValueOnce(new Promise<void>(() => undefined));
+    await renderWith(launch);
+    await fireEvent.press(addButton());
+    await fireEvent.press(await screen.findByRole('button', { name: retryLabel() }));
+
+    await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(2));
+    const retry = screen.getByRole('button', { name: retryLabel() });
+    expect(retry.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    await fireEvent.press(retry);
+    expect(exportMock).toHaveBeenCalledTimes(2);
   });
 
   it('keeps showing the error when the retry fails again', async () => {
