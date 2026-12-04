@@ -130,7 +130,9 @@ export function SolarLocalPanel({ eventId }: { eventId: string }) {
     setAskedAgain(true);
     void request();
   };
-  const openSettings = () => void Linking.openSettings().catch(() => undefined);
+  const openSettings = () => {
+    if (Platform.OS !== 'web') void Linking.openSettings().catch(() => undefined);
+  };
   const error = details.error;
 
   // Visual only, not mutated.
@@ -162,10 +164,16 @@ export function SolarLocalPanel({ eventId }: { eventId: string }) {
         </FlatGlass>
       )}
       {(view === 'denied' || view === 'deniedAgain') && (
-        <PanelMessage message={t('events.details.local.denied')}>
+        <PanelMessage
+          message={t(
+            view === 'deniedAgain' && Platform.OS === 'web'
+              ? 'events.details.local.browserSettingsHint'
+              : 'events.details.local.denied',
+          )}
+        >
           {view === 'denied' ? (
             <GelButton label={t('events.details.local.ask')} onPress={askAgain} />
-          ) : (
+          ) : Platform.OS === 'web' ? null : (
             <QuietButton label={t('events.details.local.openSettings')} onPress={openSettings} />
           )}
         </PanelMessage>

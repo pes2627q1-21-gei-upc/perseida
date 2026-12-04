@@ -667,6 +667,7 @@
         "locating": "Buscando tu ubicación…",
         "loading": "Calculando el eclipse desde tu ubicación…",
         "denied": "Para calcular el eclipse desde donde estás necesitamos tu ubicación. Solo se usa para eso.",
+        "browserSettingsHint": "Cambia el permiso de ubicación de este sitio desde la configuración del navegador.",
         "ask": "Pedir el permiso otra vez",
         "openSettings": "Abrir los ajustes",
         "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo.",

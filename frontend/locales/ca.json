@@ -667,6 +667,7 @@
         "locating": "Buscant la teva ubicació…",
         "loading": "Calculant l'eclipsi des de la teva ubicació…",
         "denied": "Per calcular l'eclipsi des d'on ets necessitem la teva ubicació. Només s'usa per a això.",
+        "browserSettingsHint": "Canvia el permís d'ubicació d'aquest lloc des de la configuració del navegador.",
         "ask": "Demana el permís un altre cop",
         "openSettings": "Obre la configuració",
         "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar.",

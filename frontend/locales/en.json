@@ -667,6 +667,7 @@
         "locating": "Finding your location…",
         "loading": "Working out the eclipse from your location…",
         "denied": "To work out the eclipse from where you are we need your location. It is only used for that.",
+        "browserSettingsHint": "Change this site's location permission in your browser settings.",
         "ask": "Ask for permission again",
         "openSettings": "Open settings",
         "unavailable": "We couldn't get your location. Check that location is turned on and try again.",
