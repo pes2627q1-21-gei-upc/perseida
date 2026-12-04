@@ -209,6 +209,22 @@ describe('EventDetailsScreen sheet', () => {
     expect(screen.getByLabelText('Apsi: A prop del perigeu')).toBeOnTheScreen();
   });
 
+  it.each([
+    [true, 'events.details.phase.waxing'],
+    [false, 'events.details.phase.waning'],
+  ])('announces the %s Moon phase in the illumination card', async (waxing, phaseKey) => {
+    show({
+      data: {
+        ...lunarDetails,
+        technical_data: { ...lunarDetails.technical_data, waxing },
+      },
+    });
+    await open(lunarDetails.event_id);
+
+    const illuminationCard = screen.getByLabelText(/^Il·luminació:/);
+    expect(illuminationCard.props.accessibilityLabel).toContain(t(phaseKey));
+  });
+
   it('shows the eclipse cards of the Moon only when there is an eclipse', async () => {
     show({ data: lunarEclipseDetails });
     await open();
