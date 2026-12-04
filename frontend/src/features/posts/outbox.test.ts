@@ -1,0 +1,163 @@
+// TG-66: the executors of the posts send what the outbox kept, with the same API functions.
+import { jsonResponse, problemResponse } from '../../../__mocks__/apod';
+import { EVENT_ID, makePost } from '../../../__mocks__/posts';
+import { queryClient } from '../../shared/api/queryClient';
+import { AppError } from '../../shared/errors';
+import {
+  type OutboxEntry,
+  type OutboxExecutor,
+  registerExecutor,
+} from '../../shared/offline/outbox';
+import { saveTokens } from '../auth/tokenStorage';
+import { postKeys } from './hooks/usePosts';
+import { registerPostExecutors } from './outbox';
+
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+jest.mock('../../shared/offline/outbox', () => ({
+  ...jest.requireActual('../../shared/offline/outbox'),
+  registerExecutor: jest.fn(),
+}));
+
+const CLIENT_ID = '0b9c6f3e-6c1d-4a39-9d55-1f2a3b4c5d6e';
+const AT = '2099-07-02T09:30:00.000Z';
+const POST = makePost(1);
+const OTHER = makePost(2);
+
+let fetchSpy: jest.SpyInstance;
+let answer: (request: Request) => Response;
+
+function entry(kind: string, resourceKey: string, payload: Record<string, unknown>): OutboxEntry {
+  return {
+    id: 1,
+    userId: 'u1',
+    kind,
+    resourceKey,
+    payload,
+    idempotencyKey: null,
+    clientUpdatedAt: AT,
+    status: 'sending',
+    errorCode: null,
+    attempts: 0,
+    createdAt: AT,
+  };
+}
+
+/** The executor registered for `kind`. */
+function executor(kind: string): OutboxExecutor {
+  const call = jest.mocked(registerExecutor).mock.calls.find(([registered]) => registered === kind);
+  expect(call).toBeDefined();
+  return call![1];
+}
+
+const sent = () => fetchSpy.mock.calls.map(([input]) => input as Request);
+
+beforeEach(async () => {
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+  answer = () => jsonResponse(POST);
+  fetchSpy = jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (input) => answer(input as Request));
+  registerPostExecutors();
+});
+
+afterEach(() => {
+  queryClient.clear();
+  jest.clearAllMocks();
+  jest.restoreAllMocks();
+});
+
+describe('registerPostExecutors (TG-66)', () => {
+  it('registers the create, the update and the delete of a post', () => {
+    const kinds = jest.mocked(registerExecutor).mock.calls.map(([kind]) => kind);
+
+    expect(kinds).toEqual(expect.arrayContaining(['post.create', 'post.update', 'post.delete']));
+  });
+
+  it('post.create sends the kept text, with its client_id, to the posts of the event', async () => {
+    answer = () => jsonResponse(POST, 201);
+
+    await executor('post.create').send(
+      entry('post.create', CLIENT_ID, { event_id: EVENT_ID, text: 'Hola', client_id: CLIENT_ID }),
+    );
+
+    const [request] = sent();
+    expect(request!.method).toBe('POST');
+    expect(new URL(request!.url).pathname).toBe(`/api/events/${EVENT_ID}/posts`);
+    expect(request!.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(await request!.json()).toEqual({ text: 'Hola', client_id: CLIENT_ID });
+  });
+
+  it('post.update sends the kept text, with client_updated_at, to the post', async () => {
+    await executor('post.update').send(
+      entry('post.update', POST.id, { event_id: EVENT_ID, text: 'Nou', client_updated_at: AT }),
+    );
+
+    const [request] = sent();
+    expect(request!.method).toBe('PATCH');
+    expect(new URL(request!.url).pathname).toBe(`/api/posts/${POST.id}`);
+    expect(await request!.json()).toEqual({ text: 'Nou', client_updated_at: AT });
+  });
+
+  it('post.delete deletes the post with the client_updated_at it kept', async () => {
+    answer = () => new Response(null, { status: 204 });
+
+    await executor('post.delete').send(
+      entry('post.delete', POST.id, { event_id: EVENT_ID, client_updated_at: AT }),
+    );
+
+    const [request] = sent();
+    const url = new URL(request!.url);
+    expect(request!.method).toBe('DELETE');
+    expect(url.pathname).toBe(`/api/posts/${POST.id}`);
+    expect(url.searchParams.get('client_updated_at')).toBe(AT);
+  });
+
+  it('rejects with the AppError of the server, for the engine to decide', async () => {
+    answer = () => problemResponse(403, 'POST_FORBIDDEN');
+
+    const error = await executor('post.delete')
+      .send(entry('post.delete', POST.id, { event_id: EVENT_ID, client_updated_at: AT }))
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ code: 'POST_FORBIDDEN' });
+  });
+
+  it.each(['post.create', 'post.update', 'post.delete'])(
+    '%s invalidates the list of the posts of its event, like the hooks',
+    (kind) => {
+      const keys = executor(kind).invalidates(entry(kind, POST.id, { event_id: EVENT_ID }));
+
+      expect(keys).toEqual([postKeys.list(EVENT_ID)]);
+    },
+  );
+
+  it.each(['post.update', 'post.delete'])(
+    '%s puts the post as it is now on the server in the list of its event after a STALE_WRITE',
+    (kind) => {
+      const current = makePost(1, { text: 'Canviat abans', edited_at: AT });
+      queryClient.setQueryData(postKeys.list(EVENT_ID), {
+        pages: [{ items: [POST, OTHER], next_cursor: null }],
+        pageParams: [undefined],
+      });
+
+      executor(kind).onStale!(
+        entry(kind, POST.id, { event_id: EVENT_ID, client_updated_at: AT }),
+        current,
+      );
+
+      const list = queryClient.getQueryData<{ pages: { items: unknown[] }[] }>(
+        postKeys.list(EVENT_ID),
+      );
+      expect(list?.pages.flatMap((page) => page.items)).toEqual([current, OTHER]);
+    },
+  );
+});
