@@ -59,6 +59,8 @@ WRITERS: dict[int, threading.Thread] = {}
 WRITERS_LOCK = threading.Lock()
 # Espera màxima que s'acabi d'escriure; passada, es continua sense esperar.
 DRAIN_SECONDS = 1
+# L'informe (stdout) no es pot refer: un lector lent té més temps.
+REPORT_DRAIN_SECONDS = 30
 
 # WEBP de 5000x5000 (25 MP) d'un sol color semitransparent, generat amb el Pillow de la
 # imatge: Image.new("RGBA", (5000, 5000), (20, 40, 90, 128)) desat amb lossless=True,
@@ -239,12 +241,15 @@ def docker(*args: str) -> str | None:
 
 
 def say(text: str, descriptor: int) -> None:
-    """Escriu en segon pla: ni falla ni s'espera, encara que el terminal no respongui."""
+    """Escriu en segon pla: ni falla ni s'espera, encara que el terminal no respongui.
+
+    Sense cap fil, un avís es descarta i l'informe (stdout) s'escriu directament.
+    """
     data = f"{text}\n".encode()
 
     def write(previous: threading.Thread | None) -> None:
         if previous is not None:
-            previous.join()
+            previous.join(REPORT_DRAIN_SECONDS)
         rest = data
         try:
             # Sense `sys.stderr`: el seu pany encallaria el tancament de Python.
@@ -255,21 +260,31 @@ def say(text: str, descriptor: int) -> None:
 
     # El fil hereta la màscara: així les senyals sempre arriben al fil principal.
     mask = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+    started = False
     try:
         with WRITERS_LOCK:
             previous = WRITERS.get(descriptor)
-            thread = threading.Thread(target=write, args=(previous,), daemon=True)
-            thread.start()
-            WRITERS[descriptor] = thread
+            try:
+                thread = threading.Thread(target=write, args=(previous,), daemon=True)
+                thread.start()
+            except (RuntimeError, MemoryError):
+                pass
+            else:
+                WRITERS[descriptor] = thread
+                started = True
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+    # Escriure un avís aquí podria encallar la neteja: només l'informe, que va al final.
+    if not started and descriptor == 1:
+        write(previous)
 
 
 def drain() -> None:
     """Dona temps, amb un màxim, que surti el que queda per escriure."""
-    deadline = time.monotonic() + DRAIN_SECONDS
-    for thread in list(WRITERS.values()):
-        thread.join(max(0, deadline - time.monotonic()))
+    start = time.monotonic()
+    for descriptor, thread in list(WRITERS.items()):
+        limit = REPORT_DRAIN_SECONDS if descriptor == 1 else DRAIN_SECONDS
+        thread.join(max(0, start + limit - time.monotonic()))
 
 
 def warn(text: str) -> None:

@@ -190,6 +190,7 @@ python3 measure_moderation.py > resultat.json; echo "codi $?"
 - Avorta (mata primer el servei i després la càrrega) si el host baixa de 150 MiB disponibles (llindar sense validar) o no es pot llegir la dada, o si `perseida-api` deixa d'estar `healthy`. La memòria es vigila a part, també mentre el servei arrenca i carrega els models, encara que una ordre de Docker s'encalli. El healthcheck de l'API triga desenes de segons a marcar-ho i no es vigila cap altre servei.
 - `--without-api` mesura sense vigilar l'API (les guardes de memòria continuen): només per a proves fora de producció.
 - Amb Ctrl-C, SIGHUP o SIGTERM també elimina els contenidors abans de sortir; la neteja pot trigar uns segons i les senyals següents s'ignoren.
+- En acabar, espera fins a 30 s que es pugui escriure l'informe a la sortida; si no es llegeix a temps, es pot perdre o quedar tallat.
 - **No feu servir Ctrl-Z ni Ctrl-\\**: l'un deixa l'script aturat sense vigilar i l'altre el mata sense netejar, i en tots dos casos els contenidors continuen en marxa. Si passa, feu l'aturada manual.
 - Codi de sortida: `0` compleix; `1` no compleix, avortada, interrompuda o error inesperat; `2` no s'ha començat. Si el senyal arriba durant les comprovacions inicials, abans de crear cap contenidor, el codi és el del senyal al terminal: `130` (Ctrl-C), `143` (SIGTERM) o `129` (SIGHUP).
 
