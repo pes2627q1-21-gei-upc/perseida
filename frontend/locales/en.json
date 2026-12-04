@@ -486,7 +486,14 @@
     "SUSPENSION_REASON_TOO_LONG": "The reason can't be longer than 500 characters.",
     "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
     "SUPERVISION_INVALID_RANGE": "The end date can't be before the start date.",
-    "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it."
+    "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it.",
+    "MINIGAME_CANNOT_CHALLENGE_SELF": "You can't challenge yourself.",
+    "MINIGAME_NO_CONVERSATION": "You can only challenge someone you have a conversation with.",
+    "MINIGAME_CHALLENGE_NOT_FOUND": "This challenge doesn't exist.",
+    "MINIGAME_CHALLENGE_EXPIRED": "This challenge has expired.",
+    "MINIGAME_ALREADY_PLAYED": "You've already played this challenge.",
+    "MINIGAME_NOT_STARTED": "The game hasn't started. Open the challenge again.",
+    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again."
   },
   "events": {
     "category": {

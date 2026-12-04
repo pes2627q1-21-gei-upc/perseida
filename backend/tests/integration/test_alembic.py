@@ -33,6 +33,15 @@ def test_tg75_notification_migration_follows_content_reports() -> None:
     assert migration.down_revision == "b7f4a2c9e815"
 
 
+def test_tg97_minigame_migration_follows_user_suspension() -> None:
+    # Review of PR #242: both hung from e5a2c8f1b7d3, which left two heads.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("c4e8b1f6a297")
+
+    assert migration is not None
+    assert migration.down_revision == "b7d2e5f8a031"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",

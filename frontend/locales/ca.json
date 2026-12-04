@@ -486,7 +486,14 @@
     "SUSPENSION_REASON_TOO_LONG": "El motiu no pot passar de 500 caràcters.",
     "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
     "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial.",
-    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la."
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la.",
+    "MINIGAME_CANNOT_CHALLENGE_SELF": "No et pots reptar a tu mateix.",
+    "MINIGAME_NO_CONVERSATION": "Només pots reptar algú amb qui tinguis una conversa.",
+    "MINIGAME_CHALLENGE_NOT_FOUND": "Aquest repte no existeix.",
+    "MINIGAME_CHALLENGE_EXPIRED": "Aquest repte ha caducat.",
+    "MINIGAME_ALREADY_PLAYED": "Ja has jugat aquest repte.",
+    "MINIGAME_NOT_STARTED": "La partida no ha començat. Torna a obrir el repte.",
+    "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar."
   },
   "events": {
     "category": {
