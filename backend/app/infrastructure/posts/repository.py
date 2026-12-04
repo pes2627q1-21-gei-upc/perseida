@@ -93,15 +93,6 @@ class SqlPostRepository:
             ).one()
         return _to_domain(stored[0], stored[1])
 
-    async def find_by_client_id(
-        self, author_id: uuid.UUID, client_id: uuid.UUID
-    ) -> Post | None:
-        async with self._session_factory() as session:
-            record = (
-                await session.execute(_by_client_id(author_id, client_id))
-            ).first()
-        return None if record is None else _to_domain(record[0], record[1])
-
     async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
         stmt = _with_author_name().where(col(PostRow.id) == post_id)
         async with self._session_factory() as session:

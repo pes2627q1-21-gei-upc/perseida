@@ -24,12 +24,6 @@ class PostRepository(Protocol):
         """
         ...
 
-    async def find_by_client_id(
-        self, author_id: uuid.UUID, client_id: uuid.UUID
-    ) -> Post | None:
-        """Return the post ``author_id`` created with ``client_id``, if any."""
-        ...
-
     async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
         """Find a post by its identifier."""
         ...

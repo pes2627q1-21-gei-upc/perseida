@@ -21,23 +21,19 @@ class FakePostRepository:
 
     async def create(self, post: Post) -> Post:
         if post.client_id is not None:
-            existing = await self.find_by_client_id(post.author.id, post.client_id)
+            existing = next(
+                (
+                    stored
+                    for stored in self.posts.values()
+                    if stored.author.id == post.author.id
+                    and stored.client_id == post.client_id
+                ),
+                None,
+            )
             if existing is not None:
                 return existing
         self.posts[post.id] = post
         return post
-
-    async def find_by_client_id(
-        self, author_id: uuid.UUID, client_id: uuid.UUID
-    ) -> Post | None:
-        return next(
-            (
-                post
-                for post in self.posts.values()
-                if post.author.id == author_id and post.client_id == client_id
-            ),
-            None,
-        )
 
     def _stored(self, post_id: uuid.UUID) -> Post:
         stored = self.posts.get(post_id)
