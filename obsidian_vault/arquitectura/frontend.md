@@ -314,9 +314,9 @@ Client de [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; la sala é
 
 SQLite local com a outbox i cache de lectura, sincronitzats més tard amb política **last-write-wins** ([[0011-client-offline-sqlite-last-write-wins]]).
 
-TG-66 (en curs, 5 PR apilades). La PR 1 deixa a punt el backend (`client_id` i `client_updated_at`, 409 `STALE_WRITE`, [[api#Escriptures sense connexió (TG-66)]]) i la web: `expo-sqlite` 58.0.18, `.wasm` com a asset de Metro i les capçaleres COOP/COEP al servidor de desenvolupament (`metro.config.js`) i a [[nginx-proxy-manager#Aïllament entre orígens per a expo-sqlite (TG-66)]]. El codi offline de l'app (`shared/offline`) arriba a les PR 2 a 5.
+TG-66 (en curs, 6 PR apilades). La PR 1 deixa a punt el backend (`client_id` i `client_updated_at`, 409 `STALE_WRITE`, [[api#Escriptures sense connexió (TG-66)]]) i la web: `expo-sqlite` 58.0.18, `.wasm` com a asset de Metro i les capçaleres COOP/COEP al servidor de desenvolupament (`metro.config.js`) i a [[nginx-proxy-manager#Aïllament entre orígens per a expo-sqlite (TG-66)]]. El codi offline de l'app (`shared/offline`) arriba a les PR 2a a 5.
 
-**PR 2 (tasques #789 i #790).** Tot és a `src/shared/offline/`, que no importa res de `features/`:
+**PR 2a (tasca #789: base, connexió, bàner i esborrat) i PR 2b (tasca #790: motor de la cua, `useOutboxSync` i `useCurrentUser(enabled)`).** Tot és a `src/shared/offline/`, que no importa res de `features/`:
 
 - **Base local** (`db.ts`): `openOfflineDb()` obre `perseida-offline.db` una sola vegada i fa les migracions amb `PRAGMA user_version`. La v1 crea les taules `outbox` i `query_cache`; aquesta segona no s'omple fins a la PR 5. En obrir la base, les files que han quedat en `sending` tornen a `pending`.
 - **Esborrat:** `wipeOfflineDb()` buida les dues taules. La crida `clearSession()`, és a dir, el logout i el 401 `INVALID_SESSION`, i si falla no bloqueja el tancament de la sessió.

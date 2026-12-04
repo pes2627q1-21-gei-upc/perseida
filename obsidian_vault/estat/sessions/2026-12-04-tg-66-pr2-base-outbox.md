@@ -1,14 +1,14 @@
 ---
-titol: "Sessió 2026-12-04 · TG-66 PR 2: base SQLite, connexió, bàner i motor de la cua"
+titol: "Sessió 2026-12-04 · TG-66 PR 2a i 2b: base SQLite, connexió, bàner i motor de la cua"
 tipus: sessio
 estat: vigent
 data: "2026-12-04"
 us: ["TG-66"]
-font: "Taiga TG-66, tasques #789 i #790; decisions de Raquel (04/12/2026); branca feature/TG-66-2-base-outbox"
+font: "Taiga TG-66, tasques #789 i #790; decisions de Raquel (04/12/2026); branques feature/TG-66-2a-base i feature/TG-66-2b-outbox"
 etiquetes: [sessio, offline, sqlite, outbox]
 ---
 
-# Sessió 2026-12-04 · TG-66 PR 2 (base local i motor de la cua)
+# Sessió 2026-12-04 · TG-66 PR 2a i 2b (base local i motor de la cua)
 
 ## Objectiu
 
@@ -33,7 +33,11 @@ Segona de les cinc PR apilades de TG-66, sobre `feature/TG-66-1-backend-web`. In
   - **Segona:** una MITJANA (una operació recuperada de `sending` tornava a constar com a no intentada) i dues BAIXES de curses del `drain`. També corregides.
   - **Tercera:** aprovable. Queda com a risc acceptat una BAIXA: si hi ha un logout i un login mentre corre el `drain`, un error reintentable de la primera persona descarta la petició de `drain` de la segona i el `retryTimer`, que és compartit. Ho recupera el disparador següent (pas a online o primer pla), i el logout ja esborra la base.
 - **Verificació:** jest dels fitxers tocats, 272 tests en verd; `pnpm typecheck` net; eslint net als fitxers tocats.
-  - Stryker instrumenta 403 mutants. El score no es pot treure en local: [[2026-12-04-tg-66-stryker-local-dry-run-sense-memoria]].
+  - Stryker instrumentava 403 mutants i, per això, la PR s'ha partit:
+    - `feature/TG-66-2a-base` (#789): 9 commits, 89 mutants;
+    - `feature/TG-66-2b-outbox` (#790): 11 commits, 317 mutants.
+  - L'historial s'ha reconstruït des de l'estat final: el diff de la 2b amb la branca original `feature/TG-66-2-base-outbox`, que es conserva com a còpia, és buit.
+  - El score no es pot treure en local: [[2026-12-04-tg-66-stryker-local-dry-run-sense-memoria]].
 
 ## Decisions preses
 
@@ -46,7 +50,7 @@ Segona de les cinc PR apilades de TG-66, sobre `feature/TG-66-1-backend-web`. In
   - No es fa cap `drain` sense connexió.
   - S'accepten els tests escrits després del codi.
   - El mock `expo-sqlite.js` es queda com està.
-  - La PR no es parteix (403 mutants, al límit).
+  - Amb 403 mutants, es parteix la PR en la 2a i la 2b (la PR 1 passa a ser «1/6»).
 - **Tècniques:**
   - fusió superficial;
   - un `kind` sense executor es queda `pending`;
@@ -64,8 +68,10 @@ Segona de les cinc PR apilades de TG-66, sobre `feature/TG-66-1-backend-web`. In
 
 ## Pendent / següents passos
 
-- [ ] Raquel revisa la PR 2. Encara no s'ha fet cap push, i l'stack s'obre amb `gh stack`.
-- [ ] La CI dona el score de Stryker. Si queda per sota del 70 % o la CI es talla per temps, es parteix la PR.
+- [ ] Raquel revisa les PR 2a i 2b. La PR 1 ja és oberta en esborrany (#238); la 2a i la 2b encara no tenen push.
+- [ ] Quan es canvia entre la 2a i la 2b, cal fer `pnpm install`: la 2a no té `fast-check`.
+- [ ] Esborrar la còpia `feature/TG-66-2-base-outbox` quan ja no calgui.
+- [ ] La CI dona el score de Stryker. Si queda per sota del 70 % o la CI es talla per temps, es revisa quina capa cal partir més.
 - [ ] Anotar a la descripció de la PR els quatre comportaments amb el test escrit després del codi.
 - [ ] Prova manual (tasca #794): bàner i cua amb Android en mode avió i amb la web sense connexió. Té més sentit a la PR 3, quan hi hagi executors reals.
 - [ ] PR 3 (`feature/TG-66-3-escriptures`, tasca #791): les escriptures de les features passen per la cua.

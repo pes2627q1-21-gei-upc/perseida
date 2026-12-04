@@ -28,7 +28,7 @@ Abans de provar cap mutant, Stryker fa una passada inicial amb la suite sencera 
 
 ## Correcció
 
-Encara cap. La skill `implementar-us` ja diu que en local n'hi ha prou amb el recompte de mutants (317, per sota de 400). El score de la PR el dona el job `frontend` de la CI. Raquel no ha decidit si cal una opció a l'script per allargar el `dryRunTimeoutMinutes`.
+Encara cap. La skill `implementar-us` ja diu que en local n'hi ha prou amb el recompte de mutants. Després de les revisions, el recompte va pujar a 403 i la PR es va partir: la 2a té 89 mutants (contra `feature/TG-66-1-backend-web`) i la 2b, 317 (contra `feature/TG-66-2a-base`). El score de la PR el dona el job `frontend` de la CI. Raquel no ha decidit si cal una opció a l'script per allargar el `dryRunTimeoutMinutes`.
 
 ## Test de regressió
 
