@@ -1,14 +1,14 @@
 ---
 titol: "TG-101: SonarQube Cloud compta codi de develop com a nou en una PR apilada"
 tipus: error-testing
-estat: obert
+estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
 font: "PR #243, run 47408064399 (job sonar) i API de SonarQube Cloud"
 fase: ci-mutants
 capa: infra
 regressio: "No automatitzat: és el comportament de la CI amb PR apilades; es comprova a l'anàlisi de la PR"
-commit:
+commit: "181e2620"
 llico: cap
 etiquetes: [error-testing, ci, sonarqube]
 ---
@@ -28,7 +28,7 @@ La CI analitza el commit `refs/pull/243/merge`, que en aquesta pila porta els ca
 
 ## Correcció
 
-Rebasada la pila (#237 i #243) sobre `develop` amb `gh stack rebase` (04/12/2026). Pendent de comprovar a l'anàlisi de SonarQube Cloud.
+Rebasada la pila (#237 i #243) sobre `develop` amb `gh stack rebase` (04/12/2026). Després del rebase, l'anàlisi de #243 passa amb un 100 % de cobertura del codi nou.
 
 ## Test de regressió
 
@@ -36,4 +36,4 @@ No automatitzat. Es comprova a l'anàlisi de SonarQube Cloud de la PR.
 
 ## Lliçó
 
-Pendent de confirmar la correcció. Proposta: afegir-ho a [[pr-apilades-amb-gh-stack]].
+Cap canvi per ara a skills ni convencions. Proposta pendent: afegir-ho a [[pr-apilades-amb-gh-stack]].
