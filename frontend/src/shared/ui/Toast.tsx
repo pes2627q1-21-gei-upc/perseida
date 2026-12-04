@@ -1,5 +1,5 @@
 import { CloudCheck } from 'phosphor-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -55,6 +55,18 @@ export function ToastHost() {
   const opacity = useSharedValue(0);
   const [toast, setToast] = useState<Shown | null>(null);
   const { spacing, duration } = theme;
+  // The 4 s of the toast shown and the fade of the one leaving: touching it ends the first, and
+  // unmounting the host ends both.
+  const stay = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const fading = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(
+    () => () => {
+      clearTimeout(stay.current);
+      clearTimeout(fading.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const listener = (text: string) =>
@@ -67,9 +79,11 @@ export function ToastHost() {
 
   const leave = useCallback(
     (id: number) => {
+      clearTimeout(stay.current);
       if (reduceMotion) return setToast(remove(id));
       setToast(startLeaving(id));
-      setTimeout(() => setToast(remove(id)), duration.fast);
+      clearTimeout(fading.current);
+      fading.current = setTimeout(() => setToast(remove(id)), duration.fast);
     },
     [reduceMotion, duration.fast],
   );
@@ -81,8 +95,8 @@ export function ToastHost() {
   useEffect(() => {
     if (shownId === undefined || shownText === undefined) return;
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(shownText);
-    const timer = setTimeout(() => leave(shownId), DURATION_MS);
-    return () => clearTimeout(timer);
+    stay.current = setTimeout(() => leave(shownId), DURATION_MS);
+    return () => clearTimeout(stay.current);
   }, [shownId, shownText, leave]);
 
   // In when it comes, out when it leaves; with reduced motion, no fade.
