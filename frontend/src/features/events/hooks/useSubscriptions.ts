@@ -1,6 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type MutationState,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
-import type { AppError } from '../../../shared/errors';
+import { AppError, errorMessage } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
 import type { AstronomicalEvent } from '../api/getEvents';
 import { listMySubscriptions, subscribe, unsubscribe } from '../api/subscriptions';
@@ -30,7 +37,7 @@ export interface SubscriptionToggle {
 export function useToggleSubscription() {
   const client = useQueryClient();
   const key = eventKeys.subscriptions();
-  const mutationKey = [...key, 'toggle'];
+  const mutationKey = toggleKey();
 
   return useMutation<void, AppError, SubscriptionToggle>({
     mutationKey,
@@ -58,6 +65,39 @@ export function useToggleSubscription() {
       ]);
     },
   });
+}
+
+/** Key of the follows and unfollows, to find them in the mutation cache. */
+function toggleKey() {
+  return [...eventKeys.subscriptions(), 'toggle'];
+}
+
+/**
+ * Already translated message of the last try to follow or stop following each event, by its id,
+ * if that try failed. The row of the list and the summary read the same one, from the mutation
+ * cache: a new try, in either of them, clears it in both (review of the PR #218).
+ */
+export function useSubscriptionErrors(): ReadonlyMap<string, string> {
+  const { t } = useTranslation();
+  const tries = useMutationState({
+    filters: { mutationKey: toggleKey() },
+    select: (mutation) =>
+      mutation.state as MutationState<void, AppError, SubscriptionToggle, unknown>,
+  });
+  // The cache keeps the tries in the order they started: the last one of each event wins.
+  const last = new Map<string, (typeof tries)[number]>();
+  for (const state of tries) if (state.variables) last.set(state.variables.event.id, state);
+  const messages = new Map<string, string>();
+  for (const [eventId, { status, error }] of last) {
+    if (status !== 'error') continue;
+    messages.set(
+      eventId,
+      error instanceof AppError
+        ? errorMessage(t, error.code, error.retryable)
+        : t('errors.INTERNAL_ERROR'),
+    );
+  }
+  return messages;
 }
 
 /** The followed events with `event` in (`subscribed`) or out, in order of start. */
