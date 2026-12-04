@@ -66,11 +66,14 @@ class PostRow(SQLModel, table=True):
         default=None,
         sa_column=Column(DateTime(timezone=True), nullable=True),
     )
-    # Time of the last write, compared by last-write-wins (TG-66).
-    updated_at: datetime = Field(
+    # Time of the last write, compared by last-write-wins (TG-66). NOT NULL in the
+    # table; optional here so a row can be built without it (the
+    # mapper then uses COALESCE(edited_at, created_at), as the migration did).
+    updated_at: datetime | None = Field(
+        default=None,
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
-        )
+        ),
     )
     # Idempotency key the client sent on creating the post (TG-66).
     client_id: uuid.UUID | None = Field(
