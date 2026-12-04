@@ -143,8 +143,10 @@ describe('Toast (TG-66)', () => {
     await renderHost();
     await show();
 
-    await advance(DURATION_MS);
+    await advance(DURATION_MS - 1);
+    expect(screen.getByText(TEXT)).toBeOnTheScreen();
 
+    await advance(1);
     expect(screen.queryByText(TEXT)).toBeNull();
   });
 });
