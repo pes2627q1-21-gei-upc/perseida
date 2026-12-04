@@ -2,8 +2,8 @@
 titol: "Contracte de l'esdeveniment"
 tipus: arquitectura
 estat: vigent
-data: "2026-11-19"
-us: ["TG-50", "TG-351", "TG-52", "TG-51", "TG-53"]
+data: "2026-12-04"
+us: ["TG-50", "TG-351", "TG-52", "TG-51", "TG-53", "TG-76"]
 font: "Taiga: TG-50 i tasca #387 (31/10/2026), TG-351 i TG-52; backend/app/infrastructure/events/schemas.py i backend/tests/fixtures/events/; review de la PR #76 i comentari de TG-50 (02/11/2026); respostes de Spotwise (novembre de 2026) i decisió de Raquel sobre els eclipsis (16/11/2026); TG-51, tasques #549 a #551 i #556 (19/11/2026); TG-51, tasques #552 a #555 (21/11/2026)"
 etiquetes: [arquitectura, contracte, esdeveniments, api, spotwise]
 ---
@@ -25,6 +25,7 @@ Forma única d'un esdeveniment astronòmic a l'API de Perseida. La fan servir el
     - `lat`, `lon` i `radius_km` (1–20.000, per defecte 500): hi surten els esdeveniments amb ubicació dins del radi i **sempre** els que tenen `location: null`. La consulta és `ST_DWithin` sobre `geography`, la mateixa expressió de l'índex GiST (`LOCATION_GEOGRAPHY`), i un test d'integració comprova amb `EXPLAIN` que l'índex filtra per distància.
     - Com `active` i `upcoming`, passa per `EventService`, que refresca les fonts sota demanda (TG-50) després de validar els filtres.
     - L'app (pestanya Esdeveniments) l'usa amb rangs de 7, 30 o 90 dies des d'avui i sense `radius_km`; la distància a l'usuari la calcula el client, perquè la resposta no la porta (vegeu [[frontend#Llistat filtrable d'esdeveniments (TG-51)]]).
+  - `GET /api/events/{event_id}/calendar.ics` (TG-76): exporta un sol esdeveniment com a fitxer iCalendar. Vegeu [[#Exportació al calendari (TG-76)]].
   - Una data que no sigui `AAAA-MM-DD` vàlida o un `days` fora de rang responen 422 `VALIDATION_ERROR` (RFC 9457). A `GET /api/events`, també `from` posterior a `to`, un rang de més de 90 dies, una categoria desconeguda, `lat` o `lon` fora de rang, només un dels dos, o `radius_km` sense coordenades.
 - **OpenAPI (`/api/docs`, tasca #476):** cada endpoint documenta la semàntica, els paràmetres i les respostes 422, 429 (del proxy, `RATE_LIMITED`) i 500 en problem+json. L'exemple de resposta (les fixtures `launch` i `lunar`, a `EVENT_EXAMPLES`) va dins la descripció i no al camp `example`, perquè FastAPI genera l'OpenAPI amb `exclude_none` i hi esborraria els `null`. Un test comprova que és igual a les fixtures.
 - **Regenerar l'OpenAPI:** en canviar els endpoints o aquest esquema, es regeneren la còpia `frontend/openapi/openapi.json` (la comprova `tests/unit/infrastructure/test_openapi_copy.py`) i els tipus `frontend/src/shared/api/schema.d.ts`:
@@ -69,6 +70,18 @@ Dades d'exemple, no reals:
   "source_url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000000/"
 }
 ```
+
+## Exportació al calendari (TG-76)
+
+`GET /api/events/{event_id}/calendar.ics`: públic, retorna un sol esdeveniment com a iCalendar (RFC 5545). La ruta és definitiva (era provisional a la US). Codi: `EventCalendarService` (`application/events/calendar_service.py`), port `EventCalendarRenderer` al domini i adaptador `IcalEventCalendarRenderer` (`infrastructure/events/calendar.py`), l'únic que importa `icalendar` 7.3.2. El servei llegeix amb `EventRepository.get` i no refresca les fonts externes.
+
+- **Resposta:** 200 amb `Content-Type: text/calendar; charset=utf-8` i `Content-Disposition: attachment; filename="perseida-<event_id>.ics"` (el nom ve de l'identificador, mai del títol). Un esdeveniment ja acabat també s'exporta.
+- **Contingut:** un `VCALENDAR` (`VERSION:2.0`, `PRODID:-//Perseida//Events//EN`) amb un sol `VEVENT`: `UID` `<event_id>@perseida`, `DTSTAMP`, `DTSTART` i `DTEND` en UTC, `SUMMARY` (títol), `DESCRIPTION` (resum i, si n'hi ha, l'enllaç de la font), `URL` (només si és `https`), `CATEGORIES` (la categoria) i `GEO` si hi ha ubicació. Els camps `null` s'ometen.
+- **Estabilitat:** el `UID` és estable, de manera que tornar a importar l'esdeveniment l'actualitza en lloc de duplicar-lo. `DTSTAMP` és l'inici de l'esdeveniment, no el rellotge, perquè el mateix esdeveniment doni sempre el mateix text.
+- **Instantanis:** si `ends_at` és igual a `starts_at`, `DTEND` és `starts_at` + 1 hora, perquè el calendari el mostri com a bloc (decisió confirmada).
+- **Seguretat del text (ADR-0024):** l'escapament dels salts de línia, comes, punts i coma i barres invertides, i el plegat de línies a 75 octets, el fa `icalendar`; un títol amb `\r\n` o amb text com `END:VEVENT` no pot injectar camps.
+- **Errors (RFC 9457):** 404 `EVENT_NOT_FOUND`; 422 `VALIDATION_ERROR` si `event_id` no és UUID; 429 i 500 documentats a l'OpenAPI.
+- **Límits:** un esdeveniment per fitxer (cap feed `webcal://`), sense `VALARM` i només UTC.
 
 ## Regla de canvis
 
