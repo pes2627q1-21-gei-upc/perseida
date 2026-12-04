@@ -1,8 +1,10 @@
 import json
+import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
+from app.domain.events.errors import EVENT_NOT_FOUND
 from app.domain.events.models import (
     DEFAULT_RADIUS_KM,
     DEFAULT_RANGE_DAYS,
@@ -14,7 +16,10 @@ from app.domain.events.models import (
 )
 from app.infrastructure.api.params import IsoDate
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
-from app.infrastructure.events.dependencies import EventServiceDep
+from app.infrastructure.events.dependencies import (
+    EventCalendarServiceDep,
+    EventServiceDep,
+)
 from app.infrastructure.events.schemas import EVENT_EXAMPLES, EventResponse
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -214,3 +219,53 @@ async def get_upcoming_events(
     ] = 7,
 ) -> list[EventResponse]:
     return _to_response(await service.upcoming(days))
+
+
+ICS_MEDIA_TYPE = "text/calendar; charset=utf-8"
+_ICS_EXAMPLE = (
+    "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Perseida//Events//EN\r\n"
+    "BEGIN:VEVENT\r\nUID:01a19288-a3f6-7576-a37b-89276502d574@perseida\r\n"
+    "DTSTART:20261213T000000Z\r\nDTEND:20261214T000000Z\r\n"
+    "SUMMARY:Geminids\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+)
+_CALENDAR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "description": "Fitxer iCalendar (RFC 5545) amb l'esdeveniment.",
+        "content": {
+            "text/calendar": {"schema": {"type": "string"}, "example": _ICS_EXAMPLE}
+        },
+    },
+    404: {
+        "model": ProblemDetails,
+        "description": f"L'esdeveniment no existeix (`{EVENT_NOT_FOUND}`).",
+        "content": PROBLEM_CONTENT,
+    },
+    **_RESPONSES,
+}
+
+
+@router.get(
+    "/{event_id}/calendar.ics",
+    operation_id="get_event_calendar",
+    response_class=Response,
+    summary="Exporta un esdeveniment al calendari",
+    description=(
+        "Retorna l'esdeveniment com a fitxer iCalendar (`.ics`) perquè es pugui "
+        "afegir al calendari del dispositiu. El fitxer es descarrega com a "
+        "`perseida-<event_id>.ics`. Un esdeveniment que ja ha acabat també "
+        "s'exporta. Endpoint públic, sense autenticació."
+    ),
+    response_description="El fitxer iCalendar de l'esdeveniment.",
+    responses=_CALENDAR_RESPONSES,
+)
+async def get_event_calendar(
+    event_id: uuid.UUID, service: EventCalendarServiceDep
+) -> Response:
+    body = await service.export(event_id)
+    return Response(
+        content=body,
+        media_type=ICS_MEDIA_TYPE,
+        headers={
+            "Content-Disposition": f'attachment; filename="perseida-{event_id}.ics"'
+        },
+    )
