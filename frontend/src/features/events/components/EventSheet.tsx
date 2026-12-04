@@ -23,6 +23,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
+import { errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
@@ -33,6 +35,7 @@ import { UserName } from '../../profile/components/UserName';
 import { EventPosts } from '../../posts/components/EventPosts';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
+import { useAddToCalendar } from '../hooks/useAddToCalendar';
 import { EventOrb } from './EventOrb';
 
 /** The content scrolls inside the sheet past this share of the screen. */
@@ -121,6 +124,40 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * «Add to calendar» (TG-76): while the file is prepared the button says so and ignores taps; a
+ * failure is told in a live region with a retry (when it can be retried) and never blocks the sheet.
+ */
+function AddToCalendar({ eventId }: { eventId: string }) {
+  const { t } = useTranslation();
+  const { typography, colors } = useTheme();
+  const { mutate, isPending, error } = useAddToCalendar();
+  const message = error ? errorMessage(t, error.code, error.retryable) : undefined;
+  useAnnounceOnIos(message);
+
+  return (
+    <>
+      <QuietButton
+        label={isPending ? t('events.calendar.preparing') : t('events.calendar.add')}
+        busy={isPending}
+        onPress={() => mutate(eventId)}
+      />
+      {message !== undefined && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[typography.body, { color: colors.text.primary }]}
+        >
+          {message}
+        </Text>
+      )}
+      {error?.retryable && !isPending && (
+        <QuietButton label={t('events.calendar.retry')} onPress={() => mutate(eventId)} />
+      )}
+    </>
+  );
+}
+
 type EventBodyProps = Omit<BodyProps, 'event' | 'outing' | 'onOpenOuting'> & {
   event: ClassifiedEvent;
 };
@@ -199,6 +236,7 @@ function SheetBody({
               </Text>
             </Pressable>
           )}
+          <AddToCalendar eventId={event.id} />
           {onShowOutings && (
             <QuietButton
               label={t('events.sheet.outings')}
@@ -309,6 +347,7 @@ function Body({
   if (outing) return <OutingSheetBody outing={outing} onOpenOuting={onOpenOuting} {...rest} />;
   return event ? (
     <SheetBody
+      key={event.id}
       event={event}
       onShowMeetingPoints={onShowMeetingPoints}
       onShowZones={onShowZones}
