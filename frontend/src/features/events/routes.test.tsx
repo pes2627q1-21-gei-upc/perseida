@@ -1,15 +1,24 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import EventDetailsRoute from '../../app/(app)/events/[id]';
 
 const mockParams: { id?: string } = { id: 'event-A' };
-const mockFocusCallbacks: Array<() => void> = [];
-jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => mockParams,
-  useFocusEffect: (callback: () => void) => {
-    mockFocusCallbacks.push(callback);
-  },
-}));
+const mockIsFocused = { value: true };
+const mockSolarLocalRequests: string[] = [];
+jest.mock('expo-router', () => {
+  const React = jest.requireActual('react');
+
+  return {
+    useLocalSearchParams: () => mockParams,
+    useIsFocused: () => mockIsFocused.value,
+    useFocusEffect: (callback: () => void) => {
+      const focused = mockIsFocused.value;
+      React.useEffect(() => {
+        if (focused) return callback();
+      }, [callback, focused]);
+    },
+  };
+});
 
 jest.mock('./components/details/EventDetailsScreen', () => {
   const React = jest.requireActual('react');
@@ -18,6 +27,10 @@ jest.mock('./components/details/EventDetailsScreen', () => {
   return {
     EventDetailsScreen: ({ eventId }: { eventId: string }) => {
       const [localState, setLocalState] = React.useState('fresh');
+      React.useEffect(() => {
+        mockSolarLocalRequests.push(eventId);
+      }, [eventId]);
+
       return (
         <View>
           <Text testID="event-id">{eventId}</Text>
@@ -33,20 +46,33 @@ jest.mock('./components/details/EventDetailsScreen', () => {
 
 beforeEach(() => {
   mockParams.id = 'event-A';
-  mockFocusCallbacks.length = 0;
+  mockIsFocused.value = true;
+  mockSolarLocalRequests.length = 0;
 });
 
 describe('EventDetailsRoute (TG-55)', () => {
-  it('resets event-local state when the route is reopened after back navigation', async () => {
+  it('does not repeat the solar location request on the initial focus', async () => {
     await render(<EventDetailsRoute />);
+
+    expect(mockSolarLocalRequests).toEqual(['event-A']);
+  });
+
+  it('resets event-local state when the route is reopened after back navigation', async () => {
+    const route = await render(<EventDetailsRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Change local state' }));
     expect(screen.getByText('changed')).toBeOnTheScreen();
 
-    const onFocus = mockFocusCallbacks.at(-1);
-    expect(onFocus).toBeDefined();
-    await act(async () => onFocus?.());
+    mockIsFocused.value = false;
+    await route.rerender(<EventDetailsRoute />);
+
+    expect(screen.getByText('changed')).toBeOnTheScreen();
+    expect(mockSolarLocalRequests).toHaveLength(1);
+
+    mockIsFocused.value = true;
+    await route.rerender(<EventDetailsRoute />);
 
     expect(screen.getByText('fresh')).toBeOnTheScreen();
+    expect(mockSolarLocalRequests).toHaveLength(2);
   });
 
   it('resets event-local state when the route changes from event A to event B', async () => {
