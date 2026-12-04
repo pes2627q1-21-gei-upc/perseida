@@ -148,3 +148,65 @@ def test_tg55_c7_a_lunar_totality_lasts_up_to_almost_two_hours(
         Language.ES: "hasta casi dos horas",
         Language.EN: "up to almost two hours",
     }[language] in body
+
+
+@pytest.mark.parametrize(
+    ("language", "claims"),
+    [
+        (
+            Language.CA,
+            (
+                "ulleres d'eclipsi homologades",
+                "fases parcials abans i després",
+                "franja de totalitat",
+                "tapa completament la cara brillant del sol",
+            ),
+        ),
+        (
+            Language.ES,
+            (
+                "gafas de eclipse homologadas",
+                "fases parciales anteriores y posteriores",
+                "franja de totalidad",
+                "tapa por completo la cara brillante del sol",
+            ),
+        ),
+        (
+            Language.EN,
+            (
+                "certified eclipse glasses",
+                "partial phases before and after totality",
+                "path of totality",
+                "moon completely covers the sun's bright face",
+            ),
+        ),
+    ],
+)
+def test_tg55_c7_total_solar_eclipse_copy_has_phase_specific_eye_safety(
+    catalog: JsonExplanationCatalog,
+    language: Language,
+    claims: tuple[str, ...],
+) -> None:
+    body = catalog.get("solar.total", language).body.lower()
+
+    assert all(claim in body for claim in claims)
+
+
+@pytest.mark.parametrize(
+    ("language", "annular", "total"),
+    [
+        (Language.CA, "anul·lar en alguns punts", "total en d'altres"),
+        (Language.ES, "anular en algunos puntos", "total en otros"),
+        (Language.EN, "annular at some points", "total at others"),
+    ],
+)
+def test_tg55_c7_hybrid_solar_eclipse_copy_names_annular_and_total_phases(
+    catalog: JsonExplanationCatalog,
+    language: Language,
+    annular: str,
+    total: str,
+) -> None:
+    body = catalog.get("solar.hybrid", language).body.lower()
+
+    assert annular in body
+    assert total in body
