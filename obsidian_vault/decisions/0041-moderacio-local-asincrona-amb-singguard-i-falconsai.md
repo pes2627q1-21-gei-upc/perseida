@@ -54,6 +54,9 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 >
 > Detall a [[moderation#Redefinició del criteri 3 (decisió de l'equip, 04/12/2026)]].
 
+> [!note] Script i US adaptats (04/12/2026, TG-101 #513)
+> Posterior a la nota anterior: la US de Taiga ja té el criteri 3 redefinit i `measure_moderation.py` l'aplica (`264922a2`), amb `2300m`. La mesura a la VM no s'ha repetit i l'script nou no s'ha executat amb un Docker real. La decisió d'aquesta ADR no canvia. Detall i limitacions a [[moderation#Mesura de càrrega i criteri de memòria]].
+
 ## Límits no validats
 
 > [!warning] La qualitat de la moderació no està validada

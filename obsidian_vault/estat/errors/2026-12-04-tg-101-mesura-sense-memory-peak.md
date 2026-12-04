@@ -30,6 +30,8 @@ El kernel de la VM és 5.15 i `memory.peak` arriba amb el 5.19. No es va comprov
 
 La memòria es jutja amb `max` de `memory.events` i un límit de 2252 MiB per al contenidor mesurat. Cap contenidor llegeix `memory.peak`. Vegeu [[moderation]].
 
+(Nota del 04/12/2026: aquesta regla s'ha substituït després; vegeu [[moderation#Mesura de càrrega i criteri de memòria]].)
+
 ## Test de regressió
 
 - `infra/scripts/test_measure_moderation.py::MemoryEventsVerdictTest::test_tg101_complies_without_reading_memory_peak`
