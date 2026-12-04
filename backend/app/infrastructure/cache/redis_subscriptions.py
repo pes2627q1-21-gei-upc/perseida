@@ -14,7 +14,6 @@ ADR-0042.
 """
 
 import asyncio
-import contextlib
 import logging
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
@@ -138,6 +137,10 @@ class RedisSubscriptions:
             self._channels[channel] = {subscriber}
             try:
                 await pubsub.subscribe(channel)
+                if self._pubsub is not pubsub:
+                    # Lost while subscribing: its reader is gone, and a reader
+                    # on it now would keep the next subscription from confirming.
+                    raise ExternalServiceError(PUBSUB_UNAVAILABLE)
                 if self._reader is None:
                     self._reader = asyncio.create_task(self._read(pubsub))
                 # Active only once Redis says so: a message published right
@@ -147,16 +150,27 @@ class RedisSubscriptions:
             except asyncio.CancelledError:
                 # The subscriber went away while subscribing.
                 self._confirmations.pop(channel, None)
+                self._close_if_lost(pubsub)  # before _remove may close it
                 self._remove(channel, subscriber)
                 raise
-            except (RedisError, OSError, TimeoutError, ExternalServiceError) as exc:
+            except Exception as exc:
+                # redis-py may also raise errors it does not document (an
+                # AttributeError if the connection is closed while subscribing).
                 # Nobody waits for this confirmation any more.
                 self._confirmations.pop(channel, None)
                 confirmed.cancel()
                 if self._pubsub is pubsub:
                     self._fail_everyone()
                     self._close()
+                else:
+                    self._close_if_lost(pubsub)
                 raise unavailable(exc) from exc
+
+    def _close_if_lost(self, pubsub: PubSubClient) -> None:
+        """Close again a connection lost while subscribing: the subscribe may
+        have taken a connection of the pool after the reader closed it."""
+        if self._pubsub is not pubsub:
+            self._background(self._shut(pubsub, None))
 
     def _remove(self, channel: str, subscriber: _Subscriber) -> None:
         subscribers = self._channels.get(channel)
@@ -190,13 +204,15 @@ class RedisSubscriptions:
                 self._dispatch(item)
         except (RedisError, OSError) as exc:
             unavailable(exc)
+        except Exception:
+            # Not a Redis error, but the connection is as lost: nobody may hang.
+            logger.exception("Redis pub/sub reader failed")
         # The connection ended without anyone closing it: it is lost.
         if self._pubsub is pubsub:
             self._reader = None
             self._fail_everyone()
             self._pubsub = None
-            with contextlib.suppress(RedisError, OSError):
-                await pubsub.aclose()  # type: ignore[no-untyped-call]
+            await _aclose(pubsub)
 
     def _dispatch(self, item: dict[str, Any]) -> None:
         kind, channel = item["type"], str(item["channel"])
@@ -235,7 +251,13 @@ class RedisSubscriptions:
     async def _shut(pubsub: PubSubClient, reader: asyncio.Task[None] | None) -> None:
         if reader is not None:
             reader.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await reader
-        with contextlib.suppress(RedisError, OSError):
-            await pubsub.aclose()  # type: ignore[no-untyped-call]
+            # Whatever the reader ended with, the connection is given back.
+            await asyncio.gather(reader, return_exceptions=True)
+        await _aclose(pubsub)
+
+
+async def _aclose(pubsub: PubSubClient) -> None:
+    try:
+        await pubsub.aclose()  # type: ignore[no-untyped-call]
+    except Exception:
+        logger.warning("Could not close the Redis pub/sub connection", exc_info=True)
