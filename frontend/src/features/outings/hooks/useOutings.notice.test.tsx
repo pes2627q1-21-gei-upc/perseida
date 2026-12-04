@@ -127,3 +127,40 @@ describe('the notice of a queued outing (TG-66)', () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 });
+
+describe('a queued write of an outing leaves the cache as the person sees it (TG-66)', () => {
+  const listKey = outingKeys.list({ mine: true });
+  const detailKey = outingKeys.detail(myOuting.id);
+
+  beforeEach(() => {
+    client.setQueryData(listKey, { pages: [{ outings: [myOuting] }], pageParams: [undefined] });
+  });
+
+  // A refetch now would bring the server as it was and undo the change made at once.
+  it.each([
+    ['creating', () => whenQueued(() => useCreateOuting(), draft)],
+    ['editing', () => whenQueued(() => useUpdateOuting(myOuting.id), { title: 'Nou' })],
+    ['deleting', () => whenQueued(() => useDeleteOuting(), myOuting.id)],
+  ])('%s offline does not invalidate the lists or the detail', async (_name, write) => {
+    const resolved = await write();
+
+    await waitFor(() => expect(resolved()).toBeNull());
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(detailKey)?.isInvalidated ?? false).toBe(false);
+  });
+
+  it('editing after a network failure with connection does not invalidate them either', async () => {
+    answer = () => {
+      throw new TypeError('Network request failed');
+    };
+    const { result } = await renderHook(() => useUpdateOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ title: 'Nou' });
+    });
+
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(false);
+  });
+});

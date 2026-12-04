@@ -127,3 +127,34 @@ describe('the notice of a queued post (TG-66)', () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 });
+
+describe('a queued write of a post leaves the list as the person sees it (TG-66)', () => {
+  // A refetch now would bring the server as it was and undo the change made at once.
+  it.each([
+    ['creating', () => whenQueued(() => useCreatePost(EVENT_ID), 'Es veu Júpiter')],
+    [
+      'editing',
+      () => whenQueued(() => useUpdatePost(EVENT_ID), { postId: POST.id, text: 'Corregit' }),
+    ],
+    ['deleting', () => whenQueued(() => useDeletePost(EVENT_ID), POST.id)],
+  ])('%s offline does not invalidate the list of the event', async (_name, write) => {
+    const resolved = await write();
+
+    await waitFor(() => expect(resolved()).toBeNull());
+    expect(client.getQueryState(postKeys.list(EVENT_ID))?.isInvalidated).toBe(false);
+  });
+
+  it('editing after a network failure with connection does not invalidate it either', async () => {
+    answer = () => {
+      throw new TypeError('Network request failed');
+    };
+    const { result } = await renderHook(() => useUpdatePost(EVENT_ID), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ postId: POST.id, text: 'Corregit' });
+    });
+
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(client.getQueryState(postKeys.list(EVENT_ID))?.isInvalidated).toBe(false);
+  });
+});
