@@ -418,7 +418,7 @@ Endpoints (privats, amb sessió; l'usuari surt de la sessió com a `GET /api/use
 | `DELETE /api/events/{event_id}/subscription` | Dona de baixa | `204`; 422 si l'identificador no és vàlid |
 | `GET /api/me/subscriptions` | Esdeveniments subscrits | `200` `EventResponse[]` ([[contracte-esdeveniments]]) |
 
-L'app els fa servir des de la pestanya Esdeveniments: l'estrella de cada fila i la pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
+L'app els fa servir des de la pestanya Esdeveniments i el mapa: l'estrella de cada fila i de la fitxa de l'esdeveniment, i la pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
 
 ## Recordatoris d'esdeveniments i registre de lliuraments (implementat)
 
