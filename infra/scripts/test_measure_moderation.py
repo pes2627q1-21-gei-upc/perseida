@@ -421,6 +421,11 @@ class HostMemoryCriticalTest(unittest.TestCase):
         self.assertIs(measure_moderation.host_memory_critical(None), True)
 
 
+class SamplingIntervalTest(unittest.TestCase):
+    def test_tg101_samples_every_second(self) -> None:
+        self.assertEqual(measure_moderation.SAMPLE_SECONDS, 1)
+
+
 class LoaderWithoutMemoryPeakTest(unittest.TestCase):
     """`run_load()` en un kernel sense `memory.peak`, sense cap petició real."""
 
@@ -1143,6 +1148,41 @@ class HostMemoryVerdictTest(MeasureCase):
         self.assertEqual(report["min_sampled_host_mem_available_bytes"], low)
         self.assertNotIn(["kill", SERVICE], self.commands())
         self.assertEqual(self.remaining(), [])
+
+    def assert_memory_not_met(self, low: int) -> None:
+        """La càrrega acaba sense avortar i el mínim incompleix la memòria."""
+        self.assertEqual(self.finish(), 1, self.err())
+        report = self.report()
+        self.assertEqual(report["reasons"], ["memory"])
+        self.assertIsNone(report["aborted"])
+        self.assertEqual(report["measurement"]["min_host_available_bytes"], low)
+
+    def test_tg101_samples_taken_while_the_service_starts_count(self) -> None:
+        low = HOST_MINIMUM - 1
+        self.set("load-seconds", "1")
+        self.set("hang-start-service")
+        self.start()
+        self.await_hung("start-service")
+        self.set("mem", str(low))
+        self.await_sample(low)
+        self.set("mem", PLENTY)
+        # La baixada és d'abans de la càrrega.
+        self.assertNotIn(["start", "--attach", LOADER], self.commands())
+        self.unset("hang-start-service")
+        self.assert_memory_not_met(low)
+
+    def test_tg101_host_memory_is_sampled_while_docker_hangs(self) -> None:
+        low = HOST_MINIMUM - 1
+        self.set("load-seconds", "5")
+        self.await_load()
+        self.set("hang-exec-service")
+        self.await_hung("exec-service")
+        self.set("mem", str(low))
+        self.await_sample(low)
+        # Es recupera amb Docker encara encallat: després ja no es pot veure.
+        self.set("mem", PLENTY)
+        self.unset("hang-exec-service")
+        self.assert_memory_not_met(low)
 
     def test_tg101_a_critical_abort_also_reports_the_memory_reason(self) -> None:
         self.await_load()
