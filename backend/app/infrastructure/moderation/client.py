@@ -56,6 +56,13 @@ class HttpContentEvaluator:
         self._timeout_seconds = timeout_seconds
 
     async def evaluate_text(self, text: str) -> TextEvaluation:
+        try:
+            # A lone surrogate cannot travel as UTF-8 JSON.
+            text.encode()
+        except UnicodeEncodeError as exc:
+            raise ValidationError(
+                MODERATION_REJECTED_INPUT, f"Moderation failed: {type(exc).__name__}"
+            ) from None
         body = await self._post(TEXT_PATH, json={"text": text})
         try:
             answer = _TextAnswer.model_validate_json(body)
