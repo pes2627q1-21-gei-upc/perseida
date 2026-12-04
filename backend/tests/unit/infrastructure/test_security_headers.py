@@ -30,6 +30,10 @@ def _app() -> FastAPI:
     async def auth_ping() -> dict[str, str]:
         return {"ok": "yes"}
 
+    @app.get("/api/admin/ping")
+    async def admin_ping() -> dict[str, str]:
+        return {"ok": "yes"}
+
     @app.get("/api/docs")
     async def docs() -> dict[str, str]:
         return {"ok": "yes"}
@@ -80,8 +84,9 @@ async def test_hsts_is_sent_only_behind_https() -> None:
     assert secure.headers["strict-transport-security"].startswith("max-age=")
 
 
-@pytest.mark.parametrize("path", ["/api/auth/ping"])
-async def test_credential_endpoints_are_never_cached(path: str) -> None:
+# /api/admin: correus, motius de suspensió i denúncies (TG-78)
+@pytest.mark.parametrize("path", ["/api/auth/ping", "/api/admin/ping"])
+async def test_credential_and_admin_endpoints_are_never_cached(path: str) -> None:
     response = await _get(path)
 
     assert response.headers["cache-control"] == "no-store"
@@ -98,6 +103,19 @@ async def test_the_real_app_sends_them_on_errors_too() -> None:
         assert response.headers["x-content-type-options"] == "nosniff"
         assert response.headers["content-security-policy"] == API_CSP
     assert invalid.headers["cache-control"] == "no-store"
+
+
+async def test_the_real_admin_routes_are_never_cached() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=_real_app()), base_url="http://test"
+    ) as client:
+        responses = [
+            await client.get(path)
+            for path in ("/api/admin/users", "/api/admin/reports", "/api/admin/metrics")
+        ]
+
+    for response in responses:
+        assert response.headers["cache-control"] == "no-store"
 
 
 async def test_oversized_tokens_are_rejected_before_any_work() -> None:
