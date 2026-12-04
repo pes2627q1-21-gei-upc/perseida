@@ -1,0 +1,1532 @@
+[
+  {
+    "id": "01a247be-8d01-7001-8000-000000000001",
+    "topic": "constellation",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Quina constel·lació conté les estrelles Betelgeuse i Rigel?",
+        "options": [
+          "Orió",
+          "Taure",
+          "Bessons",
+          "Ca Major"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué constelación contiene las estrellas Betelgeuse y Rigel?",
+        "options": [
+          "Orión",
+          "Tauro",
+          "Géminis",
+          "Can Mayor"
+        ]
+      },
+      "en": {
+        "statement": "Which constellation contains the stars Betelgeuse and Rigel?",
+        "options": [
+          "Orion",
+          "Taurus",
+          "Gemini",
+          "Canis Major"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d02-7002-8000-000000000002",
+    "topic": "constellation",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Sírius, l'estrella més brillant del cel nocturn, és a la constel·lació de…",
+        "options": [
+          "Orió",
+          "Ca Menor",
+          "Lira",
+          "Ca Major"
+        ]
+      },
+      "es": {
+        "statement": "Sirio, la estrella más brillante del cielo nocturno, está en la constelación de…",
+        "options": [
+          "Orión",
+          "Can Menor",
+          "Lira",
+          "Can Mayor"
+        ]
+      },
+      "en": {
+        "statement": "Sirius, the brightest star of the night sky, is in the constellation…",
+        "options": [
+          "Orion",
+          "Canis Minor",
+          "Lyra",
+          "Canis Major"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d03-7003-8000-000000000003",
+    "topic": "constellation",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "L'estrella Polar forma part de quina constel·lació?",
+        "options": [
+          "Óssa Major",
+          "Cassiopea",
+          "Óssa Menor",
+          "Dragó"
+        ]
+      },
+      "es": {
+        "statement": "¿De qué constelación forma parte la estrella Polar?",
+        "options": [
+          "Osa Mayor",
+          "Casiopea",
+          "Osa Menor",
+          "Dragón"
+        ]
+      },
+      "en": {
+        "statement": "Which constellation does Polaris, the North Star, belong to?",
+        "options": [
+          "Ursa Major",
+          "Cassiopeia",
+          "Ursa Minor",
+          "Draco"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d04-7004-8000-000000000004",
+    "topic": "constellation",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "El Carro, les set estrelles en forma de cassola, és part de…",
+        "options": [
+          "Óssa Menor",
+          "Óssa Major",
+          "Bover",
+          "Cefeu"
+        ]
+      },
+      "es": {
+        "statement": "El Carro, las siete estrellas en forma de cazo, forma parte de…",
+        "options": [
+          "Osa Menor",
+          "Osa Mayor",
+          "Boyero",
+          "Cefeo"
+        ]
+      },
+      "en": {
+        "statement": "The Big Dipper, seven stars shaped like a ladle, is part of…",
+        "options": [
+          "Ursa Minor",
+          "Ursa Major",
+          "Boötes",
+          "Cepheus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d05-7005-8000-000000000005",
+    "topic": "constellation",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Quina constel·lació té forma de W (o de M)?",
+        "options": [
+          "Andròmeda",
+          "Cassiopea",
+          "Perseu",
+          "Cigne"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué constelación tiene forma de W (o de M)?",
+        "options": [
+          "Andrómeda",
+          "Casiopea",
+          "Perseo",
+          "Cisne"
+        ]
+      },
+      "en": {
+        "statement": "Which constellation is shaped like a W (or an M)?",
+        "options": [
+          "Andromeda",
+          "Cassiopeia",
+          "Perseus",
+          "Cygnus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d06-7006-8000-000000000006",
+    "topic": "constellation",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Vega és l'estrella més brillant de quina constel·lació?",
+        "options": [
+          "Lira",
+          "Cigne",
+          "Àguila",
+          "Hèrcules"
+        ]
+      },
+      "es": {
+        "statement": "¿Vega es la estrella más brillante de qué constelación?",
+        "options": [
+          "Lira",
+          "Cisne",
+          "Águila",
+          "Hércules"
+        ]
+      },
+      "en": {
+        "statement": "Vega is the brightest star of which constellation?",
+        "options": [
+          "Lyra",
+          "Cygnus",
+          "Aquila",
+          "Hercules"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d07-7007-8000-000000000007",
+    "topic": "constellation",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Quina constel·lació es coneix com la Creu del Nord?",
+        "options": [
+          "Lira",
+          "Àguila",
+          "Creu del Sud",
+          "Cigne"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué constelación se conoce como la Cruz del Norte?",
+        "options": [
+          "Lira",
+          "Águila",
+          "Cruz del Sur",
+          "Cisne"
+        ]
+      },
+      "en": {
+        "statement": "Which constellation is known as the Northern Cross?",
+        "options": [
+          "Lyra",
+          "Aquila",
+          "Crux",
+          "Cygnus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d08-7008-8000-000000000008",
+    "topic": "constellation",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "Antares, l'estrella vermella anomenada «el cor de l'escorpí», és a…",
+        "options": [
+          "Sagitari",
+          "Balança",
+          "Escorpí",
+          "Serpentari"
+        ]
+      },
+      "es": {
+        "statement": "Antares, la estrella roja llamada «el corazón del escorpión», está en…",
+        "options": [
+          "Sagitario",
+          "Libra",
+          "Escorpio",
+          "Ofiuco"
+        ]
+      },
+      "en": {
+        "statement": "Antares, the red star called “the heart of the scorpion”, is in…",
+        "options": [
+          "Sagittarius",
+          "Libra",
+          "Scorpius",
+          "Ophiuchus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d09-7009-8000-000000000009",
+    "topic": "constellation",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "En quina constel·lació hi ha el cúmul de les Plèiades?",
+        "options": [
+          "Orió",
+          "Àries",
+          "Taure",
+          "Perseu"
+        ]
+      },
+      "es": {
+        "statement": "¿En qué constelación está el cúmulo de las Pléyades?",
+        "options": [
+          "Orión",
+          "Aries",
+          "Tauro",
+          "Perseo"
+        ]
+      },
+      "en": {
+        "statement": "Which constellation holds the Pleiades star cluster?",
+        "options": [
+          "Orion",
+          "Aries",
+          "Taurus",
+          "Perseus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d0a-700a-8000-00000000000a",
+    "topic": "constellation",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Quina constel·lació té un gran quadrat de quatre estrelles?",
+        "options": [
+          "Andròmeda",
+          "Pegàs",
+          "Cassiopea",
+          "Aquari"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué constelación tiene un gran cuadrado de cuatro estrellas?",
+        "options": [
+          "Andrómeda",
+          "Pegaso",
+          "Casiopea",
+          "Acuario"
+        ]
+      },
+      "en": {
+        "statement": "Which constellation has a great square of four stars?",
+        "options": [
+          "Andromeda",
+          "Pegasus",
+          "Cassiopeia",
+          "Aquarius"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d0b-700b-8000-00000000000b",
+    "topic": "constellation",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Quina constel·lació surt a les banderes d'Austràlia i de Nova Zelanda?",
+        "options": [
+          "Creu del Sud",
+          "Centaure",
+          "Quilla",
+          "Orió"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué constelación aparece en las banderas de Australia y de Nueva Zelanda?",
+        "options": [
+          "Cruz del Sur",
+          "Centauro",
+          "Quilla",
+          "Orión"
+        ]
+      },
+      "en": {
+        "statement": "Which constellation appears on the flags of Australia and New Zealand?",
+        "options": [
+          "Crux",
+          "Centaurus",
+          "Carina",
+          "Orion"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d0c-700c-8000-00000000000c",
+    "topic": "constellation",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Càstor i Pòl·lux són les estrelles més brillants de…",
+        "options": [
+          "Taure",
+          "Cranc",
+          "Cotxer",
+          "Bessons"
+        ]
+      },
+      "es": {
+        "statement": "Cástor y Pólux son las estrellas más brillantes de…",
+        "options": [
+          "Tauro",
+          "Cáncer",
+          "Auriga",
+          "Géminis"
+        ]
+      },
+      "en": {
+        "statement": "Castor and Pollux are the brightest stars of…",
+        "options": [
+          "Taurus",
+          "Cancer",
+          "Auriga",
+          "Gemini"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d0d-700d-8000-00000000000d",
+    "topic": "constellation",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Règul és l'estrella més brillant de quina constel·lació?",
+        "options": [
+          "Verge",
+          "Cranc",
+          "Bover",
+          "Lleó"
+        ]
+      },
+      "es": {
+        "statement": "¿Régulo es la estrella más brillante de qué constelación?",
+        "options": [
+          "Virgo",
+          "Cáncer",
+          "Boyero",
+          "Leo"
+        ]
+      },
+      "en": {
+        "statement": "Regulus is the brightest star of which constellation?",
+        "options": [
+          "Virgo",
+          "Cancer",
+          "Boötes",
+          "Leo"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d0e-700e-8000-00000000000e",
+    "topic": "constellation",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "Espiga és l'estrella més brillant de quina constel·lació?",
+        "options": [
+          "Lleó",
+          "Balança",
+          "Verge",
+          "Corb"
+        ]
+      },
+      "es": {
+        "statement": "¿Espiga es la estrella más brillante de qué constelación?",
+        "options": [
+          "Leo",
+          "Libra",
+          "Virgo",
+          "Cuervo"
+        ]
+      },
+      "en": {
+        "statement": "Spica is the brightest star of which constellation?",
+        "options": [
+          "Leo",
+          "Libra",
+          "Virgo",
+          "Corvus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d0f-700f-8000-00000000000f",
+    "topic": "constellation",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Arcturus, una de les estrelles més brillants, és a…",
+        "options": [
+          "Óssa Major",
+          "Bover",
+          "Verge",
+          "Corona Boreal"
+        ]
+      },
+      "es": {
+        "statement": "Arturo, una de las estrellas más brillantes, está en…",
+        "options": [
+          "Osa Mayor",
+          "Boyero",
+          "Virgo",
+          "Corona Boreal"
+        ]
+      },
+      "en": {
+        "statement": "Arcturus, one of the brightest stars, is in…",
+        "options": [
+          "Ursa Major",
+          "Boötes",
+          "Virgo",
+          "Corona Borealis"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d10-7010-8000-000000000010",
+    "topic": "planet",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Quin és el planeta més gran del sistema solar?",
+        "options": [
+          "Júpiter",
+          "Saturn",
+          "Neptú",
+          "Urà"
+        ]
+      },
+      "es": {
+        "statement": "¿Cuál es el planeta más grande del sistema solar?",
+        "options": [
+          "Júpiter",
+          "Saturno",
+          "Neptuno",
+          "Urano"
+        ]
+      },
+      "en": {
+        "statement": "Which is the largest planet of the solar system?",
+        "options": [
+          "Jupiter",
+          "Saturn",
+          "Neptune",
+          "Uranus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d11-7011-8000-000000000011",
+    "topic": "planet",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Quin planeta és el més proper al Sol?",
+        "options": [
+          "Mercuri",
+          "Venus",
+          "Mart",
+          "la Terra"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué planeta es el más cercano al Sol?",
+        "options": [
+          "Mercurio",
+          "Venus",
+          "Marte",
+          "la Tierra"
+        ]
+      },
+      "en": {
+        "statement": "Which planet is the closest to the Sun?",
+        "options": [
+          "Mercury",
+          "Venus",
+          "Mars",
+          "Earth"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d12-7012-8000-000000000012",
+    "topic": "planet",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Quin planeta es coneix com el planeta vermell?",
+        "options": [
+          "Venus",
+          "Júpiter",
+          "Mercuri",
+          "Mart"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué planeta se conoce como el planeta rojo?",
+        "options": [
+          "Venus",
+          "Júpiter",
+          "Mercurio",
+          "Marte"
+        ]
+      },
+      "en": {
+        "statement": "Which planet is known as the red planet?",
+        "options": [
+          "Venus",
+          "Jupiter",
+          "Mercury",
+          "Mars"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d13-7013-8000-000000000013",
+    "topic": "planet",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "Quin planeta gira de costat, amb l'eix inclinat uns 98 graus?",
+        "options": [
+          "Neptú",
+          "Saturn",
+          "Urà",
+          "Venus"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué planeta gira de lado, con el eje inclinado unos 98 grados?",
+        "options": [
+          "Neptuno",
+          "Saturno",
+          "Urano",
+          "Venus"
+        ]
+      },
+      "en": {
+        "statement": "Which planet spins on its side, with its axis tilted about 98 degrees?",
+        "options": [
+          "Neptune",
+          "Saturn",
+          "Uranus",
+          "Venus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d14-7014-8000-000000000014",
+    "topic": "planet",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Quin planeta té els anells més grans i visibles?",
+        "options": [
+          "Júpiter",
+          "Saturn",
+          "Urà",
+          "Neptú"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué planeta tiene los anillos más grandes y visibles?",
+        "options": [
+          "Júpiter",
+          "Saturno",
+          "Urano",
+          "Neptuno"
+        ]
+      },
+      "en": {
+        "statement": "Which planet has the largest and most visible rings?",
+        "options": [
+          "Jupiter",
+          "Saturn",
+          "Uranus",
+          "Neptune"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d15-7015-8000-000000000015",
+    "topic": "planet",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "En quin planeta hi ha la Gran Taca Vermella, una tempesta gegant?",
+        "options": [
+          "Saturn",
+          "Júpiter",
+          "Mart",
+          "Neptú"
+        ]
+      },
+      "es": {
+        "statement": "¿En qué planeta está la Gran Mancha Roja, una tormenta gigante?",
+        "options": [
+          "Saturno",
+          "Júpiter",
+          "Marte",
+          "Neptuno"
+        ]
+      },
+      "en": {
+        "statement": "Which planet has the Great Red Spot, a giant storm?",
+        "options": [
+          "Saturn",
+          "Jupiter",
+          "Mars",
+          "Neptune"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d16-7016-8000-000000000016",
+    "topic": "planet",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Quin és el planeta més llunyà del Sol?",
+        "options": [
+          "Neptú",
+          "Urà",
+          "Saturn",
+          "Júpiter"
+        ]
+      },
+      "es": {
+        "statement": "¿Cuál es el planeta más lejano del Sol?",
+        "options": [
+          "Neptuno",
+          "Urano",
+          "Saturno",
+          "Júpiter"
+        ]
+      },
+      "en": {
+        "statement": "Which planet is the farthest from the Sun?",
+        "options": [
+          "Neptune",
+          "Uranus",
+          "Saturn",
+          "Jupiter"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d17-7017-8000-000000000017",
+    "topic": "planet",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "En quin planeta un dia dura més que un any?",
+        "options": [
+          "Mercuri",
+          "Mart",
+          "Júpiter",
+          "Venus"
+        ]
+      },
+      "es": {
+        "statement": "¿En qué planeta un día dura más que un año?",
+        "options": [
+          "Mercurio",
+          "Marte",
+          "Júpiter",
+          "Venus"
+        ]
+      },
+      "en": {
+        "statement": "On which planet does a day last longer than a year?",
+        "options": [
+          "Mercury",
+          "Mars",
+          "Jupiter",
+          "Venus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d18-7018-8000-000000000018",
+    "topic": "planet",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "On és l'Olympus Mons, el volcà més alt del sistema solar?",
+        "options": [
+          "Venus",
+          "la Terra",
+          "Mart",
+          "Mercuri"
+        ]
+      },
+      "es": {
+        "statement": "¿Dónde está el Olympus Mons, el volcán más alto del sistema solar?",
+        "options": [
+          "Venus",
+          "la Tierra",
+          "Marte",
+          "Mercurio"
+        ]
+      },
+      "en": {
+        "statement": "Where is Olympus Mons, the tallest volcano of the solar system?",
+        "options": [
+          "Venus",
+          "Earth",
+          "Mars",
+          "Mercury"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d19-7019-8000-000000000019",
+    "topic": "planet",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "Tità, una lluna amb una atmosfera densa, gira al voltant de…",
+        "options": [
+          "Júpiter",
+          "Urà",
+          "Saturn",
+          "Neptú"
+        ]
+      },
+      "es": {
+        "statement": "Titán, una luna con una atmósfera densa, gira alrededor de…",
+        "options": [
+          "Júpiter",
+          "Urano",
+          "Saturno",
+          "Neptuno"
+        ]
+      },
+      "en": {
+        "statement": "Titan, a moon with a thick atmosphere, orbits…",
+        "options": [
+          "Jupiter",
+          "Uranus",
+          "Saturn",
+          "Neptune"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d1a-701a-8000-00000000001a",
+    "topic": "planet",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Fobos i Deimos són les llunes de quin planeta?",
+        "options": [
+          "Júpiter",
+          "Mart",
+          "Saturn",
+          "Neptú"
+        ]
+      },
+      "es": {
+        "statement": "¿Fobos y Deimos son las lunas de qué planeta?",
+        "options": [
+          "Júpiter",
+          "Marte",
+          "Saturno",
+          "Neptuno"
+        ]
+      },
+      "en": {
+        "statement": "Phobos and Deimos are the moons of which planet?",
+        "options": [
+          "Jupiter",
+          "Mars",
+          "Saturn",
+          "Neptune"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d1b-701b-8000-00000000001b",
+    "topic": "planet",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Quin planeta no té cap lluna, igual que Venus?",
+        "options": [
+          "Mercuri",
+          "Mart",
+          "Urà",
+          "Neptú"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué planeta no tiene ninguna luna, igual que Venus?",
+        "options": [
+          "Mercurio",
+          "Marte",
+          "Urano",
+          "Neptuno"
+        ]
+      },
+      "en": {
+        "statement": "Which planet has no moons, like Venus?",
+        "options": [
+          "Mercury",
+          "Mars",
+          "Uranus",
+          "Neptune"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d1c-701c-8000-00000000001c",
+    "topic": "planet",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Quin planeta es coneix com l'estel del matí o del vespre?",
+        "options": [
+          "Mart",
+          "Júpiter",
+          "Saturn",
+          "Venus"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué planeta se conoce como el lucero del alba o de la tarde?",
+        "options": [
+          "Marte",
+          "Júpiter",
+          "Saturno",
+          "Venus"
+        ]
+      },
+      "en": {
+        "statement": "Which planet is known as the morning or evening star?",
+        "options": [
+          "Mars",
+          "Jupiter",
+          "Saturn",
+          "Venus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d1d-701d-8000-00000000001d",
+    "topic": "planet",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Galileu va descobrir quatre llunes (Io, Europa, Ganimedes i Cal·listo) de…",
+        "options": [
+          "Saturn",
+          "Mart",
+          "Urà",
+          "Júpiter"
+        ]
+      },
+      "es": {
+        "statement": "Galileo descubrió cuatro lunas (Ío, Europa, Ganímedes y Calisto) de…",
+        "options": [
+          "Saturno",
+          "Marte",
+          "Urano",
+          "Júpiter"
+        ]
+      },
+      "en": {
+        "statement": "Galileo discovered four moons (Io, Europa, Ganymede and Callisto) of…",
+        "options": [
+          "Saturn",
+          "Mars",
+          "Uranus",
+          "Jupiter"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d1e-701e-8000-00000000001e",
+    "topic": "planet",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "Quin planeta és menys dens que l'aigua?",
+        "options": [
+          "Júpiter",
+          "Neptú",
+          "Saturn",
+          "Urà"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué planeta es menos denso que el agua?",
+        "options": [
+          "Júpiter",
+          "Neptuno",
+          "Saturno",
+          "Urano"
+        ]
+      },
+      "en": {
+        "statement": "Which planet is less dense than water?",
+        "options": [
+          "Jupiter",
+          "Neptune",
+          "Saturn",
+          "Uranus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d1f-701f-8000-00000000001f",
+    "topic": "phenomenon",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Com es diu quan la Lluna passa entre el Sol i la Terra i amaga el Sol?",
+        "options": [
+          "Eclipsi de Lluna",
+          "Eclipsi de Sol",
+          "Equinocci",
+          "Conjunció"
+        ]
+      },
+      "es": {
+        "statement": "¿Cómo se llama cuando la Luna pasa entre el Sol y la Tierra y oculta el Sol?",
+        "options": [
+          "Eclipse de Luna",
+          "Eclipse de Sol",
+          "Equinoccio",
+          "Conjunción"
+        ]
+      },
+      "en": {
+        "statement": "What is it called when the Moon passes between the Sun and Earth and hides the Sun?",
+        "options": [
+          "Lunar eclipse",
+          "Solar eclipse",
+          "Equinox",
+          "Conjunction"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d20-7020-8000-000000000020",
+    "topic": "phenomenon",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Com es diu quan l'ombra de la Terra cau sobre la Lluna?",
+        "options": [
+          "Eclipsi de Lluna",
+          "Eclipsi de Sol",
+          "Lluna nova",
+          "Trànsit"
+        ]
+      },
+      "es": {
+        "statement": "¿Cómo se llama cuando la sombra de la Tierra cae sobre la Luna?",
+        "options": [
+          "Eclipse de Luna",
+          "Eclipse de Sol",
+          "Luna nueva",
+          "Tránsito"
+        ]
+      },
+      "en": {
+        "statement": "What is it called when Earth's shadow falls on the Moon?",
+        "options": [
+          "Lunar eclipse",
+          "Solar eclipse",
+          "New moon",
+          "Transit"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d21-7021-8000-000000000021",
+    "topic": "phenomenon",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Què són les «estrelles fugaces»?",
+        "options": [
+          "Meteors",
+          "Cometes",
+          "Aurores",
+          "Supernoves"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué son las «estrellas fugaces»?",
+        "options": [
+          "Meteoros",
+          "Cometas",
+          "Auroras",
+          "Supernovas"
+        ]
+      },
+      "en": {
+        "statement": "What are “shooting stars”?",
+        "options": [
+          "Meteors",
+          "Comets",
+          "Auroras",
+          "Supernovae"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d22-7022-8000-000000000022",
+    "topic": "phenomenon",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "En quin mes arriba al màxim la pluja d'estels de les Perseides?",
+        "options": [
+          "Desembre",
+          "Abril",
+          "Gener",
+          "Agost"
+        ]
+      },
+      "es": {
+        "statement": "¿En qué mes llega a su máximo la lluvia de estrellas de las Perseidas?",
+        "options": [
+          "Diciembre",
+          "Abril",
+          "Enero",
+          "Agosto"
+        ]
+      },
+      "en": {
+        "statement": "In which month does the Perseid meteor shower peak?",
+        "options": [
+          "December",
+          "April",
+          "January",
+          "August"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d23-7023-8000-000000000023",
+    "topic": "phenomenon",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "Com es diuen les llums de colors del cel prop dels pols, causades pel vent solar?",
+        "options": [
+          "Halo solar",
+          "Llum zodiacal",
+          "Aurora",
+          "Núvols noctilucents"
+        ]
+      },
+      "es": {
+        "statement": "¿Cómo se llaman las luces de colores del cielo cerca de los polos, causadas por el viento solar?",
+        "options": [
+          "Halo solar",
+          "Luz zodiacal",
+          "Aurora",
+          "Nubes noctilucentes"
+        ]
+      },
+      "en": {
+        "statement": "What are the coloured lights in the sky near the poles, caused by the solar wind?",
+        "options": [
+          "Solar halo",
+          "Zodiacal light",
+          "Aurora",
+          "Noctilucent clouds"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d24-7024-8000-000000000024",
+    "topic": "phenomenon",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Com es diu l'explosió d'una estrella molt massiva al final de la seva vida?",
+        "options": [
+          "Púlsar",
+          "Supernova",
+          "Nebulosa planetària",
+          "Nana blanca"
+        ]
+      },
+      "es": {
+        "statement": "¿Cómo se llama la explosión de una estrella muy masiva al final de su vida?",
+        "options": [
+          "Púlsar",
+          "Supernova",
+          "Nebulosa planetaria",
+          "Enana blanca"
+        ]
+      },
+      "en": {
+        "statement": "What is the explosion of a very massive star at the end of its life called?",
+        "options": [
+          "Pulsar",
+          "Supernova",
+          "Planetary nebula",
+          "White dwarf"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d25-7025-8000-000000000025",
+    "topic": "phenomenon",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Quin dia de l'any té més hores de sol a l'hemisferi nord?",
+        "options": [
+          "Solstici d'hivern",
+          "Solstici d'estiu",
+          "Equinocci de primavera",
+          "Equinocci de tardor"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué día del año tiene más horas de sol en el hemisferio norte?",
+        "options": [
+          "Solsticio de invierno",
+          "Solsticio de verano",
+          "Equinoccio de primavera",
+          "Equinoccio de otoño"
+        ]
+      },
+      "en": {
+        "statement": "Which day of the year has the most daylight in the northern hemisphere?",
+        "options": [
+          "Winter solstice",
+          "Summer solstice",
+          "Spring equinox",
+          "Autumn equinox"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d26-7026-8000-000000000026",
+    "topic": "phenomenon",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Com es diuen els dos dies de l'any en què el dia i la nit duren gairebé el mateix?",
+        "options": [
+          "Equinoccis",
+          "Solsticis",
+          "Periheli i afeli",
+          "Llunes plenes"
+        ]
+      },
+      "es": {
+        "statement": "¿Cómo se llaman los dos días del año en que el día y la noche duran casi lo mismo?",
+        "options": [
+          "Equinoccios",
+          "Solsticios",
+          "Perihelio y afelio",
+          "Lunas llenas"
+        ]
+      },
+      "en": {
+        "statement": "What are the two days of the year when day and night last almost the same called?",
+        "options": [
+          "Equinoxes",
+          "Solstices",
+          "Perihelion and aphelion",
+          "Full moons"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d27-7027-8000-000000000027",
+    "topic": "phenomenon",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Com es diu quan Mercuri o Venus passen per davant del Sol, vistos des de la Terra?",
+        "options": [
+          "Ocultació",
+          "Oposició",
+          "Conjunció",
+          "Trànsit"
+        ]
+      },
+      "es": {
+        "statement": "¿Cómo se llama cuando Mercurio o Venus pasan por delante del Sol, vistos desde la Tierra?",
+        "options": [
+          "Ocultación",
+          "Oposición",
+          "Conjunción",
+          "Tránsito"
+        ]
+      },
+      "en": {
+        "statement": "What is it called when Mercury or Venus passes in front of the Sun, seen from Earth?",
+        "options": [
+          "Occultation",
+          "Opposition",
+          "Conjunction",
+          "Transit"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d28-7028-8000-000000000028",
+    "topic": "phenomenon",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "En quina fase la Lluna no es veu perquè és entre la Terra i el Sol?",
+        "options": [
+          "Lluna plena",
+          "Quart creixent",
+          "Lluna nova",
+          "Quart minvant"
+        ]
+      },
+      "es": {
+        "statement": "¿En qué fase la Luna no se ve porque está entre la Tierra y el Sol?",
+        "options": [
+          "Luna llena",
+          "Cuarto creciente",
+          "Luna nueva",
+          "Cuarto menguante"
+        ]
+      },
+      "en": {
+        "statement": "In which phase is the Moon not visible because it is between Earth and the Sun?",
+        "options": [
+          "Full moon",
+          "First quarter",
+          "New moon",
+          "Last quarter"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d29-7029-8000-000000000029",
+    "topic": "phenomenon",
+    "correct_option": 2,
+    "translations": {
+      "ca": {
+        "statement": "Com es diu una lluna plena que coincideix amb el punt de l'òrbita més proper a la Terra?",
+        "options": [
+          "Lluna blava",
+          "Lluna de sang",
+          "Superlluna",
+          "Lluna de la collita"
+        ]
+      },
+      "es": {
+        "statement": "¿Cómo se llama una luna llena que coincide con el punto de la órbita más cercano a la Tierra?",
+        "options": [
+          "Luna azul",
+          "Luna de sangre",
+          "Superluna",
+          "Luna de la cosecha"
+        ]
+      },
+      "en": {
+        "statement": "What is a full moon at the point of its orbit closest to Earth called?",
+        "options": [
+          "Blue moon",
+          "Blood moon",
+          "Supermoon",
+          "Harvest moon"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d2a-702a-8000-00000000002a",
+    "topic": "phenomenon",
+    "correct_option": 1,
+    "translations": {
+      "ca": {
+        "statement": "Què causa les estacions de l'any a la Terra?",
+        "options": [
+          "La distància al Sol",
+          "La inclinació de l'eix de la Terra",
+          "L'activitat del Sol",
+          "La posició de la Lluna"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué causa las estaciones del año en la Tierra?",
+        "options": [
+          "La distancia al Sol",
+          "La inclinación del eje de la Tierra",
+          "La actividad del Sol",
+          "La posición de la Luna"
+        ]
+      },
+      "en": {
+        "statement": "What causes the seasons on Earth?",
+        "options": [
+          "The distance to the Sun",
+          "The tilt of Earth's axis",
+          "The activity of the Sun",
+          "The position of the Moon"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d2b-702b-8000-00000000002b",
+    "topic": "phenomenon",
+    "correct_option": 0,
+    "translations": {
+      "ca": {
+        "statement": "Què causa sobretot les marees dels oceans?",
+        "options": [
+          "La gravetat de la Lluna",
+          "El vent",
+          "La calor del Sol",
+          "Els terratrèmols"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué causa sobre todo las mareas de los océanos?",
+        "options": [
+          "La gravedad de la Luna",
+          "El viento",
+          "El calor del Sol",
+          "Los terremotos"
+        ]
+      },
+      "en": {
+        "statement": "What mainly causes the ocean tides?",
+        "options": [
+          "The Moon's gravity",
+          "The wind",
+          "The Sun's heat",
+          "Earthquakes"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d2c-702c-8000-00000000002c",
+    "topic": "phenomenon",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Cap a on apunta sempre la cua d'un cometa?",
+        "options": [
+          "Cap al Sol",
+          "Cap a la Terra",
+          "Darrere seu, segons el moviment",
+          "En direcció contrària al Sol"
+        ]
+      },
+      "es": {
+        "statement": "¿Hacia dónde apunta siempre la cola de un cometa?",
+        "options": [
+          "Hacia el Sol",
+          "Hacia la Tierra",
+          "Detrás, según su movimiento",
+          "En dirección contraria al Sol"
+        ]
+      },
+      "en": {
+        "statement": "Which way does a comet's tail always point?",
+        "options": [
+          "Towards the Sun",
+          "Towards Earth",
+          "Behind it, along its path",
+          "Away from the Sun"
+        ]
+      }
+    }
+  },
+  {
+    "id": "01a247be-8d2d-702d-8000-00000000002d",
+    "topic": "phenomenon",
+    "correct_option": 3,
+    "translations": {
+      "ca": {
+        "statement": "Què és la franja blanquinosa de la Via Làctia que es veu al cel fosc?",
+        "options": [
+          "Una nebulosa gegant",
+          "La cua d'un cometa",
+          "Núvols de gel a l'atmosfera",
+          "La nostra galàxia vista de cantó"
+        ]
+      },
+      "es": {
+        "statement": "¿Qué es la franja blanquecina de la Vía Láctea que se ve en el cielo oscuro?",
+        "options": [
+          "Una nebulosa gigante",
+          "La cola de un cometa",
+          "Nubes de hielo en la atmósfera",
+          "Nuestra galaxia vista de canto"
+        ]
+      },
+      "en": {
+        "statement": "What is the whitish band of the Milky Way seen in a dark sky?",
+        "options": [
+          "A giant nebula",
+          "A comet's tail",
+          "Ice clouds in the atmosphere",
+          "Our galaxy seen edge-on"
+        ]
+      }
+    }
+  }
+]
