@@ -151,6 +151,60 @@ describe('Toast (TG-66)', () => {
   });
 });
 
+describe('Toast while it fades out (TG-66, review of the PR 3)', () => {
+  // The fade is shorter than a second (theme.duration.fast).
+  const FADE_MS = 120;
+
+  /** The id of the last timer started with `delay`, from a spy on setTimeout. */
+  function timerOf(spy: jest.SpyInstance, delay: number): unknown {
+    const index = spy.mock.calls.map(([, ms]) => ms).lastIndexOf(delay);
+    expect(index).toBeGreaterThanOrEqual(0);
+    return spy.mock.results[index]!.value;
+  }
+
+  it('touching it cancels the 4 s timer: there is no second leave', async () => {
+    const start = jest.spyOn(globalThis, 'setTimeout');
+    const cancel = jest.spyOn(globalThis, 'clearTimeout');
+    await renderHost();
+    await show();
+    const fourSeconds = timerOf(start, DURATION_MS);
+
+    await fireEvent.press(screen.getByText(TEXT));
+
+    expect(screen.getByText(TEXT)).toBeOnTheScreen();
+    expect(cancel).toHaveBeenCalledWith(fourSeconds);
+  });
+
+  it('unmounting the host in the middle of the fade leaves no timer running', async () => {
+    const start = jest.spyOn(globalThis, 'setTimeout');
+    const cancel = jest.spyOn(globalThis, 'clearTimeout');
+    const { unmount } = await renderHost();
+    await show();
+    await fireEvent.press(screen.getByText(TEXT));
+    const fade = timerOf(start, FADE_MS);
+
+    await unmount();
+
+    expect(cancel).toHaveBeenCalledWith(fade);
+  });
+
+  it('a new toast that comes while the last one fades is shown whole, for its own 4 s', async () => {
+    await renderHost();
+    await show('Primer');
+    await fireEvent.press(screen.getByText('Primer'));
+
+    await show('Segon');
+    await advance(FADE_MS);
+
+    expect(screen.queryByText('Primer')).toBeNull();
+    expect(screen.getByText('Segon')).toBeOnTheScreen();
+    await advance(DURATION_MS - FADE_MS - 1);
+    expect(screen.getByText('Segon')).toBeOnTheScreen();
+    await advance(1000);
+    expect(screen.queryByText('Segon')).toBeNull();
+  });
+});
+
 describe('Toast on iOS and Android (TG-66)', () => {
   // VoiceOver has no live regions. jest-expo already mocks announceForAccessibility, so each test
   // clears the calls of the previous ones.
