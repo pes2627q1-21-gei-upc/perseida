@@ -6,7 +6,7 @@
 # un paquet de prova muntat a /admin, com el volum `admin_dist`.
 #
 # Comprova:
-#   1. /admin/ està aïllat entre orígens (`crossOriginIsolated`): COOP same-origin i COEP
+#   1. /admin/ envia les capçaleres que aïllen la pàgina (`crossOriginIsolated` al navegador; aquí no es pot executar): COOP same-origin i COEP
 #      credentialless (no require-corp: les imatges de tercers sense CORP es continuen veient).
 #   2. La CSP permet compilar WebAssembly ('wasm-unsafe-eval') i res més: ni 'unsafe-eval'
 #      ni 'unsafe-inline' a script-src, i la resta de capçaleres del panell hi continuen.
@@ -163,4 +163,4 @@ code="$(fetch route /admin/panel)"
 [ "$code" = "200" ] || fail "/admin/panel ha retornat $code"
 [ "$(cat "$WORK_DIR/route-body")" = "<html>panell</html>" ] || fail "/admin/panel no torna l'index.html"
 
-echo "OK: /admin/ aïllat entre orígens (COOP + COEP credentialless), CSP amb 'wasm-unsafe-eval' i .wasm com a application/wasm"
+echo "OK: /admin/ amb COOP + COEP credentialless, CSP amb 'wasm-unsafe-eval' i worker-src 'self' blob:, i .wasm com a application/wasm"
