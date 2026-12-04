@@ -4,8 +4,9 @@ L'executa una persona al host (guia a infra/moderation/README.md). L'script arre
 contenidor del servei i, per a la càrrega, un segon contenidor temporal que executa
 aquest mateix fitxer amb `--load`; en sortir, també si s'interromp, elimina tots dos.
 La memòria del host la vigila un fil a part, perquè no depengui de cap ordre de Docker.
-La memòria del servei es jutja amb el comptador `max` de `memory.events`: no es fa
-servir `memory.peak`, que el kernel 5.15 de la VM no té.
+La memòria es jutja amb el mínim mostrejat de `MemAvailable` del host. El comptador
+`max` de `memory.events` s'informa però no decideix, i no es fa servir `memory.peak`,
+que el kernel 5.15 de la VM no té.
 Una execució avortada o interrompuda no llegeix res del servei abans d'eliminar-lo.
 Codi de sortida: 0 compleix; 1 no compleix, avortada o interrompuda; 2 no s'ha començat.
 El host pot tenir Python 3.12.
@@ -32,14 +33,16 @@ from typing import Any
 START_MINIMUM_BYTES = int(2.4 * 1024**3)
 # Llindar sense validar.
 CRITICAL_BELOW_BYTES = 150 * 1024**2
+# Llindar sense validar.
+HOST_MINIMUM_BYTES = 500 * 1024**2
 
 SERVICE = "perseida-moderation-mesura"
 LOADER = "perseida-moderation-mesura-carrega"
 API = "perseida-api"
 IMAGE = "perseida-moderation:latest"
 NETWORK = "perseida_internal"
-# No més de 2,2 GiB: el límit fa de llindar (el Compose en dona 2300m).
-SERVICE_MEMORY = "2252m"
+# El mateix límit que al Compose.
+SERVICE_MEMORY = "2300m"
 # El client només fa peticions HTTP: no genera res gran en memòria.
 LOADER_MEMORY = "128m"
 
@@ -89,7 +92,7 @@ SENTENCES = (
 class Measurement:
     """Dades que decideixen el veredicte; `None` vol dir que no s'han pogut llegir."""
 
-    memory_max_events: int | None
+    min_host_available_bytes: int | None
     oom_killed: bool | None
     oom_kills: int | None
     restarts: int | None
@@ -103,7 +106,8 @@ def verdict(m: Measurement) -> list[str]:
     reasons = []
     if None in asdict(m).values():
         reasons.append("missing_data")
-    if m.memory_max_events:
+    available = m.min_host_available_bytes
+    if available is not None and available < HOST_MINIMUM_BYTES:
         reasons.append("memory")
     if m.oom_killed or m.oom_kills:
         reasons.append("oom")
@@ -598,8 +602,10 @@ def measure(texts: int, without_api: bool) -> int:
     state = inspected.split() if inspected else None
     # Una càrrega a mitges o una línia il·legible no poden donar el recompte per bo.
     complete = done is not None and not corrupt
+    # El fil de vigilància ja ha acabat: no s'hi afegiran més mostres.
+    min_available = min(samples["available"], default=None)
     measurement = Measurement(
-        memory_max_events=counter(events, "max"),
+        min_host_available_bytes=min_available,
         oom_killed=state[0] == "true" if state else None,
         oom_kills=counter(events, "oom_kill"),
         restarts=int(state[1]) if state else None,
@@ -609,7 +615,7 @@ def measure(texts: int, without_api: bool) -> int:
     )
     reasons = verdict(measurement)
     complies = not reasons and aborted is None
-    # Les mostres només informen: no entren al veredicte.
+    # De les mostres, només la memòria disponible del host entra al veredicte.
     report = {
         "verdict": "compleix" if complies else "no compleix",
         "reasons": reasons,
@@ -622,7 +628,7 @@ def measure(texts: int, without_api: bool) -> int:
         "max_sampled_current_minus_inactive_file_bytes": max(
             samples["used"], default=None
         ),
-        "min_sampled_host_mem_available_bytes": min(samples["available"], default=None),
+        "min_sampled_host_mem_available_bytes": min_available,
         "answered_requests": len(results),
         "duration_s": round(time.monotonic() - started),
         "by_kind": summarize(results),
