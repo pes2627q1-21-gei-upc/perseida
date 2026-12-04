@@ -482,6 +482,32 @@ El CD compila el panel y lo deja en el volumen `admin_dist`; no se hace nada a m
 
 Test: `bash infra/scripts/test-admin-dist.sh` (necesita Docker; la CI lo ejecuta en el job `proxy`). Usa un volumen de prueba y nunca toca el de producción.
 
+### Base de datos local de la app web (expo-sqlite, TG-66)
+
+La app guarda una base de datos SQLite local también en la web (React Native Web, el mismo paquete que el panel de administración). `expo-sqlite` ejecuta SQLite como WebAssembly en un worker y necesita `SharedArrayBuffer`, así que la página tiene que estar aislada entre orígenes. El bloque `location ^~ /admin/` de `nginx-proxy-manager/static.conf` añade:
+
+- `Cross-Origin-Embedder-Policy: credentialless` (junto al `Cross-Origin-Opener-Policy: same-origin` que ya estaba). `credentialless`, no `require-corp`: las imágenes de terceros sin `Cross-Origin-Resource-Policy` (APOD, teselas del mapa, avatares de Google) se siguen cargando, solo que sin cookies. Safari no soporta `credentialless`: allí la página no queda aislada.
+- `'wasm-unsafe-eval'` en `script-src`: permite compilar WebAssembly; `eval()` sigue bloqueado.
+- Un `location ~* \.wasm$` anidado que sirve los `.wasm` como `application/wasm`: el `mime.types` de la imagen de NPM no tiene `wasm` y los enviaría como `application/octet-stream`. Un `.wasm` que no está en el paquete da 404.
+
+En desarrollo, `frontend/metro.config.js` envía las mismas dos cabeceras desde el servidor de Metro y empaqueta los `.wasm` como asset (documentación de Expo, expo-sqlite, *Web setup*).
+
+**Después del primer despliegue que lo traiga**, vuelve a pegar el `static.conf` nuevo en *Advanced* (sustituye la copia vieja, no añadas una segunda) y comprueba:
+
+```bash
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -i '^cross-origin'
+# Cross-Origin-Opener-Policy: same-origin
+# Cross-Origin-Embedder-Policy: credentialless
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "script-src [^;]*"
+# script-src 'self' 'wasm-unsafe-eval'
+curl -sI "https://perseida.duckdns.org:40431/admin/assets/<ruta del .wasm en el paquete>" | grep -i '^content-type'
+# Content-Type: application/wasm
+```
+
+La ruta del `.wasm` está en el paquete (`find <paquete> -name '*.wasm'` después de `expo export --platform web`). En la consola del navegador de `/admin/`, `crossOriginIsolated` tiene que ser `true` (Chrome, Edge, Firefox).
+
+Test: `bash infra/scripts/test-admin-headers.sh` (necesita Docker; la CI lo ejecuta en el job `proxy`). Sirve un paquete de prueba con `static.conf` y el `mime.types` de la imagen de NPM.
+
 ### Volúmenes
 
 - `media_data` es compartido: `api` escribe en él la multimedia de los usuarios y NPM lo monta en lectura en `/media`.
