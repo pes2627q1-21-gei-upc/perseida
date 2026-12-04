@@ -197,3 +197,30 @@ describe('a STALE_WRITE whose current post has no id (TG-66, review of the PR 3)
     },
   );
 });
+
+describe('a STALE_WRITE of a post in a list of several pages (TG-66, review of the PR 3)', () => {
+  it('changes only that post, wherever it is, and leaves the rest as they were', () => {
+    const third = makePost(3);
+    queryClient.setQueryData(postKeys.list(EVENT_ID), {
+      pages: [
+        { items: [OTHER], next_cursor: 'c1' },
+        { items: [POST, third], next_cursor: null },
+      ],
+      pageParams: [undefined, 'c1'],
+    });
+    const current = makePost(1, { text: 'Canviat abans', edited_at: AT });
+
+    executor('post.update').onStale!(
+      entry('post.update', POST.id, { event_id: EVENT_ID, client_updated_at: AT }),
+      current,
+    );
+
+    expect(queryClient.getQueryData(postKeys.list(EVENT_ID))).toEqual({
+      pages: [
+        { items: [OTHER], next_cursor: 'c1' },
+        { items: [current, third], next_cursor: null },
+      ],
+      pageParams: [undefined, 'c1'],
+    });
+  });
+});

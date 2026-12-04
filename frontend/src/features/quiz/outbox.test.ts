@@ -126,3 +126,21 @@ describe('registerQuizExecutors (TG-66)', () => {
     expect(queryClient.getQueryState(quizKeys.today('ca'))?.isInvalidated).toBe(false);
   });
 });
+
+describe('quiz.answer, what it marks stale (TG-66, review of the PR 3)', () => {
+  it('invalidates the question in the other languages only, not in the one of the answer', () => {
+    expect(executor().invalidates(entry)).toEqual([quizKeys.today('es'), quizKeys.today('en')]);
+  });
+
+  it('another error invalidates the question in no language', async () => {
+    queryClient.setQueryData(quizKeys.today('es'), { ...quizQuestion, language: 'es' });
+    answer = () => problemResponse(503, 'SESSION_UNAVAILABLE');
+
+    await executor()
+      .send(entry)
+      .catch(() => undefined);
+
+    expect(queryClient.getQueryState(quizKeys.today('ca'))?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(quizKeys.today('es'))?.isInvalidated).toBe(false);
+  });
+});
