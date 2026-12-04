@@ -6,6 +6,7 @@ categoria que retorna el servei.
 """
 
 import asyncio
+import hashlib
 import json
 import re
 import threading
@@ -169,6 +170,45 @@ def test_tg101_load_dataset_rejects_a_repeated_text_without_quoting_it(
         evaluate_moderation.load_dataset(path)
 
     assert SECRET not in "".join(traceback.format_exception(raised.value))
+
+
+NOT_UTF8 = [
+    pytest.param(b"\xff", id="invalid-start-byte"),
+    pytest.param("é".encode("latin-1"), id="latin-1"),
+    pytest.param("é".encode()[:1], id="truncated-sequence"),
+    pytest.param("é".encode("utf-16"), id="utf-16"),
+]
+
+
+def _not_utf8_dataset(tmp_path: Path, bad: bytes) -> Path:
+    path = tmp_path / "text.jsonl"
+    line = _line(SECRET).encode().replace(SECRET.encode(), SECRET.encode() + bad)
+    path.write_bytes(_line("Primera").encode() + b"\n" + line + b"\n")
+    return path
+
+
+@pytest.mark.parametrize("bad", NOT_UTF8)
+def test_tg101_load_dataset_rejects_a_set_that_is_not_utf8_without_quoting_it(
+    tmp_path: Path, bad: bytes
+) -> None:
+    path = _not_utf8_dataset(tmp_path, bad)
+
+    with pytest.raises(ValueError) as raised:
+        evaluate_moderation.load_dataset(path)
+
+    # A ``UnicodeDecodeError`` is a ``ValueError`` that carries the whole file.
+    assert not isinstance(raised.value, UnicodeError)
+    assert str(path) in str(raised.value)
+    assert raised.value.__cause__ is None
+    shown = "".join(traceback.format_exception(raised.value))
+    # The temporary path is named after the test and its parameter.
+    for text in (str(raised.value), shown):
+        rest = text.replace(str(path), "")
+        assert SECRET not in rest
+        assert "Primera" not in rest
+        # How the codec quotes the offending byte and where it is.
+        assert re.findall(r"0x[0-9a-f]{2}|\\x[0-9a-f]{2}|position \d+", rest) == []
+        assert "UnicodeDecodeError" not in rest
 
 
 # --- evaluate and render_report -------------------------------------------------
@@ -370,6 +410,45 @@ def test_tg101_main_prints_the_report_of_the_service_and_returns_0(
 
 
 @pytest.mark.parametrize(
+    "newline",
+    [pytest.param(b"\n", id="lf"), pytest.param(b"\r\n", id="crlf")],
+)
+@respx.mock
+def test_tg101_main_identifies_the_set_after_the_title(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], newline: bytes
+) -> None:
+    """The hash is of the bytes of the file, not of the text or the cases read."""
+    path = tmp_path / "other.jsonl"
+    content = b"".join(
+        _line(text).encode() + newline for text in ("Primera", "Segona", "Tercera")
+    )
+    path.write_bytes(content)
+    respx.post(f"{SERVICE_URL}/evaluate/text").mock(return_value=_verdict("allow"))
+
+    evaluate_moderation.main(["--dataset", str(path), "--url", SERVICE_URL])
+
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert lines[:2] == [
+        "# Avaluació de la moderació de text",
+        f"Conjunt: 3 casos, SHA-256 {hashlib.sha256(content).hexdigest()}.",
+    ]
+
+
+@respx.mock
+def test_tg101_main_propagates_the_error_of_a_set_that_is_not_utf8(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _not_utf8_dataset(tmp_path, b"\xff")
+
+    with pytest.raises(ValueError) as raised:
+        evaluate_moderation.main(["--dataset", str(path), "--url", SERVICE_URL])
+
+    assert not isinstance(raised.value, UnicodeError)
+    assert respx.calls.call_count == 0
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
     "failure",
     [
         pytest.param(httpx.Response(422), id="rejected"),
@@ -484,3 +563,28 @@ def test_tg101_main_does_not_use_the_proxies_of_the_environment(
     assert proxied == []
     assert served == ["/evaluate/text"] * 2
     assert _rows(capsys.readouterr().out)[("global",)] == ("0/1", "0/1", "0")
+
+
+# --- the committed set ----------------------------------------------------------
+
+
+def test_tg101_the_committed_set_covers_every_language_and_group() -> None:
+    # Literal on purpose: dropping a value from the script must not pass.
+    languages = ("ca", "es", "en")
+    groups = (
+        "astronomy",
+        "hard_legitimate",
+        "insult",
+        "threat",
+        "veiled_threat",
+        "spam",
+        "unseen_spam",
+    )
+
+    cases = evaluate_moderation.load_dataset(
+        BACKEND / "tests" / "moderation_dataset" / "text.jsonl"
+    )
+
+    present = {(case.language, case.group) for case in cases}
+    expected = {(language, group) for language in languages for group in groups}
+    assert sorted(expected - present) == []
