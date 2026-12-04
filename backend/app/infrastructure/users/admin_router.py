@@ -139,7 +139,12 @@ async def list_admin_users(
     service: UserAdminServiceDep,
     q: Annotated[
         str | None,
-        Query(max_length=100, description="Text a cercar al correu o al nom"),
+        Query(
+            max_length=100,
+            # ADR-0024: PostgreSQL rebutja el NUL; es valida al límit (422, no 500)
+            pattern=r"^[^\x00]*$",
+            description="Text a cercar al correu o al nom",
+        ),
     ] = None,
     status_filter: Annotated[
         AccountStatus | None, Query(alias="status", description="Estat del compte")
