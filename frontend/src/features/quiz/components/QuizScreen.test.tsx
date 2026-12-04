@@ -15,6 +15,7 @@ import {
 import QuizRoute from '../../../app/(app)/quiz';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
+import { quizKeys } from '../hooks/useQuiz';
 
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -313,6 +314,38 @@ describe('Quiz screen', () => {
       ).toBeTruthy();
       expect(option('Venus')).toBeChecked();
       expect(await postedBodies(fetchSpy)).toEqual([]);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('TG-66 a new question after an answer saved for later can be answered, without the notice', async () => {
+    mockApi([() => jsonResponse(quizQuestion)], [() => jsonResponse(rightResult, 201)]);
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+    await fireEvent.press(option('Venus'));
+
+    try {
+      onlineManager.setOnline(false);
+      await fireEvent.press(screen.getByRole('button', { name: SUBMIT }));
+      await screen.findByText('Resposta desada. Veuràs el resultat quan tinguis connexió.');
+
+      // A new UTC day: the question of the day changes.
+      await act(async () => {
+        client.setQueryData(quizKeys.today('ca'), nextQuizQuestion);
+      });
+
+      expect(await screen.findByText(nextQuizQuestion.statement)).toBeTruthy();
+      expect(
+        screen.queryByText('Resposta desada. Veuràs el resultat quan tinguis connexió.'),
+      ).toBeNull();
+      for (const text of nextQuizQuestion.options) {
+        expect(option(text)).toBeEnabled();
+      }
+      await fireEvent.press(option('Saturn'));
+      expect(option('Saturn')).toBeChecked();
+      expect(screen.getByRole('button', { name: SUBMIT })).toBeEnabled();
     } finally {
       onlineManager.setOnline(true);
     }
