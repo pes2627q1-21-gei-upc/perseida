@@ -2,8 +2,8 @@
 titol: "Estratègia de proves"
 tipus: convencio
 estat: vigent
-data: "2026-11-21"
-us: ["TG-85", "TG-35", "TG-353", "TG-360", "TG-359", "TG-628", "TG-450", "TG-652", "TG-385", "TG-362", "TG-383", "TG-384", "TG-657", "TG-59"]
+data: "2026-12-02"
+us: ["TG-85", "TG-35", "TG-353", "TG-360", "TG-359", "TG-628", "TG-450", "TG-652", "TG-385", "TG-362", "TG-383", "TG-384", "TG-657", "TG-59", "TG-101"]
 font: "TG-657 (retroalimentació de testing, 22/11/2026); memòria §2.5, §2.9.3; .github/workflows/ci.yml (PR #24, PR #80); ADR-0028 (TG-353); TG-359; decisió de la persona responsable a TG-628 (17/11/2026); review de la PR #109 (TG-64, tasca #450, 2026-11-18); TG-652; TG-385 (exclusió dels estils de Stryker, aprovada per la persona responsable el 18/11/2026); TG-362 (tasca TG-381: pytest-randomly i pytest-xdist; tasca TG-382: quarantena sense reintents, 20/11/2026; tasca TG-383: bandit i pip-audit, 21/11/2026; tasca TG-384: `pnpm audit`, 21/11/2026; `pnpm audit` bloquejant per decisió de l'equip al xat de l'equip, 21/11/2026)"
 etiquetes: [convencio, testing, tdd, cobertura, mutation, nfr]
 ---
@@ -140,7 +140,7 @@ pnpm audit --prod --audit-level=high
 - `backend/tests/fixtures/`: respostes enregistrades de les APIs de la NASA i de meteorologia (JSON) i punts d'observació d'exemple.
 - `backend/tests/factories/`: generadors d'usuaris, esdeveniments, missatges i fites.
 - `backend/tests/fakes/`: fakes dels ports.
-- `backend/tests/moderation_dataset/`: joc etiquetat per avaluar Kev-4B en català, castellà i anglès.
+- `backend/tests/moderation_dataset/`: joc etiquetat per avaluar la moderació en català, castellà i anglès.
 - `frontend/__mocks__/`: respostes simulades de l'API.
 
 ## Cobertura

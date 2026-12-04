@@ -10,6 +10,9 @@ etiquetes: [adr, xat, postgres, redis, outbox]
 
 # ADR-0034 · Outbox transaccional per al xat directe
 
+> [!info] Actualització (TG-101, 03/12/2026)
+> [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]: quan TG-81 connecti el moderador real, un missatge directe pendent o marcat no es difondrà. L'encaix amb l'outbox es defineix a TG-81.
+
 ## Context
 
 PostgreSQL i Redis Pub/Sub no comparteixen una transacció. No es pot garantir que el missatge es desi si i només si es publica quan hi ha caigudes o temps d'espera amb resultat desconegut. El criteri 14 de TG-65 exigia aquesta garantia; la persona responsable ha triat explícitament el compromís següent.
