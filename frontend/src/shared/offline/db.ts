@@ -6,6 +6,8 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
+import { clearMemoryOutbox } from './memoryOutboxStore';
+
 const DB_NAME = 'perseida-offline.db';
 
 const MIGRATION_V1 = `
@@ -67,8 +69,10 @@ export function openOfflineDb(): Promise<SQLiteDatabase> {
 
 /** Deletes the offline data of every person (logout or INVALID_SESSION, criteri 7). */
 export async function wipeOfflineDb(): Promise<void> {
-  // Without persistence nothing was stored on the device.
-  if (!isOfflineStoragePersistent()) return;
+  if (!isOfflineStoragePersistent()) {
+    clearMemoryOutbox();
+    return;
+  }
   const db = await openOfflineDb();
   await db.execAsync('DELETE FROM outbox; DELETE FROM query_cache;');
 }
