@@ -4,7 +4,7 @@ tipus: sessio
 estat: vigent
 data: "2026-12-02"
 us: ["TG-55"]
-font: "Taiga: US TG-55 (tasques #804 i les de la pila de PR); decisions d'Oriol (02/12/2026); codi a backend/app/*/events/ i frontend/src/features/events/"
+font: "Taiga: US TG-55 (tasques #804 i les de la pila de PR); decisions d'Oriol (02/12/2026 i review del 04/12/2026); codi a backend/app/*/events/ i frontend/src/features/events/"
 etiquetes: [sessio, sprint-3, esdeveniments, fitxa-tecnica]
 ---
 
@@ -21,16 +21,16 @@ TG-55 es lliura com una pila de quatre PR apilades (`gh stack`), cadascuna amb T
 | Onada | Branca | Contingut |
 |---|---|---|
 | PR1 | `feature/TG-55-backend-model` | Value objects i ports del domini, columna `technical_data` (migració `73b992c432d4`), càlcul lunar amb Skyfield, mapper de Launch Library 2 i dades de pluges al catàleg |
-| PR2 | `feature/TG-55-backend-endpoint` | Circumstàncies locals d'eclipsi de l'USNO, catàleg d'explicacions, `EventDetailsService`, `GET /api/events/{event_id}/details`, filtre del log d'accés i zona `events_geo_per_ip` al proxy |
+| PR2 | `feature/TG-55-backend-endpoint` | Circumstàncies locals d'eclipsi de l'USNO, catàleg d'explicacions, `EventDetailsService`, `GET /api/events/{event_id}/details`, filtre del log d'accés i límit de sortida de l'USNO |
 | PR3 | `feature/TG-55-frontend-components` | Crida i hook (`getEventDetails`, `useEventDetails`), lògica de `details/`, components de `components/details/`, textos `events.details.*` ca/es/en i OpenAPI regenerat |
 | PR4 | `feature/TG-55-frontend-pantalla` | Ruta oculta `/events/[id]`, pestanya `events/index.tsx` i el vault (tasca #804) |
 
-- **Vault (tasca #804):** ADR-0040 i les notes llistades a «Canvis al vault».
+- **Vault (tasca #804):** ADR-0041 i les notes llistades a «Canvis al vault».
 - **Errors de testing:** tres notes a `estat/errors/` (vegeu més avall).
 
 ## Decisions preses
 
-Totes aprovades per Oriol el 02/12/2026 i recollides a [[0040-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] (estat `proposada` fins que l'equip l'accepti a la PR):
+Les decisions inicials d'Oriol del 02/12/2026 són a [[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] (estat `proposada` fins que l'equip l'accepti a la PR):
 
 - `technical_data` JSONB nul·lable; `dict` a la frontera del domini per una importació circular; un valor fora de rang passa a `null` amb un avís.
 - `EventResponse` i el contracte amb Spotwise no canvien; DTO separat per a la fitxa.
@@ -39,21 +39,20 @@ Totes aprovades per Oriol el 02/12/2026 i recollides a [[0040-dades-tecniques-de
 - Eclipsi solar: tipus pel títol de l'USNO; circumstàncies locals amb coordenades a 1 decimal, cache de 7 dies, marca de fallada de 60 s i una sola crida per clau.
 - Launch Library 2: camps nous de la mateixa crida (cap quota nova), textos de fins a 200 caràcters.
 - Explicacions curades a `event_explanations.json`, mai generades en execució.
-- Privadesa: la query de `/api/events` es treu del log d'accés i la zona estricta del proxy.
+- Privadesa inicial: la query de `/api/events` es treu del log d'accés; el disseny del límit estricte es va substituir durant la review del 04/12 per un límit de sortida a l'adaptador USNO.
 - Frontend: ruta oculta `/events/[id]`, només en línia i sense cache fora de línia.
 
 ## Canvis al vault
 
-- Nova: [[0040-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] i entrada a [[00-index]].
+- Nova: [[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]] i entrada a [[00-index]].
 - Actualitzades: [[model-de-domini#Esdeveniment astronòmic (implementat)]], [[contracte-esdeveniments]] (no canvia), [[api#Fitxa d'un esdeveniment (TG-55)]], [[serveis-externs#Fitxa tècnica (TG-55)]], [[frontend#Fitxa tècnica d'un esdeveniment (TG-55)]] i [[nginx-proxy-manager]].
 - README de `backend/` actualitzats en els tres idiomes (`README.md`, `README.ca.md` i `README.es.md`).
 - Errors: [[2026-12-02-tg-55-durada-local-descartada-en-el-viatge-json]], [[2026-12-02-tg-55-mutants-als-controls-de-rang-inabastables]] i [[2026-12-02-tg-55-quart-creixent-amb-banda-massa-estreta]].
 
 ## Qüestions obertes
 
-- [ ] **Desplegament manual del proxy:** després que el CD copiï `http_top.conf`, cal tornar a enganxar `rate-limit.conf` a l'Advanced de NPM. Fins llavors la zona `events_geo_per_ip` no s'aplica. L'ordre és primer `http_top.conf` i després `rate-limit.conf` ([[nginx-proxy-manager]]).
-- [ ] **Perseides:** confirmar a la PR que es desen com a `Per` (el mapa de la IAU dona Cassiopea per a l'AR 48, Dec +58).
-- [ ] **Mutants per PR:** pendent d'anotar aquí la puntuació de mutmut (backend) i de Stryker (frontend) de cada PR. Dada coneguda: a `technical_data.py` la puntuació va passar del 59 % al 100 % amb `test_technical_data_checks.py`.
+- [ ] **Desplegament manual del proxy:** després que el CD copiï `http_top.conf`, cal tornar a enganxar `rate-limit.conf` a l'Advanced de NPM. L'ordre és primer `http_top.conf` i després `rate-limit.conf` ([[nginx-proxy-manager]]). L'automatització del CD és la issue #819, ara al Sprint 3.
+- [ ] **Mutants per PR:** les comprovacions CI originals eren verdes, però no s'han pogut recuperar les puntuacions exactes de mutmut i Stryker; no s'han tornat a executar localment. Dada coneguda: a `technical_data.py` la puntuació va passar del 59 % al 100 % amb `test_technical_data_checks.py`.
 - [ ] **mutmut no s'executa de manera nativa a Windows:** es va executar en un contenidor Linux (`pyproject.toml`: «mutmut 3 no funciona a Windows natiu: executa'l a Docker»).
 - [ ] **Taiga:** el MCP de Taiga falla amb «Failed to get project details»; els camps d'esforç (Actual Effort) s'han de desar per Chrome.
 
@@ -75,7 +74,16 @@ Feta en web contra un backend local amb dades sembrades, **només al tema `nit`*
 - Un eclipsi solar el 2027 degrada a «sense circumstàncies locals» perquè l'USNO va retornar un 500: és el comportament dissenyat.
 
 > [!todo] Pendent per a la persona responsable
-> Temes `dia`, `posta` i `vermell`; mòbil i amples; text al 200 %; «Redueix la transparència» i «Redueix el moviment»; dispositiu real; contrast.
+> Verificació visual manual dels quatre temes i amplades, text ampliat, preferències «Redueix la transparència»/«Redueix el moviment» i dispositius Android/iOS amb TalkBack/VoiceOver. Es va crear la issue #833 al Sprint 3; els tests de components cobreixen temes i contrast, però no substitueixen aquesta revisió manual.
+
+## Resolució de la review de les PR (2026-12-04)
+
+- L'ADR passa a **ADR-0041**, perquè `develop` ja té l'ADR acceptada 0040 de TG-75. S'han actualitzat l'índex i els enllaços.
+- Radiants: s'aplica el mapa de límits de constel·lació de la IAU, amb l'excepció `Per` per a les Perseides. La constel·lació es mostra amb nom localitzat.
+- USNO: quota de sortida agregada de 30 crides/minut i ràfega 5 al procés únic del backend, no un límit Nginx per IP o pels paràmetres `lat`/`lon`; timeout total 10 s i connexió 3 s. Els 400 «no eclipse/not visible» es cachegen com a resultat buit.
+- Privadesa: els logs d'accés i error d'Nginx estan desactivats a les rutes d'esdeveniments i al handler intern del 429; els logs de caché no inclouen les claus amb coordenades. El cost és perdre els diagnòstics d'error d'NPM per aquestes rutes.
+- Web: els errors de xarxa mostren reintent també a web; si el navegador no dona ubicació, s'hi mostren instruccions localitzades per obrir els permisos.
+- Tests locals de #221–#223 passats. La verificació de TalkBack/VoiceOver, preferències del sistema i dispositiu real queda a la issue **#833** del Sprint 3.
 
 ## US de Taiga
 

@@ -1,0 +1,55 @@
+---
+titol: "Review de la pila TG-55 (#220–#223)"
+tipus: sessio
+estat: vigent
+data: "2026-12-04"
+us: ["TG-55"]
+font: "Conversa de review de les PR #220–#223; gh stack; Taiga"
+etiquetes: [sessio, review, pull-requests, tg-55]
+---
+
+# Sessió 2026-12-04 · review de la pila TG-55
+
+## Objectiu
+
+Llegir les quatre PR i les converses de review de l'stack, validar cada observació al codi i aplicar les correccions confirmades per la persona responsable.
+
+## PR revisades i canvis
+
+- **#220 — model i persistència:** es validen dades malformades de Launch Library 2, s'ometen els camps insegurs i els logs només identifiquen l'ID del llançament i el camp. Les cadenes amb NUL no arriben a PostgreSQL. Commits de test i correcció separats.
+- **#221 — endpoint i USNO:** s'elimina el límit d'entrada per IP/query de l'USNO, inadequat darrere del NAT compartit de la UPC, i es limita la crida de sortida real amb token bucket de 30/minut i ràfega 5. Cache hits no consumeixen quota; timeout de connexió 3 s i màxim total 10 s; no es reintenta. Els 400 «no eclipse/not visible» es cachegen com a resultat buit. Es redaccionen els logs de cache i es desactiven els logs NPM d'accés/error a les rutes d'esdeveniments i al 429 intern, també per a les querys antigues de `/api/events`.
+- **#222 — components:** `InstrumentGrid` respon a `fontScale`; `PhaseDisc` guanya contrast opac i etiquetes d'accessibilitat localitzades.
+- **#223 — pantalla:** en recuperar el focus es porta el focus web al títol; cada visita/ID reinicia estat i scroll. Al web, la geolocalització denegada mostra instruccions localitzades, i els errors de xarxa permeten reintentar. L'UUID malformat respon 422.
+- La review final va trobar que `InstrumentCard` amagava l'etiqueta del disc de fase de la Lluna als lectors de pantalla. La targeta anuncia ara també «Lluna creixent/minvant» segons la dada localitzada; el test cobreix tots dos casos.
+
+Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conflictes entre les traduccions de #222 i #223 i entre `PhaseDisc` s'han resolt preservant els canvis funcionals i d'accessibilitat de totes dues PR.
+
+## Decisions confirmades
+
+- Radiants: límits oficials de constel·lació de la IAU, amb l'excepció `Per` per a les Perseides; el nom es mostra localitzat.
+- La protecció de quota és al client de sortida USNO agregat al procés de backend perquè els usuaris comparteixen NAT.
+- UUID malformat: 422.
+- Els errors de xarxa també tenen estat de reintent al web.
+- El problema de logging antic de `/api/events` és factible dins #221 i s'ha corregit, no s'ha separat.
+- L'ADR passa de 0040 a [[0041-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]], ja que el número 0040 està ocupat a `develop` per una decisió de TG-75.
+
+## Verificació
+
+- **#220:** 29 tests dirigits passats; Ruff, format i `uv run mypy .` passats.
+- **#221:** 230 tests unitaris i 37 tests d'integració passats; `infra/scripts/test-rate-limit.sh` confirma que el límit general continua actiu, les crides a detalls no es bloquegen per query i els logs NPM no exposen coordenades; Ruff i mypy passats.
+- **#222:** suite d'esdeveniments (507 tests abans del rebase) i 23 tests dirigits després de la correcció, typecheck, lint i Prettier passats.
+- **#223:** suite d'esdeveniments completa, després del rebase i les resolucions, 43 suites / 609 tests passats. La regressió d'accessibilitat nova va fallar en vermell amb l'etiqueta incompleta; després de corregir-la, les dues suites dirigides van passar (54 tests), així com TypeScript, ESLint i Prettier.
+- Les proves visuals i d'accessibilitat en dispositiu Android/iOS no es poden completar en aquest entorn. La validació manual de dispositius, TalkBack/VoiceOver, preferències del sistema i text ampliat queda a Taiga **#833**, al Sprint 3.
+- Les comprovacions CI originals eren verdes. No s'han recuperat les puntuacions exactes de mutmut/Stryker i no s'han tornat a executar localment.
+
+## Taiga i pendents
+
+- **#819**, automatitzar al CD la configuració `rate-limit.conf` de l'Advanced de NPM, ja és al Sprint 3.
+- **#833**, verificar la fitxa TG-55 en dispositius reals, creada al Sprint 3.
+- No s'ha trobat una quota numèrica oficial publicada per l'USNO. El token bucket està a 30/minut i ràfega 5; la confirmació d'aquest sostre provisional s'ha demanat a la persona responsable.
+- L'ADR continua `proposada` fins que l'equip l'accepti. Queden per decidir la geolocalització automàtica en obrir un eclipsi i el títol quan l'esdeveniment no és a la llista; la millora general del focus visible de `GelButton`/`QuietButton` queda fora de TG-55.
+- Les respostes als comentaris de GitHub no s'han publicat. Les correccions són en commits locals; no s'ha fet push ni merge.
+
+## US de Taiga
+
+- TG-55
