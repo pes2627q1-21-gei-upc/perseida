@@ -19,7 +19,7 @@ Atendre la tercera review de la PR #217 (TG-78, backend de la gestió d'usuaris 
 - **Límit del motiu (mitjana):** l'HTTP ja no compta els 500 caràcters sobre el text en brut; deixa `min_length=1` i un sostre de 2000 contra abusos, i el domini decideix la llargada sobre el text net. El 422 del PUT documenta `VALIDATION_ERROR`, `SUSPENSION_REASON_EMPTY` i `SUSPENSION_REASON_TOO_LONG`. `openapi.json` i `schema.d.ts` regenerats.
 - Tres tests d'integració nous (dos en vermell abans del fix) i un cas de la taula de rebutjats canviat de 501 a 2001.
 - Verificació local amb PostgreSQL i Redis temporals, amb les credencials de la CI i en ports diferents del stack de desenvolupament: ruff, format, mypy i import-linter (15 contractes) nets; suite del backend, 4240 tests verds; `tsc` net.
-- No s'ha executat el mutation testing ni els tests del frontend en aquesta ronda.
+- Mutation testing del domini (`scripts/run_mutmut_diff.py`, base `origin/develop`): `app/domain/users/models.py`, 104 mutants morts de 104, 0 supervivents, score del 100 % (llindar 70 %). Aquesta ronda no ha tocat el domini, així que mesura el domini de tota la PR. No s'han executat els tests del frontend en aquesta ronda.
 
 ## Decisions preses
 
@@ -35,7 +35,6 @@ Sostre HTTP de 2000 caràcters (decisió de la persona responsable). No hi ha ca
 
 - [ ] Fer els commits (test i fix), push, comprovar la CI de la PR #217 i respondre la review.
 - [ ] Posar el hash del fix al camp `commit` de la nota d'error.
-- [ ] Executar el mutation testing del domini si es vol deixar constància del 100 % també en aquesta ronda.
 - [ ] Lliçons de les notes d'error de la segona review (NUL i `clean_user_text`) a les skills `backend-*`, i que un límit del domini no es dupliqui a l'HTTP.
 - [ ] Afegir les claus i18n `errors.<CODE>` dels 7 codis a la PR 2 (frontend).
 
