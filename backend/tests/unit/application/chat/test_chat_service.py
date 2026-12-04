@@ -476,6 +476,37 @@ async def test_tg654_an_identical_retry_republishes_the_original_message(
     ]
 
 
+async def test_tg740_a_retry_of_a_hidden_message_does_not_republish_it(
+    service: ChatService, env: ChatFakes
+) -> None:
+    # TG-740 (review de la PR #234): un reintent no pot tornar a difondre el
+    # text d'un missatge que la moderacio ha ocultat
+    key = uuid.uuid4()
+    first = await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
+    )
+    hidden = first.model_copy(update={"hidden": True})
+    env.messages[:] = [hidden]
+    env.recent.clear()  # fora del cooldown: sense ocultar, es republicaria
+    env.calls.clear()
+
+    retried = await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=key,
+        author_name=None,
+    )
+
+    assert retried == hidden
+    assert len(env.published) == 1
+    assert env.calls == ["event", "subscription", "room", "find"]
+
+
 async def test_tg654_a_retry_is_identical_when_the_cleaned_text_is_the_same(
     service: ChatService, env: ChatFakes
 ) -> None:

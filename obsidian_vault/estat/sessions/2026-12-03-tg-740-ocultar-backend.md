@@ -48,7 +48,8 @@ Decisions de Manel (03/12/2026), sense ADR nova (amplien TG-80):
 ## Pendent / següents passos
 
 - [x] PR 2 (apilada, `feature/TG-740-ocultar-app`): «Missatge ocultat per moderació» (`chat.message.hidden`, ca/es/en) a la bombolla, a l'últim missatge de la llista de sales i a la de converses (amb «Tu:» si era meu); la bombolla d'un missatge ocultat no ofereix «Denunciar» (tasca #825).
-- [ ] Fora d'abast: la sala de xat d'una sortida ocultada continua accessible per a les participants; la imatge d'una publicació ocultada (TG-96) es queda al disc.
+- [x] La sala de xat d'una sortida ocultada: tancada arran de la review ([[2026-12-04-tg-740-review-backend]]).
+- [ ] Fora d'abast: la imatge d'una publicació ocultada (TG-96) es queda al disc.
 
 ## US de Taiga
 

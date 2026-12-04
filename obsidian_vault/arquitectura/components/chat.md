@@ -2,8 +2,8 @@
 titol: "Component: chat"
 tipus: component
 estat: vigent
-data: "2026-12-01"
-us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668"]
+data: "2026-12-02"
+us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668", "TG-101"]
 font: "backend/app/{domain,application,infrastructure}/chat; ADR-0030 i ADR-0033; Taiga: US TG-64 i tasca TG-470; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-668 i ADR-0038 (01/12/2026)"
 etiquetes: [component, chat, websocket, backend, redis, postgres]
 ---
@@ -115,7 +115,7 @@ Redis `PUBLISH` dona el nombre de subscripcions al canal intern del destinatari 
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
 - [[0038-xat-per-sortida-sala-generalitzada-i-participants]]
 - [[0030-protocol-websocket-i-revocacio-per-pub-sub]]
-- [[0007-moderacio-local-kev-4b-sincrona]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]
 - [[0005-redis-nomes-com-a-cache-lazy]]
 - [[0006-postgresql-postgis-font-de-veritat]]
 - [[0018-errors-rfc-9457-amb-codis-estables]]

@@ -2,8 +2,8 @@
 titol: "Arquitectura física i desplegament"
 tipus: arquitectura
 estat: vigent
-data: "2026-10-28"
-us: ["TG-85", "TG-37", "TG-89", "TG-34", "TG-35", "TG-38", "TG-342"]
+data: "2026-12-02"
+us: ["TG-85", "TG-37", "TG-89", "TG-34", "TG-35", "TG-38", "TG-342", "TG-101"]
 font: "infra/README.md, memòria §3.4.1, incepció 2 §6; .github/workflows/ci.yml (PR #18, PR #24); infra/docker-compose.yml (TG-37); .github/workflows/cd.yml i infra/scripts/deploy.sh (TG-38); ADR-0026 (TG-89); frontend/package.json (script typecheck, TG-342)"
 etiquetes: [arquitectura, infra, docker-compose, desplegament]
 ---
@@ -24,12 +24,12 @@ flowchart TB
     subgraph VIRTECH[Virtech server - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, proxy_pass, media + admin SPA]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai, previst]
         REDIS[(redis 8<br/>cache + pub/sub)]
         PG[(postgres 18 + PostGIS)]
         VOL[(media volume)]
         NPM -- proxy_pass --> API
-        API -- sync HTTP --> MOD
+        API -. planned: async moderation .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -53,7 +53,7 @@ flowchart TB
 | `api` | Imatge `perseida-api:<git-sha>`; un sol procés; Alembic a l'entrypoint | [[api]] |
 | `postgres` | PostgreSQL 18 + PostGIS, volum `pgdata` (font de veritat) | [[postgres]] |
 | `redis` | Redis 8, cache amb TTL i pub/sub; res essencial | [[redis]] |
-| `moderation` | Servei Kev-4B; només xarxa interna de Docker | [[moderation]] |
+| `moderation` | Moderació amb models locals (previst); només xarxa interna de Docker | [[moderation]] |
 
 ## Flux de desplegament (CI/CD)
 
@@ -109,7 +109,7 @@ Els secrets i variables viuen a GitHub *Secrets and variables*; el `.env` mai es
 > - Si és a `.env.example` però no a GitHub, el job `verify-config` del workflow `cd.yml` falla abans de tocar el servidor i llista les que falten. També hi comprova els `SSH_*` (`ENV_EXTRA_REQUIRED`) i que cap valor tingui un salt de línia o una cometa simple, que no es poden renderitzar.
 > - Si és a GitHub però no a `.env.example`, el `.env` renderitzat no la porta, perquè `render_env.py` només escriu els noms que consten a la plantilla; la variable no arriba al servidor.
 >
-> Les variables que només usa un workflow (com les de Taiga) no van al servidor: es deixen fora amb `ENV_EXCLUDE` a `cd.yml`. Versions fixades: PostgreSQL 18 (+PostGIS), Redis 8 i la imatge de Kev-4B.
+> Les variables que només usa un workflow (com les de Taiga) no van al servidor: es deixen fora amb `ENV_EXCLUDE` a `cd.yml`. Versions fixades: PostgreSQL 18 (+PostGIS), Redis 8 i els models de [[moderation]].
 
 ## Limitacions acceptades
 

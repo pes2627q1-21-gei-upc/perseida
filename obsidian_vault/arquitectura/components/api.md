@@ -3,7 +3,7 @@ titol: "Component: api"
 tipus: component
 estat: vigent
 data: "2026-12-03"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-740"]
+us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-740", "TG-101"]
 font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). Abans de difondre una publicació o un missatge de xat consulta [[moderation]] de manera síncrona. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); encara no hi ha client. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 
@@ -31,7 +31,7 @@ Estructura hexagonal: [[backend-hexagonal]].
 ## Interfícies
 
 - Qui el crida: [[nginx-proxy-manager]] (`proxy_pass`), que rep REST/WSS de l'app Android i del navegador d'admin; Spotwise, per `GET /api/events/active` i `/upcoming` ([[contracte-spotwise]]). El llistat filtrable de l'app és `GET /api/events` (TG-51), públic; filtres i errors a [[contracte-esdeveniments]].
-- A qui crida: [[postgres]] (font de veritat), [[redis]] (cache i pub/sub), [[moderation]] (HTTP síncron), NASA, APIs de meteorologia i contaminació lumínica, FCM, i Google (JWKS) ([[serveis-externs]]). Comparteix el volum de media amb nginx-proxy-manager.
+- A qui crida: [[postgres]] (font de veritat), [[redis]] (cache i pub/sub), [[moderation]] (HTTP, previst), NASA, APIs de meteorologia i contaminació lumínica, FCM, i Google (JWKS) ([[serveis-externs]]). Comparteix el volum de media amb nginx-proxy-manager.
 
 ## Healthcheck (TG-49)
 
@@ -127,7 +127,7 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0003-un-sol-proces-fastapi]]
 - [[0004-arquitectura-hexagonal-i-tdd-al-domini]]
 - [[0005-redis-nomes-com-a-cache-lazy]]
-- [[0007-moderacio-local-kev-4b-sincrona]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]
 - [[0008-google-oauth2-pkce-jwks-i-sessio-propia]]
 - [[0018-errors-rfc-9457-amb-codis-estables]]
 - [[0022-logging-json-global-amb-stdlib]]
@@ -213,7 +213,7 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 
 - **Resolució concurrent:** de dues resolucions simultànies, la segona rep 409.
 - **Límit de denúncies per usuària (TG-786):** 5 cada 60 s per defecte (`REPORTS_WRITE_RATE_LIMIT` i `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`), amb el port `ReportRateLimiter` i el `RedisSendRateLimiter` amb prefix `reports` ([[redis]]), com el límit d'escriptura dels posts (TG-645). Es comprova abans de cercar el contingut, perquè qui és al límit no pugui sondejar si un contingut existeix. En passar-se'n, 429 `RATE_LIMITED` amb `Retry-After` igual a la finestra (60 s), que és el màxim que cal esperar (decisió de Raquel, 03/12/2026). Si Redis cau, es deixa denunciar ([[0005-redis-nomes-com-a-cache-lazy|ADR-0005]]). A TG-80 (01/12/2026) es va decidir no posar-lo a la US i deixar-lo per a aquest seguiment.
-- **Contingut ocultat per moderació (TG-740):** marcar una denúncia com a `reviewed` posa `hidden_at` al contingut en la mateixa transacció que la resol (descartar-la no l'oculta; una segona denúncia revisada no canvia el moment). Ningú, tampoc l'autora, no veu una sortida ni una publicació ocultada: no surt als llistats i el detall, editar-la, esborrar-la o unir-s'hi responen 404, com si no existís. Un missatge ocultat es manté al fil amb `hidden: true` i `text: ""` (l'app hi escriu «Missatge ocultat per moderació» en l'idioma de la persona): a l'historial del xat i dels directes, a l'últim missatge de les sales (`last_message`) i a la llista de converses (`last_message_hidden: true` i `last_message_preview: ""`). El text no surt mai del servidor. No s'envia en temps real: es veu en tornar a carregar, i els frames del WebSocket no porten `hidden` (un missatge en directe mai no està ocultat). Un contingut ocultat no es pot tornar a denunciar (404). Decisions de Manel (03/12/2026).
+- **Contingut ocultat per moderació (TG-740):** marcar una denúncia com a `reviewed` posa `hidden_at` al contingut en la mateixa transacció que la resol (descartar-la no l'oculta; una segona denúncia revisada no canvia el moment). Ningú, tampoc l'autora, no veu una sortida ni una publicació ocultada: no surt als llistats i el detall, editar-la, esborrar-la o unir-s'hi responen 404, com si no existís. Un missatge ocultat es manté al fil amb `hidden: true` i `text: ""` (l'app hi escriu «Missatge ocultat per moderació» en l'idioma de la persona): a l'historial del xat i dels directes, a l'últim missatge de les sales (`last_message`) i a la llista de converses (`last_message_hidden: true` i `last_message_preview: ""`). El text no surt mai del servidor. No s'envia en temps real: es veu en tornar a carregar, i els frames del WebSocket no porten `hidden` (un missatge en directe mai no està ocultat): un reintent amb el mateix `client_message_id` d'un missatge ocultat el retorna sense difondre'l, i l'outbox dels directes tanca sense lliurar ni notificar un missatge ocultat mentre esperava. La sala de xat d'una sortida ocultada tampoc no existeix: obrir-la, llegir-la o escriure-hi respon 404 `OUTING_NOT_FOUND` i no surt a `GET /api/chat/rooms`. Un contingut ocultat no es pot tornar a denunciar (404). Decisions de Manel (03/12/2026 i, arran de la review de la PR #234, 04/12/2026).
 - **`Retry-After` als 429 de l'API:** `RateLimitedError` porta un `retry_after` opcional, i el handler d'errors el posa a la capçalera. Ara només l'envien les denúncies; el límit dels posts i el del xat no en porten.
 - Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`); vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
 

@@ -2,9 +2,9 @@
 titol: PR apilades amb l'extensió gh stack
 tipus: guia
 estat: vigent
-data: 2026-11-22
-us: ["TG-64", "TG-469"]
-font: "gh stack v0.3.0 (--help de cada ordre, 19/11/2026); documentació oficial de GitHub sobre stacked PR (gh.io/stacks); TG-652; que una feature/* surti de l'anterior en una pila és una convenció aprovada per Oriol Orbea (22/11/2026, TG-64/TG-469)"
+data: 2026-12-03
+us: ["TG-64", "TG-469", "TG-101"]
+font: "gh stack v0.3.0 (--help de cada ordre, 19/11/2026); documentació oficial de GitHub sobre stacked PR (gh.io/stacks); TG-652; que una feature/* surti de l'anterior en una pila és una convenció aprovada per Oriol Orbea (22/11/2026, TG-64/TG-469); observació de `gh stack rebase` amb una branca no pujada (TG-101, 03/12/2026)"
 etiquetes: [guia, git, pull-requests, gh-stack]
 ---
 
@@ -54,6 +54,9 @@ Quan una US es divideix en diverses PR que depenen les unes de les altres (per l
 3. `gh stack submit` (editor interactiu) o, des d'un terminal no interactiu, `gh stack submit --auto`.
 4. Revisa l'stack amb `gh stack view`; després de cada fusió, `gh stack sync`.
 5. Cada PR segueix la política de [[gitflow]]: plantilla omplerta, TG-NN al títol, CI verda i una aprovació d'una persona que no sigui l'autora. Qui obre la PR n'és responsable ([[assistents-ia]]).
+
+> [!note] Branca nova sense pujar
+> Observat a TG-101 (03/12/2026): `gh stack rebase` va fallar amb una branca nova que no existia a `origin` i va funcionar després de `git push -u`.
 
 > [!warning] Els agents no pugen ni fusionen per iniciativa pròpia
 > Segons `AGENTS.md`, un agent no fa `push`, `gh stack submit` ni `gh stack merge` si la persona no ho demana explícitament. Tampoc no pot saltar-se les proteccions de les branques.
