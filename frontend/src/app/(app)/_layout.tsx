@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import { Tabs, useSegments } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NotificationsNotice } from '../../features/auth/components/NotificationsNotice';
@@ -14,6 +14,7 @@ import {
   TAB_CONFIG,
 } from '../../features/navigation/navigationConfig';
 import { useReminderNavigation } from '../../features/notifications/hooks/useReminderNavigation';
+import { OfflineBanner } from '../../shared/offline/OfflineBanner';
 import { useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
 
@@ -64,7 +65,7 @@ export default function AppLayout() {
   }
 
   return (
-    <View style={styles.root}>
+    <OfflineBanner>
       <NotificationsNotice status={notificationsStatus}>
         <Tabs
           // Back returns to the screen a sub-route was opened from, not to the first tab (TG-352).
@@ -141,9 +142,6 @@ export default function AppLayout() {
           ))}
         </Tabs>
       </NotificationsNotice>
-    </View>
+    </OfflineBanner>
   );
 }
-
-// Stryker disable next-line all: layout only
-const styles = StyleSheet.create({ root: { flex: 1 } });

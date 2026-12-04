@@ -755,6 +755,9 @@
     "submitHint": "Sends the chosen option",
     "title": "Question of the day"
   },
+  "offline": {
+    "banner": "You're offline. What you do is saved and sent when you're back online."
+  },
   "notifications": {
     "categories": {
       "lunar": "Lunar",
