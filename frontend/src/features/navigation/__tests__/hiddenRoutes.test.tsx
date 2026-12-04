@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text } from 'react-native';
 import AppLayout from '../../../app/(app)/_layout';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // Regression (TG-385 #388): with the real router, the sub-routes hidden from the tab bar must
 // still open. `href: null` makes expo-router 58 drop the route and send the user back home.
@@ -39,7 +40,7 @@ async function renderApp() {
       '(app)/notification-preferences': stub('notification-preferences-route'),
       login: stub('login-route'),
     },
-    { initialUrl: '/' },
+    { initialUrl: '/', wrapper: currentUserProviders().wrapper },
   );
   await screen.findByText('home-route');
   return app;

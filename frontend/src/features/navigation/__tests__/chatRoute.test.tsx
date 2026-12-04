@@ -8,6 +8,7 @@ import ChatIndexRoute from '../../../app/(app)/chat/index';
 import ChatLayout from '../../../app/(app)/chat/_layout';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // The screen has its own tests (ChatRoomsScreen.test.tsx): here only that the route shows it.
 jest.mock('../../chat/components/ChatRoomsScreen', () => {
@@ -47,7 +48,7 @@ async function renderApp(initialUrl = '/') {
       '(app)/apod': stub('apod-route'),
       login: stub('login-route'),
     },
-    { initialUrl },
+    { initialUrl, wrapper: currentUserProviders().wrapper },
   );
   return app;
 }

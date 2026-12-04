@@ -7,6 +7,7 @@ import AppLayout from '../../../app/(app)/_layout';
 import MeetingPointsRoute from '../../../app/(app)/meeting-points/[eventId]';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // The screen has its own tests: here only that the route opens inside the app, off the tab bar.
 jest.mock('../../meeting-points/components/MeetingPointsScreen', () => {
@@ -50,7 +51,7 @@ async function renderApp(initialUrl: string) {
       '(app)/meeting-points/[eventId]': MeetingPointsRoute,
       login: stub('login-route'),
     },
-    { initialUrl },
+    { initialUrl, wrapper: currentUserProviders().wrapper },
   );
 }
 
