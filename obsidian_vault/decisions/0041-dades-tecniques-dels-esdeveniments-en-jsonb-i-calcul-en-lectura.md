@@ -71,6 +71,7 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 > 2. **Títol de la fitxa** d'un esdeveniment que no és a la llista de 30 dies: genèric «Fitxa tècnica» ara; alternatives, passar el títol per la ruta o afegir-lo a l'API (canvi de contracte).
 > 3. **Focus visible a web** de `GelButton` i `QuietButton` (`shared/ui`): no dibuixen anell propi, i la fitxa els fa servir. No s'ha tocat a TG-55; cal una US pròpia (vegeu [[frontend]], «No comprovat encara»).
 > 4. **Verificació en dispositiu real**: els tests comproven els quatre temes, contrast de la Lluna, el text al 200 % i els estats de la ruta, però no s'ha pogut provar TalkBack/VoiceOver ni les preferències del sistema en un dispositiu. Seguiment a la issue **#833** del Sprint 3.
+> 5. **Direcció lunar desconeguda**: si `illumination_pct` hi és però `waxing` és `null`, `PhaseDisc` dibuixa ara mateix el costat creixent per defecte i no anuncia direcció. Cal decidir si en aquest cas s'amaga el disc, es mostra una representació neutral amb «direcció desconeguda» o es manté la convenció actual.
 
 ## Alternatives descartades
 

@@ -48,6 +48,7 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 - **#833**, verificar la fitxa TG-55 en dispositius reals, creada al Sprint 3.
 - No s'ha trobat una quota numèrica oficial publicada per l'USNO. El token bucket està a 30/minut i ràfega 5; la confirmació d'aquest sostre provisional s'ha demanat a la persona responsable.
 - L'ADR continua `proposada` fins que l'equip l'accepti. Queden per decidir la geolocalització automàtica en obrir un eclipsi i el títol quan l'esdeveniment no és a la llista; la millora general del focus visible de `GelButton`/`QuietButton` queda fora de TG-55.
+- En dades parcials de Lluna, `illumination_pct` pot existir amb `waxing=null`; avui el disc dibuixa el costat creixent per defecte i no anuncia la direcció. La persona responsable ha de decidir si s'amaga, es mostra neutral com a desconeguda o es manté la convenció.
 - Les respostes als comentaris de GitHub no s'han publicat. Les correccions són en commits locals; no s'ha fet push ni merge.
 
 ## US de Taiga
