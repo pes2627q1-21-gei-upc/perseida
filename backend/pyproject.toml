@@ -291,6 +291,55 @@ forbidden_modules = [
     "app.application.users",
 ]
 [[tool.importlinter.contracts]]
+# TG-97: the minigame finds who can be challenged through its own port
+# (ChallengeAudience) and reports to the achievements through ActivityLog.
+name = "The minigame does not import other features"
+type = "forbidden"
+source_modules = ["app.domain.minigame", "app.application.minigame"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.asteroids",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.reports",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.supervision",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.asteroids",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.reports",
+    "app.application.streaks",
+    "app.application.supervision",
+    "app.application.users",
+]
+[[tool.importlinter.contracts]]
 name = "The chat does not import other features"
 type = "forbidden"
 source_modules = ["app.domain.chat"]

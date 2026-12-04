@@ -80,6 +80,14 @@ POSTS_OPERATIONS = (
 # and the resolution answer 403, and a cursor the schema accepts can be a 422
 # (INVALID_CURSOR) (TG-80): the schema cannot say so.
 REPORTS_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "409", "422", "5xx"]
+# A valid challenge body still answers 422 (oneself, or someone without a direct
+# conversation) and valid answers too (not one per question): the schema cannot
+# say so (TG-97).
+MINIGAME_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "409", "422", "5xx"]
+MINIGAME_OPERATIONS = (
+    "POST /api/minigame/challenges",
+    "POST /api/minigame/challenges/{challenge_id}/answers",
+)
 REPORTS_OPERATIONS = (
     "POST /api/reports",
     "GET /api/admin/reports",
@@ -275,6 +283,17 @@ def api_schema() -> Iterator[Any]:
                             },
                         }
                         for name in REPORTS_OPERATIONS
+                    ),
+                    *(
+                        {
+                            "include-name": name,
+                            "checks": {
+                                "positive_data_acceptance": {
+                                    "expected-statuses": MINIGAME_EXPECTED_STATUSES
+                                }
+                            },
+                        }
+                        for name in MINIGAME_OPERATIONS
                     ),
                 ],
             }
