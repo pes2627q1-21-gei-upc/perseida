@@ -123,6 +123,41 @@ def test_suspend_rejects_an_empty_or_blank_reason(reason: str) -> None:
     assert info.value.message == "The suspension reason must not be empty"
 
 
+@pytest.mark.parametrize(
+    "reason",
+    ["​​", " ​ ⁠ ", "‍", "﻿‮", "⠀"],
+)
+def test_suspend_rejects_a_reason_of_only_invisible_characters(reason: str) -> None:
+    # TG-78 criteri 4 i ADR-0024: un motiu invisible és un motiu buit
+    with pytest.raises(ValidationError) as info:
+        _user().suspend(reason, ADMIN_ID, AT)
+
+    assert info.value.code == "SUSPENSION_REASON_EMPTY"
+
+
+# --- suspend: neteja del motiu (text escrit per una persona, ADR-0024) ----
+
+
+def test_suspend_keeps_the_line_breaks_and_tabs_of_the_reason() -> None:
+    result = _user().suspend("Spam\nrepetit\tal xat", ADMIN_ID, AT)
+
+    assert result.suspension_reason == "Spam\nrepetit\tal xat"
+
+
+def test_suspend_drops_control_and_dangerous_invisible_characters() -> None:
+    result = _user().suspend("Sp\x00am‮ re​petit\x07", ADMIN_ID, AT)
+
+    assert result.suspension_reason == "Spam repetit"
+
+
+def test_the_length_limit_counts_the_reason_after_cleaning() -> None:
+    reason = "a" * 500
+
+    result = _user().suspend(f"{reason}​‮", ADMIN_ID, AT)
+
+    assert result.suspension_reason == reason
+
+
 @pytest.mark.parametrize("reason", ["a" * 501, "  " + "a" * 501 + "  "])
 def test_suspend_rejects_a_reason_over_500_characters(reason: str) -> None:
     with pytest.raises(ValidationError) as info:
