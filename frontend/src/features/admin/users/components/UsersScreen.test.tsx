@@ -253,6 +253,20 @@ describe('UsersScreen: search and filter (TG-78 TG-691)', () => {
     expect(asked).not.toContain('an');
   });
 
+  // Review de la #231: the API takes `q` up to 100 characters and answers 422 beyond (contract).
+  it('does not let the search go beyond the 100 characters the API takes', async () => {
+    await renderScreen();
+    await screen.findByTestId('users-table');
+    const input = screen.getByLabelText('Cerca usuaris');
+
+    expect(input).toHaveProp('maxLength', 100);
+    await fireEvent.changeText(input, 'a'.repeat(101));
+
+    expect(input).toHaveDisplayValue('a'.repeat(100));
+    await waitFor(() => expect(lastFilters().q).toBe('a'.repeat(100)));
+    expect(api.mock.calls.map(([filters]) => filters.q?.length ?? 0)).not.toContain(101);
+  });
+
   it('keeps the text in the field while the results of the search load', async () => {
     await renderScreen();
     await screen.findByTestId('users-table');
