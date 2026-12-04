@@ -211,4 +211,7 @@ def test_tg76_folding_never_splits_a_utf8_character() -> None:
 def test_tg76_two_renders_of_the_same_event_are_identical() -> None:
     event = _event(source_url=URL, location=Location(latitude=1.5, longitude=2.5))
 
-    assert _render(event) == _render(event)
+    first = _render(event)
+    second = _render(event)
+
+    assert first == second
