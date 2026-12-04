@@ -46,9 +46,10 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 
 - **#819**, automatitzar al CD la configuració `rate-limit.conf` de l'Advanced de NPM, ja és al Sprint 3.
 - **#833**, verificar la fitxa TG-55 en dispositius reals, creada al Sprint 3.
-- No s'ha trobat una quota numèrica oficial publicada per l'USNO. El token bucket està a 30/minut i ràfega 5; la confirmació d'aquest sostre provisional s'ha demanat a la persona responsable.
+- No s'ha trobat una quota numèrica oficial publicada per l'USNO. La persona responsable ha confirmat 30 crides/minut i ràfega 5 com a sostre operatiu provisional; cal revisar-lo si USNO publica o comunica un límit.
 - L'ADR continua `proposada` fins que l'equip l'accepti. Queden per decidir la geolocalització automàtica en obrir un eclipsi i el títol quan l'esdeveniment no és a la llista; la millora general del focus visible de `GelButton`/`QuietButton` queda fora de TG-55.
-- En dades parcials de Lluna, `illumination_pct` pot existir amb `waxing=null`; avui el disc dibuixa el costat creixent per defecte i no anuncia la direcció. La persona responsable ha de decidir si s'amaga, es mostra neutral com a desconeguda o es manté la convenció.
+- Confirmat: el sostre USNO és provisional, 30 crides/minut i ràfega 5, pendent de revisar quan hi hagi una quota oficial publicada.
+- Confirmat: en dades parcials de Lluna amb `illumination_pct` conegut i `waxing=null`, es manté el disc creixent per defecte; l'etiqueta accessible omet la direcció desconeguda.
 - Les respostes als comentaris de GitHub no s'han publicat. Les correccions són en commits locals; no s'ha fet push ni merge.
 
 ## US de Taiga

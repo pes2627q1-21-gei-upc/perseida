@@ -29,7 +29,7 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 6. **Eclipsis solars:** el tipus surt del títol de l'USNO (`Annular-Total` és híbrid). Les circumstàncies locals (magnitud, obscuració, durada i instant del màxim) vénen de `GET /api/eclipses/solar/date` de l'USNO, sense clau, només si es donen `lat` i `lon`:
    - Les coordenades s'arrodoneixen a 1 decimal (uns 11 km) abans de demanar-les i de cercar a la cache.
    - Clau de [[redis]] `eclipse:local:{data}:{lat:.1f}:{lon:.1f}`, TTL de 7 dies (la predicció no canvia; «cap eclipsi aquell dia» també es desa). Les respostes 400 de l'USNO que indiquen que no hi ha eclipsi o que no és visible des del lloc també són un resultat cachejable. Una fallada deixa una marca de 60 s i no es torna a cridar durant aquest temps.
-   - Una sola crida en vol per clau (un lock per clau) i un límit de sortida compartit per l'adaptador: un token bucket de 30 crides per minut amb ràfega de 5. Només les crides reals a l'USNO consumeixen quota; una resposta de cache no en consumeix. El comptador és per procés i pressuposa una sola instància d'API, segons [[0003-un-sol-proces-fastapi]].
+   - Una sola crida en vol per clau (un lock per clau) i un límit de sortida compartit per l'adaptador: un token bucket de 30 crides per minut amb ràfega de 5. Aquest és un **sostre operatiu provisional**, confirmat per la persona responsable el 04/12/2026; no s'ha trobat una quota numèrica publicada per l'USNO. Només les crides reals a l'USNO consumeixen quota; una resposta de cache no en consumeix. El comptador és per procés i pressuposa una sola instància d'API, segons [[0003-un-sol-proces-fastapi]].
    - Cada crida té 3 s de timeout de connexió i un màxim total de 10 s; no es fan reintents.
    - Si l'USNO falla, la fitxa respon 200 sense dades locals.
    - La `duration` de l'USNO és la de l'eclipsi **visible al lloc**, no la de la totalitat.
@@ -42,6 +42,7 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 10. **Frontend:** ruta oculta `/events/[id]` (la pestanya Esdeveniments passa a `events/index.tsx`), només en línia i sense cache fora de línia; el client arrodoneix la posició a 2 decimals abans d'enviar-la ([[frontend#Fitxa tècnica d'un esdeveniment (TG-55)]]).
     - **Ubicació automàtica (a validar per l'equip):** en obrir la fitxa d'un eclipsi solar el client demana la ubicació sense que l'usuari ho hagi de fer, i la pàgina no es bloqueja mai si es denega (es pot tornar a demanar i, després, anar als ajustos).
     - **Limitació coneguda:** l'API de detall no porta el títol, així que si l'esdeveniment no és a la llista de 30 dies del mapa, la capçalera mostra el genèric «Fitxa tècnica» i la categoria. Seguiment possible: passar el títol com a paràmetre de la ruta o afegir-lo a l'API.
+    - Si hi ha `illumination_pct` però `waxing` és `null`, es manté el dibuix creixent per defecte; l'etiqueta accessible omet la direcció desconeguda. Comportament confirmat per la persona responsable el 04/12/2026.
 
 ## Conseqüències
 
@@ -60,6 +61,7 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 - L'arrodoniment d'1 decimal fa que el resultat local sigui el d'un punt a uns 11 km com a màxim.
 - El lock del càlcul lunar serialitza les peticions lunars concurrents (cada càlcul dura mil·lisegons).
 - El token bucket és per procés: si el backend s'escala a més d'un procés, cada procés tindria la seva quota. Caldria un comptador distribuït abans de desplegar així ([[0003-un-sol-proces-fastapi]]).
+- El sostre USNO de 30 crides/minut i ràfega 5 és provisional perquè l'API no publica una quota numèrica; cal revisar-lo si USNO publica o comunica un límit.
 - `rate-limit.conf` encara s'ha d'enganxar manualment a l'Advanced de NPM després que el CD copiï `http_top.conf`; l'ordre incorrecte pot deixar el proxy host fora de línia. L'automatització del CD és la issue **#819** de Taiga, prioritzada al Sprint 3.
 
 ## Decisions obertes
@@ -71,7 +73,6 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 > 2. **Títol de la fitxa** d'un esdeveniment que no és a la llista de 30 dies: genèric «Fitxa tècnica» ara; alternatives, passar el títol per la ruta o afegir-lo a l'API (canvi de contracte).
 > 3. **Focus visible a web** de `GelButton` i `QuietButton` (`shared/ui`): no dibuixen anell propi, i la fitxa els fa servir. No s'ha tocat a TG-55; cal una US pròpia (vegeu [[frontend]], «No comprovat encara»).
 > 4. **Verificació en dispositiu real**: els tests comproven els quatre temes, contrast de la Lluna, el text al 200 % i els estats de la ruta, però no s'ha pogut provar TalkBack/VoiceOver ni les preferències del sistema en un dispositiu. Seguiment a la issue **#833** del Sprint 3.
-> 5. **Direcció lunar desconeguda**: si `illumination_pct` hi és però `waxing` és `null`, `PhaseDisc` dibuixa ara mateix el costat creixent per defecte i no anuncia direcció. Cal decidir si en aquest cas s'amaga el disc, es mostra una representació neutral amb «direcció desconeguda» o es manté la convenció actual.
 
 ## Alternatives descartades
 
