@@ -14,6 +14,8 @@ import { SuspensionDetail } from './SuspensionDetail';
 import { UserAvatar } from './UserAvatar';
 
 const SEARCH_DELAY_MS = 300;
+/** The longest `q` the API takes (`GET /api/admin/users`): beyond it, it answers 422. */
+const SEARCH_MAX_LENGTH = 100;
 type StatusFilter = 'all' | AdminUserStatus;
 
 /**
@@ -231,7 +233,9 @@ export function UsersScreen({ renderActions }: Props) {
             placeholder={t('admin.users.search.placeholder')}
             placeholderTextColor={theme.colors.text.secondary}
             value={search}
-            onChangeText={setSearch}
+            maxLength={SEARCH_MAX_LENGTH}
+            // `maxLength` does not stop every paste on every platform: the text is cut here too.
+            onChangeText={(text) => setSearch(text.slice(0, SEARCH_MAX_LENGTH))}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
             returnKeyType="search"
