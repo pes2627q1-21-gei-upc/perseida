@@ -137,14 +137,44 @@ describe('exportEventCalendar on the phone (TG-76, criterion 12)', () => {
     expect(files.size).toBe(0);
   });
 
-  it('deletes the temporary file and rethrows when sharing fails', async () => {
+  it('deletes the temporary file and rejects with a retryable SHARE_FAILED AppError when sharing fails', async () => {
     mockFetch(() => icsResponse());
-    const sharingFailure = new Error('share sheet crashed');
-    shareAsync.mockRejectedValue(sharingFailure);
+    shareAsync.mockRejectedValue(new Error('share sheet crashed'));
 
-    await expect(exportEventCalendar(EVENT_ID)).rejects.toBe(sharingFailure);
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
 
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ kind: 'http', code: 'SHARE_FAILED', retryable: true });
+    expect((failure as Error).message).not.toContain('share sheet crashed');
     expect(created).toContain(CACHE_URI);
+    expect(files.size).toBe(0);
+  });
+
+  it('rejects with SHARE_FAILED and removes the file when writing it fails', async () => {
+    mockFetch(() => icsResponse());
+    jest.spyOn(FileSystem.File.prototype, 'write').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ code: 'SHARE_FAILED', retryable: true });
+    expect(shareAsync).not.toHaveBeenCalled();
+    expect(files.size).toBe(0);
+  });
+
+  it('rejects with SHARE_FAILED when the temporary file cannot be created', async () => {
+    mockFetch(() => icsResponse());
+    jest.spyOn(FileSystem.File.prototype, 'create').mockImplementation(() => {
+      throw new Error('no space left');
+    });
+
+    const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ code: 'SHARE_FAILED', retryable: true });
+    expect(shareAsync).not.toHaveBeenCalled();
     expect(files.size).toBe(0);
   });
 
@@ -155,7 +185,7 @@ describe('exportEventCalendar on the phone (TG-76, criterion 12)', () => {
     const failure = await exportEventCalendar(EVENT_ID).catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(AppError);
-    expect(failure).toMatchObject({ code: 'SHARING_UNAVAILABLE', retryable: false });
+    expect(failure).toMatchObject({ kind: 'http', code: 'SHARING_UNAVAILABLE', retryable: false });
     expect(shareAsync).not.toHaveBeenCalled();
     expect(files.size).toBe(0);
   });
@@ -287,13 +317,38 @@ describe('exportEventCalendar on the web (TG-76, criterion 12)', () => {
     expect(await blob.text()).toBe(ICS);
   });
 
-  it('releases the object URL after the download', async () => {
+  it('keeps the link in the page while it is clicked and removes it afterwards', async () => {
     mockFetch(() => icsResponse());
+    const { body } = (globalThis as unknown as { document: { body: { appendChild: jest.Mock } } })
+      .document;
+    let inPageWhenClicked = false;
+    anchor.click.mockImplementation(() => {
+      inPageWhenClicked = body.appendChild.mock.calls.some(([node]) => node === anchor);
+    });
 
     await exportEventCalendar(EVENT_ID);
 
-    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
-    expect(revokeObjectURL).toHaveBeenCalledWith(BLOB_URL);
+    expect(inPageWhenClicked).toBe(true);
+    expect(anchor.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the object URL only after the browser had time to start the download', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+    try {
+      mockFetch(() => icsResponse());
+
+      await exportEventCalendar(EVENT_ID);
+
+      expect(anchor.click).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+
+      jest.runAllTimers();
+
+      expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith(BLOB_URL);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does not use expo-sharing nor the file system', async () => {
