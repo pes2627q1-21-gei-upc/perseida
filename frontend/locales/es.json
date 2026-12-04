@@ -211,6 +211,94 @@
     },
     "topBar": {
       "label": "Barra superior del panel"
+    },
+    "users": {
+      "title": "Usuarios",
+      "search": {
+        "label": "Buscar usuarios",
+        "placeholder": "Busca por nombre o correo"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "active": "Activos",
+        "suspended": "Suspendidos",
+        "banned": "Bloqueados"
+      },
+      "list": {
+        "label": "Lista de usuarios"
+      },
+      "loading": "Cargando los usuarios",
+      "empty": {
+        "none": "Todavía no hay ningún usuario.",
+        "filtered": "No hay ningún usuario para estos criterios."
+      },
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar los usuarios",
+      "loadMore": "Cargar más",
+      "count_one": "{{count}} usuario",
+      "count_other": "{{count}} usuarios",
+      "columns": {
+        "name": "Nombre",
+        "email": "Correo",
+        "role": "Rol",
+        "status": "Estado",
+        "memberSince": "Miembro desde"
+      },
+      "role": {
+        "user": "Observador",
+        "moderator": "Moderador",
+        "admin": "Administrador"
+      },
+      "status": {
+        "active": "Activo",
+        "suspended": "Suspendido",
+        "banned": "Bloqueado"
+      },
+      "noName": "Sin nombre",
+      "suspension": {
+        "reason": "Motivo: {{reason}}",
+        "on": "Suspendido el {{date}}",
+        "by": "por {{name}}",
+        "byAdmin": "por un administrador"
+      },
+      "actions": {
+        "suspend": "Suspender",
+        "reactivate": "Reactivar",
+        "disabled": {
+          "self": "No puedes suspenderte a ti mismo.",
+          "admin": "No se puede suspender a otro administrador."
+        }
+      },
+      "suspendDialog": {
+        "title": "Suspender la cuenta",
+        "message": "Vas a suspender la cuenta de {{name}}. No podrá usar la app hasta que la reactives.",
+        "reasonLabel": "Motivo de la suspensión",
+        "reasonPlaceholder": "Explica por qué se suspende la cuenta",
+        "counter": "{{count}}/{{max}}",
+        "errors": {
+          "required": "Escribe el motivo de la suspensión.",
+          "tooLong": "El motivo no puede pasar de {{max}} caracteres.",
+          "invalid": "El motivo no es válido."
+        },
+        "continue": "Continuar",
+        "cancel": "Cancelar",
+        "back": "Atrás",
+        "confirmTitle": "¿Quieres suspender esta cuenta?",
+        "confirmMessage": "Se suspenderá la cuenta de {{name}} con este motivo: {{reason}}",
+        "confirm": "Suspender la cuenta"
+      },
+      "reactivateDialog": {
+        "title": "¿Quieres reactivar esta cuenta?",
+        "message": "La cuenta de {{name}} volverá a estar activa.",
+        "confirm": "Reactivar",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "suspended": "Se ha suspendido la cuenta de {{name}}.",
+        "reactivated": "Se ha reactivado la cuenta de {{name}}.",
+        "reactivated_consonant": "Se ha reactivado la cuenta de {{name}}."
+      }
     }
   },
   "apod": {
@@ -389,6 +477,13 @@
     "CONVERSATION_NOT_FOUND": "Esta conversación no existe.",
     "USER_BLOCKED": "Ahora no puedes enviar mensajes en esta conversación.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
+    "CANNOT_SUSPEND_SELF": "No puedes suspender tu propia cuenta.",
+    "CANNOT_SUSPEND_ADMIN": "No se puede suspender una cuenta de administrador.",
+    "ACCOUNT_ALREADY_SUSPENDED": "Esta cuenta ya está suspendida.",
+    "ACCOUNT_NOT_SUSPENDABLE": "Una cuenta bloqueada o eliminada no se puede suspender ni reactivar.",
+    "INVALID_USER_CURSOR": "La página solicitada no es válida. Vuelve a cargar la lista.",
+    "SUSPENSION_REASON_EMPTY": "El motivo es obligatorio.",
+    "SUSPENSION_REASON_TOO_LONG": "El motivo no puede superar los 500 caracteres.",
     "SUPERVISION_INVALID_CURSOR": "No se han podido cargar más eventos. Vuelve a cargar la lista.",
     "SUPERVISION_INVALID_RANGE": "La fecha final no puede ser anterior a la inicial.",
     "OUTING_AUTHOR_CANNOT_LEAVE": "Quien organiza la salida no puede dejarla. Si no vas, bórrala."

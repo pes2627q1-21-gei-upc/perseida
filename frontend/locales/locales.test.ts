@@ -372,3 +372,196 @@ describe('Error texts of the recommended zones (TG-72)', () => {
     });
   });
 });
+
+describe('Locales of the user administration (TG-78, TG-690)', () => {
+  const codes = [
+    'USER_NOT_FOUND',
+    'INSUFFICIENT_ROLE',
+    'CANNOT_SUSPEND_SELF',
+    'CANNOT_SUSPEND_ADMIN',
+    'ACCOUNT_ALREADY_SUSPENDED',
+    'ACCOUNT_NOT_SUSPENDABLE',
+    'INVALID_USER_CURSOR',
+    'SUSPENSION_REASON_EMPTY',
+    'SUSPENSION_REASON_TOO_LONG',
+  ];
+  const languages = { ca, es, en } as unknown as Record<
+    'ca' | 'es' | 'en',
+    { errors: Record<string, string> }
+  >;
+
+  describe.each(['ca', 'es', 'en'] as const)('%s', (language) => {
+    it.each(codes)('has a text for errors.%s', (code) => {
+      const text = languages[language].errors[code];
+
+      expect(typeof text).toBe('string');
+      expect((text as string).length).toBeGreaterThan(0);
+    });
+  });
+});
+
+describe('Locales of the users administration (TG-78 TG-691)', () => {
+  type Texts = Record<string, unknown>;
+  const adminUsers = { ca, es, en } as unknown as Record<
+    'ca' | 'es' | 'en',
+    { admin: { users?: Texts } }
+  >;
+  const keys = [
+    'title',
+    'search.label',
+    'search.placeholder',
+    'filter.label',
+    'filter.all',
+    'filter.active',
+    'filter.suspended',
+    'filter.banned',
+    'list.label',
+    'loading',
+    'empty.none',
+    'empty.filtered',
+    'retry',
+    'retryHint',
+    'loadMore',
+    'count_one',
+    'count_other',
+    'columns.name',
+    'columns.email',
+    'columns.role',
+    'columns.status',
+    'columns.memberSince',
+    'role.user',
+    'role.moderator',
+    'role.admin',
+    'status.active',
+    'status.suspended',
+    'status.banned',
+    'noName',
+    'suspension.reason',
+    'suspension.on',
+    'suspension.by',
+    'suspension.byAdmin',
+    'actions.suspend',
+    'actions.reactivate',
+    'actions.disabled.self',
+    'actions.disabled.admin',
+    'suspendDialog.title',
+    'suspendDialog.message',
+    'suspendDialog.reasonLabel',
+    'suspendDialog.reasonPlaceholder',
+    'suspendDialog.counter',
+    'suspendDialog.errors.required',
+    'suspendDialog.errors.tooLong',
+    'suspendDialog.errors.invalid',
+    'suspendDialog.continue',
+    'suspendDialog.cancel',
+    'suspendDialog.back',
+    'suspendDialog.confirmTitle',
+    'suspendDialog.confirmMessage',
+    'suspendDialog.confirm',
+    'reactivateDialog.title',
+    'reactivateDialog.message',
+    'reactivateDialog.confirm',
+    'reactivateDialog.cancel',
+    'feedback.suspended',
+    'feedback.reactivated',
+    'feedback.reactivated_consonant',
+  ];
+  const leaves = (node: Texts | undefined, prefix = ''): [string, string][] =>
+    Object.entries(node ?? {}).flatMap(([key, value]) =>
+      typeof value === 'object' && value !== null
+        ? leaves(value as Texts, `${prefix}${key}.`)
+        : [[`${prefix}${key}`, String(value)] as [string, string]],
+    );
+  const placeholders = (text: string) => (text.match(/{{\w+}}/g) ?? []).sort();
+
+  describe.each(['ca', 'es', 'en'] as const)('%s', (language) => {
+    it.each(keys)('has a text for admin.users.%s', (key) => {
+      const text = Object.fromEntries(leaves(adminUsers[language].admin.users))[key];
+
+      expect(typeof text).toBe('string');
+      expect(text.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('has the same keys in ca, es and en, and no more than the ones listed', () => {
+    const at = (language: 'ca' | 'es' | 'en') =>
+      leaves(adminUsers[language].admin.users)
+        .map(([path]) => path)
+        .sort();
+
+    expect(at('ca')).toEqual([...keys].sort());
+    expect(at('es')).toEqual(at('ca'));
+    expect(at('en')).toEqual(at('ca'));
+  });
+
+  it.each(keys)('admin.users.%s keeps the same {{placeholders}} in es and en', (key) => {
+    const text = (language: 'ca' | 'es' | 'en') =>
+      Object.fromEntries(leaves(adminUsers[language].admin.users))[key] ?? '';
+
+    expect(placeholders(text('es'))).toEqual(placeholders(text('ca')));
+    expect(placeholders(text('en'))).toEqual(placeholders(text('ca')));
+  });
+
+  it('has the Catalan texts the screen shows', () => {
+    expect(Object.fromEntries(leaves(adminUsers.ca.admin.users))).toMatchObject({
+      title: 'Usuaris',
+      'search.label': 'Cerca usuaris',
+      'filter.label': 'Filtra per estat',
+      'filter.all': 'Tots',
+      'filter.active': 'Actius',
+      'filter.suspended': 'Suspesos',
+      'filter.banned': 'Bloquejats',
+      'list.label': "Llista d'usuaris",
+      loading: 'Carregant els usuaris',
+      'empty.none': 'Encara no hi ha cap usuari.',
+      'empty.filtered': 'No hi ha cap usuari per a aquests criteris.',
+      retry: 'Torna-ho a provar',
+      loadMore: "Carrega'n més",
+      count_one: '{{count}} usuari',
+      count_other: '{{count}} usuaris',
+      'columns.name': 'Nom',
+      'columns.email': 'Correu',
+      'columns.role': 'Rol',
+      'columns.status': 'Estat',
+      'columns.memberSince': 'Membre des de',
+      'role.user': 'Observador',
+      'role.moderator': 'Moderador',
+      'role.admin': 'Administrador',
+      'status.active': 'Actiu',
+      'status.suspended': 'Suspès',
+      'status.banned': 'Bloquejat',
+      noName: 'Sense nom',
+      'suspension.reason': 'Motiu: {{reason}}',
+      'suspension.on': 'Suspès el {{date}}',
+      'suspension.by': 'per {{name}}',
+      'suspension.byAdmin': 'per un administrador',
+    });
+  });
+
+  it('has the Spanish and English titles, search and suspended texts', () => {
+    const es = Object.fromEntries(leaves(adminUsers.es.admin.users));
+    const en = Object.fromEntries(leaves(adminUsers.en.admin.users));
+
+    expect(es).toMatchObject({
+      title: 'Usuarios',
+      'search.label': 'Buscar usuarios',
+      'status.suspended': 'Suspendido',
+    });
+    expect(en).toMatchObject({
+      title: 'Users',
+      'search.label': 'Search users',
+      'status.suspended': 'Suspended',
+    });
+  });
+});
+
+describe('Locales: nom del rol «user» (TG-78, TG-694)', () => {
+  // The profile screen is the reference: the admin list must call the role the same way.
+  it.each([
+    ['ca', ca],
+    ['es', es],
+    ['en', en],
+  ])('uses in admin.users.role.user (%s) the same term as the rest of the app', (_lang, json) => {
+    expect(json.admin.users.role.user).toBe(json.profile.role.user);
+  });
+});
