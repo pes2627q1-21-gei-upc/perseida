@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 
 import type { AppError } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
-import { newClientId, sendOrQueue } from '../../offline/sendOrQueue';
+import { newClientId, sendOrQueue, whenSent } from '../../offline/sendOrQueue';
 import {
   createOuting,
   deleteOuting,
@@ -131,7 +131,7 @@ export function useCreateOuting() {
         () => createOuting(payload),
       );
     },
-    onSuccess: refresh,
+    onSuccess: whenSent(refresh),
   });
 }
 
@@ -157,7 +157,7 @@ export function useUpdateOuting(id: string) {
       }
       return updated;
     },
-    onSuccess: refresh,
+    onSuccess: whenSent(refresh),
   });
 }
 
@@ -178,7 +178,7 @@ export function useDeleteOuting() {
       if (deleted === null) forgetOuting(client, id);
       return deleted;
     },
-    onSuccess: refresh,
+    onSuccess: whenSent(refresh),
   });
 }
 

@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query';
 
 import type { AppError } from '../../../shared/errors';
-import { newClientId, sendOrQueue } from '../../offline/sendOrQueue';
+import { newClientId, sendOrQueue, whenSent } from '../../offline/sendOrQueue';
 import {
   type Post,
   type PostPage,
@@ -90,7 +90,7 @@ export function useCreatePost(eventId: string) {
         () => createPost(eventId, text, clientId),
       );
     },
-    onSuccess: invalidate,
+    onSuccess: whenSent(invalidate),
   });
 }
 
@@ -118,7 +118,7 @@ export function useUpdatePost(eventId: string) {
       }
       return updated;
     },
-    onSuccess: invalidate,
+    onSuccess: whenSent(invalidate),
   });
 }
 
@@ -143,6 +143,6 @@ export function useDeletePost(eventId: string) {
         changePosts(client, eventId, (items) => items.filter((post) => post.id !== postId));
       return deleted;
     },
-    onSuccess: invalidate,
+    onSuccess: whenSent(invalidate),
   });
 }
