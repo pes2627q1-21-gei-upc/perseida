@@ -47,7 +47,8 @@ Decisions de Manel (03/12/2026), sense ADR nova (amplien TG-80):
 ## Pendent / següents passos
 
 - [ ] PR 2 (apilada): «Missatge ocultat per moderació» als xats i a la llista de converses, textos ca/es/en (tasca #825).
-- [ ] Fora d'abast: la sala de xat d'una sortida ocultada continua accessible per a les participants; la imatge d'una publicació ocultada (TG-96) es queda al disc.
+- [x] La sala de xat d'una sortida ocultada: tancada arran de la review ([[2026-12-04-tg-740-review-backend]]).
+- [ ] Fora d'abast: la imatge d'una publicació ocultada (TG-96) es queda al disc.
 
 ## US de Taiga
 

@@ -1,0 +1,40 @@
+---
+titol: "Sessió 2026-12-04: review de la PR #234, ocultar el contingut denunciat (TG-740)"
+tipus: sessio
+estat: vigent
+data: "2026-12-04"
+us: ["TG-740"]
+font: "Review de la PR #234 (03/12/2026); decisions de Manel (04/12/2026); codi a backend/app/{application/chat,infrastructure/chat,infrastructure/direct_chat}"
+etiquetes: [sessio, sprint-3, moderacio, denuncies, xat, backend, review]
+---
+
+# Sessió 2026-12-04 · Review de la PR #234 (TG-740)
+
+## Objectiu
+
+Atendre la review de la PR #234: tres camins per on el contingut ocultat encara es podia veure, un conflicte amb `develop` i una pregunta sobre la tasca #826.
+
+## Què s'ha fet
+
+- Merge de `develop` (conflicte al frontmatter d'[[api]]: es mantenen TG-740 i TG-101).
+- Xat: un reintent amb el mateix `client_message_id` d'un missatge ocultat el retorna sense tornar-lo a difondre (`ChatService.send_message`).
+- Xat directe: l'outbox tanca com a lliurat, sense WebSocket ni push, un missatge que s'ha ocultat mentre esperava (`DirectOutboxDispatcher`).
+- Xat de sortida: `SqlChatRepository` no troba la sala d'una sortida ocultada (`require_target` i `get_or_create_room` donen 404 `OUTING_NOT_FOUND`) i `list_rooms_of` no la llista.
+- Cada canvi amb el seu test en vermell abans (ADR-0028): un unitari i tres d'integració.
+
+## Decisions preses
+
+- La sala d'una sortida ocultada s'oculta amb la sortida, en lloc de deixar el xat viu (Manel, 04/12/2026), d'acord amb el criteri 3 de TG-740.
+
+## Canvis al vault
+
+- [[api]]: reintents, outbox i sala d'una sortida ocultada.
+- [[moderation]]: secció de revisió humana (denúncies i contingut ocultat), que demanava la tasca #826.
+
+## Pendent / següents passos
+
+- [ ] Actualitzar la PR apilada #235 amb aquests canvis.
+
+## US de Taiga
+
+- TG-740
