@@ -7,14 +7,26 @@ import {
   type OutingDraft,
   updateOuting,
 } from './api/outings';
+import { isResource } from '../offline/isResource';
 import { outingKeys } from './hooks/useOutings';
 
 /** Like the hooks: after any change every list and detail of the outings is stale. */
 const invalidates = () => [outingKeys.all];
 
-/** After a STALE_WRITE, the detail shows the outing as it is now on the server. */
+/**
+ * After a STALE_WRITE, the detail shows the outing as it is now on the server; without one in the
+ * answer, the detail is read again.
+ */
 function onStale(entry: OutboxEntry, current: unknown) {
-  queryClient.setQueryData(outingKeys.detail(entry.resourceKey!), current);
+  const detail = outingKeys.detail(entry.resourceKey!);
+  if (isResource(current)) queryClient.setQueryData(detail, current);
+  else void queryClient.invalidateQueries({ queryKey: detail });
+}
+
+/** A stale delete also brings the outing back to the lists it was taken out of. */
+function onStaleDelete(entry: OutboxEntry, current: unknown) {
+  onStale(entry, current);
+  void queryClient.invalidateQueries({ queryKey: [...outingKeys.all, 'list'] });
 }
 
 /** TG-66: what the outbox kept of the outings is sent with the same API functions. */
@@ -33,6 +45,6 @@ export function registerOutingExecutors(): void {
     send: ({ resourceKey, payload }) =>
       deleteOuting(resourceKey!, payload.client_updated_at as string),
     invalidates,
-    onStale,
+    onStale: onStaleDelete,
   });
 }
