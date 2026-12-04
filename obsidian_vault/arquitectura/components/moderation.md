@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-740 i backend/app/infrastructure/reports (04/12/2026)"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); TG-740 i backend/app/infrastructure/reports (04/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -97,11 +97,18 @@ Servei `moderation` d'`infra/docker-compose.yml` (TG-101, #513). Ordres per arre
 
 El criteri 3 de la US TG-101 demana un pic de 2,2 GiB com a màxim, però **no defineix què es mesura**. Decisió de l'equip, que concreta la mesura sense canviar [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]:
 
-- El pic és `memory.peak` del contenidor, amb la memòria cau de fitxers del host buidada abans (`drop_caches`).
+- El contenidor mesurat té `--memory` i `--memory-swap` de 2252 MiB (no més de 2,2 GiB); el Compose continua en `2300m`.
+- Compleix la memòria si `max` de `memory.events` és 0; si la dada falta, no compleix.
+- La memòria cau de fitxers del host es buida abans (`drop_caches`).
+- No es fa servir `memory.peak` (el kernel 5.15 de la VM no en té) ni s'hi afegeix mostreig: **no s'obté la xifra del pic**, conseqüència acceptada ([[2026-12-04-tg-101-mesura-sense-memory-peak]]).
 - Sense OOM, reinicis ni peticions fallides.
 - Una dada absent vol dir que no compleix.
 - Almenys 200 textos, amb la càrrega completa.
 - La latència i la memòria anònima només informen.
+
+Amb el criteri actual, una sola prova local curta (10 textos, sense buidar la memòria cau): `max` 1692, sense OOM ni peticions fallides.
+
+Proves amb la versió anterior de l'script (límit de 2300 MiB i `memory.peak`):
 
 | Proves en local | `memory.peak` |
 |---|---|
@@ -111,7 +118,7 @@ El criteri 3 de la US TG-101 demana un pic de 2,2 GiB com a màxim, però **no d
 Sense buidar la memòria cau, el resultat no és reproduïble ([[2026-12-04-tg-101-pic-de-memoria-segons-la-cache]]).
 
 > [!warning] A la VM no s'ha mesurat res
-> Els criteris 3 i 10 de la US continuen pendents. En local, amb la memòria cau buida, `memory.peak` supera els 2,2 GiB del criteri.
+> Els criteris 3 i 10 de la US continuen pendents. El primer intent (04/12/2026) va sortir sense mesurar per la manca de `memory.peak`. En les proves anteriors, amb la memòria cau buida, el pic superava els 2,2 GiB: és probable que `max` surti per sobre de 0.
 
 ## Interfícies
 
@@ -198,7 +205,7 @@ El temps d'espera de 10 s per al client és una proposta sense validar.
 | La cua de peticions no té límit | Risc de memòria; tasca 5/7 |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
 | Memòria conjunta amb el servei real i imatges grans | **No mesurada** a la VM. L'script inclou un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
-| Marge de memòria | La VM tindrà com a molt uns 2,4 GiB de RAM disponible (en principi, amb tota la pila en marxa) i el contenidor té `mem_limit: 2300m`; amb els 128 MiB del contenidor de càrrega, el marge durant la mesura és d'uns 0,03 GiB, sense verificar |
+| Marge de memòria | A la VM s'han observat 3,0 GiB disponibles amb la pila en marxa (04/12/2026). Marge estimat, no mesurat: uns 0,68 GiB durant la mesura (2252 MiB del servei i 128 MiB de la càrrega). Amb el `mem_limit: 2300m` del Compose, uns 0,75 GiB sense el contenidor de càrrega (amb ell, uns 0,63 GiB) |
 | `start_period` de 180 s | Sense validar |
 | Llindar d'avortament de la mesura (150 MiB) i protecció d'`--oom-score-adj` | Sense validar |
 | Imatge en una CPU Broadwell i espai a la VM | **No provats** |
@@ -242,7 +249,7 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512) i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-No fet: la mesura a la VM, l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
+No fet: la mesura a la VM (l'script ja no depèn de `memory.peak`), l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
 
 ## Enllaços
 

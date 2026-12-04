@@ -22,15 +22,17 @@ Posar `moderation` al Docker Compose i preparar la mesura de càrrega (tasca 4 d
 - En documentar (en local): `test_moderation_compose.py` (33 tests) i `test_measure_moderation.py` (63 tests) en verd.
 - Proves de càrrega només en local. **A la VM no s'ha mesurat res.**
 
+- Primer intent a la VM: l'script va sortir amb «No es pot llegir memory.peak» sense mesurar (kernel 5.15). Test en vermell `afaa5fdd`; correcció de l'script i de la guia per jutjar la memòria amb `max` de `memory.events` i un límit de 2252 MiB. En verd: `test_measure_moderation.py` (69 tests) i `test_moderation_compose.py` (33 tests). Prova local amb Docker (`--without-api --texts 10`): codi 1, `max` 1692, 61 peticions sense errors, cap contenidor restant.
+
 ## Decisions preses
 
-Cap ADR nova ni canvi a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. L'equip ha concretat com es mesura el criteri 3 de la US; vegeu «Mesura de càrrega i criteri de memòria» a [[moderation]].
+Cap ADR nova ni canvi a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. L'equip ha concretat com es mesura el criteri 3 de la US; vegeu «Mesura de càrrega i criteri de memòria» a [[moderation]]. Aprovat després: sense `memory.peak`, límit mesurat de 2252 MiB, `max` igual a 0 i sense la xifra del pic.
 
 ## Canvis al vault
 
 - [[moderation]]
 - [[arquitectura-fisica]]
-- [[testing]]: dues lliçons de causes repetides, com a convenció.
+- [[testing]]: dues lliçons de causes repetides i la dels dobles d'infraestructura, com a convenció.
 - [[2026-12-03-tg-101-test-imatge-amb-falsos-verds]]: enllaç a la convenció.
 - [[2026-12-04-tg-101-test-del-compose-amb-falsos-verds]]
 - [[2026-12-04-tg-101-pic-de-memoria-segons-la-cache]]
@@ -38,6 +40,7 @@ Cap ADR nova ni canvi a [[0041-moderacio-local-asincrona-amb-singguard-i-falcons
 - [[2026-12-04-tg-101-servei-viu-en-interrompre-la-mesura]]
 - [[2026-12-04-tg-101-vigilancia-encallada-amb-docker]]
 - [[2026-12-04-tg-101-avisos-bloquejaven-la-neteja]]
+- [[2026-12-04-tg-101-mesura-sense-memory-peak]]
 
 ## Pendent / següents passos
 
