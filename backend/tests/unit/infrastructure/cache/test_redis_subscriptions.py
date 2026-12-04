@@ -175,3 +175,108 @@ async def test_tg663_a_connection_lost_before_the_confirmation_is_unavailable() 
 
     assert error.value.code == PUBSUB_UNAVAILABLE
     await shared.aclose()
+
+
+class _HeldPubSub(_FakePubSub):
+    """Holds the subscribe of ``held`` until ``release`` is set; logs the order."""
+
+    def __init__(self, held: str) -> None:
+        super().__init__()
+        self.held = held
+        self.release = asyncio.Event()
+        self.holding = asyncio.Event()
+        self.log: list[str] = []
+        self.aclose = AsyncMock(side_effect=lambda: self.log.append("aclose"))
+
+    async def subscribe(self, channel: str) -> None:
+        if channel == self.held:
+            self.holding.set()
+            await self.release.wait()
+            self.log.append(f"subscribed {channel}")
+        await super().subscribe(channel)
+
+
+async def test_tg663_a_connection_lost_while_subscribing_spares_the_next_one() -> None:
+    # Review de la PR #233: el lector cau mentre un subscribe espera Redis. La
+    # subscripcio en curs falla, la connexio vella es torna a tancar (el subscribe
+    # pot haver-ne agafat una del pool) i la seguent obre una connexio nova que
+    # funciona: no queda cap lector sobre la vella.
+    old, new = _HeldPubSub(held="chat:2"), _FakePubSub()
+    shared = RedisSubscriptions(
+        cast(Any, _fake_redis(old, new)), queue_size=10, timeout_seconds=1
+    )
+
+    async with shared.subscribe("chat:1"):
+        pending = asyncio.create_task(_enter(shared, "chat:2"))
+        await old.holding.wait()
+        old.items.put_nowait(RedisConnectionError("down"))
+        await asyncio.sleep(0.01)  # the reader sees the loss
+        old.release.set()
+        with pytest.raises(ExternalServiceError) as error:
+            await pending
+
+    assert error.value.code == PUBSUB_UNAVAILABLE
+    async with shared.subscribe("chat:3") as messages:
+        new.items.put_nowait({"type": "message", "channel": "chat:3", "data": "hola"})
+        assert await asyncio.wait_for(anext(messages), 1) == "hola"
+    await shared.aclose()
+    assert old.log[-2:] == ["subscribed chat:2", "aclose"]
+
+
+async def _enter(shared: RedisSubscriptions, channel: str) -> None:
+    async with shared.subscribe(channel):
+        pass
+
+
+async def test_tg663_an_unexpected_error_on_subscribe_is_unavailable() -> None:
+    # Review de la PR #233: redis-py pot llancar excepcions no previstes
+    # (AttributeError si la connexio es tanca a mig subscribe).
+    redis = _redis(AsyncMock(side_effect=AttributeError("credential_provider")))
+    shared = RedisSubscriptions(cast(Any, redis), queue_size=10, timeout_seconds=1)
+
+    with pytest.raises(ExternalServiceError) as error:
+        await _enter(shared, "chat:1")
+
+    assert error.value.code == PUBSUB_UNAVAILABLE
+    await shared.aclose()
+    (connection,) = redis.opened
+    connection.aclose.assert_awaited_once()
+
+
+async def test_tg663_an_unexpected_reader_error_fails_the_subscribers_and_closes() -> (
+    None
+):
+    # Review de la PR #233: un error del lector que no sigui de Redis no pot
+    # deixar els subscriptors penjats ni impedir que es tanqui la connexio.
+    connection = _FakePubSub()
+    shared = RedisSubscriptions(
+        cast(Any, _fake_redis(connection)), queue_size=10, timeout_seconds=1
+    )
+
+    with pytest.raises(ExternalServiceError) as error:
+        async with shared.subscribe("chat:1") as messages:
+            connection.items.put_nowait(RuntimeError("unexpected"))
+            await asyncio.wait_for(anext(messages), 1)
+
+    assert error.value.code == PUBSUB_UNAVAILABLE
+    await shared.aclose()
+    connection.aclose.assert_awaited_once()
+
+
+async def test_tg663_a_connection_that_fails_to_close_is_logged_not_raised(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Review de la PR #233: un error no previst en tancar no atura aclose i no
+    # es perd en silenci.
+    connection = _FakePubSub()
+    connection.aclose.side_effect = AttributeError("credential_provider")
+    shared = RedisSubscriptions(
+        cast(Any, _fake_redis(connection)), queue_size=10, timeout_seconds=1
+    )
+
+    async with shared.subscribe("chat:1"):
+        pass
+    await shared.aclose()
+
+    connection.aclose.assert_awaited_once()
+    assert "Could not close the Redis pub/sub connection" in caplog.text
