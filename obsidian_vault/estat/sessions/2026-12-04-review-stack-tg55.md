@@ -38,7 +38,7 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 - **#220:** 29 tests dirigits passats; Ruff, format i `uv run mypy .` passats.
 - **#221:** 230 tests unitaris i 37 tests d'integració passats; `infra/scripts/test-rate-limit.sh` confirma que el límit general continua actiu, les crides a detalls no es bloquegen per query i els logs NPM no exposen coordenades; Ruff i mypy passats.
 - **#222:** suite d'esdeveniments (507 tests abans del rebase) i 23 tests dirigits després de la correcció, typecheck, lint i Prettier passats.
-- **#223:** suite d'esdeveniments completa, després del rebase i les resolucions, 43 suites / 609 tests passats. La regressió d'accessibilitat nova va fallar en vermell amb l'etiqueta incompleta; després de corregir-la, les dues suites dirigides van passar (54 tests), així com TypeScript, ESLint i Prettier.
+- **#223:** suite d'esdeveniments completa, després del rebase i les correccions finals, 43 suites / 613 tests passats. La regressió d'accessibilitat nova va fallar en vermell amb l'etiqueta incompleta; després de corregir-la, les dues suites dirigides van passar (54 tests), així com TypeScript, ESLint i Prettier.
 - Les proves visuals i d'accessibilitat en dispositiu Android/iOS no es poden completar en aquest entorn. La validació manual de dispositius, TalkBack/VoiceOver, preferències del sistema i text ampliat queda a Taiga **#833**, al Sprint 3.
 - Les comprovacions CI originals eren verdes. No s'han recuperat les puntuacions exactes de mutmut/Stryker i no s'han tornat a executar localment.
 
