@@ -8,7 +8,9 @@ percentage (``"99.8%"``) and durations look like ``"1h 19m 49.4s"``.
 import asyncio
 import logging
 import re
-from datetime import UTC, date, datetime, time, timedelta
+import time
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as datetime_time
 from typing import Any
 
 import httpx
@@ -31,6 +33,9 @@ LOCAL_TTL_SECONDS = 7 * 24 * 3600
 # After a failure USNO is not asked again for that place and day for a minute:
 # enough to absorb a burst during an outage without hiding its recovery.
 FAILURE_TTL_SECONDS = 60
+_TOTAL_TIMEOUT_SECONDS = 10
+_USNO_RATE_LIMIT_CAPACITY = 5
+_USNO_RATE_LIMIT_REFILL_PER_SECOND = 30 / 60
 
 # One decimal is about 11 km. The circumstances of an eclipse (magnitude,
 # obscuration, duration, time of maximum) change very little over that distance,
@@ -103,7 +108,7 @@ def _parse_max_time(properties: _Properties) -> datetime | None:
                 properties.month,
             ):
                 continue
-            moment = time.fromisoformat(data.time)
+            moment = datetime_time.fromisoformat(data.time)
             return datetime.combine(
                 date(properties.year or 0, properties.month or 0, int(data.day)),
                 moment,
@@ -133,22 +138,26 @@ def _to_local(body: bytes) -> SolarEclipseLocal:
 
 
 def _is_no_eclipse(response: httpx.Response) -> bool:
-    """USNO answers 400 with ``{"error": "There is no eclipse on this date"}``."""
+    """Recognize cacheable USNO answers that indicate no local eclipse."""
     if response.status_code != httpx.codes.BAD_REQUEST:
         return False
     try:
         error = response.json().get("error", "")
     except ValueError, AttributeError:
         return False
-    return isinstance(error, str) and "no eclipse" in error.lower()
+    if not isinstance(error, str):
+        return False
+    message = error.lower()
+    return "no eclipse" in message or "not visible" in message
 
 
 class UsnoSolarEclipseLocal:
     """``SolarEclipseLocalCircumstances`` over USNO with a Redis cache.
 
     One instance per process: its locks give a single USNO call per key
-    however many requests arrive at once. The ``http`` client carries the
-    timeouts (3 s connect, 10 s total) and no retries are made.
+    however many requests arrive at once. A process-local token bucket limits
+    outbound calls to 30 per minute with a burst of 5; each HTTP call has a
+    10-second total timeout and no retries are made.
     """
 
     def __init__(
@@ -162,6 +171,9 @@ class UsnoSolarEclipseLocal:
         self._url = url
         # key -> (lock, tasks using it); an entry lives while it has users.
         self._locks: dict[str, tuple[asyncio.Lock, int]] = {}
+        self._rate_limit_lock = asyncio.Lock()
+        self._rate_limit_tokens = float(_USNO_RATE_LIMIT_CAPACITY)
+        self._rate_limit_updated_at: float | None = None
 
     async def get(
         self, event_date: date, latitude: float, longitude: float
@@ -199,15 +211,20 @@ class UsnoSolarEclipseLocal:
     async def _load(
         self, event_date: date, latitude: float, longitude: float
     ) -> SolarEclipseLocal | None:
+        if not await self._consume_usno_rate_limit_token():
+            raise _UnavailableError("USNO rate limit exceeded")
         try:
-            response = await self._http.get(
-                self._url,
-                params={
-                    "date": event_date.isoformat(),
-                    "coords": f"{latitude:.1f},{longitude:.1f}",
-                    "height": _SEA_LEVEL,
-                },
-            )
+            async with asyncio.timeout(_TOTAL_TIMEOUT_SECONDS):
+                response = await self._http.get(
+                    self._url,
+                    params={
+                        "date": event_date.isoformat(),
+                        "coords": f"{latitude:.1f},{longitude:.1f}",
+                        "height": _SEA_LEVEL,
+                    },
+                )
+        except TimeoutError as exc:
+            raise _UnavailableError("TimeoutError") from exc
         except httpx.HTTPError as exc:
             raise _UnavailableError(type(exc).__name__) from exc
         if _is_no_eclipse(response):
@@ -215,6 +232,25 @@ class UsnoSolarEclipseLocal:
         if response.is_error:
             raise _UnavailableError(f"HTTP {response.status_code}")
         return _to_local(response.content)
+
+    async def _consume_usno_rate_limit_token(self) -> bool:
+        async with self._rate_limit_lock:
+            now = time.monotonic()
+            if self._rate_limit_updated_at is None:
+                self._rate_limit_updated_at = now
+            else:
+                elapsed = max(0.0, now - self._rate_limit_updated_at)
+                self._rate_limit_tokens = min(
+                    float(_USNO_RATE_LIMIT_CAPACITY),
+                    self._rate_limit_tokens
+                    + elapsed * _USNO_RATE_LIMIT_REFILL_PER_SECOND,
+                )
+                self._rate_limit_updated_at = now
+
+            if self._rate_limit_tokens < 1:
+                return False
+            self._rate_limit_tokens -= 1
+            return True
 
 
 class _KeyLock:

@@ -128,15 +128,15 @@
   "solar.total": {
     "ca": {
       "title": "El dia es converteix en nit",
-      "body": "En un eclipsi solar total, la Lluna tapa del tot el disc del Sol, perquè és prou propera i sembla igual de gran. Dins la franja de totalitat, d'uns pocs centenars de quilòmetres d'amplada, el cel s'enfosqueix i apareix la corona solar. La totalitat dura com a màxim uns 7 minuts i és molt rara en un mateix lloc, de mitjana un cop cada molts segles."
+      "body": "En un eclipsi solar total, la Lluna tapa del tot el disc del Sol, perquè és prou propera i sembla igual de gran. Dins la franja de totalitat, d'uns pocs centenars de quilòmetres d'amplada, el cel s'enfosqueix i apareix la corona solar. La totalitat dura com a màxim uns 7 minuts i és molt rara en un mateix lloc, de mitjana un cop cada molts segles. Les ulleres d'eclipsi homologades són necessàries durant les fases parcials abans i després; només dins la franja de totalitat es pot mirar sense protecció ocular, i només mentre la Lluna tapa completament la cara brillant del Sol."
     },
     "es": {
       "title": "El día se convierte en noche",
-      "body": "En un eclipse solar total, la Luna tapa por completo el disco del Sol, porque está lo bastante cerca y parece igual de grande. Dentro de la franja de totalidad, de unos pocos cientos de kilómetros de ancho, el cielo se oscurece y aparece la corona solar. La totalidad dura como máximo unos 7 minutos y es muy rara en un mismo lugar, de media una vez cada muchos siglos."
+      "body": "En un eclipse solar total, la Luna tapa por completo el disco del Sol, porque está lo bastante cerca y parece igual de grande. Dentro de la franja de totalidad, de unos pocos cientos de kilómetros de ancho, el cielo se oscurece y aparece la corona solar. La totalidad dura como máximo unos 7 minutos y es muy rara en un mismo lugar, de media una vez cada muchos siglos. Se necesitan gafas de eclipse homologadas durante las fases parciales anteriores y posteriores; solo dentro de la franja de totalidad se puede mirar sin protección ocular, y solo mientras la Luna tapa por completo la cara brillante del Sol."
     },
     "en": {
       "title": "Day turns into night",
-      "body": "In a total solar eclipse, the Moon completely covers the Sun's disc, because it is close enough to look just as large. Inside the narrow band of totality, a few hundred kilometres wide, the sky darkens and the solar corona appears. Totality lasts at most about 7 minutes and is very rare at any one place, on average once every several centuries."
+      "body": "In a total solar eclipse, the Moon completely covers the Sun's disc, because it is close enough to look just as large. Inside the narrow band of totality, a few hundred kilometres wide, the sky darkens and the solar corona appears. Totality lasts at most about 7 minutes and is very rare at any one place, on average once every several centuries. Use certified eclipse glasses during the partial phases before and after totality. Looking without eye protection is safe only inside the path of totality and only while the Moon completely covers the Sun's bright face."
     }
   },
   "solar.annular": {
