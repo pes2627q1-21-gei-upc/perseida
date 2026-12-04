@@ -7,7 +7,12 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from app.domain.shared.account import AccountStatus as AccessStatus
 from app.domain.shared.errors import ConflictError, ValidationError
 from app.domain.shared.language import Language
-from app.domain.shared.text import clean_text, safe_https_url
+from app.domain.shared.text import (
+    clean_text,
+    clean_user_text,
+    has_visible_text,
+    safe_https_url,
+)
 
 # Same limits as the columns of ``users`` (infrastructure/users/tables.py).
 EMAIL_MAX_LENGTH = 320
@@ -185,9 +190,10 @@ class User(BaseModel):
 
 
 def _clean_suspension_reason(reason: str) -> str:
-    # One character over the limit is kept so that too long is told from cut.
-    cleaned = clean_text(reason, SUSPENSION_REASON_MAX_LENGTH + 1)
-    if cleaned is None:
+    # Text written by a person (ADR-0024): line breaks are kept, dangerous invisible
+    # characters are dropped, and it is never cut, so too long is an error.
+    cleaned = clean_user_text(reason)
+    if not has_visible_text(cleaned):
         raise ValidationError(
             "SUSPENSION_REASON_EMPTY", "The suspension reason must not be empty"
         )
