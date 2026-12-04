@@ -64,6 +64,12 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 - **CI del push de codi:** #221 (backend, frontend, proxy, SonarCloud i Docker), #222 (frontend i SonarCloud; backend/proxy omesos pel filtre de canvis) i #223 (backend, frontend, SonarCloud i Docker) han acabat verds. A #222, el check `sonar` que apareixia en vermell era d'un workflow cancel·lat pel push successiu; el workflow nou de la mateixa branca ha acabat amb SonarCloud verd.
 - **Respostes i nova review:** s'ha respost la segona ronda a [#221](https://github.com/pes2627q1-21-gei-upc/perseida/pull/221#issuecomment-7418673621) i [#223](https://github.com/pes2627q1-21-gei-upc/perseida/pull/223#issuecomment-7418678996). S'ha tornat a sol·licitar review a `xavipascual`, `saimonSaysClapYourHands`, `AlexGa03`, `manelav` i `raquelrubiosuarez` a les quatre PR. L'ADR-0043 ja s'ha pujat; queda pujar aquesta nota de sessió. No s'ha fet merge.
 
+## Rebase per resoldre el squash merge (04/12/2026)
+
+- `gh stack view --json` marcava `needsRebase: true` a la PR #220: `develop` havia avançat un commit, de `87dab37` a `bab4ef8` (TG-666, PR #218). Les PR apareixien individualment `CLEAN/MERGEABLE`, però la base de l'stack no estava actualitzada.
+- `gh stack rebase` ha rebasat en cascada les quatre branques sobre `develop`. Els conflictes eren a `obsidian_vault/arquitectura/frontend.md`: al frontmatter, s'han conservat TG-666 i TG-55 i les fonts actualitzades; a l'únic hunk de contingut s'ha afegit la secció TG-55 que no existia a #222. No hi ha hagut conflictes de codi.
+- Després del rebase, `gh stack view --json` mostra `needsRebase: false` per a totes quatre PR i les bases encadenades fins a `develop`.
+
 ## US de Taiga
 
 - TG-55
