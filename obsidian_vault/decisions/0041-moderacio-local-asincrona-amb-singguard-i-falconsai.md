@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
@@ -34,7 +34,7 @@ El contracte HTTP i l'estructura del servei són a [[moderation]]. El servei és
 
 ## Mesures
 
-Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. El límit **no s'ha provat amb Docker**.
+Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. En decidir, el límit encara no s'havia provat amb Docker (vegeu la nota de sota).
 
 | Mesura | Resultat |
 |---|---|
@@ -43,6 +43,9 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 | p95 imatge | 0,45 s |
 | p95 en sèrie (imatge + text) | 1,10 s (12 MP) i 1,23 s (1080p) |
 | Primera petició de text en fred | 6,6 s |
+
+> [!note] Mesura posterior dins de Docker (04/12/2026, TG-101 #513)
+> A la VM, amb un límit de 2252 MiB i la memòria cau buidada: 251 de 251 peticions sense fallides, sense OOM ni reinicis, però `max` de `memory.events` 447, de manera que **el criteri de memòria de la US (2,2 GiB) no es compleix**. p95 de text 4,88 s; en ràfega, fins a uns 30 s. La decisió d'aquesta ADR no canvia; la possible redefinició del criteri està pendent de l'equip. Detall a [[moderation#Mesura a la VM (04/12/2026)]].
 
 ## Límits no validats
 
