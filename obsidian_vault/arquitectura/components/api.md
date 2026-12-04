@@ -229,6 +229,25 @@ Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-
 - **Redis caigut:** la cache falla en silenci i cada petició torna a calcular les xifres, una darrere l'altra dins del worker.
 - **Sense límit de peticions:** només hi entra el personal i les mètriques van per cache.
 
+## Minijoc amb reptes (TG-97)
+
+Reptes entre dos usuaris amb una conversa directa ([[model-de-domini#Minijoc amb reptes (implementat al backend)]]). Codi a `app/*/minigame`; el domini i l'aplicació no importen cap altra feature (contracte d'import-linter): qui es pot reptar ho diu el port `ChallengeAudience` (l'adaptador llegeix les taules del xat directe) i l'activitat va a les fites per `ActivityLog`.
+
+| Endpoint | Funció |
+|---|---|
+| `POST /api/minigame/challenges` | Cos `{opponent_id}`. Crea el repte amb una ronda de 10 preguntes. 201; 422 `MINIGAME_CANNOT_CHALLENGE_SELF` o `MINIGAME_NO_CONVERSATION` (sense conversa o amb un bloqueig) |
+| `GET /api/minigame/challenges/{id}` | Estat per a la sessió (`to_play`, `waiting`, `complete`, `expired`), la seva puntuació i, si hi han jugat tots dos, el resultat. 404 `MINIGAME_CHALLENGE_NOT_FOUND` també si la sessió no hi juga |
+| `POST /api/minigame/challenges/{id}/round` | Cos opcional `{untimed}`, `lang` opcional. Dona la ronda sense les respostes i fixa l'inici; tornar-la a demanar retorna la mateixa amb el mateix inici. 409 `MINIGAME_ALREADY_PLAYED` o `MINIGAME_CHALLENGE_EXPIRED` |
+| `POST /api/minigame/challenges/{id}/answers` | Cos `{answers}` (una opció 0-3 o `null` per pregunta). Puntuació, respostes correctes, rècord i, si escau, resultat. 409 `MINIGAME_NOT_STARTED` o `MINIGAME_ALREADY_PLAYED`; 422 `MINIGAME_ANSWERS_INVALID` |
+| `GET /api/minigame/record` | `{best_score}` de la sessió (`null` sense partides) |
+
+- **Temps:** el servidor guarda l'inici de cada partida; amb límit, les respostes que arriben més tard d'1 minut i 5 segons de marge compten 0 (`timed_out`). Sense límit (WCAG 2.2.1) no hi ha tope.
+- **Caducitat:** un repte que no han acabat tots dos caduca 48 hores després de crear-se; una partida començada abans encara es pot acabar.
+- **Banc de preguntes:** `app/infrastructure/minigame/questions.json` (45 preguntes, 15 per tema, en ca/es/en), versionat al repo i carregat un cop al lifespan (`app.state.minigame_bank`). No és a la base de dades perquè només es llegeix; els reptes en guarden els ids, de manera que una pregunta no es treu ni canvia d'id.
+- **Concurrència:** una partida per jugador i repte (clau primària); de dues peticions alhora, la primera fixa l'inici i només una desa les respostes.
+- **Fites:** `minigame_challenge_sent`, `minigame_played`, `minigame_record_beaten` i `minigame_won` (al guanyador, quan acaba el segon jugador), amb el total de l'usuari.
+- **Fora d'aquest PR:** els missatges de repte i de resultat al xat directe i l'app (PR 2 i 3 de TG-97).
+
 ## Recordatoris d'esdeveniments (TG-75)
 
 Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].

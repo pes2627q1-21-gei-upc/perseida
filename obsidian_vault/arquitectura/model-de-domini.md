@@ -454,6 +454,16 @@ Decisió de TG-669 (`GET /api/users/{user_id}`, `UserService.get_public_profile`
 - **Qui consulta:** cal sessió i el compte de qui fa la crida ha de ser utilitzable (403 `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`, com a `/api/users/me`).
 - `USER_NOT_FOUND` viu a `app/application/shared/error_codes.py`, compartit amb el xat directe i amb `users` (cap feature importa l'altra).
 
+## Minijoc amb reptes (implementat al backend)
+
+Mòdul `minigame` (TG-97). Codi a `app/domain/minigame`.
+
+- **`MinigameQuestion`:** tema (`constellation`, `planet` o `phenomenon`), quatre opcions diferents i l'opció correcta a la mateixa posició en els tres idiomes.
+- **`Challenge`:** qui repta, qui és reptat (mai el mateix), la ronda de 10 preguntes diferents i la data; caduca 48 hores després si no l'han acabat tots dos. Té com a molt una `Play` per jugador.
+- **`Play`:** inici (quan es dona la ronda), si és sense límit de temps i, en acabar, les respostes, la puntuació (encerts, de 0 a 10) i si ha arribat fora de temps.
+- **Resultat:** quan han jugat tots dos; guanya la puntuació més alta i, si empaten, no hi ha guanyador.
+- **Ronda (`pick_round`):** els temes es van alternant i l'ordre final es barreja. **Rècord (`beats_record`):** la primera partida el fixa; només una puntuació més alta el supera.
+
 ## Diagrama (transcripció)
 
 ```mermaid
