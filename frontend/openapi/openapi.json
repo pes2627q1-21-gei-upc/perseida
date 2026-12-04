@@ -5361,6 +5361,502 @@
         }
       }
     },
+    "/api/minigame/challenges": {
+      "post": {
+        "tags": [
+          "minigame"
+        ],
+        "summary": "Repta un usuari al minijoc",
+        "description": "Crea un repte a un usuari amb qui la sessió té una conversa directa, amb una ronda de 10 preguntes. Caduca en 48 hores.",
+        "operationId": "create_minigame_challenge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "El repte creat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Un mateix (`MINIGAME_CANNOT_CHALLENGE_SELF`), sense conversa o amb un bloqueig (`MINIGAME_NO_CONVERSATION`), o dades mal formades (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/minigame/challenges/{challenge_id}": {
+      "get": {
+        "tags": [
+          "minigame"
+        ],
+        "summary": "Estat d'un repte",
+        "description": "Retorna on és el repte per a la sessió i, si han jugat tots dos, el resultat.",
+        "operationId": "get_minigame_challenge",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Challenge Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El repte.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/minigame/challenges/{challenge_id}/round": {
+      "post": {
+        "tags": [
+          "minigame"
+        ],
+        "summary": "Comença la partida d'un repte",
+        "description": "Dona la ronda a la sessió, sense les respostes, i comença a comptar el minut. Si es torna a demanar abans de respondre, retorna la mateixa ronda amb el mateix inici.",
+        "operationId": "start_minigame_round",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Challenge Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Language"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Idioma de les preguntes (ca, es o en). Per defecte, l'idioma preferit de l'usuari.",
+              "title": "Lang"
+            },
+            "description": "Idioma de les preguntes (ca, es o en). Per defecte, l'idioma preferit de l'usuari."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RoundRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La ronda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ja hi ha jugat (`MINIGAME_ALREADY_PLAYED`) o el repte ha caducat (`MINIGAME_CHALLENGE_EXPIRED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`lang` no suportat o dades mal formades (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/minigame/challenges/{challenge_id}/answers": {
+      "post": {
+        "tags": [
+          "minigame"
+        ],
+        "summary": "Envia les respostes de la partida",
+        "description": "Corregeix les respostes al servidor. Fora del minut (amb un marge per a la xarxa) la partida compta 0, si no és sense límit de temps.",
+        "operationId": "answer_minigame_round",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Challenge Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La puntuació, les respostes correctes i el rècord.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswersResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La ronda no s'ha demanat (`MINIGAME_NOT_STARTED`) o ja hi ha jugat (`MINIGAME_ALREADY_PLAYED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No hi ha una resposta per pregunta o alguna no és una opció (`MINIGAME_ANSWERS_INVALID`), o dades mal formades (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/minigame/record": {
+      "get": {
+        "tags": [
+          "minigame"
+        ],
+        "summary": "Rècord personal del minijoc",
+        "description": "Retorna el rècord personal.",
+        "operationId": "get_minigame_record",
+        "responses": {
+          "200": {
+            "description": "La millor puntuació de la sessió.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/observation-zones/recommended": {
       "get": {
         "tags": [
@@ -5934,6 +6430,106 @@
         ],
         "title": "AdminUserResponse"
       },
+      "AnswersRequest": {
+        "properties": {
+          "answers": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Answers",
+            "description": "L'opció triada (0-3) de cada pregunta, en ordre (10); null si no s'ha respost."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "answers"
+        ],
+        "title": "AnswersRequest"
+      },
+      "AnswersResponse": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "timed_out": {
+            "type": "boolean",
+            "title": "Timed Out",
+            "description": "Les respostes han arribat fora de temps i compten 0"
+          },
+          "answers": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "correct_options": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Correct Options",
+            "description": "L'opció correcta de cada pregunta, en ordre"
+          },
+          "best_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Score",
+            "description": "Rècord personal"
+          },
+          "record_beaten": {
+            "type": "boolean",
+            "title": "Record Beaten",
+            "description": "Si aquesta partida supera el rècord"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChallengeResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "timed_out",
+          "answers",
+          "correct_options",
+          "best_score",
+          "record_beaten",
+          "result"
+        ],
+        "title": "AnswersResponse"
+      },
       "ApodResponse": {
         "properties": {
           "date": {
@@ -6117,6 +6713,141 @@
           "approaches"
         ],
         "title": "AsteroidDetailResponse"
+      },
+      "ChallengeRequest": {
+        "properties": {
+          "opponent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Opponent Id",
+            "description": "Usuari que es repta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "opponent_id"
+        ],
+        "title": "ChallengeRequest"
+      },
+      "ChallengeResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "challenger_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Challenger Id"
+          },
+          "opponent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Opponent Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Moment del repte (UTC)"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "Fins quan es pot jugar si no hi han jugat tots dos (UTC)"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChallengeStatus",
+            "description": "Per a la sessió: `to_play` (li toca jugar), `waiting` (espera l'altre), `complete` o `expired`."
+          },
+          "my_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Score",
+            "description": "Puntuació de la sessió, si ha jugat"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChallengeResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Puntuacions i guanyador quan hi han jugat tots dos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "challenger_id",
+          "opponent_id",
+          "created_at",
+          "expires_at",
+          "status",
+          "my_score",
+          "result"
+        ],
+        "title": "ChallengeResponse"
+      },
+      "ChallengeResultResponse": {
+        "properties": {
+          "challenger_score": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Challenger Score"
+          },
+          "opponent_score": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Opponent Score"
+          },
+          "winner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner Id",
+            "description": "Guanyador, o null si empaten"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenger_score",
+          "opponent_score",
+          "winner_id"
+        ],
+        "title": "ChallengeResultResponse"
+      },
+      "ChallengeStatus": {
+        "type": "string",
+        "enum": [
+          "to_play",
+          "waiting",
+          "complete",
+          "expired"
+        ],
+        "title": "ChallengeStatus",
+        "description": "Where a challenge stands for one of its players."
       },
       "ChatAuthorResponse": {
         "properties": {
@@ -8028,6 +8759,29 @@
         ],
         "title": "RecommendedZoneResponse"
       },
+      "RecordResponse": {
+        "properties": {
+          "best_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Score",
+            "description": "Millor puntuació, o null sense partides"
+          }
+        },
+        "type": "object",
+        "required": [
+          "best_score"
+        ],
+        "title": "RecordResponse"
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -8224,6 +8978,109 @@
           "admin"
         ],
         "title": "Role"
+      },
+      "RoundQuestionResponse": {
+        "properties": {
+          "statement": {
+            "type": "string",
+            "title": "Statement"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "statement",
+          "options"
+        ],
+        "title": "RoundQuestionResponse"
+      },
+      "RoundRequest": {
+        "properties": {
+          "untimed": {
+            "type": "boolean",
+            "title": "Untimed",
+            "description": "Jugar sense límit de temps (WCAG 2.2.1). Només compta en demanar la ronda per primer cop.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RoundRequest"
+      },
+      "RoundResponse": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Challenge Id"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/RoundQuestionResponse"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 10,
+            "title": "Questions"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At",
+            "description": "Inici de la partida (UTC)"
+          },
+          "untimed": {
+            "type": "boolean",
+            "title": "Untimed"
+          },
+          "time_limit_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit Seconds",
+            "description": "Segons per respondre, o null sense límit"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline",
+            "description": "Fins quan compten les respostes (UTC), o null sense límit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "language",
+          "questions",
+          "started_at",
+          "untimed",
+          "time_limit_seconds",
+          "deadline"
+        ],
+        "title": "RoundResponse"
       },
       "SilenceLevel": {
         "type": "string",
