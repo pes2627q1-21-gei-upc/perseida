@@ -283,3 +283,19 @@ async def test_tg66_creates_without_client_id_are_never_merged() -> None:
     await _create(service)
 
     assert len(repository.outings) == 2
+
+
+async def test_tg66_a_repeated_create_returns_the_outing_even_once_it_has_started() -> (
+    None
+):
+    # Decisió de Raquel (04/12/2026): es busca per client_id abans de validar, i
+    # el reenviament retorna la sortida existent encara que ja hagi començat.
+    service, repository, clock = _service()
+    client_id = uuid.uuid4()
+    first = await _create(service, client_id=client_id)
+    clock.now = CREATED + timedelta(days=2)
+
+    again = await _create(service, client_id=client_id)
+
+    assert again == first
+    assert list(repository.outings) == [first]

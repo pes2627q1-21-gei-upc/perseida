@@ -273,3 +273,35 @@ def test_tg66_the_client_updated_at_of_delete_is_an_optional_query_parameter() -
     parameters = {p["name"]: p for p in operation["parameters"]}
     assert parameters["client_updated_at"]["in"] == "query"
     assert parameters["client_updated_at"]["required"] is False
+
+
+# --- separate bodies: each write only takes its own new field -------------------
+
+
+async def test_tg66_a_post_with_client_updated_at_is_422() -> None:
+    # Decisió de Raquel (04/12/2026): cossos separats del POST i del PATCH.
+    repo = FakePostRepository()
+    async for client, auth in _client(repo):
+        response = await client.post(
+            f"/api/events/{EVENT.id}/posts",
+            json={"text": "Hola", "client_updated_at": _iso(5)},
+            headers=auth,
+        )
+
+    _assert_problem(response, 422, "VALIDATION_ERROR")
+    assert repo.posts == {}
+
+
+async def test_tg66_a_patch_with_client_id_is_422() -> None:
+    # Decisió de Raquel (04/12/2026): cossos separats del POST i del PATCH.
+    post = _post(ME, "Abans")
+    repo = FakePostRepository([post])
+    async for client, auth in _client(repo):
+        response = await client.patch(
+            f"/api/posts/{post.id}",
+            json={"text": "Després", "client_id": str(uuid.uuid4())},
+            headers=auth,
+        )
+
+    _assert_problem(response, 422, "VALIDATION_ERROR")
+    assert repo.posts[post.id] == post
