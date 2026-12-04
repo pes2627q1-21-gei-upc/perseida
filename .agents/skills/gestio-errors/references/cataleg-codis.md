@@ -190,6 +190,20 @@ Textos pendents d'aprovació a la review de la PR de TG-79. Clau i18n `errors.<C
 | `SUPERVISION_INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més esdeveniments. Torna a carregar la llista. | No se han podido cargar más eventos. Vuelve a cargar la lista. | More events could not be loaded. Reload the list. | application/supervision (`cursor` de `GET /api/admin/events` que l'API no ha donat) |
 | `SUPERVISION_INVALID_RANGE` | 422 | `ValidationError` | No | La data final no pot ser anterior a la inicial. | La fecha final no puede ser anterior a la inicial. | The end date can't be before the start date. | domain/supervision (`starts_to` anterior a `starts_from`) |
 
+## Codis de la gestió d'usuaris (TG-78)
+
+Textos aprovats per la persona responsable de TG-78 (review de la PR #217). Les claus i18n `errors.<CODE>` del frontend arriben amb la PR del panell (PR 2 de 2).
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `CANNOT_SUSPEND_SELF` | 409 | `ConflictError` | No | No pots suspendre el teu propi compte. | No puedes suspender tu propia cuenta. | You can't suspend your own account. | domain/users (`PUT /api/admin/users/{user_id}/suspension` sobre el compte propi) |
+| `CANNOT_SUSPEND_ADMIN` | 409 | `ConflictError` | No | No es pot suspendre un compte d'administració. | No se puede suspender una cuenta de administración. | An admin account can't be suspended. | domain/users |
+| `ACCOUNT_ALREADY_SUSPENDED` | 409 | `ConflictError` | No | Aquest compte ja està suspès. | Esta cuenta ya está suspendida. | This account is already suspended. | domain/users |
+| `ACCOUNT_NOT_SUSPENDABLE` | 409 | `ConflictError` | No | Aquest compte no es pot suspendre ni reactivar. | Esta cuenta no se puede suspender ni reactivar. | This account can't be suspended or reactivated. | domain/users (compte esborrat o vetat; suspendre i reactivar) |
+| `INVALID_USER_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més usuàries. Torna a carregar la llista. | No se han podido cargar más usuarias. Vuelve a cargar la lista. | More users could not be loaded. Reload the list. | application/users (`cursor` de `GET /api/admin/users` que l'API no ha donat) |
+| `SUSPENSION_REASON_EMPTY` | 422 | `ValidationError` | No | Escriu el motiu de la suspensió. | Escribe el motivo de la suspensión. | Enter the reason for the suspension. | domain/users (motiu buit un cop netejat) |
+| `SUSPENSION_REASON_TOO_LONG` | 422 | `ValidationError` | No | El motiu no pot passar de 500 caràcters. | El motivo no puede superar los 500 caracteres. | The reason can't be longer than 500 characters. | domain/users (més de 500 caràcters un cop netejat) |
+
 ## Codis del minijoc (TG-97)
 
 Textos pendents d'aprovació a la review de la PR de TG-97. Clau i18n `errors.<CODE>` als tres idiomes. `MINIGAME_TEXT_EMPTY`, `MINIGAME_OPTIONS_DUPLICATED`, `MINIGAME_TRANSLATION_MISSING` i `MINIGAME_ROUND_INVALID` només validen el banc i les rondes del servidor: no arriben al client.

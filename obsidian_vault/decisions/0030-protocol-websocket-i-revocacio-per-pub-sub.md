@@ -3,7 +3,7 @@ titol: "ADR-0030: Protocol WebSocket i revocació de sessió per pub/sub"
 tipus: adr
 estat: acceptada
 data: "2026-11-26"
-us: ["TG-63", "TG-64", "TG-654", "TG-469"]
+us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78"]
 font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21)"
 etiquetes: [adr, backend, websocket, redis, pubsub, seguretat]
 ---
@@ -28,7 +28,7 @@ Un endpoint `/api/ws` amb un embolcall JSON únic, un catàleg d'errors comparti
 
 **Heartbeat.** El servidor envia `ping` cada `WS_HEARTBEAT_SECONDS`; sense `pong` al tic següent, tanca amb 1001. En cada tic revalida l'access token amb `SessionStore.exists`: caducat o revocat tanca amb 4401.
 
-**Revocació.** `SessionStore` publica a `session-revoked:<sub>` (via el port `PubSub`) un JSON amb el `sid` revocat, o `null` per a `revoke_all`. El WebSocket s'hi subscriu en autenticar-se i tanca amb 4401 si el `sid` és el seu o és `null`. Si la publicació falla, la revocació del token es manté, es registra un avís i l'error no es propaga: el WebSocket es tancarà a la revalidació següent.
+**Revocació.** `SessionStore` publica a `session-revoked:<sub>` (via el port `PubSub`) un JSON amb el `sid` revocat, o `null` per a `revoke_all`. El WebSocket s'hi subscriu en autenticar-se i tanca amb 4401 si el `sid` és el seu o és `null`. Si la publicació falla, la revocació del token es manté, es registra un avís i l'error no es propaga: el WebSocket es tancarà a la revalidació següent. **Suspensió de comptes (TG-78):** suspendre un compte crida `revoke_all(sub)` després de desar la suspensió, de manera que els seus WebSockets es tanquen per aquest mateix canal. Si Redis no és disponible, la suspensió ja és desada i el compte rep 403 `ACCOUNT_SUSPENDED` a cada petició, perquè l'estat es llegeix de la base de dades; la resposta de l'administrador continua sent 200. Detall a [[model-de-domini#Suspensió de comptes (TG-78)]].
 
 **Codis de tancament.** 4401 sessió no autenticada, revocada o caducada; 1013 Redis cau a mitja connexió; 1011 error intern; 1001 heartbeat sense resposta; 1003 frame binari; 4429 massa connexions simultànies de l'usuari.
 
