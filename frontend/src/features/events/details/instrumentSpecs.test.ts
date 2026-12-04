@@ -90,7 +90,10 @@ describe('instrumentSpecs of a launch', () => {
 describe('instrumentSpecs of the Moon', () => {
   it('lists illumination, distance, angular diameter and apsis', () => {
     expect(instrumentSpecs(lunarDetails, t, 'en')).toEqual([
-      card('illumination', 'Moon', '100%', { featured: true }),
+      card('illumination', 'Moon', '100%', {
+        featured: true,
+        a11yLabel: `${F('illumination')}: 100%, events.details.phase.waxing`,
+      }),
       withUnit('km', card('distance', 'Ruler', '363,300')),
       withUnit('arcmin', card('angularDiameter', 'Crosshair', '32.9')),
       card('apsis', 'Gauge', 'events.details.apsis.perigee'),
