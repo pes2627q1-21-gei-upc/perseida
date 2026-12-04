@@ -94,6 +94,7 @@ def test_tg101_settings_are_also_read_from_the_env_file() -> None:
         "http://999.999.999.999",
         "http://mod eration",
         "http://a..b",
+        f"http://{'a' * 64}:8000",  # A label holds 63 characters at most.
         " http://moderation:8000",
         # The paths of the service are appended to the URL.
         "http://moderation:8000?x=1",
@@ -131,6 +132,7 @@ def test_tg101_settings_reject_a_url_that_cannot_be_called(
         "http://moderation:8000/api/",
         "http://moderation:",
         "http://mod_eration",
+        f"http://{'a' * 63}:8000",
     ],
 )
 def test_tg101_settings_keep_a_valid_url(
