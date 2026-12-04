@@ -80,6 +80,19 @@ describe('PhaseDisc', () => {
     },
   );
 
+  it.each(['dia', 'posta', 'nit', 'vermell'] as const)(
+    'TG-55: exposes waxing and waning labels in %s',
+    async (themeName) => {
+      mockUseTheme.mockReturnValue(buildTheme(themeName));
+
+      const { rerender } = await render(<PhaseDisc illuminationPct={25} waxing />);
+
+      expect(screen.getByRole('image', { name: 'Lluna creixent' })).toBeOnTheScreen();
+      await rerender(<PhaseDisc illuminationPct={25} waxing={false} />);
+      expect(screen.getByRole('image', { name: 'Lluna minvant' })).toBeOnTheScreen();
+    },
+  );
+
   it('TG-55: announces waxing and waning with localized image labels', async () => {
     const labels = [
       ['ca', true, 'Lluna creixent'],
