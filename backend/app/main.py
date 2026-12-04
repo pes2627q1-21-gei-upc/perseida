@@ -57,6 +57,8 @@ from app.infrastructure.logging import configure_logging
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.router import router as meeting_points_router
+from app.infrastructure.minigame.bank import JsonMinigameQuestionBank
+from app.infrastructure.minigame.router import router as minigame_router
 from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
 from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
 from app.infrastructure.notifications.router import router as notifications_router
@@ -126,6 +128,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.session_factory = session_factory
                 # Single-flight of the supervision metrics (TG-79, ADR-0017).
                 app.state.supervision_metrics_lock = asyncio.Lock()
+                # The minigame bank, read once per process (TG-97, ADR-0017).
+                app.state.minigame_bank = JsonMinigameQuestionBank.load()
                 app.state.health_service = build_health_service(
                     session_factory, redis, scheduler
                 )
@@ -283,6 +287,7 @@ def create_app() -> FastAPI:
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
     app.include_router(supervision_router, prefix="/api")
+    app.include_router(minigame_router, prefix="/api")
     app.include_router(observation_zones_router, prefix="/api")
     app.include_router(asteroids_router, prefix="/api")
     install_openapi_cleanup(app)

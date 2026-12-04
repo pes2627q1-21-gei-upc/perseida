@@ -190,6 +190,20 @@ Textos pendents d'aprovació a la review de la PR de TG-79. Clau i18n `errors.<C
 | `SUPERVISION_INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més esdeveniments. Torna a carregar la llista. | No se han podido cargar más eventos. Vuelve a cargar la lista. | More events could not be loaded. Reload the list. | application/supervision (`cursor` de `GET /api/admin/events` que l'API no ha donat) |
 | `SUPERVISION_INVALID_RANGE` | 422 | `ValidationError` | No | La data final no pot ser anterior a la inicial. | La fecha final no puede ser anterior a la inicial. | The end date can't be before the start date. | domain/supervision (`starts_to` anterior a `starts_from`) |
 
+## Codis del minijoc (TG-97)
+
+Textos pendents d'aprovació a la review de la PR de TG-97. Clau i18n `errors.<CODE>` als tres idiomes. `MINIGAME_TEXT_EMPTY`, `MINIGAME_OPTIONS_DUPLICATED`, `MINIGAME_TRANSLATION_MISSING` i `MINIGAME_ROUND_INVALID` només validen el banc i les rondes del servidor: no arriben al client.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `MINIGAME_CANNOT_CHALLENGE_SELF` | 422 | `BusinessRuleViolation` | No | No et pots reptar a tu mateix. | No puedes retarte a ti mismo. | You can't challenge yourself. | domain/minigame |
+| `MINIGAME_NO_CONVERSATION` | 422 | `BusinessRuleViolation` | No | Només pots reptar algú amb qui tinguis una conversa. | Solo puedes retar a alguien con quien tengas una conversación. | You can only challenge someone you have a conversation with. | application/minigame (sense conversa directa o amb un bloqueig) |
+| `MINIGAME_CHALLENGE_NOT_FOUND` | 404 | `NotFoundError` | No | Aquest repte no existeix. | Este reto no existe. | This challenge doesn't exist. | domain/minigame (també si la sessió no hi juga) |
+| `MINIGAME_CHALLENGE_EXPIRED` | 409 | `ConflictError` | No | Aquest repte ha caducat. | Este reto ha caducado. | This challenge has expired. | domain/minigame (48 hores) |
+| `MINIGAME_ALREADY_PLAYED` | 409 | `ConflictError` | No | Ja has jugat aquest repte. | Ya has jugado este reto. | You've already played this challenge. | domain/minigame |
+| `MINIGAME_NOT_STARTED` | 409 | `ConflictError` | No | La partida no ha començat. Torna a obrir el repte. | La partida no ha empezado. Vuelve a abrir el reto. | The game hasn't started. Open the challenge again. | domain/minigame (respostes sense demanar la ronda) |
+| `MINIGAME_ANSWERS_INVALID` | 422 | `ValidationError` | No | No s'han pogut enviar les respostes. Torna-ho a provar. | No se han podido enviar las respuestas. Inténtalo de nuevo. | The answers couldn't be sent. Please try again. | domain/minigame |
+
 ## Taula plantilla
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |

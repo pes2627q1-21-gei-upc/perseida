@@ -391,7 +391,14 @@
     "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
     "SUPERVISION_INVALID_CURSOR": "No se han podido cargar más eventos. Vuelve a cargar la lista.",
     "SUPERVISION_INVALID_RANGE": "La fecha final no puede ser anterior a la inicial.",
-    "OUTING_AUTHOR_CANNOT_LEAVE": "Quien organiza la salida no puede dejarla. Si no vas, bórrala."
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Quien organiza la salida no puede dejarla. Si no vas, bórrala.",
+    "MINIGAME_CANNOT_CHALLENGE_SELF": "No puedes retarte a ti mismo.",
+    "MINIGAME_NO_CONVERSATION": "Solo puedes retar a alguien con quien tengas una conversación.",
+    "MINIGAME_CHALLENGE_NOT_FOUND": "Este reto no existe.",
+    "MINIGAME_CHALLENGE_EXPIRED": "Este reto ha caducado.",
+    "MINIGAME_ALREADY_PLAYED": "Ya has jugado este reto.",
+    "MINIGAME_NOT_STARTED": "La partida no ha empezado. Vuelve a abrir el reto.",
+    "MINIGAME_ANSWERS_INVALID": "No se han podido enviar las respuestas. Inténtalo de nuevo."
   },
   "events": {
     "category": {

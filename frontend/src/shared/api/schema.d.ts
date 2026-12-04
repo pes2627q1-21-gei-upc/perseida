@@ -960,6 +960,106 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/minigame/challenges': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Repta un usuari al minijoc
+     * @description Crea un repte a un usuari amb qui la sessió té una conversa directa, amb una ronda de 10 preguntes. Caduca en 48 hores.
+     */
+    post: operations['create_minigame_challenge'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/challenges/{challenge_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Estat d'un repte
+     * @description Retorna on és el repte per a la sessió i, si han jugat tots dos, el resultat.
+     */
+    get: operations['get_minigame_challenge'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/challenges/{challenge_id}/round': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Comença la partida d'un repte
+     * @description Dona la ronda a la sessió, sense les respostes, i comença a comptar el minut. Si es torna a demanar abans de respondre, retorna la mateixa ronda amb el mateix inici.
+     */
+    post: operations['start_minigame_round'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/challenges/{challenge_id}/answers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Envia les respostes de la partida
+     * @description Corregeix les respostes al servidor. Fora del minut (amb un marge per a la xarxa) la partida compta 0, si no és sense límit de temps.
+     */
+    post: operations['answer_minigame_round'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Rècord personal del minijoc
+     * @description Retorna el rècord personal.
+     */
+    get: operations['get_minigame_record'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/observation-zones/recommended': {
     parameters: {
       query?: never;
@@ -1075,6 +1175,42 @@ export interface components {
        */
       unlocked_at: string | null;
     };
+    /** AnswersRequest */
+    AnswersRequest: {
+      /**
+       * Answers
+       * @description L'opció triada (0-3) de cada pregunta, en ordre (10); null si no s'ha respost.
+       */
+      answers: (number | null)[];
+    };
+    /** AnswersResponse */
+    AnswersResponse: {
+      /** Score */
+      score: number;
+      /**
+       * Timed Out
+       * @description Les respostes han arribat fora de temps i compten 0
+       */
+      timed_out: boolean;
+      /** Answers */
+      answers: (number | null)[];
+      /**
+       * Correct Options
+       * @description L'opció correcta de cada pregunta, en ordre
+       */
+      correct_options: number[];
+      /**
+       * Best Score
+       * @description Rècord personal
+       */
+      best_score: number | null;
+      /**
+       * Record Beaten
+       * @description Si aquesta partida supera el rècord
+       */
+      record_beaten: boolean;
+      result: components['schemas']['ChallengeResultResponse'] | null;
+    };
     /** ApodResponse */
     ApodResponse: {
       /**
@@ -1173,6 +1309,72 @@ export interface components {
        */
       approaches: components['schemas']['CloseApproachResponse'][];
     };
+    /** ChallengeRequest */
+    ChallengeRequest: {
+      /**
+       * Opponent Id
+       * Format: uuid
+       * @description Usuari que es repta
+       */
+      opponent_id: string;
+    };
+    /** ChallengeResponse */
+    ChallengeResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Challenger Id
+       * Format: uuid
+       */
+      challenger_id: string;
+      /**
+       * Opponent Id
+       * Format: uuid
+       */
+      opponent_id: string;
+      /**
+       * Created At
+       * Format: date-time
+       * @description Moment del repte (UTC)
+       */
+      created_at: string;
+      /**
+       * Expires At
+       * Format: date-time
+       * @description Fins quan es pot jugar si no hi han jugat tots dos (UTC)
+       */
+      expires_at: string;
+      /** @description Per a la sessió: `to_play` (li toca jugar), `waiting` (espera l'altre), `complete` o `expired`. */
+      status: components['schemas']['ChallengeStatus'];
+      /**
+       * My Score
+       * @description Puntuació de la sessió, si ha jugat
+       */
+      my_score: number | null;
+      /** @description Puntuacions i guanyador quan hi han jugat tots dos */
+      result: components['schemas']['ChallengeResultResponse'] | null;
+    };
+    /** ChallengeResultResponse */
+    ChallengeResultResponse: {
+      /** Challenger Score */
+      challenger_score: number;
+      /** Opponent Score */
+      opponent_score: number;
+      /**
+       * Winner Id
+       * @description Guanyador, o null si empaten
+       */
+      winner_id: string | null;
+    };
+    /**
+     * ChallengeStatus
+     * @description Where a challenge stands for one of its players.
+     * @enum {string}
+     */
+    ChallengeStatus: 'to_play' | 'waiting' | 'complete' | 'expired';
     /** ChatAuthorResponse */
     ChatAuthorResponse: {
       /**
@@ -2207,6 +2409,14 @@ export interface components {
        */
       recommendation_score: number;
     };
+    /** RecordResponse */
+    RecordResponse: {
+      /**
+       * Best Score
+       * @description Millor puntuació, o null sense partides
+       */
+      best_score: number | null;
+    };
     /** RefreshRequest */
     RefreshRequest: {
       /**
@@ -2312,6 +2522,51 @@ export interface components {
      * @enum {string}
      */
     Role: 'user' | 'moderator' | 'admin';
+    /** RoundQuestionResponse */
+    RoundQuestionResponse: {
+      /** Statement */
+      statement: string;
+      /** Options */
+      options: string[];
+    };
+    /** RoundRequest */
+    RoundRequest: {
+      /**
+       * Untimed
+       * @description Jugar sense límit de temps (WCAG 2.2.1). Només compta en demanar la ronda per primer cop.
+       * @default false
+       */
+      untimed: boolean;
+    };
+    /** RoundResponse */
+    RoundResponse: {
+      /**
+       * Challenge Id
+       * Format: uuid
+       */
+      challenge_id: string;
+      language: components['schemas']['Language'];
+      /** Questions */
+      questions: components['schemas']['RoundQuestionResponse'][];
+      /**
+       * Started At
+       * Format: date-time
+       * @description Inici de la partida (UTC)
+       */
+      started_at: string;
+      /** Untimed */
+      untimed: boolean;
+      /**
+       * Time Limit Seconds
+       * @description Segons per respondre, o null sense límit
+       */
+      time_limit_seconds: number | null;
+      /**
+       * Deadline
+       * @description Fins quan compten les respostes (UTC), o null sense límit
+       */
+      deadline: string | null;
+    };
     /**
      * SilenceLevel
      * @enum {string}
@@ -6036,6 +6291,370 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  create_minigame_challenge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChallengeRequest'];
+      };
+    };
+    responses: {
+      /** @description El repte creat. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChallengeResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Un mateix (`MINIGAME_CANNOT_CHALLENGE_SELF`), sense conversa o amb un bloqueig (`MINIGAME_NO_CONVERSATION`), o dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_minigame_challenge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        challenge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description El repte. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChallengeResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  start_minigame_round: {
+    parameters: {
+      query?: {
+        /** @description Idioma de les preguntes (ca, es o en). Per defecte, l'idioma preferit de l'usuari. */
+        lang?: components['schemas']['Language'] | null;
+      };
+      header?: never;
+      path: {
+        challenge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['RoundRequest'] | null;
+      };
+    };
+    responses: {
+      /** @description La ronda. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoundResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Ja hi ha jugat (`MINIGAME_ALREADY_PLAYED`) o el repte ha caducat (`MINIGAME_CHALLENGE_EXPIRED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `lang` no suportat o dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  answer_minigame_round: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        challenge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AnswersRequest'];
+      };
+    };
+    responses: {
+      /** @description La puntuació, les respostes correctes i el rècord. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AnswersResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La ronda no s'ha demanat (`MINIGAME_NOT_STARTED`) o ja hi ha jugat (`MINIGAME_ALREADY_PLAYED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No hi ha una resposta per pregunta o alguna no és una opció (`MINIGAME_ANSWERS_INVALID`), o dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_minigame_record: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La millor puntuació de la sessió. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecordResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
