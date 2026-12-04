@@ -50,4 +50,6 @@ A `8fef030c`:
 
 Cap canvi a skills ni convencions: primer cas anotat d'un test d'imatge, i la correcció queda dins l'script. Si la causa es repeteix, la lliçó passa a ser obligatòria ([[retroalimentacio-de-testing]]).
 
+Convenció posterior: [[testing#Retroalimentació dels errors trobats (TG-657)]].
+
 Component: [[moderation]].

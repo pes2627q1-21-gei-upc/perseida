@@ -2,9 +2,9 @@
 titol: "Component: moderation"
 tipus: component
 estat: vigent
-data: "2026-12-03"
+data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; TG-740 i backend/app/infrastructure/reports (04/12/2026); la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026)"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-740 i backend/app/infrastructure/reports (04/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -22,7 +22,7 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 - Text: regles de spam (provisionals) i, si no coincideixen, SingGuard-0.8b (GGUF Q4_K_M, llama.cpp `e5cd6e3`, `thinking_type=fast`, `enable_thinking=false`) servit per un `llama-server` fill a `127.0.0.1` (un fil, `-c 2048`, `--cache-ram 0`).
 - Imatge: `Falconsai/nsfw_image_detection` (torch `2.15.0+cpu`, un fil; `transformers` `5.25.1`; Pillow `13.0.0`). Llicència: apache-2.0 declarada a la fitxa.
 - Els pesos i el binari es llegeixen de rutes locals; en execució el servei no descarrega res (a la imatge, els pesos es baixen durant el build).
-- Desplegament (previst): xarxa interna sense ports, sense descàrrega de pesos en execució, `cpus: 1.0` i `mem_limit: 2300m` (límit provat amb systemd, no amb Docker).
+- Desplegament: servei del Docker Compose amb el perfil `moderation` (vegeu «Docker Compose»); producció encara no l'arrenca.
 
 ## Imatge Docker
 
@@ -71,7 +71,47 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 
 Dins la imatge: entorn virtual 1,29 GB, pesos 871 MB i llama 43 MB.
 
-**No provat:** CPU Broadwell, memòria dins Docker i espai a la VM.
+**No provat:** CPU Broadwell, memòria dins Docker a la VM i espai a la VM. Les dades de memòria amb límit de Docker són a «Mesura de càrrega i criteri de memòria».
+
+## Docker Compose
+
+Servei `moderation` d'`infra/docker-compose.yml` (TG-101, #513). Ordres per arrencar-lo i aturar-lo: [README del servei](../../../infra/moderation/README.md#ús-amb-docker-compose).
+
+| Aspecte | Valor |
+|---|---|
+| Imatge | `perseida-moderation:latest`, `pull_policy: never` |
+| Build | només a `docker-compose.override.yml` (local) |
+| Perfil | `moderation`: sense activar-lo no arrenca |
+| Xarxa | només `internal`, sense ports; `api` hi és però no en depèn per arrencar |
+| Límits | 1 CPU i `mem_limit: 2300m` |
+| Reinici | `unless-stopped` |
+| Healthcheck | `python` amb `urllib` contra `/health`; `interval` 10 s, `timeout` 5 s, 3 reintents, `start_period` 180 s **sense validar** |
+
+- **Producció no l'arrenca.** `cd.yml` i `deploy.sh` no han canviat.
+- La imatge no és a cap registre: a la VM hi ha d'arribar amb `docker save` i `docker load` (pas manual).
+- `infra/scripts/test_moderation_compose.py` comprova el Compose resolt (només `config`, sense contenidors) i s'executa a la CI.
+
+## Mesura de càrrega i criteri de memòria
+
+`infra/scripts/measure_moderation.py` arrenca el servei i un contenidor de càrrega, vigila la memòria del host i dona el veredicte. La preparació, els riscos per a producció i la neteja són a la [guia de mesura](../../../infra/moderation/README.md#mesura-de-càrrega-a-la-vm).
+
+El criteri 3 de la US TG-101 demana un pic de 2,2 GiB com a màxim, però **no defineix què es mesura**. Decisió de l'equip, que concreta la mesura sense canviar [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]:
+
+- El pic és `memory.peak` del contenidor, amb la memòria cau de fitxers del host buidada abans (`drop_caches`).
+- Sense OOM, reinicis ni peticions fallides.
+- Una dada absent vol dir que no compleix.
+- Almenys 200 textos, amb la càrrega completa.
+- La latència i la memòria anònima només informen.
+
+| Proves en local | `memory.peak` |
+|---|---|
+| Memòria cau buida, o segons el seu estat | arriba al límit (2300 MiB), sense OOM |
+| Memòria cau calenta | 1305-1626 MiB |
+
+Sense buidar la memòria cau, el resultat no és reproduïble ([[2026-12-04-tg-101-pic-de-memoria-segons-la-cache]]).
+
+> [!warning] A la VM no s'ha mesurat res
+> Els criteris 3 i 10 de la US continuen pendents. En local, amb la memòria cau buida, `memory.peak` supera els 2,2 GiB del criteri.
 
 ## Interfícies
 
@@ -157,8 +197,10 @@ El temps d'espera de 10 s per al client és una proposta sense validar.
 | `torch` `+cpu` sense paquet per a macOS | No provat |
 | La cua de peticions no té límit | Risc de memòria; tasca 5/7 |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
-| Memòria conjunta amb el servei real i imatges grans | **No mesurada** a la VM (tasca 4/7); cal incloure-hi un WEBP amb transparència de 25 milions de píxels |
-| Marge de memòria | La VM tindrà com a molt uns 2,4 GiB de RAM disponible (en principi, amb tota la pila en marxa) i el contenidor té previst `mem_limit: 2300m`; marge no verificat |
+| Memòria conjunta amb el servei real i imatges grans | **No mesurada** a la VM. L'script inclou un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
+| Marge de memòria | La VM tindrà com a molt uns 2,4 GiB de RAM disponible (en principi, amb tota la pila en marxa) i el contenidor té `mem_limit: 2300m`; amb els 128 MiB del contenidor de càrrega, el marge durant la mesura és d'uns 0,03 GiB, sense verificar |
+| `start_period` de 180 s | Sense validar |
+| Llindar d'avortament de la mesura (150 MiB) i protecció d'`--oom-score-adj` | Sense validar |
 | Imatge en una CPU Broadwell i espai a la VM | **No provats** |
 | Baixada dels pesos amb connexió lenta | Amb menys d'uns 0,6 MB/s el build falla pel límit de 900 s per intent |
 
@@ -198,9 +240,9 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 ## Estat d'implementació
 
-en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie) i **imatge Docker** (tasca 3 de 7, #512: `Dockerfile`, prova de la imatge i job `moderation-image`, encara no executat a GitHub). Els tests de `pytest` usen fakes; els models reals només es carreguen a la prova `--full`, en local.
+en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512) i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-No fet: el servei `moderation` d'`infra/docker-compose.yml` continua sent un stub (nginx, perfil `moderation`) i no hi ha client al backend. El xat continua amb `ApproveAllModerator`.
+No fet: la mesura a la VM, l'arrencada a producció i el client del backend (tasca 5 de 7). El xat continua amb `ApproveAllModerator`.
 
 ## Enllaços
 
