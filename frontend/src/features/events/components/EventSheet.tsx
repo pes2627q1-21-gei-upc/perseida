@@ -1,5 +1,5 @@
 import { X } from 'phosphor-react-native';
-import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type Ref, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -23,8 +23,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
-import { errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
@@ -35,7 +33,7 @@ import { UserName } from '../../profile/components/UserName';
 import { EventPosts } from '../../posts/components/EventPosts';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
-import { useAddToCalendar } from '../hooks/useAddToCalendar';
+import { AddToCalendarButton } from './AddToCalendarButton';
 import { EventOrb } from './EventOrb';
 
 /** The content scrolls inside the sheet past this share of the screen. */
@@ -124,49 +122,6 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
-/**
- * «Add to calendar» (TG-76): while the file is prepared the button says so and ignores taps; a
- * failure is told in a live region with a retry (when it can be retried) and never blocks the sheet.
- */
-function AddToCalendar({ eventId }: { eventId: string }) {
-  const { t } = useTranslation();
-  const { typography, colors } = useTheme();
-  const { mutate, isPending, error } = useAddToCalendar();
-  // Kept apart from `error`, which is cleared when a retry starts: the retry button that has the
-  // focus must not unmount while it runs (WCAG 2.4.3).
-  const [canRetry, setCanRetry] = useState(false);
-  const message = error ? errorMessage(t, error.code, error.retryable) : undefined;
-  useAnnounceOnIos(message);
-
-  const run = () =>
-    mutate(eventId, {
-      onSuccess: () => setCanRetry(false),
-      onError: (failure) => setCanRetry(failure.retryable),
-    });
-
-  return (
-    <>
-      <QuietButton
-        label={isPending ? t('events.calendar.preparing') : t('events.calendar.add')}
-        busy={isPending}
-        onPress={run}
-      />
-      {message !== undefined && (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={[typography.body, { color: colors.text.primary }]}
-        >
-          {message}
-        </Text>
-      )}
-      {canRetry && (
-        <QuietButton label={t('events.calendar.retry')} busy={isPending} onPress={run} />
-      )}
-    </>
-  );
-}
-
 type EventBodyProps = Omit<BodyProps, 'event' | 'outing' | 'onOpenOuting'> & {
   event: ClassifiedEvent;
 };
@@ -245,7 +200,7 @@ function SheetBody({
               </Text>
             </Pressable>
           )}
-          <AddToCalendar eventId={event.id} />
+          <AddToCalendarButton eventId={event.id} />
           {onShowOutings && (
             <QuietButton
               label={t('events.sheet.outings')}
