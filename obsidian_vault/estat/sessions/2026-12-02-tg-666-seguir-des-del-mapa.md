@@ -36,6 +36,7 @@ Resoldre la issue #666 de Taiga: des del mapa no hi havia manera de seguir un es
   Les dues primeres notes s'han afegit arran de la mateixa review: la convenció [[retroalimentacio-de-testing]] demana registrar-les.
 - Review de la PR #218 (Raquel, 03/12/2026): l'avís de subscripcions no disponibles de la fitxa era un `StatusPanel`, vidre dins de vidre que en pantalla ampla treia alçada al contingut: [[2026-12-03-tg-666-avis-amb-vidre-dins-la-fitxa]].
 - Fusió de `develop` (03/12/2026): un test de recordatoris de TG-75 trobava l'avís de subscripcions de la fitxa perquè la seva API simulada no responia `/api/me/subscriptions`: [[2026-12-03-tg-666-test-de-recordatoris-sense-subscripcions]].
+- Stryker a la CI (04/12/2026): tres API simulades més del mateix fitxer tampoc no responien les subscripcions i un test fallava segons el temps: [[2026-12-04-tg-666-recordatoris-intermitents-a-stryker]].
 
 ## Canvis al vault
 
