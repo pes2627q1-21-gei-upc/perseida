@@ -70,6 +70,7 @@ export function QuizScreen() {
         key={data.question_id}
         question={data}
         sending={answer.isPending}
+        saved={savedForLater}
         topInset={barBottom}
         onSubmit={(chosenOption) => submit(data.date, data.question_id, chosenOption)}
         notice={
