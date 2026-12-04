@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
 import { StyleSheet } from 'react-native';
 
 import { spacing } from '../../../../shared/theme';
@@ -26,6 +27,10 @@ async function measure(width: number) {
 
 const cellWidth = (key: string) =>
   StyleSheet.flatten(screen.getByTestId(`instrument-cell-${key}`).props.style).width;
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 describe('gridColumns', () => {
   it('is 1 below two cells and their gap, and 2 from there', () => {
@@ -69,7 +74,23 @@ describe('InstrumentGrid', () => {
     expect(cellWidth('a')).toBe(328);
   });
 
-  it('falls to one column when there is no room for two, such as at 200 % text on a small phone', async () => {
+  it('TG-55: uses the 200% system font scale when choosing a column count', async () => {
+    const dimensions = jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 1,
+      fontScale: 2,
+    });
+
+    await render(<InstrumentGrid groups={groups} />);
+
+    await measure(328);
+
+    expect(dimensions).toHaveBeenCalled();
+    expect(cellWidth('b')).toBe(328);
+  });
+
+  it('falls to one column when there is no room for two', async () => {
     await render(<InstrumentGrid groups={groups} />);
 
     await measure(288);
