@@ -25,6 +25,19 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: mockWidth, height: 800, scale: 1, fontScale: 1 }),
 }));
 
+// On the web (react-native-web) `findNodeHandle` always throws: the tests «on the web» turn it on.
+let mockWeb = false;
+jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => {
+  const actual = jest.requireActual('react-native/Libraries/ReactNative/RendererProxy');
+  return {
+    ...actual,
+    findNodeHandle: (component: unknown) => {
+      if (mockWeb) throw new Error('findNodeHandle is not supported on web.');
+      return actual.findNodeHandle(component);
+    },
+  };
+});
+
 // Imported inside each test so a missing module fails that test (red), not the whole file.
 /* eslint-disable @typescript-eslint/no-require-imports */
 const loadScreen = (): typeof import('./UsersScreen') => require('./UsersScreen');
@@ -58,6 +71,7 @@ let server: AdminUser[];
 let suspend: jest.SpyInstance;
 let reactivate: jest.SpyInstance;
 let sendEvent: jest.SpyInstance;
+const nativeSendAccessibilityEvent = AccessibilityInfo.sendAccessibilityEvent;
 
 const apiError = (code: string, status = 409) =>
   new AppError({ kind: 'http', code, status, retryable: false });
@@ -110,6 +124,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  mockWeb = false;
   client.clear();
   jest.restoreAllMocks();
   await i18n.changeLanguage('ca');
@@ -799,5 +814,42 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
 
     expect(screen.getByText('Motiu de la suspensió')).toBeOnTheScreen();
     expect(screen.getByLabelText('Motiu de la suspensió')).toBeOnTheScreen();
+  });
+});
+
+// Review de la #231: a la web no hi ha `findNodeHandle` (llança) ni `sendAccessibilityEvent`, i
+// tornar el focus feia petar la pantalla. Aquí es fa com a react-native-web.
+describe('UserActions on the web (TG-78 criteris 13 i 14)', () => {
+  beforeEach(() => {
+    mockWeb = true;
+    sendEvent.mockRestore();
+    (AccessibilityInfo as { sendAccessibilityEvent?: unknown }).sendAccessibilityEvent = undefined;
+  });
+
+  afterEach(() => {
+    AccessibilityInfo.sendAccessibilityEvent = nativeSendAccessibilityEvent;
+  });
+
+  it('cancelling the suspension dialog gives the focus back without breaking the screen', async () => {
+    await openSuspend();
+
+    await press(screen.getByRole('button', { name: 'Cancel·la' }));
+
+    expect(screen.queryByTestId('suspend-dialog')).toBeNull();
+    expect(buttonIn(TARGET, 'Suspèn')).toBeOnTheScreen();
+  });
+
+  it('confirming a reactivation moves the focus to the new button without breaking the screen', async () => {
+    await renderPage();
+    await press(buttonIn(SUSPENDED, 'Reactiva'));
+
+    await press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Reactiva' }),
+    );
+
+    expect(
+      await within(rowOf(SUSPENDED)).findByRole('button', { name: 'Suspèn' }),
+    ).toBeOnTheScreen();
+    expect(await screen.findByText(/reactivat/i)).toBeOnTheScreen();
   });
 });
