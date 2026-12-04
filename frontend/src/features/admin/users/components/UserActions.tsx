@@ -1,7 +1,8 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, findNodeHandle, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { moveFocusTo } from '../../../../shared/a11y/moveFocusTo';
 import { errorMessage, isAppError } from '../../../../shared/errors';
 import { useTheme } from '../../../../shared/theme';
 import { ConfirmDialog, QuietButton } from '../../../../shared/ui';
@@ -21,14 +22,6 @@ interface Failure {
 
 /** Catalan elides «de» before a vowel or an «h»: «d'Eva», «de Pol». */
 const STARTS_WITH_VOWEL = /^[aeiouhàèéíïòóúü]/i;
-
-/** The `ref` of a button as the focus target: a DOM node on the web, a native tag elsewhere. */
-function giveFocusTo(node: PressableNode | null) {
-  if (!node) return;
-  (node as unknown as { focus?: () => void }).focus?.();
-  const target = findNodeHandle(node) ?? node;
-  AccessibilityInfo.sendAccessibilityEvent(target as never, 'focus');
-}
 
 /**
  * What an administrator can do to one account (TG-78 criteris 13 i 14): «Suspèn» (reason, then
@@ -67,7 +60,8 @@ export function UserActions({ user, announce, focusTitle }: { user: AdminUser } 
     if (dialog !== null || returnTo.current === null) return;
     const node = (returnTo.current === 'suspend' ? suspendButton : reactivateButton).current;
     if (!node) return;
-    giveFocusTo(node);
+    // Never throws, also on the web, which has neither `findNodeHandle` nor `sendAccessibilityEvent`.
+    moveFocusTo(node);
     returnTo.current = null;
   }, [dialog, settled, user.status]);
 
