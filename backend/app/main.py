@@ -54,6 +54,7 @@ from app.infrastructure.events.subscriptions_router import (
 )
 from app.infrastructure.events.usno import UsnoSolarEclipseSource
 from app.infrastructure.events.usno_local import UsnoSolarEclipseLocal
+from app.infrastructure.events.usno_rate_limit import UsnoRateLimiter
 from app.infrastructure.health.dependencies import build_health_service
 from app.infrastructure.health.router import router as health_router
 from app.infrastructure.logging import configure_logging
@@ -191,13 +192,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     app.state.jpl = build_jpl_client(jpl_settings, jpl_http)
                     app.state.asteroids_approaches_lock = asyncio.Lock()
                     app.state.asteroids_risks_lock = asyncio.Lock()
+                    # One quota shared by all USNO calls in this process.
+                    usno_rate_limiter = UsnoRateLimiter()
                     # One instance per process: LL2 enforces its quota and
                     # Skyfield loads the ephemeris once (ADR-0031).
                     app.state.event_sources = [
                         LaunchLibraryEventSource(
                             events_http, events_settings.launch_library_url
                         ),
-                        UsnoSolarEclipseSource(events_http),
+                        UsnoSolarEclipseSource(
+                            events_http, rate_limiter=usno_rate_limiter
+                        ),
                         SkyfieldLunarSource(),
                         MeteorShowerCatalogSource(),
                     ]
@@ -222,6 +227,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     app.state.solar_eclipse_local = UsnoSolarEclipseLocal(
                         events_http,
                         RedisCache(redis, redis_settings.cache_default_ttl_seconds),
+                        rate_limiter=usno_rate_limiter,
                     )
                     app.state.explanations = JsonExplanationCatalog()
                     app.state.nasa_http = nasa_http

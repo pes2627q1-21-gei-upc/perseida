@@ -25,6 +25,7 @@ from app.infrastructure.events.usno_local import (
     USNO_LOCAL_URL,
     UsnoSolarEclipseLocal,
 )
+from app.infrastructure.events.usno_rate_limit import UsnoRateLimiter
 from tests.fakes.cache import FakeCache
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures"
@@ -328,16 +329,12 @@ async def test_tg55_http_call_has_a_ten_second_total_timeout(
 
 @respx.mock
 async def test_tg55_outbound_usno_limit_is_global_30_per_minute_with_burst_5(
-    adapter: UsnoSolarEclipseLocal,
-    monkeypatch: pytest.MonkeyPatch,
+    http: httpx.AsyncClient,
+    cache: FakeCache,
 ) -> None:
     now = [0.0]
-    monkeypatch.setattr(
-        usno_local,
-        "time",
-        type("Clock", (), {"monotonic": staticmethod(lambda: now[0])}),
-        raising=False,
-    )
+    limiter = UsnoRateLimiter(clock=lambda: now[0])
+    adapter = UsnoSolarEclipseLocal(http, cache, rate_limiter=limiter)
     route = respx.get(USNO_LOCAL_URL).mock(
         return_value=httpx.Response(200, json=PARTIAL)
     )

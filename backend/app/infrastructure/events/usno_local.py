@@ -8,7 +8,6 @@ percentage (``"99.8%"``) and durations look like ``"1h 19m 49.4s"``.
 import asyncio
 import logging
 import re
-import time
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as datetime_time
 from typing import Any
@@ -20,6 +19,7 @@ from pydantic import ValidationError as PydanticValidationError
 from app.application.shared.cache import get_or_load
 from app.domain.events.technical_data import SolarEclipseLocal
 from app.domain.shared.ports import Cache
+from app.infrastructure.events.usno_rate_limit import RateLimiter, UsnoRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +34,6 @@ LOCAL_TTL_SECONDS = 7 * 24 * 3600
 # enough to absorb a burst during an outage without hiding its recovery.
 FAILURE_TTL_SECONDS = 60
 _TOTAL_TIMEOUT_SECONDS = 10
-_USNO_RATE_LIMIT_CAPACITY = 5
-_USNO_RATE_LIMIT_REFILL_PER_SECOND = 30 / 60
-
 # One decimal is about 11 km. The circumstances of an eclipse (magnitude,
 # obscuration, duration, time of maximum) change very little over that distance,
 # and the coarse grid bounds both the number of Redis keys and the calls to USNO
@@ -155,9 +152,10 @@ class UsnoSolarEclipseLocal:
     """``SolarEclipseLocalCircumstances`` over USNO with a Redis cache.
 
     One instance per process: its locks give a single USNO call per key
-    however many requests arrive at once. A process-local token bucket limits
-    outbound calls to 30 per minute with a burst of 5; each HTTP call has a
-    10-second total timeout and no retries are made.
+    however many requests arrive at once. It shares a process-local token bucket
+    with the annual eclipse source, limiting all outbound USNO calls to 30 per
+    minute with a burst of 5. Each HTTP call has a 10-second total timeout and
+    no retries are made.
     """
 
     def __init__(
@@ -165,15 +163,14 @@ class UsnoSolarEclipseLocal:
         http: httpx.AsyncClient,
         cache: Cache,
         url: str = USNO_LOCAL_URL,
+        rate_limiter: RateLimiter | None = None,
     ) -> None:
         self._http = http
         self._cache = cache
         self._url = url
         # key -> (lock, tasks using it); an entry lives while it has users.
         self._locks: dict[str, tuple[asyncio.Lock, int]] = {}
-        self._rate_limit_lock = asyncio.Lock()
-        self._rate_limit_tokens = float(_USNO_RATE_LIMIT_CAPACITY)
-        self._rate_limit_updated_at: float | None = None
+        self._rate_limiter = rate_limiter or UsnoRateLimiter()
 
     async def get(
         self, event_date: date, latitude: float, longitude: float
@@ -211,7 +208,7 @@ class UsnoSolarEclipseLocal:
     async def _load(
         self, event_date: date, latitude: float, longitude: float
     ) -> SolarEclipseLocal | None:
-        if not await self._consume_usno_rate_limit_token():
+        if not await self._rate_limiter.acquire():
             raise _UnavailableError("USNO rate limit exceeded")
         try:
             async with asyncio.timeout(_TOTAL_TIMEOUT_SECONDS):
@@ -232,25 +229,6 @@ class UsnoSolarEclipseLocal:
         if response.is_error:
             raise _UnavailableError(f"HTTP {response.status_code}")
         return _to_local(response.content)
-
-    async def _consume_usno_rate_limit_token(self) -> bool:
-        async with self._rate_limit_lock:
-            now = time.monotonic()
-            if self._rate_limit_updated_at is None:
-                self._rate_limit_updated_at = now
-            else:
-                elapsed = max(0.0, now - self._rate_limit_updated_at)
-                self._rate_limit_tokens = min(
-                    float(_USNO_RATE_LIMIT_CAPACITY),
-                    self._rate_limit_tokens
-                    + elapsed * _USNO_RATE_LIMIT_REFILL_PER_SECOND,
-                )
-                self._rate_limit_updated_at = now
-
-            if self._rate_limit_tokens < 1:
-                return False
-            self._rate_limit_tokens -= 1
-            return True
 
 
 class _KeyLock:

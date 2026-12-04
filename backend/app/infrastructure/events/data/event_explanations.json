@@ -170,15 +170,15 @@
   "solar.hybrid": {
     "ca": {
       "title": "Un eclipsi que canvia pel camí",
-      "body": "Un eclipsi solar híbrid és anul·lar en alguns punts del recorregut i total en d'altres. Passa perquè la curvatura de la Terra fa que la distància fins a la Lluna canviï lleugerament segons el punt, i la Lluna tan aviat sembla prou gran com massa petita. És un tipus poc freqüent entre els eclipsis solars, i cal protecció ocular en totes les fases parcials."
+      "body": "Un eclipsi solar híbrid és anul·lar en alguns punts del recorregut i total en d'altres. Passa perquè la curvatura de la Terra fa que la distància fins a la Lluna canviï lleugerament segons el punt, i la Lluna tan aviat sembla prou gran com massa petita. És un tipus poc freqüent entre els eclipsis solars. Cal protecció ocular homologada durant tot l'eclipsi, inclosa la fase anular. Només es pot mirar sense protecció durant la totalitat, dins la franja de totalitat, quan la Lluna cobreix completament el disc brillant del Sol."
     },
     "es": {
       "title": "Un eclipse que cambia por el camino",
-      "body": "Un eclipse solar híbrido es anular en algunos puntos del recorrido y total en otros. Ocurre porque la curvatura de la Tierra hace que la distancia hasta la Luna cambie ligeramente según el punto, y la Luna tan pronto parece lo bastante grande como demasiado pequeña. Es un tipo poco frecuente entre los eclipses solares, y hace falta protección ocular en todas las fases parciales."
+      "body": "Un eclipse solar híbrido es anular en algunos puntos del recorrido y total en otros. Ocurre porque la curvatura de la Tierra hace que la distancia hasta la Luna cambie ligeramente según el punto, y la Luna tan pronto parece lo bastante grande como demasiado pequeña. Es un tipo poco frecuente entre los eclipses solares. Se necesita protección ocular homologada durante todo el eclipse, incluida la fase anular. Solo se puede mirar sin protección durante la totalidad, dentro de la franja de totalidad, cuando la Luna cubre completamente el disco brillante del Sol."
     },
     "en": {
       "title": "An eclipse that changes along the way",
-      "body": "A hybrid solar eclipse is annular at some points along its path and total at others. It happens because the curvature of the Earth makes the distance to the Moon change slightly from point to point, so the Moon looks big enough in one place and too small in another. It is an uncommon type of solar eclipse, and eye protection is needed during every partial phase."
+      "body": "A hybrid solar eclipse is annular at some points along its path and total at others. It happens because the curvature of the Earth makes the distance to the Moon change slightly from point to point, so the Moon looks big enough in one place and too small in another. It is an uncommon type of solar eclipse. Certified eye protection is required throughout the entire eclipse, including the annular phase. You may look without protection only during totality, inside the path of totality, when the Moon completely covers the Sun's bright face."
     }
   }
 }
