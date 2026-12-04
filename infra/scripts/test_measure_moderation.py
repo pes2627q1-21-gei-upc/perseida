@@ -61,6 +61,8 @@ PLENTY = str(8 * 1024**3)
 HANG_SECONDS = 20
 REACTION_SECONDS = 5
 PATIENCE_SECONDS = 15
+# Menys que els 30 s que s'espera stdout, i molt més que el que s'espera stderr.
+SLOW_READER_SECONDS = 4
 
 # El `docker` fals. L'estat dels contenidors i el que ha de fallar o encallar-se són
 # fitxers del directori on és; cada ordre rebuda s'afegeix a `log` amb l'hora.
@@ -172,10 +174,11 @@ else:
     sys.exit(64)
 """
 
-# Executa `measure()` amb la memòria del host llegida d'un fitxer. Abans comprova que
-# l'únic `docker` que es pot trobar és el fals.
+# Executa `main()`, sense arguments, amb la memòria del host llegida d'un fitxer. Abans
+# comprova que l'únic `docker` que es pot trobar és el fals. Amb el fitxer
+# `thread-fails`, no es pot arrencar cap altre fil que el guardià.
 LAUNCHER = """
-import shutil, sys
+import shutil, sys, threading
 from pathlib import Path
 
 root = Path(sys.argv[1])
@@ -193,7 +196,21 @@ def mem_available():
 
 
 measure_moderation.mem_available = mem_available
-sys.exit(measure_moderation.measure(200, False))
+guard = measure_moderation.guard_host_memory
+thread_start = threading.Thread.start
+
+
+def start(thread):
+    flag = root / "thread-fails"
+    if getattr(thread, "_target", None) is not guard and flag.exists():
+        errors = {"RuntimeError": RuntimeError, "MemoryError": MemoryError}
+        raise errors[flag.read_text()]("fallada provocada")
+    thread_start(thread)
+
+
+threading.Thread.start = start
+sys.argv = ["measure_moderation.py"]
+sys.exit(measure_moderation.main())
 """
 
 
@@ -421,7 +438,7 @@ class MeasureCase(unittest.TestCase):
     def unset(self, name: str) -> None:
         (self.root / name).unlink(missing_ok=True)
 
-    def start(self, stderr: int | None = None) -> None:
+    def start(self, stderr: int | None = None, stdout: int | None = None) -> None:
         # Sense cap altre directori al PATH, i amb un dimoni inexistent per si de cas:
         # no es pot arribar al Docker real.
         environment = {
@@ -442,7 +459,7 @@ class MeasureCase(unittest.TestCase):
                 + [str(self.root), str(SCRIPTS)],
                 env=environment,
                 stdin=subprocess.DEVNULL,
-                stdout=out,
+                stdout=out if stdout is None else stdout,
                 stderr=err if stderr is None else stderr,
                 start_new_session=True,
             )
@@ -734,6 +751,108 @@ class BlockedTerminalTest(MeasureCase):
         self.set("api-unhealthy")
         self.assert_exits_without_draining(1)
         self.assertEqual(self.report()["aborted"], "api_unhealthy")
+
+
+class SlowReportReaderTest(MeasureCase):
+    """stdout és un pipe ple que es comença a llegir uns segons més tard."""
+
+    def test_tg101_report_arrives_whole_when_stdout_is_read_seconds_later(
+        self,
+    ) -> None:
+        reader, writer = os.pipe()
+        self.addCleanup(os.close, writer)
+        self.addCleanup(os.close, reader)
+        fill_pipe(writer)
+        self.start(stdout=writer)
+        self.await_entry(lambda e: any("memory.current" in a for a in e["args"]))
+        self.process.send_signal(signal.SIGTERM)
+        self.await_entry(lambda e: e["args"] == ["rm", "-f", LOADER])
+        # El lector triga: no hi ha cap altra ordre per esperar.
+        time.sleep(SLOW_READER_SECONDS)
+        os.set_blocking(reader, False)
+        received = bytearray()
+        deadline = time.monotonic() + PATIENCE_SECONDS
+        while True:
+            exited = self.process.poll() is not None
+            try:
+                while chunk := os.read(reader, 65536):
+                    received += chunk
+            except BlockingIOError:
+                pass
+            if exited:
+                break
+            self.assertLess(time.monotonic(), deadline, "measure() no acaba")
+            time.sleep(0.05)
+        # El que hi havia al pipe són punts; després ve l'informe.
+        output = received.decode().lstrip(".")
+        self.assertTrue(output, f"L'informe s'ha perdut: {self.err()}")
+        self.assertEqual(json.loads(output)["aborted"], "interrupted")
+        self.assertEqual(self.process.returncode, 1, self.err())
+
+
+class WriterThreadFailureTest(MeasureCase):
+    """No es pot arrencar cap fil d'escriptura; el guardià sí que arrenca."""
+
+    ERRORS = ("RuntimeError", "MemoryError")
+
+    def test_tg101_failed_removal_does_not_stop_the_next_one_without_writer_threads(
+        self,
+    ) -> None:
+        # Amb la càrrega completa, la primera que s'elimina és la càrrega.
+        for error in self.ERRORS:
+            with self.subTest(error):
+                self.setUp()
+                self.set("thread-fails", error)
+                self.set("load-seconds", "1.5")
+                self.set(f"rm-fails-{LOADER}")
+                self.start()
+                returned = self.finish()
+                self.assertIn(["rm", "-f", SERVICE], self.commands(), self.err())
+                self.assertEqual(self.remaining(), [LOADER], self.err())
+                self.assertEqual(returned, 0, self.err())
+                self.assertEqual(self.report()["verdict"], "compleix")
+
+    def test_tg101_signal_removes_both_containers_without_writer_threads(
+        self,
+    ) -> None:
+        # Sense lectures, la primera que s'elimina és el servei.
+        for error in self.ERRORS:
+            with self.subTest(error):
+                self.setUp()
+                self.set("thread-fails", error)
+                self.set(f"rm-fails-{SERVICE}")
+                self.await_load()
+                self.process.send_signal(signal.SIGTERM)
+                returned = self.finish()
+                self.assertIn(["rm", "-f", LOADER], self.commands(), self.err())
+                self.assertEqual(self.remaining(), [SERVICE], self.err())
+                self.assertEqual(returned, 1, self.err())
+                self.assertEqual(self.report()["aborted"], "interrupted")
+
+    def test_tg101_guard_keeps_killing_without_writer_threads(self) -> None:
+        for error in self.ERRORS:
+            with self.subTest(error):
+                self.setUp()
+                self.set("thread-fails", error)
+                self.await_load()
+                # El mostreig encallat: només el guardià pot actuar.
+                self.set("hang-exec-service")
+                self.await_hung("exec-service")
+                # Amb el `kill` fallant, el guardià ha d'avisar i continuar.
+                self.set("kill-fails")
+                self.set("mem", str(CRITICAL_BELOW - 1))
+                deadline = time.monotonic() + REACTION_SECONDS
+                while (kills := self.commands().count(["kill", SERVICE])) < 3:
+                    if time.monotonic() >= deadline:
+                        break
+                    time.sleep(0.05)
+                self.assertGreaterEqual(
+                    kills, 3, f"El guardià no insisteix: {self.err()}"
+                )
+                self.unset("hang-exec-service")
+                self.assertEqual(self.finish(), 1, self.err())
+                self.assertEqual(self.report()["aborted"], "host_memory")
+                self.assertEqual(self.remaining(), [])
 
 
 class CleanupTest(MeasureCase):
