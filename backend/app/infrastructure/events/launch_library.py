@@ -31,6 +31,7 @@ _MIN_SECONDS_BETWEEN_CALLS = 3600
 _PAGE_SIZE = 100
 # Longest text kept of a launch's rocket, provider, status, mission or pad.
 MAX_TEXT_LENGTH = 200
+_MALFORMED = object()
 
 
 class _Mission(BaseModel):
@@ -65,9 +66,22 @@ def _location(pad: _Pad | None) -> Location | None:
     return Location(latitude=pad.latitude, longitude=pad.longitude)
 
 
-def _text(value: Any) -> str | None:
-    """``value`` stripped and cut to ``MAX_TEXT_LENGTH``, or None if not text."""
-    if isinstance(value, str) and value.strip():
+def _warn_unusable_field(record: Any, field: str) -> None:
+    launch_id = record.get("id", "?") if isinstance(record, dict) else "?"
+    logger.warning("Discarded unusable launch field %s for launch %s", field, launch_id)
+
+
+def _text(value: Any, record: Any, field: str) -> str | None:
+    """Return a safe, capped text field, warning when a present value is unusable."""
+    if value is None:
+        return None
+    if value is _MALFORMED or not isinstance(value, str):
+        _warn_unusable_field(record, field)
+        return None
+    if not value.strip() or "\x00" in value:
+        _warn_unusable_field(record, field)
+        return None
+    if isinstance(value, str):
         return value.strip()[:MAX_TEXT_LENGTH].rstrip()
     return None
 
@@ -75,21 +89,33 @@ def _text(value: Any) -> str | None:
 def _at(record: Any, *path: str) -> Any:
     """The value at ``path`` in nested objects, or None if any step is missing."""
     for key in path:
-        if not isinstance(record, dict):
+        if record is None:
             return None
-        record = record.get(key)
+        if not isinstance(record, dict):
+            return _MALFORMED
+        if key not in record:
+            return None
+        record = record[key]
     return record
 
 
-def _first_family(configuration: Any) -> str | None:
+def _first_family(configuration: Any, record: Any) -> str | None:
     """Name of the first family of a rocket configuration.
 
     In 2.3.0 a configuration has ``families``, widest first (Falcon, Falcon 9).
     """
     families = _at(configuration, "families")
-    if not isinstance(families, list) or not families:
+    if families is None:
         return None
-    return _text(_at(families[0], "name"))
+    if families is _MALFORMED or not isinstance(families, list):
+        _warn_unusable_field(record, "rocket_family")
+        return None
+    if not families:
+        return None
+    if not isinstance(families[0], dict):
+        _warn_unusable_field(record, "rocket_family")
+        return None
+    return _text(_at(families[0], "name"), record, "rocket_family")
 
 
 def _technical_data(record: Any) -> dict[str, Any]:
@@ -100,13 +126,15 @@ def _technical_data(record: Any) -> dict[str, Any]:
     """
     configuration = _at(record, "rocket", "configuration")
     return LaunchTechnicalData(
-        rocket_name=_text(_at(configuration, "name")),
-        rocket_family=_first_family(configuration),
-        provider=_text(_at(record, "launch_service_provider", "name")),
-        status=_text(_at(record, "status", "name")),
-        mission_type=_text(_at(record, "mission", "type")),
-        orbit=_text(_at(record, "mission", "orbit", "name")),
-        pad_name=_text(_at(record, "pad", "name")),
+        rocket_name=_text(_at(configuration, "name"), record, "rocket_name"),
+        rocket_family=_first_family(configuration, record),
+        provider=_text(
+            _at(record, "launch_service_provider", "name"), record, "provider"
+        ),
+        status=_text(_at(record, "status", "name"), record, "status"),
+        mission_type=_text(_at(record, "mission", "type"), record, "mission_type"),
+        orbit=_text(_at(record, "mission", "orbit", "name"), record, "orbit"),
+        pad_name=_text(_at(record, "pad", "name"), record, "pad_name"),
     ).model_dump()
 
 
