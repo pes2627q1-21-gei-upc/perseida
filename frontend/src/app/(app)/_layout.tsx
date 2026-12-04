@@ -21,7 +21,7 @@ import { registerPostExecutors } from '../../features/posts/outbox';
 import { registerQuizExecutors } from '../../features/quiz/outbox';
 import { OfflineBanner } from '../../shared/offline/OfflineBanner';
 import { useOutboxSync } from '../../shared/offline/useOutboxSync';
-import { useTheme } from '../../shared/theme';
+import { tabBarHeight, useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
 import { ToastHost } from '../../shared/ui/Toast';
 
@@ -95,7 +95,7 @@ export default function AppLayout() {
             tabBarStyle: {
               ...TAB_BAR_FRAME,
               // The default 49 dp cuts the caption label: room for a 48 dp target plus its label.
-              height: theme.touch.min + theme.typography.caption.lineHeight + insets.bottom,
+              height: tabBarHeight(insets.bottom),
               backgroundColor: reduceTransparency
                 ? theme.colors.surface.glassSolid
                 : theme.colors.surface.glass,

@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from '../theme';
+import { tabBarHeight, useTheme } from '../theme';
 import { GlassPanel } from './GlassPanel';
 
 const DURATION_MS = 4000;
@@ -120,7 +120,7 @@ export function ToastHost() {
         left: insets.left + spacing.md,
         right: insets.right + spacing.md,
         // Over the tab bar of the (app) layout, which has this height.
-        bottom: insets.bottom + theme.touch.min + theme.typography.caption.lineHeight + spacing.sm,
+        bottom: tabBarHeight(insets.bottom) + spacing.sm,
       }}
     >
       {toast && (
