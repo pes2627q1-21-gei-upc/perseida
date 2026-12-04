@@ -3,8 +3,8 @@ titol: "Component: api"
 tipus: component
 estat: vigent
 data: "2026-12-04"
-us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026)"
+us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -56,6 +56,44 @@ Valida el token de Google via JWKS i emet una sessió pròpia (dos JWT HS256: *a
 | `GET /api/users/{user_id}` | Perfil públic d'un usuari (`id`, `display_name`, `avatar_url`, `created_at`; sense correu, idioma ni rol), TG-669. 401 sense sessió, 403 si el compte *de qui fa la crida* és suspès o esborrat (com `/me`), 404 `USER_NOT_FOUND` si l'usuari consultat no existeix o és esborrat, 422 si l'id no és un UUID, 503 |
 
 Els endpoints privats usen `CurrentSessionDep`. L'estat del compte arriba pel port `AccountGateway`, que implementa `UserAccountGateway` sobre [[postgres]] (taules `users` i `user_identities`, [[0023-convencions-del-model-de-dades]]). Format, caducitats, alta concurrent i conseqüències a [[0008-google-oauth2-pkce-jwks-i-sessio-propia]]; guia d'ús a la secció «Authentication» de `backend/README.md`.
+
+## Administració d'usuaris (TG-78)
+
+Tres rutes sota `/api/admin/users`, **només per a `admin`** (`require_role(Role.ADMIN)`). Un `moderator` hi rep 403 `INSUFFICIENT_ROLE`, i un administrador suspès també rep 403 (`ACCOUNT_SUSPENDED`). Regles i servei a [[model-de-domini#Suspensió de comptes (TG-78)]]; pantalla a [[frontend#Gestió d'usuaris (TG-78)]].
+
+| Endpoint | Què fa |
+|---|---|
+| `GET /api/admin/users` | Pàgina de comptes no esborrats, dels més nous als més antics (`created_at` descendent i després `id`). Paràmetres: `q` (fins a 100 caràcters; cerca parcial sense distingir majúscules a `email` i `display_name`), `status`, `role`, `limit` (1 a 100, per defecte 25) i `cursor`. Resposta `{items, next_cursor}`; mai `google_sub`. 422 `VALIDATION_ERROR` si un paràmetre és fora de rang i 422 `INVALID_USER_CURSOR` si el cursor no l'ha emès l'API |
+| `PUT /api/admin/users/{user_id}/suspension` | Cos `{reason}`: text net amb `clean_user_text` ([[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss|ADR-0024]]), de 1 a 500 caràcters un cop net; no es retalla mai. Suspèn un compte `active`, en tanca les sessions i retorna l'usuari. `suspended_at` i `suspended_by` els posa el servidor; qualsevol altre camp del cos s'ignora. 400 si el cos no es pot llegir |
+| `DELETE /api/admin/users/{user_id}/suspension` | Reactiva un compte suspès i retorna l'usuari. Idempotent: si ja és `active`, 200 sense canvis. No restaura sessions |
+
+**Resposta d'un usuari:** `id`, `email`, `display_name`, `avatar_url`, `role`, `status`, `created_at`, `last_login_at` i `suspension` (`reason`, `at`, `by`, `by_display_name`) o `null` si no és suspès. `by_display_name` és el nom de qui va suspendre, perquè el panell no mostri mai un id; és `null` si aquesta persona no en té o s'ha esborrat.
+
+**Errors** (problem+json, [[0018-errors-rfc-9457-amb-codis-estables]]):
+
+| Estat | Codi | Quan |
+|---|---|---|
+| 401 | `INVALID_SESSION` | sense sessió o sessió revocada |
+| 403 | `INSUFFICIENT_ROLE` | el rol no és `admin` |
+| 403 | `ACCOUNT_SUSPENDED` / `ACCOUNT_DELETED` | el compte de qui fa la crida és suspès o esborrat |
+| 404 | `USER_NOT_FOUND` | el compte no existeix **o és esborrat** (un compte esborrat es tracta com a inexistent; no és un 409) |
+| 409 | `CANNOT_SUSPEND_SELF` | un administrador s'intenta suspendre a si mateix |
+| 409 | `CANNOT_SUSPEND_ADMIN` | el compte és un altre administrador |
+| 409 | `ACCOUNT_ALREADY_SUSPENDED` | ja és suspès; el motiu no canvia |
+| 409 | `ACCOUNT_NOT_SUSPENDABLE` | el compte és `banned`, o l'estat ha canviat entremig i el reintent tampoc ha pogut desar |
+| 422 | `VALIDATION_ERROR` | `user_id` no és un UUID, o el cos és invàlid o sense motiu (`errors[]` per camp) |
+| 422 | `SUSPENSION_REASON_EMPTY` | el motiu no té text visible un cop net |
+| 422 | `SUSPENSION_REASON_TOO_LONG` | el motiu supera els 500 caràcters un cop net |
+| 503 | `SESSION_UNAVAILABLE` / `DATABASE_UNAVAILABLE` | no es pot comprovar la sessió o la base de dades no respon |
+
+- **Desat condicional:** la suspensió i la reactivació només es desen si l'estat guardat és encara el que s'ha llegit; si ha canviat, es torna a llegir el compte, es reaplica la regla i es reintenta una vegada.
+- **Sessions:** en suspendre, s'esborren totes les sessions del compte de Redis ([[0008-google-oauth2-pkce-jwks-i-sessio-propia|ADR-0008]]) i es publica la revocació per pub/sub perquè es tanquin els WebSocket oberts ([[0030-protocol-websocket-i-revocacio-per-pub-sub|ADR-0030]]). Si Redis cau, la resposta continua sent 200 (la suspensió ja és desada), es registra un avís i cada petició protegida rebutja el compte amb 403 `ACCOUNT_SUSPENDED`.
+- **Sense memòria cau:** les respostes porten `Cache-Control: no-store`, com tot `/api/admin` (vegeu [[#Seguretat (TG-45)]]).
+- Codi a `app/infrastructure/users/admin_router.py` i `app/application/users/admin_user_service.py`; catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`).
+
+**Rendiment conegut:** la taula `users` no té índex per a `created_at` ni per a la cerca (`ILIKE` sobre `email` i `display_name`, sense `pg_trgm`). Amb el volum actual és una cerca seqüencial acceptable; si el nombre de comptes creix, caldria un índex sobre `(created_at, id)` i un d'`pg_trgm` per a `q`. La cerca lliga `q` com a paràmetre i n'escapa `%`, `_` i `\` ([[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss]]).
+
+**Traça:** cada suspensió i reactivació queda al log estructurat amb l'acció, l'id de qui la fa, l'id de qui la rep i l'hora; sense correu ni motiu ([[0022-logging-json-global-amb-stdlib]]).
 
 ## Quiz diari (TG-60)
 
@@ -110,7 +148,7 @@ Públics, com els esdeveniments ([[0039-fonts-d-asteroides-propers-cad-i-sentry]
 
 ## Seguretat (TG-45)
 
-Cada resposta porta capçaleres de seguretat (`SecurityHeadersMiddleware`: `nosniff`, CSP `default-src 'none'`, `X-Frame-Options`, `no-store` a `/api/auth` i `/api/users`, HSTS darrere HTTPS); tot l'accés a dades usa paràmetres lligats i un test d'arquitectura prohibeix SQL fet amb cadenes; les entrades externes (nom, avatar, correu, URL de l'APOD) es netegen i es validen al domini. Regles, estat de les dependències i llista de comprovació a [[seguretat]]; decisió a [[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss]].
+Cada resposta porta capçaleres de seguretat (`SecurityHeadersMiddleware`: `nosniff`, CSP `default-src 'none'`, `X-Frame-Options`, `no-store` a `/api/auth`, `/api/users` i `/api/admin`, HSTS darrere HTTPS); tot l'accés a dades usa paràmetres lligats i un test d'arquitectura prohibeix SQL fet amb cadenes; les entrades externes (nom, avatar, correu, URL de l'APOD) es netegen i es validen al domini. Regles, estat de les dependències i llista de comprovació a [[seguretat]]; decisió a [[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss]].
 
 CORS (TG-363): `CORSMiddleware` amb orígens explícits, mai `*` (`app/infrastructure/api/cors.py`). Per defecte admet els orígens HTTPS de DuckDNS (`https://perseida.duckdns.org:40431`, `https://perseida.duckdns.org`; mai `http://…:40430`, que *Force SSL* redirigeix i que una pàgina manipulada a la xarxa podria fer servir amb la sessió de l'usuari) i els ports locals d'Expo i de l'API (`8081`, `19006` i `8000` a `localhost`/`127.0.0.1`); `CORS_ALLOWED_ORIGINS` els substitueix i `CORS_ALLOWED_ORIGIN_REGEX` n'hi afegeix. Admet credencials, els mètodes `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` i `HEAD`, les capçaleres `Authorization` i `Content-Type`, i exposa `X-Correlation-ID`. Ordre dels middlewares: Security → Correlation → CORS → `UnexpectedErrorMiddleware` → routers (TG-599). El preflight es respon abans dels routers i porta el correlation id i les capçaleres de seguretat.
 
@@ -229,6 +267,25 @@ Lectura per al panell d'administració ([[frontend#Supervisió i mètriques (TG-
 - **Redis caigut:** la cache falla en silenci i cada petició torna a calcular les xifres, una darrere l'altra dins del worker.
 - **Sense límit de peticions:** només hi entra el personal i les mètriques van per cache.
 
+## Minijoc amb reptes (TG-97)
+
+Reptes entre dos usuaris amb una conversa directa ([[model-de-domini#Minijoc amb reptes (implementat al backend)]]). Codi a `app/*/minigame`; el domini i l'aplicació no importen cap altra feature (contracte d'import-linter): qui es pot reptar ho diu el port `ChallengeAudience` (l'adaptador llegeix les taules del xat directe) i l'activitat va a les fites per `ActivityLog`.
+
+| Endpoint | Funció |
+|---|---|
+| `POST /api/minigame/challenges` | Cos `{opponent_id}`. Crea el repte amb una ronda de 10 preguntes. 201; 422 `MINIGAME_CANNOT_CHALLENGE_SELF` o `MINIGAME_NO_CONVERSATION` (sense conversa o amb un bloqueig) |
+| `GET /api/minigame/challenges/{id}` | Estat per a la sessió (`to_play`, `waiting`, `complete`, `expired`), la seva puntuació i, si hi han jugat tots dos, el resultat. 404 `MINIGAME_CHALLENGE_NOT_FOUND` també si la sessió no hi juga |
+| `POST /api/minigame/challenges/{id}/round` | Cos opcional `{untimed}`, `lang` opcional. Dona la ronda sense les respostes i fixa l'inici; tornar-la a demanar retorna la mateixa amb el mateix inici. 409 `MINIGAME_ALREADY_PLAYED` o `MINIGAME_CHALLENGE_EXPIRED` |
+| `POST /api/minigame/challenges/{id}/answers` | Cos `{answers}` (una opció 0-3 o `null` per pregunta). Puntuació, respostes correctes, rècord i, si escau, resultat. 409 `MINIGAME_NOT_STARTED` o `MINIGAME_ALREADY_PLAYED`; 422 `MINIGAME_ANSWERS_INVALID` |
+| `GET /api/minigame/record` | `{best_score}` de la sessió (`null` sense partides) |
+
+- **Temps:** el servidor guarda l'inici de cada partida; amb límit, les respostes que arriben més tard d'1 minut i 5 segons de marge compten 0 (`timed_out`). Sense límit (WCAG 2.2.1) no hi ha tope.
+- **Caducitat:** un repte que no han acabat tots dos caduca 48 hores després de crear-se; una partida començada abans encara es pot acabar.
+- **Banc de preguntes:** `app/infrastructure/minigame/questions.json` (45 preguntes, 15 per tema, en ca/es/en), versionat al repo i carregat un cop al lifespan (`app.state.minigame_bank`). No és a la base de dades perquè només es llegeix; els reptes en guarden els ids, de manera que una pregunta no es treu ni canvia d'id.
+- **Concurrència:** una partida per jugador i repte (clau primària); de dues peticions alhora, la primera fixa l'inici i només una desa les respostes.
+- **Fites:** `minigame_challenge_sent`, `minigame_played`, `minigame_record_beaten` i `minigame_won` (al guanyador, quan acaba el segon jugador), amb el total de l'usuari.
+- **Fora d'aquest PR:** els missatges de repte i de resultat al xat directe i l'app (PR 2 i 3 de TG-97).
+
 ## Recordatoris d'esdeveniments (TG-75)
 
 Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].
@@ -269,6 +326,7 @@ Router a `app/infrastructure/events/router.py` (`operation_id` `get_event_calend
 - TG-304 (Jerarquia d'errors i handler RFC 9457)
 - TG-629 (sortides d'observació creades pels usuaris)
 - TG-73 (integració amb FCM i registre de tokens de dispositiu)
+- TG-78 (gestió d'usuaris i suspensió de comptes)
 - TG-75 (recordatoris d'esdeveniments amb el planificador; absorbeix TG-94)
 - TG-76 (exportació d'un esdeveniment al calendari en format iCalendar)
 
@@ -285,7 +343,7 @@ Router a `app/infrastructure/events/router.py` (`operation_id` `get_event_calend
 - **Quiz diari (TG-60)**: implementat (`QuizService`, banc de 100 preguntes, cache a Redis, `/api/quiz/today` i `/api/quiz/today/answer`).
 - **Sortides d'observació (TG-629)**: backend implementat (`OutingService`, taula `outings`, `/api/outings`); l'app, pendent (tasques #640 i #641).
 - **Publicacions d'esdeveniment (TG-628)**: implementat (`PostService`, `SqlPostRepository`, taula `posts` i els quatre endpoints).
-- **Subscripcions a esdeveniments (TG-53)**: backend implementat (`SubscriptionService`, `SqlEventSubscriptionRepository`, taula `event_subscriptions` i els tres endpoints); l'app, implementada: estrella a cada fila del llistat i pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
+- **Subscripcions a esdeveniments (TG-53)**: backend implementat (`SubscriptionService`, `SqlEventSubscriptionRepository`, taula `event_subscriptions` i els tres endpoints); l'app, implementada: estrella a cada fila del llistat i a la fitxa de l'esdeveniment (mapa i Agenda) i pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
 - **Asteroides propers (TG-54)**: backend implementat (`AsteroidService`, `JplClient`, `/api/asteroids/*`); l'app, fora d'abast.
 - **Zones d'observació recomanades (TG-71)**: backend implementat (`ZoneRecommendationService`, `/api/observation-zones/recommended`); l'app és TG-72 (Raquel).
 - **Punts de trobada amb Spotwise (TG-352)**: backend implementat (`MeetingPointService`, port `SpaceSearch`, `SpotwiseSpaceClient` i mock `ExampleSpaceSearch`, `/api/meeting-points`); l'app, pendent (PR 2 i 3 de l'stack).

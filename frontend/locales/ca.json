@@ -211,6 +211,94 @@
     },
     "topBar": {
       "label": "Barra superior del panell"
+    },
+    "users": {
+      "title": "Usuaris",
+      "search": {
+        "label": "Cerca usuaris",
+        "placeholder": "Cerca per nom o correu"
+      },
+      "filter": {
+        "label": "Filtra per estat",
+        "all": "Tots",
+        "active": "Actius",
+        "suspended": "Suspesos",
+        "banned": "Bloquejats"
+      },
+      "list": {
+        "label": "Llista d'usuaris"
+      },
+      "loading": "Carregant els usuaris",
+      "empty": {
+        "none": "Encara no hi ha cap usuari.",
+        "filtered": "No hi ha cap usuari per a aquests criteris."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar els usuaris",
+      "loadMore": "Carrega'n més",
+      "count_one": "{{count}} usuari",
+      "count_other": "{{count}} usuaris",
+      "columns": {
+        "name": "Nom",
+        "email": "Correu",
+        "role": "Rol",
+        "status": "Estat",
+        "memberSince": "Membre des de"
+      },
+      "role": {
+        "user": "Observador",
+        "moderator": "Moderador",
+        "admin": "Administrador"
+      },
+      "status": {
+        "active": "Actiu",
+        "suspended": "Suspès",
+        "banned": "Bloquejat"
+      },
+      "noName": "Sense nom",
+      "suspension": {
+        "reason": "Motiu: {{reason}}",
+        "on": "Suspès el {{date}}",
+        "by": "per {{name}}",
+        "byAdmin": "per un administrador"
+      },
+      "actions": {
+        "suspend": "Suspèn",
+        "reactivate": "Reactiva",
+        "disabled": {
+          "self": "No et pots suspendre a tu mateix.",
+          "admin": "No es pot suspendre un altre administrador."
+        }
+      },
+      "suspendDialog": {
+        "title": "Suspèn el compte",
+        "message": "Estàs a punt de suspendre el compte de {{name}}. No podrà fer servir l'app fins que el reactivis.",
+        "reasonLabel": "Motiu de la suspensió",
+        "reasonPlaceholder": "Explica per què se suspèn el compte",
+        "counter": "{{count}}/{{max}}",
+        "errors": {
+          "required": "Escriu el motiu de la suspensió.",
+          "tooLong": "El motiu no pot passar de {{max}} caràcters.",
+          "invalid": "El motiu no és vàlid."
+        },
+        "continue": "Continua",
+        "cancel": "Cancel·la",
+        "back": "Enrere",
+        "confirmTitle": "Vols suspendre aquest compte?",
+        "confirmMessage": "Se suspendrà el compte de {{name}} amb aquest motiu: {{reason}}",
+        "confirm": "Suspèn el compte"
+      },
+      "reactivateDialog": {
+        "title": "Vols reactivar aquest compte?",
+        "message": "El compte de {{name}} tornarà a estar actiu.",
+        "confirm": "Reactiva",
+        "cancel": "Cancel·la"
+      },
+      "feedback": {
+        "suspended": "S'ha suspès el compte de {{name}}.",
+        "reactivated": "S'ha reactivat el compte d'{{name}}.",
+        "reactivated_consonant": "S'ha reactivat el compte de {{name}}."
+      }
     }
   },
   "apod": {
@@ -390,9 +478,23 @@
     "CONVERSATION_NOT_FOUND": "Aquesta conversa no existeix.",
     "USER_BLOCKED": "Ara no pots enviar missatges en aquesta conversa.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
+    "CANNOT_SUSPEND_SELF": "No pots suspendre el teu propi compte.",
+    "CANNOT_SUSPEND_ADMIN": "No es pot suspendre un compte d'administrador.",
+    "ACCOUNT_ALREADY_SUSPENDED": "Aquest compte ja està suspès.",
+    "ACCOUNT_NOT_SUSPENDABLE": "Un compte bloquejat o eliminat no es pot suspendre ni reactivar.",
+    "INVALID_USER_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
+    "SUSPENSION_REASON_EMPTY": "El motiu és obligatori.",
+    "SUSPENSION_REASON_TOO_LONG": "El motiu no pot passar de 500 caràcters.",
     "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
     "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial.",
-    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la."
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la.",
+    "MINIGAME_CANNOT_CHALLENGE_SELF": "No et pots reptar a tu mateix.",
+    "MINIGAME_NO_CONVERSATION": "Només pots reptar algú amb qui tinguis una conversa.",
+    "MINIGAME_CHALLENGE_NOT_FOUND": "Aquest repte no existeix.",
+    "MINIGAME_CHALLENGE_EXPIRED": "Aquest repte ha caducat.",
+    "MINIGAME_ALREADY_PLAYED": "Ja has jugat aquest repte.",
+    "MINIGAME_NOT_STARTED": "La partida no ha començat. Torna a obrir el repte.",
+    "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar."
   },
   "events": {
     "category": {

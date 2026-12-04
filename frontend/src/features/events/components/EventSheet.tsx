@@ -23,9 +23,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GlassPanel, QuietButton } from '../../../shared/ui';
+import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
@@ -33,8 +34,14 @@ import { UserName } from '../../profile/components/UserName';
 import { EventPosts } from '../../posts/components/EventPosts';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
+import {
+  useMySubscriptions,
+  useSubscriptionErrors,
+  useToggleSubscription,
+} from '../hooks/useSubscriptions';
 import { AddToCalendarButton } from './AddToCalendarButton';
 import { EventOrb } from './EventOrb';
+import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
 /** The content scrolls inside the sheet past this share of the screen. */
 const MAX_CONTENT_SHARE = 0.6;
@@ -122,6 +129,61 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * Follows or stops following the event from its summary (issue #666): the star of the list, with
+ * the same subscriptions, so both show the same state. Disabled until they arrive, since its state
+ * could be wrong. A failure puts the star back and says why below the header.
+ */
+function useFollow(event: ClassifiedEvent) {
+  const subscriptions = useMySubscriptions();
+  const toggle = useToggleSubscription();
+  // The same error as the row of the list: a new try, here or there, clears it.
+  const error = useSubscriptionErrors().get(event.id);
+  const subscribed = subscriptions.data?.some((item) => item.id === event.id) ?? false;
+
+  function press() {
+    toggle.mutate({ event, subscribed: !subscribed });
+  }
+
+  return {
+    subscribed,
+    disabled: subscriptions.data === undefined,
+    error,
+    press,
+    // Without the subscriptions the star stays disabled: the summary says why (review of #218).
+    unavailable: subscriptions.isError && subscriptions.data === undefined ? subscriptions : null,
+  };
+}
+
+/**
+ * Why the star is disabled when the subscriptions failed, with a retry if it may work. Inline in
+ * the sheet, which is already glass: no panel of its own, and it never grows (review of #218).
+ */
+function SubscriptionsUnavailable({
+  subscriptions,
+}: {
+  subscriptions: NonNullable<ReturnType<typeof useFollow>['unavailable']>;
+}) {
+  const { t } = useTranslation();
+  const { colors, spacing, typography } = useTheme();
+  const { error } = subscriptions;
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <Text style={[typography.caption, { color: colors.text.secondary }]}>
+        {t('events.subscription.unavailable')}
+      </Text>
+      <SubscriptionError message={errorMessage(t, error.code, error.retryable)} />
+      {error.retryable ? (
+        <GelButton
+          label={t('events.retry')}
+          accessibilityHint={t('events.retryHint')}
+          onPress={() => void subscriptions.refetch()}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 type EventBodyProps = Omit<BodyProps, 'event' | 'outing' | 'onOpenOuting'> & {
   event: ClassifiedEvent;
 };
@@ -142,6 +204,7 @@ function SheetBody({
   const { colors, spacing, typography } = theme;
   const source = safeHttpsUrl(event.source_url);
   const active = event.status === 'active';
+  const follow = useFollow(event);
 
   return (
     <GlassPanel fill={side}>
@@ -165,8 +228,16 @@ function SheetBody({
               </Text>
             )}
           </View>
+          <SubscriptionStar
+            title={event.title}
+            subscribed={follow.subscribed}
+            disabled={follow.disabled}
+            onPress={follow.press}
+          />
           <CloseButton onClose={onClose} />
         </View>
+        <SubscriptionError message={follow.error} />
+        {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
 
         <ScrollView
           style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}

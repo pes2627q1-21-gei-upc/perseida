@@ -5,7 +5,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import { focusRingShadow, type Theme, useTheme } from '../../../shared/theme';
 import { GlassPanel } from '../../../shared/ui';
-import { PANEL_SECTIONS, type PanelSection } from '../panelSections';
+import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
+import { PANEL_SECTIONS, type PanelSection, sectionsFor } from '../panelSections';
 
 /**
  * One card of the home: a link to its section on a solid surface, with a focus ring for the
@@ -43,6 +44,9 @@ export function PanelHome({ sections = PANEL_SECTIONS }: { sections?: readonly P
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = homeStyles(theme);
+  // AdminGate has loaded the user before this page draws; until then, no card.
+  const { data: user } = useCurrentUser();
+  const visible = user ? sectionsFor(sections, user.role) : [];
 
   return (
     <View style={styles.page}>
@@ -52,7 +56,7 @@ export function PanelHome({ sections = PANEL_SECTIONS }: { sections?: readonly P
         </Text>
       </GlassPanel>
       <View style={styles.cards}>
-        {sections.map((section) => (
+        {visible.map((section) => (
           <SectionCard key={section.href} section={section} />
         ))}
       </View>

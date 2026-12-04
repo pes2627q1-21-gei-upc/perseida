@@ -1,0 +1,390 @@
+"""MinigameService: challenges, rounds, scores and achievements (TG-97)."""
+
+import random
+import uuid
+from datetime import datetime, timedelta
+
+import pytest
+
+from app.application.minigame.minigame_service import (
+    MINIGAME_CHALLENGE_SENT,
+    MINIGAME_NO_CONVERSATION,
+    MINIGAME_PLAYED,
+    MINIGAME_RECORD_BEATEN,
+    MINIGAME_WON,
+    ChallengeStatus,
+    MinigameService,
+)
+from app.domain.minigame.models import (
+    CHALLENGE_TTL,
+    MINIGAME_ALREADY_PLAYED,
+    MINIGAME_CANNOT_CHALLENGE_SELF,
+    MINIGAME_CHALLENGE_EXPIRED,
+    MINIGAME_CHALLENGE_NOT_FOUND,
+    ROUND_SIZE,
+    TIME_LIMIT,
+    Challenge,
+    MinigameTopic,
+    Play,
+)
+from app.domain.shared.errors import BusinessRuleViolation, ConflictError, NotFoundError
+from app.domain.shared.language import Language
+from tests.factories.minigame import (
+    CHALLENGER_ID,
+    CORRECT_OPTION,
+    CREATED_AT,
+    OPPONENT_ID,
+    make_question,
+    question_id,
+)
+from tests.fakes.activity_log import FakeActivityLog
+from tests.fakes.minigame import (
+    FakeChallengeAudience,
+    FakeQuestionBank,
+    InMemoryChallengeRepository,
+)
+
+STRANGER_ID = question_id(999)
+WRONG = (CORRECT_OPTION + 1) % 4
+TOPICS = list(MinigameTopic)
+# Twelve questions, four per topic; option 1 is always right.
+BANK = FakeQuestionBank(
+    make_question(question_id(n), topic=TOPICS[n % 3]) for n in range(1, 13)
+)
+
+
+def _answers(right: int) -> list[int | None]:
+    answers: list[int | None] = [CORRECT_OPTION] * right
+    return answers + [WRONG] * (ROUND_SIZE - right)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = CREATED_AT
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def repo() -> InMemoryChallengeRepository:
+    return InMemoryChallengeRepository()
+
+
+@pytest.fixture
+def log() -> FakeActivityLog:
+    return FakeActivityLog()
+
+
+@pytest.fixture
+def service(
+    clock: Clock, repo: InMemoryChallengeRepository, log: FakeActivityLog
+) -> MinigameService:
+    ids = iter(uuid.UUID(int=n) for n in range(1, 100))
+    return MinigameService(
+        BANK,
+        repo,
+        FakeChallengeAudience((CHALLENGER_ID, OPPONENT_ID)),
+        log,
+        clock=clock,
+        rng=random.Random(7),
+        new_id=lambda: next(ids),
+    )
+
+
+async def _play(
+    service: MinigameService, user_id: uuid.UUID, challenge_id: uuid.UUID, right: int
+) -> None:
+    await service.start(user_id, challenge_id, language=Language.CA, untimed=False)
+    await service.answer(user_id, challenge_id, _answers(right))
+
+
+# --- Challenge ------------------------------------------------------------------
+
+
+async def test_c1_a_challenge_gets_a_round_of_the_bank_and_is_stored(
+    service: MinigameService, repo: InMemoryChallengeRepository
+) -> None:
+    view = await service.challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    challenge = view.challenge
+    assert challenge.challenger_id == CHALLENGER_ID
+    assert challenge.opponent_id == OPPONENT_ID
+    assert challenge.created_at == CREATED_AT
+    assert len(set(challenge.question_ids)) == ROUND_SIZE
+    assert set(challenge.question_ids) <= set(BANK.questions)
+    assert view.status == ChallengeStatus.TO_PLAY
+    assert repo.challenges == {challenge.id: challenge}
+
+
+async def test_c5_sending_a_challenge_is_reported_to_the_achievements(
+    service: MinigameService, log: FakeActivityLog
+) -> None:
+    await service.challenge(CHALLENGER_ID, OPPONENT_ID)
+    await service.challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    assert log.records == [
+        (CHALLENGER_ID, MINIGAME_CHALLENGE_SENT, 1),
+        (CHALLENGER_ID, MINIGAME_CHALLENGE_SENT, 2),
+    ]
+
+
+async def test_c1_nobody_challenges_themselves(service: MinigameService) -> None:
+    with pytest.raises(BusinessRuleViolation) as error:
+        await service.challenge(CHALLENGER_ID, CHALLENGER_ID)
+
+    assert error.value.code == MINIGAME_CANNOT_CHALLENGE_SELF
+
+
+async def test_c1_only_users_with_a_conversation_challenge_each_other(
+    service: MinigameService, repo: InMemoryChallengeRepository, log: FakeActivityLog
+) -> None:
+    with pytest.raises(BusinessRuleViolation) as error:
+        await service.challenge(CHALLENGER_ID, STRANGER_ID)
+
+    assert error.value.code == MINIGAME_NO_CONVERSATION
+    assert repo.challenges == {}
+    assert log.records == []
+
+
+# --- Seeing a challenge ---------------------------------------------------------
+
+
+async def test_someone_outside_the_challenge_does_not_see_it(
+    service: MinigameService,
+) -> None:
+    view = await service.challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    with pytest.raises(NotFoundError) as error:
+        await service.get(STRANGER_ID, view.challenge.id)
+    with pytest.raises(NotFoundError) as missing:
+        await service.get(CHALLENGER_ID, uuid.UUID(int=0))
+
+    assert error.value.code == MINIGAME_CHALLENGE_NOT_FOUND
+    assert missing.value.code == MINIGAME_CHALLENGE_NOT_FOUND
+
+
+async def test_c3_each_player_sees_where_the_challenge_stands(
+    service: MinigameService, clock: Clock
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+
+    await _play(service, CHALLENGER_ID, challenge_id, 6)
+    challenger = await service.get(CHALLENGER_ID, challenge_id)
+    opponent = await service.get(OPPONENT_ID, challenge_id)
+
+    assert challenger.status == ChallengeStatus.WAITING
+    assert challenger.my_play is not None and challenger.my_play.score == 6
+    assert challenger.result is None
+    assert opponent.status == ChallengeStatus.TO_PLAY
+    assert opponent.my_play is None
+
+    await _play(service, OPPONENT_ID, challenge_id, 8)
+    done = await service.get(CHALLENGER_ID, challenge_id)
+
+    assert done.status == ChallengeStatus.COMPLETE
+    assert done.result is not None
+    assert done.result.winner_id == OPPONENT_ID
+
+
+async def test_c3_a_challenge_not_played_in_48_hours_is_expired(
+    service: MinigameService, clock: Clock
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    clock.now = CREATED_AT + CHALLENGE_TTL
+
+    view = await service.get(OPPONENT_ID, challenge_id)
+
+    assert view.status == ChallengeStatus.EXPIRED
+    with pytest.raises(ConflictError) as error:
+        await service.start(
+            OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+        )
+    assert error.value.code == MINIGAME_CHALLENGE_EXPIRED
+
+
+# --- Round ----------------------------------------------------------------------
+
+
+async def test_c2_c6_the_round_comes_in_the_language_of_the_user_without_answers(
+    service: MinigameService, clock: Clock
+) -> None:
+    challenge = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge
+    clock.now = CREATED_AT + timedelta(minutes=5)
+
+    round_ = await service.start(
+        OPPONENT_ID, challenge.id, language=Language.ES, untimed=False
+    )
+
+    assert round_.challenge_id == challenge.id
+    assert round_.language == Language.ES
+    assert [q.statement for q in round_.questions] == [
+        BANK.questions[qid].in_language(Language.ES).statement
+        for qid in challenge.question_ids
+    ]
+    assert round_.questions[0].options == (
+        BANK.questions[challenge.question_ids[0]].in_language(Language.ES).options
+    )
+    assert round_.started_at == clock.now
+    assert round_.deadline == clock.now + TIME_LIMIT
+
+
+async def test_c2_asking_for_the_round_again_keeps_the_same_start(
+    service: MinigameService, clock: Clock
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    first = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+    clock.now = CREATED_AT + timedelta(seconds=45)
+
+    again = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.EN, untimed=True
+    )
+
+    assert again.started_at == first.started_at
+    assert not again.untimed
+    assert again.language == Language.EN
+
+
+async def test_c2_a_round_started_at_once_by_two_requests_keeps_the_first(
+    service: MinigameService, repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    # Another request stored the play between the read and the write.
+    other = Play(user_id=OPPONENT_ID, started_at=CREATED_AT, untimed=True)
+    real_get = repo.get
+
+    async def get_before_the_other(challenge_id: uuid.UUID) -> Challenge | None:
+        challenge = await real_get(challenge_id)
+        await repo.start_play(challenge_id, other)
+        return challenge
+
+    repo.get = get_before_the_other  # type: ignore[method-assign]
+    clock.now = CREATED_AT + timedelta(seconds=10)
+
+    round_ = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+
+    assert round_.started_at == CREATED_AT
+    assert round_.untimed
+
+
+async def test_c6_without_time_limit_the_round_has_no_deadline(
+    service: MinigameService,
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+
+    round_ = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=True
+    )
+
+    assert round_.untimed
+    assert round_.deadline is None
+
+
+# --- Answers --------------------------------------------------------------------
+
+
+async def test_c2_the_server_scores_and_gives_the_right_answers(
+    service: MinigameService, clock: Clock
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await service.start(OPPONENT_ID, challenge_id, language=Language.CA, untimed=False)
+    clock.now = CREATED_AT + timedelta(seconds=40)
+
+    outcome = await service.answer(OPPONENT_ID, challenge_id, _answers(7))
+
+    assert outcome.play.score == 7
+    assert not outcome.play.timed_out
+    assert outcome.correct_options == (CORRECT_OPTION,) * ROUND_SIZE
+    assert outcome.best_score == 7
+    assert not outcome.record_beaten
+    assert outcome.result is None
+
+
+async def test_c4_c5_the_first_play_sets_the_record_and_is_reported(
+    service: MinigameService, log: FakeActivityLog
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    log.records.clear()
+
+    await _play(service, OPPONENT_ID, challenge_id, 5)
+
+    assert log.records == [(OPPONENT_ID, MINIGAME_PLAYED, 1)]
+    assert await service.best_score(OPPONENT_ID) == 5
+
+
+async def test_c4_c5_a_higher_score_beats_the_record(
+    service: MinigameService, log: FakeActivityLog
+) -> None:
+    first = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    second = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(service, OPPONENT_ID, first, 5)
+    log.records.clear()
+
+    await service.start(OPPONENT_ID, second, language=Language.CA, untimed=False)
+    outcome = await service.answer(OPPONENT_ID, second, _answers(9))
+
+    assert outcome.record_beaten
+    assert outcome.best_score == 9
+    assert log.records == [
+        (OPPONENT_ID, MINIGAME_PLAYED, 2),
+        (OPPONENT_ID, MINIGAME_RECORD_BEATEN, 1),
+    ]
+
+
+async def test_c3_c5_when_both_have_played_the_winner_is_reported(
+    service: MinigameService, log: FakeActivityLog
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(service, CHALLENGER_ID, challenge_id, 9)
+    log.records.clear()
+
+    await service.start(OPPONENT_ID, challenge_id, language=Language.CA, untimed=False)
+    outcome = await service.answer(OPPONENT_ID, challenge_id, _answers(4))
+
+    assert outcome.result is not None
+    assert outcome.result.scores == {CHALLENGER_ID: 9, OPPONENT_ID: 4}
+    assert outcome.result.winner_id == CHALLENGER_ID
+    assert (CHALLENGER_ID, MINIGAME_WON, 1) in log.records
+
+
+async def test_c3_a_draw_has_no_winner_to_report(
+    service: MinigameService, log: FakeActivityLog
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(service, CHALLENGER_ID, challenge_id, 6)
+
+    await _play(service, OPPONENT_ID, challenge_id, 6)
+
+    assert not any(activity == MINIGAME_WON for _, activity, _ in log.records)
+
+
+async def test_c2_answers_sent_twice_at_once_count_once(
+    service: MinigameService, repo: InMemoryChallengeRepository, log: FakeActivityLog
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await service.start(OPPONENT_ID, challenge_id, language=Language.CA, untimed=False)
+
+    async def finished_by_another_request(*_: object, **__: object) -> bool:
+        return False
+
+    repo.finish_play = finished_by_another_request  # type: ignore[method-assign]
+    log.records.clear()
+
+    with pytest.raises(ConflictError) as error:
+        await service.answer(OPPONENT_ID, challenge_id, _answers(3))
+
+    assert error.value.code == MINIGAME_ALREADY_PLAYED
+    assert log.records == []
+
+
+async def test_c4_without_plays_there_is_no_record(service: MinigameService) -> None:
+    assert await service.best_score(OPPONENT_ID) is None
