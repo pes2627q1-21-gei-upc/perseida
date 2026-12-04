@@ -547,6 +547,9 @@ async def test_the_default_page_size_is_25(
         ({"limit": 0}, "limit"),
         ({"limit": 101}, "limit"),
         ({"q": "x" * 101}, "q"),
+        # ADR-0024: PostgreSQL rebutja el NUL; ha de ser un 422, no un 500
+        ({"q": "a\x00b"}, "q"),
+        ({"q": "\x00"}, "q"),
         ({"status": "frozen"}, "status"),
         ({"role": "owner"}, "role"),
         ({"cursor": "c" * 257}, "cursor"),
