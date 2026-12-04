@@ -11,6 +11,7 @@ import { enqueue } from '../../../shared/offline/outbox';
 import { showToast } from '../../../shared/ui/Toast';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
+import { chatKeys } from '../../chat/hooks/useChat';
 import { eventKeys } from './useEvents';
 import { useToggleSubscription } from './useSubscriptions';
 
@@ -121,5 +122,52 @@ describe('the notice of a queued subscription (TG-66)', () => {
     });
 
     expect(showToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('a queued follow keeps the change made at once (TG-66, review of the PR 3)', () => {
+  const stale = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated;
+
+  beforeEach(() => {
+    client.setQueryData(chatKeys.rooms, []);
+  });
+
+  // A refetch now would bring the server as it was and undo the star.
+  it('offline, does not invalidate the subscriptions or the rooms of the chat', async () => {
+    const resolved = await whenQueued(() => useToggleSubscription(), {
+      event: launchEvent,
+      subscribed: true,
+    });
+
+    await waitFor(() => expect(resolved()).toBeNull());
+    expect(stale(eventKeys.subscriptions())).toBe(false);
+    expect(stale(chatKeys.rooms)).toBe(false);
+  });
+
+  it('after a network failure with connection, does not invalidate them either', async () => {
+    answer = (request) => {
+      if (request.method === 'GET') return jsonResponse([lunarEvent]);
+      throw new TypeError('Network request failed');
+    };
+    const { result } = await renderHook(() => useToggleSubscription(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ event: launchEvent, subscribed: true });
+    });
+
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(stale(eventKeys.subscriptions())).toBe(false);
+    expect(stale(chatKeys.rooms)).toBe(false);
+  });
+
+  it('with connection and success, invalidates both as before', async () => {
+    const { result } = await renderHook(() => useToggleSubscription(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ event: launchEvent, subscribed: true });
+    });
+
+    await waitFor(() => expect(stale(chatKeys.rooms)).toBe(true));
+    expect(stale(eventKeys.subscriptions())).toBe(true);
   });
 });
