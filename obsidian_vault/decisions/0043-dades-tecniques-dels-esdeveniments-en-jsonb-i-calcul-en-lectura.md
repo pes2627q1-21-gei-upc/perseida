@@ -29,12 +29,12 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 6. **Eclipsis solars:** el tipus surt del títol de l'USNO (`Annular-Total` és híbrid). Les circumstàncies locals (magnitud, obscuració, durada i instant del màxim) vénen de `GET /api/eclipses/solar/date` de l'USNO, sense clau, només si es donen `lat` i `lon`:
    - Les coordenades s'arrodoneixen a 1 decimal (uns 11 km) abans de demanar-les i de cercar a la cache.
    - Clau de [[redis]] `eclipse:local:{data}:{lat:.1f}:{lon:.1f}`, TTL de 7 dies (la predicció no canvia; «cap eclipsi aquell dia» també es desa). Les respostes 400 de l'USNO que indiquen que no hi ha eclipsi o que no és visible des del lloc també són un resultat cachejable. Una fallada deixa una marca de 60 s i no es torna a cridar durant aquest temps.
-   - Una sola crida en vol per clau (un lock per clau) i un límit de sortida compartit per l'adaptador: un token bucket de 30 crides per minut amb ràfega de 5. Aquest és un **sostre operatiu provisional**, confirmat per la persona responsable el 04/12/2026; no s'ha trobat una quota numèrica publicada per l'USNO. Només les crides reals a l'USNO consumeixen quota; una resposta de cache no en consumeix. El comptador és per procés i pressuposa una sola instància d'API, segons [[0003-un-sol-proces-fastapi]].
+   - Una sola crida local en vol per clau (un lock per clau) i un límit de sortida compartit pels dos adaptadors USNO —font anual i circumstàncies locals—: un token bucket de 30 crides per minut amb ràfega de 5. Aquest és un **sostre operatiu provisional**, confirmat per la persona responsable el 04/12/2026; no s'ha trobat una quota numèrica publicada per l'USNO. Només les crides reals a l'USNO consumeixen quota; una resposta de cache no en consumeix. El comptador és per procés i pressuposa una sola instància d'API, segons [[0003-un-sol-proces-fastapi]].
    - Cada crida té 3 s de timeout de connexió i un màxim total de 10 s; no es fan reintents.
    - Si l'USNO falla, la fitxa respon 200 sense dades locals.
    - La `duration` de l'USNO és la de l'eclipsi **visible al lloc**, no la de la totalitat.
 7. **Launch Library 2:** el mapper desa nom del coet, família (la primera), proveïdor, estat, tipus de missió, òrbita i plataforma, amb cada text limitat a 200 caràcters, **de la mateixa crida** que ja es feia. Això matisa [[0031-fonts-d-esdeveniments-sota-demanda]]: les dades de la fitxa són o bé derivades en lectura (Lluna, eclipsis, explicacions) o bé desades de la mateixa crida de la font; cap font no gasta quota nova, i l'USNO local només es crida per demanda i amb cache.
-8. **Explicacions físiques curades** a `data/event_explanations.json` (ca/es/en, text pla), versionades i mai generades en temps d'execució. Una clau que no hi és cau a la del pare (`solar.unheard_of` → `solar`). El catàleg es valida en arrencar.
+8. **Explicacions físiques curades** a `data/event_explanations.json` (ca/es/en, text pla), versionades i mai generades en temps d'execució. Una clau que no hi és cau a la del pare (`solar.unheard_of` → `solar`). El catàleg es valida en arrencar. En un eclipsi híbrid, la protecció és obligatòria durant totes les fases parcials i anulars; només es mira directament sense protecció durant la totalitat dins la franja, quan la Lluna cobreix completament la cara brillant del Sol ([NASA: Eclipse Viewing Safety](https://science.nasa.gov/eclipses/safety/)).
 9. **Privadesa de la ubicació:**
    - Un filtre del log d'accés d'uvicorn treu la query string dels camins `/api/events`.
    - Els avisos d'USNO i de caché no inclouen coordenades ni claus de cache: només la data, el nom del camp o el tipus d'error.
@@ -49,7 +49,7 @@ TG-55 afegeix la fitxa tècnica d'un esdeveniment: dades pròpies de cada catego
 ### Positives
 
 - Spotwise i el mapa no noten cap canvi: `EventResponse` és el mateix.
-- Cap crida nova a Launch Library 2; l'USNO local té cache, una sola crida en vol per clau i un token bucket de sortida independent dels clients i del NAT.
+- Cap crida nova a Launch Library 2; l'USNO local té cache i una sola crida en vol per clau. Les peticions anuals i locals comparteixen el mateix token bucket de sortida, independent dels clients i del NAT.
 - La Lluna i les explicacions funcionen sense xarxa; una font caiguda deixa dades a `null` sense fer fallar la fitxa.
 - Les coordenades de l'usuari no surten del procés cap als logs ni a la cache amb més precisió d'1 decimal.
 
