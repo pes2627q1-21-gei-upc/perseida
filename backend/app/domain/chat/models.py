@@ -1,11 +1,12 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import (
     AwareDatetime,
     BaseModel,
     ConfigDict,
+    Field,
     field_validator,
     model_validator,
 )
@@ -16,6 +17,7 @@ from app.domain.chat.errors import (
     MESSAGE_MAX_LENGTH,
 )
 from app.domain.shared.errors import ValidationError
+from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.domain.shared.text import clean_user_text, has_visible_text
 
 
@@ -112,6 +114,16 @@ class ChatMessage(BaseModel):
     # Hidden by moderation (TG-740): it stays in the thread, but its text is never
     # shown to anyone.
     hidden: bool = False
+    # Repositories neither save nor read it yet (TG-81, task 2/8). Excluded from
+    # dumps so it reaches neither the published frames nor the inserts.
+    moderation_status: ModerationStatus = Field(
+        default=ModerationStatus.PENDING, exclude=True
+    )
+
+    def apply_verdict(self, verdict: Verdict) -> Self:
+        """Return a copy with the status resolved by ``verdict``."""
+        status = self.moderation_status.after(verdict)
+        return self.model_copy(update={"moderation_status": status})
 
     @field_validator("text")
     @classmethod
