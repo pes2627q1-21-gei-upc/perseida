@@ -62,7 +62,7 @@ El client reintenta els `message` sense ack (caiguda, connexió morta, timeout) 
 - **Mateixa clau amb text o sala diferents:** `CHAT_IDEMPOTENCY_CONFLICT` (409, no reintentable) i no es desa res.
 - **Cursa de reenviaments.** `add_message` fa `INSERT ... ON CONFLICT (author_id, client_message_id) DO NOTHING RETURNING` i, si no insereix, rellegeix i retorna el desat; el servei publica i respon amb aquest. Si el desat que guanya la cursa té una altra sala o un altre text, el resultat és el mateix 409 que en seqüència (el límit i la moderació ja s'han gastat). Un `id` de PK repetit continua sent un `IntegrityError`.
 - **La clau no s'exposa:** el frame que reben els altres subscriptors no porta `client_message_id` (`message.model_dump(exclude={"client_message_id"})`); tampoc l'ack ni el REST.
-- **Client** (vegeu [[frontend#Temps real: connexió WebSocket compartida (TG-64)]]): cua de reintents en memòria (tres intents) i `SEND_UNCERTAIN` si no hi ha cap resposta. Una cua persistent que sobrevisqui al tancament de l'app (outbox, [[0011-client-offline-sqlite-last-write-wins]]) queda fora d'abast.
+- **Client** (vegeu [[frontend#Temps real: connexió WebSocket compartida (TG-64)]]): cua de reintents en memòria (tres intents) i `SEND_UNCERTAIN` si no hi ha cap resposta. Una cua persistent que sobrevisqui al tancament de l'app (outbox, [[0011-client-offline-sqlite-last-write-wins]]) queda fora d'abast d'aquesta ADR. Des de TG-792 el xat la fa servir per als seus missatges ([[0042-xat-a-la-cua-persistent-del-client]]); la cua en memòria de `socketClient` es manté com a transport.
 
 ## Actualització (TG-65)
 
