@@ -201,6 +201,11 @@ The app speaks Catalan (`ca`), Spanish (`es`) and English (`en`). It starts in t
 2. Add it to `SUPPORTED_LANGUAGES` (`src/shared/i18n/detectLanguage.ts`) and to `resources` (`src/shared/i18n/index.ts`).
 3. Add it to `locales` in `src/shared/i18n/locales.test.ts`.
 
+**Admin panel** (TG-95): the language dropdown is in the top bar and works like the one in the profile; the web page `lang` follows the active language.
+
+- *Add a text:* a key `admin.<section>.*` in the three files and `t()`. `src/features/admin/adminTexts.test.ts` fails if a panel file (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) writes a visible text directly as a JSX text or a text prop (literals inside expressions are left to the review), or if an `admin.*` key is no longer used.
+- *Add a section:* its entry in `PANEL_SECTIONS` (`src/features/admin/panelSections.ts`), its `admin.<section>.*` texts and a case in `src/features/admin/adminLanguage.test.tsx` that changes the language with the screen open. If it adds `/api/admin` endpoints, regenerate `openapi/openapi.json`: `src/shared/i18n/adminErrors.test.ts` fails if any of their error codes has no `errors.<CODE>` text.
+
 ## Continuous integration
 
 The [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) workflow runs the `frontend` job on every pull request to `develop` or `main` and on every push to `develop` or `main`. In a PR it only runs if `frontend/**` or the workflow itself changed; otherwise the job shows as *skipped* and does not block the PR. A new push to the same PR cancels the previous run.

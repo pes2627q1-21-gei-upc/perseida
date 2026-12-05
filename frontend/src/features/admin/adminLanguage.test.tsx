@@ -1,11 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { makeAdminUser, makeAdminUserPage } from '../../../__mocks__/adminUsers';
+import { jsonResponse } from '../../../__mocks__/profile';
+import { makeReport, makeReportPage } from '../../../__mocks__/reports';
+import { mockMetrics, supervisedEvent } from '../../../__mocks__/supervision';
+import SupervisionRoute from '../../app/(admin)/panel/supervision';
 import i18n from '../../shared/i18n';
+import * as tokenStorage from '../auth/tokenStorage';
+import { ReportsQueue } from '../reports/components/ReportsQueue';
+import * as adminUsersApi from './api/adminUsers';
 import { AdminShell } from './components/AdminShell';
 import { NoAccessScreen } from './components/NoAccessScreen';
 import { PanelHome } from './components/PanelHome';
+import { UsersScreen } from './users/components/UsersScreen';
 
 // Every text of the panel in the three languages (TG-77 criteri 7).
 const TEXTS = {
@@ -47,6 +56,7 @@ function renderInProviders(children: React.ReactNode) {
 }
 
 afterEach(async () => {
+  jest.restoreAllMocks();
   await act(async () => {
     await i18n.changeLanguage('ca');
   });
@@ -94,5 +104,125 @@ describe('the panel changes language as a whole (TG-77 criteri 7)', () => {
 
     expect(screen.getByRole('header', { name: TEXTS.en.welcome })).toBeOnTheScreen();
     expect(screen.queryByText(TEXTS.ca.welcome)).not.toBeOnTheScreen();
+  });
+});
+
+// TG-95 criteris 4, 5 i 7: each section of the panel, already open, follows a change of language:
+// its own texts, the values the server sends as codes (role, state, category, type, reason) and
+// the dates, which take the format of the new language.
+type Lang = 'ca' | 'es' | 'en';
+const LANGS_AFTER_CA: Lang[] = ['en', 'es'];
+
+async function switchTo(lang: Lang) {
+  await act(async () => {
+    await i18n.changeLanguage(lang);
+  });
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Date as the panel shows it, built here with Intl (not with the code under test). */
+const longDate = (iso: string, lang: Lang) =>
+  new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
+const dateTime = (iso: string, lang: Lang) =>
+  new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+
+describe('a section that is open follows the change of language (TG-95 criteris 4, 5 i 7)', () => {
+  beforeEach(() => {
+    jest
+      .spyOn(tokenStorage, 'getTokens')
+      .mockResolvedValue({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+  });
+
+  it('TG-95 Criteri 7: users, with the role, the state and the date of sign-up', async () => {
+    const created = '2026-03-05T10:00:00Z';
+    jest.spyOn(adminUsersApi, 'listAdminUsers').mockResolvedValue(
+      makeAdminUserPage([
+        makeAdminUser(1, {
+          display_name: 'Ana Pérez',
+          role: 'admin',
+          status: 'banned',
+          created_at: created,
+        }),
+      ]),
+    );
+    const texts = {
+      ca: { title: 'Usuaris', role: 'Administrador', status: 'Bloquejat' },
+      es: { title: 'Usuarios', role: 'Administrador', status: 'Bloqueado' },
+      en: { title: 'Users', role: 'Administrator', status: 'Blocked' },
+    };
+    await renderInProviders(<UsersScreen />);
+    expect(await screen.findByText('Ana Pérez')).toBeOnTheScreen();
+
+    for (const lang of ['ca', ...LANGS_AFTER_CA] as Lang[]) {
+      await switchTo(lang);
+
+      expect(screen.getByRole('header', { name: texts[lang].title })).toBeOnTheScreen();
+      expect(screen.getAllByText(texts[lang].role).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(texts[lang].status).length).toBeGreaterThan(0);
+      expect(
+        screen.getAllByText(new RegExp(escape(longDate(created, lang)))).length,
+      ).toBeGreaterThan(0);
+    }
+    // The format of the date really changes from one language to another.
+    expect(longDate(created, 'ca')).not.toBe(longDate(created, 'en'));
+  });
+
+  it('TG-95 Criteri 7: supervision, with the category of the events', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL((input as Request).url);
+      return url.pathname === '/api/admin/metrics'
+        ? jsonResponse(mockMetrics)
+        : jsonResponse({ items: [supervisedEvent()], next_cursor: null });
+    });
+    const texts = {
+      ca: { title: 'Supervisió', category: "Pluja d'estels", users: 'Usuaris' },
+      es: { title: 'Supervisión', category: 'Lluvia de estrellas', users: 'Usuarios' },
+      en: { title: 'Supervision', category: 'Meteor shower', users: 'Users' },
+    };
+    await renderInProviders(<SupervisionRoute />);
+    expect(await screen.findByText('Gemínides')).toBeOnTheScreen();
+
+    for (const lang of ['ca', ...LANGS_AFTER_CA] as Lang[]) {
+      await switchTo(lang);
+
+      expect(screen.getByRole('header', { name: texts[lang].title })).toBeOnTheScreen();
+      expect(screen.getByText(new RegExp(`^${escape(texts[lang].category)} · `))).toBeOnTheScreen();
+      // The figures take the format of the language too (1.234, 1234, 1,234).
+      const total = new Intl.NumberFormat(lang).format(mockMetrics.total_users);
+      expect(screen.getByLabelText(`${texts[lang].users}: ${total}`)).toBeOnTheScreen();
+    }
+  });
+
+  it('TG-95 Criteri 7: reports, with the type, the reason, the state filter and the date', async () => {
+    const created = '2026-11-17T10:00:00Z';
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        jsonResponse(
+          makeReportPage([
+            makeReport(1, { content_type: 'post', reason: 'harassment', created_at: created }),
+          ]),
+        ),
+      );
+    const texts = {
+      ca: { title: 'Denúncies', type: 'Publicació', reason: 'Assetjament', pending: 'Pendents' },
+      es: { title: 'Denuncias', type: 'Publicación', reason: 'Acoso', pending: 'Pendientes' },
+      en: { title: 'Reports', type: 'Post', reason: 'Harassment', pending: 'Pending' },
+    };
+    await renderInProviders(<ReportsQueue />);
+    expect(await screen.findByText('Contingut denunciat 1')).toBeOnTheScreen();
+
+    for (const lang of ['ca', ...LANGS_AFTER_CA] as Lang[]) {
+      await switchTo(lang);
+
+      const row = screen.getByTestId('report-row');
+      expect(screen.getByRole('header', { name: texts[lang].title })).toBeOnTheScreen();
+      expect(within(row).getByText(texts[lang].type)).toBeOnTheScreen();
+      expect(within(row).getByText(texts[lang].reason)).toBeOnTheScreen();
+      expect(within(row).getByText(dateTime(created, lang))).toBeOnTheScreen();
+      expect(screen.getAllByText(texts[lang].pending).length).toBeGreaterThan(0);
+    }
+    expect(dateTime(created, 'ca')).not.toBe(dateTime(created, 'en'));
   });
 });

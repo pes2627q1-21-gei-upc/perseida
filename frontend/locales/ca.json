@@ -443,6 +443,7 @@
     "POST_NOT_FOUND": "Aquesta publicació ja no existeix.",
     "POST_TEXT_EMPTY": "Escriu alguna cosa abans de publicar.",
     "POST_TEXT_TOO_LONG": "El text pot tenir com a màxim 1.000 caràcters.",
+    "PUSH_UNAVAILABLE": "No es poden enviar les notificacions ara mateix. Torna-ho a provar d'aquí a una estona.",
     "QUIZ_ALREADY_ANSWERED": "Ja has respost la pregunta d'avui.",
     "QUIZ_EXPIRED": "Aquesta pregunta ja no es pot respondre: ha canviat el dia.",
     "QUIZ_QUESTION_MISMATCH": "Aquesta ja no és la pregunta d'avui.",
