@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "Review de TG-101 (#514), commits fc671f61, bd5cc70f i 2020384d; branca feature/TG-101-moderation-client"
+font: "Review de TG-101 (#514), PR #243; branca feature/TG-101-moderation-client"
 fase: review
 capa: backend
 regressio: "backend/tests/unit/infrastructure/moderation/test_config.py"
-commit: bd5cc70f
+commit:
 llico: convencio
 etiquetes: [error-testing, moderacio]
 ---
@@ -32,7 +32,7 @@ La configuració es rebutja en carregar-se i el text de l'error ja no inclou el 
 
 ## Test de regressió
 
-`backend/tests/unit/infrastructure/moderation/test_config.py` (commits `fc671f61` i `2020384d`).
+`backend/tests/unit/infrastructure/moderation/test_config.py`.
 
 ## Lliçó
 

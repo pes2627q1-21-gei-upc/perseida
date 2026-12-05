@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "Review de TG-101 (#514), commit 0f88c27c; branca feature/TG-101-moderation-client"
+font: "Review de TG-101 (#514), PR #243; branca feature/TG-101-moderation-client"
 fase: review
 capa: backend
 regressio: "backend/tests/integration/test_moderation_client.py"
-commit: 0f88c27c
+commit:
 llico: convencio
 etiquetes: [error-testing, moderacio]
 ---

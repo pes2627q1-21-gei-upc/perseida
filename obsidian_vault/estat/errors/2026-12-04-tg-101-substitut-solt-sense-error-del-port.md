@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "TG-101 (#514), commits 7bb1b127 i 14f97e6b; branca feature/TG-101-moderation-client"
+font: "TG-101 (#514), PR #243; branca feature/TG-101-moderation-client"
 fase: review
 capa: backend
 regressio: "backend/tests/integration/test_moderation_client.py"
-commit: 14f97e6b
+commit:
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---
@@ -32,7 +32,7 @@ Abans d'enviar, el client comprova la codificació i llança `MODERATION_REJECTE
 
 ## Test de regressió
 
-`backend/tests/integration/test_moderation_client.py` (commit `7bb1b127`).
+`backend/tests/integration/test_moderation_client.py`.
 
 ## Lliçó
 

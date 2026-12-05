@@ -4,7 +4,7 @@ tipus: sessio
 estat: vigent
 data: "2026-12-04"
 us: ["TG-101"]
-font: "US TG-101 (#514); branca feature/TG-101-moderation-client, commits 86ad4b5f a 2020384d"
+font: "US TG-101 (#514); branca feature/TG-101-moderation-client, PR #243"
 etiquetes: [sessio, moderacio, backend]
 ---
 
@@ -16,9 +16,9 @@ Client del backend per avaluar textos i imatges amb [[moderation]] (tasca 5 de 7
 
 ## Què s'ha fet
 
-- Port `ContentEvaluator`, client HTTP, configuració i codis d'error, amb TDD (`86ad4b5f` a `bf424f51`).
-- Filtre de `run_mutmut_diff.py` per a fitxers sense funcions (`099d885f`, `863bad09`).
-- Correccions de la review: configuració (`fc671f61`, `bd5cc70f`, `2020384d`) i tests de redirecció (`0f88c27c`).
+- Port `ContentEvaluator`, client HTTP, configuració i codis d'error, amb TDD.
+- Filtre de `run_mutmut_diff.py` per a fitxers sense funcions (`backend/tests/unit/scripts/test_run_mutmut_diff.py`).
+- Correccions de la review: configuració (`test_config.py`) i tests de redirecció (`test_moderation_client.py`, `test_moderation_client_image.py`).
 - Local: 3080 tests (unitaris, arquitectura i integració del client), cobertura del codi nou 100 % (`diff-cover`), `ruff`, format, `mypy` i `lint-imports`. No s'han executat la resta de tests d'integració ni mesurat la cobertura global.
 - Prova manual contra el contenidor local; dades a [[moderation]].
 

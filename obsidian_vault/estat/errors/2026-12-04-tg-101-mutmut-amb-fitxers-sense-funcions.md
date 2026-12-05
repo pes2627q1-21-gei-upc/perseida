@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-04"
 us: ["TG-101"]
-font: "TG-101 (#514), commits 099d885f i 863bad09; branca feature/TG-101-moderation-client"
+font: "TG-101 (#514), PR #243; branca feature/TG-101-moderation-client"
 fase: ci-mutants
 capa: backend
 regressio: "backend/tests/unit/scripts/test_run_mutmut_diff.py"
-commit: 863bad09
+commit:
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---
@@ -32,7 +32,7 @@ L'script omet qualsevol fitxer de domini sense funcions. En aquest canvi no en q
 
 ## Test de regressió
 
-`backend/tests/unit/scripts/test_run_mutmut_diff.py` (commit `099d885f`).
+`backend/tests/unit/scripts/test_run_mutmut_diff.py`.
 
 ## Lliçó
 
