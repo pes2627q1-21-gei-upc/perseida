@@ -11,7 +11,8 @@ import { exportEventCalendar } from './calendar';
 
 // expo-file-system and expo-sharing are native: an in-memory file system and a spy stand in.
 // The fake mirrors the class API of SDK 58 (`new File(Paths.cache, name)`, `create`, `write`,
-// `delete`, `exists`, `uri`) so the tests check what is on "disk" at every moment.
+// `delete`, `exists`, `uri`) so the tests check what is on "disk" at every moment. As in the SDK,
+// `write` is asynchronous: the content only lands on "disk" a tick later.
 jest.mock('expo-file-system', () => {
   const files = new Map<string, string>();
   const created: string[] = [];
@@ -33,7 +34,8 @@ jest.mock('expo-file-system', () => {
       files.set(this.uri, '');
       created.push(this.uri);
     }
-    write(content: string) {
+    async write(content: string) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
       files.set(this.uri, content);
     }
     delete() {
@@ -152,7 +154,8 @@ describe('exportEventCalendar on the phone (TG-76, criterion 12)', () => {
 
   it('rejects with SHARE_FAILED and removes the file when writing it fails', async () => {
     mockFetch(() => icsResponse());
-    jest.spyOn(FileSystem.File.prototype, 'write').mockImplementation(() => {
+    // Like the SDK, the failure arrives as a rejected promise, not as a synchronous throw.
+    jest.spyOn(FileSystem.File.prototype, 'write').mockImplementation(async () => {
       throw new Error('disk full');
     });
 
