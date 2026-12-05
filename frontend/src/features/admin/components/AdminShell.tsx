@@ -7,6 +7,7 @@ import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { focusRingShadow, type Theme, useTheme } from '../../../shared/theme';
 import { GlassPanel, SkyBackground } from '../../../shared/ui';
 import { LogoutButton } from '../../auth/components/LogoutButton';
+import { LanguageMenu } from '../../language';
 
 /**
  * Frame of every page of the admin panel (TG-77 criteri 6): the sky scene, a glass top bar with
@@ -51,11 +52,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <Text style={styles.skipText}>{t('admin.skipToContent')}</Text>
           </Pressable>
         </View>
-        <View role="banner" accessibilityLabel={t('admin.topBar.label')} style={styles.column}>
+        <View
+          role="banner"
+          accessibilityLabel={t('admin.topBar.label')}
+          style={[styles.column, styles.banner]}
+        >
           <GlassPanel>
             <View style={styles.bar}>
               {/* The name of the app is not translated (US #93). */}
               <Text style={styles.appName}>Perseida</Text>
+              {/* The menu floats at the top right of this slot, which keeps its room in the bar. */}
+              <View style={styles.languageSlot}>
+                <LanguageMenu />
+              </View>
               <LogoutButton />
             </View>
           </GlassPanel>
@@ -108,13 +117,19 @@ function shellStyles(theme: Theme, insets: EdgeInsets) {
       paddingHorizontal: spacing.md,
     },
     skipText: { ...typography.bodyStrong, color: colors.text.primary },
+    // Over the page below, so the open language list is drawn on top of it.
+    banner: { zIndex: 1 },
     bar: {
       flexDirection: 'row',
+      // On a narrow phone the buttons go to a second line instead of out of the bar.
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.md,
     },
-    appName: { ...typography.title, color: colors.text.primary },
+    appName: { ...typography.title, color: colors.text.primary, flexGrow: 1 },
+    // Room for the language button (globe and code), which LanguageMenu positions absolutely.
+    languageSlot: { minWidth: theme.touch.min * 2, minHeight: theme.touch.min },
     scroll: { paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.lg },
   } as const;
 }
