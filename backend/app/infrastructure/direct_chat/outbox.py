@@ -140,7 +140,9 @@ class DirectOutboxDispatcher:
                     )
                 )
             )
-            if not blocked:
+            # Hidden while it waited (TG-740): its text never leaves the server,
+            # so it is closed as delivered without delivery nor push.
+            if not blocked and row.hidden_at is None:
                 try:
                     message = DirectMessage.model_validate(row, from_attributes=True)
                     recipient = b if row.sender_id == a else a

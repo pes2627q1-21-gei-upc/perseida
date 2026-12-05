@@ -1550,6 +1550,12 @@ export interface components {
        * @description Instant d'enviament (el posa el servidor).
        */
       sent_at: string;
+      /**
+       * Hidden
+       * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
+       * @default false
+       */
+      hidden: boolean;
     };
     /** ChatRoomResponse */
     ChatRoomResponse: {
@@ -1649,6 +1655,11 @@ export interface components {
       other_avatar_url?: string | null;
       /** Last Message Preview */
       last_message_preview: string | null;
+      /**
+       * Last Message Hidden
+       * @default false
+       */
+      last_message_hidden: boolean;
       /** Last Message At */
       last_message_at: string | null;
       /** Last Message Sender Id */
@@ -1746,6 +1757,12 @@ export interface components {
        * Format: date-time
        */
       sent_at: string;
+      /**
+       * Hidden
+       * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
+       * @default false
+       */
+      hidden: boolean;
     };
     /**
      * EventCategory

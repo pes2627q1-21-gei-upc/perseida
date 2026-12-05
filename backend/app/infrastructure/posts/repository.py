@@ -43,7 +43,7 @@ class SqlPostRepository:
         stmt = (
             select(PostRow, col(UserRow.display_name))
             .join(UserRow, col(PostRow.user_id) == col(UserRow.id))
-            .where(col(PostRow.id) == post_id)
+            .where(col(PostRow.id) == post_id, col(PostRow.hidden_at).is_(None))
         )
         async with self._session_factory() as session:
             result = await session.execute(stmt)
@@ -83,7 +83,8 @@ class SqlPostRepository:
         stmt = (
             select(PostRow, col(UserRow.display_name))
             .join(UserRow, col(PostRow.user_id) == col(UserRow.id))
-            .where(col(PostRow.event_id) == event_id)
+            # A hidden post (TG-740) leaves the list of its event.
+            .where(col(PostRow.event_id) == event_id, col(PostRow.hidden_at).is_(None))
         )
         if before is not None:
             # Row comparison: PostgreSQL uses it as an index condition on

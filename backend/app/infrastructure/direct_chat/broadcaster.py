@@ -27,7 +27,8 @@ class DirectMessagePubSubBroadcaster:
     async def deliver(
         self, message: DirectMessage, *, recipient_id: uuid.UUID, origin: str | None
     ) -> int:
-        data = message.model_dump(mode="json", exclude={"client_message_id"})
+        # A live message is never hidden (TG-740): the frame keeps its fields.
+        data = message.model_dump(mode="json", exclude={"client_message_id", "hidden"})
         frame = Frame(type=FrameType.DM_MESSAGE, payload=data)
         envelope = json.dumps(
             {"from": origin, "frame": frame.model_dump(mode="json", exclude_none=True)}

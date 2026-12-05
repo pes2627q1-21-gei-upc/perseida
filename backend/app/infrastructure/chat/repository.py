@@ -49,6 +49,7 @@ def _message(row: ChatMessageRow, author_name: str | None) -> ChatMessage:
         text=row.text,
         sent_at=row.sent_at,
         client_message_id=row.client_message_id,
+        hidden=row.hidden_at is not None,
     )
 
 
@@ -73,9 +74,14 @@ class SqlChatRepository:
         self._session_factory = session_factory
 
     async def _target_exists(self, session: AsyncSession, target: RoomTarget) -> bool:
-        table = AstronomicalEventRow if target.kind == "event" else OutingRow
-        statement = select(exists().where(col(table.id) == target.ref_id))
-        return bool(await session.scalar(statement))
+        if target.kind == "event":
+            found = col(AstronomicalEventRow.id) == target.ref_id
+        else:
+            # A hidden outing (TG-740) is as if it did not exist: so is its room.
+            found = (col(OutingRow.id) == target.ref_id) & col(OutingRow.hidden_at).is_(
+                None
+            )
+        return bool(await session.scalar(select(exists().where(found))))
 
     async def require_target(self, target: RoomTarget) -> None:
         with database_errors():
@@ -238,7 +244,11 @@ class SqlChatRepository:
                 OutingParticipantRow,
                 col(OutingParticipantRow.outing_id) == col(outing_rooms.outing_id),
             )
-            .where(col(OutingParticipantRow.user_id) == user_id),
+            .join(OutingRow, col(OutingRow.id) == col(outing_rooms.outing_id))
+            .where(
+                col(OutingParticipantRow.user_id) == user_id,
+                col(OutingRow.hidden_at).is_(None),  # TG-740
+            ),
         )
         statement = (
             select(
@@ -252,6 +262,7 @@ class SqlChatRepository:
                 last.c.text.label("text"),
                 last.c.sent_at.label("sent_at"),
                 last.c.client_message_id.label("client_message_id"),
+                last.c.hidden_at.label("hidden_at"),
             )
             .select_from(ChatRoomRow)
             .outerjoin(last, true())
@@ -284,6 +295,7 @@ class SqlChatRepository:
                         text=row.text,
                         sent_at=row.sent_at,
                         client_message_id=row.client_message_id,
+                        hidden=row.hidden_at is not None,
                     )
                 ),
             )

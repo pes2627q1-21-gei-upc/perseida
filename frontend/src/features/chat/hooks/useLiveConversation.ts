@@ -286,6 +286,7 @@ export function useLiveConversation({
         author: { id: author.id, name: author.display_name },
         text,
         sent_at: ack.sent_at,
+        hidden: false,
       };
       addLive(message);
       setPending((current) =>
