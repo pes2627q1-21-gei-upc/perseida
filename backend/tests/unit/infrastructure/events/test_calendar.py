@@ -17,10 +17,11 @@ from tests.factories.events import make_event
 START = datetime(2026, 8, 12, 21, 30, tzinfo=UTC)
 END = START + timedelta(hours=3)
 URL = "https://ll.thespacedevs.com/2.3.0/launches/launch-1/"
+NOW = datetime(2026, 12, 5, 16, 45, 10, tzinfo=UTC)
 
 
-def _render(event: AstronomicalEvent) -> str:
-    return IcalEventCalendarRenderer().render(event)
+def _render(event: AstronomicalEvent, now: datetime = NOW) -> str:
+    return IcalEventCalendarRenderer(now=lambda: now).render(event)
 
 
 def _unfolded(text: str) -> list[str]:
@@ -64,10 +65,19 @@ def test_tg76_uid_is_event_id_at_perseida() -> None:
     assert str(_vevent(_render(event))["UID"]) == f"{event.id}@perseida"
 
 
-def test_tg76_dtstamp_is_the_event_start_not_the_clock() -> None:
+def test_tg76_dtstamp_is_the_clock_not_the_event_start() -> None:
+    # Without METHOD, DTSTAMP is the last revision (RFC 5545 §3.8.7.2): if it
+    # were the start, a calendar could ignore an update that keeps the start.
     text = _render(_event())
 
-    assert "DTSTAMP:20260812T213000Z" in _unfolded(text)
+    assert "DTSTAMP:20261205T164510Z" in _unfolded(text)
+
+
+def test_tg76_dtstamp_from_a_non_utc_clock_is_converted_to_utc() -> None:
+    plus_two = timezone(timedelta(hours=2))
+    text = _render(_event(), now=datetime(2026, 12, 5, 18, 45, 10, tzinfo=plus_two))
+
+    assert "DTSTAMP:20261205T164510Z" in _unfolded(text)
 
 
 def test_tg76_dtstart_and_dtend_are_utc() -> None:
@@ -231,7 +241,7 @@ def test_tg76_folding_never_splits_a_utf8_character() -> None:
         assert line.encode().decode("utf-8") == line
 
 
-def test_tg76_two_renders_of_the_same_event_are_identical() -> None:
+def test_tg76_two_renders_of_the_same_event_at_the_same_instant_are_identical() -> None:
     event = _event(source_url=URL, location=Location(latitude=1.5, longitude=2.5))
 
     first = _render(event)
