@@ -23,6 +23,7 @@ import { registerPostExecutors } from '../../features/posts/outbox';
 import { registerQuizExecutors } from '../../features/quiz/outbox';
 import { OfflineBanner } from '../../shared/offline/OfflineBanner';
 import { useOutboxSync } from '../../shared/offline/useOutboxSync';
+import { useQueryPersistence } from '../../shared/offline/useQueryPersistence';
 import { tabBarHeight, useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
 import { ToastHost } from '../../shared/ui/Toast';
@@ -78,6 +79,7 @@ export default function AppLayout() {
   useReminderNavigation(isReady);
   // The outbox (TG-66) is drained only once the session is ready and the person is known.
   const currentUser = useCurrentUser(isReady);
+  useQueryPersistence(isReady, currentUser.data?.id);
   useOutboxSync(isReady ? currentUser.data?.id : undefined);
 
   if (!isReady) {
