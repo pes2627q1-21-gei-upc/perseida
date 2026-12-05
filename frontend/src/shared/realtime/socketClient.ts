@@ -21,6 +21,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { config } from '../config';
 import { AppError, isAppError, networkError, problemToAppError } from '../errors';
+import { jitter } from '../utils/backoff';
 
 /** The session the connection authenticates with; the auth feature provides it. */
 export interface SocketAuth {
@@ -328,11 +329,6 @@ function scheduleRetry(): void {
   const base = Math.min(FIRST_DELAY_MS * 2 ** (attempts - 1), MAX_DELAY_MS);
   setState({ status: 'reconnecting' });
   retryTimer = setTimeout(connect, jitter(base));
-}
-
-/** Between half the base and the base, so clients do not all come back at once. */
-function jitter(base: number): number {
-  return base / 2 + (base / 2) * Math.random();
 }
 
 function stop(error: AppError): void {
