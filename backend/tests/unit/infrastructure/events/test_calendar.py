@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta, timezone
 from typing import cast
 
+import pytest
 from icalendar import Calendar, Event
 
 from app.domain.events.models import (
@@ -123,6 +124,28 @@ def test_tg76_https_source_url_goes_to_url_and_after_the_summary() -> None:
 
 def test_tg76_non_https_source_url_is_in_neither_url_nor_description() -> None:
     event = _event(summary="A batch of satellites.", source_url="javascript:alert(1)")
+
+    vevent = _vevent(_render(event))
+
+    assert "URL" not in vevent
+    assert str(vevent["DESCRIPTION"]) == "A batch of satellites."
+
+
+@pytest.mark.parametrize(
+    "unsafe_url",
+    [
+        "https://user:secret@ll.thespacedevs.com/launch-1/",
+        "https://ll.thespacedevs.com/launch 1/",
+        "https://ll.thespacedevs.com/launch-1/\x07",
+        "https://",
+    ],
+    ids=["credentials", "blank", "control-character", "no-host"],
+)
+def test_tg76_https_link_that_is_not_safe_is_in_neither_url_nor_description(
+    unsafe_url: str,
+) -> None:
+    """Starting with https:// is not enough: it must pass safe_https_url (ADR-0024)."""
+    event = _event(summary="A batch of satellites.", source_url=unsafe_url)
 
     vevent = _vevent(_render(event))
 
