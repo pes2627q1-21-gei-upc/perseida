@@ -192,7 +192,9 @@ class RedisSubscriptions:
                 return  # Closed meanwhile, or someone subscribed again.
             try:
                 await pubsub.unsubscribe(channel)
-            except (RedisError, OSError) as exc:
+            except Exception as exc:
+                # As in _add: redis-py may raise an AttributeError if the
+                # connection is closed while unsubscribing.
                 unavailable(exc)
                 if self._pubsub is pubsub:
                     self._fail_everyone()
