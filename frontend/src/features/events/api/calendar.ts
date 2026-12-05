@@ -36,7 +36,7 @@ async function shareOnPhone(ics: string, fileName: string): Promise<void> {
   const file = new File(Paths.cache, fileName);
   try {
     file.create({ overwrite: true });
-    file.write(ics);
+    await file.write(ics);
     if (!(await Sharing.isAvailableAsync())) {
       throw new AppError({ kind: 'http', code: 'SHARING_UNAVAILABLE', retryable: false });
     }
