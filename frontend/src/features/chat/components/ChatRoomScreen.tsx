@@ -133,7 +133,8 @@ function ReconnectingPill({ styles }: { styles: Styles }) {
       <Decoration>
         <ArrowsClockwise size={iconSizes.sm} color={colors.text.secondary} />
       </Decoration>
-      <Text accessible={false} importantForAccessibility="no" style={styles.pillText}>
+      {/* A polite live region: the reconnection is announced without taking focus (WCAG 4.1.3). */}
+      <Text accessibilityLiveRegion="polite" style={styles.pillText}>
         {t('chat.room.reconnecting')}
       </Text>
     </Animated.View>
@@ -277,11 +278,8 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
     else router.replace('/chat');
   }
 
-  const disabledReasons: Partial<Record<SocketStatus, string>> = {
-    connecting: t('chat.room.connection.connecting'),
-    reconnecting: t('chat.room.connection.reconnecting'),
-    closed: t('chat.room.connection.closed'),
-  };
+  // The composer stays enabled without connection (TG-792, D2): the message is queued in the
+  // outbox, shows as sending and goes out when the connection is back.
   const statusTexts = {
     loadingLabel: t('chat.room.loading'),
     retry: t('chat.retry'),
@@ -375,7 +373,6 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
           <MessageComposer
             onSend={live.send}
             busy={live.isLoading}
-            disabledReason={disabledReasons[live.status]}
             bottomInset={keyboardShown ? 0 : insets.bottom}
             fieldRef={composerField}
           />

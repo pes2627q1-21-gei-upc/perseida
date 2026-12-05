@@ -25,6 +25,24 @@ import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
 import { useRoomLive } from './useRoomLive';
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
+// TG-792: the send goes through the outbox, whose executor calls the socket client. The socket
+// is faked here: `mockSocket.send` answers with the ack the server would send.
+import { wipeOfflineDb } from '../../../shared/offline/db';
+jest.mock('../../../shared/realtime/socketClient', () => ({
+  ...jest.requireActual('../../../shared/realtime/socketClient'),
+  send: async (frame: { type: string }) => ({
+    type: frame.type,
+    payload: await mockSocket.send(frame),
+  }),
+  getSocketState: () => ({ status: mockSocket.status, error: null }),
+  subscribeToSocketState: () => () => undefined,
+}));
+const roomFrame = (clientMessageId: string, text: string) => ({
+  type: 'message',
+  room: `chat:event:${EVENT_ID}`,
+  payload: { text, client_message_id: clientMessageId },
+});
+
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
   return {
@@ -49,7 +67,7 @@ jest.mock('expo-haptics', () => ({
 // status the test sets and whose handlers the test calls as the server would.
 const mockSocket = {
   status: 'open' as SocketStatus,
-  sendMessage: jest.fn<Promise<SentChatMessage>, [string, string?]>(),
+  send: jest.fn<Promise<SentChatMessage>, [unknown]>(),
   rooms: [] as string[],
   handlers: undefined as ChatSocketHandlers | undefined,
 };
@@ -60,7 +78,6 @@ jest.mock('./useChatSocket', () => ({
     return {
       status: mockSocket.status,
       error: null,
-      sendMessage: mockSocket.sendMessage,
       reconnect: jest.fn(),
     };
   },
@@ -136,8 +153,13 @@ const rateLimited = () =>
   new AppError({ kind: 'http', code: 'RATE_LIMITED', status: 429, retryable: true });
 const sendUncertain = () =>
   new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true });
+/** A moderation refusal: it cannot be retried, so the outbox leaves the bubble failed (TG-792). */
+const refused = () =>
+  new AppError({ kind: 'http', code: 'CHAT_MESSAGE_REJECTED', status: 422, retryable: false });
 
 beforeEach(async () => {
+  // TG-792: the outbox starts empty.
+  await wipeOfflineDb();
   // gcTime Infinity: a history left loading would otherwise keep a 5-minute timer and Jest alive.
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity } } });
   // Who is signed in, as useCurrentUser keeps it: read once per session.
@@ -146,7 +168,7 @@ beforeEach(async () => {
   mockSocket.status = 'open';
   mockSocket.rooms = [];
   mockSocket.handlers = undefined;
-  mockSocket.sendMessage.mockReset().mockResolvedValue(ACK);
+  mockSocket.send.mockReset().mockResolvedValue(ACK);
   jest
     .mocked(Crypto.randomUUID)
     .mockReset()
@@ -172,6 +194,11 @@ afterEach(() => {
   client.clear();
   jest.restoreAllMocks();
 });
+
+/** TG-792: the chat executors, registered outside React as the app does at start. */
+function registerChatOutbox() {
+  jest.requireActual<{ registerChatExecutors: () => void }>('../outbox').registerChatExecutors();
+}
 
 describe('useRoomLive: history and room (TG-469, US TG-64 criteris 14 i 15)', () => {
   it('is loading until the first page of the history arrives', async () => {
@@ -306,12 +333,13 @@ describe('useRoomLive: messages that arrive (TG-469, US TG-64 criteri 15)', () =
 
 describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   it('shows the message as being sent, with a new client id, until the server confirms it', async () => {
-    mockSocket.sendMessage.mockReturnValue(deferred<SentChatMessage>().promise);
+    registerChatOutbox();
+    mockSocket.send.mockReturnValue(deferred<SentChatMessage>().promise);
     const { result } = await mountRoom();
 
     await startSending(result.current.send, 'Hola');
 
-    expect(mockSocket.sendMessage).toHaveBeenCalledWith('Hola', 'uuid-1');
+    expect(mockSocket.send).toHaveBeenCalledWith(roomFrame('uuid-1', 'Hola'));
     expect(result.current.items[0]).toMatchObject({
       kind: 'pending',
       clientMessageId: 'uuid-1',
@@ -321,6 +349,7 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   });
 
   it('on the ack, replaces the pending message by mine as the server stored it', async () => {
+    registerChatOutbox();
     const { result } = await mountRoom();
 
     const { sending } = await startSending(result.current.send, 'Hola');
@@ -339,6 +368,7 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   });
 
   it('keeps the confirmed message in the history cache', async () => {
+    registerChatOutbox();
     const { result } = await mountRoom();
 
     await startSending(result.current.send, 'Hola');
@@ -349,8 +379,11 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
     expect(history?.pages[0]?.messages[0]).toMatchObject({ id: ACK.id, text: 'Hola' });
   });
 
-  it('marks the message as uncertain when the server did not answer (SEND_UNCERTAIN)', async () => {
-    mockSocket.sendMessage.mockRejectedValue(sendUncertain());
+  // TG-792: `uncertain` leaves the UI. A send that may have been stored is still sending: the outbox
+  // sends it again with the same client id.
+  it('a SEND_UNCERTAIN keeps the message sending, and the outbox sends it again with the same id', async () => {
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValueOnce(sendUncertain()).mockResolvedValue(ACK);
     const { result } = await mountRoom();
 
     await startSending(result.current.send, 'Hola');
@@ -358,15 +391,17 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
     expect(result.current.items[0]).toMatchObject({
       kind: 'pending',
       clientMessageId: 'uuid-1',
-      status: 'uncertain',
+      status: 'sending',
     });
     expect(result.current.items[0]).not.toHaveProperty('error');
+    await waitFor(() => expect(mockSocket.send).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(mockSocket.send).toHaveBeenNthCalledWith(2, roomFrame('uuid-1', 'Hola'));
   });
 
   // Contract change (review of PR D): a refused send no longer rejects nor leaves a `sendError`
   // for the composer; the reason stays in the bubble, which is where the person retries it.
+  // TG-792: only a refusal that cannot be retried leaves the bubble failed; the others are sent again.
   it.each([
-    ['RATE_LIMITED', 429, true],
     ['CHAT_MESSAGE_REJECTED', 422, false],
     ['CHAT_MESSAGE_TOO_LONG', 422, false],
     ['VALIDATION_ERROR', 422, false],
@@ -374,9 +409,8 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   ])(
     'a refused send (%s) leaves the message failed with its reason, and does not reject',
     async (code, status, retryable) => {
-      mockSocket.sendMessage.mockRejectedValue(
-        new AppError({ kind: 'http', code, status, retryable }),
-      );
+      registerChatOutbox();
+      mockSocket.send.mockRejectedValue(new AppError({ kind: 'http', code, status, retryable }));
       const { result } = await mountRoom();
 
       const { sending } = await startSending(result.current.send, 'Hola');
@@ -392,42 +426,95 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
     },
   );
 
-  it('a message that never left (NETWORK_ERROR) failed, and can be retried', async () => {
-    mockSocket.sendMessage.mockRejectedValue(
-      new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
-    );
-    const { result } = await mountRoom();
-
-    await startSending(result.current.send, 'Hola');
-
-    expect(result.current.items[0]).toMatchObject({
-      status: 'failed',
-      error: { code: 'NETWORK_ERROR', retryable: true },
-    });
-  });
-
+  // TG-792: a retryable failure (no network, 429, 5xx) is not a failed bubble while the outbox has
+  // attempts left: the message is sent again, with the same client id, after a wait.
   it.each([
-    ['PUBSUB_UNAVAILABLE', 503],
-    ['DATABASE_UNAVAILABLE', 503],
-    ['INTERNAL_ERROR', 500],
+    ['RATE_LIMITED', () => rateLimited()],
+    [
+      'NETWORK_ERROR',
+      () => new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
+    ],
+    [
+      'PUBSUB_UNAVAILABLE',
+      () =>
+        new AppError({ kind: 'http', code: 'PUBSUB_UNAVAILABLE', status: 503, retryable: true }),
+    ],
+    [
+      'INTERNAL_ERROR',
+      () => new AppError({ kind: 'http', code: 'INTERNAL_ERROR', status: 500, retryable: true }),
+    ],
   ])(
-    'a server error (%s) may come after the message was stored: it is uncertain, not failed',
-    async (code, status) => {
-      mockSocket.sendMessage.mockRejectedValue(
-        new AppError({ kind: 'http', code, status, retryable: true }),
-      );
+    'a retryable failure (%s) keeps the message sending, and the outbox sends it again',
+    async (_code, failure) => {
+      registerChatOutbox();
+      mockSocket.send.mockRejectedValueOnce(failure()).mockResolvedValue(ACK);
       const { result } = await mountRoom();
 
       await startSending(result.current.send, 'Hola');
 
-      expect(result.current.items[0]).toMatchObject({ kind: 'pending', status: 'uncertain' });
+      expect(result.current.items[0]).toMatchObject({ kind: 'pending', status: 'sending' });
+      await waitFor(() => expect(mockSocket.send).toHaveBeenCalledTimes(2), { timeout: 3000 });
+      expect(mockSocket.send).toHaveBeenNthCalledWith(2, roomFrame('uuid-1', 'Hola'));
       expect(Haptics.notificationAsync).not.toHaveBeenCalled();
     },
   );
 
+  // TG-66 PR 4, exhaustion: a 429 that stays after the three attempts of the outbox leaves the
+  // bubble failed with its code, and nothing is sent a fourth time, however long one waits.
+  it('a 429 that stays after the three attempts leaves the message failed with its code, and is not sent again', async () => {
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(rateLimited());
+    const { result } = await mountRoom();
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        result.current.send('Hola').catch(() => undefined);
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10 * 60_000);
+      });
+
+      expect(mockSocket.send.mock.calls).toEqual(
+        Array.from({ length: 3 }, () => [roomFrame('uuid-1', 'Hola')]),
+      );
+      expect(result.current.items[0]).toMatchObject({
+        kind: 'pending',
+        clientMessageId: 'uuid-1',
+        status: 'failed',
+        error: { code: 'RATE_LIMITED', retryable: true },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a 429 that stays after the three attempts shows one bubble for the message, not one per attempt', async () => {
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(rateLimited());
+    const { result } = await mountRoom();
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        result.current.send('Hola').catch(() => undefined);
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+
+      expect(mockSocket.send).toHaveBeenCalledTimes(3);
+      expect(result.current.items.filter((item) => item.kind === 'pending')).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('a FORBIDDEN send takes the person out of the room', async () => {
+    registerChatOutbox();
     client.setQueryData(chatKeys.rooms, [makeRoom()]);
-    mockSocket.sendMessage.mockRejectedValue(
+    mockSocket.send.mockRejectedValue(
       new AppError({ kind: 'http', code: 'FORBIDDEN', status: 403, retryable: false }),
     );
     const { result } = await mountRoom();
@@ -439,7 +526,8 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   });
 
   it('send resolves as soon as the bubble takes the message, before the server answers', async () => {
-    mockSocket.sendMessage.mockReturnValue(deferred<SentChatMessage>().promise);
+    registerChatOutbox();
+    mockSocket.send.mockReturnValue(deferred<SentChatMessage>().promise);
     const { result } = await mountRoom();
 
     const { sending } = await startSending(result.current.send, 'Hola');
@@ -449,7 +537,8 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   });
 
   it('discard drops a refused message from the room', async () => {
-    mockSocket.sendMessage.mockRejectedValue(rateLimited());
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(refused());
     const { result } = await mountRoom();
     await startSending(result.current.send, 'Hola');
 
@@ -458,41 +547,30 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
     });
 
     expect(result.current.items.some((item) => item.kind === 'pending')).toBe(false);
-    expect(mockSocket.sendMessage).toHaveBeenCalledTimes(1);
+    expect(mockSocket.send).toHaveBeenCalledTimes(1);
   });
 
-  it('retry sends the same text again with the same client id, and the ack confirms it', async () => {
-    mockSocket.sendMessage.mockRejectedValueOnce(sendUncertain()).mockResolvedValueOnce(ACK);
+  // Contract change (review of PR D): the reason lives in the bubble, not in a `sendError`.
+  it('a refused message that the person retries and goes through leaves the bubble, with its reason before', async () => {
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValueOnce(refused()).mockResolvedValueOnce(ACK);
     const { result } = await mountRoom();
     await startSending(result.current.send, 'Hola');
+    expect(result.current.items[0]).toMatchObject({
+      error: { code: 'CHAT_MESSAGE_REJECTED' },
+    });
 
     await act(async () => {
       void result.current.retry('uuid-1');
     });
     await settle();
 
-    expect(mockSocket.sendMessage).toHaveBeenNthCalledWith(2, 'Hola', 'uuid-1');
-    expect(Crypto.randomUUID).toHaveBeenCalledTimes(1);
+    expect(mockSocket.send).toHaveBeenNthCalledWith(2, roomFrame('uuid-1', 'Hola'));
     expect(result.current.items.some((item) => item.kind === 'pending')).toBe(false);
     expect(messageItems(result.current.items)[0]?.message).toMatchObject({
       id: ACK.id,
       text: 'Hola',
     });
-  });
-
-  // Contract change (review of PR D): the reason lives in the bubble, not in a `sendError`.
-  it('a retry that goes through takes the failed bubble away, with its reason', async () => {
-    mockSocket.sendMessage.mockRejectedValueOnce(rateLimited()).mockResolvedValueOnce(ACK);
-    const { result } = await mountRoom();
-    await startSending(result.current.send, 'Hola');
-    expect(result.current.items[0]).toMatchObject({ error: { code: 'RATE_LIMITED' } });
-
-    await act(async () => {
-      void result.current.retry('uuid-1');
-    });
-    await settle();
-
-    expect(result.current.items.some((item) => item.kind === 'pending')).toBe(false);
   });
 });
 
@@ -529,6 +607,7 @@ describe('useRoomLive: taken out of the room (TG-469, US TG-64 criteri 17)', () 
 
 describe('useRoomLive: haptics (TG-469)', () => {
   it('gives a light tap when a message is sent', async () => {
+    registerChatOutbox();
     const { result } = await mountRoom();
 
     await startSending(result.current.send, 'Hola');
@@ -537,8 +616,9 @@ describe('useRoomLive: haptics (TG-469)', () => {
     expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   });
 
-  it('gives an error notification when a send is refused', async () => {
-    mockSocket.sendMessage.mockRejectedValue(rateLimited());
+  it('gives an error notification when a send is refused for good', async () => {
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(refused());
     const { result } = await mountRoom();
 
     await startSending(result.current.send, 'Hola');
@@ -560,6 +640,7 @@ describe('useRoomLive: haptics (TG-469)', () => {
         }),
     ],
   ])('sending still works when the haptics %s', async (_how, breakHaptics) => {
+    registerChatOutbox();
     breakHaptics();
     const { result } = await mountRoom();
 

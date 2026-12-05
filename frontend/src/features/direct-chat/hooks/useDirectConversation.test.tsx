@@ -6,6 +6,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { mockUserProfile } from '../../../../__mocks__/profile';
 import { AppError } from '../../../shared/errors';
+import { wipeOfflineDb } from '../../../shared/offline/db';
 import type { ServerFrame } from '../../../shared/realtime';
 import { getCurrentUser } from '../../auth/api/getCurrentUser';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
@@ -14,6 +15,14 @@ import { directChatKeys } from './useDirectChat';
 import { useDirectConversation } from './useDirectConversation';
 
 let mockIsFocused = true;
+// TG-792: the dm.send goes through the outbox, whose executor calls the socket client: the same
+// `send` of the fake socket answers it (the frame is the one of the server's protocol).
+jest.mock('../../../shared/realtime/socketClient', () => ({
+  ...jest.requireActual('../../../shared/realtime/socketClient'),
+  send: (...args: unknown[]) => mockSocket.send(...args),
+  getSocketState: () => ({ status: mockSocket.status, error: null }),
+  subscribeToSocketState: () => () => undefined,
+}));
 jest.mock('expo-router', () => ({
   useIsFocused: () => mockIsFocused,
   useRouter: () => ({ replace: jest.fn() }),
@@ -102,7 +111,8 @@ const holdHistory = () => {
 const markedRead = () => jest.mocked(markRead).mock.calls.map(([input]) => input.conversationId);
 const answerHeld = () => act(async () => held.splice(0).forEach((answer) => answer()));
 
-beforeEach(() => {
+beforeEach(async () => {
+  await wipeOfflineDb();
   mockIsFocused = true;
   appStateListeners = [];
   Object.defineProperty(AppState, 'currentState', {
@@ -132,6 +142,13 @@ afterEach(() => {
   jest.mocked(AppState.addEventListener).mockRestore();
   Object.defineProperty(AppState, 'currentState', originalAppState);
 });
+
+/** TG-792: the direct executors, registered outside React as the app does at start. */
+function registerDirectOutbox() {
+  jest
+    .requireActual<{ registerDirectChatExecutors: () => void }>('../../direct-chat/outbox')
+    .registerDirectChatExecutors();
+}
 
 describe('useDirectConversation (TG-65 criteris 5, 9, 11)', () => {
   it('exposa l’històric persistit i marca la conversa oberta com a llegida', async () => {
@@ -183,6 +200,7 @@ describe('useDirectConversation (TG-65 criteris 5, 9, 11)', () => {
   });
 
   it('envia un dm.send amb la conversa, el text i un id generat pel client', async () => {
+    registerDirectOutbox();
     const { result } = await mount();
 
     await act(async () => {
@@ -190,10 +208,18 @@ describe('useDirectConversation (TG-65 criteris 5, 9, 11)', () => {
     });
 
     await waitFor(() =>
-      expect(mockSocket.send).toHaveBeenCalledWith({
-        type: 'dm.send',
-        payload: { conversation_id: CONVERSATION, text: 'Hola', client_message_id: 'client-id-1' },
-      }),
+      // One attempt on the socket: the outbox decides the retries (TG-792, D1).
+      expect(mockSocket.send).toHaveBeenCalledWith(
+        {
+          type: 'dm.send',
+          payload: {
+            conversation_id: CONVERSATION,
+            text: 'Hola',
+            client_message_id: 'client-id-1',
+          },
+        },
+        { attempts: 1 },
+      ),
     );
     await waitFor(() => expect(messageIds(result.current.items)).toContain('message-2'));
     expect(result.current.items).toContainEqual(
@@ -216,6 +242,7 @@ describe('useDirectConversation (TG-65 criteris 5, 9, 11)', () => {
   });
 
   it('un enviament refusat queda com a fallit amb l’error del servidor', async () => {
+    registerDirectOutbox();
     mockSocket.send.mockRejectedValue(
       new AppError({ kind: 'http', code: 'USER_BLOCKED', status: 403, retryable: false }),
     );
@@ -236,12 +263,15 @@ describe('useDirectConversation (TG-65 criteris 5, 9, 11)', () => {
     );
   });
 
-  it('en reintentar un enviament incert reutilitza el mateix id de client', async () => {
+  // TG-792: `uncertain` leaves the UI. A send that may have been stored keeps sending: the outbox
+  // sends it again with the same client id, and nothing is duplicated.
+  it('un enviament incert segueix enviant-se: el motor el reenvia amb el mateix id de client', async () => {
+    registerDirectOutbox();
     mockSocket.send
       .mockRejectedValueOnce(
         new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true }),
       )
-      .mockResolvedValueOnce({
+      .mockResolvedValue({
         type: 'dm.send',
         payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z' },
       });
@@ -250,19 +280,16 @@ describe('useDirectConversation (TG-65 criteris 5, 9, 11)', () => {
     await act(async () => {
       await result.current.send('Hola');
     });
-    await waitFor(() =>
-      expect(result.current.items).toContainEqual(
-        expect.objectContaining({ kind: 'pending', status: 'uncertain' }),
-      ),
+    expect(result.current.items).toContainEqual(
+      expect.objectContaining({ kind: 'pending', status: 'sending' }),
     );
-    await act(async () => {
-      await result.current.retry('client-id-1');
-    });
+    await waitFor(() => expect(mockSocket.send).toHaveBeenCalledTimes(2), { timeout: 3000 });
 
     expect(mockSocket.send.mock.calls[0]?.[0]).toEqual(mockSocket.send.mock.calls[1]?.[0]);
   });
 
   it('descarta només el missatge pendent amb l’id de client demanat', async () => {
+    registerDirectOutbox();
     jest
       .mocked(Crypto.randomUUID)
       .mockReturnValueOnce('client-id-1')

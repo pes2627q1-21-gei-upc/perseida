@@ -339,7 +339,6 @@
       "sendingLabel": "{{author}}: {{text}}. Enviando",
       "sending": "Enviando",
       "failed": "No se ha podido enviar el mensaje.",
-      "uncertain": "Es posible que el mensaje ya se haya enviado. Si lo reintentas, no se duplicará.",
       "retry": "Reintentar",
       "discard": "Descartar"
     },

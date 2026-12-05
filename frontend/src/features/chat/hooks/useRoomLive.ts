@@ -32,6 +32,7 @@ export function useRoomLive(id: string, kind: RoomKind = 'event') {
     historyKey: chatKeys.messages(id),
     useTransport: useRoomTransport,
     transportTarget: `chat:${kind}:${id}`,
+    outboxKind: 'chat.message',
     outingId: kind === 'outing' ? id : undefined,
   });
 }

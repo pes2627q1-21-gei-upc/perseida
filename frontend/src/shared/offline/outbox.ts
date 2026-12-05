@@ -6,13 +6,15 @@ import { onlineManager, type QueryKey } from '@tanstack/react-query';
 import { queryClient } from '../api/queryClient';
 import { isAppError } from '../errors';
 import { jitter } from '../utils/backoff';
-import { isOfflineStoragePersistent } from './db';
+import { isOfflineStoragePersistent, onOfflineWipe } from './db';
 import { memoryOutboxStore } from './memoryOutboxStore';
 import { type OutboxEntry, type OutboxStore, sqliteOutboxStore } from './outboxStore';
 
 export type { OutboxEntry } from './outboxStore';
 
 const STALE_WRITE = 'STALE_WRITE';
+/** The socket may have stored the send whose answer was lost: its outcome is unknown (TG-792). */
+const SEND_UNCERTAIN = 'SEND_UNCERTAIN';
 /** An error that is not an AppError: the generic text of the catalogue. */
 const INTERNAL_ERROR = 'INTERNAL_ERROR';
 const FIRST_RETRY_MS = 1000;
@@ -26,16 +28,31 @@ export interface OutboxOperation {
 }
 
 export interface OutboxExecutor {
-  /** Makes the request; throws an AppError when it fails. */
-  send(entry: OutboxEntry): Promise<void>;
+  /** Makes the request and resolves with the server's answer; throws an AppError when it fails. */
+  send(entry: OutboxEntry): Promise<unknown>;
   /** The TanStack Query keys to invalidate once it succeeds. */
   invalidates(entry: OutboxEntry): QueryKey[];
   /** Puts in the cache the resource as it is now on the server, after a 409 STALE_WRITE. */
   onStale?(entry: OutboxEntry, current: unknown): void;
+  /**
+   * How many attempts a retryable failure gets before the operation is failed with its code
+   * (TG-792: the chat, 3). Without it, a retryable failure keeps the operation pending for ever.
+   */
+  maxAttempts?: number;
+  /**
+   * Whether the connection can send now (TG-792). When it cannot, the operation stays pending,
+   * without an attempt, and the drain stops until the next one.
+   */
+  canSend?(): boolean;
 }
 
 export type OutboxEvent =
-  { type: 'changed' } | { type: 'stale'; entry: OutboxEntry; current: unknown };
+  | { type: 'changed' }
+  | { type: 'stale'; entry: OutboxEntry; current: unknown }
+  /** The send succeeded, with the server's answer; the operation is removed right after. */
+  | { type: 'sent'; entry: OutboxEntry; ack: unknown }
+  /** The operation is failed for good; `entry.errorCode` says why. */
+  | { type: 'failed'; entry: OutboxEntry };
 
 type Listener = (event: OutboxEvent) => void;
 
@@ -46,9 +63,31 @@ let running: Promise<void> | null = null;
 /** The person of a drain asked for while one runs: it runs again when it ends. */
 let again: string | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
+/** Bumped when a drain is abandoned: a run that started before does not touch the outbox again. */
+let generation = 0;
 
+/**
+ * Abandons the drain in progress, if any (TG-792): a wipe of the offline data (logout) empties the
+ * outbox, so what it was sending is not sent on, and a retry it had planned is cancelled.
+ */
+function abandon(): void {
+  generation += 1;
+  running = null;
+  again = null;
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+}
+onOfflineWipe(abandon);
+
+/** Tells every subscriber; one that throws does not stop the others nor the drain (TG-792). */
 function emit(event: OutboxEvent = { type: 'changed' }): void {
-  listeners.forEach((listener) => listener(event));
+  listeners.forEach((listener) => {
+    try {
+      listener(event);
+    } catch {
+      // A broken subscriber is its own problem: the outbox goes on with what it was doing.
+    }
+  });
 }
 
 export function registerExecutor(kind: string, executor: OutboxExecutor): void {
@@ -58,7 +97,9 @@ export function registerExecutor(kind: string, executor: OutboxExecutor): void {
 /** Tells the listener when the outbox changes or a write was stale; returns how to stop. */
 export function subscribe(listener: Listener): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /**
@@ -111,6 +152,8 @@ async function sendNext(userId: string): Promise<boolean> {
   const next = await store.nextPending(userId);
   const executor = next && executors.get(next.kind);
   if (!next || !executor) return false;
+  // Without connection it stays pending, with no attempt: the drain stops until the next one.
+  if (executor.canSend?.() === false) return false;
   await store.save({ ...next, status: 'sending' });
   // Read again: an edit may have been merged into it, or a delete removed it, since it was read.
   const entry = await store.get(userId, next.id);
@@ -134,16 +177,26 @@ async function deliver(
   entry: OutboxEntry,
   executor: OutboxExecutor,
 ): Promise<boolean> {
+  let ack: unknown;
   try {
-    await executor.send(entry);
+    ack = await executor.send(entry);
   } catch (error) {
     return recordFailure(userId, entry, executor, error);
   }
+  // Removed first: a subscriber that reads the store when it hears of the send does not find it.
   await store.remove(userId, entry.id);
+  emit({ type: 'sent', entry, ack });
   executor.invalidates(entry).forEach((queryKey) => {
     void queryClient.invalidateQueries({ queryKey });
   });
   return true;
+}
+
+/** The operation is failed for good: it stays in the outbox with its code, and the subscribers know. */
+async function fail(entry: OutboxEntry, errorCode: string, attempts: number): Promise<void> {
+  const failed: OutboxEntry = { ...entry, status: 'failed', errorCode, attempts };
+  await store.save(failed);
+  emit({ type: 'failed', entry: failed });
 }
 
 /** Records why the operation failed; false when the drain has to stop. */
@@ -155,11 +208,23 @@ async function recordFailure(
 ): Promise<boolean> {
   if (isAppError(error) && error.retryable) {
     const attempts = entry.attempts + 1;
-    await store.save({ ...entry, status: 'pending', attempts });
-    // A drain asked for meanwhile waits for the backoff too.
-    again = null;
-    scheduleRetry(userId, attempts);
-    return false;
+    if (executor.maxAttempts === undefined || attempts < executor.maxAttempts) {
+      await store.save({ ...entry, status: 'pending', attempts });
+      // A drain asked for meanwhile waits for the backoff too.
+      again = null;
+      scheduleRetry(userId, attempts);
+      return false;
+    }
+    // An unknown outcome is not a failure: the server may have stored the operation. It waits
+    // pending, with no attempt counted, for the next drain (the socket back open, D3).
+    // Once the socket is back the row is sent again from 0 attempts (TG-792, D3, correcció 4).
+    if (error.code === SEND_UNCERTAIN) {
+      await store.save({ ...entry, status: 'pending', attempts: 0 });
+      return false;
+    }
+    // The last attempt failed too: the operation is failed with the code of this error.
+    await fail(entry, error.code, attempts);
+    return true;
   }
   if (isAppError(error) && error.code === STALE_WRITE) {
     await store.remove(userId, entry.id);
@@ -171,8 +236,7 @@ async function recordFailure(
     emit({ type: 'stale', entry, current: error.current });
     return true;
   }
-  const errorCode = isAppError(error) ? error.code : INTERNAL_ERROR;
-  await store.save({ ...entry, status: 'failed', errorCode });
+  await fail(entry, isAppError(error) ? error.code : INTERNAL_ERROR, entry.attempts);
   return true;
 }
 
@@ -186,17 +250,21 @@ function scheduleRetry(userId: string, attempts: number): void {
   }, jitter(base));
 }
 
-async function run(userId: string): Promise<void> {
+async function run(userId: string, runGeneration: number): Promise<void> {
+  const isCurrent = () => runGeneration === generation;
   let next: string | null = userId;
   try {
-    while (next) {
+    while (next && isCurrent()) {
       again = null;
-      while (await sendNext(next));
-      next = again;
+      // An operation left in sending by a session that ended goes out again (TG-792): no other
+      // send of this person is in flight here, since only one drain runs at a time.
+      await store.resetSending(next);
+      while (isCurrent() && (await sendNext(next)));
+      next = isCurrent() ? again : null;
     }
   } finally {
     // Here, and not in a .finally of the promise: a drain asked for in between would be lost.
-    running = null;
+    if (isCurrent()) running = null;
   }
 }
 
@@ -209,7 +277,7 @@ export function drain(userId: string): Promise<void> {
     again = userId;
     return running;
   }
-  running = run(userId);
+  running = run(userId, generation);
   return running;
 }
 
@@ -217,7 +285,14 @@ export function drain(userId: string): Promise<void> {
 export async function retry(userId: string, id: number): Promise<void> {
   const entry = await store.get(userId, id);
   if (entry?.status !== 'failed') return;
-  await store.save({ ...entry, status: 'pending', errorCode: null });
+  // With maxAttempts the retry gets its attempts again (TG-792); without it they are kept.
+  const restart = executors.get(entry.kind)?.maxAttempts !== undefined;
+  await store.save({
+    ...entry,
+    status: 'pending',
+    errorCode: null,
+    attempts: restart ? 0 : entry.attempts,
+  });
   emit();
   await drain(userId);
 }
@@ -225,4 +300,13 @@ export async function retry(userId: string, id: number): Promise<void> {
 export async function discard(userId: string, id: number): Promise<void> {
   await store.remove(userId, id);
   emit();
+}
+
+/** The operations of the person over the resource and of the kind, the oldest first (TG-792). */
+export function listByResource(
+  userId: string,
+  resourceKey: string,
+  kind: string,
+): Promise<OutboxEntry[]> {
+  return store.listByResource(userId, resourceKey, kind);
 }

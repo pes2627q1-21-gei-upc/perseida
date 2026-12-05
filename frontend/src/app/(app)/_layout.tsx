@@ -8,6 +8,8 @@ import { NotificationsNotice } from '../../features/auth/components/Notification
 import { useCurrentUser } from '../../features/auth/hooks/useCurrentUser';
 import { useDeviceRegistration } from '../../features/auth/hooks/useDeviceRegistration';
 import { useSessionGuard } from '../../features/auth/hooks/useSessionGuard';
+import { registerChatExecutors } from '../../features/chat/outbox';
+import { registerDirectChatExecutors } from '../../features/direct-chat/outbox';
 import { registerSubscriptionExecutors } from '../../features/events/outbox';
 import { useStartupLanguage } from '../../features/language';
 import {
@@ -32,6 +34,8 @@ registerOutingExecutors();
 registerPostExecutors();
 registerSubscriptionExecutors();
 registerQuizExecutors();
+registerChatExecutors();
+registerDirectChatExecutors();
 
 // Floating glass bar over the scene: purely visual, left out of mutation testing on purpose
 // (convencions/testing.md, «Mutation testing»). Screens keep clear of it with useTabBarInset.
