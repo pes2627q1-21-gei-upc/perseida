@@ -38,6 +38,7 @@ from app.domain.shared.errors import (
     ConflictError,
     ValidationError,
 )
+from app.domain.shared.moderation import Verdict
 from app.domain.shared.ports import MessageModerator, PubSub, SendRateLimiter
 
 logger = logging.getLogger(__name__)
@@ -142,7 +143,7 @@ class ChatService:
             return existing
         if not await self._limiter.hit(user_id):
             raise RateLimitedError(RATE_LIMITED)
-        if not (await self._moderator.moderate(message.text)).approved:
+        if await self._moderator.moderate(message.text) is not Verdict.ALLOW:
             raise BusinessRuleViolation(CHAT_MESSAGE_REJECTED)
         stored = await self._repository.add_message(message)
         if stored.room_id != message.room_id or stored.text != message.text:

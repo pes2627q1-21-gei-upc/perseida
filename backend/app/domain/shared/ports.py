@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
-from app.domain.shared.moderation import ModerationResult
+from app.domain.shared.moderation import Verdict
 
 
 class Cache(Protocol):
@@ -64,9 +64,9 @@ class ActivityLog(Protocol):
 
 
 class MessageModerator(Protocol):
-    """Decides whether a text may be published (ADR-0007)."""
+    """Decides whether a text may be published (ADR-0041)."""
 
-    async def moderate(self, text: str) -> ModerationResult:
+    async def moderate(self, text: str) -> Verdict:
         """Return the verdict on ``text``."""
         ...
 

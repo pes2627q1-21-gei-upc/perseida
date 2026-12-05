@@ -1,8 +1,8 @@
-from app.domain.shared.moderation import ModerationResult
+from app.domain.shared.moderation import Verdict
 
 
 class ApproveAllModerator:
-    """Temporary moderator; TG-81 replaces it with Kev-4B."""
+    """Temporary moderator; TG-81 will remove it from the wiring."""
 
-    async def moderate(self, text: str) -> ModerationResult:
-        return ModerationResult(approved=True)
+    async def moderate(self, text: str) -> Verdict:
+        return Verdict.ALLOW
