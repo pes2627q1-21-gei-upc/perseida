@@ -3,6 +3,12 @@ import { queryClient } from '../../shared/api/queryClient';
 import { clearSession } from './session';
 import * as SecureStore from 'expo-secure-store';
 import { getTokens, saveTokens } from './tokenStorage';
+import { wipeOfflineDb } from '../../shared/offline/db';
+
+// The offline database (TG-66) has its own tests: here only that the session clears it.
+jest.mock('../../shared/offline/db', () => ({
+  wipeOfflineDb: jest.fn(async () => undefined),
+}));
 
 // SecureStore is native: mock store stands in for device keychain
 jest.mock('expo-secure-store', () => {
@@ -60,6 +66,21 @@ describe('clearSession helper (#232)', () => {
       }
       return real?.(key);
     });
+
+    await expect(clearSession()).resolves.toBeUndefined();
+
+    expect(await getTokens()).toBeNull();
+    expect(queryClient.getQueryData(['test-query'])).toBeUndefined();
+  });
+
+  it('TG-66 Criteri 7: wipes the offline database (outbox and query cache) of the device', async () => {
+    await clearSession();
+
+    expect(wipeOfflineDb).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-66 Criteri 7: failing to wipe the offline database never keeps the session alive', async () => {
+    jest.mocked(wipeOfflineDb).mockRejectedValueOnce(new Error('sqlite unavailable'));
 
     await expect(clearSession()).resolves.toBeUndefined();
 

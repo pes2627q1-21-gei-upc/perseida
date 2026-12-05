@@ -755,6 +755,9 @@
     "submitHint": "Envia l'opció triada",
     "title": "Pregunta del dia"
   },
+  "offline": {
+    "banner": "Sense connexió. El que facis es desarà i s'enviarà quan tornis a tenir xarxa."
+  },
   "notifications": {
     "categories": {
       "lunar": "Lunar",

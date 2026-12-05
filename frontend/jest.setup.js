@@ -29,3 +29,8 @@ timeoutManager.setTimeoutProvider({
 jest.mock('react-native-reanimated/mock', () =>
   jest.requireActual('./__mocks__/react-native-reanimated'),
 );
+
+// expo-sqlite and expo-network are native: their simulations in __mocks__ (TG-66). Mocked
+// explicitly so the code and `jest.requireMock` share the same instance (and its state).
+jest.mock('expo-sqlite');
+jest.mock('expo-network');
