@@ -93,12 +93,6 @@ export function DirectConversationScreen({
     retry: t('chat.retry'),
     retryHint: t('chat.room.retryHint'),
   };
-  const disabledReasons = {
-    connecting: t('chat.room.connection.connecting'),
-    reconnecting: t('chat.room.connection.reconnecting'),
-    closed: t('chat.room.connection.closed'),
-  } as const;
-
   async function changeBlock() {
     setBlockError(null);
     try {
@@ -174,6 +168,14 @@ export function DirectConversationScreen({
             <QuietButton label={t('chat.room.reconnect')} onPress={live.reconnect} />
           </ActionSurface>
         )}
+        {live.status === 'reconnecting' && (
+          // A polite live region: the reconnection is announced without taking focus (WCAG 4.1.3).
+          <GlassPanel>
+            <Text accessibilityLiveRegion="polite" style={styles.text}>
+              {t('chat.room.reconnecting')}
+            </Text>
+          </GlassPanel>
+        )}
         {blockError && (
           <GlassPanel>
             <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.text}>
@@ -199,7 +201,6 @@ export function DirectConversationScreen({
             onSend={live.send}
             onTyping={typing.setTyping}
             busy={live.isLoading}
-            disabledReason={live.status === 'open' ? undefined : disabledReasons[live.status]}
             bottomInset={keyboardShown ? 0 : insets.bottom}
           />
         )}
