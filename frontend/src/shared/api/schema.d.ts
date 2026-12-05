@@ -781,7 +781,7 @@ export interface paths {
     put?: never;
     /**
      * Publica un text en un esdeveniment
-     * @description Crea una publicació de text de la usuària de la sessió.
+     * @description Crea una publicació de la usuària de la sessió. Amb `multipart/form-data` pot portar una imatge (`image`), que el servidor redimensiona a un costat màxim de 2048 px i torna a codificar sense metadades (TG-96); amb JSON, només text.
      */
     post: operations['create_event_post'];
     delete?: never;
@@ -2604,6 +2604,11 @@ export interface components {
        * @description Última edició; `null` si no s'ha editat mai
        */
       edited_at: string | null;
+      /**
+       * Image Url
+       * @description Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96).
+       */
+      image_url: string | null;
     };
     /** PostTextRequest */
     PostTextRequest: {
@@ -5704,6 +5709,15 @@ export interface operations {
     };
     requestBody: {
       content: {
+        'multipart/form-data': {
+          /** @description Text pla de la publicació. */
+          text: string;
+          /**
+           * Format: binary
+           * @description Imatge opcional: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image?: string;
+        };
         'application/json': components['schemas']['PostTextRequest'];
       };
     };
@@ -5753,7 +5767,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */
+      /** @description La imatge passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5771,7 +5794,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;

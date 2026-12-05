@@ -1,7 +1,10 @@
 import uuid
 
+from app.application.shared.error_codes import MEDIA_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
+from app.domain.posts.errors import INVALID_IMAGE
 from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
+from app.domain.shared.errors import ValidationError
 
 
 class FakePostRepository:
@@ -61,3 +64,26 @@ class FakeRateLimiter:
         if self.fails:
             raise ExternalServiceError("PUBSUB_UNAVAILABLE")
         return self.allowed
+
+
+class FakeImageStore:
+    """PostImageStore fake: the files it would have on disk, by path (TG-96)."""
+
+    def __init__(self, *, invalid: bool = False, fails_delete: bool = False) -> None:
+        self.invalid = invalid
+        self.fails_delete = fails_delete
+        self.files: dict[str, bytes] = {}
+        self.deleted: list[str] = []
+
+    async def save(self, data: bytes) -> str:
+        if self.invalid:
+            raise ValidationError(INVALID_IMAGE, "not an image")
+        path = f"posts/{uuid.uuid7()}.jpg"
+        self.files[path] = data
+        return path
+
+    async def delete(self, path: str) -> None:
+        if self.fails_delete:
+            raise ExternalServiceError(MEDIA_UNAVAILABLE)
+        self.deleted.append(path)
+        self.files.pop(path, None)

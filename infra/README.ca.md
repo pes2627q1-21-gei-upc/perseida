@@ -483,6 +483,23 @@ Després, respon la petició des del correu d'equip.
 3. *Audience → Publish app*: l'estat passa a *In production*. Amb els àmbits `openid`, `email` i `profile`, Google no demana verificació.
 4. Inicia sessió a l'app amb un compte de Google que no sigui usuari de test.
 
+### Imatges de les publicacions (TG-96)
+
+L'API desa les imatges de les publicacions al volum `media_data` (`/app/media/posts/`), i NPM les serveix a `/media/posts/...` amb les capçaleres de `static.conf`. NPM accepta cossos de fins a 2000 MB (el seu `nginx.conf`); `security-headers.conf` ho rebaixa a 6 MB (`client_max_body_size`: una imatge de 5 MB i el seu text), de manera que una pujada més gran rep `413` del proxy abans d'arribar a l'API.
+
+- **Després del primer desplegament que ho porti:**
+  1. Torna a enganxar `security-headers.conf` a *Advanced* (substitueix-ne el bloc).
+  2. Dona el volum a l'usuari de l'API, una sola vegada. La imatge crea `/app/media` de l'`appuser` (uid 1001) i un volum nou n'hereta el propietari, però `perseida_media_data` ja existeix des de TG-89 i pot ser de root:
+
+     ```bash
+     cd /opt/perseida
+     docker compose exec -u 0 api chown 1001:1001 /app/media
+     docker compose exec api sh -c 'touch /app/media/.w && rm /app/media/.w'   # sense error: l'API hi pot escriure
+     ```
+
+- **Comprovació:** publica una publicació amb imatge des de l'app i obre'n la `image_url`; un cos de més de 6 MB respon `413`.
+- **Test:** `bash infra/scripts/test-upload-size.sh` (cal Docker; l'executa el job `proxy` de la CI).
+
 ### Panell d'administració (TG-77)
 
 El CD compila el panell i el deixa al volum `admin_dist`; no es fa res a mà.

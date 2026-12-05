@@ -10,10 +10,17 @@ from app.application.shared.error_codes import RATE_LIMITED
 from app.application.shared.errors import (
     ExternalServiceError,
     ForbiddenError,
+    PayloadTooLargeError,
     RateLimitedError,
 )
+from app.domain.posts.errors import IMAGE_TOO_LARGE, POST_IMAGE_MAX_BYTES
 from app.domain.posts.models import Post, PostAuthor, PostCursor
-from app.domain.posts.ports import EventLookup, PostRepository, PostWriteRateLimiter
+from app.domain.posts.ports import (
+    EventLookup,
+    PostImageStore,
+    PostRepository,
+    PostWriteRateLimiter,
+)
 from app.domain.shared.errors import NotFoundError, ValidationError
 
 logger = logging.getLogger(__name__)
@@ -71,10 +78,12 @@ class PostService:
         posts: PostRepository,
         events: EventLookup,
         limiter: PostWriteRateLimiter,
+        images: PostImageStore,
     ) -> None:
         self._posts = posts
         self._events = events
         self._limiter = limiter
+        self._images = images
 
     async def _check_write_rate(self, author_id: uuid.UUID) -> None:
         # Fail open: Redis is only a cache (ADR-0005), so a down counter
@@ -95,12 +104,39 @@ class PostService:
         event_id: uuid.UUID,
         author: PostAuthor,
         text: str,
+        image: bytes | None = None,
     ) -> Post:
-        """Create a new post for an event."""
+        """Create a new post for an event, with an optional image (TG-96).
+
+        The image is stored only once the event and the text are known to be valid,
+        and removed again if the post cannot be saved.
+        """
+        if image is not None and len(image) > POST_IMAGE_MAX_BYTES:
+            raise PayloadTooLargeError(
+                IMAGE_TOO_LARGE,
+                f"The image must be at most {POST_IMAGE_MAX_BYTES} bytes",
+            )
         if not await self._events.exists(event_id):
             raise NotFoundError("EVENT_NOT_FOUND", f"Event {event_id} does not exist")
         post = Post.create(event_id=event_id, author=author, text=text)
-        return await self._posts.create(post)
+        if image is None:
+            return await self._posts.create(post)
+        path = await self._images.save(image)
+        try:
+            return await self._posts.create(
+                post.model_copy(update={"image_path": path})
+            )
+        except Exception:
+            await self._discard_image(path)
+            raise
+
+    async def _discard_image(self, path: str) -> None:
+        # The post is already gone (or never saved): a file left behind only takes
+        # space, so it is logged instead of failing the request.
+        try:
+            await self._images.delete(path)
+        except ExternalServiceError:
+            logger.warning("Could not delete the image %s", path, exc_info=True)
 
     async def list_posts(
         self,
@@ -155,3 +191,5 @@ class PostService:
                 "POST_FORBIDDEN", "Only the author can delete this post"
             )
         await self._posts.delete(post_id)
+        if post.image_path is not None:
+            await self._discard_image(post.image_path)

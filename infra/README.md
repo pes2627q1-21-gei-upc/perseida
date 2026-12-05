@@ -483,6 +483,23 @@ Then answer the request from the team email.
 3. *Audience → Publish app*: the status changes to *In production*. With the `openid`, `email` and `profile` scopes Google does not ask for verification.
 4. Sign in to the app with a Google account that is not a test user.
 
+### Images of the posts (TG-96)
+
+The API writes the images of the posts to the `media_data` volume (`/app/media/posts/`), and NPM serves them at `/media/posts/...` with the headers of `static.conf`. NPM accepts request bodies of up to 2000 MB (its `nginx.conf`); `security-headers.conf` lowers that to 6 MB (`client_max_body_size`: a 5 MB image plus its text), so a larger upload gets `413` from the proxy before reaching the API.
+
+- **After the first deploy that brings it:**
+  1. Paste the new `security-headers.conf` into *Advanced* again (replace its block).
+  2. Give the volume to the API user, once. The image creates `/app/media` for `appuser` (uid 1001) and a new volume takes that owner, but `perseida_media_data` already exists since TG-89 and may belong to root:
+
+     ```bash
+     cd /opt/perseida
+     docker compose exec -u 0 api chown 1001:1001 /app/media
+     docker compose exec api sh -c 'touch /app/media/.w && rm /app/media/.w'   # no error: the API can write
+     ```
+
+- **Check:** publish a post with an image from the app and open its `image_url`; a body over 6 MB answers `413`.
+- **Test:** `bash infra/scripts/test-upload-size.sh` (needs Docker; the CI `proxy` job runs it).
+
 ### Admin panel (TG-77)
 
 The CD builds the panel and puts it in the `admin_dist` volume; nothing is done by hand.

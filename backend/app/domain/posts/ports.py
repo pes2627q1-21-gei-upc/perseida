@@ -57,3 +57,25 @@ class PostWriteRateLimiter(Protocol):
             ExternalServiceError: if the counter is not available.
         """
         ...
+
+
+class PostImageStore(Protocol):
+    """Where the images of the posts are kept (TG-96)."""
+
+    async def save(self, data: bytes) -> str:
+        """Check, shrink and re-encode an uploaded image, and keep it.
+
+        Returns the path of the stored file, relative to the media root.
+
+        Raises:
+            ValidationError: ``INVALID_IMAGE`` if it is not a whole JPEG, PNG or WebP.
+        """
+        ...
+
+    async def delete(self, path: str) -> None:
+        """Remove a stored image; one that is already gone is not an error.
+
+        Raises:
+            ExternalServiceError: if the file cannot be removed.
+        """
+        ...
