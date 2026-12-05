@@ -1,6 +1,8 @@
 """TG-361: real database and Redis session behavior for test-only login."""
 
+import hashlib
 import os
+import uuid
 from collections.abc import AsyncIterator
 
 import httpx
@@ -84,3 +86,29 @@ async def test_tg361_rejects_non_test_identity(client: AsyncClient) -> None:
         "/api/auth/test-login", json={"role": "admin", "email": "real@example.com"}
     )
     assert response.status_code == 422
+
+
+async def test_tg361_does_not_log_into_a_colliding_real_account(
+    client: AsyncClient, engine: AsyncEngine
+) -> None:
+    email = "admin@example.test"
+    subject = "e2e:" + hashlib.sha256(email.encode()).hexdigest()
+    account_id = uuid.uuid7()
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("INSERT INTO users (id, email) VALUES (:id, :email)"),
+            {"id": account_id, "email": "real@example.com"},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO user_identities (provider, subject, user_id) "
+                "VALUES ('google', :subject, :id)"
+            ),
+            {"subject": subject, "id": account_id},
+        )
+
+    response = await client.post(
+        "/api/auth/test-login", json={"role": "admin", "email": email}
+    )
+
+    assert response.status_code == 409
