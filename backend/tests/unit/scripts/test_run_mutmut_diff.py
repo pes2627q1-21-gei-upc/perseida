@@ -37,6 +37,7 @@ def test_conserva_els_fitxers_de_domini_amb_logica(
             "backend/app/domain/events/services.py",
         ],
     )
+    _fake_file_content(monkeypatch, "def rule() -> None: ...\n")
 
     assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
         "app/domain/chat/entities.py",
@@ -48,6 +49,7 @@ def test_un_fitxer_que_nomes_acaba_en_ports_no_s_ignora(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _fake_git_diff(monkeypatch, ["backend/app/domain/chat/transports.py"])
+    _fake_file_content(monkeypatch, "def rule() -> None: ...\n")
 
     assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
         "app/domain/chat/transports.py"
@@ -84,15 +86,13 @@ def test_conserva_els_errors_de_domini_amb_logica(
     ]
 
 
-def test_un_fitxer_que_no_es_errors_no_s_ignora_encara_que_siguin_constants(
+def test_ignora_un_fitxer_que_no_es_errors_si_nomes_son_constants(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _fake_git_diff(monkeypatch, ["backend/app/domain/outings/limits.py"])
     _fake_file_content(monkeypatch, "MAX_OUTINGS = 50\n")
 
-    assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
-        "app/domain/outings/limits.py"
-    ]
+    assert run_mutmut_diff.get_changed_domain_files("origin/develop") == []
 
 
 def test_llegeix_el_fitxer_d_errors_amb_la_ruta_relativa_a_backend(
@@ -112,3 +112,38 @@ def test_llegeix_el_fitxer_d_errors_amb_la_ruta_relativa_a_backend(
     run_mutmut_diff.get_changed_domain_files("origin/develop")
 
     assert read == [Path("app/domain/outings/errors.py")]
+
+
+@pytest.mark.parametrize(
+    ("changed", "source"),
+    [
+        (
+            "app/domain/moderation/models.py",
+            "class ModerationVerdict(BaseModel):\n    flagged: bool\n",
+        ),
+        ("app/domain/moderation/__init__.py", ""),
+    ],
+)
+def test_ignora_qualsevol_fitxer_de_domini_sense_funcions(
+    monkeypatch: pytest.MonkeyPatch, changed: str, source: str
+) -> None:
+    # TG-101 (#514): sense funcions mutmut no genera mutants i s'atura amb
+    # "could not find any test case for any mutant".
+    _fake_git_diff(monkeypatch, [f"backend/{changed}"])
+    _fake_file_content(monkeypatch, source)
+
+    assert run_mutmut_diff.get_changed_domain_files("origin/develop") == []
+
+
+def test_conserva_un_models_amb_metodes(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_git_diff(monkeypatch, ["backend/app/domain/moderation/models.py"])
+    _fake_file_content(
+        monkeypatch,
+        "class ModerationVerdict(BaseModel):\n"
+        "    def is_blocked(self) -> bool:\n"
+        "        return self.flagged\n",
+    )
+
+    assert run_mutmut_diff.get_changed_domain_files("origin/develop") == [
+        "app/domain/moderation/models.py"
+    ]

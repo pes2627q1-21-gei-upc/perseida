@@ -67,6 +67,11 @@ jobs:
               - ".github/workflows/cd.yml"
               - "infra/scripts/install-http-top.sh"
               - "infra/docker-compose.yml"
+              - "infra/docker-compose.override.yml"
+              - "infra/scripts/test_moderation_compose.py"
+              - "infra/scripts/measure_moderation.py"
+              - "infra/scripts/test_measure_moderation.py"
+              - "infra/moderation/Dockerfile"
               - ".github/workflows/ci.yml"
       - name: Mostrar resultat de la detecció
         run: |
@@ -96,6 +101,12 @@ jobs:
       # Publicació del panell d'administració al volum admin_dist (TG-77, #589).
       - name: Publicació del panell d'administració (admin_dist)
         run: bash infra/scripts/test-admin-dist.sh
+      # Servei `moderation` al Compose resolt (TG-101): només `config`, sense imatges ni contenidors.
+      - name: Servei de moderació al Docker Compose
+        run: python3 infra/scripts/test_moderation_compose.py -v
+      # Veredicte de `measure_moderation.py` (TG-101): només la lògica, sense contenidors.
+      - name: Veredicte de la mesura de moderació
+        run: python3 infra/scripts/test_measure_moderation.py -v
 
   backend:
     needs: changes

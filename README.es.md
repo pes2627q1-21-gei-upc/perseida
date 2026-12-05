@@ -41,12 +41,12 @@ flowchart LR
     subgraph VIRTECH[Servidor Virtech - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, sirve media + SPA admin]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>SingGuard + Falconsai, previsto]
+        MOD[moderation<br/>SingGuard + Falconsai, no en producción]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(volumen media)]
         NPM -- proxy_pass --> API
-        API -. previsto: moderación asíncrona .-> MOD
+        API -. moderación asíncrona, aún sin conectar .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -73,7 +73,7 @@ Detalles: [infraestructura](infra/README.es.md) · [arquitectura del backend](ba
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Datos | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderación | Previsto: modelos locales, asíncrona (reglas de spam + SingGuard para texto, Falconsai para imagen) |
+| Moderación | Modelos locales (reglas de spam + SingGuard para texto, Falconsai para imagen). El servicio y el cliente del backend existen; ninguna funcionalidad los usa todavía y no está desplegado en producción. La moderación asíncrona sigue prevista ([detalle](infra/README.es.md#servicio-de-moderación)) |
 | Autenticación | Google OAuth2 + PKCE |
 | Infraestructura | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Calidad | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

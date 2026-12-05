@@ -17,12 +17,12 @@ flowchart TB
     subgraph VIRTECH[Servidor Virtech - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, proxy_pass, media + SPA admin]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai<br/>perfil moderation, no en producción]
         REDIS[(redis 8<br/>caché + pub/sub)]
         PG[(postgres 18 + PostGIS)]
         VOL[(volumen media)]
         NPM -- proxy_pass --> API
-        API -- HTTP síncrono --> MOD
+        API -. moderación asíncrona, aún sin conectar .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -46,7 +46,18 @@ flowchart TB
 | `api` | Imagen del backend `perseida-api:<git-sha>`. Un solo proceso: REST + WebSocket + APScheduler. Ejecuta las migraciones de Alembic en el entrypoint antes de arrancar. |
 | `postgres` | PostgreSQL 18 + PostGIS, volumen `pgdata` (fuente de verdad). |
 | `redis` | Redis 8, caché con TTL y pub/sub. Nada esencial vive solo aquí. |
-| `moderation` | Servicio del modelo Kev-4B, versión fijada, límites de recursos y healthcheck; accesible solo desde la red interna de Docker. |
+| `moderation` | Servicio local de moderación: reglas de spam + SingGuard-0.8b (texto) y Falconsai (imágenes). Con el perfil `moderation`; producción no lo arranca (véase más abajo). |
+
+### Servicio de moderación
+
+- **Modelos:** el texto pasa por unas reglas de spam y después por SingGuard-0.8b; las imágenes, por `Falconsai/nsfw_image_detection`. Todo se ejecuta en local y en ejecución no se descarga nada.
+- **Límites:** `cpus: "1.0"`, `mem_limit: 2300m`, con healthcheck en `/health`.
+- **Red:** solo en la red `internal`, sin puertos publicados. `api` no depende de él para arrancar.
+- **Perfil:** `moderation`. Sin activarlo el servicio no arranca, y **producción no lo arranca**.
+- **Imagen:** `perseida-moderation:latest` se construye en local y no se publica en ningún registro.
+- **Estado:** el backend tiene un cliente, pero ninguna funcionalidad lo usa todavía.
+
+Comandos, contrato, versiones y licencias: [README del servicio](moderation/README.md) (en catalán). Decisión: [ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md).
 
 ## CI/CD (GitHub Actions)
 
@@ -304,7 +315,7 @@ El workflow `.github/workflows/android-release.yml` compila, firma y publica el 
 ## Configuración y secretos
 
 - Los secretos y variables viven en **Secrets and variables** de GitHub; el job de CD genera el `.env` en el servidor. El `.env` **nunca** se versiona; un `.env.example` sin valores hace de plantilla.
-- Versiones fijadas: PostgreSQL 18 (+ PostGIS), Redis 8, imagen de Kev-4B.
+- Versiones fijadas: PostgreSQL 18 (+ PostGIS), Redis 8 y los modelos de moderación (revisiones en el [README del servicio](moderation/README.md)).
 - Solo dos entornos: **local** (el mismo Docker Compose) y **producción** (Virtech). Sin staging.
 
 ## Estructura prevista
@@ -315,7 +326,7 @@ infra/
 ├── docker-compose.override.yml # override para desarrollo local (bind mount, puertos dev)
 ├── .env.example
 ├── nginx-proxy-manager/        # configuración del proxy
-├── moderation/                 # imagen/configuración del servicio Kev-4B
+├── moderation/                 # servicio de moderación: código, tests y Dockerfile
 └── scripts/
     ├── deploy.sh                # se ejecuta en el servidor: pull, copia, up, healthcheck, rollback
     ├── backup-db.sh             # se ejecuta en el servidor: pg_dump -Fc antes de migrar, con rotación
