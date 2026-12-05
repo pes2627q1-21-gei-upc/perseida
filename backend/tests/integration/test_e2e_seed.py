@@ -31,13 +31,25 @@ async def test_tg361_seed_is_idempotent_and_creates_required_fixtures(
 ) -> None:
     day = date(2030, 1, 2)
     await seed_data(engine, day)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("INSERT INTO users (email) VALUES ('user@example.test')")
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO event_subscriptions (user_id, event_id) "
+                "SELECT users.id, astronomical_events.id "
+                "FROM users, astronomical_events"
+            )
+        )
     await seed_data(engine, day)
     async with engine.connect() as conn:
+        assert await conn.scalar(text("SELECT count(*) FROM event_subscriptions")) == 0
         assert (
             await conn.scalar(
                 text(
-                "SELECT count(*) FROM astronomical_events "
-                "WHERE external_id = 'e2e-event'"
+                    "SELECT count(*) FROM astronomical_events "
+                    "WHERE external_id = 'e2e-event'"
                 )
             )
             == 1
