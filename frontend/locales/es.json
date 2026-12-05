@@ -443,6 +443,7 @@
     "POST_NOT_FOUND": "Esta publicación ya no existe.",
     "POST_TEXT_EMPTY": "Escribe algo antes de publicar.",
     "POST_TEXT_TOO_LONG": "El texto puede tener como máximo 1.000 caracteres.",
+    "PUSH_UNAVAILABLE": "No se pueden enviar las notificaciones ahora mismo. Vuelve a intentarlo en un rato.",
     "QUIZ_ALREADY_ANSWERED": "Ya has respondido la pregunta de hoy.",
     "QUIZ_EXPIRED": "Esta pregunta ya no se puede responder: ha cambiado el día.",
     "QUIZ_QUESTION_MISMATCH": "Esta ya no es la pregunta de hoy.",
