@@ -4,7 +4,7 @@ tipus: sessio
 estat: vigent
 data: "2026-12-04"
 us: ["TG-663"]
-font: "Review de la PR #233 (03/12/2026); decisions de Manel (04/12/2026); codi a backend/app/infrastructure/cache/redis_subscriptions.py"
+font: "Reviews de la PR #233 (03/12/2026 i 05/12/2026); decisions de Manel (04/12/2026); codi a backend/app/infrastructure/cache/redis_subscriptions.py"
 etiquetes: [sessio, sprint-3, redis, pubsub, backend, review]
 ---
 
@@ -20,6 +20,7 @@ Atendre la review de la PR #233: el número de l'ADR, una carrera a la reconnexi
 - `RedisSubscriptions._add`: si la connexió s'ha perdut mentre `subscribe` esperava Redis, no s'hi crea cap lector, la subscripció falla amb `PUBSUB_UNAVAILABLE` i la connexió vella es torna a tancar. Qualsevol excepció, encara que no sigui de Redis, es tradueix a `PUBSUB_UNAVAILABLE`.
 - `_read` també captura els errors que no són de Redis: els registra, fa fallar els subscriptors i tanca la connexió. `_shut` tanca la connexió acabi com acabi el lector.
 - Tres tests unitaris en vermell abans del fix (ADR-0028).
+- 05/12: review de Simona (i punt no bloquejant de Raquel). `_unsubscribe` també captura qualsevol excepció, no només `RedisError`/`OSError`, tal com diu l'ADR-0042. Un `AttributeError` de redis-py, si la connexió es tanca mentre `unsubscribe` espera, ja no surt cru de la tasca de fons: fa fallar els subscriptors i tanca la connexió. Test unitari en vermell abans del fix.
 
 ## Problemes trobats
 
