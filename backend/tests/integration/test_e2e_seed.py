@@ -68,3 +68,6 @@ async def test_tg361_seed_is_idempotent_and_creates_required_fixtures(
             )
             == 1
         )
+        assert await conn.scalar(
+            text("SELECT media_url FROM apod WHERE apod_date = :day"), {"day": day}
+        ) == "https://127.0.0.1/e2e-apod.jpg"
