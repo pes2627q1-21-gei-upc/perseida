@@ -36,6 +36,14 @@ describe('useEventSheetActions', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/zones/event-1');
   });
 
+  it('opens the technical sheet of the event (TG-55)', async () => {
+    const { result } = await renderHook(() => useEventSheetActions());
+
+    result.current.onShowDetails('event-1');
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/events/event-1');
+  });
+
   it('opens the page of an outing', async () => {
     const { result } = await renderHook(() => useEventSheetActions());
 

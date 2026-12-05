@@ -446,6 +446,106 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/events/{event_id}/details': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Fitxa tècnica i explicació d'un esdeveniment
+     * @description Retorna les dades tècniques de l'esdeveniment i una explicació física curada en l'idioma `lang` (`ca`, `es` o `en`; per defecte `en`). El format de `technical_data` depèn de `category`: llançament (coet, proveïdor, estat, missió, òrbita, plataforma), Lluna (il·luminació, distància, diàmetre aparent, apsis i, si n'hi ha, eclipsi), pluja de meteors (ZHR, màxim, període, radiant, velocitat, índex de població) o eclipsi solar (tipus i, si es demanen `lat` i `lon`, les circumstàncies en aquell lloc: magnitud, obscuració, durada en segons i instant del màxim). `lat` i `lon` només tenen efecte en els eclipsis solars i cal donar-los tots dos; un sol dels dos dona 422. Un valor que la font no dona surt com a `null`: cap clau no hi manca. Si una font de dades falla, la resposta és igualment 200 amb aquelles dades a `null`. Endpoint públic, sense autenticació.
+     *
+     *     Exemples de la forma de la resposta, un per categoria (dades fictícies, no la resposta a un esdeveniment concret):
+     *
+     *     ```json
+     *     [
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-8926ca81b8fe",
+     *         "category": "launch",
+     *         "technical_data": {
+     *           "rocket_name": "Falcon 9 Block 5",
+     *           "rocket_family": "Falcon",
+     *           "provider": "SpaceX",
+     *           "status": "Go for Launch",
+     *           "mission_type": "Communications",
+     *           "orbit": "Low Earth Orbit",
+     *           "pad_name": "Space Launch Complex 40"
+     *         },
+     *         "explanation": {
+     *           "title": "How a rocket reaches space",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-89276502d574",
+     *         "category": "lunar",
+     *         "technical_data": {
+     *           "illumination_pct": 99.9,
+     *           "distance_km": 363300.0,
+     *           "angular_diameter_arcmin": 32.9,
+     *           "apsis": null,
+     *           "waxing": true,
+     *           "eclipse_type": null,
+     *           "umbral_magnitude": null,
+     *           "penumbral_magnitude": null
+     *         },
+     *         "explanation": {
+     *           "title": "The Moon's fully lit face",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-8929dd7f497f",
+     *         "category": "meteor_shower",
+     *         "technical_data": {
+     *           "zhr": 15.0,
+     *           "peak": "2026-11-17",
+     *           "period": {
+     *             "start": "2026-11-06",
+     *             "end": "2026-11-30"
+     *           },
+     *           "radiant_constellation": "Leo",
+     *           "radiant_ra": 153.0,
+     *           "radiant_dec": 22.0,
+     *           "entry_velocity_km_s": 71.0,
+     *           "population_index": 2.5
+     *         },
+     *         "explanation": {
+     *           "title": "Comet dust burning up",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-892803b0d593",
+     *         "category": "solar",
+     *         "technical_data": {
+     *           "eclipse_type": "total",
+     *           "local": {
+     *             "magnitude": 1.03,
+     *             "obscuration": 1.0,
+     *             "duration": 108.5,
+     *             "max_time": "2026-08-12T18:30:11Z"
+     *           }
+     *         },
+     *         "explanation": {
+     *           "title": "Day turns into night",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       }
+     *     ]
+     *     ```
+     */
+    get: operations['get_event_details'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/events/{event_id}/push-test': {
     parameters: {
       query?: never;
@@ -1244,6 +1344,21 @@ export interface components {
        */
       unlocked_at: string | null;
     };
+    /** ActivityPeriodResponse */
+    ActivityPeriodResponse: {
+      /**
+       * Start
+       * Format: date
+       * @description Primer dia d'activitat (ISO 8601, UTC)
+       */
+      start: string;
+      /**
+       * End
+       * Format: date
+       * @description Darrer dia d'activitat, inclòs (ISO 8601)
+       */
+      end: string;
+    };
     /** AdminUserListResponse */
     AdminUserListResponse: {
       /**
@@ -1823,6 +1938,19 @@ export interface components {
        */
       source_url: string | null;
     };
+    /** ExplanationResponse */
+    ExplanationResponse: {
+      /**
+       * Title
+       * @description Títol curt de l'explicació, en l'idioma `lang`
+       */
+      title: string;
+      /**
+       * Body
+       * @description Explicació en text pla (sense HTML ni Markdown), en `lang`
+       */
+      body: string;
+    };
     /** FieldError */
     FieldError: {
       /**
@@ -1923,6 +2051,61 @@ export interface components {
      * @enum {string}
      */
     Language: 'ca' | 'es' | 'en';
+    /** LaunchDetailsResponse */
+    LaunchDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'launch';
+      technical_data: components['schemas']['LaunchTechnicalDataResponse'];
+    };
+    /** LaunchTechnicalDataResponse */
+    LaunchTechnicalDataResponse: {
+      /**
+       * Rocket Name
+       * @description Nom del coet (configuració)
+       */
+      rocket_name: string | null;
+      /**
+       * Rocket Family
+       * @description Família del coet
+       */
+      rocket_family: string | null;
+      /**
+       * Provider
+       * @description Proveïdor del llançament
+       */
+      provider: string | null;
+      /**
+       * Status
+       * @description Estat del llançament, segons la font
+       */
+      status: string | null;
+      /**
+       * Mission Type
+       * @description Tipus de missió
+       */
+      mission_type: string | null;
+      /**
+       * Orbit
+       * @description Òrbita de destí
+       */
+      orbit: string | null;
+      /**
+       * Pad Name
+       * @description Plataforma de llançament
+       */
+      pad_name: string | null;
+    };
     /**
      * LeadTime
      * @description How long before an event the notification is sent.
@@ -1942,6 +2125,66 @@ export interface components {
        * @description Token FCM d'aquest dispositiu. Si és de l'usuari de la sessió, també se'n dona de baixa. Un valor inutilitzable s'ignora: el logout no falla per això.
        */
       device_token?: string | null;
+    };
+    /** LunarDetailsResponse */
+    LunarDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'lunar';
+      technical_data: components['schemas']['LunarTechnicalDataResponse'];
+    };
+    /** LunarTechnicalDataResponse */
+    LunarTechnicalDataResponse: {
+      /**
+       * Illumination Pct
+       * @description Fracció il·luminada del disc, en % (0-100)
+       */
+      illumination_pct: number | null;
+      /**
+       * Distance Km
+       * @description Distància Terra-Lluna, en km
+       */
+      distance_km: number | null;
+      /**
+       * Angular Diameter Arcmin
+       * @description Diàmetre aparent, en minuts d'arc
+       */
+      angular_diameter_arcmin: number | null;
+      /**
+       * Apsis
+       * @description `perigee` o `apogee` si la Lluna hi és a prop; si no, null
+       */
+      apsis: ('perigee' | 'apogee') | null;
+      /**
+       * Waxing
+       * @description true si la Lluna creix (de nova a plena), false si minva (de plena a nova); null si no es pot calcular
+       */
+      waxing: boolean | null;
+      /**
+       * Eclipse Type
+       * @description Tipus d'eclipsi lunar (Total, Partial, Penumbral); null si no n'hi ha
+       */
+      eclipse_type: string | null;
+      /**
+       * Umbral Magnitude
+       * @description Magnitud umbral de l'eclipsi (sense unitat)
+       */
+      umbral_magnitude: number | null;
+      /**
+       * Penumbral Magnitude
+       * @description Magnitud penumbral de l'eclipsi (sense unitat)
+       */
+      penumbral_magnitude: number | null;
     };
     /** MarkDirectReadRequest */
     MarkDirectReadRequest: {
@@ -2007,6 +2250,63 @@ export interface components {
        * @description Si és obert ara; null si no se'n sap l'horari
        */
       open_now: boolean | null;
+    };
+    /** MeteorShowerDetailsResponse */
+    MeteorShowerDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'meteor_shower';
+      technical_data: components['schemas']['MeteorShowerTechnicalDataResponse'];
+    };
+    /** MeteorShowerTechnicalDataResponse */
+    MeteorShowerTechnicalDataResponse: {
+      /**
+       * Zhr
+       * @description Taxa horària zenital: meteors per hora amb cel fosc ideal
+       */
+      zhr: number | null;
+      /**
+       * Peak
+       * @description Dia del màxim (ISO 8601, UTC)
+       */
+      peak: string | null;
+      /** @description Dies en què la pluja és activa */
+      period: components['schemas']['ActivityPeriodResponse'] | null;
+      /**
+       * Radiant Constellation
+       * @description Constel·lació del radiant (abreviatura IAU)
+       */
+      radiant_constellation: string | null;
+      /**
+       * Radiant Ra
+       * @description Ascensió recta del radiant, en graus (0-360)
+       */
+      radiant_ra: number | null;
+      /**
+       * Radiant Dec
+       * @description Declinació del radiant, en graus (-90 a 90)
+       */
+      radiant_dec: number | null;
+      /**
+       * Entry Velocity Km S
+       * @description Velocitat d'entrada a l'atmosfera, en km/s
+       */
+      entry_velocity_km_s: number | null;
+      /**
+       * Population Index
+       * @description Índex de població r (sense unitat)
+       */
+      population_index: number | null;
     };
     /**
      * NotificationCategory
@@ -2711,6 +3011,56 @@ export interface components {
      * @enum {string}
      */
     SilenceLevel: 'silent' | 'murmur' | 'noisy';
+    /** SolarDetailsResponse */
+    SolarDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'solar';
+      technical_data: components['schemas']['SolarEclipseTechnicalDataResponse'];
+    };
+    /** SolarEclipseLocalResponse */
+    SolarEclipseLocalResponse: {
+      /**
+       * Magnitude
+       * @description Magnitud de l'eclipsi al lloc (sense unitat)
+       */
+      magnitude: number | null;
+      /**
+       * Obscuration
+       * @description Fracció del disc solar ocultada, de 0 a 1
+       */
+      obscuration: number | null;
+      /**
+       * Duration
+       * @description Durada de l'eclipsi al lloc, en segons
+       */
+      duration: number | null;
+      /**
+       * Max Time
+       * @description Instant del màxim al lloc (ISO 8601, UTC)
+       */
+      max_time: string | null;
+    };
+    /** SolarEclipseTechnicalDataResponse */
+    SolarEclipseTechnicalDataResponse: {
+      /**
+       * Eclipse Type
+       * @description Tipus d'eclipsi solar, deduït del títol de la font
+       */
+      eclipse_type: ('total' | 'annular' | 'partial' | 'hybrid') | null;
+      /** @description Circumstàncies al lloc `lat`/`lon`; null si no es demanen o la font no en dona */
+      local: components['schemas']['SolarEclipseLocalResponse'] | null;
+    };
     /**
      * SpaceType
      * @enum {string}
@@ -4189,6 +4539,76 @@ export interface operations {
         };
       };
       /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre invàlid (code `VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (code `INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_event_details: {
+    parameters: {
+      query?: {
+        /** @description Idioma de l'explicació: `ca`, `es` o `en`. */
+        lang?: components['schemas']['Language'];
+        /** @description Latitud en graus (WGS 84); cal amb `lon`. Només per a eclipsis solars. */
+        lat?: number | null;
+        /** @description Longitud en graus (WGS 84); cal amb `lat`. Només per a eclipsis solars. */
+        lon?: number | null;
+      };
+      header?: never;
+      path: {
+        /** @description Identificador de l'esdeveniment (el camp `id` del llistat). */
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La fitxa de l'esdeveniment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            | components['schemas']['LaunchDetailsResponse']
+            | components['schemas']['LunarDetailsResponse']
+            | components['schemas']['MeteorShowerDetailsResponse']
+            | components['schemas']['SolarDetailsResponse'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (code `EVENT_NOT_FOUND`). */
       404: {
         headers: {
           [name: string]: unknown;

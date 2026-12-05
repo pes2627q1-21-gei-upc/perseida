@@ -3,8 +3,8 @@ titol: "Contracte de l'esdeveniment"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-04"
-us: ["TG-50", "TG-351", "TG-52", "TG-51", "TG-53", "TG-76"]
-font: "Taiga: TG-50 i tasca #387 (31/10/2026), TG-351 i TG-52; backend/app/infrastructure/events/schemas.py i backend/tests/fixtures/events/; review de la PR #76 i comentari de TG-50 (02/11/2026); respostes de Spotwise (novembre de 2026) i decisió de Raquel sobre els eclipsis (16/11/2026); TG-51, tasques #549 a #551 i #556 (19/11/2026); TG-51, tasques #552 a #555 (21/11/2026)"
+us: ["TG-50", "TG-351", "TG-52", "TG-51", "TG-53", "TG-76", "TG-55"]
+font: "Taiga: TG-50 i tasca #387 (31/10/2026), TG-351 i TG-52; backend/app/infrastructure/events/schemas.py i backend/tests/fixtures/events/; review de la PR #76 i comentari de TG-50 (02/11/2026); respostes de Spotwise (novembre de 2026) i decisió de Raquel sobre els eclipsis (16/11/2026); TG-51, tasques #549 a #551 i #556 (19/11/2026); TG-51, tasques #552 a #555 (21/11/2026); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [arquitectura, contracte, esdeveniments, api, spotwise]
 ---
 
@@ -82,6 +82,10 @@ Dades d'exemple, no reals:
 - **Seguretat del text (ADR-0024):** l'escapament dels salts de línia, comes, punts i coma i barres invertides, i el plegat de línies a 75 octets, el fa `icalendar`; un títol amb `\r\n` o amb text com `END:VEVENT` no pot injectar camps.
 - **Errors (RFC 9457):** 404 `EVENT_NOT_FOUND`; 422 `VALIDATION_ERROR` si `event_id` no és UUID; 429 i 500 documentats a l'OpenAPI.
 - **Límits:** un esdeveniment per fitxer (cap feed `webcal://`), sense `VALARM` i només UTC.
+
+## La fitxa tècnica no canvia aquest contracte (TG-55)
+
+`GET /api/events/{event_id}/details` ([[api#Fitxa d'un esdeveniment (TG-55)]]) és un DTO a part (`EventDetailsResponse`, unió discriminada per `category`). **`EventResponse` no porta cap camp nou** (ni `technical_data`) i els endpoints que el retornen, inclosos els que consumeix Spotwise, responen igual que abans ([[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]). Per tant no cal notificar Spotwise.
 
 ## Regla de canvis
 

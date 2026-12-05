@@ -64,6 +64,8 @@ interface Props {
   onShowMeetingPoints?: (eventId: string) => void;
   /** Opens the zones recommended to observe the event (TG-72). Without it the sheet has no button for them. */
   onShowZones?: (eventId: string) => void;
+  /** Opens the technical sheet of the event (TG-55). Without it the sheet has no button for it. */
+  onShowDetails?: (eventId: string) => void;
   /** Wide screens: a panel beside the map instead of a sheet over it. */
   side?: boolean;
 }
@@ -76,6 +78,7 @@ interface BodyProps {
   onShowOutings?: (eventId: string) => void;
   onShowMeetingPoints?: (eventId: string) => void;
   onShowZones?: (eventId: string) => void;
+  onShowDetails?: (eventId: string) => void;
   /** Side panel only: the title, which takes the focus when the panel opens. */
   titleRef?: Ref<ComponentRef<typeof Text>>;
   /** Side panel: fills the height and the content scrolls inside it. */
@@ -195,6 +198,7 @@ function SheetBody({
   onShowOutings,
   onShowMeetingPoints,
   onShowZones,
+  onShowDetails,
   titleRef,
   side = false,
 }: EventBodyProps) {
@@ -287,6 +291,12 @@ function SheetBody({
           {onShowZones && (
             <QuietButton label={t('events.sheet.zones')} onPress={() => onShowZones(event.id)} />
           )}
+          {onShowDetails && (
+            <QuietButton
+              label={t('events.sheet.details')}
+              onPress={() => onShowDetails(event.id)}
+            />
+          )}
           <EventPosts eventId={event.id} />
         </ScrollView>
       </View>
@@ -301,7 +311,10 @@ function OutingSheetBody({
   onOpenOuting,
   titleRef,
   side = false,
-}: Omit<BodyProps, 'event' | 'outing' | 'onShowOutings' | 'onShowMeetingPoints' | 'onShowZones'> & {
+}: Omit<
+  BodyProps,
+  'event' | 'outing' | 'onShowOutings' | 'onShowMeetingPoints' | 'onShowZones' | 'onShowDetails'
+> & {
   outing: Outing;
 }) {
   const { t, i18n } = useTranslation();
@@ -377,6 +390,7 @@ function Body({
   onOpenOuting,
   onShowMeetingPoints,
   onShowZones,
+  onShowDetails,
   ...rest
 }: BodyProps) {
   if (outing) return <OutingSheetBody outing={outing} onOpenOuting={onOpenOuting} {...rest} />;
@@ -386,6 +400,7 @@ function Body({
       event={event}
       onShowMeetingPoints={onShowMeetingPoints}
       onShowZones={onShowZones}
+      onShowDetails={onShowDetails}
       {...rest}
     />
   ) : null;
@@ -399,6 +414,7 @@ function BottomSheet({
   onShowOutings,
   onShowMeetingPoints,
   onShowZones,
+  onShowDetails,
   onOpenOuting,
 }: BodyProps) {
   const theme = useTheme();
@@ -449,6 +465,7 @@ function BottomSheet({
           onShowOutings={onShowOutings}
           onShowMeetingPoints={onShowMeetingPoints}
           onShowZones={onShowZones}
+          onShowDetails={onShowDetails}
           onOpenOuting={onOpenOuting}
         />
       </Animated.View>
@@ -469,6 +486,7 @@ function SidePanel({
   onShowOutings,
   onShowMeetingPoints,
   onShowZones,
+  onShowDetails,
   onOpenOuting,
 }: BodyProps) {
   const { spacing } = useTheme();
@@ -533,6 +551,7 @@ function SidePanel({
         onShowOutings={onShowOutings}
         onShowMeetingPoints={onShowMeetingPoints}
         onShowZones={onShowZones}
+        onShowDetails={onShowDetails}
         onOpenOuting={onOpenOuting}
         titleRef={titleRef}
         side
@@ -557,6 +576,7 @@ export function EventSheet({
   onShowOutings,
   onShowMeetingPoints,
   onShowZones,
+  onShowDetails,
   onOpenOuting,
   side = false,
 }: Props) {
@@ -568,6 +588,7 @@ export function EventSheet({
     onShowOutings,
     onShowMeetingPoints,
     onShowZones,
+    onShowDetails,
     onOpenOuting,
   };
   if (side) return shown ? <SidePanel {...body} /> : null;

@@ -16,6 +16,8 @@
 #   4. La resta de l'API (/api/health) no queda limitada.
 #   5. Els asteroides (/api/asteroids, TG-54) tenen el seu propi límit, separat del d'esdeveniments,
 #      amb el mateix 429 problem+json.
+#   6. The event rate limit stays in place, while outbound USNO requests get the stricter quota; NPM logs omit coordinates.
+#      Nginx applies no query-based limit.
 #
 # Ús: bash infra/scripts/test-rate-limit.sh   (cal Docker; la CI l'executa al job `proxy`)
 
@@ -67,6 +69,8 @@ http {
 
     server {
         listen 8080;
+        access_log /tmp/proxy_access.log combined;
+        error_log /tmp/proxy_error.log warn;
         # NPM defineix aquestes variables per a cada proxy host (forward http://api:8000).
         set $forward_scheme http;
         set $server 127.0.0.1;
@@ -86,6 +90,8 @@ http {
     # Upstream de prova en lloc de l'API.
     server {
         listen 9000;
+        access_log off;
+        error_log /dev/null emerg;
         location / {
             default_type application/json;
             return 200 '[]';
@@ -232,4 +238,32 @@ EOF2
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
 [ "$code" = "200" ] || fail "/api/health ha quedat limitat ($code)"
 
-printf 'OK: límit de peticions per IP a /api/events, /api/events/ i /api/asteroids (ràfega %s, després 429 problem+json)\n' "$BURST"
+# 6. El detall amb `lat` i `lon` només gasta el límit general d'entrada d'esdeveniments.
+#    La quota de sortida de l'USNO s'aplica al backend; Nginx no limita per IP ni per query.
+#    Les zones anteriors han deixat el comptador general esgotat: s'espera que es refaci.
+sleep 4
+DETAILS="/api/events/3f2b1c9e-0000-4000-8000-000000000001/details"
+for i in $(seq 1 7); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$DETAILS?lat=41.39&lon=2.17")"
+  [ "$code" = "200" ] || fail "event details with coordinates returned $code; Nginx must not rate-limit from query parameters"
+done
+for path in "$BASE$DETAILS" "$BASE$DETAILS?lat=41.39" "$BASE$DETAILS?lon=2.17" "$BASE$DETAILS?lat=&lon=" "$BASE/api/events?lat=41.39&lon=2.17"; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$path")"
+  [ "$code" = "200" ] || fail "event request $path returned $code"
+done
+# The general event rate limit still rejects an event-detail flood, but its NPM logs must not
+# include lat/lon even when the rejected request carries them.
+flood_until_429 "$DETAILS?lat=41.39&lon=2.17" event-details \
+  || fail "the general event request limit did not reject a coordinate-bearing details flood"
+
+# NPM proxy-host access logs include the request URI, and its inherited error_log level is warn.
+# The event location must suppress access/error logs and keep limit_req messages below warn.
+docker exec "$NAME" sh -c 'cat /tmp/proxy_access.log /tmp/proxy_error.log' >"$WORK_DIR/nginx-logs"
+if grep -E 'lat=41\.39|lon=2\.17' "$WORK_DIR/nginx-logs"; then
+  docker exec "$NAME" sh -c 'echo ACCESS; grep -nE "lat=41\\.39|lon=2\\.17" /tmp/proxy_access.log || true; echo ERROR; grep -nE "lat=41\\.39|lon=2\\.17" /tmp/proxy_error.log || true' >&2
+  fail "Nginx logs stored event coordinates"
+fi
+if grep -F '/api/events' "$WORK_DIR/nginx-logs"; then
+  fail "Nginx retained event-route access/error logs"
+fi
+printf 'OK: event and asteroid limits work; event coordinates are absent from proxy logs\n'

@@ -17,12 +17,12 @@ flowchart TB
     subgraph VIRTECH[Servidor Virtech - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, proxy_pass, media + SPA admin]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai<br/>perfil moderation, no a producció]
         REDIS[(redis 8<br/>cache + pub/sub)]
         PG[(postgres 18 + PostGIS)]
         VOL[(volum media)]
         NPM -- proxy_pass --> API
-        API -- HTTP síncron --> MOD
+        API -. moderació asíncrona, encara sense connectar .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -46,7 +46,18 @@ flowchart TB
 | `api` | Imatge del backend `perseida-api:<git-sha>`. Un sol procés: REST + WebSocket + APScheduler. Executa les migracions d'Alembic a l'entrypoint abans d'arrencar. |
 | `postgres` | PostgreSQL 18 + PostGIS, volum `pgdata` (font de veritat). |
 | `redis` | Redis 8, cache amb TTL i pub/sub. Res essencial viu només aquí. |
-| `moderation` | Servei del model Kev-4B, versió fixada, límits de recursos i healthcheck; accessible només des de la xarxa interna de Docker. |
+| `moderation` | Servei local de moderació: regles de spam + SingGuard-0.8b (text) i Falconsai (imatges). Amb el perfil `moderation`; producció no l'arrenca (vegeu més avall). |
+
+### Servei de moderació
+
+- **Models:** el text passa per unes regles de spam i després per SingGuard-0.8b; les imatges, per `Falconsai/nsfw_image_detection`. Tot s'executa en local i en execució no es descarrega res.
+- **Límits:** `cpus: "1.0"`, `mem_limit: 2300m`, amb healthcheck a `/health`.
+- **Xarxa:** només a la xarxa `internal`, sense ports publicats. `api` no en depèn per arrencar.
+- **Perfil:** `moderation`. Sense activar-lo el servei no arrenca, i **producció no l'arrenca**.
+- **Imatge:** `perseida-moderation:latest` es construeix en local i no es publica a cap registre.
+- **Estat:** el backend té un client, però cap funcionalitat l'usa encara.
+
+Ordres, contracte, versions i llicències: [README del servei](moderation/README.md). Decisió: [ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md).
 
 ## CI/CD (GitHub Actions)
 
@@ -304,7 +315,7 @@ El workflow `.github/workflows/android-release.yml` compila, signa i publica l'A
 ## Configuració i secrets
 
 - Els secrets i variables viuen a **Secrets and variables** de GitHub; el job de CD genera el `.env` al servidor. El `.env` **mai** es versiona; un `.env.example` sense valors fa de plantilla.
-- Versions fixades: PostgreSQL 18 (+ PostGIS), Redis 8, imatge de Kev-4B.
+- Versions fixades: PostgreSQL 18 (+ PostGIS), Redis 8 i els models de moderació (revisions al [README del servei](moderation/README.md)).
 - Només dos entorns: **local** (el mateix Docker Compose) i **producció** (Virtech). Sense staging.
 
 ## Estructura prevista
@@ -315,7 +326,7 @@ infra/
 ├── docker-compose.override.yml # override per a desenvolupament local (bind mount, ports dev)
 ├── .env.example
 ├── nginx-proxy-manager/        # configuració del proxy
-├── moderation/                 # imatge/configuració del servei Kev-4B
+├── moderation/                 # servei de moderació: codi, tests i Dockerfile
 └── scripts/
     ├── deploy.sh                # s'executa al servidor: pull, còpia, up, healthcheck, rollback
     ├── backup-db.sh             # s'executa al servidor: pg_dump -Fc abans de migrar, amb rotació
@@ -421,7 +432,7 @@ El panell només escolta a `127.0.0.1`, mai des de fora. El primer cop que hi en
 
 ### Límit de peticions
 
-Els endpoints públics d'esdeveniments (`/api/events` i `/api/events/`, TG-351 i TG-51) admeten 600 peticions per minut entre tots els clients, amb una ràfega de 100 servida de cop. Els d'asteroides (`/api/asteroids`, TG-54) tenen el mateix límit en un comptador propi (`asteroids_per_ip`), perquè el detall crida JPL per a cada designació nova. Cadascun és un sol comptador compartit: a producció el NAT de la UPC reescriu la IP d'origen i el proxy no distingeix els clients (TG-643). Per sobre, el proxy respon `429` en `application/problem+json` amb `code: RATE_LIMITED`, `instance` i `Retry-After: 1`, sense arribar a l'API.
+Els endpoints públics d'esdeveniments (`/api/events` i `/api/events/`, TG-351 i TG-51) conserven el límit compartit de 600 peticions per minut i ràfega de 100. Els endpoints `/api/asteroids` mantenen el seu comptador propi `asteroids_per_ip`, perquè les designacions noves criden JPL. El NAT de la UPC fa que aquests límits d'entrada d'Nginx siguin compartits per tots els clients; les peticions que el superen reben `429` en problem+json amb `RATE_LIMITED`, `instance` i `Retry-After: 1`. El detall d'esdeveniment (`/api/events/{id}/details`, TG-55) manté aquest límit general. El sostre de sortida de l'USNO és provisional i per procés: 30 crides per minut amb ràfega de 5, compartit entre els clients i sense dependre de la IP, `lat` o `lon`; no hi ha cap quota numèrica oficial publicada i les peticions resoltes des de la cache no consumeixen crides. NPM desactiva els logs d'accés i d'error a la ubicació `/api/events` perquè els logs per defecte inclouen l'URI completa; això també suprimeix els diagnòstics d'error d'NPM per aquestes rutes. `rate-limit.conf` encara s'enganxa manualment a Advanced d'NPM; l'issue #819 de Taiga fa seguiment de l'automatització al CD.
 
 - La zona (`limit_req_zone`) ha d'anar al bloc `http` de nginx, on la pestanya *Advanced* no arriba. És a `nginx-proxy-manager/http_top.conf`, que el Compose munta a `/data/nginx/custom/http_top.conf` (no en només lectura: en arrencar, NPM fa `chown` de tot `/data` i falla amb un fitxer de només lectura) (NPM l'inclou) i el CD copia a `/opt/perseida/nginx-proxy-manager/` amb `infra/scripts/install-http-top.sh`: NPM fa el fitxer de root en arrencar, així que l'script l'escriu amb un contenidor d'un sol ús de la imatge d'NPM (estigui el proxy en marxa o no) quan l'usuari del desplegament ja no el pot sobreescriure (hotfix 0.2.2).
 - La ubicació que l'aplica és `nginx-proxy-manager/rate-limit.conf` (pestanya *Advanced*). Fa servir les zones i els map `$events_problem_instance` i `$asteroids_problem_instance`, tots definits a `http_top.conf`.

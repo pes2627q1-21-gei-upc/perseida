@@ -544,7 +544,8 @@
       "start": "Starts",
       "outings": "Outings for this event",
       "meetingPoints": "Meeting points",
-      "zones": "Places to observe"
+      "zones": "Places to observe",
+      "details": "Technical sheet"
     },
     "calendar": {
       "add": "Add to calendar",
@@ -590,6 +591,94 @@
     },
     "mine": {
       "empty": "You don't follow any event yet. Tap the star of an event to follow it."
+    },
+    "details": {
+      "title": "Technical sheet",
+      "loading": "Loading the technical sheet",
+      "retry": "Try again",
+      "retryHint": "Reload the technical sheet",
+      "notAvailable": "not available",
+      "sectionData": "Technical data",
+      "phase": { "waxing": "Waxing Moon", "waning": "Waning Moon" },
+      "fields": {
+        "status": "Status",
+        "rocket": "Rocket",
+        "provider": "Provider",
+        "missionType": "Mission type",
+        "orbit": "Orbit",
+        "pad": "Launch pad",
+        "illumination": "Illumination",
+        "distance": "Distance",
+        "angularDiameter": "Angular diameter",
+        "apsis": "Apsis",
+        "eclipseType": "Eclipse type",
+        "umbralMagnitude": "Umbral magnitude",
+        "penumbralMagnitude": "Penumbral magnitude",
+        "zhr": "Zenithal hourly rate (ZHR)",
+        "peak": "Peak",
+        "period": "Activity period",
+        "radiant": "Radiant",
+        "velocity": "Entry velocity",
+        "populationIndex": "Population index",
+        "obscuration": "Obscuration",
+        "magnitude": "Magnitude",
+        "maxTime": "Maximum",
+        "duration": "Visible eclipse duration"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteors/h"
+      },
+      "unitsSpoken": {
+        "km": "kilometers",
+        "arcmin": "arcminutes",
+        "kmPerS": "kilometers per second",
+        "zhr": "meteors per hour"
+      },
+      "apsis": {
+        "perigee": "Near perigee",
+        "apogee": "Near apogee"
+      },
+      "radiantCoordinates": "RA {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "right ascension {{ra}} degrees, declination {{dec}} degrees",
+      "constellations": {
+        "Boo": "Boötes",
+        "Her": "Hercules",
+        "Aqr": "Aquarius",
+        "Per": "Perseus",
+        "Ori": "Orion",
+        "Leo": "Leo",
+        "Gem": "Gemini",
+        "UMi": "Ursa Minor"
+      },
+      "durationCaption": "Not the time of totality",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Annular",
+          "partial": "Partial",
+          "hybrid": "Hybrid"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Partial",
+          "penumbral": "Penumbral"
+        },
+        "unknown": "Eclipse"
+      },
+      "local": {
+        "title": "From your location",
+        "locating": "Finding your location…",
+        "loading": "Working out the eclipse from your location…",
+        "denied": "To work out the eclipse from where you are we need your location. It is only used for that.",
+        "browserSettingsHint": "Change this site's location permission in your browser settings.",
+        "ask": "Ask for permission again",
+        "openSettings": "Open settings",
+        "unavailable": "We couldn't get your location. Check that location is turned on and try again.",
+        "notVisible": "There is no data for this eclipse from your location."
+      }
     }
   },
   "home": {

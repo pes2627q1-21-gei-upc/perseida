@@ -13,7 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, solarEvent } from '../../../../__mocks__/events';
-import EventsRoute from '../../../app/(app)/events';
+import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
 import { buildTheme, touch } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
