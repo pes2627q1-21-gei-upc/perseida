@@ -19,6 +19,7 @@ from app.domain.direct_chat.errors import (
     VALIDATION_ERROR,
 )
 from app.domain.direct_chat.models import DirectConversation, UserBlock
+from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     ConflictError,
@@ -175,7 +176,7 @@ async def test_tg65_rejected_message_is_not_stored_delivered_or_pushed(
     service: DirectChatService, env: DirectChatHarness
 ) -> None:
     conversation = await _conversation(env)
-    env.chat.approved = False
+    env.chat.verdict = Verdict.FLAGGED
 
     with pytest.raises(BusinessRuleViolation) as exc_info:
         await service.send_message(
