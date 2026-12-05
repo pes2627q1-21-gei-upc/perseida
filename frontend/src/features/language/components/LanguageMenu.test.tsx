@@ -1,9 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  type StyleProp,
+  StyleSheet,
+  type ViewStyle,
+} from 'react-native';
 
 import { jsonResponse, mockUserProfile, problemResponse } from '../../../../__mocks__/profile';
 import i18n from '../../../shared/i18n';
+import { colors, focusRingShadow } from '../../../shared/theme';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { LanguageMenu } from './LanguageMenu';
 
@@ -308,5 +315,100 @@ describe('LanguageMenu with the keyboard on the web (TG-95 criteri 9)', () => {
     await unmount();
 
     expect(listeners).toHaveLength(0);
+  });
+});
+
+const flat = (style: unknown) => StyleSheet.flatten(style as StyleProp<ViewStyle>) ?? {};
+
+// TG-95 review: in the admin top bar the menu takes its own room in the row (placement inline);
+// only the open list floats, under the button. In the profile card it keeps floating at the top
+// right, as before.
+describe('LanguageMenu placement (TG-95 criteri 3)', () => {
+  // The prop is new: spread so that this file compiles before it exists (TDD, ADR-0028).
+  const inline = { placement: 'inline' } as object;
+
+  async function renderInline() {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <LanguageMenu {...inline} />
+      </QueryClientProvider>,
+    );
+  }
+
+  const root = () => screen.getByRole('button', { name: 'Idioma: CA, Català' }).parent!;
+
+  it('TG-95 Criteri 3: inline, the menu sits in the flow of the bar, not on top of it', async () => {
+    await renderInline();
+
+    expect(flat(root().props.style).position).not.toBe('absolute');
+  });
+
+  it('TG-95 Criteri 3: inline, the open list floats over what is under it', async () => {
+    await renderInline();
+    await openMenu();
+
+    expect(flat(screen.getByLabelText('Idioma').props.style).position).toBe('absolute');
+  });
+
+  it('floats at the top right of the profile card by default', async () => {
+    await renderMenu();
+
+    expect(flat(root().props.style).position).toBe('absolute');
+  });
+});
+
+// TG-95 criteri 8: announceForAccessibility does nothing on the web, so the change is also told
+// by a live region, which every screen reader reads.
+describe('LanguageMenu tells the change in a live region (TG-95 criteri 8)', () => {
+  const isPolite = (props: Record<string, unknown>) =>
+    props.accessibilityLiveRegion === 'polite' || props['aria-live'] === 'polite';
+
+  it('TG-95 Criteri 8: after choosing English, a polite live region says it, in English', async () => {
+    accountAnswers('en');
+    await renderMenu();
+    await openMenu();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
+
+    const message = screen.getByText('Language changed to English');
+    let live = false;
+    for (let node: typeof message | null = message; node && !live; node = node.parent) {
+      live = isPolite(node.props as Record<string, unknown>);
+    }
+    expect(live).toBe(true);
+  });
+});
+
+// TG-95 criteri 9 (WCAG 2.4.7): the keyboard sees where it is, with the ring of the theme, as
+// on QuietButton and the cards of the panel.
+describe('LanguageMenu focus ring (TG-95 criteri 9)', () => {
+  const ring = expect.stringContaining(focusRingShadow(colors.dia.focusRing));
+  const shadow = (element: { props: { style?: unknown } }) => flat(element.props.style).boxShadow;
+
+  it('TG-95 Criteri 9: the button shows the ring when it has the focus and drops it on leaving', async () => {
+    await renderMenu();
+    const button = () => screen.getByRole('button', { name: 'Idioma: CA, Català' });
+    expect(shadow(button())).not.toEqual(ring);
+
+    await fireEvent(button(), 'focus');
+    expect(shadow(button())).toEqual(ring);
+
+    await fireEvent(button(), 'blur');
+    expect(shadow(button())).not.toEqual(ring);
+  });
+
+  it('TG-95 Criteri 9: each language of the list shows the ring when it has the focus', async () => {
+    await renderMenu();
+    await openMenu();
+    const option = () => screen.getByRole('radio', { name: 'English' });
+    expect(shadow(option())).not.toEqual(ring);
+
+    await fireEvent(option(), 'focus');
+    expect(shadow(option())).toEqual(ring);
+    // Only the one with the focus.
+    expect(shadow(screen.getByRole('radio', { name: 'Español' }))).not.toEqual(ring);
+
+    await fireEvent(option(), 'blur');
+    expect(shadow(option())).not.toEqual(ring);
   });
 });
