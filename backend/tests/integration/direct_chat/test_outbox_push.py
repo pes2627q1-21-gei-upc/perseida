@@ -4,6 +4,7 @@ import os
 import uuid
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
 from app.domain.direct_chat.models import DirectMessage
@@ -68,3 +69,24 @@ async def test_tg65_offline_push_is_best_effort_after_delivery(
     assert await pending(connection, message.id) == 0
     assert [item.id for item in broadcaster.delivered] == [message.id]
     assert [item.id for _, item in push.sent] == ([] if push_failure else [message.id])
+
+
+async def test_tg740_a_pending_message_hidden_before_dispatch_is_not_delivered(
+    connection: AsyncConnection, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-740 (review de la PR #234): un lliurament pendent que la moderacio
+    # oculta mentrestant no surt pel WebSocket ni per la push amb el text
+    message = await make_message(factory)
+    await SqlDirectMessageRepository(factory).add(message)
+    await connection.execute(
+        text("UPDATE direct_messages SET hidden_at = now() WHERE id = :id"),
+        {"id": message.id},
+    )
+    broadcaster = OfflineBroadcaster()
+    push = RecordingPush()
+
+    await DirectOutboxDispatcher(factory, broadcaster, push).dispatch_once()
+
+    assert broadcaster.delivered == []
+    assert push.sent == []
+    assert await pending(connection, message.id) == 0

@@ -2,9 +2,9 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-03"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-96"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-96 i ADR-0043 (imatges de les publicacions, 03/12/2026)"
+data: "2026-12-05"
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-96"]
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-96 i ADR-0043 (imatges de les publicacions, 03/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -97,10 +97,25 @@ Entitat `app/domain/users/models.py`; taules a `app/infrastructure/users/tables.
 | `status` | `active` (per defecte), `suspended`, `banned` |
 | `created_at`, `last_login_at` | `timestamptz` |
 | `deleted_at` | nul = actiu; soft delete |
+| `suspension_reason` | motiu de la suspensió vigent, 1 a 500 caràcters (`CHECK suspension_reason_length`); nul si no és suspès (TG-78) |
+| `suspended_at` | `timestamptz`; quan es va suspendre; nul si no és suspès (TG-78) |
+| `suspended_by` | FK a `users.id` (`ON DELETE SET NULL`): administrador que el va suspendre; nul si no és suspès o si l'administrador s'ha esborrat (TG-78) |
 
 `user_identities(provider, subject, user_id, created_at)`: identitat externa (`google_sub` = `subject`), PK `(provider, subject)`, FK a `users`. A l'entitat de domini, `google_sub` és un camp de `User`; el repositori ho mapeja.
 
 **Canvi d'idioma (TG-92):** `PATCH /api/users/me` amb cos `{preferred_language}` (`ca`, `es` o `en`) canvia l'idioma preferit de qui té la sessió i retorna el perfil actualitzat com `GET /api/users/me`. L'usuari surt sempre de la sessió (`session.sub`), mai de la ruta ni del cos: els camps extra del cos (`id`, `email`, `role`) s'ignoren. Errors amb codi estable ([[0018-errors-rfc-9457-amb-codis-estables]]): 401 `INVALID_SESSION` sense sessió, 403 si el compte és suspès o esborrat, 422 `VALIDATION_ERROR` amb un valor no vàlid, `null` o absent, i 400 si el cos no es pot llegir. `User.change_language()` retorna una còpia amb l'idioma nou; el port `save_preferred_language` fa un `UPDATE` per clau primària (com `save_last_login`) i `UserService.update_language()` comparteix les comprovacions d'estat amb `get_profile`. Sense migració: la columna ja existia (TG-45). L'app el fa servir des de [[frontend#Selector d'idioma i preferència (TG-92)]].
+
+### Suspensió de comptes (TG-78)
+
+Un administrador suspèn i reactiva comptes des del panell ([[frontend#Gestió d'usuaris (TG-78)]]). Contracte dels endpoints a [[api#Administració d'usuaris (TG-78)]].
+
+- **Migració** `b7d2e5f8a031` (penja de `e5a2c8f1b7d3`): afegeix els tres camps de la taula, la FK amb `ON DELETE SET NULL` i el `CHECK` de la longitud del motiu. Upgrade i downgrade provats ([[0023-convencions-del-model-de-dades]]). No hi ha cap `CHECK` que obligui que els tres camps siguin tots nuls o tots plens: la coherència la garanteix el domini, que és l'únic que els escriu.
+- **Domini** (`app/domain/users/models.py`): `User.suspend(reason, by, at)` i `User.reactivate()` retornen una còpia (l'entitat és immutable). `suspend` aplica les regles en aquest ordre: compte esborrat o `banned` (`ACCOUNT_NOT_SUSPENDABLE`), ja suspès (`ACCOUNT_ALREADY_SUSPENDED`), un mateix (`CANNOT_SUSPEND_SELF`), un altre administrador (`CANNOT_SUSPEND_ADMIN`) i, al final, el motiu. El motiu és text escrit per una persona: es neteja amb `clean_user_text` ([[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss|ADR-0024]]), que conserva salts de línia i tabulacions, treu els caràcters de control i els invisibles perillosos i no el retalla mai; sense text visible és `SUSPENSION_REASON_EMPTY` i amb més de 500 caràcters un cop net, `SUSPENSION_REASON_TOO_LONG`. `reactivate` esborra els tres camps, és idempotent amb un compte `active` i refusa un `banned` amb `ACCOUNT_NOT_SUSPENDABLE`.
+- **Servei** (`UserAdminService`): llegeix el compte i, si és esborrat o no existeix, respon 404 `USER_NOT_FOUND` abans d'aplicar cap regla del domini. Desa **primer** la suspensió amb una escriptura condicionada a l'estat que ha llegit (`save_suspension(user, estat_esperat)`); si un altre procés l'ha canviat entremig, recarrega el compte, torna a aplicar la regla sobre l'estat nou i reintenta **una sola vegada**. Només després crida `SessionStore.revoke_all(google_sub)`.
+- **Redis caigut:** si la revocació falla, la suspensió ja és desada, es registra un avís sense dades personals i la resposta continua sent 200: l'estat es llegeix de la base de dades a cada petició i el compte rep 403 `ACCOUNT_SUSPENDED`. El refresh token viu fins que caduca però no dona accés ([[0030-protocol-websocket-i-revocacio-per-pub-sub]]).
+- **Traça** (ADR-0022): cada suspensió i reactivació registra l'acció, l'`id` de qui la fa, l'`id` de qui la rep i l'hora; mai el correu, el motiu ni el `google_sub`.
+- **Sense historial:** reactivar esborra el motiu i només hi ha la suspensió vigent. Un historial seria una US a part. No es restauren sessions en reactivar: la persona torna a iniciar sessió.
+- **Estat `banned`:** existeix i es llista i es filtra, però cap US de l'sprint 3 l'assigna.
 
 ## Xat d'esdeveniment (domini implementat)
 
@@ -175,11 +190,11 @@ Mòdul `app/{domain,application,infrastructure}/devices/` (TG-73). Decisió a [[
 
 ## Denúncia de contingut (implementat)
 
-Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona denuncia un missatge del xat d'esdeveniment, un missatge directe, una sortida o una publicació; un moderador o administrador revisa la cua des del panell. Resoldre només canvia l'estat: ocultar el contingut és una US a part (TG-740).
+Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona denuncia un missatge del xat d'esdeveniment, un missatge directe, una sortida o una publicació; un moderador o administrador revisa la cua des del panell. Revisar una denúncia (`reviewed`) oculta el contingut denunciat (TG-740); descartar-la (`dismissed`) només en canvia l'estat.
 
 | Entitat | Camps | Notes |
 |---|---|---|
-| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia |
+| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia; `hides_content` és cert si és `reviewed` (TG-740) |
 
 - **Enums:** `ReportedContentType` (`chat_message`, `direct_message`, `outing`, `post`; no hi ha `event`: un esdeveniment no es denuncia), `ReportReason` (`spam`, `harassment`, `offensive`, `other`) i `ReportStatus` (`pending`, `reviewed`, `dismissed`).
 - **Regles:** `details` s'ometen si queden buits i fan com a màxim 500 caràcters (`REPORT_DETAILS_TOO_LONG`). No es pot denunciar el contingut propi (`CANNOT_REPORT_OWN_CONTENT`, 422) ni dues vegades el mateix (`ALREADY_REPORTED`, 409), tampoc després que la primera denúncia es resolgui o es descarti. És volgut (criteri 3 de TG-80, confirmat a la review de la PR #200): una mateixa persona no pot insistir amb un contingut que moderació ja ha descartat, però altres persones sí que el poden denunciar. Només es resol una denúncia pendent: `resolve(pending)` és invàlid (`INVALID_REPORT_RESOLUTION`) i una ja resolta dona `REPORT_ALREADY_RESOLVED` (409).
@@ -187,6 +202,7 @@ Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona d
 - **Ports:** `ContentReportRepository` (`add`, `get`, `update`, `list_reports`) i `ReportableContent.find(content_type, content_id, reporter_id)`, que retorna `ReportedContent(author_id, excerpt)` o `None`. Un missatge directe d'una conversa on la denunciant no participa, o un missatge de xat d'una sala on no té accés (no està subscrita a l'esdeveniment ni participa a la sortida, la mateixa regla que el xat), dona el mateix `None` que un contingut inexistent: 404 `REPORTED_CONTENT_NOT_FOUND`, indistingible. L'accés es comprova en el moment de denunciar.
 - **Servei:** `ReportService` (`create_report`, `list_reports`, `resolve_report`); la resolució queda al log amb l'id de la denúncia, l'estat nou i el moderador.
 - **Persistència:** taula `content_reports` (migració `b7f4a2c9e815`): `id` amb `uuidv7()`, `reporter_id` amb FK a `users` `ON DELETE CASCADE`, `content_id` **sense FK** (apunta a quatre taules), `CHECK` sobre `content_type`, `reason` i `status`, `UNIQUE(reporter_id, content_type, content_id)` (cobreix la cursa de dues denúncies idèntiques) i índex `(status, created_at, id)` per a la cua ([[0023-convencions-del-model-de-dades]]). L'`UPDATE` de resoldre afegeix `AND status = 'pending'` perquè, de dues resolucions simultànies, es mantingui la primera.
+- **Ocultar (TG-740):** `chat_messages`, `direct_messages`, `outings` i `posts` tenen `hidden_at` (nul·la; migració `c4d7e2a9f740`). Si `report.hides_content`, `ContentReportRepository.update` hi posa `now()` en la mateixa transacció que el compare-and-set, només si encara és visible: una resolució que perd la cursa no oculta res. Les lectures de sortides i publicacions filtren `hidden_at IS NULL`; `ChatMessage` i `DirectMessage` porten `hidden` i les respostes de l'API en buiden el text. `ReportableContent.find` tampoc no troba un contingut ja ocultat.
 - **Cua:** de la denúncia més antiga a la més nova, amb cursor opac `(created_at, id)` i filtres per estat (per defecte `pending`) i tipus.
 
 ## Esdeveniment astronòmic (implementat)
@@ -415,7 +431,7 @@ Endpoints (privats, amb sessió; l'usuari surt de la sessió com a `GET /api/use
 | `DELETE /api/events/{event_id}/subscription` | Dona de baixa | `204`; 422 si l'identificador no és vàlid |
 | `GET /api/me/subscriptions` | Esdeveniments subscrits | `200` `EventResponse[]` ([[contracte-esdeveniments]]) |
 
-L'app els fa servir des de la pestanya Esdeveniments: l'estrella de cada fila i la pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
+L'app els fa servir des de la pestanya Esdeveniments i el mapa: l'estrella de cada fila i de la fitxa de l'esdeveniment, i la pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
 
 ## Recordatoris d'esdeveniments i registre de lliuraments (implementat)
 
@@ -455,6 +471,16 @@ Decisió de TG-669 (`GET /api/users/{user_id}`, `UserService.get_public_profile`
 - **Camps exposats:** només `id`, `display_name`, `avatar_url` i `created_at`; mai correu, idioma ni rol.
 - **Qui consulta:** cal sessió i el compte de qui fa la crida ha de ser utilitzable (403 `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`, com a `/api/users/me`).
 - `USER_NOT_FOUND` viu a `app/application/shared/error_codes.py`, compartit amb el xat directe i amb `users` (cap feature importa l'altra).
+
+## Minijoc amb reptes (implementat al backend)
+
+Mòdul `minigame` (TG-97). Codi a `app/domain/minigame`.
+
+- **`MinigameQuestion`:** tema (`constellation`, `planet` o `phenomenon`), quatre opcions diferents i l'opció correcta a la mateixa posició en els tres idiomes.
+- **`Challenge`:** qui repta, qui és reptat (mai el mateix), la ronda de 10 preguntes diferents i la data; caduca 48 hores després si no l'han acabat tots dos. Té com a molt una `Play` per jugador.
+- **`Play`:** inici (quan es dona la ronda), si és sense límit de temps i, en acabar, les respostes, la puntuació (encerts, de 0 a 10) i si ha arribat fora de temps.
+- **Resultat:** quan han jugat tots dos; guanya la puntuació més alta i, si empaten, no hi ha guanyador.
+- **Ronda (`pick_round`):** els temes es van alternant i l'ordre final es barreja. **Rècord (`beats_record`):** la primera partida el fixa; només una puntuació més alta el supera.
 
 ## Diagrama (transcripció)
 

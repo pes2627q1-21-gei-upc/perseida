@@ -1,7 +1,39 @@
 import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Protocol
 
-from app.domain.users.models import User
+from app.domain.users.models import AccountStatus, Role, User
+
+
+@dataclass(frozen=True, slots=True)
+class UserCursor:
+    """Keyset position: the ``(created_at, id)`` of the last user of a page."""
+
+    created_at: datetime
+    id: uuid.UUID
+
+
+@dataclass(frozen=True, slots=True)
+class UserListQuery:
+    """Filters and keyset page of the admin user list."""
+
+    q: str | None = None
+    status: AccountStatus | None = None
+    role: Role | None = None
+    limit: int = 20
+    cursor: UserCursor | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UserPage:
+    """A page of users and the cursor of the next one (None on the last)."""
+
+    items: list[User]
+    next_cursor: UserCursor | None = None
+    # Admin id -> name, only for the items with a ``suspended_by`` (None: no name).
+    suspended_by_names: Mapping[uuid.UUID, str | None] = field(default_factory=dict)
 
 
 class UserRepository(Protocol):
@@ -31,4 +63,18 @@ class UserRepository(Protocol):
 
     async def save_preferred_language(self, user: User) -> None:
         """Persist ``user.preferred_language``."""
+        ...
+
+
+class UserAdminRepository(Protocol):
+    async def list_users(self, query: UserListQuery) -> UserPage:
+        """Return a page of accounts matching the filters, deleted ones excluded."""
+        ...
+
+    async def save_suspension(self, user: User, expected_status: AccountStatus) -> bool:
+        """Persist ``user.status`` and the three suspension fields.
+
+        Returns True if saved; False if the stored status was no longer
+        ``expected_status``, or the account was deleted or does not exist.
+        """
         ...

@@ -13,6 +13,7 @@ export function makeMessage(n: number, overrides: Record<string, unknown> = {}) 
     author: { id: '01a1bd9a-0000-7000-8000-0000000000aa', name: 'Laia' },
     text: `Missatge ${n}`,
     sent_at: '2026-11-17T10:00:00Z',
+    hidden: false,
     ...overrides,
   };
 }

@@ -107,6 +107,43 @@ async def test_tg65_list_orders_by_last_message_newest_first(
     assert overview[1].other_user_id == EVE
 
 
+async def test_tg740_a_hidden_last_message_has_an_empty_preview(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    # The text of a message hidden by moderation never leaves the server; the app
+    # writes the notice in the language of the user.
+    conversation = await _conversation(env, ALICE, BOB)
+    await env.messages.add(
+        DirectMessage(
+            id=uuid.uuid7(),
+            conversation_id=conversation.id,
+            sender_id=BOB,
+            text="insult",
+            sent_at=T0,
+            client_message_id=uuid.uuid7(),
+            hidden=True,
+        )
+    )
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_hidden is True
+    assert overview.last_message_preview == ""
+    assert overview.last_message_sender_id == BOB
+
+
+async def test_tg740_a_visible_last_message_is_not_hidden(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    await _say(env, conversation, BOB, 1, "hola")
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_hidden is False
+    assert overview.last_message_preview == "hola"
+
+
 async def test_tg65_list_only_returns_conversations_of_the_user(
     env: DirectChatHarness, service: DirectChatService
 ) -> None:

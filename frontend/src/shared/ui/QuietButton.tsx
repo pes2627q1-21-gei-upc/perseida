@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { focusRingShadow, useTheme } from '../theme';
@@ -11,8 +11,12 @@ interface Props {
   accessibilityHint?: string;
   /** Decorative icon before the label; the label carries the meaning. */
   icon?: ReactNode;
-  /** An action is in progress: the button is announced as busy and ignores taps. */
+  /** An action is in progress: the button is announced as busy and ignores taps (it keeps the focus). */
   busy?: boolean;
+  /** Cannot be pressed (WCAG 4.1.2); say why with `accessibilityHint` and a visible text. */
+  disabled?: boolean;
+  /** Lets the caller give the focus back to the button after a dialog closes. */
+  buttonRef?: Ref<ComponentRef<typeof Pressable>>;
 }
 
 /**
@@ -26,20 +30,26 @@ export function QuietButton({
   accessibilityHint,
   icon,
   busy = false,
+  disabled = false,
+  buttonRef,
 }: Props) {
   const theme = useTheme();
   const { surface, text, focusRing } = theme.colors;
   const [focused, setFocused] = useState(false);
+  const isUnavailable = disabled || busy;
 
   return (
     <Pressable
+      ref={buttonRef}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: busy, busy }}
-      // No `disabled` prop on purpose: a disabled Pressable drops out of the keyboard order, and
-      // the button the user just pressed would lose the focus. It is announced as disabled and
-      // busy, and the press is ignored here.
+      accessibilityState={{ disabled: isUnavailable, busy }}
+      // `disabled` (cannot be used) is the real prop. `busy` is not: a disabled Pressable drops out
+      // of the keyboard order, and the button the user just pressed would lose the focus. A busy
+      // button is announced as disabled and busy, and the press is ignored here.
+      // `undefined`, not `false`: an explicit `disabled` makes Pressable overwrite the state above.
+      disabled={disabled || undefined}
       onPress={() => {
         if (!busy) onPress();
       }}
@@ -57,7 +67,7 @@ export function QuietButton({
         borderWidth: 1,
         borderColor: surface.glassBorder,
         backgroundColor: pressed ? surface.onGlass : 'transparent',
-        opacity: busy ? 0.6 : 1,
+        opacity: isUnavailable ? 0.6 : 1,
         // Keyboard focus (WCAG 2.4.7), also while busy: a busy button can still hold the focus.
         boxShadow: focused ? focusRingShadow(focusRing) : undefined,
       })}

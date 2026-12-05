@@ -2,8 +2,8 @@
 titol: Stakeholders de Perseida
 tipus: producte
 estat: vigent
-data: 2026-10-07
-us: ["TG-85"]
+data: "2026-12-02"
+us: ["TG-85", "TG-101"]
 font: "incepció 2 §3 (List of stakeholders)"
 etiquetes: [producte, stakeholders]
 ---
@@ -40,7 +40,7 @@ Cinc grups, segons la segona incepció.
 
 - **Apps competidores d'astronomia (Astrospheric, Sky Tonight, Star Walk 2, etc.)**: plataformes consolidades que volen retenir quota de mercat davant la integració vertical de Perseida.
 - **Portals sensacionalistes i mitjans d'esdeveniments astronòmics**: exploten contingut clickbait i veuen amenaçat el seu trànsit davant d'una font científica.
-- **Bots, spam i usuaris maliciosos**: intenten degradar la comunitat amb spam, publicitat o text inadequat (vegeu [[0007-moderacio-local-kev-4b-sincrona]]).
+- **Bots, spam i usuaris maliciosos**: intenten degradar la comunitat amb spam, publicitat o text inadequat (vegeu [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]).
 
 ## Enllaços
 
