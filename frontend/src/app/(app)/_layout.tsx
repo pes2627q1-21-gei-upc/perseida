@@ -8,6 +8,7 @@ import { NotificationsNotice } from '../../features/auth/components/Notification
 import { useCurrentUser } from '../../features/auth/hooks/useCurrentUser';
 import { useDeviceRegistration } from '../../features/auth/hooks/useDeviceRegistration';
 import { useSessionGuard } from '../../features/auth/hooks/useSessionGuard';
+import { registerSubscriptionExecutors } from '../../features/events/outbox';
 import { useStartupLanguage } from '../../features/language';
 import {
   HIDDEN_NESTED_ROUTES,
@@ -15,12 +16,22 @@ import {
   TAB_CONFIG,
 } from '../../features/navigation/navigationConfig';
 import { useReminderNavigation } from '../../features/notifications/hooks/useReminderNavigation';
+import { registerOutingExecutors } from '../../features/outings/outbox';
+import { registerPostExecutors } from '../../features/posts/outbox';
+import { registerQuizExecutors } from '../../features/quiz/outbox';
 import { OfflineBanner } from '../../shared/offline/OfflineBanner';
 import { useOutboxSync } from '../../shared/offline/useOutboxSync';
-import { useTheme } from '../../shared/theme';
+import { tabBarHeight, useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
+import { ToastHost } from '../../shared/ui/Toast';
 
 export { SESSION_REFRESH_INTERVAL_MS } from '../../features/auth/hooks/useSessionGuard';
+
+// TG-66: once, before any drain, how each kind kept in the outbox is sent.
+registerOutingExecutors();
+registerPostExecutors();
+registerSubscriptionExecutors();
+registerQuizExecutors();
 
 // Floating glass bar over the scene: purely visual, left out of mutation testing on purpose
 // (convencions/testing.md, «Mutation testing»). Screens keep clear of it with useTabBarInset.
@@ -84,7 +95,7 @@ export default function AppLayout() {
             tabBarStyle: {
               ...TAB_BAR_FRAME,
               // The default 49 dp cuts the caption label: room for a 48 dp target plus its label.
-              height: theme.touch.min + theme.typography.caption.lineHeight + insets.bottom,
+              height: tabBarHeight(insets.bottom),
               backgroundColor: reduceTransparency
                 ? theme.colors.surface.glassSolid
                 : theme.colors.surface.glass,
@@ -147,6 +158,7 @@ export default function AppLayout() {
           ))}
         </Tabs>
       </NotificationsNotice>
+      <ToastHost />
     </OfflineBanner>
   );
 }

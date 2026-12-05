@@ -204,4 +204,19 @@ describe('locales', () => {
       }
     },
   );
+  it.each([
+    ['ca', ca, "Desat. S'enviarà quan tornis a tenir connexió."],
+    ['es', es, 'Guardado. Se enviará cuando vuelvas a tener conexión.'],
+    ['en', en, "Saved. It will be sent when you're back online."],
+  ])('%s says a write was kept to send later (TG-66)', (_language, locale, text) => {
+    expect((locale.offline as Record<string, string>).saved).toBe(text);
+  });
+
+  it.each([
+    ['ca', ca, 'Resposta desada. Veuràs el resultat quan tinguis connexió.'],
+    ['es', es, 'Respuesta guardada. Verás el resultado cuando tengas conexión.'],
+    ['en', en, "Answer saved. You'll see the result when you're back online."],
+  ])('%s says the answer to the quiz was kept to send later (TG-66)', (_language, locale, text) => {
+    expect((locale.offline as Record<string, string>).quizSaved).toBe(text);
+  });
 });

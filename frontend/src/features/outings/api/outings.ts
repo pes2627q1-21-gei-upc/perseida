@@ -78,9 +78,10 @@ export async function leaveOuting(id: string): Promise<void> {
   });
 }
 
-export async function deleteOuting(id: string): Promise<void> {
+/** With `clientUpdatedAt`, only if the outing did not change after it (last-write-wins, TG-66). */
+export async function deleteOuting(id: string, clientUpdatedAt?: string): Promise<void> {
   await api.DELETE('/api/outings/{outing_id}', {
-    params: { path: { outing_id: id } },
+    params: { path: { outing_id: id }, query: { client_updated_at: clientUpdatedAt } },
     headers: await authHeaders(),
   });
 }

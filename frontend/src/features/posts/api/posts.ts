@@ -23,29 +23,36 @@ export async function listEventPosts(eventId: string, cursor?: string): Promise<
   return data;
 }
 
-export async function createPost(eventId: string, text: string): Promise<Post> {
+/** The client_id makes a create sent twice (a retry) create it only once (TG-66). */
+export async function createPost(eventId: string, text: string, clientId?: string): Promise<Post> {
   const { data, response } = await api.POST('/api/events/{event_id}/posts', {
     params: { path: { event_id: eventId } },
-    body: { text },
+    body: { text, client_id: clientId },
     headers: await authHeaders(),
   });
   if (!data) throw invalidResponse(response.status);
   return data;
 }
 
-export async function updatePost(postId: string, text: string): Promise<Post> {
+/** Only if the post did not change after `clientUpdatedAt` (last-write-wins, TG-66). */
+export async function updatePost(
+  postId: string,
+  text: string,
+  clientUpdatedAt?: string,
+): Promise<Post> {
   const { data, response } = await api.PATCH('/api/posts/{post_id}', {
     params: { path: { post_id: postId } },
-    body: { text },
+    body: { text, client_updated_at: clientUpdatedAt },
     headers: await authHeaders(),
   });
   if (!data) throw invalidResponse(response.status);
   return data;
 }
 
-export async function deletePost(postId: string): Promise<void> {
+/** Only if the post did not change after `clientUpdatedAt` (last-write-wins, TG-66). */
+export async function deletePost(postId: string, clientUpdatedAt?: string): Promise<void> {
   await api.DELETE('/api/posts/{post_id}', {
-    params: { path: { post_id: postId } },
+    params: { path: { post_id: postId }, query: { client_updated_at: clientUpdatedAt } },
     headers: await authHeaders(),
   });
 }

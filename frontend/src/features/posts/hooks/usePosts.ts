@@ -1,6 +1,13 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import type { AppError } from '../../../shared/errors';
+import { newClientId, sendOrQueue, whenSent } from '../../offline/sendOrQueue';
 import {
   type Post,
   type PostPage,
@@ -43,26 +50,99 @@ function useInvalidateEventPosts(eventId: string) {
   return () => queryClient.invalidateQueries({ queryKey: postKeys.list(eventId) });
 }
 
+/** Changes the posts of the cached list of the event (TG-66, kept offline). */
+export function changePosts(
+  client: QueryClient,
+  eventId: string,
+  change: (items: Post[]) => Post[],
+) {
+  client.setQueryData<InfiniteData<PostPage>>(
+    postKeys.list(eventId),
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) => ({ ...page, items: change(page.items) })),
+      },
+  );
+}
+
+/**
+ * The writes go to the API with connection and to the outbox without it (TG-66): then they
+ * resolve null. Kept offline, a new post is not shown until it is sent: the server decides the
+ * order.
+ */
 export function useCreatePost(eventId: string) {
+  const client = useQueryClient();
   const invalidate = useInvalidateEventPosts(eventId);
-  return useMutation<Post, AppError, string>({
-    mutationFn: (text) => createPost(eventId, text),
-    onSuccess: invalidate,
+  return useMutation<Post | null, AppError, string>({
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
+    mutationFn: (text) => {
+      const clientId = newClientId();
+      return sendOrQueue(
+        client,
+        {
+          kind: 'post.create',
+          resourceKey: clientId,
+          payload: { event_id: eventId, text, client_id: clientId },
+          idempotencyKey: clientId,
+        },
+        () => createPost(eventId, text, clientId),
+      );
+    },
+    onSuccess: whenSent(invalidate),
   });
 }
 
+/** Kept offline, the new text shows in the list at once. */
 export function useUpdatePost(eventId: string) {
+  const client = useQueryClient();
   const invalidate = useInvalidateEventPosts(eventId);
-  return useMutation<Post, AppError, { postId: string; text: string }>({
-    mutationFn: ({ postId, text }) => updatePost(postId, text),
-    onSuccess: invalidate,
+  return useMutation<Post | null, AppError, { postId: string; text: string }>({
+    networkMode: 'always',
+    mutationFn: async ({ postId, text }) => {
+      const clientUpdatedAt = new Date().toISOString();
+      const updated = await sendOrQueue(
+        client,
+        {
+          kind: 'post.update',
+          resourceKey: postId,
+          payload: { event_id: eventId, text, client_updated_at: clientUpdatedAt },
+        },
+        () => updatePost(postId, text, clientUpdatedAt),
+      );
+      if (updated === null) {
+        changePosts(client, eventId, (items) =>
+          items.map((post) => (post.id === postId ? { ...post, text } : post)),
+        );
+      }
+      return updated;
+    },
+    onSuccess: whenSent(invalidate),
   });
 }
 
+/** Kept offline, the post goes out of the list at once. */
 export function useDeletePost(eventId: string) {
+  const client = useQueryClient();
   const invalidate = useInvalidateEventPosts(eventId);
-  return useMutation<void, AppError, string>({
-    mutationFn: deletePost,
-    onSuccess: invalidate,
+  return useMutation<void | null, AppError, string>({
+    networkMode: 'always',
+    mutationFn: async (postId) => {
+      const clientUpdatedAt = new Date().toISOString();
+      const deleted = await sendOrQueue(
+        client,
+        {
+          kind: 'post.delete',
+          resourceKey: postId,
+          payload: { event_id: eventId, client_updated_at: clientUpdatedAt },
+        },
+        () => deletePost(postId, clientUpdatedAt),
+      );
+      if (deleted === null)
+        changePosts(client, eventId, (items) => items.filter((post) => post.id !== postId));
+      return deleted;
+    },
+    onSuccess: whenSent(invalidate),
   });
 }
