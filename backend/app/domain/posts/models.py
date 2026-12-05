@@ -28,7 +28,13 @@ class PostAuthor(BaseModel):
 
 
 class Post(BaseModel):
-    """A text publication created by a user under an astronomical event."""
+    """A text publication created by a user under an astronomical event.
+
+    ``updated_at`` is the time of the last write (the creation or the last edit),
+    the one last-write-wins compares (TG-66). ``client_id`` is the optional
+    idempotency key the client sent on creating it: a resend with the same key
+    returns this post instead of a new one.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -38,6 +44,8 @@ class Post(BaseModel):
     text: str
     created_at: AwareDatetime
     edited_at: AwareDatetime | None = None
+    updated_at: AwareDatetime
+    client_id: uuid.UUID | None = None
 
     @field_validator("text")
     @classmethod
@@ -61,25 +69,36 @@ class Post(BaseModel):
         text: str,
         id: uuid.UUID | None = None,
         now: AwareDatetime | None = None,
+        client_id: uuid.UUID | None = None,
     ) -> Self:
-        """Create a new post instance with generated UUIDv7 and UTC timestamp."""
+        """Create a new post instance with generated UUIDv7 and UTC timestamp.
+
+        It was last updated when it was created.
+        """
+        created_at = now or datetime.now(UTC)
         return cls(
             id=id or uuid.uuid7(),
             event_id=event_id,
             author=author,
             text=text,
-            created_at=now or datetime.now(UTC),
+            created_at=created_at,
+            updated_at=created_at,
+            client_id=client_id,
         )
 
-    def edit(self, new_text: str, *, edited_at: AwareDatetime | None = None) -> Self:
-        """Return a copy with updated text and edited_at timestamp."""
+    def edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
+        """Return a copy with ``new_text``, edited and last updated ``at`` (now if
+        not given)."""
+        written_at = at or datetime.now(UTC)
         return self.__class__(
             id=self.id,
             event_id=self.event_id,
             author=self.author,
             text=new_text,
             created_at=self.created_at,
-            edited_at=edited_at or datetime.now(UTC),
+            edited_at=written_at,
+            updated_at=written_at,
+            client_id=self.client_id,
         )
 
 

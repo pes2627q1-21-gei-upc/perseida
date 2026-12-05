@@ -482,6 +482,35 @@ El CD compila el panell i el deixa al volum `admin_dist`; no es fa res a mà.
 
 Test: `bash infra/scripts/test-admin-dist.sh` (cal Docker; la CI l'executa al job `proxy`). Fa servir un volum de prova i no toca mai el de producció.
 
+### Base de dades local de l'app web (expo-sqlite, TG-66)
+
+L'app guarda una base de dades SQLite local també a la web (React Native Web, el mateix paquet que el panell d'administració). `expo-sqlite` executa SQLite com a WebAssembly en un worker i necessita `SharedArrayBuffer`, així que la pàgina ha d'estar aïllada entre orígens. El bloc `location ^~ /admin/` de `nginx-proxy-manager/static.conf` hi afegeix:
+
+- `Cross-Origin-Embedder-Policy: credentialless` (al costat del `Cross-Origin-Opener-Policy: same-origin` que ja hi era). `credentialless`, no `require-corp`: les imatges de tercers sense `Cross-Origin-Resource-Policy` (APOD, tessel·les del mapa, avatars de Google) es continuen carregant, només que sense galetes. Safari no suporta `credentialless`: allà la pàgina no queda aïllada.
+- `'wasm-unsafe-eval'` a `script-src`: permet compilar WebAssembly; `eval()` continua bloquejat.
+- `worker-src 'self' blob:`: amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des d'un URL `blob:`, que `script-src` no permet; sense aquesta directiva la base no s'obre mai i no surt cap error. Només afecta els workers.
+- Un `location ~* \.wasm$` niat que serveix els `.wasm` com a `application/wasm`: el `mime.types` de la imatge de NPM no té `wasm` i els enviaria com a `application/octet-stream`. Un `.wasm` que no és al paquet dona 404.
+
+En desenvolupament, `frontend/metro.config.js` envia les mateixes dues capçaleres des del servidor de Metro i empaqueta els `.wasm` com a asset (documentació d'Expo, expo-sqlite, *Web setup*).
+
+**Després del primer desplegament que ho porti**, torna a enganxar el `static.conf` nou a *Advanced* (substitueix la còpia vella, no n'afegeixis una segona) i comprova:
+
+```bash
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -i '^cross-origin'
+# Cross-Origin-Opener-Policy: same-origin
+# Cross-Origin-Embedder-Policy: credentialless
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "script-src [^;]*"
+# script-src 'self' 'wasm-unsafe-eval'
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "worker-src [^;]*"
+# worker-src 'self' blob:
+curl -sI "https://perseida.duckdns.org:40431/admin/assets/<camí del .wasm al paquet>" | grep -i '^content-type'
+# Content-Type: application/wasm
+```
+
+El camí del `.wasm` és al paquet (`find <paquet> -name '*.wasm'` després d'`expo export --platform web`). A la consola del navegador de `/admin/`, `crossOriginIsolated` ha de ser `true` (Chrome, Edge, Firefox).
+
+Test: `bash infra/scripts/test-admin-headers.sh` (cal Docker; la CI l'executa al job `proxy`). Serveix un paquet de prova amb `static.conf` i el `mime.types` de la imatge de NPM.
+
 ### Volums
 
 - `media_data` és compartit: `api` hi escriu la multimèdia dels usuaris i NPM el munta en lectura a `/media`.

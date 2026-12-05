@@ -143,6 +143,14 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `POST_TEXT_TOO_LONG` | 422 | `ValidationError` | No | El text pot tenir com a màxim 1.000 caràcters. | El texto puede tener como máximo 1.000 caracteres. | The text can be at most 1,000 characters long. | domain/posts |
 | `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més resultats. Torna-ho a provar. | No se han podido cargar más resultados. Vuelve a intentarlo. | More results could not be loaded. Try again. | application/posts, application/outings (TG-644) |
 
+## Codis de les escriptures sense connexió (TG-66)
+
+Codi i textos ca/es/en aprovats per Raquel (04/12/2026, TG-66). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `STALE_WRITE` | 409 | `StaleWriteError` (`ConflictError`, amb `current`) | No | Aquest contingut s'ha canviat en un altre lloc mentre no tenies connexió. Ara veus la versió més recent. | Este contenido se ha cambiado en otro lugar mientras no tenías conexión. Ahora ves la versión más reciente. | This content was changed elsewhere while you were offline. You're now seeing the latest version. | domain/shared (`last_write_wins`); el llancen els repositoris de posts i outings en un `PATCH` o `DELETE` amb `client_updated_at` més antic que l'`updated_at` desat |
+
 ## Codis de les subscripcions a esdeveniments (TG-53)
 
 Textos aprovats per la persona responsable (TG-53, 17/11/2026). `EVENT_NOT_FOUND` és a la secció de TG-628 i també el llança `application/events` (subscripcions).

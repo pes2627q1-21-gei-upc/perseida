@@ -2,7 +2,7 @@ import base64
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -15,6 +15,7 @@ from app.application.shared.errors import (
 from app.domain.posts.models import Post, PostAuthor, PostCursor
 from app.domain.posts.ports import EventLookup, PostRepository, PostWriteRateLimiter
 from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.shared.last_write_wins import effective_write_time
 
 logger = logging.getLogger(__name__)
 
@@ -95,11 +96,19 @@ class PostService:
         event_id: uuid.UUID,
         author: PostAuthor,
         text: str,
+        *,
+        client_id: uuid.UUID | None = None,
     ) -> Post:
-        """Create a new post for an event."""
+        """Create a new post for an event.
+
+        A resend with a ``client_id`` the author already used returns the post
+        created the first time (TG-66), without storing another one.
+        """
         if not await self._events.exists(event_id):
             raise NotFoundError("EVENT_NOT_FOUND", f"Event {event_id} does not exist")
-        post = Post.create(event_id=event_id, author=author, text=text)
+        post = Post.create(
+            event_id=event_id, author=author, text=text, client_id=client_id
+        )
         return await self._posts.create(post)
 
     async def list_posts(
@@ -129,23 +138,51 @@ class PostService:
         post_id: uuid.UUID,
         author_id: uuid.UUID,
         new_text: str,
+        *,
+        client_updated_at: datetime | None = None,
     ) -> Post:
-        """Update the text of an existing post. Only the author is allowed."""
+        """Update the text of an existing post. Only the author is allowed.
+
+        Last-write-wins (TG-66): the edit is stamped with ``client_updated_at``
+        (capped at now; now if not given) and is applied only if the stored post
+        is not newer.
+
+        Raises:
+            RateLimitedError: too many writes of the author.
+            NotFoundError: the post does not exist.
+            ForbiddenError: the post is not of ``author_id``.
+            StaleWriteError: the stored post is newer than the edit.
+        """
         await self._check_write_rate(author_id)
         post = await self._posts.get_by_id(post_id)
         if post is None:
             raise NotFoundError("POST_NOT_FOUND", f"Post {post_id} does not exist")
         if post.author.id != author_id:
             raise ForbiddenError("POST_FORBIDDEN", "Only the author can edit this post")
-        updated = post.edit(new_text)
+        updated = post.edit(
+            new_text,
+            at=effective_write_time(client_updated_at, datetime.now(UTC)),
+        )
         return await self._posts.update(updated)
 
     async def delete_post(
         self,
         post_id: uuid.UUID,
         author_id: uuid.UUID,
+        *,
+        client_updated_at: datetime | None = None,
     ) -> None:
-        """Delete an existing post. Only the author is allowed."""
+        """Delete an existing post. Only the author is allowed.
+
+        Last-write-wins (TG-66): the delete is applied only if the stored post is
+        not newer than ``client_updated_at`` (capped at now; now if not given).
+
+        Raises:
+            RateLimitedError: too many writes of the author.
+            NotFoundError: the post does not exist.
+            ForbiddenError: the post is not of ``author_id``.
+            StaleWriteError: the stored post is newer than the delete.
+        """
         await self._check_write_rate(author_id)
         post = await self._posts.get_by_id(post_id)
         if post is None:
@@ -154,4 +191,6 @@ class PostService:
             raise ForbiddenError(
                 "POST_FORBIDDEN", "Only the author can delete this post"
             )
-        await self._posts.delete(post_id)
+        await self._posts.delete(
+            post_id, at=effective_write_time(client_updated_at, datetime.now(UTC))
+        )

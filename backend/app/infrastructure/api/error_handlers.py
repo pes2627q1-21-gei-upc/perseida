@@ -21,6 +21,7 @@ from app.domain.shared.errors import (
     ConflictError,
     DomainError,
     NotFoundError,
+    StaleWriteError,
     ValidationError,
 )
 from app.infrastructure.api.correlation import get_correlation_id
@@ -123,7 +124,14 @@ async def _handle_domain_or_application_error(
     headers = None
     if isinstance(exc, RateLimitedError) and exc.retry_after is not None:
         headers = {"Retry-After": str(exc.retry_after)}
-    return problem_response(request, status, exc.code, exc.message, headers=headers)
+    extensions = None
+    # The router puts in ``current`` the stored resource already serialized with
+    # its response schema (TG-66); a domain object is never sent as it is.
+    if isinstance(exc, StaleWriteError) and isinstance(exc.current, dict):
+        extensions = {"current": exc.current}
+    return problem_response(
+        request, status, exc.code, exc.message, headers=headers, extensions=extensions
+    )
 
 
 async def _handle_validation_error(request: Request, exc: Exception) -> Response:

@@ -11,6 +11,7 @@ from sqlalchemy import (
     Index,
     String,
     Table,
+    UniqueConstraint,
     Uuid,
     text,
 )
@@ -47,6 +48,9 @@ class OutingRow(SQLModel, table=True):
         # The upcoming list filters by start, optionally by event or author.
         Index("ix_outings_event_id_starts_at", "event_id", "starts_at"),
         Index("ix_outings_author_id_starts_at", "author_id", "starts_at"),
+        # Idempotent create (TG-66): one client_id per author; NULLs never collide.
+        # It also serves the lookup by (author, client_id).
+        UniqueConstraint("author_id", "client_id"),
     )
 
     id: uuid.UUID = Field(
@@ -94,6 +98,10 @@ class OutingRow(SQLModel, table=True):
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=text("now()")
         )
+    )
+    # Idempotency key the client sent on creating the outing (TG-66).
+    client_id: uuid.UUID | None = Field(
+        default=None, sa_column=Column(Uuid(), nullable=True)
     )
 
 

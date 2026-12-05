@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     String,
+    UniqueConstraint,
     Uuid,
 )
 from sqlalchemy import (
@@ -31,6 +32,9 @@ class PostRow(SQLModel, table=True):
             sa_text("created_at DESC"),
             sa_text("id DESC"),
         ),
+        # Idempotent create (TG-66): one client_id per author; NULLs never collide.
+        # It also serves the lookup by (author, client_id).
+        UniqueConstraint("user_id", "client_id"),
     )
 
     id: uuid.UUID = Field(
@@ -61,4 +65,17 @@ class PostRow(SQLModel, table=True):
     edited_at: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    # Time of the last write, compared by last-write-wins (TG-66). NOT NULL in the
+    # table; optional here so a row can be built without it (the
+    # mapper then uses COALESCE(edited_at, created_at), as the migration did).
+    updated_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
+        ),
+    )
+    # Idempotency key the client sent on creating the post (TG-66).
+    client_id: uuid.UUID | None = Field(
+        default=None, sa_column=Column(Uuid(), nullable=True)
     )
