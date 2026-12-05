@@ -362,8 +362,25 @@ describe('LanguageMenu placement (TG-95 criteri 3)', () => {
 describe('LanguageMenu tells the change in a live region (TG-95 criteri 8)', () => {
   const isPolite = (props: Record<string, unknown>) =>
     props.accessibilityLiveRegion === 'polite' || props['aria-live'] === 'polite';
+  let afterTest: (() => void) | undefined;
 
-  it('TG-95 Criteri 8: after choosing English, a polite live region says it, in English', async () => {
+  afterEach(() => {
+    afterTest?.();
+    afterTest = undefined;
+  });
+
+  it('TG-95 Criteri 8: on the web, after choosing English, a polite live region says it, in English, only to the screen reader', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    // No DOM in Jest: the open menu listens to Escape on this minimal document.
+    const realDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { addEventListener: jest.fn(), removeEventListener: jest.fn() },
+    });
+    afterTest = () => {
+      if (realDocument) Object.defineProperty(globalThis, 'document', realDocument);
+      else Reflect.deleteProperty(globalThis, 'document');
+    };
     accountAnswers('en');
     await renderMenu();
     await openMenu();
@@ -371,12 +388,32 @@ describe('LanguageMenu tells the change in a live region (TG-95 criteri 8)', () 
     await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
 
     const message = screen.getByText('Language changed to English');
-    let live = false;
-    for (let node: typeof message | null = message; node && !live; node = node.parent) {
-      live = isPolite(node.props as Record<string, unknown>);
-    }
-    expect(live).toBe(true);
+    let region: typeof message | null = message;
+    while (region && !isPolite(region.props as Record<string, unknown>)) region = region.parent;
+    expect(region).not.toBeNull();
+    // Visually hidden (sr-only): it must not cover the content until the next tap.
+    expect(flat(region!.props.style)).toEqual(
+      expect.objectContaining({ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }),
+    );
   });
+
+  it.each(['ios', 'android'] as const)(
+    'TG-95 Criteri 8: on %s the change is only announced, with no text on the screen',
+    async (os) => {
+      jest.replaceProperty(Platform, 'OS', os);
+      accountAnswers('en');
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      announce.mockClear();
+      await renderMenu();
+      await openMenu();
+
+      await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
+
+      expect(screen.queryByText('Language changed to English')).not.toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith('Language changed to English');
+    },
+  );
 });
 
 // TG-95 criteri 9 (WCAG 2.4.7): the keyboard sees where it is, with the ring of the theme, as
