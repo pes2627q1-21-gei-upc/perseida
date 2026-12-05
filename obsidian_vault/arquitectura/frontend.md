@@ -383,6 +383,14 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 - **Límit conegut:** a la web sense aïllament entre orígens, el magatzem és en memòria i la cua no sobreviu a un reinici (acceptat, ADR-0042).
 - **`dm.typing`** no s'encua mai (`sendEphemeral`).
 
+**PR 5a (tasca #793, cache de lectura).** La cache de lectura és `query_cache` (`shared/offline/queryPersistence.ts`), amb `dehydrate`/`hydrate` de TanStack Query i sense dependències noves:
+
+- **Llista blanca per prefix** (`isPersistedQuery`): esdeveniments actius i per data (`events.active`, `events.upcoming`), sortides (`outings.list`, `outings.detail`), missatges de sala i directe (`chat.messages`, `chat.room`, `direct-chat.messages`), APOD (`apod.today`), perfil propi i assoliments (`profile.me`, `achievements.me`) i `users.me`. **Fora:** cerca, subscripcions, llista de xats, converses directes, perfils públics i admin. Les mutacions no es persisteixen mai.
+- **Per usuari:** cada fila porta el `user_id` de la persona. `findCachedUserId()` troba la persona en arrencada en fred sense xarxa a partir de la fila `users.me`; el logout buida la taula (`wipeOfflineDb`).
+- **Cablejat** (`useQueryPersistence(isReady, userId)`, a `(app)/_layout.tsx`): restaura en arrencar i persisteix quan es coneix la persona; en canviar-la desubscriu l'anterior. Si `userId` arriba ja al primer render, persisteix però no restaura (decisió del subagent, no fixada per la persona). Els errors de la cache s'ignoren: la cache és optimització.
+- **Web sense aïllament (Safari):** no-op, com la cua (acceptat, ADR-0042).
+- **Pendent a 5b:** l'indicador «actualitzat el…» i la UI de pendents, fallides i conflictes.
+
 ## Panell d'administració
 
 SPA amb React Native Web: gestió i suspensió d'usuaris, supervisió d'esdeveniments publicats, mètriques d'ús i cua de revisió d'informes. Accés per rol. El bundle estàtic el serveix [[nginx-proxy-manager]] ([[0009-nginx-proxy-manager-serveix-media-i-spa-admin]]).
