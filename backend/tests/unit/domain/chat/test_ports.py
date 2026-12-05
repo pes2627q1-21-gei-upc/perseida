@@ -1,10 +1,12 @@
 import uuid
+from typing import get_type_hints
 
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
 from app.domain.chat.ports import (
     ChatRepository,
     EventSubscriptions,
 )
+from app.domain.moderation.models import Verdict
 from app.domain.shared.ports import MessageModerator, SendRateLimiter
 from tests.unit.domain.chat.fakes import (
     ApprovingModerator,
@@ -94,7 +96,12 @@ async def test_moderator_approves_everything() -> None:
     # TG-64 criteri 6
     moderator: MessageModerator = ApprovingModerator()
 
-    assert (await moderator.moderate("hola")).approved is True
+    assert await moderator.moderate("hola") is Verdict.ALLOW
+
+
+def test_tg81_the_moderator_port_answers_with_a_verdict() -> None:
+    # TG-81 criteri 9: allow o flagged, sense res del format HTTP del servei
+    assert get_type_hints(MessageModerator.moderate)["return"] is Verdict
 
 
 async def test_rate_limiter_refuses_after_the_limit() -> None:
