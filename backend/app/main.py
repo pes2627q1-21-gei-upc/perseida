@@ -27,6 +27,8 @@ from app.infrastructure.asteroids.dependencies import build_jpl_client, jpl_time
 from app.infrastructure.asteroids.router import router as asteroids_router
 from app.infrastructure.auth.config import AuthSettings
 from app.infrastructure.auth.dependencies import build_auth_service
+from app.infrastructure.auth.e2e_router import E2ESettings
+from app.infrastructure.auth.e2e_router import router as e2e_auth_router
 from app.infrastructure.auth.router import router as auth_router
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_cache import RedisCache
@@ -302,6 +304,8 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(apod_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
+    if E2ESettings().e2e_login_enabled:
+        app.include_router(e2e_auth_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
     app.include_router(users_admin_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
