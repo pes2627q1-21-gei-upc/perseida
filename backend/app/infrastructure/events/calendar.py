@@ -3,6 +3,7 @@ from datetime import UTC, timedelta
 from icalendar import Calendar, Event, vGeo
 
 from app.domain.events.models import AstronomicalEvent
+from app.domain.shared.text import safe_https_url
 
 PRODID = "-//Perseida//Events//EN"
 INSTANT_EVENT_DURATION = timedelta(hours=1)
@@ -29,9 +30,10 @@ class IcalEventCalendarRenderer:
         vevent.add("DTSTART", start)
         vevent.add("DTEND", end)
         vevent.add("SUMMARY", event.title)
-        if event.source_url is not None and event.source_url.startswith("https://"):
-            description = f"{description}\n{event.source_url}"
-            vevent.add("URL", event.source_url)
+        link = safe_https_url(event.source_url)
+        if link is not None:
+            description = f"{description}\n{link}"
+            vevent.add("URL", link)
         vevent.add("DESCRIPTION", description)
         vevent.add("CATEGORIES", [event.category.value])
         if event.location is not None:
