@@ -303,6 +303,12 @@ class BackupBeforeDowngradeTest(DeployBackupBase):
 
 
 class E2EProductionSafetyTest(DeployBackupBase):
+    def test_tg361_export_syntax_also_rejected(self) -> None:
+        (self.work / ".env").write_text("export E2E_LOGIN_ENABLED=true\n", encoding="utf-8")
+        done = self.run_deploy(NEW_TAG)
+        self.assertNotEqual(done.returncode, 0, self.output(done))
+        self.assertEqual(self.calls(), [])
+
     def test_tg361_enabled_e2e_login_stops_before_docker(self) -> None:
         (self.work / ".env").write_text("E2E_LOGIN_ENABLED='true'\n", encoding="utf-8")
         done = self.run_deploy(NEW_TAG)
