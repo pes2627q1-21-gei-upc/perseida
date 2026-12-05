@@ -211,6 +211,94 @@
     },
     "topBar": {
       "label": "Panel top bar"
+    },
+    "users": {
+      "title": "Users",
+      "search": {
+        "label": "Search users",
+        "placeholder": "Search by name or email"
+      },
+      "filter": {
+        "label": "Filter by status",
+        "all": "All",
+        "active": "Active",
+        "suspended": "Suspended",
+        "banned": "Blocked"
+      },
+      "list": {
+        "label": "List of users"
+      },
+      "loading": "Loading the users",
+      "empty": {
+        "none": "There are no users yet.",
+        "filtered": "No users match these criteria."
+      },
+      "retry": "Try again",
+      "retryHint": "Load the users again",
+      "loadMore": "Load more",
+      "count_one": "{{count}} user",
+      "count_other": "{{count}} users",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "status": "Status",
+        "memberSince": "Member since"
+      },
+      "role": {
+        "user": "Stargazer",
+        "moderator": "Moderator",
+        "admin": "Administrator"
+      },
+      "status": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "banned": "Blocked"
+      },
+      "noName": "No name",
+      "suspension": {
+        "reason": "Reason: {{reason}}",
+        "on": "Suspended on {{date}}",
+        "by": "by {{name}}",
+        "byAdmin": "by an administrator"
+      },
+      "actions": {
+        "suspend": "Suspend",
+        "reactivate": "Reactivate",
+        "disabled": {
+          "self": "You cannot suspend yourself.",
+          "admin": "Another administrator cannot be suspended."
+        }
+      },
+      "suspendDialog": {
+        "title": "Suspend the account",
+        "message": "You are about to suspend {{name}}'s account. They will not be able to use the app until you reactivate it.",
+        "reasonLabel": "Reason for the suspension",
+        "reasonPlaceholder": "Explain why the account is suspended",
+        "counter": "{{count}}/{{max}}",
+        "errors": {
+          "required": "Enter the reason for the suspension.",
+          "tooLong": "The reason cannot be longer than {{max}} characters.",
+          "invalid": "The reason is not valid."
+        },
+        "continue": "Continue",
+        "cancel": "Cancel",
+        "back": "Back",
+        "confirmTitle": "Suspend this account?",
+        "confirmMessage": "{{name}}'s account will be suspended for this reason: {{reason}}",
+        "confirm": "Suspend the account"
+      },
+      "reactivateDialog": {
+        "title": "Reactivate this account?",
+        "message": "{{name}}'s account will be active again.",
+        "confirm": "Reactivate",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "suspended": "{{name}}'s account has been suspended.",
+        "reactivated": "{{name}}'s account has been reactivated.",
+        "reactivated_consonant": "{{name}}'s account has been reactivated."
+      }
     }
   },
   "apod": {
@@ -253,7 +341,8 @@
       "failed": "The message could not be sent.",
       "uncertain": "The message may have been sent already. If you retry, it won't be duplicated.",
       "retry": "Retry",
-      "discard": "Discard"
+      "discard": "Discard",
+      "hidden": "Message hidden by moderation"
     },
     "composer": {
       "label": "Write a message",
@@ -389,9 +478,23 @@
     "CONVERSATION_NOT_FOUND": "This conversation doesn't exist.",
     "USER_BLOCKED": "You can't send messages in this conversation right now.",
     "DIRECT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
+    "CANNOT_SUSPEND_SELF": "You can't suspend your own account.",
+    "CANNOT_SUSPEND_ADMIN": "An administrator account can't be suspended.",
+    "ACCOUNT_ALREADY_SUSPENDED": "This account is already suspended.",
+    "ACCOUNT_NOT_SUSPENDABLE": "A blocked or deleted account can't be suspended or reactivated.",
+    "INVALID_USER_CURSOR": "The requested page isn't valid. Please reload the list.",
+    "SUSPENSION_REASON_EMPTY": "The reason is required.",
+    "SUSPENSION_REASON_TOO_LONG": "The reason can't be longer than 500 characters.",
     "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
     "SUPERVISION_INVALID_RANGE": "The end date can't be before the start date.",
     "OUTING_AUTHOR_CANNOT_LEAVE": "The organiser cannot leave the outing. If you are not going, delete it.",
+    "MINIGAME_CANNOT_CHALLENGE_SELF": "You can't challenge yourself.",
+    "MINIGAME_NO_CONVERSATION": "You can only challenge someone you have a conversation with.",
+    "MINIGAME_CHALLENGE_NOT_FOUND": "This challenge doesn't exist.",
+    "MINIGAME_CHALLENGE_EXPIRED": "This challenge has expired.",
+    "MINIGAME_ALREADY_PLAYED": "You've already played this challenge.",
+    "MINIGAME_NOT_STARTED": "The game hasn't started. Open the challenge again.",
+    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again.",
     "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
     "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
     "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while."
@@ -640,7 +743,6 @@
     }
   },
   "quiz": {
-    "backHome": "Back to home",
     "loadingLabel": "Loading the question of the day",
     "optionsLabel": "Answer options",
     "questionChanged": "The question has changed because it is a new day. This is the new one.",

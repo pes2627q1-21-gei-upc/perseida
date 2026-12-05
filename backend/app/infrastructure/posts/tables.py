@@ -66,3 +66,8 @@ class PostRow(SQLModel, table=True):
     image_path: str | None = Field(
         default=None, sa_column=Column(String(255), nullable=True)
     )
+    # Hidden by moderation when a report of it is reviewed (TG-740); nobody sees it.
+    hidden_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )

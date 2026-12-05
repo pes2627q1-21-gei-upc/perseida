@@ -506,3 +506,45 @@ async def test_save_changes_and_clears_the_place(
     assert changed.outing.place == cafe
     assert cleared is not None
     assert cleared.outing.place is None
+
+
+# --- hidden by moderation: TG-740 criteri 3 ------------------------------------
+
+
+async def _hide(connection: AsyncConnection, outing: Outing) -> None:
+    await connection.execute(
+        text("UPDATE outings SET hidden_at = now() WHERE id = :id"), {"id": outing.id}
+    )
+
+
+async def test_tg740_a_hidden_outing_is_not_found(
+    repo: SqlOutingRepository,
+    factory: async_sessionmaker[AsyncSession],
+    connection: AsyncConnection,
+) -> None:
+    # Not found for everyone, its author too: the detail, editing, deleting and
+    # joining it answer 404.
+    anna = await _user(factory, "Anna")
+    outing = _outing(anna)
+    await repo.add(outing)
+
+    await _hide(connection, outing)
+
+    assert await repo.get(outing.id) is None
+
+
+async def test_tg740_a_hidden_outing_leaves_the_list(
+    repo: SqlOutingRepository,
+    factory: async_sessionmaker[AsyncSession],
+    connection: AsyncConnection,
+) -> None:
+    anna = await _user(factory, "Anna")
+    hidden = _outing(anna)
+    visible = _outing(anna, starts_in=timedelta(days=2))
+    for outing in (hidden, visible):
+        await repo.add(outing)
+
+    await _hide(connection, hidden)
+
+    listed = await repo.list_upcoming(NOW, limit=50, author_id=anna.id)
+    assert [details.outing.id for details in listed.outings] == [visible.id]

@@ -31,7 +31,7 @@ XML extern (feed de la NASA): es parseja amb `defusedxml` (`fromstring(..., forb
 | Capa | Regla | On |
 |---|---|---|
 | API | Només JSON, mai HTML; cap resposta construïda amb text d'usuari sense escapar | `app/infrastructure/api/` |
-| API | `nosniff`, `X-Frame-Options`, `Referrer-Policy`, CSP `default-src 'none'`, `no-store` a `/api/auth` i `/api/users`, HSTS darrere HTTPS | `security_headers.py` |
+| API | `nosniff`, `X-Frame-Options`, `Referrer-Policy`, CSP `default-src 'none'`, `no-store` a `/api/auth`, `/api/users` i `/api/admin` (TG-78), HSTS darrere HTTPS | `security_headers.py` |
 | Domini | Caràcters de control fora, longituds acotades, enllaços només `https` sense credencials; el marcatge es desa tal qual i l'escapa la sortida. El text que escriuen les usuàries (xat, publicacions) passa per `clean_user_text`, que també treu els invisibles perillosos | `app/domain/shared/text.py` |
 | App | Tot enllaç que vingui de l'API o d'un tercer passa per `safeHttpsUrl` abans d'`<Image>`, `WebView` o `Linking.openURL` | `frontend/src/shared/security/safeUrl.ts` |
 | App | `WebView` amb `originWhitelist` a `https`, `mixedContentMode="never"`, sense accés a fitxers ni galetes de tercers | `ApodMedia.tsx` |

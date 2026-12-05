@@ -10,6 +10,9 @@ etiquetes: [adr, backend, xat, websocket, redis, postgres, moderacio]
 
 # ADR-0033 · Xat per esdeveniment, model sala-missatge i flux d'enviament
 
+> [!info] Actualització (TG-101, 03/12/2026)
+> [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] canvia el flux quan TG-81 connecti el moderador real: el missatge es desa com a pendent, l'enviament respon sense esperar el model i només es difon amb `allow`.
+
 ## Context
 
 La US #64 demana un xat per a cada esdeveniment astronòmic, en temps real, només per a qui el segueix, amb historial i moderació abans de difondre ([[0007-moderacio-local-kev-4b-sincrona]]). El protocol WebSocket i la revocació per pub/sub ja són decidits ([[0030-protocol-websocket-i-revocacio-per-pub-sub]]); falten el model de dades, les regles d'accés i l'ordre en què un missatge travessa validació, moderació, base de dades i Redis. Hi ha tres restriccions: PostgreSQL és la font de veritat i Redis no guarda res definitiu ([[0006-postgresql-postgis-font-de-veritat]], [[0005-redis-nomes-com-a-cache-lazy]]); el client reintenta els enviaments que no reben ack; i el moderador Kev-4B (#81) encara no existeix.

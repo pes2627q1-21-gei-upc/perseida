@@ -57,6 +57,8 @@ from app.infrastructure.logging import configure_logging
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.router import router as meeting_points_router
+from app.infrastructure.minigame.bank import JsonMinigameQuestionBank
+from app.infrastructure.minigame.router import router as minigame_router
 from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
 from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
 from app.infrastructure.notifications.router import router as notifications_router
@@ -87,7 +89,11 @@ from app.infrastructure.scheduler.jobs import register_jobs
 from app.infrastructure.streaks.router import router as streaks_router
 from app.infrastructure.supervision.router import router as supervision_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
-from app.infrastructure.users.dependencies import build_user_service
+from app.infrastructure.users.admin_router import admin_router as users_admin_router
+from app.infrastructure.users.dependencies import (
+    build_user_admin_service,
+    build_user_service,
+)
 from app.infrastructure.users.router import router as users_router
 
 GOOGLE_HTTP_TIMEOUT_SECONDS = 5.0
@@ -126,11 +132,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.session_factory = session_factory
                 # Single-flight of the supervision metrics (TG-79, ADR-0017).
                 app.state.supervision_metrics_lock = asyncio.Lock()
+                # The minigame bank, read once per process (TG-97, ADR-0017).
+                app.state.minigame_bank = JsonMinigameQuestionBank.load()
                 app.state.health_service = build_health_service(
                     session_factory, redis, scheduler
                 )
                 user_service = build_user_service(session_factory)
                 app.state.user_service = user_service
+                app.state.user_admin_service = build_user_admin_service(
+                    session_factory, redis
+                )
                 app.state.auth_service = build_auth_service(
                     auth_settings, redis, client, UserAccountGateway(user_service)
                 )
@@ -265,6 +276,7 @@ def create_app() -> FastAPI:
     app.include_router(apod_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
+    app.include_router(users_admin_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
     app.include_router(devices_router, prefix="/api")
     app.include_router(devices_admin_router, prefix="/api")
@@ -283,6 +295,7 @@ def create_app() -> FastAPI:
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")
     app.include_router(supervision_router, prefix="/api")
+    app.include_router(minigame_router, prefix="/api")
     app.include_router(observation_zones_router, prefix="/api")
     app.include_router(asteroids_router, prefix="/api")
     install_openapi_cleanup(app)

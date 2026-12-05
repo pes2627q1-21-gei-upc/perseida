@@ -156,6 +156,7 @@ export function ConversationsScreen({ onOpen }: { onOpen: (id: string) => void }
                     preview: row.last_message_preview,
                     sentAt: row.last_message_at,
                     fromMe: row.last_message_sender_id === currentUser.data?.id,
+                    hidden: row.last_message_hidden,
                   }
                 : undefined;
             return (

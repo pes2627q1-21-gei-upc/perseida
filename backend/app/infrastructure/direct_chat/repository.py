@@ -46,7 +46,8 @@ def _conversation(row: DirectConversationRow) -> DirectConversation:
 
 
 def _message(row: DirectMessageRow) -> DirectMessage:
-    return DirectMessage.model_validate(row, from_attributes=True)
+    message = DirectMessage.model_validate(row, from_attributes=True)
+    return message.model_copy(update={"hidden": row.hidden_at is not None})
 
 
 def _aware(value: datetime | None) -> None:
@@ -230,6 +231,7 @@ class SqlDirectConversationRepository:
                     text=row.text,
                     sent_at=row.sent_at,
                     client_message_id=row.client_message_id,
+                    hidden=row.hidden_at is not None,
                 ),
                 unread_count=row.unread,
                 other_display_name=row.other_display_name,
@@ -302,7 +304,7 @@ class SqlDirectMessageRepository:
                     )
                 statement = (
                     insert(DirectMessageRow)
-                    .values(**message.model_dump())
+                    .values(**message.model_dump(exclude={"hidden"}))
                     .on_conflict_do_nothing(
                         index_elements=["sender_id", "client_message_id"]
                     )

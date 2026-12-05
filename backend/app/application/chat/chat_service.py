@@ -110,7 +110,8 @@ class ChatService:
         ``client_message_id`` is the sender's idempotency key, unique per author.
         A retry with the same key, room and cleaned text returns the stored
         message without rate limit, moderation or a new row, and republishes it
-        only if it was not published in the last ``REPUBLISH_COOLDOWN_SECONDS``;
+        only if it was not published in the last ``REPUBLISH_COOLDOWN_SECONDS``
+        and moderation has not hidden it;
         the same key for another room or text raises ``ConflictError``.
 
         ``author_name`` is the sender's profile name (``None`` if it has none).
@@ -131,7 +132,10 @@ class ChatService:
         if existing is not None:
             if existing.room_id != room.id or existing.text != message.text:
                 raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
-            if await self._was_published_recently(user_id, client_message_id):
+            # A hidden message is never fanned out again (TG-740).
+            if existing.hidden or await self._was_published_recently(
+                user_id, client_message_id
+            ):
                 return existing
             await self._publish(existing, target, origin)
             await self._mark_published(user_id, client_message_id)
@@ -176,7 +180,10 @@ class ChatService:
             type=FrameType.MESSAGE,
             room=room,
             # The key is only meaningful to its author: do not expose it needlessly.
-            payload=message.model_dump(mode="json", exclude={"client_message_id"}),
+            # A live message is never hidden (TG-740): the frame keeps its fields.
+            payload=message.model_dump(
+                mode="json", exclude={"client_message_id", "hidden"}
+            ),
         )
         envelope = {"from": origin, "frame": frame.model_dump(mode="json")}
         try:
