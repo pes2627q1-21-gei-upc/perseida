@@ -120,7 +120,7 @@ def test_tg81_a_revision_is_immutable() -> None:
     revision = _revision("Un altre text", "pending")
 
     with pytest.raises(PydanticValidationError):
-        revision.text = "Canviat"
+        revision.text = "Canviat"  # type: ignore[misc]
 
 
 # --- submit_edit: validació del text (criteri 5) ---
