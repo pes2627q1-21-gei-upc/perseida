@@ -9,7 +9,7 @@ import {
   type Language,
   SUPPORTED_LANGUAGES,
 } from '../../../shared/i18n';
-import { type Theme, useTheme } from '../../../shared/theme';
+import { focusRingShadow, type Theme, useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { useChangeLanguage } from '../hooks/useChangeLanguage';
 
@@ -17,13 +17,22 @@ import { useChangeLanguage } from '../hooks/useChangeLanguage';
  * Language dropdown of the profile card (TG-92): a globe and the code of the current language
  * (ES, CA, EN); pressed, it lists the three languages by their own name. It sits at the top
  * right of the card, which draws it over the content under it while it is open.
+ *
+ * `placement="inline"` (the admin top bar, TG-95): the button takes its own room in the row and
+ * only the list and the status texts float, under the button and over the page.
  */
-export function LanguageMenu() {
+export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inline' }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
+  const inline = placement === 'inline';
   const [open, setOpen] = useState(false);
+  const [buttonFocused, setButtonFocused] = useState(false);
+  const [focusedOption, setFocusedOption] = useState<Language | null>(null);
+  // What the live region says after a change (WCAG 4.1.3).
+  const [changed, setChanged] = useState('');
   const { change, retry, isSaving, error } = useChangeLanguage();
+  const ring = { boxShadow: focusRingShadow(theme.colors.focusRing) };
 
   const current: Language = isLanguage(i18n.language) ? i18n.language : DEFAULT_LANGUAGE;
   const code = current.toUpperCase();
@@ -55,17 +64,18 @@ export function LanguageMenu() {
     if (language === current) return;
     change(language);
     // The label of the button changes, but nothing tells the screen reader: announce it in
-    // the new language.
-    AccessibilityInfo.announceForAccessibility(
-      t('profile.languageMenu.changed', {
-        lng: language,
-        name: t(`profile.language.${language}`, { lng: language }),
-      }),
-    );
+    // the new language. On the web announceForAccessibility does nothing: the live region
+    // below says it there.
+    const message = t('profile.languageMenu.changed', {
+      lng: language,
+      name: t(`profile.language.${language}`, { lng: language }),
+    });
+    AccessibilityInfo.announceForAccessibility(message);
+    setChanged(message);
   };
 
   return (
-    <View style={styles.root}>
+    <View style={inline ? styles.rootInline : styles.root}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('profile.languageMenu.label', {
@@ -74,8 +84,14 @@ export function LanguageMenu() {
         })}
         accessibilityHint={t('profile.languageMenu.hint')}
         accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((wasOpen) => !wasOpen)}
-        style={styles.button}
+        onPress={() => {
+          setOpen((wasOpen) => !wasOpen);
+          // The message is about the last change: it goes once the list is used again.
+          setChanged('');
+        }}
+        onFocus={() => setButtonFocused(true)}
+        onBlur={() => setButtonFocused(false)}
+        style={[styles.button, buttonFocused && ring]}
       >
         <Globe size={theme.iconSizes.sm} color={theme.colors.text.primary} />
         <Text style={styles.code}>{code}</Text>
@@ -85,7 +101,7 @@ export function LanguageMenu() {
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel={t('profile.languageMenu.title')}
-          style={styles.list}
+          style={[styles.list, inline && styles.floatingList]}
         >
           {SUPPORTED_LANGUAGES.map((language) => {
             const selected = language === current;
@@ -95,7 +111,9 @@ export function LanguageMenu() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
                 onPress={() => choose(language)}
-                style={styles.option}
+                onFocus={() => setFocusedOption(language)}
+                onBlur={() => setFocusedOption(null)}
+                style={[styles.option, focusedOption === language && ring]}
               >
                 <Text style={selected ? styles.optionSelected : styles.optionText}>
                   {t(`profile.language.${language}`)}
@@ -114,20 +132,28 @@ export function LanguageMenu() {
         </View>
       )}
 
-      {isSaving && (
-        <Text accessibilityLiveRegion="polite" style={styles.status}>
-          {t('profile.languageMenu.saving')}
-        </Text>
-      )}
-
-      {error && (
-        <View style={styles.errorBox}>
-          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.status}>
-            {t('profile.languageMenu.error')}
-          </Text>
-          <QuietButton label={t('profile.retry')} onPress={retry} />
+      <View style={[styles.statuses, inline && styles.floatingStatuses]} pointerEvents="box-none">
+        {/* Always there, so the screen reader is listening before the text arrives. Android
+            already hears announceForAccessibility: a live region there would say it twice. */}
+        <View accessibilityLiveRegion={Platform.OS === 'android' ? 'none' : 'polite'}>
+          {changed !== '' && <Text style={styles.status}>{changed}</Text>}
         </View>
-      )}
+
+        {isSaving && (
+          <Text accessibilityLiveRegion="polite" style={styles.status}>
+            {t('profile.languageMenu.saving')}
+          </Text>
+        )}
+
+        {error && (
+          <View style={styles.errorBox}>
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.status}>
+              {t('profile.languageMenu.error')}
+            </Text>
+            <QuietButton label={t('profile.retry')} onPress={retry} />
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -153,6 +179,18 @@ function createStyles({ colors, radii, spacing, typography, touch }: Theme) {
       alignItems: 'flex-end',
       gap: spacing.xs,
     },
+    // In the flow of the row; it is the frame the floating list hangs from.
+    rootInline: { alignItems: 'flex-end' },
+    // Under the button, over the page; the list above the status texts.
+    floatingList: { position: 'absolute', top: touch.min + spacing.xs, right: 0, zIndex: 2 },
+    floatingStatuses: {
+      position: 'absolute',
+      top: touch.min + spacing.xs,
+      right: 0,
+      zIndex: 1,
+      width: spacing.xxl * 5,
+    },
+    statuses: { alignItems: 'flex-end', gap: spacing.xs },
     button: {
       ...solidGlass,
       minHeight: touch.min,
