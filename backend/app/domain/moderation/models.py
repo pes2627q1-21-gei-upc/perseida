@@ -1,14 +1,8 @@
 """Evaluation of a content by the moderation service (TG-101)."""
 
-from enum import StrEnum
-
 from pydantic import BaseModel, ConfigDict, Field
 
-
-class Verdict(StrEnum):
-    ALLOW = "allow"
-    # Not a rejection: the content goes to human review (TG-81).
-    FLAGGED = "flagged"
+from app.domain.shared.moderation import Verdict as Verdict
 
 
 class TextEvaluation(BaseModel):

@@ -14,8 +14,8 @@ from app.domain.direct_chat.models import (
     DirectMessagePage,
     UserBlock,
 )
+from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import NotFoundError
-from app.domain.shared.moderation import ModerationResult
 from tests.fakes.chat import ChatFakes
 
 
@@ -289,7 +289,7 @@ class _Chat(ChatFakes):
             raise ExternalServiceError("REDIS_UNAVAILABLE")
         return await super().hit(user_id)
 
-    async def moderate(self, text: str) -> ModerationResult:
+    async def moderate(self, text: str) -> Verdict:
         return await super().moderate(text)
 
 
@@ -297,7 +297,7 @@ class DirectChatHarness:
     """Every port of the direct chat service, all writing to one ordered ``log``.
 
     The limiter and the moderator are those of ``ChatFakes`` (flags ``allowed`` and
-    ``approved``); they log ``"rate"`` and ``"moderate"`` into the same list.
+    ``verdict``); they log ``"rate"`` and ``"moderate"`` into the same list.
     """
 
     def __init__(self) -> None:

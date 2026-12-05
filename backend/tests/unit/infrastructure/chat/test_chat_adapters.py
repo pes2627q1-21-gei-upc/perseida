@@ -6,6 +6,7 @@ from pydantic import ValidationError as PydanticValidationError
 from app.application.chat.chat_service import ChatService
 from app.domain.chat.errors import CHAT_MESSAGE_TOO_LONG
 from app.domain.chat.models import RoomTarget
+from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import ValidationError
 from app.infrastructure.chat.config import ChatSettings
 from app.infrastructure.chat.moderator import ApproveAllModerator
@@ -14,7 +15,7 @@ from tests.fakes.chat import ChatFakes
 
 @pytest.mark.parametrize("text", ["", "hello", "anything\n🔥"])
 async def test_tg444_moderator_approves_all(text: str) -> None:
-    assert (await ApproveAllModerator().moderate(text)).approved
+    assert await ApproveAllModerator().moderate(text) is Verdict.ALLOW
 
 
 def test_tg446_settings_defaults_and_bounds() -> None:

@@ -10,6 +10,7 @@ from app.application.realtime.errors import RATE_LIMITED
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import CHAT_INVALID_CURSOR, CHAT_INVALID_LIMIT
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
+from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     ConflictError,
@@ -132,7 +133,7 @@ async def test_tg439_rate_limit_stops_flow(
 
 
 async def test_tg439_rejection_stops_flow(service: ChatService, env: ChatFakes) -> None:
-    env.approved = False
+    env.verdict = Verdict.FLAGGED
     with pytest.raises(BusinessRuleViolation) as error:
         await service.send_message(
             env.user,
@@ -545,7 +546,7 @@ async def test_tg654_an_identical_retry_ignores_rate_limit_and_moderator(
         author_name=None,
     )
     env.allowed = False
-    env.approved = False
+    env.verdict = Verdict.FLAGGED
     env.calls.clear()
 
     second = await service.send_message(
