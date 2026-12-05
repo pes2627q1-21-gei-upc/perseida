@@ -40,6 +40,10 @@ export interface OutboxStore {
   remove(userId: string, id: number): Promise<void>;
   /** Removes every operation over the resource. */
   removeResource(userId: string, resourceKey: string): Promise<void>;
+  /** The operations of the person over the resource and of the kind, the oldest first (TG-792). */
+  listByResource(userId: string, resourceKey: string, kind: string): Promise<OutboxEntry[]>;
+  /** Puts back to pending the operations of the person left in sending (TG-792). */
+  resetSending(userId: string): Promise<void>;
 }
 
 interface Row {
@@ -153,5 +157,22 @@ export const sqliteOutboxStore: OutboxStore = {
       userId,
       resourceKey,
     ]);
+  },
+
+  async listByResource(userId, resourceKey, kind) {
+    const db = await openOfflineDb();
+    const rows = await db.getAllAsync<Row>(
+      'SELECT * FROM outbox WHERE user_id = ? AND resource_key = ? AND kind = ? ORDER BY id',
+      [userId, resourceKey, kind],
+    );
+    return rows.map(toEntry);
+  },
+
+  async resetSending(userId) {
+    const db = await openOfflineDb();
+    await db.runAsync(
+      "UPDATE outbox SET status = 'pending' WHERE user_id = ? AND status = 'sending'",
+      [userId],
+    );
   },
 };

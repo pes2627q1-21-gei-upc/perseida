@@ -74,6 +74,22 @@ export const memoryOutboxStore: OutboxStore = {
       (entry) => !(entry.userId === userId && entry.resourceKey === resourceKey),
     );
   },
+
+  async listByResource(userId, resourceKey, kind) {
+    // The entries are kept in the order they were stored: the oldest first, as SQLite lists them.
+    return entries
+      .filter(
+        (entry) =>
+          entry.userId === userId && entry.resourceKey === resourceKey && entry.kind === kind,
+      )
+      .map((entry) => ({ ...entry, payload: { ...entry.payload } }));
+  },
+
+  async resetSending(userId) {
+    entries.forEach((entry) => {
+      if (entry.userId === userId && entry.status === 'sending') entry.status = 'pending';
+    });
+  },
 };
 
 /** Deletes every operation, of every person (wipeOfflineDb). */
