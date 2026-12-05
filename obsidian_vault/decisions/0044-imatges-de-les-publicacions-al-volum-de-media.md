@@ -8,7 +8,7 @@ font: "TG-96 (tasques #827 a #831) i decisions de Manel (03/12/2026); backend/ap
 etiquetes: [adr, media, imatges, publicacions, privacitat, nginx-proxy-manager, backend]
 ---
 
-# ADR-0043 · Imatges de les publicacions: recodificades al volum de media i servides per nginx-proxy-manager
+# ADR-0044 · Imatges de les publicacions: recodificades al volum de media i servides per nginx-proxy-manager
 
 ## Context
 

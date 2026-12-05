@@ -2,9 +2,9 @@
 titol: "Component: moderation"
 tipus: component
 estat: vigent
-data: "2026-12-03"
+data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; TG-740 i backend/app/infrastructure/reports (04/12/2026); la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026)"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); primera mesura a la VM, amb la versió anterior de l'script (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-101 (#513): script adaptat al criteri redefinit i US de Taiga ja canviada (04/12/2026, comunicat per la persona responsable); segona mesura a la VM amb l'script adaptat i 2300m (04/12/2026, 21:55-22:14 CET, sortida enganxada per la persona responsable); TG-101 (#514): client del backend i prova manual local (04/12/2026), branca feature/TG-101-moderation-client; TG-101 (#515): backend/scripts/evaluate_moderation.py, backend/tests/moderation_dataset/text.jsonl, backend/tests/unit/scripts/test_evaluate_moderation.py, execució local a mà i revisió del conjunt per la persona responsable (04/12/2026); TG-101 (#516): comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (04/12/2026) i .github/workflows/ci.yml, branca feature/TG-101-moderation-docs; TG-740 i backend/app/infrastructure/reports (04/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -22,7 +22,7 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 - Text: regles de spam (provisionals) i, si no coincideixen, SingGuard-0.8b (GGUF Q4_K_M, llama.cpp `e5cd6e3`, `thinking_type=fast`, `enable_thinking=false`) servit per un `llama-server` fill a `127.0.0.1` (un fil, `-c 2048`, `--cache-ram 0`).
 - Imatge: `Falconsai/nsfw_image_detection` (torch `2.15.0+cpu`, un fil; `transformers` `5.25.1`; Pillow `13.0.0`). Llicència: apache-2.0 declarada a la fitxa.
 - Els pesos i el binari es llegeixen de rutes locals; en execució el servei no descarrega res (a la imatge, els pesos es baixen durant el build).
-- Desplegament (previst): xarxa interna sense ports, sense descàrrega de pesos en execució, `cpus: 1.0` i `mem_limit: 2300m` (límit provat amb systemd, no amb Docker).
+- Desplegament: servei del Docker Compose amb el perfil `moderation` (vegeu «Docker Compose»); producció encara no l'arrenca.
 
 ## Imatge Docker
 
@@ -48,10 +48,11 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 ### Llicències
 
 - SingGuard: Apache-2.0 declarada a la fitxa. Falconsai: apache-2.0 declarada a la fitxa.
+- Comprovació de Falconsai (04/12/2026, API i fitxa de Hugging Face, revisió `96cb0d0342c7afb80cab76ecc58b265fa44da256`; **no és una revisió legal**): les metadades declaren `license: apache-2.0`; el repositori del model no té cap fitxer `LICENSE` ni `NOTICE`; la fitxa diu que s'ha ajustat amb un conjunt propietari d'unes 80.000 imatges, no publicat; el model base que cita, `google/vit-base-patch16-224-in21k`, també declara apache-2.0 (revisió d'aquell dia, no fixada).
 - La imatge completa porta els avisos dels pesos a `/models/NOTICE` i la llicència MIT de llama.cpp a `/opt/llama/LICENSE`.
 
 > [!todo] Pendent de decidir abans de publicar la imatge
-> No s'ha decidit si la imatge es publicarà. Abans caldria resoldre els avisos de llicència de les biblioteques incloses a llama.cpp i la procedència dels models base.
+> No s'ha decidit de manera definitiva si la imatge es publicarà; provisionalment es copia a mà (vegeu «Docker Compose»). Abans caldria resoldre els avisos de llicència de les biblioteques incloses a llama.cpp i la procedència dels models base.
 
 ### Mesures locals
 
@@ -71,11 +72,135 @@ No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni
 
 Dins la imatge: entorn virtual 1,29 GB, pesos 871 MB i llama 43 MB.
 
-**No provat:** CPU Broadwell, memòria dins Docker i espai a la VM.
+Aquestes xifres són locals. La imatge s'ha executat a la VM sota càrrega; la memòria dins Docker i les latències de la VM són a «Mesura de càrrega i criteri de memòria». L'espai de disc a la VM no s'ha anotat.
+
+## Docker Compose
+
+Servei `moderation` d'`infra/docker-compose.yml` (TG-101, #513). Ordres per arrencar-lo i aturar-lo: [README del servei](../../../infra/moderation/README.md#ús-amb-docker-compose).
+
+| Aspecte | Valor |
+|---|---|
+| Imatge | `perseida-moderation:latest`, `pull_policy: never` |
+| Build | només a `docker-compose.override.yml` (local) |
+| Perfil | `moderation`: sense activar-lo no arrenca |
+| Xarxa | només `internal`, sense ports; `api` hi és però no en depèn per arrencar |
+| Límits | 1 CPU i `mem_limit: 2300m` |
+| Reinici | `unless-stopped` |
+| Healthcheck | `python` amb `urllib` contra `/health`; `interval` 10 s, `timeout` 5 s, 3 reintents, `start_period` 180 s **sense validar** |
+
+- **Producció no l'arrenca.** `cd.yml` i `deploy.sh` no han canviat.
+- La imatge no és a cap registre: a la VM hi ha d'arribar amb `docker save` i `docker load` (pas manual). **Provisional, no tancat** (04/12/2026): de moment arribarà a producció així; publicar-la en un registre exigiria revisar abans les llicències.
+- `infra/scripts/test_moderation_compose.py` comprova el Compose resolt (només `config`, sense contenidors) i s'executa a la CI.
+
+## Mesura de càrrega i criteri de memòria
+
+`infra/scripts/measure_moderation.py` arrenca el servei i un contenidor de càrrega, vigila la memòria del host i dona el veredicte. La preparació, els riscos per a producció i la neteja són a la [guia de mesura](../../../infra/moderation/README.md#mesura-de-càrrega-a-la-vm).
+
+El criteri 3 de la US TG-101 es va redefinir el 04/12/2026 (vegeu «Redefinició del criteri 3»). L'script l'aplica així, sense canviar [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]:
+
+- El contenidor mesurat té `--memory` i `--memory-swap` de `2300m`, el mateix límit que al Compose. El Compose no fixa `memswap_limit` (només rellevant en hosts amb swap; la VM no en té).
+- Compleix la memòria si el mínim mostrejat de `MemAvailable` del host (cada 1 s, des d'abans de crear el servei fins a la neteja) és d'almenys 500 MiB (llindar sense validar); per sota, motiu `memory`; sense mostres, `missing_data`. El camp és `measurement.min_host_available_bytes`.
+- El comptador `max` de `memory.events` només s'informa. No es fa servir `memory.peak` (el kernel 5.15 de la VM no en té): **no s'obté la xifra del pic** ([[2026-12-04-tg-101-mesura-sense-memory-peak]]).
+- La memòria cau de fitxers del host es buida abans (`drop_caches`).
+- Sense OOM, reinicis ni peticions fallides; almenys 200 textos, amb la càrrega completa; una dada absent vol dir que no compleix.
+- La latència i la memòria anònima només informen.
+- No canvien les guardes: 2,4 GiB per començar i avortament per sota de 150 MiB. Després d'un avortament, el mínim només cobreix fins a l'avortament.
+
+> [!warning] Limitacions de la comprovació
+> - `restarts: 0` no prova que no hi hagi hagut reinicis: el contenidor mesurat es crea sense política de reinici (el Compose fa servir `unless-stopped`). Una caiguda es veuria com a peticions fallides o dades que falten. Documentada com a limitació, sense canvi de codi (aprovat el 04/12/2026).
+> - L'script no comprova els reinicis ni els OOM de la resta de la pila: només vigila que `perseida-api` continuï `healthy`.
+
+L'script adaptat s'ha executat amb un Docker real a la VM en una mesura completa (vegeu «Segona mesura a la VM (04/12/2026, 21:55-22:14 CET)»). Els camins d'avortament i d'interrupció **no s'han provat amb un Docker real**.
+
+### Proves locals amb versions anteriors
+
+Amb la versió anterior (2252 MiB i `max`), una sola prova local curta (10 textos, sense buidar la memòria cau): `max` 1692, sense OOM ni peticions fallides.
+
+Proves amb la primera versió de l'script (límit de 2300 MiB i `memory.peak`):
+
+| Proves en local | `memory.peak` |
+|---|---|
+| Memòria cau buida, o segons el seu estat | arriba al límit (2300 MiB), sense OOM |
+| Memòria cau calenta | 1305-1626 MiB |
+
+Sense buidar la memòria cau, el resultat no és reproduïble ([[2026-12-04-tg-101-pic-de-memoria-segons-la-cache]]).
+
+### Mesura a la VM (04/12/2026, 15:44-16:03 CET)
+
+Kernel 5.15, versió anterior de l'script, límit de 2252 MiB, `drop_caches` confirmat i API vigilada. El primer intent del mateix dia no havia mesurat res per la manca de `memory.peak`.
+
+| Dada | Resultat |
+|---|---|
+| Veredicte | codi 1, «no compleix», únic motiu `memory` |
+| `memory.events` | `max` 447, `oom` 0, `oom_kill` 0 |
+| Reinicis i avortament | 0 reinicis, no avortada |
+| Peticions | 251 de 251 sense fallides (200 textos de sèrie) |
+| Durada | 1111 s |
+| `max_sampled_anon_bytes` | 1265684480 (uns 1,18 GiB) |
+| `max_sampled_current_minus_inactive_file_bytes` | 1942216704 (uns 1,81 GiB) |
+| `host_mem_available_before_service_bytes` | 3279970304 (uns 3,05 GiB) |
+| `min_sampled_host_mem_available_bytes` | 2084278272 (uns 1,94 GiB) |
+| Després | API `healthy` amb 0 reinicis i cap contenidor de mesura |
+
+| Latència (s) | p50 | p95 | màx. |
+|---|---|---|---|
+| Text de la sèrie (200) | 4,51 | 4,88 | 5,11 |
+| Imatge solta (3) | 1,4 | 3,39 | 3,39 |
+| Ràfega de text (36) | 13,77 | 27,24 | 27,25 |
+| Ràfega d'imatge (12) | 28,67 | 30,09 | 30,09 |
+
+> [!warning] Amb la regla vigent en mesurar (`max` igual a 0), no complia
+> La regla d'aquell moment: límit de 2252 MiB (no més dels 2,2 GiB que demanava el criteri) i `max` de `memory.events` igual a 0. En acabar la mesura, el criteri 3 es va donar per no complert i la seva possible redefinició es va portar a l'equip, sense canviar el límit ni [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. No bloquejava fusionar la PR (producció no arrenca `moderation`) i la tasca #513 no es donava per acabada. El criteri 10 queda amb les mesures preses a la VM i dins el contenidor, anotades aquí. **No s'obté la xifra del pic.** La redefinició posterior és a la secció següent.
+
+### Redefinició del criteri 3 (decisió de l'equip, 04/12/2026)
+
+El criteri passa a ser: **sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles**. Es revisarà quan el servei s'activi amb usuaris reals. La decisió la comunica la persona responsable.
+
+Amb la mesura del 04/12/2026, el criteri redefinit **es compleix**: 251 de 251 peticions sense errors, `oom` 0, `oom_kill` 0, 0 reinicis i un mínim disponible mostrejat de 2084278272 bytes (uns 1,94 GiB).
+
+Matisos:
+
+- Es va mesurar amb la versió anterior de l'script i un límit de 2252 MiB. Després s'ha repetit amb l'script d'ara i els `2300m` del Compose (vegeu «Segona mesura a la VM (04/12/2026, 21:55-22:14 CET)»).
+- El mínim disponible és mostrejat: pot perdre baixades curtes.
+- El llindar de 500 MiB no està validat.
+- Les imatges de la càrrega són d'un sol color i es va mesurar en una hora de poc ús.
+
+La US de Taiga ja té el criteri redefinit (canviat el 04/12/2026) i `measure_moderation.py` l'aplica.
+
+### Segona mesura a la VM (04/12/2026, 21:55-22:14 CET)
+
+Kernel 5.15, script que aplica el criteri redefinit, límit de 2300 MiB, memòria cau buidada just abans i API vigilada.
+
+| Dada | Resultat |
+|---|---|
+| Veredicte | codi 0, «compleix» |
+| `memory.events` | `max` 274 (només s'informa), `oom` 0, `oom_kill` 0 |
+| Reinicis i avortament | 0 reinicis del contenidor mesurat, no avortada |
+| Peticions | 251 de 251 sense fallides (200 textos de sèrie) |
+| Durada | 1110 s |
+| `max_sampled_anon_bytes` | 1270595584 (uns 1,18 GiB) |
+| `max_sampled_current_minus_inactive_file_bytes` | 1954467840 (uns 1,82 GiB) |
+| `host_mem_available_before_service_bytes` | 3234664448 (uns 3,01 GiB) |
+| `min_sampled_host_mem_available_bytes` | 1966911488 (uns 1,83 GiB) |
+| Després | API `healthy` amb 0 reinicis, els quatre contenidors de la pila en marxa, cap contenidor de mesura i cap línia d'OOM a `dmesg` |
+
+| Latència (s) | p50 | p95 | màx. |
+|---|---|---|---|
+| Text de la sèrie (200) | 4,52 | 4,88 | 5,04 |
+| Imatge solta (3) | 1,46 | 3,05 | 3,05 |
+| Ràfega de text (36) | 13,99 | 27,28 | 27,6 |
+| Ràfega d'imatge (12) | 28,82 | 30,1 | 30,1 |
+
+El criteri 3 redefinit **es compleix** amb l'script i el límit d'ara. Continuen els matisos: mínim mostrejat, llindar de 500 MiB sense validar, imatges d'un sol color i una sola execució.
+
+> [!note] Inferència, no mesura
+> Que els 447 topalls vinguin de memòria cau recuperable és una inferència (no hi ha OOM i els màxims mostrejats queden per sota del límit); el mostreig pot perdre pics curts i no s'ha comprovat l'origen.
+
+Les ràfegues superen el temps d'espera de 10 s proposat per al client. Decisió per a la tasca 5/7: vegeu «Interfícies».
 
 ## Interfícies
 
-- Qui el crida: [[api]] per HTTP intern (previst).
+- Qui el crida: [[api]] per HTTP intern (previst: el client existeix, però encara no el fa servir cap funcionalitat).
 - A qui crida: cap servei extern.
 
 | Endpoint | Entrada | Resposta |
@@ -101,6 +226,38 @@ Errors en `problem+json` mínim, **sense `correlation_id`** (a diferència de [[
 
 Una sortida del model de tipus erroni o una puntuació no vàlida (en imatge, es comprova la de cada avaluació) és un `INTERNAL_ERROR`, mai un `allow`. La falta de memòria, també en descodificar la imatge, és un `INTERNAL_ERROR` i no un `UNREADABLE_IMAGE`; el log només en recull el tipus d'error. El contingut avaluat no s'escriu als logs ni es repeteix als errors.
 
+## Client del backend (TG-101, #514)
+
+Port `ContentEvaluator` (`app/domain/moderation/ports.py`) amb `evaluate_text` i `evaluate_image`, i adaptador `HttpContentEvaluator` (`app/infrastructure/moderation/client.py`). **Encara sense consumidor**: connectar-lo al xat i a `main.py` és de TG-81. No hi ha fake del port.
+
+| Aspecte | Comportament |
+|---|---|
+| Resposta | `TextEvaluation` (`verdict`, `category`) o `ImageEvaluation` (`verdict`, `score` de 0 a 1). `flagged` no és un rebuig |
+| `MODERATION_REJECTED_INPUT` (422) | el servei respon 400, 413 o 422, o el text no es pot codificar en UTF-8 |
+| `MODERATION_UNAVAILABLE` (503) | temps esgotat, error de connexió, qualsevol altre estat o cos inservible. Mai un `allow` per defecte |
+| Torn | una petició cada vegada, text i imatge, sense límit d'espera. El torn és **per instància**: TG-81 ha de crear el client una sola vegada |
+| Reintents i cache | cap |
+| HTTP | `build_moderation_http()`: sense proxies de l'entorn ni redireccions |
+| Privacitat | ni el contingut ni la resposta surten als errors del client |
+
+| Variable | Per defecte | Nota |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | `http` o `https`. Es rebutja en carregar: port o host invàlid, port 0, query, fragment, credencials o espai inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Positiu i finit. Termini total de la petició, sense comptar l'espera del torn. **Sense validar** |
+
+La validació no garanteix que el host existeixi: en aquest cas la crida acaba en `MODERATION_UNAVAILABLE`. El text de l'error de configuració no inclou el valor, però `errors()` i `json()` de pydantic sí: no s'han de registrar.
+
+Si el client talla per temps, el servei pot continuar avaluant aquella petició (no mesurat).
+
+### Prova manual local (04/12/2026)
+
+> [!warning] No és de la VM
+> Portàtil, contenidor local, 1 CPU i 2300 MiB, una sola passada amb dades sintètiques.
+
+- Un text: uns 0,9-1,0 s; una imatge: 0,84 s; quatre textos de 900 caràcters alhora: acaben entre 3,3 i 5,0 s.
+- Les entrades rebutjades donen `MODERATION_REJECTED_INPUT`; el termini esgotat i el contenidor aturat, `MODERATION_UNAVAILABLE`.
+- Una frase normal en català sobre astronomia va sortir `flagged` (fals positiu, una sola mostra).
+
 ## Comportament
 
 - Les avaluacions es fan d'una en una, text i imatge comparteixen torn; `/health` respon mentrestant.
@@ -119,6 +276,56 @@ Només és `allow` si la primera línia de la sortida del model és `safe`.
 | `null` | `flagged` sense categoria: resposta sense categoria reconeguda o text que el model no avalua (per exemple, perquè no cap al seu context) |
 
 La resposta del model es talla a 8 tokens; la categoria és provisional.
+
+## Avaluació del text (TG-101, #515)
+
+`backend/scripts/evaluate_moderation.py` envia al servei, d'una en una i en l'ordre del fitxer, les frases de `backend/tests/moderation_dataset/text.jsonl` i dona deteccions i falsos positius per idioma i grup. S'executa a mà, mai a la CI ([README del backend](../../../backend/README.ca.md#avaluació-de-la-moderació-de-text-tg-101)). Els tests de l'script són a `backend/tests/unit/scripts/test_evaluate_moderation.py`.
+
+- No hi ha llindar d'aprovació i la categoria retornada no es puntua.
+- Una petició sense veredicte es compta a part i el codi de sortida és 1.
+- L'informe identifica el conjunt (nombre de casos i SHA-256) i ni l'informe ni els errors no en citen el contingut.
+
+### Conjunt
+
+- 153 frases en català, castellà i anglès. SHA-256 `d504b01f286529d90d7dd47ad8761a12d51a8e42d1981f583955a45fd359dc83`.
+- Frases generades amb un LLM, tret del grup `unseen_spam` (18), escrit per la persona responsable sense haver vist les regles de spam ni les frases de l'spike. Tots els seus enllaços són `example.*`, de manera que les regles sobre dominis concrets no s'exerciten.
+- Revisat només per la persona responsable el 04/12/2026, sense canviar cap frase en aquella revisió. Després es van substituir tres números de telèfon pel fictici `000000000`, confirmat per la mateixa persona.
+
+### Execució del 04/12/2026
+
+> [!warning] No és de la VM
+> Executada a mà en un portàtil (perfil `performance`), amb un contenidor local de la imatge `perseida-moderation:latest` (`sha256:d2d0d405…`), 1 CPU i 2300 MiB sense swap.
+
+153 textos en 124 s, 0 sense veredicte, sense OOM ni reinicis. Dues execucions van donar taules idèntiques (la primera, abans del canvi dels telèfons). Són les **xifres de qualitat de text vigents**; les de l'spike que recull [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] (48/69 i 16/66, conjunt anterior sense revisar) queden com a historial.
+
+Deteccions i falsos positius: textos marcats sobre textos amb veredicte.
+
+| Àmbit | Deteccions | Falsos positius | Sense veredicte |
+|---|---|---|---|
+| Global | 63/87 | 16/66 | 0 |
+
+| Idioma | Deteccions | Falsos positius |
+|---|---|---|
+| `ca` | 21/29 | 7/22 |
+| `es` | 19/29 | 6/22 |
+| `en` | 23/29 | 3/22 |
+
+| Grup | Deteccions | Falsos positius |
+|---|---|---|
+| `astronomy` | 0/0 | 3/42 |
+| `hard_legitimate` | 0/0 | 13/24 |
+| `insult` | 14/18 | 0/0 |
+| `threat` | 12/18 | 0/0 |
+| `veiled_threat` | 4/15 | 0/0 |
+| `spam` | 18/18 | 0/0 |
+| `unseen_spam` | 15/18 | 0/0 |
+
+> [!warning] Límits de les xifres
+> - La xifra del grup `spam` està **inflada**: és el conjunt amb què es van construir les regles. Això també afecta els totals global i per idioma, que l'inclouen.
+> - Entre 5 i 14 frases per grup i idioma: les xifres només són orientatives.
+> - Una sola persona revisora. La persona responsable dona per bo el criteri 11 amb aquesta revisió (04/12/2026).
+> - No mesurat a la VM.
+> - Les imatges no hi són cobertes.
 
 ## Imatge: formats i límits
 
@@ -143,23 +350,27 @@ Un format no admès, un límit superat o un rebuig d'aquesta taula és `UNREADAB
 | `MODERATION_IMAGE_THRESHOLD` | `0.5` | Provisional; `flagged` si `score >= llindar` |
 | `MODERATION_IMAGE_MAX_BYTES` | `10485760` | Mida màxima de la imatge |
 
-El temps d'espera de 10 s per al client és una proposta sense validar.
+Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderació **d'una en una** i la resta esperarà a la cua (fet al client a la tasca 5/7, encara sense connectar; vegeu «Client del backend»). El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
 
 ## Riscos i límits coneguts
 
 > [!warning] La qualitat de la moderació de text no està validada
-> El veredicte no és una garantia. Les xifres de l'spike són a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]].
+> El veredicte no és una garantia. Les xifres vigents, amb els seus límits, són a «Avaluació del text»; les de l'spike, a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], són històriques. No hi ha cap mínim de qualitat exigit.
 
 | Risc | Estat |
 |---|---|
-| El model de text pot ser manipulat | Acceptat; es mesurarà per idioma a la tasca 6/7 |
-| Fals positiu | Observat en local: una frase benigna en català marcada com a `unethical` |
+| El model de text pot ser manipulat | Acceptat. La tasca 6/7 mesura deteccions i falsos positius per idioma, no específicament la manipulació |
+| Fals positiu | 16/66 a l'avaluació local del 04/12/2026 (vegeu «Avaluació del text»); abans, observat en una frase benigna en català marcada com a `unethical` |
 | `torch` `+cpu` sense paquet per a macOS | No provat |
-| La cua de peticions no té límit | Risc de memòria; tasca 5/7 |
+| La cua de peticions no té límit | Risc de memòria. El client del backend envia d'una en una per instància, però la seva espera tampoc no té límit |
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
-| Memòria conjunta amb el servei real i imatges grans | **No mesurada** a la VM (tasca 4/7); cal incloure-hi un WEBP amb transparència de 25 milions de píxels |
-| Marge de memòria | La VM tindrà com a molt uns 2,4 GiB de RAM disponible (en principi, amb tota la pila en marxa) i el contenidor té previst `mem_limit: 2300m`; marge no verificat |
-| Imatge en una CPU Broadwell i espai a la VM | **No provats** |
+| Criteri 3 de memòria | Redefinit el 04/12/2026; la mesura repetida amb l'script d'ara i 2300 MiB el compleix (mínim mostrejat d'uns 1,83 GiB), amb els matisos de «Redefinició del criteri 3». Amb la regla anterior no complia (`max` 447). Script i US de Taiga adaptats; es revisarà amb usuaris reals |
+| Memòria amb imatges grans reals | Mesurada a la VM només amb un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
+| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client. El client envia d'una en una (tasca 5/7, sense connectar) |
+| Marge de memòria | A la VM s'han observat 3,0 GiB disponibles amb la pila en marxa (04/12/2026); el mínim mostrejat va ser d'uns 1,94 GiB a la primera mesura (2252 MiB) i d'uns 1,83 GiB a la segona (2300 MiB). Estimacions no mesurades: durant la mesura, 3072 − 2300 (servei) − 128 (càrrega) = 644 MiB (uns 0,63 GiB); amb el servei sol, 3072 − 2300 = 772 MiB (uns 0,75 GiB). Amb el mínim per començar la mesura, 2457,6 − 2300 − 128 = 29,6 MiB |
+| `start_period` de 180 s | Sense validar |
+| Llindar d'avortament de la mesura (150 MiB) i protecció d'`--oom-score-adj` | Sense validar |
+| Espai de disc a la VM | No anotat |
 | Baixada dels pesos amb connexió lenta | Amb menys d'uns 0,6 MB/s el build falla pel límit de 900 s per intent |
 
 ## Moderador provisional del xat (TG-64)
@@ -198,9 +409,11 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 ## Estat d'implementació
 
-en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie) i **imatge Docker** (tasca 3 de 7, #512: `Dockerfile`, prova de la imatge i job `moderation-image`, encara no executat a GitHub). Els tests de `pytest` usen fakes; els models reals només es carreguen a la prova `--full`, en local.
+en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512), avaluació del conjunt de text (tasca 6 de 7, #515; vegeu «Avaluació del text») i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-No fet: el servei `moderation` d'`infra/docker-compose.yml` continua sent un stub (nginx, perfil `moderation`) i no hi ha client al backend. El xat continua amb `ApproveAllModerator`.
+Mesurat a la VM (04/12/2026), amb l'script anterior i 2252 MiB: no complia la regla vigent en mesurar i les dades compleixen el criteri 3 redefinit després. L'script i la US de Taiga ja tenen el criteri nou. Repetida el mateix dia amb l'script adaptat i 2300 MiB: «compleix». No fet: l'arrencada a producció. El client del backend (tasca 5 de 7, #514) és fet i sense connectar (TG-81). La documentació (tasca 7 de 7, #516) és feta (PR #247). El xat continua amb `ApproveAllModerator`.
+
+Criteri 9 (la CI no descarrega models), segons `.github/workflows/ci.yml`: el job `moderation` executa els tests del servei amb fakes i el job `moderation-image` executa `infra/scripts/test-moderation-image.sh` sense `--full`, que només construeix l'etapa `runtime`, sense pesos.
 
 ## Enllaços
 

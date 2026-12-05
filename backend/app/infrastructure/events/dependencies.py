@@ -5,6 +5,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.requests import HTTPConnection
 
+from app.application.events.event_details_service import EventDetailsService
 from app.application.events.event_service import EventService
 from app.application.events.subscription_service import SubscriptionService
 from app.domain.events.ports import EventSource
@@ -52,4 +53,21 @@ def get_subscription_service(
 
 SubscriptionServiceDep = Annotated[
     SubscriptionService, Depends(get_subscription_service)
+]
+
+
+def get_event_details_service(conn: HTTPConnection) -> EventDetailsService:
+    # The calculator, the catalogs and USNO (with its locks) live in the
+    # lifespan: one instance per process.
+    state = conn.app.state
+    return EventDetailsService(
+        SqlEventRepository(state.session_factory),
+        state.lunar_calculator,
+        state.solar_eclipse_local,
+        state.explanations,
+    )
+
+
+EventDetailsServiceDep = Annotated[
+    EventDetailsService, Depends(get_event_details_service)
 ]

@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from app.domain.events.models import (
@@ -10,6 +10,12 @@ from app.domain.events.models import (
     EventSourceName,
     EventSubscription,
 )
+from app.domain.events.technical_data import (
+    Explanation,
+    LunarTechnicalData,
+    SolarEclipseLocal,
+)
+from app.domain.shared.language import Language
 
 
 class EventRepository(Protocol):
@@ -101,4 +107,35 @@ class EventSource(Protocol):
         Raises:
             ExternalServiceError: the source failed.
         """
+        ...
+
+
+class LunarCalculator(Protocol):
+    """Moon figures computed at read time (TG-55, criterion 4)."""
+
+    def compute(self, at: datetime) -> LunarTechnicalData:
+        """Return the Moon figures at the instant ``at``.
+
+        Outside the range of the ephemeris it returns an empty
+        ``LunarTechnicalData`` (all None); it does not raise.
+        """
+        ...
+
+
+class SolarEclipseLocalCircumstances(Protocol):
+    """How a solar eclipse looks from a place (TG-55, criterion 6)."""
+
+    async def get(
+        self, event_date: date, latitude: float, longitude: float
+    ) -> SolarEclipseLocal | None:
+        """Return the circumstances of the eclipse of ``event_date`` at the
+        place, or None if the source fails or has no data for it."""
+        ...
+
+
+class ExplanationCatalog(Protocol):
+    """Curated explanations, versioned in the repository (TG-55, criterion 7)."""
+
+    def get(self, key: str, language: Language) -> Explanation:
+        """Return the explanation ``key`` in ``language``."""
         ...

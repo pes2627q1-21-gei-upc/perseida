@@ -33,7 +33,7 @@ async function renderApp() {
     {
       '(app)/_layout': AppLayout,
       '(app)/index': stub('home-route'),
-      '(app)/events': stub('events-route'),
+      '(app)/events/index': stub('events-route'),
       '(app)/chat': stub('chat-route'),
       '(app)/gamification': stub('gamification-route'),
       '(app)/profile': stub('profile-route'),

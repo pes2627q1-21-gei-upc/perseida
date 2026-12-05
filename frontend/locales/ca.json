@@ -546,7 +546,8 @@
       "start": "Inici",
       "outings": "Sortides d'aquest esdeveniment",
       "meetingPoints": "Punts de trobada",
-      "zones": "Zones per observar"
+      "zones": "Zones per observar",
+      "details": "Fitxa tècnica"
     },
     "status": {
       "active": "Actiu ara"
@@ -587,6 +588,94 @@
     },
     "mine": {
       "empty": "Encara no segueixes cap esdeveniment. Toca l'estrella d'un esdeveniment per seguir-lo."
+    },
+    "details": {
+      "title": "Fitxa tècnica",
+      "loading": "Carregant la fitxa tècnica",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la fitxa tècnica",
+      "notAvailable": "no disponible",
+      "sectionData": "Dades tècniques",
+      "phase": { "waxing": "Lluna creixent", "waning": "Lluna minvant" },
+      "fields": {
+        "status": "Estat",
+        "rocket": "Coet",
+        "provider": "Proveïdor",
+        "missionType": "Tipus de missió",
+        "orbit": "Òrbita",
+        "pad": "Plataforma de llançament",
+        "illumination": "Il·luminació",
+        "distance": "Distància",
+        "angularDiameter": "Diàmetre angular",
+        "apsis": "Apsi",
+        "eclipseType": "Tipus d'eclipsi",
+        "umbralMagnitude": "Magnitud umbral",
+        "penumbralMagnitude": "Magnitud penombral",
+        "zhr": "Taxa zenital (ZHR)",
+        "peak": "Màxim",
+        "period": "Període d'activitat",
+        "radiant": "Radiant",
+        "velocity": "Velocitat d'entrada",
+        "populationIndex": "Índex de població",
+        "obscuration": "Obscuració",
+        "magnitude": "Magnitud",
+        "maxTime": "Màxim",
+        "duration": "Durada de l'eclipsi visible"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteors/h"
+      },
+      "unitsSpoken": {
+        "km": "quilòmetres",
+        "arcmin": "minuts d'arc",
+        "kmPerS": "quilòmetres per segon",
+        "zhr": "meteors per hora"
+      },
+      "apsis": {
+        "perigee": "A prop del perigeu",
+        "apogee": "A prop de l'apogeu"
+      },
+      "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "ascensió recta {{ra}} graus, declinació {{dec}} graus",
+      "constellations": {
+        "Boo": "Bover",
+        "Her": "Hèrcules",
+        "Aqr": "Aquari",
+        "Per": "Perseu",
+        "Ori": "Orió",
+        "Leo": "Lleó",
+        "Gem": "Bessons",
+        "UMi": "Óssa Menor"
+      },
+      "durationCaption": "No és el temps de totalitat",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Anular",
+          "partial": "Parcial",
+          "hybrid": "Híbrid"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Parcial",
+          "penumbral": "Penombral"
+        },
+        "unknown": "Eclipsi"
+      },
+      "local": {
+        "title": "Des de la teva ubicació",
+        "locating": "Buscant la teva ubicació…",
+        "loading": "Calculant l'eclipsi des de la teva ubicació…",
+        "denied": "Per calcular l'eclipsi des d'on ets necessitem la teva ubicació. Només s'usa per a això.",
+        "browserSettingsHint": "Canvia el permís d'ubicació d'aquest lloc des de la configuració del navegador.",
+        "ask": "Demana el permís un altre cop",
+        "openSettings": "Obre la configuració",
+        "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar.",
+        "notVisible": "No hi ha dades d'aquest eclipsi des de la teva ubicació."
+      }
     }
   },
   "home": {
