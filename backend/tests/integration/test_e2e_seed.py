@@ -1,15 +1,13 @@
 """TG-361: the E2E seed can reset its data repeatedly."""
 
 import os
-from collections.abc import AsyncIterator
 from datetime import date
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.e2e.seed import seed_data
-from app.infrastructure.persistence.config import DatabaseSettings
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
@@ -17,21 +15,15 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-@pytest.fixture
-async def engine() -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(DatabaseSettings().database_url)
-    try:
-        yield engine
-    finally:
-        await engine.dispose()
-
-
 async def test_tg361_seed_is_idempotent_and_creates_required_fixtures(
-    engine: AsyncEngine,
+    e2e_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("APP_ENV", "e2e")
+    monkeypatch.setenv("E2E_LOGIN_ENABLED", "true")
     day = date(2030, 1, 2)
-    await seed_data(engine, day)
-    async with engine.begin() as conn:
+    await seed_data(e2e_engine, day)
+    async with e2e_engine.begin() as conn:
         await conn.execute(
             text("INSERT INTO users (email) VALUES ('user@example.test')")
         )
@@ -42,8 +34,8 @@ async def test_tg361_seed_is_idempotent_and_creates_required_fixtures(
                 "FROM users, astronomical_events"
             )
         )
-    await seed_data(engine, day)
-    async with engine.connect() as conn:
+    await seed_data(e2e_engine, day)
+    async with e2e_engine.connect() as conn:
         assert await conn.scalar(text("SELECT count(*) FROM event_subscriptions")) == 0
         assert (
             await conn.scalar(
@@ -68,6 +60,18 @@ async def test_tg361_seed_is_idempotent_and_creates_required_fixtures(
             )
             == 1
         )
-        assert await conn.scalar(
-            text("SELECT media_url FROM apod WHERE apod_date = :day"), {"day": day}
-        ) == "https://127.0.0.1/e2e-apod.jpg"
+        assert (
+            await conn.scalar(
+                text("SELECT media_url FROM apod WHERE apod_date = :day"), {"day": day}
+            )
+            == "https://127.0.0.1/e2e-apod.jpg"
+        )
+        assert (
+            await conn.scalar(
+                text(
+                    "SELECT latitude IS NOT NULL AND longitude IS NOT NULL "
+                    "FROM astronomical_events WHERE external_id = 'e2e-event'"
+                )
+            )
+            is True
+        )

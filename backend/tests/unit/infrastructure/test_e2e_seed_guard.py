@@ -1,8 +1,11 @@
 """TG-361: destructive E2E reset refuses nonlocal backing services."""
 
-import pytest
+from datetime import date
 
-from app.e2e.seed import main
+import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from app.e2e.seed import main, seed_data
 
 
 @pytest.mark.parametrize(
@@ -32,3 +35,16 @@ async def test_tg361_seed_rejects_remote_services_before_connecting(
     monkeypatch.setattr("app.e2e.seed.create_async_engine", no_connection)
     with pytest.raises(RuntimeError):
         await main()
+
+
+async def test_tg361_seed_data_refuses_unrelated_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "e2e")
+    monkeypatch.setenv("E2E_LOGIN_ENABLED", "true")
+    engine = create_async_engine("postgresql+asyncpg://test:test@127.0.0.1/production")
+    try:
+        with pytest.raises(RuntimeError):
+            await seed_data(engine, date(2030, 1, 1))
+    finally:
+        await engine.dispose()
