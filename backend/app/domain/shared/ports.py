@@ -67,7 +67,13 @@ class MessageModerator(Protocol):
     """Decides whether a text may be published (ADR-0041)."""
 
     async def moderate(self, text: str) -> Verdict:
-        """Return the verdict on ``text``."""
+        """Return the verdict on ``text``.
+
+        A failure is never turned into a verdict.
+
+        Raises:
+            ExternalServiceError: if no usable verdict could be obtained.
+        """
         ...
 
 

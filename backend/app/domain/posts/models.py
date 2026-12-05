@@ -2,7 +2,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.domain.posts.errors import (
     POST_MAX_LENGTH,
@@ -66,8 +73,15 @@ class Post(BaseModel):
     moderation_status: ModerationStatus = Field(
         default=ModerationStatus.PENDING, exclude=True
     )
-    version: int = Field(default=1, exclude=True)
+    version: int = Field(default=1, ge=1, exclude=True)
     pending_revision: PostRevision | None = Field(default=None, exclude=True)
+
+    @model_validator(mode="after")
+    def _only_approved_has_revision(self) -> Self:
+        approved = self.moderation_status is ModerationStatus.APPROVED
+        if self.pending_revision is not None and not approved:
+            raise ValueError("only an approved post can have a pending revision")
+        return self
 
     @field_validator("text")
     @classmethod
