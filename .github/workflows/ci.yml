@@ -226,8 +226,9 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
     # Stryker on the changed lines of a large PR can take more than 30 min with the 4 vCPUs
-    # of the runner (934 mutants took ~28 min in TG-646), so the job has 60 min (TG-652).
-    timeout-minutes: 60
+    # of the runner (934 mutants took ~28 min in TG-646). TG-66 2b i 3 (317 i 302 mutants) van arribar als 60 min
+    # amb el mutation testing a mitja, així que el job té 120 min (TG-652, TG-66).
+    timeout-minutes: 120
     permissions:
       contents: read
       # L'script de mutation consulta l'API REST per saber la base real de la PR (TG-64).
