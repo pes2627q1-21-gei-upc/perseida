@@ -76,18 +76,49 @@ def test_tg81_a_new_post_is_pending_in_its_first_version() -> None:
 
 @pytest.mark.parametrize("status", ["pending", "approved", "in_review"])
 def test_tg81_stored_moderation_data_is_restored(status: str) -> None:
+    data = {**_post().model_dump(), "moderation_status": status, "version": 5}
+
+    post = models.Post.model_validate(data)
+
+    assert post.moderation_status is _status(status)
+    assert post.version == 5
+    assert post.pending_revision is None
+
+
+def test_tg81_a_stored_revision_of_an_approved_post_is_restored() -> None:
     data = {
         **_post().model_dump(),
-        "moderation_status": status,
+        "moderation_status": "approved",
         "version": 5,
         "pending_revision": {"text": "Un altre text", "status": "in_review"},
     }
 
     post = models.Post.model_validate(data)
 
-    assert post.moderation_status is _status(status)
-    assert post.version == 5
     assert post.pending_revision == _revision("Un altre text", "in_review")
+
+
+# --- Invariants d'estat, versió i revisió (criteri 7) ---
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+def test_tg81_only_an_approved_post_can_have_a_revision(status: str) -> None:
+    data = {
+        **_post().model_dump(),
+        "moderation_status": status,
+        "pending_revision": {"text": "Un altre text", "status": "pending"},
+    }
+
+    with pytest.raises(PydanticValidationError):
+        models.Post.model_validate(data)
+
+
+@pytest.mark.parametrize("version", [0, -1])
+def test_tg81_a_version_starts_at_one(version: int) -> None:
+    data = {**_post().model_dump(), "version": version}
+
+    with pytest.raises(PydanticValidationError):
+        models.Post.model_validate(data)
 
 
 def test_tg81_moderation_data_is_never_serialised() -> None:
@@ -132,7 +163,7 @@ def test_tg81_a_revision_is_immutable() -> None:
     [
         ("", POST_TEXT_EMPTY),
         (" \n\t ", POST_TEXT_EMPTY),
-        ("‌⠀", POST_TEXT_EMPTY),
+        ("\u200c\u2800", POST_TEXT_EMPTY),
         ("a" * (POST_MAX_LENGTH + 1), POST_TEXT_TOO_LONG),
     ],
 )
