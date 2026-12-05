@@ -31,6 +31,7 @@ from app.infrastructure.auth.router import router as auth_router
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_cache import RedisCache
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.chat.router import router as chat_router
 from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.devices.router import admin_router as devices_admin_router
@@ -121,9 +122,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         decode_responses=True,
         socket_connect_timeout=timeout,
         socket_timeout=timeout,
+        max_connections=redis_settings.redis_max_connections,
+    )
+    # Every subscription of the process on one pub/sub connection (issue #663).
+    subscriptions = RedisSubscriptions(
+        redis,
+        queue_size=redis_settings.redis_pubsub_queue_size,
+        timeout_seconds=timeout,
     )
     try:
         app.state.redis = redis
+        app.state.redis_subscriptions = subscriptions
         app.state.cache_default_ttl_seconds = redis_settings.cache_default_ttl_seconds
         app.state.realtime_config = RealtimeSettings().config()
         async with httpx.AsyncClient(timeout=GOOGLE_HTTP_TIMEOUT_SECONDS) as client:
@@ -267,6 +276,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             finally:
                 await engine.dispose()
     finally:
+        await subscriptions.aclose()
         await redis.aclose()
 
 
