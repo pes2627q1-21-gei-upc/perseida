@@ -109,6 +109,7 @@ export default function LoginScreen() {
   return (
     <SkyBackground behind={<PerseidShower />}>
       <View
+        testID="login-screen"
         className="flex-1 items-center justify-center"
         style={{
           gap: theme.spacing.lg,
