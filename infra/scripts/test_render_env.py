@@ -35,6 +35,20 @@ def run_check(
 
 
 class CheckTest(unittest.TestCase):
+    def test_tg361_rejects_enabled_e2e_login_from_variables_or_secrets(self) -> None:
+        for secrets, variables in [
+            ({"DB_PASSWORD": "x"}, {"DB_PORT": "5432", "E2E_LOGIN_ENABLED": "true"}),
+            ({"DB_PASSWORD": "x", "E2E_LOGIN_ENABLED": "1"}, {"DB_PORT": "5432"}),
+        ]:
+            with self.subTest(secrets=secrets, variables=variables):
+                code, err = run_check(secrets, variables)
+                self.assertEqual(code, 1)
+                self.assertIn("E2E_LOGIN_ENABLED", err)
+
+    def test_tg361_allows_explicitly_disabled_e2e_login(self) -> None:
+        code, _ = run_check({"DB_PASSWORD": "x"}, {"DB_PORT": "5432", "E2E_LOGIN_ENABLED": "false"})
+        self.assertEqual(code, 0)
+
     def test_real_template_does_not_require_optional_websocket_settings(self) -> None:
         template = SCRIPT.parents[1] / ".env.example"
         names = ["WS_AUTH_TIMEOUT_SECONDS", "WS_HEARTBEAT_SECONDS", "WS_MAX_ROOMS",
