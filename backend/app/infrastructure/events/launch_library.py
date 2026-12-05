@@ -17,6 +17,7 @@ from app.domain.events.models import (
     EventSourceName,
     Location,
 )
+from app.domain.events.technical_data import LaunchTechnicalData
 from app.domain.shared.errors import DomainError
 from app.domain.shared.text import safe_https_url
 
@@ -28,6 +29,9 @@ _MIN_SECONDS_BETWEEN_CALLS = 3600
 # Launches per call: the next ones in date order, enough for the 30 days the
 # API serves (``GET /api/events/upcoming`` accepts up to 30).
 _PAGE_SIZE = 100
+# Longest text kept of a launch's rocket, provider, status, mission or pad.
+MAX_TEXT_LENGTH = 200
+_MALFORMED = object()
 
 
 class _Mission(BaseModel):
@@ -62,6 +66,76 @@ def _location(pad: _Pad | None) -> Location | None:
     return Location(latitude=pad.latitude, longitude=pad.longitude)
 
 
+def _warn_unusable_field(record: Any, field: str) -> None:
+    launch_id = record.get("id", "?") if isinstance(record, dict) else "?"
+    logger.warning("Discarded unusable launch field %s for launch %s", field, launch_id)
+
+
+def _text(value: Any, record: Any, field: str) -> str | None:
+    """Return a safe, capped text field, warning when a present value is unusable."""
+    if value is None:
+        return None
+    if value is _MALFORMED or not isinstance(value, str):
+        _warn_unusable_field(record, field)
+        return None
+    if not value.strip() or "\x00" in value:
+        _warn_unusable_field(record, field)
+        return None
+    return value.strip()[:MAX_TEXT_LENGTH].rstrip()
+
+
+def _at(record: Any, *path: str) -> Any:
+    """The value at ``path`` in nested objects, or None if any step is missing."""
+    for key in path:
+        if record is None:
+            return None
+        if not isinstance(record, dict):
+            return _MALFORMED
+        if key not in record:
+            return None
+        record = record[key]
+    return record
+
+
+def _first_family(configuration: Any, record: Any) -> str | None:
+    """Name of the first family of a rocket configuration.
+
+    In 2.3.0 a configuration has ``families``, widest first (Falcon, Falcon 9).
+    """
+    families = _at(configuration, "families")
+    if families is None:
+        return None
+    if families is _MALFORMED or not isinstance(families, list):
+        _warn_unusable_field(record, "rocket_family")
+        return None
+    if not families:
+        return None
+    if not isinstance(families[0], dict):
+        _warn_unusable_field(record, "rocket_family")
+        return None
+    return _text(_at(families[0], "name"), record, "rocket_family")
+
+
+def _technical_data(record: Any) -> dict[str, Any]:
+    """Rocket, provider, status, mission and pad of a launch, as given.
+
+    Each field is read on its own: an absent or malformed one is None and
+    never discards the launch. The keys are those of ``LaunchTechnicalData``.
+    """
+    configuration = _at(record, "rocket", "configuration")
+    return LaunchTechnicalData(
+        rocket_name=_text(_at(configuration, "name"), record, "rocket_name"),
+        rocket_family=_first_family(configuration, record),
+        provider=_text(
+            _at(record, "launch_service_provider", "name"), record, "provider"
+        ),
+        status=_text(_at(record, "status", "name"), record, "status"),
+        mission_type=_text(_at(record, "mission", "type"), record, "mission_type"),
+        orbit=_text(_at(record, "mission", "orbit", "name"), record, "orbit"),
+        pad_name=_text(_at(record, "pad", "name"), record, "pad_name"),
+    ).model_dump()
+
+
 def _to_draft(record: Any) -> EventDraft | None:
     """Return the draft of ``record``, or None (logged) if it is incomplete."""
     try:
@@ -76,6 +150,7 @@ def _to_draft(record: Any) -> EventDraft | None:
             ends_at=launch.window_end,
             location=_location(launch.pad),
             source_url=safe_https_url(launch.url),
+            technical_data=_technical_data(record),
         )
     except PydanticValidationError, DomainError:
         launch_id = record.get("id", "?") if isinstance(record, dict) else "?"

@@ -2,9 +2,9 @@
 titol: "Visió general de l'arquitectura"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-02"
+data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-39", "TG-89", "TG-101"]
-font: "README.md (arrel), infra/README.md, memòria §3.4, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); AGENTS.md (.agents/); ADR-0026 (TG-89)"
+font: "README.md (arrel), infra/README.md, memòria §3.4, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); AGENTS.md (.agents/); ADR-0026 (TG-89); estat de la moderació: infra/docker-compose.yml i backend/app/infrastructure/moderation/client.py (TG-101, #516)"
 etiquetes: [arquitectura, visio-general, monorepo]
 ---
 
@@ -36,7 +36,7 @@ flowchart LR
     subgraph VIRTECH[Virtech server - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, serves media + admin SPA]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>SingGuard + Falconsai, previst]
+        MOD[moderation<br/>SingGuard + Falconsai, sense connectar i no a producció]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(media volume)]
@@ -65,7 +65,7 @@ flowchart LR
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Dades | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderació | Previst: models locals i asíncrona: regles de spam + SingGuard (text), Falconsai (imatge); [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] |
+| Moderació | Models locals: regles de spam + SingGuard (text), Falconsai (imatge). El servei i el client del backend existeixen; cap funcionalitat els usa encara i no està desplegat a producció. La moderació asíncrona continua prevista; [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] |
 | Autenticació | Google OAuth2 + PKCE |
 | Infraestructura | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Qualitat | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

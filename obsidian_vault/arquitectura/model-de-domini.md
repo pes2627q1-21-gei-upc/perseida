@@ -3,8 +3,8 @@ titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-05"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-96"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-96 i ADR-0043 (imatges de les publicacions, 03/12/2026)"
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-55", "TG-96"]
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0043 (imatges de les publicacions, 03/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -218,6 +218,7 @@ Entitat `AstronomicalEvent` a `app/domain/events/models.py`; port `EventReposito
 | `starts_at`, `ends_at` | `timestamptz`; `CHECK ends_at >= starts_at` (a l'entitat, `EVENT_ENDS_BEFORE_START`). Índex a cadascuna |
 | `latitude`, `longitude` | `double precision`, opcionals però totes dues o cap; índex GiST d'expressió `geography` (sense `geoalchemy2`) |
 | `source_url` | opcional; només https (l'adaptador hi aplica `safe_https_url`) |
+| `technical_data` | `jsonb` nul·lable (TG-55, migració `73b992c432d4`): les dades tècniques de la categoria tal com les dona la font, o `NULL`. Sense índex. A l'entitat és un `dict` i no un tipus fort (els value objects de `technical_data.py` importen `models.py`) |
 | `created_at`, `updated_at` | `timestamptz`, `now()` per defecte |
 
 Consultes del port, ordenades per `starts_at`:
@@ -236,6 +237,12 @@ Escriptura i consulta per id (TG-50):
 - `upsert_many(drafts)`: desa els `EventDraft` (l'esdeveniment tal com el dona una font, amb `source` i `external_id` i sense `id`). Si `(source, external_id)` ja hi és, n'actualitza les dades i `updated_at` (`now()`) i en conserva l'`id` i `created_at`. Si el lot repeteix una clau, es desa l'últim.
 - `exists(event_id)`: si l'esdeveniment existeix (el fa servir TG-64 per a la sala de xat).
 - `get(event_id)`: l'esdeveniment, o `None` si no existeix (TG-53, per saber si ha acabat abans de subscriure-s'hi).
+
+Dades tècniques (TG-55, [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura|ADR-0043]]), a `app/domain/events/technical_data.py`. Una pluja de meteors i un llançament ja porten `technical_data` desat per la font; la Lluna i els eclipsis solars es calculen en llegir la fitxa i no es desen.
+
+- `LaunchTechnicalData` (`rocket_name`, `rocket_family`, `provider`, `status`, `mission_type`, `orbit`, `pad_name`), `LunarTechnicalData` (`illumination_pct`, `distance_km`, `angular_diameter_arcmin`, `apsis`, `waxing`, `eclipse_type`, `umbral_magnitude`, `penumbral_magnitude`), `MeteorShowerTechnicalData` (`zhr`, `peak`, `period` com a `ActivityPeriod`, `radiant_constellation`, `radiant_ra`, `radiant_dec`, `entry_velocity_km_s`, `population_index`) i `SolarEclipseTechnicalData` (`eclipse_type` i `local`: `SolarEclipseLocal` amb `magnitude`, `obscuration` de 0 a 1, `duration` i `max_time`). Tots els camps són opcionals.
+- Un valor fora del seu rang es descarta a `None` amb un avís (`_DiscardingData`); no llança mai. `EventDetails` (`event_id`, `category`, `technical_data`, `explanation`) valida que les dades siguin de la categoria de l'esdeveniment i, si no, llança `EventDetailsCategoryMismatchError` (un error nostre, 500).
+- Ports nous (`ports.py`): `LunarCalculator`, `SolarEclipseLocalCircumstances` i `ExplanationCatalog`; el servei és `EventDetailsService` (`app/application/events/`).
 
 Les fonts implementen el port `EventSource` (nom, TTL i `fetch()`); `EventService` les refresca sota demanda abans de cada consulta ([[0031-fonts-d-esdeveniments-sota-demanda]]).
 

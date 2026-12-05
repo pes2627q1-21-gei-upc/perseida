@@ -2,9 +2,9 @@
 titol: "Arquitectura física i desplegament"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-02"
+data: "2026-12-04"
 us: ["TG-85", "TG-37", "TG-89", "TG-34", "TG-35", "TG-38", "TG-342", "TG-101"]
-font: "infra/README.md, memòria §3.4.1, incepció 2 §6; .github/workflows/ci.yml (PR #18, PR #24); infra/docker-compose.yml (TG-37); .github/workflows/cd.yml i infra/scripts/deploy.sh (TG-38); ADR-0026 (TG-89); frontend/package.json (script typecheck, TG-342)"
+font: "infra/README.md, memòria §3.4.1, incepció 2 §6; .github/workflows/ci.yml (PR #18, PR #24); infra/docker-compose.yml (TG-37); .github/workflows/cd.yml i infra/scripts/deploy.sh (TG-38); ADR-0026 (TG-89); frontend/package.json (script typecheck, TG-342); servei moderation al Compose i tests d'infra (TG-101, #513)"
 etiquetes: [arquitectura, infra, docker-compose, desplegament]
 ---
 
@@ -24,7 +24,7 @@ flowchart TB
     subgraph VIRTECH[Virtech server - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, proxy_pass, media + admin SPA]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>SingGuard + Falconsai, previst]
+        MOD[moderation<br/>SingGuard + Falconsai, perfil moderation]
         REDIS[(redis 8<br/>cache + pub/sub)]
         PG[(postgres 18 + PostGIS)]
         VOL[(media volume)]
@@ -53,7 +53,7 @@ flowchart TB
 | `api` | Imatge `perseida-api:<git-sha>`; un sol procés; Alembic a l'entrypoint | [[api]] |
 | `postgres` | PostgreSQL 18 + PostGIS, volum `pgdata` (font de veritat) | [[postgres]] |
 | `redis` | Redis 8, cache amb TTL i pub/sub; res essencial | [[redis]] |
-| `moderation` | Moderació amb models locals (previst); només xarxa interna de Docker | [[moderation]] |
+| `moderation` | Moderació amb models locals; imatge local `perseida-moderation:latest` (no és a cap registre), només xarxa interna, 1 CPU i 2300 MiB. Amb el perfil `moderation`: producció no l'arrenca | [[moderation]] |
 
 ## Flux de desplegament (CI/CD)
 
@@ -63,6 +63,7 @@ flowchart TB
   3. `frontend` (TG-35): només s'executa si ha canviat `frontend/**` o el workflow (en un push sempre). Des de `frontend/` executa `pnpm install --frozen-lockfile`, `pnpm lint` (ESLint i Prettier), `pnpm typecheck` i `pnpm test --coverage --ci`. Node i pnpm fixats (Node al workflow; pnpm a `packageManager` de `frontend/package.json`) i amb memòria cau de pnpm. No necessita secrets ni *service containers*. Publica `lcov.info` com a artefacte `frontend-coverage`.
   - Les ordres per reproduir-ho en local són als README del backend i del frontend, secció "Integració contínua".
   - Quan un job s'omet perquè no han canviat els seus fitxers, compta com a superat per a un check requerit; per això el filtre és dins del workflow i no a `paths:`.
+- **CI d'infra de la moderació (TG-101)**: el job `proxy` executa `test_moderation_compose.py` (Compose resolt) i `test_measure_moderation.py` (script de mesura, sense contenidors).
 - **CI pendent**: SonarQube Cloud i comprovació del Quality Gate arribaran amb la US [#194](https://tree.taiga.io/project/alexga03-astronomia-pes/t/194). La CI és obligatòria per fusionar quan TG-33 en fixi els checks requerits (`backend` i `frontend`).
 - **CD (implementada, TG-38)**: `.github/workflows/cd.yml` s'executa a cada push a `main` (merge de release o hotfix) i a mà des de `main`; un push o PR a `develop` o a una `feature/*` no el dispara. Tres jobs encadenats:
   1. `verify-config`: comprova que hi són tots els secrets i variables (els noms d'`infra/.env.example` més els `SSH_*`) i, si en falta algun, falla llistant-los abans de tocar el servidor.
@@ -112,6 +113,8 @@ Els secrets i variables viuen a GitHub *Secrets and variables*; el `.env` mai es
 > Les variables que només usa un workflow (com les de Taiga) no van al servidor: es deixen fora amb `ENV_EXCLUDE` a `cd.yml`. Versions fixades: PostgreSQL 18 (+PostGIS), Redis 8 i els models de [[moderation]].
 
 ## Limitacions acceptades
+
+La memòria de la VM amb [[moderation]] en marxa només s'ha mesurat en proves de càrrega (04/12/2026; la darrera, amb els `2300m` del Compose, compleix el criteri de memòria; vegeu [[moderation]]); producció no l'arrenca.
 
 Sense escalat horitzontal; el servidor és un punt únic de fallada. Les còpies de la base de dades (abans de migrar i de fer un downgrade, [[0035-copies-de-seguretat-de-postgresql-al-cd]]) són a la mateixa VM: no protegeixen contra la seva pèrdua.
 

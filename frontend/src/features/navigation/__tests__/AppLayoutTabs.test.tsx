@@ -89,7 +89,7 @@ describe('AppLayout Tab Navigation Structure (TG-385 #388)', () => {
     await waitFor(() => {
       const renderedTabNames = mockTabsScreens.map((s) => s.name);
       expect(renderedTabNames).toContain('index');
-      expect(renderedTabNames).toContain('events');
+      expect(renderedTabNames).toContain('events/index');
       expect(renderedTabNames).toContain('chat');
       expect(renderedTabNames).toContain('gamification');
       expect(renderedTabNames).toContain('profile');

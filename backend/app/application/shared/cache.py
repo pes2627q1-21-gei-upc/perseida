@@ -27,7 +27,7 @@ async def get_or_load[T](
         try:
             return adapter.validate_json(cached)
         except ValidationError:
-            logger.warning("Invalid cached value for %s, reloading", key, exc_info=True)
+            logger.warning("Invalid cached value, reloading", exc_info=True)
     value = await load()
     await cache.set(key, adapter.dump_json(value).decode(), ttl_seconds)
     return value
