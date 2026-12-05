@@ -16,12 +16,9 @@ import {
   unblockUser,
 } from '../api/directChat';
 import { asChatHistory } from '../directMessages';
+import { directChatKeys } from '../keys';
 
-export const directChatKeys = {
-  all: ['direct-chat'] as const,
-  conversations: ['direct-chat', 'conversations'] as const,
-  messages: (id: string) => ['direct-chat', 'messages', id] as const,
-};
+export { directChatKeys };
 
 function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
   return failureCount < 1 && error.retryable;

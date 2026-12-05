@@ -1,30 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { AppError } from '../../../shared/errors';
 import { type ServerFrame, useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
-import type { SentChatMessage } from '../../chat/hooks/useChatSocket';
 import type { UseLiveTransport } from '../../chat/hooks/useLiveConversation';
 import type { ConversationOverview } from '../api/directChat';
 import { asChatMessage, directEvent } from '../directMessages';
-import { directChatKeys } from './useDirectChat';
-
-/** The server's answer to a `dm.send` did not say which message it stored. */
-function invalidAck(): AppError {
-  return new AppError({ kind: 'http', code: 'INVALID_RESPONSE', retryable: false });
-}
+import { directChatKeys } from '../keys';
 
 /**
  * The live channel of a direct conversation, for `useLiveConversation`: the user's private
  * channel (the server derives it from the session, so there is no room to join) filtered to
- * `conversationId`, and `dm.send` for what the person writes. Being open is what joining is for
- * a private channel: `onJoined` runs every time the socket becomes open, so the core catches the
- * history up. It is a module-level hook, as the core requires.
+ * `conversationId`. What the person writes goes through the outbox (`dm.message`, TG-792), not
+ * through here. Being open is what joining is for a private channel: `onJoined` runs every time
+ * the socket becomes open, so the core catches the history up. It is a module-level hook, as the
+ * core requires.
  */
 export const useDirectTransport: UseLiveTransport = (handlers, joinAttempt, conversationId) => {
   const queryClient = useQueryClient();
-  const { status, subscribePrivate, send, reconnect } = useSocket(socketAuth);
+  const { status, subscribePrivate, reconnect } = useSocket(socketAuth);
 
   // The latest handlers, without listening again on every render.
   const handlersRef = useRef(handlers);
@@ -53,19 +47,5 @@ export const useDirectTransport: UseLiveTransport = (handlers, joinAttempt, conv
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, status, subscribePrivate, queryClient, joinAttempt]);
 
-  const sendMessage = useCallback(
-    async (text: string, clientMessageId: string): Promise<SentChatMessage> => {
-      const ack = await send({
-        type: 'dm.send',
-        payload: { conversation_id: conversationId, text, client_message_id: clientMessageId },
-      });
-      const { id, sent_at } = ack.payload ?? {};
-      if (typeof id !== 'string' || typeof sent_at !== 'string') throw invalidAck();
-      void queryClient.invalidateQueries({ queryKey: directChatKeys.conversations });
-      return { id, sent_at };
-    },
-    [conversationId, queryClient, send],
-  );
-
-  return { status, sendMessage, reconnect };
+  return { status, reconnect };
 };
