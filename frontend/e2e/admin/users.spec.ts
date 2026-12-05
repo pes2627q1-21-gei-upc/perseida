@@ -44,7 +44,7 @@ test('suspension dialog contains focus and returns it to its opener', async ({ p
   await expect(page.getByTestId('users-count')).not.toBeEmpty();
   const opener = page
     .getByRole('button', { name: 'Suspèn', exact: true })
-    .filter({ visible: true })
+    .and(page.locator(':not([disabled]):not([aria-disabled="true"])'))
     .first();
   await expect(opener).toBeEnabled();
   await opener.click();
