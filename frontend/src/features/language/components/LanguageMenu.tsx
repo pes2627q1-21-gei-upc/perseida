@@ -37,6 +37,19 @@ export function LanguageMenu() {
     }
   }, [hasError, t]);
 
+  // On the web (the admin panel) the open list closes with Escape, as the dialogs do (WCAG
+  // 2.1.2); only while it is open, so the key is free for the rest of the page.
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web') return;
+    const onKey = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') setOpen(false);
+    };
+    // The listener comes off the same page it went on, even if the page is gone by then.
+    const page = document;
+    page.addEventListener('keydown', onKey);
+    return () => page.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const choose = (language: Language) => {
     setOpen(false);
     if (language === current) return;
