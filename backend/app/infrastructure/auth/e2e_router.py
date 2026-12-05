@@ -60,7 +60,7 @@ class SqlTestRoleStore:
     def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
         self._factory = factory
 
-    async def set_role(self, subject: str, email: str, role: Role) -> None:
+    async def set_role(self, subject: str, email: str, role: str) -> None:
         async with self._factory() as session, session.begin():
             user_id = select(col(UserIdentityRow.user_id)).where(
                 col(UserIdentityRow.provider) == "google",
@@ -69,7 +69,7 @@ class SqlTestRoleStore:
             result = await session.execute(
                 update(UserRow)
                 .where(col(UserRow.id).in_(user_id), col(UserRow.email) == email)
-                .values(role=role.value)
+                .values(role=role)
                 .returning(col(UserRow.id))
             )
             if result.scalar_one_or_none() is None:
@@ -94,6 +94,6 @@ async def test_login(
     email = body.email or f"{body.role.value}@example.test"
     subject = "e2e:" + hashlib.sha256(email.encode()).hexdigest()
     tokens = await service.login(
-        GoogleIdentity(google_sub=subject, email=email), body.role
+        GoogleIdentity(google_sub=subject, email=email), body.role.value
     )
     return TokenResponse.from_tokens(tokens)

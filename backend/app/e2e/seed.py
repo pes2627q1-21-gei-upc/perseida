@@ -5,6 +5,7 @@ settings point at the explicitly named database and dedicated Redis index.
 """
 
 import asyncio
+import re
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
@@ -21,7 +22,19 @@ ROOM_ID = UUID("00000000-0000-4000-8000-000000000362")
 
 
 async def seed_data(engine: AsyncEngine, day: date) -> None:
-    """Reset data in an explicitly isolated database; caller must guard its target."""
+    """Reset only a named E2E database on an allowed host."""
+    settings = E2ESettings()
+    database_name = engine.url.database or ""
+    if not (
+        settings.e2e_login_enabled
+        and settings.app_env == "e2e"
+        and engine.url.host in {"db", "127.0.0.1", "localhost", "::1"}
+        and (
+            database_name == "perseida_e2e"
+            or re.fullmatch(r"perseida_e2e_[0-9a-f]{32}", database_name) is not None
+        )
+    ):
+        raise RuntimeError("E2E seed requires an isolated E2E database")
     starts = datetime.combine(day + timedelta(days=1), time(12), UTC)
     async with engine.begin() as conn:
         await conn.execute(
@@ -31,9 +44,10 @@ async def seed_data(engine: AsyncEngine, day: date) -> None:
             text(
                 "INSERT INTO astronomical_events "
                 "(id, source, external_id, title, summary, category, "
-                "starts_at, ends_at) "
+                "starts_at, ends_at, latitude, longitude) "
                 "VALUES (:id, 'catalog', 'e2e-event', 'E2E meteor shower', "
-                "'Deterministic E2E fixture', 'meteor_shower', :starts, :ends)"
+                "'Deterministic E2E fixture', 'meteor_shower', :starts, :ends, "
+                "41.39, 2.17)"
             ),
             {"id": EVENT_ID, "starts": starts, "ends": starts + timedelta(hours=3)},
         )
