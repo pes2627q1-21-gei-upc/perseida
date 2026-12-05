@@ -73,3 +73,11 @@ Les quatre branques s'han rebased localment seguint l'ordre de l'stack. Els conf
 ## US de Taiga
 
 - TG-55
+
+## Rebase per resoldre el squash merge (05/12/2026)
+
+- `develop` havia avançat fins a `6c531f3` (TG-740, #235) i `gh stack rebase` va donar conflictes a #221, #222 i #223 respecte de la base nova.
+- `frontend/openapi/openapi.json` i `frontend/src/shared/api/schema.d.ts` (generats): s'ha pres la versió de `develop` i s'han regenerat amb `uv run python -m scripts.export_openapi` i `pnpm api:generate`, normalitzant els salts de línia a LF.
+- `frontend/src/shared/i18n/locales.test.ts`: s'han conservat els dos tests (TG-78 i TG-55).
+- Frontmatter de `api.md`, `frontend.md` i `model-de-domini.md`: s'han conservat les US i fonts de `develop` i s'hi ha afegit TG-55 amb el segment de font més recent (ADR-0043), a cada commit conflictiu de #223.
+- Verificat: `test_openapi_copy`, `tsc` i els tests d'i18n a cada capa; jest i pytest unit a la capa superior. Només falla `test_tg70_c5_main_loads_the_file_in_one_transaction_and_disposes` (`DatabaseSettings` sense variables d'entorn locals); un test de `UserActions` fallava en la tanda completa i passa sol. No s'ha fet push.
