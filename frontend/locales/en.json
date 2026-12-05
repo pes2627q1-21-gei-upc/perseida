@@ -494,7 +494,10 @@
     "MINIGAME_CHALLENGE_EXPIRED": "This challenge has expired.",
     "MINIGAME_ALREADY_PLAYED": "You've already played this challenge.",
     "MINIGAME_NOT_STARTED": "The game hasn't started. Open the challenge again.",
-    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again."
+    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again.",
+    "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
+    "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
+    "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while."
   },
   "events": {
     "category": {
@@ -804,7 +807,10 @@
       "hint": "Share observations and tips with the community.",
       "label": "Your post",
       "publish": "Post",
-      "save": "Save"
+      "save": "Save",
+      "addPhoto": "Add a photo",
+      "removePhoto": "Remove the photo",
+      "photoPreview": "Photo to be added to the post"
     },
     "item": {
       "anonymous": "User #{{tag}}",
@@ -813,7 +819,8 @@
       "deleteHint": "Asks for confirmation before deleting the post",
       "edit": "Edit",
       "editHint": "Edits the text of your post",
-      "edited": "edited"
+      "edited": "edited",
+      "photo": "Photo of the post by {{author}}"
     },
     "list": {
       "empty": "No posts yet. Share the first one!",
