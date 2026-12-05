@@ -17,6 +17,7 @@ class TestLoginService:
         self._roles = roles
 
     async def login(self, identity: GoogleIdentity, role: Role) -> SessionTokens:
-        tokens = await self._auth.login_test_identity(identity)
-        await self._roles.set_role(identity.google_sub, identity.email, role)
-        return tokens
+        async def prepare() -> None:
+            await self._roles.set_role(identity.google_sub, identity.email, role)
+
+        return await self._auth.login_test_identity(identity, prepare)
