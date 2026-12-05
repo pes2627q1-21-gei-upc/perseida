@@ -89,7 +89,7 @@ async def test_tg361_rejects_non_test_identity(client: AsyncClient) -> None:
 
 
 async def test_tg361_does_not_log_into_a_colliding_real_account(
-    client: AsyncClient, engine: AsyncEngine
+    client: AsyncClient, engine: AsyncEngine, redis: Redis
 ) -> None:
     email = "admin@example.test"
     subject = "e2e:" + hashlib.sha256(email.encode()).hexdigest()
@@ -112,3 +112,4 @@ async def test_tg361_does_not_log_into_a_colliding_real_account(
     )
 
     assert response.status_code == 409
+    assert await redis.keys("session:*") == []
