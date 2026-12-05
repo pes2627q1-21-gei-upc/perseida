@@ -203,7 +203,7 @@ L'app parla català (`ca`), castellà (`es`) i anglès (`en`). Arrenca en el pri
 
 **Panell d'administració** (TG-95): el desplegable d'idioma és a la barra superior i funciona com el del perfil; el `lang` de la pàgina web segueix l'idioma actiu.
 
-- *Afegir un text:* una clau `admin.<secció>.*` als tres fitxers i `t()`. `src/features/admin/adminTexts.test.ts` falla si un fitxer del panell (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) escriu directament un text visible, o si una clau `admin.*` ja no s'usa.
+- *Afegir un text:* una clau `admin.<secció>.*` als tres fitxers i `t()`. `src/features/admin/adminTexts.test.ts` falla si un fitxer del panell (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) escriu directament un text visible com a text JSX o prop de text (els literals dins d'expressions queden per a la review), o si una clau `admin.*` ja no s'usa.
 - *Afegir una secció:* la seva entrada a `PANEL_SECTIONS` (`src/features/admin/panelSections.ts`), els seus textos `admin.<secció>.*` i un cas a `src/features/admin/adminLanguage.test.tsx` que canviï l'idioma amb la pantalla oberta. Si afegeix endpoints a `/api/admin`, regenera `openapi/openapi.json`: `src/shared/i18n/adminErrors.test.ts` falla si algun dels seus codis d'error no té el text `errors.<CODE>`.
 
 ## Integració contínua

@@ -203,7 +203,7 @@ The app speaks Catalan (`ca`), Spanish (`es`) and English (`en`). It starts in t
 
 **Admin panel** (TG-95): the language dropdown is in the top bar and works like the one in the profile; the web page `lang` follows the active language.
 
-- *Add a text:* a key `admin.<section>.*` in the three files and `t()`. `src/features/admin/adminTexts.test.ts` fails if a panel file (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) writes a visible text directly, or if an `admin.*` key is no longer used.
+- *Add a text:* a key `admin.<section>.*` in the three files and `t()`. `src/features/admin/adminTexts.test.ts` fails if a panel file (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) writes a visible text directly as a JSX text or a text prop (literals inside expressions are left to the review), or if an `admin.*` key is no longer used.
 - *Add a section:* its entry in `PANEL_SECTIONS` (`src/features/admin/panelSections.ts`), its `admin.<section>.*` texts and a case in `src/features/admin/adminLanguage.test.tsx` that changes the language with the screen open. If it adds `/api/admin` endpoints, regenerate `openapi/openapi.json`: `src/shared/i18n/adminErrors.test.ts` fails if any of their error codes has no `errors.<CODE>` text.
 
 ## Continuous integration
