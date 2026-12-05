@@ -2,7 +2,7 @@
 titol: "Contracte de l'esdeveniment"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-04"
+data: "2026-12-05"
 us: ["TG-50", "TG-351", "TG-52", "TG-51", "TG-53", "TG-76", "TG-55"]
 font: "Taiga: TG-50 i tasca #387 (31/10/2026), TG-351 i TG-52; backend/app/infrastructure/events/schemas.py i backend/tests/fixtures/events/; review de la PR #76 i comentari de TG-50 (02/11/2026); respostes de Spotwise (novembre de 2026) i decisió de Raquel sobre els eclipsis (16/11/2026); TG-51, tasques #549 a #551 i #556 (19/11/2026); TG-51, tasques #552 a #555 (21/11/2026); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [arquitectura, contracte, esdeveniments, api, spotwise]
@@ -77,7 +77,7 @@ Dades d'exemple, no reals:
 
 - **Resposta:** 200 amb `Content-Type: text/calendar; charset=utf-8` i `Content-Disposition: attachment; filename="perseida-<event_id>.ics"` (el nom ve de l'identificador, mai del títol). Un esdeveniment ja acabat també s'exporta.
 - **Contingut:** un `VCALENDAR` (`VERSION:2.0`, `PRODID:-//Perseida//Events//EN`) amb un sol `VEVENT`: `UID` `<event_id>@perseida`, `DTSTAMP`, `DTSTART` i `DTEND` en UTC, `SUMMARY` (títol), `DESCRIPTION` (resum i, si és `https`, l'enllaç de la font) i `URL` (només si és `https`; un enllaç d'un altre esquema no surt enlloc del fitxer), `CATEGORIES` (la categoria) i `GEO` si hi ha ubicació. Els camps `null` s'ometen.
-- **Estabilitat:** el `UID` és estable, de manera que tornar a importar l'esdeveniment l'actualitza en lloc de duplicar-lo. `DTSTAMP` és l'inici de l'esdeveniment, no el rellotge, perquè el mateix esdeveniment doni sempre el mateix text.
+- **Estabilitat:** el `UID` és estable, de manera que tornar a importar l'esdeveniment l'actualitza en lloc de duplicar-lo. Dues peticions seguides donen el mateix `UID`, `DTSTART` i `DTEND` (criteri 3). `DTSTAMP` és el rellotge (injectat a l'adaptador), no l'inici: sense `METHOD`, RFC 5545 §3.8.7.2 el llegeix com a darrera revisió, i un valor fix faria que un calendari pogués ignorar un canvi que no toqui l'hora d'inici (review de la PR #246, 05/12/2026).
 - **Instantanis:** si `ends_at` és igual a `starts_at`, `DTEND` és `starts_at` + 1 hora, perquè el calendari el mostri com a bloc (decisió confirmada).
 - **Seguretat del text (ADR-0024):** l'escapament dels salts de línia, comes, punts i coma i barres invertides, i el plegat de línies a 75 octets, el fa `icalendar`; un títol amb `\r\n` o amb text com `END:VEVENT` no pot injectar camps.
 - **Errors (RFC 9457):** 404 `EVENT_NOT_FOUND`; 422 `VALIDATION_ERROR` si `event_id` no és UUID; 429 i 500 documentats a l'OpenAPI.

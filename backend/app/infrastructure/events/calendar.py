@@ -1,4 +1,5 @@
-from datetime import UTC, timedelta
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 from icalendar import Calendar, Event, vGeo
 
@@ -9,12 +10,20 @@ PRODID = "-//Perseida//Events//EN"
 INSTANT_EVENT_DURATION = timedelta(hours=1)
 
 
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 class IcalEventCalendarRenderer:
     """Renders an event as an RFC 5545 document with the ``icalendar`` library.
 
-    Escaping and line folding are left to the library. ``DTSTAMP`` is the event
-    start, not the clock, so the same event always renders the same text.
+    Escaping and line folding are left to the library. ``DTSTAMP`` is the
+    clock: with no ``METHOD`` it is the last revision (RFC 5545 §3.8.7.2), so a
+    calendar does not skip an update that keeps the start.
     """
+
+    def __init__(self, now: Callable[[], datetime] = _utc_now) -> None:
+        self._now = now
 
     def render(self, event: AstronomicalEvent) -> str:
         """Return ``event`` as an iCalendar document with one VEVENT."""
@@ -26,7 +35,7 @@ class IcalEventCalendarRenderer:
         description = event.summary
         vevent = Event()
         vevent.add("UID", f"{event.id}@perseida")
-        vevent.add("DTSTAMP", start)
+        vevent.add("DTSTAMP", self._now().astimezone(UTC))
         vevent.add("DTSTART", start)
         vevent.add("DTEND", end)
         vevent.add("SUMMARY", event.title)
