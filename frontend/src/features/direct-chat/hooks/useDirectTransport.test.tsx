@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { AppError } from '../../../shared/errors';
 import type { ServerFrame } from '../../../shared/realtime';
 import type { ChatSocketHandlers } from '../../chat/hooks/useChatSocket';
 import { directChatKeys } from './useDirectChat';
@@ -160,44 +159,11 @@ describe('useDirectTransport (TG-65): canal privat de la conversa directa', () =
     expect(mockSocket.listeners.size).toBe(0);
   });
 
-  it('envia un dm.send i retorna l’id i l’hora de l’ack, refrescant les converses', async () => {
-    client.setQueryData(directChatKeys.conversations, []);
+  // TG-792: the dm send is no longer an API of the transport: it goes through the outbox (ADR-0042).
+  it('no exposa sendMessage: l’enviament d’un dm.send passa per la cua de l’outbox', async () => {
     const { result } = await mount();
 
-    let ack: unknown;
-    await act(async () => {
-      ack = await result.current.sendMessage('Hola', 'client-1');
-    });
-
-    expect(mockSocket.send).toHaveBeenCalledWith({
-      type: 'dm.send',
-      payload: { conversation_id: CONVERSATION, text: 'Hola', client_message_id: 'client-1' },
-    });
-    expect(ack).toEqual({ id: 'message-2', sent_at: '2026-11-22T12:01:00Z' });
-    expect(client.getQueryState(directChatKeys.conversations)?.isInvalidated).toBe(true);
-  });
-
-  it('un ack sense id o hora es rebutja amb un AppError, no amb un Error pla', async () => {
-    mockSocket.send.mockResolvedValue({ type: 'dm.send', payload: { id: 'message-2' } });
-    const { result } = await mount();
-
-    const failure = await result.current.sendMessage('Hola', 'client-1').catch((e: unknown) => e);
-
-    expect(failure).toBeInstanceOf(AppError);
-    expect(failure).toMatchObject({ code: 'INVALID_RESPONSE', retryable: false });
-  });
-
-  it('deixa passar l’AppError del servidor tal com és', async () => {
-    const refusal = new AppError({
-      kind: 'http',
-      code: 'USER_BLOCKED',
-      status: 403,
-      retryable: false,
-    });
-    mockSocket.send.mockRejectedValue(refusal);
-    const { result } = await mount();
-
-    await expect(result.current.sendMessage('Hola', 'client-1')).rejects.toBe(refusal);
+    expect(result.current).not.toHaveProperty('sendMessage');
   });
 
   it('exposa l’estat i la reconnexió del socket', async () => {

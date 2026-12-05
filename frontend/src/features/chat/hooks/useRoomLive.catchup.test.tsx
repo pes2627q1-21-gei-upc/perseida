@@ -15,6 +15,19 @@ import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
 import { useRoomLive } from './useRoomLive';
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
+// TG-792: the send goes through the outbox, whose executor calls the socket client. The socket
+// is faked here: `mockSocket.send` answers with the ack the server would send.
+import { wipeOfflineDb } from '../../../shared/offline/db';
+jest.mock('../../../shared/realtime/socketClient', () => ({
+  ...jest.requireActual('../../../shared/realtime/socketClient'),
+  send: async (frame: { type: string }) => ({
+    type: frame.type,
+    payload: await mockSocket.send(frame),
+  }),
+  getSocketState: () => ({ status: mockSocket.status, error: null }),
+  subscribeToSocketState: () => () => undefined,
+}));
+
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
   return {
@@ -38,7 +51,7 @@ jest.mock('expo-haptics', () => ({
 const mockSocket = {
   status: 'open' as SocketStatus,
   reconnect: jest.fn(),
-  sendMessage: jest.fn<Promise<SentChatMessage>, [string, string?]>(),
+  send: jest.fn<Promise<SentChatMessage>, [unknown]>(),
   handlers: undefined as ChatSocketHandlers | undefined,
   joinAttempts: [] as (number | undefined)[],
 };
@@ -49,7 +62,6 @@ jest.mock('./useChatSocket', () => ({
     return {
       status: mockSocket.status,
       error: null,
-      sendMessage: mockSocket.sendMessage,
       reconnect: mockSocket.reconnect,
     };
   },
@@ -113,14 +125,14 @@ async function changeStatus(hook: Awaited<ReturnType<typeof mountRoom>>, status:
 }
 
 beforeEach(async () => {
+  // TG-792: the outbox starts empty.
+  await wipeOfflineDb();
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity } } });
   client.setQueryData(currentUserKeys.me(), mockUserProfile);
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockSocket.status = 'open';
   mockSocket.reconnect.mockReset();
-  mockSocket.sendMessage
-    .mockReset()
-    .mockResolvedValue({ id: 'm-1', sent_at: '2026-11-18T21:05:00Z' });
+  mockSocket.send.mockReset().mockResolvedValue({ id: 'm-1', sent_at: '2026-11-18T21:05:00Z' });
   mockSocket.handlers = undefined;
   mockSocket.joinAttempts = [];
   calls = [];
@@ -142,12 +154,18 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+/** TG-792: the chat executors, registered outside React as the app does at start. */
+function registerChatOutbox() {
+  jest.requireActual<{ registerChatExecutors: () => void }>('../outbox').registerChatExecutors();
+}
+
 describe('useRoomLive: what was said while out of the room (TG-469, re-review)', () => {
   const notSubscribed = () =>
     new AppError({ kind: 'http', code: 'NOT_SUBSCRIBED', status: 403, retryable: false });
 
   it('asks for the history again after joining again because of a NOT_SUBSCRIBED send', async () => {
-    mockSocket.sendMessage.mockRejectedValue(notSubscribed());
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(notSubscribed());
     const { result } = await mountRoom();
     expect(historyCalls()).toBe(1);
 
@@ -367,7 +385,8 @@ describe('useRoomLive: what was said while out of the room (TG-469, re-review)',
   });
 
   it('keeps the messages that were not sent while the history is asked for again', async () => {
-    mockSocket.sendMessage.mockRejectedValue(
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(
       new AppError({ kind: 'http', code: 'VALIDATION_ERROR', status: 422, retryable: false }),
     );
     const hook = await mountRoom();
@@ -387,10 +406,11 @@ describe('useRoomLive: what was said while out of the room (TG-469, re-review)',
 
 describe('useRoomLive: what arrives while the history is on its way (TG-469, review)', () => {
   it('keeps a live message and the ack of an own one that arrive while the history is asked for again', async () => {
+    registerChatOutbox();
     const hook = await mountRoom();
     const refetch = deferredResponse();
     answers[`GET ${MESSAGES_PATH}`] = () => refetch.response;
-    mockSocket.sendMessage.mockResolvedValue({
+    mockSocket.send.mockResolvedValue({
       id: makeMessage(3).id,
       sent_at: '2026-11-17T10:00:00Z',
     });
@@ -497,10 +517,11 @@ describe('useRoomLive: no render loses what arrived live (TG-469, review of #130
   });
 
   it('keeps the ack of an own message that arrives while the history is asked for again, in every render', async () => {
+    registerChatOutbox();
     const { hook, renders } = await mountRecording();
     const refetch = deferredResponse();
     answers[`GET ${MESSAGES_PATH}`] = () => refetch.response;
-    mockSocket.sendMessage.mockResolvedValue({
+    mockSocket.send.mockResolvedValue({
       id: makeMessage(3).id,
       sent_at: '2026-11-17T10:00:00Z',
     });

@@ -66,8 +66,6 @@ async function serverCloses(code: number) {
   await flush();
 }
 
-const lastSent = () => lastSocket().sent[lastSocket().sent.length - 1];
-
 /** Mounts useChatSocket for ROOM and completes the handshake: open + auth ack. */
 async function mountChatConnected() {
   const hook = await renderHook(() => useChatSocket(ROOM, handlers));
@@ -75,30 +73,6 @@ async function mountChatConnected() {
   await serverOpens();
   await serverSends(AUTH_ACK);
   return hook;
-}
-
-/**
- * Calls `sendMessage(text)` inside act. The promise is wrapped in an object (an async function
- * would flatten it) and gets a no-op handler so an early rejection is not reported as unhandled.
- */
-async function startSending(sendMessage: (text: string) => Promise<unknown>, text: string) {
-  let sending!: Promise<unknown>;
-  await act(async () => {
-    sending = sendMessage(text);
-    sending.catch(() => undefined);
-  });
-  return { sending };
-}
-
-/** Awaits a promise that must reject with an AppError and returns that error. */
-async function rejectionOf(promise: Promise<unknown>): Promise<AppError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AppError) return error;
-    throw error;
-  }
-  throw new Error('The promise resolved, but a rejection with an AppError was expected');
 }
 
 beforeEach(() => {
@@ -119,6 +93,13 @@ afterEach(() => {
 });
 
 describe('useChatSocket (TG-461, US TG-64)', () => {
+  // TG-792: the send is no longer an API of the hook: it goes through the outbox (ADR-0042).
+  it('no exposa sendMessage: l’enviament passa per la cua de l’outbox', async () => {
+    const { result } = await mountChatConnected();
+
+    expect(result.current).not.toHaveProperty('sendMessage');
+  });
+
   it('en muntar es subscriu a la sala chat:event:<id> de l’esdeveniment', async () => {
     await mountChatConnected();
 
@@ -156,53 +137,6 @@ describe('useChatSocket (TG-461, US TG-64)', () => {
 
     expect(handlers.onMessage).not.toHaveBeenCalled();
   });
-
-  it('sendMessage envia el text a la sala i retorna l’id i el sent_at de l’ack', async () => {
-    const { result } = await mountChatConnected();
-
-    const { sending } = await startSending(result.current.sendMessage, 'hola');
-    const sent = lastSent();
-
-    expect(sent).toEqual({
-      type: 'message',
-      room: ROOM,
-      payload: { text: 'hola', client_message_id: 'uuid-1' },
-      id: expect.any(String),
-    });
-
-    await serverSends({
-      type: 'message',
-      room: ROOM,
-      id: sent?.id,
-      payload: { id: 'm-1', sent_at: '2026-11-18T20:00:00Z' },
-    });
-
-    await expect(sending).resolves.toEqual({ id: 'm-1', sent_at: '2026-11-18T20:00:00Z' });
-  });
-
-  // TG-654: 429/503 (retryable) are retried by the shared connection; the others reject at once.
-  it.each([[422, 'CHAT_MESSAGE_REJECTED', false]])(
-    'sendMessage es rebutja amb un AppError %s %s quan el servidor respon un frame error',
-    async (status, code, retryable) => {
-      const { result } = await mountChatConnected();
-      const { sending } = await startSending(result.current.sendMessage, 'hola');
-
-      await serverSends({
-        type: 'error',
-        id: lastSent()?.id,
-        room: ROOM,
-        payload: wsProblem(status, code),
-      });
-      const error = await rejectionOf(sending);
-
-      expect(error.kind).toBe('http');
-      expect(error.code).toBe(code);
-      expect(error.status).toBe(status);
-      expect(error.correlationId).toBe('c-1');
-      expect(error.retryable).toBe(retryable);
-      expect(handlers.onMessage).not.toHaveBeenCalled();
-    },
-  );
 
   it('crida onRevoked quan el servidor revoca la sala (unsubscribe sense id)', async () => {
     await mountChatConnected();
@@ -318,27 +252,6 @@ describe('useChatSocket (TG-461, US TG-64)', () => {
     expect(first.onMessage).not.toHaveBeenCalled();
     expect(first.onRevoked).not.toHaveBeenCalled();
   });
-
-  it('sendMessage després de canviar la sala envia a la sala nova', async () => {
-    const { result, rerender } = await renderHook(
-      ({ room }: { room: string }) => useChatSocket(room, handlers),
-      { initialProps: { room: ROOM } },
-    );
-    await flush();
-    await serverOpens();
-    await serverSends(AUTH_ACK);
-    await rerender({ room: OTHER_ROOM });
-    await flush();
-
-    await startSending(result.current.sendMessage, 'hola');
-
-    expect(lastSent()).toEqual({
-      type: 'message',
-      room: OTHER_ROOM,
-      payload: { text: 'hola', client_message_id: 'uuid-1' },
-      id: expect.any(String),
-    });
-  });
 });
 
 describe('useChatSocket: errors de la sala a onError (TG-461, TG-64)', () => {
@@ -400,22 +313,6 @@ describe('useChatSocket: errors de la sala a onError (TG-461, TG-64)', () => {
     expect(handlers.onError).not.toHaveBeenCalled();
   });
 
-  it('l’error d’un sendMessage rebutja la promesa i no passa per onError', async () => {
-    const { result } = await mountChatConnected();
-    const { sending } = await startSending(result.current.sendMessage, 'hola');
-
-    await serverSends({
-      type: 'error',
-      room: ROOM,
-      id: lastSent()?.id,
-      payload: wsProblem(422, 'CHAT_MESSAGE_REJECTED'),
-    });
-    const error = await rejectionOf(sending);
-
-    expect(error.code).toBe('CHAT_MESSAGE_REJECTED');
-    expect(handlers.onError).not.toHaveBeenCalled();
-  });
-
   it('onError és opcional: sense handler, un error de la sala no fa petar res', async () => {
     const withoutOnError = { onMessage: jest.fn(), onRevoked: jest.fn() };
     const { result } = await renderHook(() => useChatSocket(ROOM, withoutOnError));
@@ -459,73 +356,6 @@ describe('useChatSocket: errors de la sala a onError (TG-461, TG-64)', () => {
     expect(lastSocket().sentOfType('unsubscribe')).toHaveLength(0);
     expect(second.onError).toHaveBeenCalledTimes(1);
     expect(first.onError).not.toHaveBeenCalled();
-  });
-});
-
-describe('useChatSocket: sendMessage idempotent (TG-654 F5)', () => {
-  const ACK = { id: 'm-1', sent_at: '2026-11-18T20:00:00Z' };
-  const KEY = '0198a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b';
-
-  it('sendMessage(text) genera la clau amb Crypto.randomUUID() i la posa al payload', async () => {
-    jest.mocked(Crypto.randomUUID).mockReturnValue('11111111-2222-4333-8444-555555555555');
-    const { result } = await mountChatConnected();
-
-    await startSending(result.current.sendMessage, 'hola');
-
-    expect(Crypto.randomUUID).toHaveBeenCalledTimes(1);
-    expect(lastSent()).toEqual({
-      type: 'message',
-      room: ROOM,
-      payload: { text: 'hola', client_message_id: '11111111-2222-4333-8444-555555555555' },
-      id: expect.any(String),
-    });
-  });
-
-  it('cada missatge nou rep una clau nova', async () => {
-    jest.mocked(Crypto.randomUUID).mockReturnValueOnce('uuid-a').mockReturnValueOnce('uuid-b');
-    const { result } = await mountChatConnected();
-
-    await startSending(result.current.sendMessage, 'un');
-    await startSending(result.current.sendMessage, 'dos');
-
-    const keys = lastSocket()
-      .sentOfType('message')
-      .map((frame) => (frame.payload as { client_message_id: string }).client_message_id);
-    expect(keys).toEqual(['uuid-a', 'uuid-b']);
-  });
-
-  it('si es passa clientMessageId, el reutilitza i no en genera cap', async () => {
-    const { result } = await mountChatConnected();
-    const send = result.current.sendMessage as (text: string, key?: string) => Promise<unknown>;
-
-    await startSending((text) => send(text, KEY), 'hola');
-
-    expect(Crypto.randomUUID).not.toHaveBeenCalled();
-    expect(lastSent()).toEqual({
-      type: 'message',
-      room: ROOM,
-      payload: { text: 'hola', client_message_id: KEY },
-      id: expect.any(String),
-    });
-  });
-
-  it('un reintent manual amb la mateixa clau envia el mateix client_message_id i retorna {id, sent_at}', async () => {
-    const { result } = await mountChatConnected();
-    const send = result.current.sendMessage as (text: string, key?: string) => Promise<unknown>;
-    await startSending((text) => send(text, KEY), 'hola');
-
-    const second = await startSending((text) => send(text, KEY), 'hola');
-    const frames = lastSocket().sentOfType('message');
-    await serverSends({
-      type: 'message',
-      room: ROOM,
-      id: frames[1]?.id,
-      payload: { ...ACK, extra: 'ignored' },
-    });
-
-    expect(frames).toHaveLength(2);
-    expect(frames[0]?.payload).toEqual(frames[1]?.payload);
-    await expect(second.sending).resolves.toEqual(ACK);
   });
 });
 
@@ -712,25 +542,6 @@ describe('useChatSocket: the room is joined (TG-469)', () => {
       await serverSends({ type: 'message', room: OTHER_ROOM, payload: OTHERS_MESSAGE });
 
       expect(handlers.onMessage).toHaveBeenCalledWith(OTHERS_MESSAGE);
-    });
-
-    it('el payload és només el text i la clau d’idempotència', async () => {
-      const { result } = await renderHook(() => useChatSocket(OTHER_ROOM, handlers));
-      await flush();
-      await serverOpens();
-      await serverSends(AUTH_ACK);
-
-      await act(async () => {
-        result.current.sendMessage('Hola', 'cid-1').catch(() => undefined);
-      });
-      await flush();
-
-      expect(lastSent()).toEqual({
-        type: 'message',
-        room: OTHER_ROOM,
-        id: expect.any(String),
-        payload: { text: 'Hola', client_message_id: 'cid-1' },
-      });
     });
   });
 });
