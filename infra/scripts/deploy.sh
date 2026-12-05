@@ -207,6 +207,7 @@ if ! e2e_disabled "${E2E_LOGIN_ENABLED:-}"; then
 fi
 if [ -f .env ]; then
   while IFS= read -r line; do
+    line=$(printf '%s' "$line" | sed -E 's/^[[:space:]]*(export[[:space:]]+)?//; s/[[:space:]]*=/=/')
     case "$line" in
       E2E_LOGIN_ENABLED=*)
         if ! e2e_disabled "${line#*=}"; then
