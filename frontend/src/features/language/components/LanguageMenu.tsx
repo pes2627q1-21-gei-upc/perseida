@@ -132,28 +132,36 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
         </View>
       )}
 
-      <View style={[styles.statuses, inline && styles.floatingStatuses]} pointerEvents="box-none">
-        {/* Always there, so the screen reader is listening before the text arrives. Android
-            already hears announceForAccessibility: a live region there would say it twice. */}
-        <View accessibilityLiveRegion={Platform.OS === 'android' ? 'none' : 'polite'}>
-          {changed !== '' && <Text style={styles.status}>{changed}</Text>}
-        </View>
-
-        {isSaving && (
-          <Text accessibilityLiveRegion="polite" style={styles.status}>
-            {t('profile.languageMenu.saving')}
-          </Text>
-        )}
-
-        {error && (
-          <View style={styles.errorBox}>
-            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.status}>
-              {t('profile.languageMenu.error')}
+      {(isSaving || error) && (
+        <View style={[styles.statuses, inline && styles.floatingStatuses]} pointerEvents="box-none">
+          {isSaving && (
+            <Text accessibilityLiveRegion="polite" style={styles.status}>
+              {t('profile.languageMenu.saving')}
             </Text>
-            <QuietButton label={t('profile.retry')} onPress={retry} />
-          </View>
-        )}
-      </View>
+          )}
+
+          {error && (
+            <View style={styles.errorBox}>
+              <Text
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={styles.status}
+              >
+                {t('profile.languageMenu.error')}
+              </Text>
+              <QuietButton label={t('profile.retry')} onPress={retry} />
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* Only on the web, where announceForAccessibility does nothing: a live region for the
+          screen reader alone, always there so it is listening before the text arrives. */}
+      {Platform.OS === 'web' && (
+        <View accessibilityLiveRegion="polite" pointerEvents="none" style={styles.srOnly}>
+          <Text>{changed}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -191,6 +199,8 @@ function createStyles({ colors, radii, spacing, typography, touch }: Theme) {
       width: spacing.xxl * 5,
     },
     statuses: { alignItems: 'flex-end', gap: spacing.xs },
+    // Visually hidden (sr-only): read, never seen, never in the way of a tap.
+    srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden' },
     button: {
       ...solidGlass,
       minHeight: touch.min,
