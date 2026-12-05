@@ -57,14 +57,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
           accessibilityLabel={t('admin.topBar.label')}
           style={[styles.column, styles.banner]}
         >
-          <GlassPanel>
+          {/* Not clipped: the open language list hangs below the bar, over the page. */}
+          <GlassPanel clip={false}>
             <View style={styles.bar}>
               {/* The name of the app is not translated (US #93). */}
               <Text style={styles.appName}>Perseida</Text>
-              {/* The menu floats at the top right of this slot, which keeps its room in the bar. */}
-              <View style={styles.languageSlot}>
-                <LanguageMenu />
-              </View>
+              <LanguageMenu placement="inline" />
               <LogoutButton />
             </View>
           </GlassPanel>
@@ -128,8 +126,6 @@ function shellStyles(theme: Theme, insets: EdgeInsets) {
       gap: spacing.md,
     },
     appName: { ...typography.title, color: colors.text.primary, flexGrow: 1 },
-    // Room for the language button (globe and code), which LanguageMenu positions absolutely.
-    languageSlot: { minWidth: theme.touch.min * 2, minHeight: theme.touch.min },
     scroll: { paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.lg },
   } as const;
 }
