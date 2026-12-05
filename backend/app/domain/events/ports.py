@@ -90,6 +90,17 @@ class EventSubscriptionRepository(Protocol):
         ...
 
 
+class EventCalendarRenderer(Protocol):
+    """Renders an event as an iCalendar document."""
+
+    def render(self, event: AstronomicalEvent) -> str:
+        """Return ``event`` as an iCalendar (RFC 5545) document.
+
+        Pure: no I/O.
+        """
+        ...
+
+
 class EventSource(Protocol):
     """An origin of events (ADR-0031): an external API, a computation or a
     catalog. ``ttl_seconds`` is how long its events stay fresh."""
