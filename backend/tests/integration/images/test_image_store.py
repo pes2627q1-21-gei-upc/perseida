@@ -160,7 +160,10 @@ async def test_tg96_refuses_an_image_with_too_many_pixels_to_decode(
 async def test_tg96_each_upload_gets_its_own_file(store: LocalImageStore) -> None:
     upload = _photo_with_gps()
 
-    assert await store.save(upload) != await store.save(upload)
+    first = await store.save(upload)
+    second = await store.save(upload)
+
+    assert first != second
 
 
 async def test_tg96_delete_removes_the_file(
