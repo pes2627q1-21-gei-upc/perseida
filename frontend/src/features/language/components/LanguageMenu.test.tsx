@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { jsonResponse, mockUserProfile, problemResponse } from '../../../../__mocks__/profile';
@@ -233,5 +233,80 @@ describe('LanguageMenu (TG-92)', () => {
     await screen.findByRole('alert');
 
     expect(announce).toHaveBeenCalledTimes(1); // only the change
+  });
+});
+
+// TG-95 criteri 9: on the web (the admin panel) the open list closes with Escape, as the dialogs
+// and the side panel of the map do (WCAG 2.1.1 and 2.1.2). Jest's React Native environment has
+// no DOM: a minimal document records the key listeners, as in EventSheet.test.tsx.
+describe('LanguageMenu with the keyboard on the web (TG-95 criteri 9)', () => {
+  type KeyListener = (event: { key: string }) => void;
+  const realDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let listeners: KeyListener[];
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    listeners = [];
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        addEventListener: jest.fn((type: string, listener: KeyListener) => {
+          if (type === 'keydown') listeners.push(listener);
+        }),
+        removeEventListener: jest.fn((type: string, listener: KeyListener) => {
+          if (type === 'keydown') listeners = listeners.filter((other) => other !== listener);
+        }),
+      },
+    });
+  });
+
+  afterEach(() => {
+    if (realDocument) Object.defineProperty(globalThis, 'document', realDocument);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+
+  const press = async (key: string) =>
+    await act(async () => {
+      for (const listener of [...listeners]) listener({ key });
+    });
+
+  it('TG-95 Criteri 9: Escape closes the open list', async () => {
+    await renderMenu();
+    await openMenu();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+
+    await press('Escape');
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Idioma: CA, Català' })).toBeCollapsed();
+  });
+
+  it('TG-95 Criteri 9: Escape does not change the language', async () => {
+    const fetchSpy = accountAnswers('ca');
+    await renderMenu();
+    await openMenu();
+
+    await press('Escape');
+
+    expect(i18n.language).toBe('ca');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('TG-95 Criteri 9: other keys leave the list open', async () => {
+    await renderMenu();
+    await openMenu();
+
+    await press('Tab');
+
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
+
+  it('stops listening to the keyboard once it is gone', async () => {
+    const { unmount } = await renderMenu();
+    await openMenu();
+
+    await unmount();
+
+    expect(listeners).toHaveLength(0);
   });
 });
