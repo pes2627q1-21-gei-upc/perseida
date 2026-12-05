@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, mockUserProfile } from '../../../../__mocks__/profile';
@@ -184,5 +184,32 @@ describe('language selector in the top bar (TG-95 criteri 3)', () => {
     const request = fetchSpy.mock.calls[0][0] as Request;
     expect(request.method).toBe('PATCH');
     await expect(request.json()).resolves.toEqual({ preferred_language: 'en' });
+  });
+});
+
+describe('the language list of the top bar is not cut (TG-95 criteri 3)', () => {
+  beforeEach(() => {
+    jest
+      .spyOn(tokenStorage, 'getTokens')
+      .mockResolvedValue({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('TG-95 Criteri 3: no view between the open list and the bar hides what overflows', async () => {
+    await renderShell();
+    const banner = screen.getByLabelText(TEXT.topBar);
+    await fireEvent.press(within(banner).getByRole('button', { name: 'Idioma: CA, Català' }));
+
+    const list = within(banner).getByLabelText('Idioma');
+    const clipping: string[] = [];
+    for (let node = list.parent; node && node !== banner; node = node.parent) {
+      const style = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+      if (style?.overflow === 'hidden') clipping.push(String(node.type));
+    }
+
+    expect(clipping).toEqual([]);
   });
 });
