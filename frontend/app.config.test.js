@@ -1,6 +1,10 @@
+/* eslint-env jest */
+/* eslint-disable @typescript-eslint/no-require-imports */
 const configure = require('./app.config');
 
-const config = { android: { package: 'app.perseida', googleServicesFile: './google-services.json' } };
+const config = {
+  android: { package: 'app.perseida', googleServicesFile: './google-services.json' },
+};
 
 afterEach(() => delete process.env.EXPO_PUBLIC_E2E_BUILD);
 

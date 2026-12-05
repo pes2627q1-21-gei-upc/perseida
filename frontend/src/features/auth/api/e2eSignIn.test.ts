@@ -21,7 +21,9 @@ it('refuses E2E login unless the build is explicitly enabled', async () => {
 
 it('stores a real session returned by the test login endpoint', async () => {
   process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
-  post.mockResolvedValueOnce({ data: { access_token: 'access', refresh_token: 'refresh' } } as never);
+  post.mockResolvedValueOnce({
+    data: { access_token: 'access', refresh_token: 'refresh' },
+  } as never);
   await signInForE2E();
   expect(post).toHaveBeenCalledWith('/api/auth/test-login', { body: { role: 'user' } });
   expect(saved).toHaveBeenCalledWith({ accessToken: 'access', refreshToken: 'refresh' });
