@@ -194,6 +194,29 @@ env_names_unchanged() {
 }
 
 cd "$(dirname "$0")"
+
+# Defensa en profunditat per als desplegaments manuals: no interpretem el .env
+# com a codi shell i rebutgem qualsevol valor que no sigui explícitament fals.
+e2e_disabled() {
+  value=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -d "'\"[:space:]")
+  case "$value" in ''|false|0|no|off) return 0 ;; *) return 1 ;; esac
+}
+if ! e2e_disabled "${E2E_LOGIN_ENABLED:-}"; then
+  warn "ERROR: E2E_LOGIN_ENABLED no es pot activar a producció."
+  exit 1
+fi
+if [ -f .env ]; then
+  while IFS= read -r line; do
+    case "$line" in
+      E2E_LOGIN_ENABLED=*)
+        if ! e2e_disabled "${line#*=}"; then
+          warn "ERROR: E2E_LOGIN_ENABLED no es pot activar a producció."
+          exit 1
+        fi
+        ;;
+    esac
+  done < .env
+fi
 load_backup_env
 rollback_error=""
 

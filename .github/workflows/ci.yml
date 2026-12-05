@@ -76,6 +76,11 @@ jobs:
               - "infra/scripts/test_moderation_compose.py"
               - "infra/scripts/measure_moderation.py"
               - "infra/scripts/test_measure_moderation.py"
+              - "infra/scripts/render_env.py"
+              - "infra/scripts/test_render_env.py"
+              - "infra/scripts/deploy.sh"
+              - "infra/scripts/test_deploy_backup.py"
+              - "infra/.env.example"
               - "infra/moderation/Dockerfile"
               - ".github/workflows/ci.yml"
       - name: Mostrar resultat de la detecció
@@ -122,6 +127,8 @@ jobs:
       # Veredicte de `measure_moderation.py` (TG-101): només la lògica, sense contenidors.
       - name: Veredicte de la mesura de moderació
         run: python3 infra/scripts/test_measure_moderation.py -v
+      - name: Protecció de la configuració i del desplegament de producció
+        run: python3 -m unittest infra.scripts.test_render_env infra.scripts.test_deploy_backup
 
   backend:
     needs: changes
