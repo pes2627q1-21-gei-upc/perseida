@@ -17,6 +17,7 @@ import { colors } from '../../../shared/theme/colors';
 import { exportEventCalendar } from '../api/calendar';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
 import { formatEventDateTime } from '../formatEvent';
+import { eventKeys } from '../hooks/useEvents';
 import { EventSheet } from './EventSheet';
 
 // SecureStore is native: an empty in-memory store, so the posts of the sheet have no session.
@@ -619,6 +620,9 @@ describe('EventSheet add to calendar (TG-76)', () => {
     props: { onClose?: () => void; side?: boolean } = {},
   ) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // The star of the sheet asks for the subscriptions: without a session it would announce
+    // INVALID_SESSION at any moment and mix with the announcements of the calendar (review #246).
+    client.setQueryData(eventKeys.subscriptions(), []);
     const sheet = (shown: ClassifiedEvent) => (
       <QueryClientProvider client={client}>
         <SafeAreaProvider initialMetrics={SAFE_AREA}>
