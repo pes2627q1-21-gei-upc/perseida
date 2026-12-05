@@ -1,4 +1,22 @@
-import { initialOf, previewKind } from './conversationRow';
+import { initialOf, previewKind, previewText } from './conversationRow';
+
+describe('previewText of a last message hidden by moderation (TG-740)', () => {
+  const t = (key: string, options?: Record<string, unknown>) =>
+    options ? `${key} ${JSON.stringify(options)}` : key;
+  const sentAt = '2026-11-19T12:00:00Z';
+
+  it('TG-740 says it was hidden instead of its text', () => {
+    expect(previewText(t, { preview: '', sentAt, fromMe: false, hidden: true })).toBe(
+      'chat.message.hidden',
+    );
+  });
+
+  it('TG-740 keeps «Tu:» when the hidden message was mine', () => {
+    expect(previewText(t, { preview: '', sentAt, fromMe: true, hidden: true })).toBe(
+      'directChat.you {"text":"chat.message.hidden"}',
+    );
+  });
+});
 
 describe('initialOf (TG-65)', () => {
   it('is the first letter of the name, in capitals', () => {

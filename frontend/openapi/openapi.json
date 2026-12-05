@@ -6933,6 +6933,12 @@
             "format": "date-time",
             "title": "Sent At",
             "description": "Instant d'enviament (el posa el servidor)."
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden",
+            "description": "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».",
+            "default": false
           }
         },
         "type": "object",
@@ -7131,6 +7137,11 @@
             ],
             "title": "Last Message Preview"
           },
+          "last_message_hidden": {
+            "type": "boolean",
+            "title": "Last Message Hidden",
+            "default": false
+          },
           "last_message_at": {
             "anyOf": [
               {
@@ -7326,6 +7337,12 @@
             "type": "string",
             "format": "date-time",
             "title": "Sent At"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden",
+            "description": "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».",
+            "default": false
           }
         },
         "type": "object",

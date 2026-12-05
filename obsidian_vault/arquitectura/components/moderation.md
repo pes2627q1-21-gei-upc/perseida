@@ -3,8 +3,8 @@ titol: "Component: moderation"
 tipus: component
 estat: vigent
 data: "2026-12-03"
-us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026)"
+us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; TG-740 i backend/app/infrastructure/reports (04/12/2026); la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026)"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -168,6 +168,17 @@ El xat d'esdeveniment ([[chat]]) crida el moderador a través del port `MessageM
 
 Això és el comportament actual. Amb [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], TG-81 desarà el text com a pendent, respondrà sense esperar el model i només el difondrà amb `allow`.
 
+## Revisió humana: denúncies i contingut ocultat (TG-80, TG-740)
+
+A més del model, el contingut el modera una persona. Qualsevol usuari pot denunciar un missatge del xat, un missatge directe, una sortida o una publicació (`POST /api/reports`), i un moderador o administrador resol la cua des del panell (`PATCH /api/admin/reports/{report_id}`). Mòdul `app/{domain,application,infrastructure}/reports/`.
+
+- **`reviewed`** oculta el contingut: posa `hidden_at` en la mateixa transacció que resol la denúncia. **`dismissed`** només en canvia l'estat.
+- Una sortida o una publicació ocultada és com si no existís, també per a l'autora. Amb la sortida s'oculta també la seva sala de xat: no es pot obrir, llegir ni escriure (404 `OUTING_NOT_FOUND`) i no surt a la llista de sales.
+- Un missatge ocultat es manté al fil amb `hidden: true` i sense text. El text no torna a sortir del servidor: un reintent del mateix missatge no el difon i l'outbox dels directes no lliura ni notifica un missatge que s'ha ocultat mentre esperava.
+- Un contingut ocultat no es pot tornar a denunciar.
+
+El contracte és a [[api]] i el model a [[model-de-domini]].
+
 ## Decisions relacionades
 
 - [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]
@@ -182,6 +193,8 @@ Això és el comportament actual. Amb [[0041-moderacio-local-asincrona-amb-singg
 - TG-101 (servei de moderació)
 - TG-68 (cua d'imatges)
 - TG-64 (xat d'esdeveniment: moderador provisional que aprova tot)
+- TG-80 (denúncies de contingut)
+- TG-740 (ocultar el contingut denunciat en revisar-lo)
 
 ## Estat d'implementació
 
