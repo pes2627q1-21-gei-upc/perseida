@@ -117,7 +117,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     open_meteo_settings = OpenMeteoSettings()
     jpl_settings = JplSettings()
     scheduler_settings = get_scheduler_settings()
-    scheduler = get_job_scheduler() if scheduler_settings.scheduler_enabled else None
+    e2e_mode = E2ESettings().e2e_login_enabled
+    scheduler = (
+        get_job_scheduler()
+        if scheduler_settings.scheduler_enabled and not e2e_mode
+        else None
+    )
     timeout = redis_settings.redis_socket_timeout_seconds
     redis = Redis.from_url(
         redis_settings.redis_url,
@@ -217,6 +222,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         SkyfieldLunarSource(),
                         MeteorShowerCatalogSource(),
                     ]
+                    if e2e_mode:
+                        app.state.event_sources = []
                     # The same classes as the HTTP providers (ADR-0017). The admin
                     # endpoint needs it even when the scheduler is disabled.
                     event_repository = SqlEventRepository(session_factory)
