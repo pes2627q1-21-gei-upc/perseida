@@ -66,8 +66,11 @@ def _to_values(outing: Outing) -> dict[str, Any]:
 
 
 def _with_author() -> Select[OutingRow, UserRow]:
-    return select(OutingRow, UserRow).join(
-        UserRow, col(UserRow.id) == col(OutingRow.author_id)
+    # A hidden outing (TG-740) is not found by anyone, its author included.
+    return (
+        select(OutingRow, UserRow)
+        .join(UserRow, col(UserRow.id) == col(OutingRow.author_id))
+        .where(col(OutingRow.hidden_at).is_(None))
     )
 
 

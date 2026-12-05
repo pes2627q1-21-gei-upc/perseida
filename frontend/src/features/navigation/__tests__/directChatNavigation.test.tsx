@@ -63,7 +63,7 @@ async function renderApp(initialUrl: string) {
     {
       '(app)/_layout': AppLayout,
       '(app)/index': stub('home'),
-      '(app)/events': stub('events'),
+      '(app)/events/index': stub('events'),
       '(app)/chat/_layout': ChatLayout,
       '(app)/chat/index': stub('event-rooms'),
       '(app)/chat/direct/index': DirectListRoute,

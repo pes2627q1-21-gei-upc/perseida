@@ -202,3 +202,19 @@ def test_events_are_not_reportable() -> None:
     assert "event" not in {t.value for t in ReportedContentType}
     with pytest.raises(ValueError):
         ReportedContentType("event")
+
+
+@pytest.mark.parametrize(
+    ("status", "hides"),
+    [
+        (ReportStatus.pending, False),
+        (ReportStatus.reviewed, True),
+        (ReportStatus.dismissed, False),
+    ],
+)
+def test_tg740_only_a_reviewed_report_hides_the_content(
+    status: ReportStatus, hides: bool
+) -> None:
+    report = _report(status=status)
+
+    assert report.hides_content is hides

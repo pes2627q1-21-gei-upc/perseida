@@ -181,8 +181,11 @@ export function MessageBubble({
   const [reportRequest, setReportRequest] = useState(0);
 
   const mine = item.kind === 'pending' || item.mine;
+  const hidden = item.kind === 'message' && item.message.hidden;
   // Only a message of someone else that the server already has can be reported: it has an id.
-  const reportableId = item.kind === 'message' && !item.mine ? item.message.id : undefined;
+  // A message hidden by moderation was already reported and reviewed (TG-740).
+  const reportableId =
+    item.kind === 'message' && !item.mine && !hidden ? item.message.id : undefined;
   // Only a reportable message is pressable: a long press or a custom action of a screen reader
   // reach the same dialog as the button. The others are plain views.
   const Bubble = reportableId ? Pressable : View;
@@ -216,7 +219,8 @@ export function MessageBubble({
     time = dateTimeFormat(i18n.language, { timeStyle: 'short' }).format(
       new Date(item.message.sent_at),
     );
-    label = t('chat.message.label', { author: name, time, text: item.message.text });
+    const shown = hidden ? t('chat.message.hidden') : item.message.text;
+    label = t('chat.message.label', { author: name, time, text: shown });
     author = item.showAuthor && !mine ? name : undefined;
   } else {
     label = t(sending ? 'chat.message.sendingLabel' : 'chat.message.pendingLabel', {
@@ -224,7 +228,8 @@ export function MessageBubble({
       text: item.text,
     });
   }
-  const text = item.kind === 'message' ? item.message.text : item.text;
+  let text = item.kind === 'message' ? item.message.text : item.text;
+  if (hidden) text = t('chat.message.hidden');
 
   return (
     <Animated.View style={[styles.column, mine ? styles.mine : styles.others, enter]}>

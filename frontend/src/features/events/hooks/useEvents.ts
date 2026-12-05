@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import type { AppError } from '../../../shared/errors';
+import type { Coords, Language } from '../api/getEventDetails';
 import {
   type AstronomicalEvent,
   type EventSearchFilters,
@@ -16,6 +17,8 @@ export const eventKeys = {
   upcoming: (days: number) => [...eventKeys.all, 'upcoming', days] as const,
   search: (filters: EventSearchFilters) => [...eventKeys.all, 'search', filters] as const,
   subscriptions: () => [...eventKeys.all, 'subscriptions'] as const,
+  detail: (id: string, lang: Language, coords: Coords | null) =>
+    [...eventKeys.all, 'detail', id, lang, coords] as const,
 };
 
 /** The map shows the events of the next 30 days, the maximum the API allows. */

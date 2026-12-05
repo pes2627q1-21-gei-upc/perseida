@@ -35,6 +35,7 @@ from tests.integration.reports.support import (
     insert_chat_message,
     insert_direct_message,
     insert_outing,
+    insert_outing_chat_message,
     insert_post,
     insert_user,
     login,
@@ -960,6 +961,168 @@ async def test_resolving_changes_only_the_status(
 
     after = await stored(connection, created["id"])
     assert after == before | {"status": "dismissed"}
+
+
+# --- hide the reported content: TG-740 criteri 1 ------------------------------------
+
+TABLES = {
+    "chat_message": "chat_messages",
+    "direct_message": "direct_messages",
+    "outing": "outings",
+    "post": "posts",
+}
+
+
+async def hidden_at(
+    connection: AsyncConnection, kind: str, content_id: uuid.UUID
+) -> Any:
+    result = await connection.execute(
+        text(f"SELECT hidden_at FROM {TABLES[kind]} WHERE id = :id"),  # noqa: S608
+        {"id": content_id},
+    )
+    return result.scalar_one()
+
+
+async def resolve(
+    client: AsyncClient, moderator: Account, report_id: str, status: str
+) -> None:
+    response = await client.patch(
+        f"{QUEUE}/{report_id}", json={"status": status}, headers=moderator.headers
+    )
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("kind", ["chat_message", "direct_message", "outing", "post"])
+async def test_tg740_reviewing_a_report_hides_each_kind_of_content(
+    client: AsyncClient, connection: AsyncConnection, kind: str
+) -> None:
+    # TG-740 criteri 1
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    content_id, _ = await _content(connection, kind, author, reporter.id)
+    created = await report(client, reporter, kind, content_id)
+    assert await hidden_at(connection, kind, content_id) is None
+
+    await resolve(client, await staff(client, connection), created["id"], "reviewed")
+
+    assert await hidden_at(connection, kind, content_id) is not None
+
+
+async def test_tg740_dismissing_a_report_keeps_the_content_visible(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # TG-740 criteri 1: only a reviewed report hides the content
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    post_id = await insert_post(connection, author, "Foto")
+    created = await report(client, reporter, "post", post_id)
+
+    await resolve(client, await staff(client, connection), created["id"], "dismissed")
+
+    assert await hidden_at(connection, "post", post_id) is None
+
+
+async def test_tg740_a_second_reviewed_report_keeps_the_first_hiding_time(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # Two people reported the same post before it was hidden: the second review
+    # does not move the moment it was hidden.
+    author = await insert_user(connection)
+    first = await login(client, connection)
+    second = await login(client, connection)
+    post_id = await insert_post(connection, author, "Foto")
+    one = await report(client, first, "post", post_id)
+    other = await report(client, second, "post", post_id)
+    moderator = await staff(client, connection)
+    await resolve(client, moderator, one["id"], "reviewed")
+    hidden = await hidden_at(connection, "post", post_id)
+
+    await resolve(client, moderator, other["id"], "reviewed")
+
+    assert await hidden_at(connection, "post", post_id) == hidden
+
+
+async def test_tg740_a_report_that_loses_the_race_hides_nothing(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # The compare-and-set and the hiding go in one transaction: a resolution that
+    # finds the report already resolved (409) does not touch the content.
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    post_id = await insert_post(connection, author, "Foto")
+    created = await report(client, reporter, "post", post_id)
+    moderator = await staff(client, connection)
+    await resolve(client, moderator, created["id"], "dismissed")
+
+    response = await client.patch(
+        f"{QUEUE}/{created['id']}",
+        json={"status": "reviewed"},
+        headers=moderator.headers,
+    )
+
+    assert_problem(response, 409, REPORT_ALREADY_RESOLVED)
+    assert await hidden_at(connection, "post", post_id) is None
+
+
+@pytest.mark.parametrize("kind", ["chat_message", "direct_message", "outing", "post"])
+async def test_tg740_a_hidden_content_cannot_be_reported_again(
+    client: AsyncClient, connection: AsyncConnection, kind: str
+) -> None:
+    # Already hidden: the same 404 as a content that does not exist.
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    content_id, _ = await _content(connection, kind, author, reporter.id)
+    created = await report(client, reporter, kind, content_id)
+    await resolve(client, await staff(client, connection), created["id"], "reviewed")
+    other = await login(client, connection)
+    if kind in ("chat_message", "direct_message"):
+        # The other reader of the room or the conversation: the same access.
+        other = reporter
+        await connection.execute(
+            text("DELETE FROM content_reports WHERE id = :id"),
+            {"id": uuid.UUID(created["id"])},
+        )
+
+    response = await client.post(
+        REPORTS,
+        json={"content_type": kind, "content_id": str(content_id), "reason": "spam"},
+        headers=other.headers,
+    )
+
+    assert_problem(response, 404, REPORTED_CONTENT_NOT_FOUND)
+
+
+async def test_tg740_a_message_of_the_room_of_a_hidden_outing_cannot_be_reported(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # The chat treats the room of a hidden outing as if it did not exist, so a
+    # report of one of its messages gets the same 404 and none of its text.
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    message_id = await insert_outing_chat_message(
+        connection, author, "Secret", participants=[reporter.id]
+    )
+    await connection.execute(
+        text(
+            "UPDATE outings SET hidden_at = now() WHERE id = ("
+            "SELECT r.outing_id FROM chat_rooms r"
+            " JOIN chat_messages m ON m.room_id = r.id WHERE m.id = :id)"
+        ),
+        {"id": message_id},
+    )
+
+    response = await client.post(
+        REPORTS,
+        json={
+            "content_type": "chat_message",
+            "content_id": str(message_id),
+            "reason": "spam",
+        },
+        headers=reporter.headers,
+    )
+
+    assert_problem(response, 404, REPORTED_CONTENT_NOT_FOUND)
+    assert "Secret" not in response.text
 
 
 async def test_a_report_that_does_not_exist_is_a_404(

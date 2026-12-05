@@ -218,6 +218,15 @@ Textos pendents d'aprovació a la review de la PR de TG-97. Clau i18n `errors.<C
 | `MINIGAME_NOT_STARTED` | 409 | `ConflictError` | No | La partida no ha començat. Torna a obrir el repte. | La partida no ha empezado. Vuelve a abrir el reto. | The game hasn't started. Open the challenge again. | domain/minigame (respostes sense demanar la ronda) |
 | `MINIGAME_ANSWERS_INVALID` | 422 | `ValidationError` | No | No s'han pogut enviar les respostes. Torna-ho a provar. | No se han podido enviar las respuestas. Inténtalo de nuevo. | The answers couldn't be sent. Please try again. | domain/minigame |
 
+## Codis de la moderació de continguts (TG-101)
+
+Els llança el client del servei `moderation`; cap endpoint no els retorna encara. Textos ca/es/en **pendents** (decisió de la persona responsable): sense clau i18n al frontend.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `MODERATION_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei no respon a temps, no s'hi pot connectar, respon un estat que no és 200, 400, 413 ni 422, o un cos inservible; TG-101) |
+| `MODERATION_REJECTED_INPUT` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei respon 400, 413 o 422, i també, sense cridar-lo, si el text no es pot codificar en UTF-8; TG-101) |
+
 ## Taula plantilla
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
@@ -244,6 +253,7 @@ Textos pendents d'aprovació a la review de la PR de TG-97. Clau i18n `errors.<C
 | Spotwise (espais) | Només dins del TTL de 5 min (per perfil i ubicació arrodonida a 3 decimals) es retorna la recomanació desada a Redis, sense cridar Spotwise. Un cop caducada no es serveix mai: no hi ha fallback amb dades caducades (decisió de la persona, TG-352) | `ExternalServiceError` `MEETING_POINTS_UNAVAILABLE` (503), mai un 500; no es desa res. També si ja s'han fet 60 crides a Spotwise en l'últim minut (límit de sortida per procés) (TG-352) |
 | Open-Meteo (núvols) | Previsió desada a Redis: 1 h fresca (com a molt fins a mitjanit UTC); si falla, l'última bona fins a 24 h, i no es torna a cridar en 15 min (TG-69, ADR-0037) | `ExternalServiceError` `WEATHER_UNAVAILABLE` (503), mai un 500; no es desa cap previsió (TG-69) |
 | Contaminació lumínica | No es consulta: classe de Bortle fixa per zona a `zones.json` (TG-69, ADR-0037) | — |
+| Servei `moderation` (intern) | Sense cache: cada avaluació crida el servei | `ExternalServiceError` `MODERATION_UNAVAILABLE` (503), mai un `allow` per defecte; sense reintents al client (TG-101) |
 | Altres (Kev-4B, FCM) | Pregunta a l'humà | Pregunta a l'humà |
 
 Les files de NASA i Google JWKS fixen el comportament acordat per aquests proveïdors; per als altres no n'hi ha cap d'acordat: no n'inventis de nous i pregunta a l'humà.

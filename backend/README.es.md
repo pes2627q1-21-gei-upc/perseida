@@ -27,7 +27,7 @@ Un único proceso FastAPI integra tres responsabilidades:
 | Caché / pub-sub | Redis 8 (caché lazy con TTL; nada se persiste solo aquí) |
 | Planificador | APScheduler |
 | Autenticación | Google OAuth2 + PKCE · validación de tokens de Google vía JWKS · sesión propia del backend (JWT) |
-| Moderación | Microservicio Kev-4B (modelo local, llamada síncrona) |
+| Moderación | Microservicio local `moderation`: SingGuard (texto, con reglas de spam) y Falconsai (imágenes), pensado para moderación asíncrona ([ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md)); todavía no lo usa ninguna funcionalidad ni está desplegado en producción |
 | Dependencias | `uv` (versiones exactas, `uv.lock` versionado) |
 | Calidad | `ruff` (lint + formato, complejidad máx. 10), `mypy` estricto, SonarQube Cloud, `bandit` (seguridad del código), `pip-audit` (vulnerabilidades de las dependencias, OSV) |
 | Tests | `pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-randomly`, `pytest-xdist`, `httpx`, `respx` |
@@ -38,7 +38,7 @@ Un único proceso FastAPI integra tres responsabilidades:
 flowchart TB
     subgraph Infrastructure
         CTRL[Controllers<br/>rutas FastAPI]
-        REPO[(Repositorios y clientes<br/>PostgreSQL, Redis, NASA,<br/>Kev-4B, FCM)]
+        REPO[(Repositorios y clientes<br/>PostgreSQL, Redis, NASA,<br/>moderation, FCM)]
     end
     subgraph Application
         SVC["Services<br/>(casos de uso)"]
@@ -83,7 +83,7 @@ backend/
 │   ├── fakes/             # ports en memoria para los tests
 │   ├── fixtures/          # respuestas grabadas de NASA/meteo, datos geo
 │   ├── factories/         # usuarios, eventos, mensajes, logros
-│   └── moderation_dataset/# conjunto etiquetado de evaluación de Kev-4B (ca/es/en)
+│   └── moderation_dataset/# conjunto de evaluación de la moderación de texto (ca/es/en)
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -270,6 +270,17 @@ La API no arranca sin `NASA_API_KEY`. En producción viene del secret de GitHub 
 >
 > Límites del feed: solo se guardan imágenes (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`); una entrada de vídeo se descarta (`APOD_UNAVAILABLE` si la API tampoco puede responder). La fecha de una entrada es el día UTC de su publicación y el texto de `explanation` y `copyright` se convierte de HTML a texto plano. El fallo de una llamada se guarda 15 minutos solo cuando fallan el feed **y** la API.
 
+## Ficha de un evento (TG-55)
+
+`GET /api/events/{event_id}/details?lang=&lat=&lon=` (público) devuelve los datos técnicos y una explicación física curada de un evento ([ADR-0043](../obsidian_vault/decisions/0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura.md)). `EventResponse` y el contrato con Spotwise no cambian: la ficha es una respuesta aparte, una unión discriminada por `category` (`launch`, `lunar`, `meteor_shower`, `solar`) en la que todos los campos están siempre y pueden ser `null`. `lang` es `ca`, `es` o `en` (por defecto `en`); `lat` y `lon` (ambos o ninguno, si no 422) solo importan en los eclipses solares. 404 `EVENT_NOT_FOUND`.
+
+- **Una fuente que falla no hace fallar la ficha:** una Luna fuera de las efemérides, USNO caído o un valor fuera de rango salen como `null` con un aviso y la respuesta es 200. Unos datos técnicos de otra categoría que la del evento son un error nuestro: 500 `INTERNAL_ERROR`.
+- **De dónde salen los datos:** lanzamientos (cohete, proveedor, estado, misión, órbita, plataforma) de la misma llamada a Launch Library 2 que el evento; Luna calculada al leer con Skyfield y las efemérides del repositorio (sin red; fuera de 2026-2030 no hay campos lunares); lluvias de meteoros del `technical_data` guardado en el evento; tipo de eclipse solar del título de USNO y su vista local de USNO.
+- **Vista local de un eclipse:** `GET https://aa.usno.navy.mil/api/eclipses/solar/date` (sin clave) para el lugar redondeado a 1 decimal (unos 11 km), en la caché de Redis 7 días con la clave `eclipse:local:<fecha>:<lat>:<lon>`, una sola llamada por clave a la vez y una marca de fallo de 60 s. Si USNO falla, la ficha sale sin datos locales. La duración es la del eclipse visible en el lugar, no la de la totalidad. La obscuración es una fracción de 0 a 1 y la duración, en segundos.
+- **Mantener los datos:** `app/infrastructure/events/data/meteor_showers.json` tiene las nueve lluvias principales de cada año, copiadas de la tabla 5 del [calendario de la IMO](https://www.imo.net/files/meteor-shower/cal2026.pdf) (AR/Dec del radiante en grados, velocidad, índice de población). Para añadir un año, copia su tabla 5 (la constelación del radiante se derivó una vez de la AR/Dec con Skyfield; las Perseidas se guardan como `Per` por decisión). `app/infrastructure/events/data/event_explanations.json` tiene las explicaciones en ca/es/en como texto plano (nunca generadas en ejecución); una clave que no está cae a la del padre (`solar.x` a `solar`) y el fichero se valida al arrancar.
+- **Privacidad y límites:** el `lat`/`lon` del usuario no llegan a los logs (la línea de acceso de uvicorn de `/api/events` se registra sin la query string, los avisos de la aplicación omiten el lugar y NPM desactiva los logs de acceso y error en las rutas de eventos). Los endpoints de eventos mantienen el límite de entrada compartido de 600 peticiones por minuto con una ráfaga de 100. USNO tiene un techo operativo provisional de salida del backend por proceso de 30 llamadas por minuto con una ráfaga de 5, compartido entre los clientes y sin depender de IP ni coordenadas; USNO no publica una cuota numérica y las lecturas servidas desde la caché no consumen llamadas (véase `infra/README.es.md`).
+- **Ninguna variable de entorno nueva.** La migración `73b992c432d4` añade la columna JSONB anulable `astronomical_events.technical_data`.
+
 ## Puntos de encuentro (Spotwise)
 
 `GET /api/meeting-points?profile=watch_party|study&lat=…&lon=…` recomienda espacios de Spotwise (bibliotecas y cafeterías) cerca de la usuaria (TG-352). Contrato: `obsidian_vault/arquitectura/contracte-spotwise.md`. Requiere sesión (401 `INVALID_SESSION`, 403 si la cuenta está suspendida o borrada).
@@ -285,6 +296,34 @@ La API no arranca sin `NASA_API_KEY`. En producción viene del secret de GitHub 
 | `SPOTWISE_API_TOKEN` | (vacía: mock) | Token que Spotwise nos pasa por privado. Se envía en la cabecera `Authorization: Token …`, nunca en la URL ni en los logs. En producción viene del secret de GitHub `SPOTWISE_API_TOKEN`; nunca hagas commit de él. |
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise solo sirve HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Tiempo de espera de cada petición (el que recomienda Spotwise) |
+
+## Evaluación de la moderación de texto (TG-101)
+
+`scripts/evaluate_moderation.py` envía de una en una las frases de `tests/moderation_dataset/text.jsonl` al servicio `moderation` y escribe un informe en Markdown con las detecciones y los falsos positivos por idioma y grupo. Se ejecuta a mano, nunca en la CI, con el servicio en marcha.
+
+Para exponer el servicio en local:
+
+```bash
+docker run -d --name perseida-moderation-eval --cpus 1 --memory 2300m --memory-swap 2300m -p 127.0.0.1:8000:8000 perseida-moderation:latest
+```
+
+Espera a que `http://127.0.0.1:8000/health` responda 200 antes de ejecutar el script.
+
+```bash
+cd backend                    # desde la raíz del repositorio
+uv run python -m scripts.evaluate_moderation   # opciones: --dataset PATH, --url URL
+```
+
+Después de ejecutarlo, elimina el contenedor:
+
+```bash
+docker rm -f perseida-moderation-eval
+```
+
+- La URL por defecto es `http://127.0.0.1:8000`. Docker Compose no publica ningún puerto de `moderation`, así que hay que arrancar un contenedor aparte con la imagen construida en local (`perseida-moderation:latest`). El puerto 8000 debe estar libre (la API lo usa por defecto).
+- Cada petición usa `MODERATION_TIMEOUT_SECONDS`.
+- No hay umbral de aprobado y la categoría devuelta no se puntúa. Las peticiones sin veredicto se cuentan aparte y hacen que el código de salida sea 1.
+- Cifras vigentes y límites: `obsidian_vault/arquitectura/components/moderation.md`.
 
 ## Notificaciones push (FCM, TG-73)
 
