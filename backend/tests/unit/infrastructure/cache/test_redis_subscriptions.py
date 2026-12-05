@@ -162,6 +162,29 @@ async def test_tg663_a_failed_unsubscribe_fails_the_others_and_closes_it() -> No
     connection.aclose.assert_awaited_once()
 
 
+async def test_tg663_an_unexpected_unsubscribe_error_fails_the_others_and_closes() -> (
+    None
+):
+    # Review de la PR #233: redis-py pot llancar un AttributeError si la
+    # connexio es tanca mentre unsubscribe espera; no pot sortir cru de la
+    # tasca de fons ni deixar els altres subscriptors sobre la connexio.
+    connection = _FakePubSub()
+    connection.unsubscribe.side_effect = AttributeError("credential_provider")
+    shared = RedisSubscriptions(cast(Any, _fake_redis(connection)), queue_size=10)
+
+    async with shared.subscribe("chat:1") as staying:
+        async with shared.subscribe("chat:2"):
+            pass
+        await asyncio.sleep(0.01)
+
+        with pytest.raises(ExternalServiceError) as error:
+            await asyncio.wait_for(anext(staying), 1)
+
+    assert error.value.code == PUBSUB_UNAVAILABLE
+    await shared.aclose()
+    connection.aclose.assert_awaited_once()
+
+
 async def test_tg663_a_connection_lost_before_the_confirmation_is_unavailable() -> None:
     connection = _FakePubSub(confirm=False)
     connection.items.put_nowait(RedisConnectionError("down"))
