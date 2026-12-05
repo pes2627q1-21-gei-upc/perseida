@@ -43,7 +43,7 @@ fail() {
 
 npm_sh() { MSYS_NO_PATHCONV=1 docker exec -i "$NAME" sh -c "$1"; }
 
-IMAGE="$(POSTGRES_PASSWORD=test docker compose -f "$COMPOSE" config --format json \
+IMAGE="$(env POSTGRES_PASSWORD=test docker compose -f "$COMPOSE" config --format json \
   | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["reverse-proxy"]["image"])')"
 
 # NPM amb la zona i els `map` d'`http_top.conf`, que `rate-limit.conf` necessita.
@@ -119,7 +119,7 @@ proxy_host "$EMPTY"
 [ "$(admin_code)" = 200 ] || fail "sense la pestanya Advanced, /admin hauria de ser el location per defecte"
 install "$NPM_DIR" >/dev/null 2>&1 || fail "install-npm-advanced.sh falla amb la pestanya Advanced buida"
 [ "$(admin_code)" = 301 ] || fail "nginx no serveix la configuració instal·lada (no s'ha recarregat?)"
-npm_sh "nginx -T 2>/dev/null" | grep -q "zone=events_per_ip burst" \
+grep -q "zone=events_per_ip burst" <<<"$(npm_sh "nginx -T 2>/dev/null")" \
   || fail "nginx no aplica el límit de rate-limit.conf"
 
 # 3. Tornar-la a instal·lar no la duplica.
