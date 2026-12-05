@@ -1,0 +1,38 @@
+"""TG-361: E2E mode never refreshes event sources from the internet."""
+
+import os
+from collections.abc import AsyncIterator
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from app.infrastructure.persistence.config import DatabaseSettings
+from app.main import create_app, lifespan
+
+pytestmark = pytest.mark.skipif(
+    not (os.getenv("POSTGRES_HOST") and os.getenv("REDIS_HOST")),
+    reason="PostgreSQL and Redis integration test requires their hosts",
+)
+
+
+@pytest.fixture
+async def engine() -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(DatabaseSettings().database_url)
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+async def test_tg361_e2e_disables_event_sources(
+    monkeypatch: pytest.MonkeyPatch, engine: AsyncEngine
+) -> None:
+    monkeypatch.setenv("APP_ENV", "e2e")
+    monkeypatch.setenv("E2E_LOGIN_ENABLED", "true")
+    monkeypatch.setenv("GOOGLE_CLIENT_IDS", "test-client")
+    monkeypatch.setenv("JWT_SECRET", "x" * 40)
+    monkeypatch.setenv("NASA_API_KEY", "test-key")
+    monkeypatch.setenv("SCHEDULER_ENABLED", "false")
+    app = create_app()
+    async with lifespan(app):
+        assert app.state.event_sources == []
