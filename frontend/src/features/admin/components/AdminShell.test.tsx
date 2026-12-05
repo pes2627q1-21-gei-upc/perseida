@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { jsonResponse, mockUserProfile } from '../../../../__mocks__/profile';
+import i18n from '../../../shared/i18n';
+import * as tokenStorage from '../../auth/tokenStorage';
 import { AdminShell } from './AdminShell';
 
 // Texts in Catalan, the language of the tests (jest.setup.js).
@@ -16,6 +19,16 @@ const TEXT = {
 };
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
+
+// SecureStore is native: an in-memory map stands in for the device storage (the chosen language).
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 1280, height: 800 },
@@ -122,5 +135,54 @@ describe('AdminShell (TG-77 criteri 6)', () => {
       await fireEvent(link, 'blur');
       expect(ring()).toHaveProp('pointerEvents', 'none');
     });
+  });
+});
+
+describe('language selector in the top bar (TG-95 criteri 3)', () => {
+  beforeEach(() => {
+    jest
+      .spyOn(tokenStorage, 'getTokens')
+      .mockResolvedValue({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await act(async () => {
+      await i18n.changeLanguage('ca');
+    });
+  });
+
+  it('TG-95 Criteri 3: the top bar has the language menu, with the current language', async () => {
+    await renderShell();
+
+    const banner = screen.getByLabelText(TEXT.topBar);
+    const menu = within(banner).getByRole('button', { name: 'Idioma: CA, Català' });
+    expect(menu).toBeCollapsed();
+  });
+
+  it('TG-95 Criteri 3: choosing English from the top bar turns the panel into English at once and saves it', async () => {
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        jsonResponse({ ...mockUserProfile, preferred_language: 'en' }),
+      );
+    await renderShell();
+    const banner = screen.getByLabelText(TEXT.topBar);
+
+    await fireEvent.press(within(banner).getByRole('button', { name: 'Idioma: CA, Català' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
+
+    // No reload: the bar, the skip link and the sign-out button are already in English.
+    expect(i18n.language).toBe('en');
+    expect(screen.getByLabelText('Panel top bar')).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Language: EN, English' })).toBeOnTheScreen();
+    expect(screen.queryByText(TEXT.skip)).not.toBeOnTheScreen();
+    // The choice goes to the account, as in the app (TG-92).
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.method).toBe('PATCH');
+    await expect(request.json()).resolves.toEqual({ preferred_language: 'en' });
   });
 });
