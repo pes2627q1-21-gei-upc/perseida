@@ -56,7 +56,7 @@ async def seed_data(engine: AsyncEngine, day: date) -> None:
                 "INSERT INTO apod (apod_date, title, explanation, "
                 "media_type, media_url) "
                 "VALUES (:day, 'E2E astronomy picture', 'Synthetic E2E fixture', "
-                "'image', 'https://example.test/apod.jpg')"
+                "'image', 'https://127.0.0.1/e2e-apod.jpg')"
             ),
             {"day": day},
         )
@@ -71,9 +71,11 @@ async def main() -> None:
         and e2e.app_env == "e2e"
         and database.postgres_db == "perseida_e2e"
         and redis_settings.redis_db == 15
+        and database.postgres_host in {"db", "127.0.0.1", "localhost", "::1"}
+        and redis_settings.redis_host in {"cache", "127.0.0.1", "localhost", "::1"}
     ):
         raise RuntimeError(
-            "E2E seed requires APP_ENV=e2e, E2E login, perseida_e2e and Redis DB 15"
+            "E2E seed requires E2E mode, local services, perseida_e2e and Redis DB 15"
         )
     engine = create_async_engine(database.database_url)
     redis = Redis.from_url(redis_settings.redis_url, decode_responses=True)
