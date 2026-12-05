@@ -66,6 +66,8 @@ jobs:
               - "infra/scripts/install-admin-dist.sh"
               - ".github/workflows/cd.yml"
               - "infra/scripts/install-http-top.sh"
+              - "infra/scripts/install-npm-advanced.sh"
+              - "infra/scripts/test-npm-advanced.sh"
               - "infra/docker-compose.yml"
               - "infra/docker-compose.override.yml"
               - "infra/scripts/test_moderation_compose.py"
@@ -95,6 +97,10 @@ jobs:
       # Regressió del hotfix 0.2.1: NPM no arrencava amb `http_top.conf` de només lectura.
       - name: NPM arrenca amb el muntatge d'http_top.conf del Compose
         run: bash infra/scripts/test-npm-startup.sh
+      # Issue #819: el CD instal·la la configuració avançada a server_proxy.conf (sense la
+      # pestanya Advanced), sense duplicar-la i sense aplicar-ne una que nginx rebutgi.
+      - name: Configuració avançada del proxy host instal·lada pel CD
+        run: bash infra/scripts/test-npm-advanced.sh
       # Pàgines públiques per a Google Auth Platform (TG-343): 200, tres idiomes i CSP.
       - name: Pàgines públiques (/, /privacy i /terms)
         run: bash infra/scripts/test-public-pages.sh
