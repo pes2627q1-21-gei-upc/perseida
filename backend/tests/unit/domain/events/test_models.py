@@ -8,6 +8,7 @@ from app.domain.shared.errors import ValidationError
 from tests.factories.events import make_draft, make_event
 
 START = datetime(2026, 11, 17, 21, 0, tzinfo=UTC)
+ROCKET = {"rocket_name": "Falcon 9", "orbit": "Low Earth Orbit", "pad_name": None}
 
 
 def test_tg351_event_may_be_instantaneous_and_without_location() -> None:
@@ -76,3 +77,16 @@ def test_tg50_c3_draft_text_cannot_contain_nul(field: str) -> None:
     # PostgreSQL rejects NUL in text, which would fail the whole batch.
     with pytest.raises(PydanticValidationError):
         EventDraft.model_validate(make_draft(START).model_dump() | {field: "a\x00b"})
+
+
+def test_tg55_c2_event_and_draft_have_no_technical_data_by_default() -> None:
+    assert make_event(START).technical_data is None
+    assert make_draft(START).technical_data is None
+
+
+def test_tg55_c2_event_and_draft_carry_their_technical_data() -> None:
+    event = make_event(START, technical_data=ROCKET)
+    draft = make_draft(START, technical_data=ROCKET)
+
+    assert event.technical_data == ROCKET
+    assert draft.technical_data == ROCKET

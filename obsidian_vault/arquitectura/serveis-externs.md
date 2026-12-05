@@ -3,8 +3,8 @@ titol: "Serveis externs"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-02"
-us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54", "TG-75"]
-font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30)"
+us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54", "TG-75", "TG-55"]
+font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [arquitectura, integracions, nasa, google, fcm, esdeveniments]
 ---
 
@@ -20,7 +20,7 @@ Serveis de tercers que Perseida no reimplementa. L'API els consulta des del back
 | Google Identity | Inici de sessió: OAuth2 + PKCE; validació de tokens via JWKS | App (OAuth2 + PKCE), API (JWKS) |
 | Firebase Cloud Messaging (FCM) | Notificacions push | API |
 | Launch Library 2 (The Space Devs) | Llançaments de coets (esdeveniments `launch`) | API |
-| USNO (US Naval Observatory) | Eclipsis solars (esdeveniments `solar`) | API |
+| USNO (US Naval Observatory) | Eclipsis solars (esdeveniments `solar`) i les seves circumstàncies locals (TG-55) | API |
 | Spotwise (grup 21B) | Punts de trobada: biblioteques i cafeteries de Barcelona (TG-352) | API |
 
 ## NASA
@@ -56,6 +56,16 @@ Fonts i regles a [[0031-fonts-d-esdeveniments-sota-demanda]]. Implementat fins a
 - **USNO:** `GET https://aa.usno.navy.mil/api/eclipses/solar/year?year=<any>` per a l'any en curs i el següent, sense clau, amb el mateix client HTTP i timeouts que Launch Library 2. Client `UsnoSolarEclipseSource` (`usno.py`). Si falla un dels dos anys, falla la font. Fixtures: `usno_solar_eclipses_2026.json` i `_2027.json` (reals, 10/11/2026).
 - **Skyfield i catàleg:** no criden cap servei extern; són càlculs i dades del repositori (vegeu [[0031-fonts-d-esdeveniments-sota-demanda]]).
 - **Refresc des de la tasca dels recordatoris (TG-75):** `EventNotificationService.run()` crida `EventService.upcoming(7)`, el mateix servei amb el mateix cache de Redis i els mateixos TTL que les peticions HTTP. La tasca no precarrega les fonts pel seu compte: dispara el refresc sota demanda que una petició hauria fet, de manera que cap font (tampoc la quota d'una crida per hora de Launch Library 2) es crida més sovint ([[0040-recordatoris-d-esdeveniments-amb-el-planificador]]).
+
+### Fitxa tècnica (TG-55)
+
+Decisió a [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]].
+
+- **USNO, circumstàncies locals:** `GET https://aa.usno.navy.mil/api/eclipses/solar/date?date=<data>&coords=<lat>,<lon>&height=0`, sense clau. Client `UsnoSolarEclipseLocal` (`usno_local.py`), amb 3 s de timeout de connexió i 10 s de timeout total. Les coordenades s'arrodoneixen a 1 decimal (uns 11 km) i el que es demana és el mateix que es desa. Cache a [[redis]] amb la clau `eclipse:local:<data>:<lat>:<lon>` durant 7 dies; una fallada deixa una marca de 60 s; una sola crida en vol per clau. Les respostes 400 que diuen que no hi ha eclipsi o que no és visible es desen com a resultat buit. Un token bucket agregat al procés limita les crides reals a 30 per minut amb ràfega de 5, independentment de la IP i de la query d'entrada; una resposta de cache no gasta quota. La durada que dona és la de l'eclipsi visible al lloc. Fixtures: `usno_solar_eclipse_local_2026-08-12.json`, `usno_solar_eclipse_local_total_2026-08-12.json` i `usno_solar_eclipse_local_no_eclipse.json`.
+- **Launch Library 2, camps nous:** de la mateixa crida que els llançaments (cap quota nova) es desen el nom del coet, la primera família, el proveïdor, l'estat, el tipus de missió, l'òrbita i la plataforma, cada text limitat a 200 caràcters. Fixture: `launch_library_2_upcoming_technical.json`.
+- **Taula 5 de la IMO:** les dades de radiant (AR/Dec en graus), velocitat d'entrada i índex de població de cada pluja surten de la taula 5 dels calendaris de la IMO de 2026 i 2027 ([cal2026](https://www.imo.net/files/meteor-shower/cal2026.pdf), [cal2027](https://www.imo.net/files/meteor-shower/cal2027.pdf)) i es copien a `meteor_showers.json`. Per afegir un any, copia la seva taula 5.
+- **Skyfield:** càlcul lunar en lectura, sense xarxa, amb les efemèrides del repositori. La constel·lació del radiant s'ha derivat una vegada amb el mapa de constel·lacions de la IAU de Skyfield.
+- **Explicacions:** `event_explanations.json`, curades i versionades; no es generen en execució.
 
 ## Asteroides propers (TG-54)
 
