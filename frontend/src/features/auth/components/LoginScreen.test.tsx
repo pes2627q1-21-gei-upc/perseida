@@ -13,6 +13,7 @@ import * as googleSignInModule from '../api/googleSignIn';
 import * as currentUserModule from '../api/getCurrentUser';
 import * as refreshTokenModule from '../api/refreshToken';
 import * as tokenStorage from '../tokenStorage';
+import * as e2eSignIn from '../api/e2eSignIn';
 import LoginScreen from '../../../app/login';
 
 // Texts of the sign-in UI in Catalan, the language of the tests (jest.setup.js), US #93.
@@ -1068,5 +1069,34 @@ describe('Login screen in the language of the app (US #93)', () => {
         'You have been signed out on this device, but the server could not confirm it.',
       ),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('E2E build login', () => {
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_E2E_BUILD;
+  });
+
+  it('does not expose test login in an ordinary Android build', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderScreen();
+    expect(screen.queryByTestId('e2e-login')).toBeNull();
+  });
+
+  it('does not expose test login on the web even when the flag is set', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    await renderScreen();
+    expect(screen.queryByTestId('e2e-login')).toBeNull();
+  });
+
+  it('signs in and opens the app in an explicitly enabled Android build', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    const signIn = jest.spyOn(e2eSignIn, 'signInForE2E').mockResolvedValue();
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('e2e-login'));
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(app)'));
   });
 });
