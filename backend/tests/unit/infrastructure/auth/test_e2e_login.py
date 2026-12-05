@@ -37,3 +37,12 @@ async def test_tg361_test_login_is_registered_only_when_enabled(
             await client.post("/api/auth/test-login", json={"role": "invalid"})
         ).status_code == 422
     assert "/api/auth/test-login" not in app.openapi()["paths"]
+
+
+def test_tg361_rejects_enabling_test_login_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("E2E_LOGIN_ENABLED", "true")
+    monkeypatch.setenv("APP_ENV", "production")
+    with pytest.raises(ValueError):
+        create_app()
