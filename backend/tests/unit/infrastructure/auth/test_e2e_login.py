@@ -20,12 +20,20 @@ async def test_tg361_test_login_disabled_is_absent(
     assert "/api/auth/test-login" not in app.openapi()["paths"]
 
 
-def test_tg361_test_login_is_registered_only_when_enabled(
+async def test_tg361_test_login_is_registered_only_when_enabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("E2E_LOGIN_ENABLED", "true")
     app = create_app()
-    assert any(
-        getattr(route, "path", None) == "/api/auth/test-login" for route in app.routes
-    )
+    from app.infrastructure.auth.dependencies import get_auth_service
+    from app.infrastructure.auth.e2e_router import get_factory
+
+    app.dependency_overrides[get_auth_service] = lambda: None
+    app.dependency_overrides[get_factory] = lambda: None
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        assert (
+            await client.post("/api/auth/test-login", json={"role": "invalid"})
+        ).status_code == 422
     assert "/api/auth/test-login" not in app.openapi()["paths"]
