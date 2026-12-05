@@ -1,0 +1,79 @@
+// The persisted query cache of the offline mode (TG-66 PR 5a, TG-793): the answers of the
+// whitelisted queries go to the `query_cache` table of the offline database, per person, and are
+// hydrated back into the client after a restart. Only the successful answers are stored; the
+// rows of a person are removed with the rest of the offline data on logout (wipeOfflineDb).
+import { dehydrate, hydrate, type QueryClient, type QueryKey } from '@tanstack/react-query';
+
+import { isOfflineStoragePersistent, openOfflineDb } from './db';
+
+/** The queries that survive a restart: a prefix of the key is enough (TanStack partialMatchKey). */
+const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
+  ['events', 'active'],
+  ['events', 'upcoming'],
+  ['outings', 'list'],
+  ['outings', 'detail'],
+  ['chat', 'messages'],
+  ['chat', 'room'],
+  ['direct-chat', 'messages'],
+  ['apod', 'today'],
+  ['profile', 'me'],
+  ['achievements', 'me'],
+  ['users', 'me'],
+];
+
+const USER_KEY = JSON.stringify(['users', 'me']);
+
+export function isPersistedQuery(queryKey: QueryKey): boolean {
+  return PERSISTED_PREFIXES.some(
+    (prefix) =>
+      queryKey.length >= prefix.length &&
+      prefix.every((segment, index) => JSON.stringify(segment) === JSON.stringify(queryKey[index])),
+  );
+}
+
+/**
+ * Writes every successful answer of the whitelist to the database of the person. Returns how to
+ * stop. Without persistent storage (web without cross-origin isolation) it does nothing.
+ */
+export function persistQueries(queryClient: QueryClient, userId: string): () => void {
+  if (!isOfflineStoragePersistent()) return () => undefined;
+  return queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    const { query } = event;
+    if (!isPersistedQuery(query.queryKey)) return;
+    const data = JSON.stringify(
+      dehydrate(queryClient, { shouldDehydrateQuery: (q) => q.queryHash === query.queryHash }),
+    );
+    const updatedAt = new Date(query.state.dataUpdatedAt).toISOString();
+    void openOfflineDb()
+      .then((db) =>
+        db.runAsync(
+          'INSERT OR REPLACE INTO query_cache (user_id, key, data, updated_at) VALUES (?, ?, ?, ?)',
+          [userId, JSON.stringify(query.queryKey), data, updatedAt],
+        ),
+      )
+      .catch(() => undefined);
+  });
+}
+
+/** Hydrates into the client the cached answers of the person, with the time they were stored. */
+export async function restoreQueries(queryClient: QueryClient, userId: string): Promise<void> {
+  if (!isOfflineStoragePersistent()) return;
+  const db = await openOfflineDb();
+  const rows = await db.getAllAsync<{ data: string }>(
+    'SELECT data FROM query_cache WHERE user_id = ?',
+    [userId],
+  );
+  for (const row of rows) hydrate(queryClient, JSON.parse(row.data));
+}
+
+/** The person whose answer to `users.me` is cached, for the first screen of a cold start. */
+export async function findCachedUserId(): Promise<string | null> {
+  if (!isOfflineStoragePersistent()) return null;
+  const db = await openOfflineDb();
+  const row = await db.getFirstAsync<{ user_id: string }>(
+    'SELECT user_id FROM query_cache WHERE key = ? LIMIT 1',
+    [USER_KEY],
+  );
+  return row?.user_id ?? null;
+}
