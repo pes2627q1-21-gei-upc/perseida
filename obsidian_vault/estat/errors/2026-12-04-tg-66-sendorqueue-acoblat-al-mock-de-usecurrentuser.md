@@ -8,7 +8,7 @@ font: "jest de src/features/events a la PR 3 de TG-66, després del rebase sobre
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/src/features/events/components/EventSheet.subscription.test.tsx"
-commit: "848918fc"
+commit: "daea3161"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ El test de TG-666 mockeja el mòdul `useCurrentUser` sencer i només hi deixa `u
 
 ## Correcció
 
-`currentUserKeys` passa a un mòdul propi (`features/auth/currentUserKeys.ts`), i el hook el reexporta (`848918fc`). No es toca el test de l'altra US (decisió de l'agent).
+`currentUserKeys` passa a un mòdul propi (`features/auth/currentUserKeys.ts`), i el hook el reexporta (`daea3161`). No es toca el test de l'altra US (decisió de l'agent).
 
 ## Test de regressió
 
