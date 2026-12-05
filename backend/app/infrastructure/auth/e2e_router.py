@@ -2,10 +2,10 @@
 
 import hashlib
 import re
-from typing import Annotated
+from typing import Annotated, Self
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -27,6 +27,13 @@ class E2ESettings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
     e2e_login_enabled: bool = False
+    app_env: str = "local"
+
+    @model_validator(mode="after")
+    def reject_production(self) -> Self:
+        if self.e2e_login_enabled and self.app_env.strip().lower() == "production":
+            raise ValueError("E2E login cannot be enabled in production")
+        return self
 
 
 class TestLoginRequest(BaseModel):
