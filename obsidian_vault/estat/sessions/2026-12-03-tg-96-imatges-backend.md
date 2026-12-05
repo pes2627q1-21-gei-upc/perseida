@@ -61,7 +61,7 @@ Primera PR de TG-96: el backend accepta una imatge opcional en crear una publica
 
 - [ ] PR 2 (apilada): adjuntar una foto al formulari (`expo-image-picker`), mostrar-la a la publicació amb text alternatiu, textos dels errors en ca/es/en (tasca #830).
 - [ ] Després del desplegament: tornar a enganxar `security-headers.conf` a NPM i fer el `chown` del volum (README d'`infra`).
-- [ ] La migració `f1a96c3d2b40` penja de `e5a2c8f1b7d3`, com la de TG-740 (`c4d7e2a9f740`): la PR que es fusioni segona haurà de fer penjar la seva migració de l'altra.
+- [x] La migració `f1a96c3d2b40` penja de `e5a2c8f1b7d3`, com la de TG-740 (`c4d7e2a9f740`): la PR que es fusioni segona haurà de fer penjar la seva migració de l'altra. Fet el 05/12/2026: TG-740 ja era a `develop`; merge de `develop` i `f1a96c3d2b40` penja ara de `c4d7e2a9f740`, amb `test_tg96_image_migration_follows_hidden_content` en vermell abans del canvi.
 
 ## US de Taiga
 
