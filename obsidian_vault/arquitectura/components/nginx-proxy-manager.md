@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-05"
 us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77", "TG-55"]
-font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026); TG-96 i ADR-0043 (client_max_body_size, 03/12/2026)"
+font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026); TG-96 i ADR-0044 (client_max_body_size, 03/12/2026)"
 etiquetes: [component, nginx-proxy-manager, proxy, tls]
 ---
 
@@ -27,7 +27,7 @@ Nginx Proxy Manager amb la imatge oficial `jc21/nginx-proxy-manager:2.12.3` fixa
 > [!info] Producció a Virtech
 > A Virtech no hi ha els ports 80 i 443 públics: es publiquen el `8080` i el `8081` (`40430` i `40431` des de fora) i el certificat s'obté amb el repte DNS-01 de DuckDNS ([[0026-produccio-per-ports-nat-amb-duckdns-i-certificat-dns-01]]).
 
-Un sol *proxy host* cap a `api:8000` amb aquestes rutes: `/api/...` (API), `/api/ws` (WebSocket del xat), `/api/events` i `/api/events/...`, i `/api/asteroids/...` (API amb límit de peticions), `/media/`, `/admin/` i les pàgines públiques `/`, `/privacy` i `/terms` (els serveix el mateix NPM). Des de TG-96, `security-headers.conf` també fixa `client_max_body_size 6m` per al host: NPM deixa passar cossos de fins a 2.000 MB (el seu `nginx.conf`), i la pujada més gran que accepta l'API és una publicació amb una imatge de 5 MB ([[0043-imatges-de-les-publicacions-al-volum-de-media|ADR-0043]]); ho prova `infra/scripts/test-upload-size.sh` al job `proxy` de la CI. Les imatges es desen a `media_data/posts/` i es serveixen a `/media/posts/...`. La configuració avançada es versiona a `infra/nginx-proxy-manager/` (`static.conf`, `websocket.conf`, `security-headers.conf`, `rate-limit.conf`) i els passos per recrear-lo són a la secció «nginx-proxy-manager» del README d'`infra/`, perquè NPM desa els *proxy hosts* a la seva base de dades.
+Un sol *proxy host* cap a `api:8000` amb aquestes rutes: `/api/...` (API), `/api/ws` (WebSocket del xat), `/api/events` i `/api/events/...`, i `/api/asteroids/...` (API amb límit de peticions), `/media/`, `/admin/` i les pàgines públiques `/`, `/privacy` i `/terms` (els serveix el mateix NPM). Des de TG-96, `security-headers.conf` també fixa `client_max_body_size 6m` per al host: NPM deixa passar cossos de fins a 2.000 MB (el seu `nginx.conf`), i la pujada més gran que accepta l'API és una publicació amb una imatge de 5 MB ([[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]); ho prova `infra/scripts/test-upload-size.sh` al job `proxy` de la CI. Les imatges es desen a `media_data/posts/` i es serveixen a `/media/posts/...`. La configuració avançada es versiona a `infra/nginx-proxy-manager/` (`static.conf`, `websocket.conf`, `security-headers.conf`, `rate-limit.conf`) i els passos per recrear-lo són a la secció «nginx-proxy-manager» del README d'`infra/`, perquè NPM desa els *proxy hosts* a la seva base de dades.
 
 ## Pàgines públiques (TG-343)
 
@@ -72,7 +72,7 @@ Variables a `.env.example`: `HTTP_PORT`, `HTTPS_PORT` i `NPM_ADMIN_PORT`. El tok
 ## Decisions relacionades
 
 - [[0009-nginx-proxy-manager-serveix-media-i-spa-admin]]
-- [[0043-imatges-de-les-publicacions-al-volum-de-media]]
+- [[0044-imatges-de-les-publicacions-al-volum-de-media]]
 - [[0026-produccio-per-ports-nat-amb-duckdns-i-certificat-dns-01]]
 - [[0002-docker-compose-en-lloc-de-kubernetes]]
 - [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]

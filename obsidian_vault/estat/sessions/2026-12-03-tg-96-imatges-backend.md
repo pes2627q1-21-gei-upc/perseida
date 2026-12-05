@@ -48,20 +48,20 @@ Primera PR de TG-96: el backend accepta una imatge opcional en crear una publica
 
 ## Decisions preses
 
-- [[0043-imatges-de-les-publicacions-al-volum-de-media|ADR-0043]] (decisions de Manel, 03/12/2026): imatge al mateix POST, 5 MB, 2.048 px, JPEG/PNG/WebP, recodificar sempre i esborrar el fitxer amb la publicació.
+- [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]] (decisions de Manel, 03/12/2026): imatge al mateix POST, 5 MB, 2.048 px, JPEG/PNG/WebP, recodificar sempre i esborrar el fitxer amb la publicació.
 - JSON continua acceptat al POST perquè les versions de l'app ja instal·lades no es trenquin.
 - `client_max_body_size` de 6 MB per a tot el host: cap altre endpoint necessita cossos més grans.
 
 ## Canvis al vault
 
-- [[0043-imatges-de-les-publicacions-al-volum-de-media|ADR-0043]] nova, a l'índex i enllaçada des de l'ADR-0009.
+- [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]] nova, a l'índex i enllaçada des de l'ADR-0009.
 - [[api]], [[model-de-domini]] i [[nginx-proxy-manager]].
 
 ## Pendent / següents passos
 
 - [ ] PR 2 (apilada): adjuntar una foto al formulari (`expo-image-picker`), mostrar-la a la publicació amb text alternatiu, textos dels errors en ca/es/en (tasca #830).
 - [ ] Després del desplegament: tornar a enganxar `security-headers.conf` a NPM i fer el `chown` del volum (README d'`infra`).
-- [x] La migració `f1a96c3d2b40` penja de `e5a2c8f1b7d3`, com la de TG-740 (`c4d7e2a9f740`): la PR que es fusioni segona haurà de fer penjar la seva migració de l'altra. Fet el 05/12/2026: TG-740 ja era a `develop`; merge de `develop` i `f1a96c3d2b40` penja ara de `c4d7e2a9f740`, amb `test_tg96_image_migration_follows_hidden_content` en vermell abans del canvi.
+- [x] La migració `f1a96c3d2b40` penja de `e5a2c8f1b7d3`, com la de TG-740 (`c4d7e2a9f740`): la PR que es fusioni segona haurà de fer penjar la seva migració de l'altra. Fet el 05/12/2026: TG-740 ja era a `develop`; merge de `develop` i `f1a96c3d2b40` penja ara de `c4d7e2a9f740`, amb `test_tg96_image_migration_follows_hidden_content` en vermell abans del canvi. Després TG-55 (#223) va entrar a `develop` amb la migració `73b992c432d4`, també sobre `c4d7e2a9f740`, i l'ADR-0043: `f1a96c3d2b40` penja ara de `73b992c432d4` i l'ADR de les imatges passa a ser l'[[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]] (05/12/2026).
 
 ## US de Taiga
 
