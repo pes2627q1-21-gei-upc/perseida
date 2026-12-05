@@ -42,6 +42,15 @@ def test_tg97_minigame_migration_follows_user_suspension() -> None:
     assert migration.down_revision == "b7d2e5f8a031"
 
 
+def test_tg96_image_migration_follows_hidden_content() -> None:
+    # TG-96 and TG-740 both hung from e5a2c8f1b7d3, which left two heads.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("f1a96c3d2b40")
+
+    assert migration is not None
+    assert migration.down_revision == "c4d7e2a9f740"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",
