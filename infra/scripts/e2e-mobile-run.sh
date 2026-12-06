@@ -13,6 +13,27 @@ COMPOSE="infra/docker-compose.e2e.yml"
 FLOWS="events chat quiz-apod"
 mkdir -p "$OUT"
 
+# Registered first, so even a failure of the setup below leaves its logs for the artifacts.
+record_pid=''
+flow=''
+stop_recording() {
+  if [ -n "$record_pid" ]; then
+    adb shell pkill -INT screenrecord || true
+    wait "$record_pid" || true
+    adb pull /sdcard/perseida-e2e.mp4 "$OUT/$flow.mp4" || true
+    record_pid=''
+  fi
+}
+cleanup() {
+  # A flow that fails while airplane mode is on must not leave it on.
+  adb shell settings put global airplane_mode_on 0 || true
+  adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false || true
+  stop_recording
+  # Kept for the failure artifacts: what the app and the system logged during the run.
+  adb logcat -d -t 5000 > "$OUT/logcat.txt" || true
+}
+trap cleanup EXIT
+
 adb root
 adb wait-for-device
 
@@ -53,26 +74,6 @@ fi
 echo "Network isolation verified: API reachable, Internet blocked"
 
 adb install "$APK"
-
-record_pid=''
-flow=''
-stop_recording() {
-  if [ -n "$record_pid" ]; then
-    adb shell pkill -INT screenrecord || true
-    wait "$record_pid" || true
-    adb pull /sdcard/perseida-e2e.mp4 "$OUT/$flow.mp4" || true
-    record_pid=''
-  fi
-}
-cleanup() {
-  # A flow that fails while airplane mode is on must not leave it on.
-  adb shell settings put global airplane_mode_on 0 || true
-  adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false || true
-  stop_recording
-  # Kept for the failure artifacts: what the app and the system logged during the run.
-  adb logcat -d -t 5000 > "$OUT/logcat.txt" || true
-}
-trap cleanup EXIT
 
 for flow in $FLOWS; do
   # Each flow starts from the same data.
