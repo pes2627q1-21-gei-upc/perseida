@@ -14,12 +14,14 @@ appId: app.perseida
     timeout: 30000
 - tapOn:
     id: tab-events
-- scrollUntilVisible:
-    element:
-      id: event-row-00000000-0000-7000-8000-000000000361
-    direction: DOWN
-    timeout: 30000
-- scroll
+- swipe:
+    start: 50%, 70%
+    end: 50%, 20%
+    duration: 400
+- swipe:
+    start: 50%, 70%
+    end: 50%, 20%
+    duration: 400
 - tapOn:
     id: event-row-00000000-0000-7000-8000-000000000361
 - assertVisible:
