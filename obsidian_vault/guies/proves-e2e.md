@@ -11,7 +11,7 @@ etiquetes: [guia, testing, e2e]
 # Executar les proves E2E
 
 > [!warning] Treball en curs
-> Playwright (10 casos) s'ha verificat localment tres vegades seguides, però la CI de GitHub encara no s'ha executat. A Android, dos dels tres fluxos Maestro (`events` i `quiz-apod`) passen en un emulador; `chat` passa en versió abreujada en un Pixel 10 Pro després de corregir el teclat (vegeu [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]]), però el flux complet amb mode avió i el verificador d'historial encara no s'han vist passar. El workflow d'Android continua com a esborrany.
+> Playwright (10 casos) s'ha verificat localment tres vegades seguides i el job `e2e-admin` passa a la CI de les PR. A Android, els tres fluxos Maestro (`events`, `chat` i `quiz-apod`) passen en un emulador i `chat` també (abreujat) en un Pixel 10 Pro, després de corregir el teclat (vegeu [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]]). El workflow d'Android continua com a esborrany: falta un run complet a GitHub.
 
 ## Panell web
 
@@ -48,7 +48,7 @@ Els tres fluxos Maestro (`events.yaml`, `chat.yaml`, `quiz-apod.yaml`) i el veri
 |---|---|
 | `events` | **Passa** (subscripció, «Meves» i tornar a «Totes») |
 | `quiz-apod` | **Passa** |
-| `chat` | **Parcial**: la versió sense mode avió passa en un Pixel 10 Pro. El flux complet i `check_chat_history.py` (que exigeix també «TG361 offline») pendents d'una passada completa a l'emulador |
+| `chat` | **Passa** (en línia, mode avió, offline i reenviament); `check_chat_history.py` confirma un missatge en línia i un d'offline |
 
 La build requereix `EXPO_PUBLIC_E2E_BUILD=true`. Aquesta build nativa omet Firebase, substitueix la URL sintètica de l'APOD amb una imatge empaquetada i **permet HTTP en clar** (l'API E2E és HTTP; sense això, una build release no arriba a l'API). L'API s'ha de fixar en compilar: `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000` per a l'emulador.
 
