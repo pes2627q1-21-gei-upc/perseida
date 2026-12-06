@@ -18,6 +18,7 @@ appId: app.perseida
     element:
       id: event-row-00000000-0000-7000-8000-000000000361
     direction: DOWN
+    centerElement: true
     timeout: 30000
 - tapOn:
     id: event-row-00000000-0000-7000-8000-000000000361
