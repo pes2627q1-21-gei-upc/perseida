@@ -7,6 +7,7 @@ export { QuietButton } from './QuietButton';
 export { SkyBackground } from './SkyBackground';
 export { StatusPanel, type StatusPanelProps, type StatusTexts } from './StatusPanel';
 export { TopBar } from './TopBar';
+export { useKeyboardInset } from './useKeyboardInset';
 export { useReduceTransparency } from './useReduceTransparency';
 export { ConfirmDialog } from './ConfirmDialog';
 export { StatefulGlassList, type StatefulGlassListTexts } from './StatefulGlassList';
