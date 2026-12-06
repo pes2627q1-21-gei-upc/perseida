@@ -80,6 +80,7 @@ export function GelSegmented<T extends string>({
             accessibilityRole={kind === 'tabs' ? 'tab' : 'radio'}
             accessibilityLabel={option.label}
             accessibilityState={kind === 'tabs' ? { selected } : { checked: selected }}
+            aria-checked={kind === 'tabs' ? undefined : selected}
             onPress={() => {
               if (!selected) onChange(option.value);
             }}
