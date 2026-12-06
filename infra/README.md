@@ -468,10 +468,15 @@ Google requires a home page, a privacy policy and terms of service, all public, 
 cd /opt/perseida
 # 1. Google identifier (session key in Redis) and user id.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -c "SELECT u.id, i.subject FROM users u JOIN user_identities i ON i.user_id = u.id WHERE u.email = '<email>';"
-# 2. Rows with RESTRICT first; deleting the user cascades to posts, chat messages, subscriptions and quiz answers.
+# 2. Images of their posts (TG-96): the cascade of step 3 deletes the rows, not the files that
+#    NPM serves publicly from media_data, so write down their paths (posts/<uuid>.jpg) first.
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -At -c "SELECT image_path FROM posts WHERE user_id = '<id>' AND image_path IS NOT NULL;" > deleted-images.txt
+# 3. Rows with RESTRICT first; deleting the user cascades to posts, chat messages, subscriptions and quiz answers.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM user_achievements WHERE user_id = '<id>'; DELETE FROM daily_streaks WHERE user_id = '<id>'; DELETE FROM outings WHERE author_id = '<id>'; DELETE FROM user_identities WHERE user_id = '<id>'; DELETE FROM users WHERE id = '<id>'; COMMIT;"
-# 3. Sessions: members of user_sessions:<subject> are <sid>:<kind>:<jti>, keys are session:<kind>:<jti>.
+# 4. Sessions: members of user_sessions:<subject> are <sid>:<kind>:<jti>, keys are session:<kind>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
+# 5. The image files of step 2 (the API user wrote them, so it can delete them).
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p"; done' < deleted-images.txt && rm deleted-images.txt
 ```
 
 Then answer the request from the team email.
