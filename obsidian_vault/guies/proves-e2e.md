@@ -11,7 +11,7 @@ etiquetes: [guia, testing, e2e]
 # Executar les proves E2E
 
 > [!warning] Treball en curs
-> Playwright s'ha verificat localment, però la CI de GitHub encara no s'ha executat. El workflow nocturn/manual d'Android és un esborrany: encara cal compilar, instal·lar i executar els fluxos en un emulador.
+> Playwright (10 casos) s'ha verificat localment tres vegades seguides, però la CI de GitHub encara no s'ha executat. A Android, dos dels tres fluxos Maestro (`events` i `quiz-apod`) passen en un emulador; `chat` està **bloquejat** per un defecte obert (vegeu [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]]). El workflow d'Android continua com a esborrany.
 
 ## Panell web
 
@@ -42,9 +42,21 @@ El seed esborra dades: utilitza només els serveis efímers dedicats a E2E. No l
 
 ## Android
 
-Els tres fluxos Maestro (`events.yaml`, `chat.yaml`, `quiz-apod.yaml`) i el verificador paginat d'historial `check_chat_history.py` estan escrits. Els tests dels selectors passen, però no hi ha cap execució Maestro completa registrada.
+Els tres fluxos Maestro (`events.yaml`, `chat.yaml`, `quiz-apod.yaml`) i el verificador paginat d'historial `check_chat_history.py` estan escrits.
 
-La build requereix `EXPO_PUBLIC_E2E_BUILD=true`; aquesta build nativa omet Firebase i substitueix la URL sintètica exacta de l'APOD amb una imatge empaquetada. L'AVD temporal API 34 ha arrencat, ha pogut arribar al backend via `10.0.2.2` i ha rebutjat una connexió de prova a Internet. La build APK es va iniciar però no se'n va registrar el resultat. El workflow `.github/workflows/e2e-mobile.yml.draft` mostra els passos previstos de build, Metro, tallafoc, reset i artefactes; no s'ha activat perquè falta un run complet de validació.
+| Flux | Resultat local (emulador API 34, 320x640) |
+|---|---|
+| `events` | **Passa** (subscripció, «Meves» i tornar a «Totes») |
+| `quiz-apod` | **Passa** |
+| `chat` | **Bloquejat**: el camp i el botó d'enviar desapareixen en enfocar-lo; també en un Pixel 10 Pro. El verificador `check_chat_history.py` no ha arribat a executar-se contra un xat real |
+
+La build requereix `EXPO_PUBLIC_E2E_BUILD=true`. Aquesta build nativa omet Firebase, substitueix la URL sintètica de l'APOD amb una imatge empaquetada i **permet HTTP en clar** (l'API E2E és HTTP; sense això, una build release no arriba a l'API). L'API s'ha de fixar en compilar: `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000` per a l'emulador.
+
+L'APK es va compilar a Docker (Linux) perquè a Windows CMake i ninja no suporten les rutes de més de 260 caràcters de les dependències natives, encara que `LongPathsEnabled` estigui actiu. Per a cada flux: `docker compose -f infra/docker-compose.e2e.yml run --rm --no-deps seed` i `maestro test frontend/.maestro/<flux>.yaml`. El tallafoc de l'emulador (regles de `PERSEIDA_E2E`, vegeu el workflow esborrany) s'ha aplicat i comprovat: `10.0.2.2:8000` respon 200 i `1.1.1.1:443` és rebutjat.
+
+Dos detalls dels fluxos: l'Agenda té una llista curta amb filtres alts i la barra de pestanyes tapa l'última fila, per això s'usen dos *swipes* explícits abans de tocar-la; després, per tornar a «Meves» cal fer *scroll* cap amunt fins a veure les pestanyes.
+
+El workflow `.github/workflows/e2e-mobile.yml.draft` mostra els passos previstos de build, Metro, tallafoc, reset i artefactes; no s'ha activat perquè falta un run complet. Cal tenir en compte que compila `assembleDebug` i usa Metro, mentre que els resultats d'aquí són amb un APK release amb el bundle inclòs.
 
 ## Enllaços
 
