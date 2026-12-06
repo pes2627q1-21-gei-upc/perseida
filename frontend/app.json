@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.perseida"
+      "bundleIdentifier": "app.perseida",
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "package": "app.perseida",
@@ -59,6 +62,11 @@
         "projectId": "81d98cee-5819-428f-b975-d64292e97da9"
       }
     },
-    "owner": "perseida-fib-upc"
+    "owner": "perseida-fib-upc",
+    "locales": {
+      "ca": "./locales/ios/ca.json",
+      "es": "./locales/ios/es.json",
+      "en": "./locales/ios/en.json"
+    }
   }
 }
