@@ -126,7 +126,11 @@ class Post(BaseModel):
 
     def edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
         """Return a copy with ``new_text``, edited and last updated ``at`` (now if
-        not given)."""
+        not given).
+
+        It keeps the moderation status, version and pending revision (TG-81): the
+        repository saves them explicitly. Replaced by ``submit_edit`` in task 3/8.
+        """
         written_at = at or datetime.now(UTC)
         return self.__class__(
             id=self.id,
@@ -138,6 +142,9 @@ class Post(BaseModel):
             updated_at=written_at,
             client_id=self.client_id,
             image_path=self.image_path,
+            moderation_status=self.moderation_status,
+            version=self.version,
+            pending_revision=self.pending_revision,
         )
 
     def submit_edit(self, new_text: str) -> Self:
