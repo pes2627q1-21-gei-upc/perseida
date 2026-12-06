@@ -1757,6 +1757,81 @@
         }
       }
     },
+    "/api/events/{event_id}/calendar.ics": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Exporta un esdeveniment al calendari",
+        "description": "Retorna l'esdeveniment com a fitxer iCalendar (`.ics`) perquè es pugui afegir al calendari del dispositiu. El fitxer es descarrega com a `perseida-<event_id>.ics`. Un esdeveniment que ja ha acabat també s'exporta. Endpoint públic, sense autenticació.",
+        "operationId": "get_event_calendar",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fitxer iCalendar (RFC 5545) amb l'esdeveniment.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Perseida//Events//EN\r\nBEGIN:VEVENT\r\nUID:01a19288-a3f6-7576-a37b-89276502d574@perseida\r\nDTSTART:20261213T000000Z\r\nDTEND:20261214T000000Z\r\nSUMMARY:Geminids\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+              }
+            }
+          },
+          "404": {
+            "description": "L'esdeveniment no existeix (`EVENT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre invàlid (code `VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (code `INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{event_id}/details": {
       "get": {
         "tags": [

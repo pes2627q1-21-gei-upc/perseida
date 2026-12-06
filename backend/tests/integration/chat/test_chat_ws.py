@@ -55,6 +55,7 @@ from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.chat.dependencies import get_chat_settings
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.scheduler.dependencies import get_scheduler_settings
@@ -182,6 +183,9 @@ class Harness:
         )
         self.direct = Redis.from_url(RedisSettings().redis_url, decode_responses=True)
         self.state.redis = self.via_proxy
+        self.state.redis_subscriptions = RedisSubscriptions(
+            self.via_proxy, queue_size=100
+        )
         self.state.realtime_config = RealtimeConfig(
             auth_timeout_seconds=2.0, heartbeat_seconds=60
         )

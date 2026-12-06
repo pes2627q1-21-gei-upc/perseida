@@ -3,7 +3,7 @@ titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
 data: "2026-12-04"
-us: ["TG-78", "TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75", "TG-665", "TG-666", "TG-55"]
+us: ["TG-76", "TG-78", "TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75", "TG-665", "TG-666", "TG-55"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026); Taiga: TG-78, tasques #690 a #692, #820 i #821 i frontend/src/features/admin/users (03/12/2026); Taiga: TG-75, recordatoris d'esdeveniments (PR #209 i #210 i reviews, 02-03/12/2026); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -462,6 +462,15 @@ Presentació i navegació dels avisos push que envia el backend ([[0040-recordat
 
 > [!todo] Pendent
 > De moment el toc obre la fitxa del mapa (decisió de producte, Oriol, 02/12/2026). Quan la US #55 tingui la pàgina `/events/[id]`, cal canviar la destinació a `useReminderNavigation`; ho té anotat la #55.
+
+## Afegeix al calendari (TG-76)
+
+Botó de la fitxa d'un esdeveniment (`EventSheet`) que lliura el `.ics` al calendari del dispositiu. Endpoint i format a [[contracte-esdeveniments#Exportació al calendari (TG-76)]] i [[api#Exportació d'un esdeveniment al calendari (TG-76)]].
+
+- **Lliurament (`features/events/api/calendar.ts`, `exportEventCalendar(eventId)`):** demana l'`.ics` (públic, sense sessió) i el nom del fitxer és sempre `perseida-<id>.ics`. **Mòbil:** el desa a la memòria cau amb `expo-file-system` 58.0.14, obre el full de compartir amb `expo-sharing` 58.0.23 (`text/calendar` i UTI `public.calendar-event`) perquè la persona triï el calendari, i esborra el temporal sempre. Cap permís de calendari ni `expo-calendar`. **Web:** baixa un `Blob` amb un enllaç temporal i revoca l'URL amb retard (1 s), perquè alguns navegadors cancel·len la baixada si l'URL desapareix al moment del clic.
+- **Errors:** els errors del sistema de fitxers o del full de compartir són `SHARE_FAILED` (reintentable); si el dispositiu no pot compartir, `SHARING_UNAVAILABLE` (no reintentable). Mai es mostra el text tècnic del sistema.
+- **Botó (`AddToCalendarButton`, hook `useAddToCalendar`):** mentre es prepara, mostra «Preparant...» i queda ocupat i desactivat (`accessibilityState`). Si falla, un missatge en *live region* i, si es pot reintentar, el botó «Torna-ho a provar», que no es desmunta mentre s'executa (WCAG 2.4.3); després d'un èxit no hi queda cap error. Textos `events.calendar.*` en ca/es/en.
+- **Per provar al dispositiu:** que el full de compartir llisti el calendari a Android no s'ha verificat; cal la *build* de desenvolupament o l'APK (no funciona a Expo Go amb tots els mòduls). iOS no es prova (no hi ha compte d'Apple).
 
 ## Preferències de notificació (TG-74)
 

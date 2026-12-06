@@ -456,6 +456,7 @@
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
     "SHARE_FAILED": "No se ha podido abrir el menú de compartir. Vuelve a intentarlo.",
+    "SHARING_UNAVAILABLE": "Este dispositivo no puede abrir el menú de compartir. Prueba desde otro.",
     "REMINDER_EVENT_UNAVAILABLE": "Este evento ya no está disponible.",
     "OUTING_TITLE_EMPTY": "Ponle un título a la salida.",
     "OUTING_TITLE_TOO_LONG": "El título puede tener como máximo 120 caracteres.",
@@ -548,6 +549,11 @@
       "meetingPoints": "Puntos de encuentro",
       "zones": "Zonas para observar",
       "details": "Ficha técnica"
+    },
+    "calendar": {
+      "add": "Añadir al calendario",
+      "preparing": "Preparando...",
+      "retry": "Inténtalo de nuevo"
     },
     "status": {
       "active": "Activo ahora"

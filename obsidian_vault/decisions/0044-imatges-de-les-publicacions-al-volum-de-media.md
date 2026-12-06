@@ -1,7 +1,7 @@
 ---
 titol: "Imatges de les publicacions: recodificades al volum de media i servides per nginx-proxy-manager"
 tipus: adr
-estat: acceptada
+estat: proposada
 data: "2026-12-03"
 us: ["TG-96"]
 font: "TG-96 (tasques #827 a #831) i decisions de Manel (03/12/2026); backend/app/infrastructure/images/image_store.py, backend/app/application/posts/post_service.py, backend/app/infrastructure/posts/router.py, infra/nginx-proxy-manager/security-headers.conf, backend/Dockerfile"
@@ -26,7 +26,7 @@ Una foto de mòbil porta metadades (EXIF, sovint la ubicació GPS), pot fer dese
   Del fitxer original no se'n guarda cap byte, i amb ell desapareixen les metadades (GPS inclòs). Una imatge de més de 60 MP es rebutja abans de descodificar-la (bomba de descompressió).
 - **Emmagatzematge:** port `PostImageStore` (domini) i adaptador `LocalImageStore`, que escriu a `MEDIA_ROOT/posts/` (`/app/media`, el volum `media_data`). Escriu primer a un fitxer `.part` i el renomena, perquè nginx no serveixi mai un fitxer a mig escriure. La taula `posts` només guarda la ruta relativa (`image_path`).
 - **Cicle de vida:** la imatge es desa després de validar l'esdeveniment i el text, i s'esborra si la publicació no es pot desar. En esborrar la publicació s'esborra el fitxer; si no es pot, la publicació s'esborra igualment i el fitxer queda al log (`MEDIA_UNAVAILABLE` només quan no es pot desar).
-- **Proxy:** `client_max_body_size 6m` al proxy host (NPM deixa passar fins a 2.000 MB), perquè l'API no hagi d'escriure al disc una pujada enorme abans de rebutjar-la. Les capçaleres de `/media/` (`sandbox`, `nosniff`, de TG-89) no canvien.
+- **Proxy:** `client_max_body_size 6m` al proxy host (NPM deixa passar fins a 2.000 MB), perquè l'API no hagi d'escriure al disc una pujada enorme abans de rebutjar-la. El 413 del proxy porta el mateix problem+json que el de l'API (`IMAGE_TOO_LARGE`; review de la PR #252). Les capçaleres de `/media/` (`sandbox`, `nosniff`, de TG-89) no canvien.
 - **Permisos:** la imatge de l'API crea `/app/media` de l'`appuser`, i un volum nou n'hereta el propietari. El volum de producció, que ja existia, se li dona una sola vegada amb `chown` (README d'`infra`).
 
 ## Conseqüències
@@ -42,7 +42,7 @@ Una foto de mòbil porta metadades (EXIF, sovint la ubicació GPS), pot fer dese
 
 - Recodificar consumeix CPU de l'API (en un fil a part, `asyncio.to_thread`); amb 5 MB i 2.048 px és acceptable per al volum d'un projecte acadèmic.
 - Un JPEG es torna a comprimir (qualitat 85): es perd una mica de qualitat respecte de l'original.
-- Un fitxer que no es pot esborrar es queda al volum (es veu al log). Les imatges de les publicacions ocultades per moderació (TG-740) també s'hi queden: netejar-les és fora d'abast.
+- Un fitxer que no es pot esborrar es queda al volum (es veu al log). Les imatges de les publicacions ocultades per moderació (TG-740) també s'hi queden: netejar-les és fora d'abast. En esborrar un compte a petició, el procediment de `infra/README.md` esborra les imatges de les seves publicacions (review de la PR #252).
 - El cos *multipart* es llegeix a mà al router (FastAPI no admet dos tipus de cos en una ruta), i l'OpenAPI el descriu amb `openapi_extra`.
 
 ## Alternatives descartades

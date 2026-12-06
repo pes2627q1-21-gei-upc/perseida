@@ -3,7 +3,7 @@ titol: "Component: api"
 tipus: component
 estat: vigent
 data: "2026-12-05"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96"]
+us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96"]
 font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
@@ -315,6 +315,14 @@ Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdevenime
 
 Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_test_event`; el contracte és a `frontend/openapi/openapi.json`.
 
+## Exportació d'un esdeveniment al calendari (TG-76)
+
+| Endpoint | Funció |
+|---|---|
+| `GET /api/events/{event_id}/calendar.ics` | Públic. Retorna l'esdeveniment com a iCalendar (`text/calendar; charset=utf-8`, `Content-Disposition: attachment; filename="perseida-<event_id>.ics"`). 200; 404 `EVENT_NOT_FOUND`; 422 `VALIDATION_ERROR` (`event_id` no és UUID); 429 `RATE_LIMITED` (del proxy); 500 |
+
+Router a `app/infrastructure/events/router.py` (`operation_id` `get_event_calendar`); servei `EventCalendarService`, port `EventCalendarRenderer` i adaptador `IcalEventCalendarRenderer` amb `icalendar` 7.3.2 (únic lloc que l'importa). Llegeix amb `EventRepository.get` i no refresca les fonts. Format i regles a [[contracte-esdeveniments#Exportació al calendari (TG-76)]]; app a [[frontend#Afegeix al calendari (TG-76)]].
+
 ## US de Taiga relacionades
 
 - TG-36 (Imatge Docker del backend i publicació a GHCR)
@@ -337,6 +345,7 @@ Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_t
 - TG-78 (gestió d'usuaris i suspensió de comptes)
 - TG-75 (recordatoris d'esdeveniments amb el planificador; absorbeix TG-94)
 - TG-55 (fitxa tècnica i explicació d'un esdeveniment)
+- TG-76 (exportació d'un esdeveniment al calendari en format iCalendar)
 
 ## Estat d'implementació
 
@@ -360,6 +369,7 @@ Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_t
 - **Migracions Alembic (TG-41)**: pendent.
 - **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `chat_rooms` (abans `event_chat_rooms`) i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
 - **Recordatoris d'esdeveniments (TG-75)**: implementat (`EventNotificationService`, tasca `event-notifications`, taula `event_notification_deliveries`, `/api/admin/events/{event_id}/push-test`); l'app mostra l'avís i obre l'esdeveniment (vegeu [[frontend#Recordatoris d'esdeveniments (TG-75)]]).
+- **Exportació al calendari (TG-76)**: implementat (`EventCalendarService`, `IcalEventCalendarRenderer`, `/api/events/{event_id}/calendar.ics`); l'app, implementada (botó «Afegeix al calendari» a la fitxa).
 - **Resta de serveis (moderació real i purga)**: planificat.
 
 ## Enllaços
