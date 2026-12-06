@@ -41,6 +41,7 @@ from app.infrastructure.auth.google_verifier import (
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
@@ -132,6 +133,7 @@ async def client(
         # and the Redis of the app (the pub/sub that announces a lost chat room).
         app.state.session_factory = factory
         app.state.redis = redis
+        app.state.redis_subscriptions = RedisSubscriptions(redis, queue_size=100)
         app.state.user_service = users
         app.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),

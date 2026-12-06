@@ -20,7 +20,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from redis.asyncio import Redis
 from starlette.testclient import WebSocketTestSession
@@ -35,6 +35,7 @@ from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.realtime.dependencies import get_direct_handler
 from app.infrastructure.realtime.router import router
 from tests.fakes.auth import FakeAccountGateway, FakeGoogleTokenVerifier
@@ -215,7 +216,7 @@ class Harness:
             await direct.delete(index)
 
 
-def build_app(proxy: TcpProxy) -> FastAPI:
+def build_app(proxy: TcpProxy, max_connections: int | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings = RedisSettings()
@@ -224,11 +225,13 @@ def build_app(proxy: TcpProxy) -> FastAPI:
             decode_responses=True,
             socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
             socket_timeout=SOCKET_TIMEOUT_SECONDS,
+            max_connections=max_connections,
         )
         direct = Redis.from_url(settings.redis_url, decode_responses=True)
         codec = JwtTokenCodec(JWT_SECRET)
         store = RedisSessionStore(redis, RedisPubSub(redis))
         app.state.redis = redis
+        app.state.redis_subscriptions = RedisSubscriptions(redis, queue_size=100)
         app.state.direct_redis = direct
         app.state.codec = codec
         app.state.store = store
@@ -382,44 +385,81 @@ def test_a_revoked_token_cannot_open_a_new_websocket(
         harness.assert_closed(ws, CLOSE_UNAUTHENTICATED)
 
 
+# --- pool of connections (issue TG-663) ------------------------------------
+
+SMALL_POOL = 5
+SOCKETS_OVER_THE_POOL = 8
+
+
+def test_tg663_more_websockets_than_the_pool_leave_redis_for_the_rest(
+    proxy: TcpProxy, sub: str, room: str
+) -> None:
+    # Issue TG-663: each socket keeps about 4 subscriptions (3 on auth and 1 per
+    # room). With one connection per subscription, 25 users used up the pool of
+    # 100 and the REST API answered 503. With the shared pub/sub connection
+    # (ADR-0042), 8 sockets (32 subscriptions) leave a pool of 5 for the rest.
+    app = build_app(proxy, max_connections=SMALL_POOL)
+
+    async def probe(request: Request) -> dict[str, str]:
+        redis: Redis = request.app.state.redis
+        await redis.set(f"probe:{sub}", "ok", ex=60)
+        return {"cache": str(await redis.get(f"probe:{sub}"))}
+
+    app.add_api_route("/api/probe", probe)
+    with TestClient(app) as client:
+        env = Harness(client, proxy)
+        try:
+            with ExitStack() as stack:
+                sockets = [
+                    env.connect(env.login(f"{sub}-{i}"), stack)
+                    for i in range(SOCKETS_OVER_THE_POOL)
+                ]
+                for ws in sockets:
+                    env.join(ws, room)
+
+                response = client.get("/api/probe")
+                assert response.status_code == 200
+                assert response.json() == {"cache": "ok"}
+                assert env.login(f"{sub}-late")  # the session store too
+
+                sender, *listeners = sockets
+                sender.send_json({"type": "message", "room": room, "id": "m1"})
+                assert sender.receive_json()["id"] == "m1"
+                for ws in listeners:
+                    assert ws.receive_json()["payload"] == {}
+        finally:
+            env.call(env.purge)
+            env.call(env.state.direct_redis.delete, f"probe:{sub}")
+
+
 # --- Redis down ------------------------------------------------------------
 
 
-def test_subscribing_with_redis_down_reports_an_error_and_recovers(
+def test_with_redis_refusing_new_connections_a_subscribe_uses_the_shared_one(
     harness: Harness, sub: str, room: str
 ) -> None:
-    # TG-63 criteri 11
+    # TG-63 criteri 11 with ADR-0042: every subscription of the process shares
+    # one pub/sub connection, so Redis refusing new connections does not stop a
+    # subscribe while it stays open. Losing it closes every socket with 1013
+    # (test_a_connection_cut_in_the_middle_closes_with_1013); a subscribe Redis
+    # does not confirm is PUBSUB_UNAVAILABLE (unit tests of RedisSubscriptions).
     with ExitStack() as stack:
-        victim = harness.connect(harness.login(sub), stack)
+        joining = harness.connect(harness.login(sub), stack)
         bystander = harness.connect(harness.login(f"{sub}-b"), stack)
         harness.join(bystander, room)
 
-        # No new connection to Redis; the open ones (the bystander's) stay.
+        # No new connection to Redis; the open ones (the shared one) stay.
         harness.proxy.block()
         harness.call(harness.state.redis.connection_pool.disconnect, False)
-        victim.send_json({"type": "subscribe", "room": room, "id": "s1"})
-        error = victim.receive_json()
+        harness.join(joining, room)
 
-        assert error["type"] == "error"
-        assert error["id"] == "s1"
-        assert error["payload"]["code"] == "PUBSUB_UNAVAILABLE"
-        harness.assert_alive(victim)  # not closed
-        harness.assert_alive(bystander)
         envelope = {"from": "outside", "frame": {"type": "message", "room": room}}
         harness.call(
             harness.state.direct_redis.publish, room_channel(room), json.dumps(envelope)
         )
-        assert bystander.receive_json() == {
-            "type": "message",
-            "room": room,
-            "payload": {},
-        }
-
+        for ws in (joining, bystander):
+            assert ws.receive_json() == {"type": "message", "room": room, "payload": {}}
         harness.proxy.resume()
-        harness.join(victim, room)
-        victim.send_json({"type": "message", "room": room, "id": "m2"})
-        victim.receive_json()
-        assert bystander.receive_json()["id"] == "m2"
 
 
 def test_a_connection_cut_in_the_middle_closes_with_1013(
