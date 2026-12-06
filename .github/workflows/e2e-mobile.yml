@@ -1,0 +1,105 @@
+# TG-361: Maestro flows of the Android app against the isolated E2E API, in a disposable emulator.
+#
+# It builds the same artifact that was verified locally: a release APK with the JavaScript bundle
+# inside (no Metro), compiled with EXPO_PUBLIC_E2E_BUILD=true. It runs nightly and on demand; it
+# also runs on a pull request that touches this file or the script it calls, so a change to the
+# workflow is proved before it is merged. The web admin suite runs on every PR in ci.yml.
+name: E2E mobile
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/e2e-mobile.yml
+      - infra/scripts/e2e-mobile-run.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_E2E_BUILD: 'true'
+      # The emulator reaches the host through 10.0.2.2; the URL is baked into the bundle.
+      EXPO_PUBLIC_API_BASE_URL: http://10.0.2.2:8000
+      MAESTRO_CLI_NO_ANALYTICS: 'true'
+      MAESTRO_DISABLE_UPDATE_CHECK: 'true'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.0
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: actions/setup-java@v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Install the Android SDK components of the build
+        # Same components as the local build; the runner image does not guarantee them.
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Prepare Android project
+        working-directory: frontend
+        env:
+          NODE_ENV: development
+        run: pnpm exec expo prebuild --platform android --clean
+      - name: Cache Gradle
+        uses: actions/cache@v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-e2e-${{ runner.os }}-${{ hashFiles('frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/pnpm-lock.yaml') }}
+      - name: Build release APK (x86_64, bundle included)
+        working-directory: frontend/android
+        env:
+          NODE_ENV: development
+        run: ./gradlew --no-daemon assembleRelease -x lint -PreactNativeArchitectures=x86_64
+      - name: Start isolated API
+        run: docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+      - name: Install Maestro 2.12.1
+        run: |
+          curl --fail --location --output "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.1/maestro.zip
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the Android flows
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash infra/scripts/e2e-mobile-run.sh
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: e2e-mobile-failure
+          path: |
+            ~/.maestro/tests
+            ${{ runner.temp }}/e2e-mobile
+          if-no-files-found: warn
+      - name: Stop isolated API
+        if: always()
+        run: docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
