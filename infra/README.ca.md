@@ -468,10 +468,15 @@ Per publicar la pantalla d'inici de sessió com a *In production*, Google demana
 cd /opt/perseida
 # 1. Identificador de Google (clau de la sessió a Redis) i id de l'usuari.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -c "SELECT u.id, i.subject FROM users u JOIN user_identities i ON i.user_id = u.id WHERE u.email = '<correu>';"
-# 2. Primer les files amb RESTRICT; esborrar l'usuari esborra en cascada publicacions, missatges, subscripcions i respostes del quiz.
+# 2. Imatges de les seves publicacions (TG-96): la cascada del pas 3 esborra les files, no els fitxers que
+#    NPM serveix en públic des de media_data, així que primer en desem els camins (posts/<uuid>.jpg).
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -At -c "SELECT image_path FROM posts WHERE user_id = '<id>' AND image_path IS NOT NULL;" > deleted-images.txt
+# 3. Primer les files amb RESTRICT; esborrar l'usuari esborra en cascada publicacions, missatges, subscripcions i respostes del quiz.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM user_achievements WHERE user_id = '<id>'; DELETE FROM daily_streaks WHERE user_id = '<id>'; DELETE FROM outings WHERE author_id = '<id>'; DELETE FROM user_identities WHERE user_id = '<id>'; DELETE FROM users WHERE id = '<id>'; COMMIT;"
-# 3. Sessions: els membres de user_sessions:<subject> són <sid>:<tipus>:<jti> i les claus, session:<tipus>:<jti>.
+# 4. Sessions: els membres de user_sessions:<subject> són <sid>:<tipus>:<jti> i les claus, session:<tipus>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
+# 5. Els fitxers d'imatge del pas 2 (els va escriure l'usuari de l'API, que els pot esborrar).
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p"; done' < deleted-images.txt && rm deleted-images.txt
 ```
 
 Després, respon la petició des del correu d'equip.
@@ -485,10 +490,10 @@ Després, respon la petició des del correu d'equip.
 
 ### Imatges de les publicacions (TG-96)
 
-L'API desa les imatges de les publicacions al volum `media_data` (`/app/media/posts/`), i NPM les serveix a `/media/posts/...` amb les capçaleres de `static.conf`. NPM accepta cossos de fins a 2000 MB (el seu `nginx.conf`); `security-headers.conf` ho rebaixa a 6 MB (`client_max_body_size`: una imatge de 5 MB i el seu text), de manera que una pujada més gran rep `413` del proxy abans d'arribar a l'API.
+L'API desa les imatges de les publicacions al volum `media_data` (`/app/media/posts/`), i NPM les serveix a `/media/posts/...` amb les capçaleres de `static.conf`. NPM accepta cossos de fins a 2000 MB (el seu `nginx.conf`); `security-headers.conf` ho rebaixa a 6 MB (`client_max_body_size`: una imatge de 5 MB i el seu text), de manera que una pujada més gran rep `413` del proxy abans d'arribar a l'API, amb el mateix problem+json i el mateix codi que l'API (`IMAGE_TOO_LARGE`). La `location` de /api/events de `rate-limit.conf` repeteix aquest `error_page`, perquè nginx descarta els heretats en una `location` que en té de propis.
 
 - **Després del primer desplegament que ho porti:**
-  1. Torna a enganxar `security-headers.conf` a *Advanced* (substitueix-ne el bloc).
+  1. Torna a enganxar `security-headers.conf` i `rate-limit.conf` a *Advanced* (substitueix-ne els blocs): el segon fa servir la `location` del 413 del primer.
   2. Dona el volum a l'usuari de l'API, una sola vegada. La imatge crea `/app/media` de l'`appuser` (uid 1001) i un volum nou n'hereta el propietari, però `perseida_media_data` ja existeix des de TG-89 i pot ser de root:
 
      ```bash
@@ -497,7 +502,7 @@ L'API desa les imatges de les publicacions al volum `media_data` (`/app/media/po
      docker compose exec api sh -c 'touch /app/media/.w && rm /app/media/.w'   # sense error: l'API hi pot escriure
      ```
 
-- **Comprovació:** publica una publicació amb imatge des de l'app i obre'n la `image_url`; un cos de més de 6 MB respon `413`.
+- **Comprovació:** publica una publicació amb imatge des de l'app i obre'n la `image_url`; un cos de més de 6 MB respon `413` amb `"code":"IMAGE_TOO_LARGE"`.
 - **Test:** `bash infra/scripts/test-upload-size.sh` (cal Docker; l'executa el job `proxy` de la CI).
 
 ### Panell d'administració (TG-77)
