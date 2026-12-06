@@ -195,6 +195,9 @@ def _json_or_none(raw: bytes) -> object:
         return None
 
 
+_FORM_PARTS = frozenset({"text", "image"})
+
+
 async def _read_new_post(request: Request) -> tuple[str, bytes | None]:
     """The text and the optional image of a new post, from a form or from JSON."""
     content_type = request.headers.get("content-type", "")
@@ -210,6 +213,13 @@ async def _read_new_post(request: Request) -> tuple[str, bytes | None]:
         return body.text, None
     # A form with more parts than `text` and `image` is refused (400) before reading.
     async with request.form(max_files=1, max_fields=2) as form:
+        # Like the JSON body (extra="forbid"): another name, or the same one twice,
+        # is refused instead of dropped, so a misnamed photo is never lost with a 201.
+        for name in form:
+            if name not in _FORM_PARTS:
+                raise _invalid_field(name, "extra_forbidden", "Unknown form part")
+            if len(form.getlist(name)) > 1:
+                raise _invalid_field(name, "too_long", "Part must appear only once")
         text = form.get("text")
         image = form.get("image")
         if not isinstance(text, str):
