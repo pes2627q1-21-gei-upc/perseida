@@ -1,4 +1,5 @@
 import { api } from '../../../shared/api/client';
+import { AppError } from '../../../shared/errors';
 import { saveTokens } from '../tokenStorage';
 import { signInForE2E } from './e2eSignIn';
 
@@ -34,4 +35,24 @@ it('does not save a session when the response is missing', async () => {
   post.mockResolvedValueOnce({} as never);
   await expect(signInForE2E()).rejects.toThrow();
   expect(saved).not.toHaveBeenCalled();
+});
+
+it('fails with an INVALID_RESPONSE AppError when the response has no data', async () => {
+  process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+  post.mockResolvedValueOnce({} as never);
+  const error = await signInForE2E().catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(AppError);
+  expect(error).toMatchObject({
+    kind: 'http',
+    code: 'INVALID_RESPONSE',
+    status: 200,
+    retryable: false,
+  });
+});
+
+it('refuses to run without the E2E flag with a plain Error, not an AppError', async () => {
+  const error = await signInForE2E().catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(Error);
+  expect(error).not.toBeInstanceOf(AppError);
+  expect((error as Error).message).toBe('E2E build required');
 });
