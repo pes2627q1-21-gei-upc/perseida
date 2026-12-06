@@ -22,6 +22,7 @@ NPM_DIR="$ROOT_DIR/infra/nginx-proxy-manager"
 INSTALL="$ROOT_DIR/infra/scripts/install-npm-advanced.sh"
 NAME="perseida-npm-advanced-test"
 STARTUP_TIMEOUT="${NPM_STARTUP_TIMEOUT:-180}"
+ADMIN_TIMEOUT="${NPM_ADMIN_TIMEOUT:-30}"
 HOST_CONF=/data/nginx/proxy_host/1.conf
 LIVE=/data/nginx/custom/server_proxy.conf
 
@@ -82,16 +83,19 @@ EOF
     >/dev/null 2>&1 || fail "nginx no accepta el proxy host de prova"
 }
 
-# El codi HTTP de `GET /admin` al proxy host: 301 si hi ha `static.conf` (`location = /admin`),
-# 200 si només hi ha el `location /` per defecte.
-admin_code() {
-  local code
-  for _ in 1 2 3 4 5; do
+# Espera que `GET /admin` al proxy host respongui `$1` (301 si hi ha `static.conf`, amb el
+# `location = /admin`; 200 si només hi ha el `location /` per defecte) i, si no arriba en
+# ADMIN_TIMEOUT segons, falla amb `$2` i l'últim codi. `nginx -s reload` torna abans que els
+# workers nous serveixin la configuració nova, i NPM pot estar acabant d'arrencar: la primera
+# resposta encara pot ser de la configuració anterior (review de la PR #254).
+expect_admin_code() {
+  local expected="$1" message="$2" code="000"
+  for _ in $(seq 1 "$ADMIN_TIMEOUT"); do
     code="$(npm_sh "curl -s -o /dev/null -w '%{http_code}' -H 'Host: perseida.test' http://127.0.0.1:8080/admin" || true)"
-    [ -n "$code" ] && [ "$code" != 000 ] && { printf '%s' "$code"; return; }
+    [ "$code" = "$expected" ] && return 0
     sleep 1
   done
-  printf '%s' "${code:-000}"
+  fail "$message (esperat $expected, codi final ${code:-000})"
 }
 
 install() {
@@ -105,20 +109,20 @@ EMPTY="$WORK_DIR/empty.conf"
 
 # 1. Transició: la pestanya Advanced encara té els blocs (com ara a producció).
 proxy_host "$ADVANCED"
-[ "$(admin_code)" = 301 ] || fail "el proxy host de prova no serveix la configuració de la pestanya Advanced"
+expect_admin_code 301 "el proxy host de prova no serveix la configuració de la pestanya Advanced"
 if out="$(install "$NPM_DIR" 2>&1)"; then
   fail "install-npm-advanced.sh accepta una configuració que duplica la de la pestanya Advanced"
 fi
 grep -q "Advanced" <<<"$out" || fail "l'error no diu que cal buidar la pestanya Advanced: $out"
 if npm_sh "test -e $LIVE"; then fail "ha quedat un server_proxy.conf després d'una instal·lació fallida"; fi
 npm_sh "nginx -t" >/dev/null 2>&1 || fail "nginx -t falla després d'una instal·lació fallida"
-[ "$(admin_code)" = 301 ] || fail "nginx ha deixat de servir la configuració que tenia"
+expect_admin_code 301 "nginx ha deixat de servir la configuració que tenia"
 
 # 2. Amb la pestanya Advanced buida, la configuració arriba per server_proxy.conf.
 proxy_host "$EMPTY"
-[ "$(admin_code)" = 200 ] || fail "sense la pestanya Advanced, /admin hauria de ser el location per defecte"
+expect_admin_code 200 "sense la pestanya Advanced, /admin hauria de ser el location per defecte"
 install "$NPM_DIR" >/dev/null 2>&1 || fail "install-npm-advanced.sh falla amb la pestanya Advanced buida"
-[ "$(admin_code)" = 301 ] || fail "nginx no serveix la configuració instal·lada (no s'ha recarregat?)"
+expect_admin_code 301 "nginx no serveix la configuració instal·lada (no s'ha recarregat?)"
 grep -q "zone=events_per_ip burst" <<<"$(npm_sh "nginx -T 2>/dev/null")" \
   || fail "nginx no aplica el límit de rate-limit.conf"
 
@@ -139,6 +143,6 @@ fi
 npm_sh "cat $LIVE" | cmp -s - "$WORK_DIR/before.conf" \
   || fail "després d'una instal·lació fallida, server_proxy.conf no és l'anterior"
 npm_sh "nginx -t" >/dev/null 2>&1 || fail "nginx -t falla després de restaurar l'anterior"
-[ "$(admin_code)" = 301 ] || fail "nginx ha deixat de servir la configuració anterior"
+expect_admin_code 301 "nginx ha deixat de servir la configuració anterior"
 
 printf 'OK: el CD instal·la la configuració avançada a server_proxy.conf, sense duplicar-la, i no aplica la que nginx rebutja ni la que xoca amb la pestanya Advanced\n'
