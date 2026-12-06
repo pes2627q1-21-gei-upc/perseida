@@ -33,7 +33,16 @@ adb shell ip6tables -A PERSEIDA_E2E -j REJECT
 adb shell ip6tables -I OUTPUT 1 -j PERSEIDA_E2E
 
 # Prove the isolation before trusting any result: the API answers, the Internet does not.
-if ! adb shell "echo | toybox nc -w 5 10.0.2.2 8000" >/dev/null 2>&1; then
+# Right after `adb root` the emulator network may need a few seconds, so the first check retries.
+api_reachable=false
+for _ in $(seq 1 20); do
+  if adb shell "echo | toybox nc -w 5 10.0.2.2 8000" >/dev/null 2>&1; then
+    api_reachable=true
+    break
+  fi
+  sleep 3
+done
+if [ "$api_reachable" != true ]; then
   echo "::error::The emulator cannot reach the E2E API at 10.0.2.2:8000"
   exit 1
 fi
@@ -60,6 +69,8 @@ cleanup() {
   adb shell settings put global airplane_mode_on 0 || true
   adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false || true
   stop_recording
+  # Kept for the failure artifacts: what the app and the system logged during the run.
+  adb logcat -d -t 5000 > "$OUT/logcat.txt" || true
 }
 trap cleanup EXIT
 
