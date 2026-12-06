@@ -2,9 +2,9 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-05"
+data: "2026-12-06"
 us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66", "TG-81"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (imatges de les publicacions, 03/12/2026); TG-81 (#707): backend/app/domain (05/12/2026)"
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (imatges de les publicacions, 03/12/2026); TG-81 (#707): backend/app/domain (05/12/2026); TG-81 (#708): backend/app/infrastructure (migració a3f1c9d2b845, repositoris i cua) i backend/app/domain/moderation (06/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -177,7 +177,7 @@ Entitats a `app/domain/direct_chat/models.py`, ports a `ports.py` i codis a `err
 
 ## Estats de moderació del contingut (TG-81)
 
-Només és domini (tasca 1/8): cap repositori desa ni llegeix encara aquests camps, cap API els exposa i el comportament de l'app no canvia ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]).
+Domini (tasca 1/8) i persistència (tasca 2/8): els repositoris desen i llegeixen aquests camps, però cap API els exposa i el comportament de l'app no canvia, perquè encara no hi ha cap consumidor de la cua ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]).
 
 - **`Verdict`** (`app/domain/shared/moderation.py`): `allow` o `flagged`. És el que retorna el port `MessageModerator`; `app/domain/moderation/models.py` el reexporta. Si no hi ha veredicte, el port llança una excepció.
 - **`ModerationStatus`**: `pending`, `approved` o `in_review`. No hi ha `rejected`. `after(verdict)` només canvia des de `pending`: `allow` dona `approved` i `flagged`, `in_review`.
@@ -189,9 +189,31 @@ Només és domini (tasca 1/8): cap repositori desa ni llegeix encara aquests cam
 - Aquests camps estan exclosos de `model_dump` (`exclude=True`): la persistència els ha d'escriure explícitament.
 - `hidden` / `hidden_at` (TG-740) és independent de l'estat de moderació.
 
+### Persistència de l'estat i cua de moderació (TG-81, tasca 2/8)
+
+Migració `a3f1c9d2b845` (ADR-0023: `VARCHAR` + `CHECK`, no `ENUM`).
+
+- **`chat_messages`, `direct_messages` i `posts`:** `moderation_status` (`pending`, `approved` o `in_review`), `NOT NULL`, amb valor per defecte `pending` a la BD. Les files que ja existien van quedar `approved`.
+- **`posts`:** a més, `version` (≥ 1, per defecte 1) i la revisió pendent en dues columnes, `pending_revision_text` (1 a 1000 caràcters) i `pending_revision_status` (`pending` o `in_review`). Els `CHECK` exigeixen que les dues siguin nul·les o no ho siguin alhora i que només existeixin si la publicació és `approved`.
+- **`moderation_queue`:** una fila per `(content_type, content_id, version)` que espera ser moderada. `id` `bigint` d'identitat (l'ordre d'arribada), `attempts`, `next_attempt_at` i `created_at`. **Sense FK i sense text:** el text es llegeix de la taula del contingut quan es processa l'element; els orfes (contingut esborrat) els descarta el worker (tasca 4/8). `UNIQUE(content_type, content_id, version)`. Sense cap índex més: `claim_next` llegeix amb `ORDER BY id LIMIT 1` i la clau primària ja el serveix (un índex que comencés per `next_attempt_at` no tornaria les files en aquest ordre).
+- **Repositoris:** com que els camps surten de `model_dump`, els repositoris de xat, missatges directes i publicacions els escriuen i llegeixen de manera explícita. La revisió d'una publicació només es llegeix si l'estat és `approved`. `update()` escriu estat, versió i revisió.
+- **Port `ModerationQueue`** (`app/domain/moderation/ports.py`) amb `ContentKind` i `QueueItem` (`models.py`), i adaptador `SqlModerationQueue` (`app/infrastructure/moderation/queue_repository.py`):
+  - `enqueue`: idempotent (`ON CONFLICT DO NOTHING`).
+  - `claim_next`: el més antic per `id` amb `next_attempt_at <= now()`. No canvia ni bloqueja res: pensat per a **un sol worker**.
+  - `complete`: esborra la fila.
+  - `fail`: suma un intent i ajorna fins a la data donada. Amb un ajornament, un element fallit deixa passar els següents.
+
+> [!warning] Riscos coneguts (2/8)
+> - `enqueue` obre la seva pròpia transacció. Si el procés cau entre desar el contingut (queda `pending`) i encuar-lo, el contingut es queda `pending` sense cap fila a la cua i res no el torna a encuar (no hi ha FK). Decisió: risc anotat; la 4/8 inclou una reconciliació (contingut `pending` sense fila a la cua) i el servei de la 3/8 decideix si encua dins la mateixa transacció.
+> - El `downgrade` de la migració seguit d'un `upgrade` deixa tot el contingut `approved` (també el que era `pending` o `in_review`) i sense revisions pendents. Només per a desenvolupament i *rollback* ([[0025-cd-per-ssh-amb-rollback-i-downgrade-de-migracions]]).
+> - Mentre no hi hagi worker (4/8), el contingut nou queda `pending`: cap PR de la pila no s'ha de fusionar ni desplegar sola.
+> - `fail` rep la data del proper intent calculada per l'aplicació i `claim_next` compara amb `now()` de la BD: un desfasament de rellotge canviaria l'espera efectiva.
+
 > [!todo] Pendent (TG-81)
-> - Persistència i cua; `PostService` encara fa servir `Post.edit()`, que reinicia aquests camps.
-> - Les transicions de la revisió humana: `in_review` no té cap sortida al domini.
+> - `PostService` encara fa servir `Post.edit()`, que només conserva estat, versió i revisió: la tasca 3/8 el substitueix per `submit_edit()`.
+> - Veredicte condicionat a la versió dins del mateix `UPDATE` i política de reintents (nombre i espera): tasca 4/8.
+> - Filtrar també denúncies, outbox, push i comptadors per estat: tasca 5/8.
+> - Les transicions de la revisió humana: `in_review` no té cap sortida al domini ni a la cua.
 
 ## Dispositiu registrat per a push (implementat)
 
