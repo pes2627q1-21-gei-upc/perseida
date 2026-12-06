@@ -24,6 +24,43 @@ afterEach(() => {
 });
 
 describe('ApodMedia: URLs that come from the API', () => {
+  it('uses the bundled synthetic image only for the explicit E2E build and exact fixture URL', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    try {
+      await render(<ApodMedia apod={{ ...apodImage, url: 'https://127.0.0.1/e2e-apod.jpg' }} />);
+      expect(screen.getByTestId('apod-image').props.source).not.toEqual({
+        uri: 'https://127.0.0.1/e2e-apod.jpg',
+      });
+    } finally {
+      process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
+  it('does not replace the synthetic URL in normal builds', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'false';
+    try {
+      await render(<ApodMedia apod={{ ...apodImage, url: 'https://127.0.0.1/e2e-apod.jpg' }} />);
+      expect(screen.getByTestId('apod-image').props.source).toEqual({
+        uri: 'https://127.0.0.1/e2e-apod.jpg',
+      });
+    } finally {
+      process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
+  it('does not replace other images in E2E builds', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    try {
+      await render(<ApodMedia apod={apodImage} />);
+      expect(screen.getByTestId('apod-image').props.source).toEqual({ uri: apodImage.url });
+    } finally {
+      process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
   it.each(UNSAFE_URLS)('does not load the image %s: it shows the error text', async (url) => {
     await render(<ApodMedia apod={{ ...apodImage, url }} />);
 
