@@ -1,11 +1,12 @@
 """TG-361: destructive E2E reset refuses nonlocal backing services."""
 
 from datetime import date
+from uuid import UUID
 
 import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.e2e.seed import main, seed_data
+from app.e2e.seed import EVENT_ID, ROOM_ID, main, seed_data
 
 
 @pytest.mark.parametrize(
@@ -48,3 +49,8 @@ async def test_tg361_seed_data_refuses_unrelated_database(
             await seed_data(engine, date(2030, 1, 1))
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize("fixture_id", [EVENT_ID, ROOM_ID])
+def test_tg361_seed_ids_satisfy_the_api_uuid_v7_contract(fixture_id: UUID) -> None:
+    assert fixture_id.version == 7
