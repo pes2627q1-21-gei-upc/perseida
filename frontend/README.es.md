@@ -2,6 +2,8 @@
 
 [English](README.md) | [Català](README.ca.md) | **Español**
 
+La configuración E2E se está implementando en TG-361. La [guía local E2E](../obsidian_vault/guies/proves-e2e.md) recoge los comandos y el estado de verificación actuales.
+
 > 🚧 **En construcción.** El proyecto está en fase de inception/primer sprint. La estructura y los comandos siguientes describen el estado **previsto** según la documentación del proyecto y pueden cambiar.
 
 App móvil y panel de administración de **Perseida**, una aplicación multiplataforma de divulgación, exploración y seguimiento de fenómenos astronómicos, desarrollada como proyecto de PES (UPC-FIB). Construida con **React Native + Expo** y TypeScript. Pensada para Android e iOS; de momento solo se despliega la versión **Android** (APK).

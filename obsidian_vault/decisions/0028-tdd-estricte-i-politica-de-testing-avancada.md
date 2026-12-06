@@ -3,8 +3,8 @@ titol: "TDD estricte i política de testing avançada"
 tipus: adr
 estat: acceptada
 data: "2026-10-28"
-us: ["TG-353", "TG-628", "TG-362", "TG-383", "TG-384"]
-font: "decisió de l'equip al tancament de l'Sprint 1 (2026-10-28); Taiga TG-353 (tasques #354-#358); memòria §2.5"
+us: ["TG-353", "TG-628", "TG-362", "TG-383", "TG-384", "TG-361"]
+font: "decisió de l'equip al tancament de l'Sprint 1 (2026-10-28); Taiga TG-353 (tasques #354-#358); memòria §2.5; Taiga TG-361 i branques de treball E2E (2026-12-06)"
 etiquetes: [adr, testing, tdd, cobertura, mutation, ia]
 ---
 
@@ -41,7 +41,7 @@ Es fa TDD estricte a totes les capes del backend i del frontend: el test en verm
 > - **Backend:** no canvia. `mutmut` continua mutant els fitxers de domini canviats sencers.
 > - **Font:** decisió de la persona responsable a TG-628 (17/11/2026), arran de la revisió de la PR #102. Detall a [[testing#Mutation testing sobre el diff (TG-359)]].
 
-**Abast d'aquesta ADR:** la política, la documentació i les eines d'IA (skills `testing-*`, subagents, plantilla de PR). L'automatització a la CI s'implanta progressivament: schemathesis, import-linter i migracions a TG-360; llindars de cobertura bloquejants i mutation testing sobre el diff (mutmut/Stryker) a TG-359; ordre aleatori (pytest-randomly), paral·lelisme (pytest-xdist) i quarantena sense reintents a TG-362 (tasques TG-381 i TG-382); bandit i pip-audit, bloquejants al job `backend`, a TG-362 (tasca TG-383). `pnpm audit` és a la CI (TG-384) i bloqueja el job `frontend` per decisió de l'equip (21/11/2026). Els E2E són pendents a la US #361 del backlog. L'ordre `test:` abans de `feat:` és una regla d'equip documentada a skills, subagents i plantilla de PR: no hi ha cap script de CI que la verifiqui; la comprova el revisor.
+**Abast d'aquesta ADR:** la política, la documentació i les eines d'IA (skills `testing-*`, subagents, plantilla de PR). L'automatització a la CI s'implanta progressivament: schemathesis, import-linter i migracions a TG-360; llindars de cobertura bloquejants i mutation testing sobre el diff (mutmut/Stryker) a TG-359; ordre aleatori (pytest-randomly), paral·lelisme (pytest-xdist) i quarantena sense reintents a TG-362 (tasques TG-381 i TG-382); bandit i pip-audit, bloquejants al job `backend`, a TG-362 (tasca TG-383). `pnpm audit` és a la CI (TG-384) i bloqueja el job `frontend` per decisió de l'equip (21/11/2026). TG-361 ha afegit a la branca de treball el job bloquejant `e2e-admin`; Playwright està verificat localment amb tres execucions consecutives de nou casos i reset per cas. Els tres fluxos Maestro, la compilació Android i el workflow nocturn/manual encara no s'han verificat en emulador ni a GitHub. L'ordre `test:` abans de `feat:` és una regla d'equip documentada a skills, subagents i plantilla de PR: no hi ha cap script de CI que la verifiqui; la comprova el revisor.
 
 **Quality Gate de SonarQube Cloud:** aquesta ADR n'eleva el llindar de cobertura del codi nou del 70 % ([[0012-sonarqube-cloud-i-quality-gate]]) al 90 %, alineat amb la política. La condició es configura a SonarQube Cloud quan arribi la integració a la CI (US [#194](https://tree.taiga.io/project/alexga03-astronomia-pes/t/194)).
 
@@ -57,7 +57,7 @@ Es fa TDD estricte a totes les capes del backend i del frontend: el test en verm
 ### Negatives (assumides)
 
 - Més feina per US i commits més grans en nombre; el flux amb agents necessita un pas previ (`qa-tester` abans de `backend`/`frontend`).
-- Els llindars de cobertura bloquejants i el mutation testing estan automatitzats a la CI des de TG-359 (US #359); les eines pendents d'automatització (E2E, seguretat i execució aleatòria, US #361-#362) i l'ordre dels commits depenen de la disciplina de l'equip i de la revisió humana.
+- Els llindars de cobertura bloquejants i el mutation testing estan automatitzats a la CI des de TG-359 (US #359); la implantació E2E de TG-361 és parcial fins a validar Maestro al dispositiu i l'execució dels workflows a GitHub. L'ordre dels commits depèn de la disciplina de l'equip i de la revisió humana.
 - Mutation testing i E2E afegeixen temps de CI.
 - Les eines noves són dependències que s'afegeixen amb `uv`/`pnpm`, versió fixada, i la persona ho aprova.
 
