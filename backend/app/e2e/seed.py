@@ -17,8 +17,8 @@ from app.infrastructure.auth.e2e_router import E2ESettings
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.persistence.config import DatabaseSettings
 
-EVENT_ID = UUID("00000000-0000-4000-8000-000000000361")
-ROOM_ID = UUID("00000000-0000-4000-8000-000000000362")
+EVENT_ID = UUID("00000000-0000-7000-8000-000000000361")
+ROOM_ID = UUID("00000000-0000-7000-8000-000000000362")
 
 
 async def seed_data(engine: AsyncEngine, day: date) -> None:
