@@ -1,4 +1,6 @@
-import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
+import { type Page, type APIRequestContext } from '@playwright/test';
+
+import { expect, test } from './fixtures';
 
 type Role = 'admin' | 'moderator' | 'user';
 const api = process.env.E2E_API_URL ?? 'http://127.0.0.1:8000';
