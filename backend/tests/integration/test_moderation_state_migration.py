@@ -643,7 +643,7 @@ def test_tg81_c3_the_queue_defaults_attempts_version_and_timestamps() -> None:
     assert rows == [(0, 1, True, True, True, True)]
 
 
-def test_tg81_c3_the_queue_has_an_index_for_the_ready_items_in_arrival_order() -> None:
+def test_tg81_c3_the_queue_is_served_by_its_primary_key_without_extra_indexes() -> None:
     _upgraded()
 
     indexes = asyncio.run(
@@ -654,7 +654,9 @@ def test_tg81_c3_the_queue_has_an_index_for_the_ready_items_in_arrival_order() -
         )
     )
 
-    assert indexes != []
+    # claim_next orders by id: the primary key serves it; an index that starts with
+    # next_attempt_at would not return the rows in that order.
+    assert indexes == []
 
 
 # --- downgrade ---------------------------------------------------
