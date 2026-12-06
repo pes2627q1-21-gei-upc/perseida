@@ -92,6 +92,13 @@ afterEach(async () => {
 });
 
 describe('Quiz screen', () => {
+  it('TG-361 exposes the daily question and submit controls to E2E', async () => {
+    mockApi([() => jsonResponse(quizQuestion)]);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+    expect(screen.getByTestId('quiz-option-0')).toBeOnTheScreen();
+    expect(screen.getByTestId('quiz-submit')).toBeDisabled();
+  });
   it('TG-61 c7 shows the loading state until the question arrives', async () => {
     let respond!: (response: Response) => void;
     jest.spyOn(globalThis, 'fetch').mockImplementation(

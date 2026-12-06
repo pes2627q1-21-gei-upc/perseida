@@ -15,6 +15,17 @@ const SAFE_AREA = {
 afterEach(() => jest.clearAllMocks());
 
 describe('Home screen: way into the outings (TG-629)', () => {
+  it('TG-361 exposes quiz and APOD navigation to E2E', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <QueryClientProvider client={new QueryClient()}>
+          <HomeScreen />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByTestId('home-quiz')).toBeOnTheScreen();
+    expect(screen.getByTestId('home-apod')).toBeOnTheScreen();
+  });
   it('has a button to the outings of the person', async () => {
     await render(
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
