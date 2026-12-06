@@ -13,7 +13,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from app.infrastructure.auth.e2e_router import E2ESettings
+from app.e2e.router import E2ESettings
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.persistence.config import DatabaseSettings
 

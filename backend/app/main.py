@@ -11,6 +11,8 @@ from app.application.devices.device_service import DeviceService, PushService
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
+from app.e2e.router import E2ESettings
+from app.e2e.router import router as e2e_auth_router
 from app.infrastructure.achievements.router import router as achievements_router
 from app.infrastructure.api.correlation import CorrelationIdMiddleware
 from app.infrastructure.api.cors import add_cors
@@ -27,8 +29,6 @@ from app.infrastructure.asteroids.dependencies import build_jpl_client, jpl_time
 from app.infrastructure.asteroids.router import router as asteroids_router
 from app.infrastructure.auth.config import AuthSettings
 from app.infrastructure.auth.dependencies import build_auth_service
-from app.infrastructure.auth.e2e_router import E2ESettings
-from app.infrastructure.auth.e2e_router import router as e2e_auth_router
 from app.infrastructure.auth.e2e_transport import e2e_transport
 from app.infrastructure.auth.router import router as auth_router
 from app.infrastructure.cache.config import RedisSettings
