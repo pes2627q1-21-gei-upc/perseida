@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     UniqueConstraint,
     Uuid,
@@ -22,6 +23,30 @@ class PostRow(SQLModel, table=True):
 
     __tablename__ = "posts"
     __table_args__ = (
+        CheckConstraint(
+            "moderation_status IN ('pending', 'approved', 'in_review')",
+            name="moderation_status",
+        ),
+        CheckConstraint(
+            "version >= 1",
+            name="post_version_positive",
+        ),
+        CheckConstraint(
+            "(pending_revision_text IS NULL) = (pending_revision_status IS NULL)",
+            name="post_pending_revision_pair",
+        ),
+        CheckConstraint(
+            "pending_revision_status IN ('pending', 'in_review')",
+            name="post_pending_revision_status",
+        ),
+        CheckConstraint(
+            "pending_revision_text IS NULL OR moderation_status = 'approved'",
+            name="post_pending_revision_needs_approved",
+        ),
+        CheckConstraint(
+            "length(pending_revision_text) BETWEEN 1 AND 1000",
+            name="post_pending_revision_text_length",
+        ),
         CheckConstraint(
             "length(text) >= 1 AND length(text) <= 1000",
             name="post_text_length",
@@ -87,4 +112,23 @@ class PostRow(SQLModel, table=True):
     hidden_at: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    # Moderation state (TG-81): pending until the moderator decides; the rows that
+    # existed before the migration are approved.
+    moderation_status: str = Field(
+        default=None,  # unset on insert: the database default applies
+        sa_column=Column(
+            String(16), nullable=False, server_default=sa_text("'pending'")
+        ),
+    )
+    # Version of the text (grows with each edit) and the edit awaiting moderation.
+    version: int = Field(
+        default=None,  # unset on insert: the database default applies
+        sa_column=Column(Integer, nullable=False, server_default=sa_text("1")),
+    )
+    pending_revision_text: str | None = Field(
+        default=None, sa_column=Column(String(1000), nullable=True)
+    )
+    pending_revision_status: str | None = Field(
+        default=None, sa_column=Column(String(16), nullable=True)
     )
