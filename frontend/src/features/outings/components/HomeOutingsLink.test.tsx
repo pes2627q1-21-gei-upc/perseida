@@ -26,6 +26,25 @@ describe('Home screen: way into the outings (TG-629)', () => {
     expect(screen.getByTestId('home-quiz')).toBeOnTheScreen();
     expect(screen.getByTestId('home-apod')).toBeOnTheScreen();
   });
+  it('TG-361 labels the quiz and APOD buttons and opens their routes', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <QueryClientProvider client={new QueryClient()}>
+          <HomeScreen />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Pregunta del dia' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/quiz');
+    await fireEvent.press(screen.getByRole('button', { name: 'Imatge del dia' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/apod');
+    expect(mockRouter.push).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getByTestId('home-quiz'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/quiz');
+    await fireEvent.press(screen.getByTestId('home-apod'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/apod');
+  });
+
   it('has a button to the outings of the person', async () => {
     await render(
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
