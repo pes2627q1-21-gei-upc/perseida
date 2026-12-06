@@ -118,7 +118,7 @@ export function MessageComposer({
       <View style={styles.panel}>
         <View style={styles.highlight} pointerEvents="none" />
         {disabledReason !== undefined && (
-          <Text accessibilityLiveRegion="polite" style={styles.reason}>
+          <Text testID="chat-disabled-reason" accessibilityLiveRegion="polite" style={styles.reason}>
             {disabledReason}
           </Text>
         )}
@@ -129,6 +129,7 @@ export function MessageComposer({
         )}
         <View style={styles.row}>
           <TextInput
+            testID="chat-message-input"
             ref={field}
             accessibilityLabel={t('chat.composer.label')}
             placeholder={t('chat.composer.label')}
