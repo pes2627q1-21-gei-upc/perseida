@@ -114,8 +114,8 @@ class ChatMessage(BaseModel):
     # Hidden by moderation (TG-740): it stays in the thread, but its text is never
     # shown to anyone.
     hidden: bool = False
-    # Repositories neither save nor read it yet (TG-81, task 2/8). Excluded from
-    # dumps so it reaches neither the published frames nor the inserts.
+    # Excluded from dumps so it reaches neither the published frames nor the
+    # inserts: the repository saves and reads it explicitly (TG-81).
     moderation_status: ModerationStatus = Field(
         default=ModerationStatus.PENDING, exclude=True
     )

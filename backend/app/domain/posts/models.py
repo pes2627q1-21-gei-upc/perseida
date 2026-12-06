@@ -68,8 +68,8 @@ class Post(BaseModel):
     updated_at: AwareDatetime
     client_id: uuid.UUID | None = None
     image_path: str | None = None
-    # Repositories neither save nor read these three yet (TG-81, tasks 2/8 and 3/8).
-    # Excluded from dumps so they reach neither responses nor inserts.
+    # Excluded from dumps so they reach neither responses nor inserts: the
+    # repository saves and reads them explicitly (TG-81).
     moderation_status: ModerationStatus = Field(
         default=ModerationStatus.PENDING, exclude=True
     )

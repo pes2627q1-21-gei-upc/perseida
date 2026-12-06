@@ -7,7 +7,6 @@ from sqlalchemy import (
     Column,
     DateTime,
     Identity,
-    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -38,8 +37,6 @@ class ModerationQueueRow(SQLModel, table=True):
             "version",
             name="uq_moderation_queue_content_type_content_id_version",
         ),
-        # Due items in arrival order: WHERE next_attempt_at <= now() ORDER BY id.
-        Index("ix_moderation_queue_next_attempt_at_id", "next_attempt_at", "id"),
     )
 
     id: int | None = Field(

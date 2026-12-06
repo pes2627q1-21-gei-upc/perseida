@@ -8,7 +8,10 @@ pending revision of an edit (text and status, only while the post is approved).
 
 ``moderation_queue`` is generic (no foreign keys, no text): one row per
 ``(content_type, content_id, version)`` waiting to be moderated. The downgrade
-drops the queue and the columns, and the moderation state in them.
+drops the queue and the columns, and the moderation state in them: upgrading again
+leaves every row ``approved`` (including the content that was pending or in review)
+and without pending revisions. It is meant for development and rollbacks, not to be
+undone in production.
 """
 
 from collections.abc import Sequence
@@ -107,12 +110,9 @@ def upgrade() -> None:
             name="uq_moderation_queue_content_type_content_id_version",
         ),
     )
-    # Due items in arrival order: WHERE next_attempt_at <= now() ORDER BY id.
-    op.create_index(
-        "ix_moderation_queue_next_attempt_at_id",
-        "moderation_queue",
-        ["next_attempt_at", "id"],
-    )
+    # No extra index: the queue is read as WHERE next_attempt_at <= now() ORDER BY
+    # id LIMIT 1, which the primary key serves (an index starting with
+    # next_attempt_at would not return the rows in that order).
 
 
 def downgrade() -> None:
