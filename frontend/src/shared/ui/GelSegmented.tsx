@@ -15,6 +15,7 @@ export interface SegmentOption<T extends string> {
 }
 
 interface Props<T extends string> {
+  testID?: string;
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -37,6 +38,7 @@ interface Props<T extends string> {
  * the glass under it. Announced as a tab list or as a group of radio buttons (`kind`).
  */
 export function GelSegmented<T extends string>({
+  testID,
   options,
   value,
   onChange,
@@ -77,6 +79,7 @@ export function GelSegmented<T extends string>({
         return (
           <Pressable
             key={option.value}
+            testID={testID ? `${testID}-${option.value}` : undefined}
             accessibilityRole={kind === 'tabs' ? 'tab' : 'radio'}
             accessibilityLabel={option.label}
             accessibilityState={kind === 'tabs' ? { selected } : { checked: selected }}
