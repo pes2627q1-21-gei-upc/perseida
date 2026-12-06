@@ -32,6 +32,11 @@ appId: app.perseida
       selected: true
     timeout: 30000
 - back
+- scrollUntilVisible:
+    element:
+      id: events-tabs-mine
+    direction: UP
+    timeout: 30000
 - tapOn:
     id: events-tabs-mine
 - extendedWaitUntil:
