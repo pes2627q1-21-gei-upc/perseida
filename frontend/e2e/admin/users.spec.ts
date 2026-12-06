@@ -62,6 +62,36 @@ test('suspension dialog contains focus and returns it to its opener', async ({ p
   await expect(opener).toBeFocused();
 });
 
+test('focus follows both steps of the suspension dialog', async ({ page, request }) => {
+  await login(page, request, 'user');
+  await login(page, request, 'admin');
+  await page.goto('/admin/panel/users');
+  await expect(page.getByTestId('users-count')).not.toBeEmpty();
+  const opener = page
+    .getByRole('button', { name: 'Suspèn', exact: true })
+    .and(page.locator(':not([disabled]):not([aria-disabled="true"])'))
+    .first();
+  await opener.click();
+  const dialog = page.getByTestId('suspend-dialog');
+  const reason = dialog.getByLabel('Motiu de la suspensió');
+  await reason.fill('Motiu de prova');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  const next = dialog.getByRole('button', { name: 'Continua' });
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  const back = dialog.getByRole('button', { name: 'Enrere' });
+  await expect(back).toBeFocused();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  }
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveValue('Motiu de prova');
+});
+
 for (const [locale, title] of [
   ['es', 'Bienvenida al panel de administración de Perseida'],
   ['en', 'Welcome to the Perseida admin panel'],
