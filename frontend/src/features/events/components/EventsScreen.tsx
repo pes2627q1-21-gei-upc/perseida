@@ -160,6 +160,7 @@ export function EventsScreen() {
         />
       </View>
       <GelSegmented
+        testID="events-tabs"
         kind="tabs"
         accessibilityLabel={t('events.tabs.label')}
         value={tab}

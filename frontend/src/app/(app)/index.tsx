@@ -34,9 +34,9 @@ export default function HomeScreen() {
         >
           Perseida
         </Text>
-        <GelButton label={t('home.apodLink')} onPress={() => router.push('/apod')} />
+        <GelButton testID="home-apod" label={t('home.apodLink')} onPress={() => router.push('/apod')} />
         <GelButton label={t('home.mapLink')} onPress={() => router.push('/map')} />
-        <GelButton label={t('home.quizLink')} onPress={() => router.push('/quiz')} />
+        <GelButton testID="home-quiz" label={t('home.quizLink')} onPress={() => router.push('/quiz')} />
         <GelButton label={t('home.outingsLink')} onPress={() => router.push('/outings')} />
         <LogoutButton />
       </View>

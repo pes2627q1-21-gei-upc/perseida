@@ -148,6 +148,7 @@ export function MessageComposer({
             style={[styles.field, focused && styles.fieldFocused]}
           />
           <GelIconButton
+            testID="chat-send"
             label={t('chat.composer.send')}
             // Stryker disable next-line StringLiteral: icon weight, visual only.
             icon={<PaperPlaneRight size={iconSizes.md} color={colors.gel.text} weight="fill" />}
