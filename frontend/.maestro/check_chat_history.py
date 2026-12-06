@@ -6,7 +6,7 @@ from collections import Counter
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-EVENT_ID = "00000000-0000-4000-8000-000000000361"
+EVENT_ID = "00000000-0000-7000-8000-000000000361"
 EXPECTED = ("TG361 online", "TG361 offline")
 
 

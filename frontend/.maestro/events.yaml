@@ -16,11 +16,11 @@ appId: app.perseida
     id: tab-events
 - scrollUntilVisible:
     element:
-      id: event-row-00000000-0000-4000-8000-000000000361
+      id: event-row-00000000-0000-7000-8000-000000000361
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: event-row-00000000-0000-4000-8000-000000000361
+    id: event-row-00000000-0000-7000-8000-000000000361
 - assertVisible:
     id: event-sheet
 - tapOn:
@@ -35,11 +35,11 @@ appId: app.perseida
     id: events-tabs-mine
 - extendedWaitUntil:
     visible:
-      id: event-row-00000000-0000-4000-8000-000000000361
+      id: event-row-00000000-0000-7000-8000-000000000361
     timeout: 30000
 - tapOn:
     id: event-subscription
 - extendedWaitUntil:
     notVisible:
-      id: event-row-00000000-0000-4000-8000-000000000361
+      id: event-row-00000000-0000-7000-8000-000000000361
     timeout: 30000

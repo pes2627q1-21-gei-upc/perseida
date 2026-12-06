@@ -17,7 +17,7 @@ appId: app.perseida
     id: tab-events
 - scrollUntilVisible:
     element:
-      id: event-row-00000000-0000-4000-8000-000000000361
+      id: event-row-00000000-0000-7000-8000-000000000361
     direction: DOWN
     timeout: 30000
 - tapOn:
@@ -31,10 +31,10 @@ appId: app.perseida
     id: tab-chat
 - extendedWaitUntil:
     visible:
-      id: chat-room-00000000-0000-4000-8000-000000000361
+      id: chat-room-00000000-0000-7000-8000-000000000361
     timeout: 30000
 - tapOn:
-    id: chat-room-00000000-0000-4000-8000-000000000361
+    id: chat-room-00000000-0000-7000-8000-000000000361
 - extendedWaitUntil:
     notVisible:
       id: chat-disabled-reason
