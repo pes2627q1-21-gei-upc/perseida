@@ -9,8 +9,19 @@ it('TG-361 exposes explicitly supplied button and segment IDs', async () => {
   await render(
     <>
       <GelButton label="Open" {...({ testID: 'open-action' } as object)} onPress={jest.fn()} />
-      <GelIconButton label="Send" {...({ testID: 'send-action' } as object)} icon={<Text>icon</Text>} onPress={jest.fn()} />
-      <GelSegmented accessibilityLabel="Events" {...({ testID: 'events-tabs' } as object)} options={[{ value: 'mine', label: 'Mine' }]} value="mine" onChange={jest.fn()} />
+      <GelIconButton
+        label="Send"
+        {...({ testID: 'send-action' } as object)}
+        icon={<Text>icon</Text>}
+        onPress={jest.fn()}
+      />
+      <GelSegmented
+        accessibilityLabel="Events"
+        {...({ testID: 'events-tabs' } as object)}
+        options={[{ value: 'mine', label: 'Mine' }]}
+        value="mine"
+        onChange={jest.fn()}
+      />
     </>,
   );
   expect(screen.getByTestId('open-action')).toBeOnTheScreen();

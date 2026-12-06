@@ -118,7 +118,11 @@ export function MessageComposer({
       <View style={styles.panel}>
         <View style={styles.highlight} pointerEvents="none" />
         {disabledReason !== undefined && (
-          <Text testID="chat-disabled-reason" accessibilityLiveRegion="polite" style={styles.reason}>
+          <Text
+            testID="chat-disabled-reason"
+            accessibilityLiveRegion="polite"
+            style={styles.reason}
+          >
             {disabledReason}
           </Text>
         )}
