@@ -20,6 +20,7 @@ from app.domain.chat.models import (
 from app.domain.events.errors import EVENT_NOT_FOUND
 from app.domain.outings.errors import OUTING_NOT_FOUND
 from app.domain.shared.errors import NotFoundError
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat.tables import ChatMessageRow, ChatRoomRow
 from app.infrastructure.events.tables import (
     AstronomicalEventRow,
@@ -50,6 +51,7 @@ def _message(row: ChatMessageRow, author_name: str | None) -> ChatMessage:
         sent_at=row.sent_at,
         client_message_id=row.client_message_id,
         hidden=row.hidden_at is not None,
+        moderation_status=ModerationStatus(row.moderation_status),
     )
 
 
@@ -150,6 +152,7 @@ class SqlChatRepository:
                 text=message.text,
                 sent_at=message.sent_at,
                 client_message_id=message.client_message_id,
+                moderation_status=message.moderation_status,
             )
             .on_conflict_do_nothing(index_elements=["author_id", "client_message_id"])
             .returning(ChatMessageRow)

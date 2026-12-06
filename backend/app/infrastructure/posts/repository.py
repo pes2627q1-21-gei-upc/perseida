@@ -7,14 +7,27 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.posts.errors import POST_NOT_FOUND
-from app.domain.posts.models import Post, PostAuthor, PostCursor, PostRepositoryPage
+from app.domain.posts.models import (
+    Post,
+    PostAuthor,
+    PostCursor,
+    PostRepositoryPage,
+    PostRevision,
+)
 from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.posts.tables import PostRow
 from app.infrastructure.users.tables import UserRow
 
 
 def _to_domain(row: PostRow, author_name: str | None) -> Post:
+    revision = None
+    if row.pending_revision_text is not None and row.pending_revision_status:
+        revision = PostRevision(
+            text=row.pending_revision_text,
+            status=ModerationStatus(row.pending_revision_status),
+        )
     return Post(
         id=row.id,
         event_id=row.event_id,
@@ -27,6 +40,9 @@ def _to_domain(row: PostRow, author_name: str | None) -> Post:
         updated_at=row.updated_at or row.edited_at or row.created_at,
         client_id=row.client_id,
         image_path=row.image_path,
+        moderation_status=ModerationStatus(row.moderation_status),
+        version=row.version,
+        pending_revision=revision,
     )
 
 
@@ -60,6 +76,14 @@ async def _not_written(session: AsyncSession, post_id: uuid.UUID) -> Exception:
     )
 
 
+def _revision_text(post: Post) -> str | None:
+    return post.pending_revision.text if post.pending_revision else None
+
+
+def _revision_status(post: Post) -> str | None:
+    return post.pending_revision.status.value if post.pending_revision else None
+
+
 class SqlPostRepository:
     """PostgreSQL storage of event posts with cursor pagination and joins for author."""
 
@@ -81,6 +105,10 @@ class SqlPostRepository:
                 updated_at=post.updated_at,
                 client_id=post.client_id,
                 image_path=post.image_path,
+                moderation_status=post.moderation_status,
+                version=post.version,
+                pending_revision_text=_revision_text(post),
+                pending_revision_status=_revision_status(post),
             )
             .on_conflict_do_nothing(index_elements=["user_id", "client_id"])
             .returning(col(PostRow.id))
@@ -120,6 +148,10 @@ class SqlPostRepository:
                 text=post.text,
                 edited_at=post.edited_at,
                 updated_at=post.updated_at,
+                moderation_status=post.moderation_status,
+                version=post.version,
+                pending_revision_text=_revision_text(post),
+                pending_revision_status=_revision_status(post),
             )
             .returning(col(PostRow.id))
         )

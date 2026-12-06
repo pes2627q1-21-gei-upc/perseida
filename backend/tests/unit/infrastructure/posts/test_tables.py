@@ -19,6 +19,8 @@ def test_post_row_attributes_and_table_name() -> None:
         text="Observació des del telescopi",
         created_at=now,
         edited_at=None,
+        moderation_status="approved",
+        version=1,
     )
 
     assert row.id == post_id
@@ -42,6 +44,8 @@ def test_to_domain_mapping() -> None:
         text="Cel nocturn increïble",
         created_at=now,
         edited_at=now,
+        moderation_status="approved",
+        version=1,
     )
 
     domain_post = _to_domain(row, "Astrònoma Maria")

@@ -121,7 +121,6 @@ class DirectMessageRow(SQLModel, table=True):
     # Moderation state (TG-81): pending until the moderator decides; the rows that
     # existed before the migration are approved.
     moderation_status: str = Field(
-        default=None,  # unset on insert: the database default applies
         sa_column=Column(
             String(16), nullable=False, server_default=sa_text("'pending'")
         ),
