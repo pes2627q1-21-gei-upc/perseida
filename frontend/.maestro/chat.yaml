@@ -80,6 +80,7 @@ appId: app.perseida
 - extendedWaitUntil:
     visible: TG361 offline
     timeout: 30000
-- assertNotVisible:
-    text: TG361 offline
-    index: 1
+- extendedWaitUntil:
+    notVisible:
+      id: chat-sending-dot
+    timeout: 30000
