@@ -378,6 +378,56 @@ def test_tg81_a_verdict_on_a_revision_in_review_is_ignored(verdict: Verdict) -> 
     assert result == post
 
 
+# --- Post.edit() no toca la moderació (TG-81 2/8) ---
+
+
+def test_tg81_edit_keeps_the_status_and_version_of_an_approved_post() -> None:
+    post = _stored("approved", version=3)
+
+    result = post.edit("Text nou", edited_at=NOW)
+
+    assert result.moderation_status is _status("approved")
+    assert result.version == 3
+    assert result.pending_revision is None
+
+
+def test_tg81_edit_keeps_the_pending_revision_of_an_approved_post() -> None:
+    post = _with_revision("pending", version=4)
+
+    result = post.edit("Text nou", edited_at=NOW)
+
+    assert result.moderation_status is _status("approved")
+    assert result.version == 4
+    assert result.pending_revision == post.pending_revision
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+def test_tg81_edit_keeps_the_status_of_a_never_approved_post(status: str) -> None:
+    post = _stored(status, version=2)
+
+    result = post.edit("Text nou", edited_at=NOW)
+
+    assert result.moderation_status is _status(status)
+    assert result.version == 2
+    assert result.pending_revision is None
+
+
+@pytest.mark.parametrize("status", ["pending", "approved", "in_review"])
+def test_tg81_edit_still_changes_the_text_and_the_edit_date(status: str) -> None:
+    post = _stored(status)
+
+    result = post.edit("Text nou", edited_at=NOW)
+
+    assert result.text == "Text nou"
+    assert result.edited_at == NOW
+    assert (result.id, result.event_id, result.author, result.created_at) == (
+        post.id,
+        post.event_id,
+        post.author,
+        post.created_at,
+    )
+
+
 # --- Propietat: seqüències d'edicions i veredictes (criteris 3, 4, 5 i 7) ---
 
 # Few texts, so that sequences often resubmit or go back to a previous one.
