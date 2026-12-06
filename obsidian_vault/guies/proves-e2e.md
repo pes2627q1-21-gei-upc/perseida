@@ -11,7 +11,7 @@ etiquetes: [guia, testing, e2e]
 # Executar les proves E2E
 
 > [!warning] Treball en curs
-> Playwright (10 casos) s'ha verificat localment tres vegades seguides i el job `e2e-admin` passa a la CI de les PR. A Android, els tres fluxos Maestro (`events`, `chat` i `quiz-apod`) passen en un emulador i `chat` també (abreujat) en un Pixel 10 Pro, després de corregir el teclat (vegeu [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]]). El workflow d'Android continua com a esborrany: falta un run complet a GitHub.
+> Playwright (10 casos) s'ha verificat localment tres vegades seguides i el job `e2e-admin` passa a la CI de les PR. A Android, els tres fluxos Maestro (`events`, `chat` i `quiz-apod`) passen en un emulador local, i el workflow `E2E mobile` els executa a GitHub (vegeu [[#Workflow de GitHub E2E mobile]]). Queda pendent la revisió d'una persona i el pas dels reviewers.
 
 ## Panell web
 
@@ -52,11 +52,42 @@ Els tres fluxos Maestro (`events.yaml`, `chat.yaml`, `quiz-apod.yaml`) i el veri
 
 La build requereix `EXPO_PUBLIC_E2E_BUILD=true`. Aquesta build nativa omet Firebase, substitueix la URL sintètica de l'APOD amb una imatge empaquetada i **permet HTTP en clar** (l'API E2E és HTTP; sense això, una build release no arriba a l'API). L'API s'ha de fixar en compilar: `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000` per a l'emulador.
 
-L'APK es va compilar a Docker (Linux) perquè a Windows CMake i ninja no suporten les rutes de més de 260 caràcters de les dependències natives, encara que `LongPathsEnabled` estigui actiu. Per a cada flux: `docker compose -f infra/docker-compose.e2e.yml run --rm --no-deps seed` i `maestro test frontend/.maestro/<flux>.yaml`. El tallafoc de l'emulador (regles de `PERSEIDA_E2E`, vegeu el workflow esborrany) s'ha aplicat i comprovat: `10.0.2.2:8000` respon 200 i `1.1.1.1:443` és rebutjat.
+L'APK es va compilar a Docker (Linux) perquè a Windows CMake i ninja no suporten les rutes de més de 260 caràcters de les dependències natives, encara que `LongPathsEnabled` estigui actiu. Per a cada flux: `docker compose -f infra/docker-compose.e2e.yml run --rm --no-deps seed` i `maestro test frontend/.maestro/<flux>.yaml`. El tallafoc de l'emulador (regles de `PERSEIDA_E2E`, a `infra/scripts/e2e-mobile-run.sh`) s'ha aplicat i comprovat: l'API a `10.0.2.2:8000` respon i `1.1.1.1:443` és rebutjat.
 
 Dos detalls dels fluxos: l'Agenda té una llista curta amb filtres alts i la barra de pestanyes tapa l'última fila, per això s'usen dos *swipes* explícits abans de tocar-la; després, per tornar a «Meves» cal fer *scroll* cap amunt fins a veure les pestanyes.
 
-El workflow `.github/workflows/e2e-mobile.yml.draft` mostra els passos previstos de build, Metro, tallafoc, reset i artefactes; no s'ha activat perquè falta un run complet. Cal tenir en compte que compila `assembleDebug` i usa Metro, mentre que els resultats d'aquí són amb un APK release amb el bundle inclòs.
+## Workflow de GitHub E2E mobile
+
+`.github/workflows/e2e-mobile.yml` executa els tres fluxos Maestro en un emulador d'un runner d'Ubuntu. S'activa de nit (02:00 UTC), a mà (`workflow_dispatch`, quan el fitxer és a la branca per defecte) i en una PR que toqui el workflow o `infra/scripts/e2e-mobile-run.sh`. El job de Playwright de l'admin (`e2e-admin`) no és aquí: corre a cada PR dins `ci.yml`.
+
+**Què fa, per ordre:** instal·la dependències i els components de l'SDK d'Android de la build; `expo prebuild`; compila l'**APK release x86_64 amb el bundle de JavaScript dins** (el mateix artefacte verificat en local; no hi ha Metro); aixeca l'API aïllada amb Docker Compose; instal·la Maestro 2.12.1; habilita KVM; i arrenca l'emulador (API 34, `google_apis`, x86_64) amb `reactivecircus/android-emulator-runner`, que crida `infra/scripts/e2e-mobile-run.sh`.
+
+**El script** (`infra/scripts/e2e-mobile-run.sh`, necessari perquè l'acció executa cada línia de `script:` per separat):
+
+1. fixa la pantalla a 320x640 dp (els fluxos fan *swipes* per percentatges d'aquesta mida);
+2. aplica el tallafoc `PERSEIDA_E2E` (l'emulador només pot parlar amb ell mateix i amb `10.0.2.2`) i **ho comprova abans de fiar-se de res**: l'API ha de respondre (amb reintents) i `1.1.1.1:443` ha de ser rebutjat;
+3. per a cada flux: reinicia les dades amb el seed, grava la pantalla, executa `maestro test` i, després de `chat`, `check_chat_history.py`;
+4. la neteja (registrada al principi) desactiva el mode avió, para la gravació i desa el `logcat`.
+
+**Si falla:** el pas «Upload failure artifacts» puja `e2e-mobile-failure` amb els informes de Maestro (`~/.maestro/tests`, amb captures), els vídeos per flux i el `logcat`. Baixa'l de la pàgina del run a GitHub Actions.
+
+**Decisions que cal conèixer:**
+
+- Es compila **release**, no `assembleDebug` amb Metro: és el que s'ha provat i evita dependre d'un servidor de desenvolupament dins del run. La build E2E permet HTTP en clar només amb `EXPO_PUBLIC_E2E_BUILD=true`.
+- La URL de l'API es fixa en compilar (`http://10.0.2.2:8000`).
+- Es reinstal·len a la build els mateixos components de l'SDK que en local (`android-37.0`, `build-tools 37.0.0`, NDK `27.1.12297006`, CMake `3.22.1`); la imatge del runner no els garanteix.
+- La concurrència cancela un run anterior de la mateixa branca.
+
+**Resultats a GitHub (PR #259):**
+
+| Run | Resultat |
+|---|---|
+| Primer run (script inicial) | Passa: aïllament verificat, els tres fluxos i l'historial del xat; uns 20 min |
+| Repetició sense canviar res | **Falla** abans dels fluxos: carrera a la comprovació d'aïllament ([[2026-12-06-tg-361-comprovacio-d-aillament-de-l-emulador-amb-carrera]]) |
+| Script corregit, tres passades seguides (mateix commit) | **Passen les tres**: aïllament verificat, els tres fluxos i l'historial del xat |
+| Branca de prova que falla a propòsit (eliminada) | Falla com s'espera i **puja l'artefacte** `e2e-mobile-failure` |
+
+Un sol run verd no prova estabilitat: la repetició que va fallar és el motiu pel qual es va repetir.
 
 ## Enllaços
 
