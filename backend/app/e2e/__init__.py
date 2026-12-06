@@ -1,1 +1,1 @@
-﻿"""Deterministic E2E fixtures."""
+"""Deterministic E2E fixtures."""
