@@ -530,10 +530,23 @@ async def test_tg96_a_file_that_is_not_an_image_is_422() -> None:
         pytest.param(
             {"text": ("a.txt", b"Saturn", "text/plain")}, "text", id="text-is-file"
         ),
+        # Like the JSON body (extra="forbid"): a part with another name is not
+        # dropped in silence, or the photo would be lost with a 201.
+        pytest.param(
+            {"text": (None, "Saturn"), "photo": ("a.jpg", PHOTO, "image/jpeg")},
+            "photo",
+            id="unknown-part",
+        ),
+        pytest.param(
+            [("text", (None, "Saturn")), ("text", (None, "Júpiter"))],
+            "text",
+            id="repeated-text",
+        ),
     ],
 )
 async def test_tg96_a_malformed_multipart_form_is_422(
-    fields: dict[str, tuple[str | None, bytes | str] | tuple[str, bytes, str]],
+    fields: dict[str, tuple[str | None, bytes | str] | tuple[str, bytes, str]]
+    | list[tuple[str, tuple[str | None, str]]],
     field: str,
 ) -> None:
     async for client, auth in _client(FakePostRepository()):
