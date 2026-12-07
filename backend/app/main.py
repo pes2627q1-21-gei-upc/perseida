@@ -69,6 +69,9 @@ from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.router import router as meeting_points_router
 from app.infrastructure.minigame.bank import JsonMinigameQuestionBank
 from app.infrastructure.minigame.router import router as minigame_router
+from app.infrastructure.moderation.client import build_moderation_http
+from app.infrastructure.moderation.config import ModerationSettings
+from app.infrastructure.moderation.dependencies import build_moderation_worker
 from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
 from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
 from app.infrastructure.notifications.router import router as notifications_router
@@ -83,6 +86,7 @@ from app.infrastructure.observation_zones.router import (
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
+from app.infrastructure.posts.config import PostsSettings
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
@@ -214,6 +218,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         timeout=jpl_timeout(jpl_settings),
                         transport=e2e_transport(e2e_mode),
                     ) as jpl_http,
+                    build_moderation_http() as moderation_http,
                 ):
                     # Spotwise without a token: its example answer (TG-352).
                     app.state.space_search = build_space_search(
@@ -281,6 +286,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         build_push_notifier(push_service, session_factory),
                     )
                     outbox_task = asyncio.create_task(dispatcher.run())
+                    moderation_worker = build_moderation_worker(
+                        ModerationSettings(),
+                        session_factory,
+                        moderation_http,
+                        PostsSettings().media_root,
+                    )
+                    moderation_task = asyncio.create_task(moderation_worker.run())
                     try:
                         if scheduler:
                             register_jobs(
@@ -293,6 +305,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                             scheduler.start()
                         yield
                     finally:
+                        moderation_task.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await moderation_task
                         outbox_task.cancel()
                         with suppress(asyncio.CancelledError):
                             await outbox_task
