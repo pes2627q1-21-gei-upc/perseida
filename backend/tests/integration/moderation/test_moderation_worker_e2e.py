@@ -23,6 +23,7 @@ import httpx
 import pytest
 import respx
 from PIL import Image
+from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -34,6 +35,7 @@ from app.application.moderation.worker import ModerationWorker
 from app.domain.moderation.models import ContentKind
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.users.models import User
+from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.events.tables import AstronomicalEventRow
 from app.infrastructure.images.image_store import LocalImageStore
 from app.infrastructure.moderation import dependencies as moderation_dependencies
@@ -42,7 +44,7 @@ from app.infrastructure.moderation.config import ModerationSettings
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
-from app.main import build_moderated_content
+from app.main import build_approval_listener, build_moderated_content
 from tests.factories.events import make_event
 from tests.integration.moderation_queue_cleanup import queued_rows_removed
 from tests.integration.test_post_repository import (  # noqa: F401
@@ -89,12 +91,18 @@ class Env:
     """Engine, sessions, the moderation HTTP client and the media root."""
 
     def __init__(
-        self, engine: AsyncEngine, http: httpx.AsyncClient, media_root: Path
+        self,
+        engine: AsyncEngine,
+        http: httpx.AsyncClient,
+        media_root: Path,
+        redis: Redis,
     ) -> None:
         self.engine = engine
         self.sessions = async_sessionmaker(engine, expire_on_commit=False)
         self.http = http
         self.media_root = media_root
+        # TG-81 (#711): approved chat messages go out through it; posts do not.
+        self.redis = redis
 
     def worker(self, *, enabled: bool) -> ModerationWorker:
         settings = ModerationSettings(
@@ -106,6 +114,7 @@ class Env:
             self.http,
             self.media_root,
             content=build_moderated_content(self.sessions),
+            listener=build_approval_listener(self.sessions, self.redis),
         )
 
     async def post(self, image_path: str | None = None) -> uuid.UUID:
@@ -157,6 +166,8 @@ class Env:
 @pytest.fixture
 async def env(_migrated: None, tmp_path: Path) -> AsyncIterator[Env]:  # noqa: F811
     engine = create_async_engine(DatabaseSettings().database_url)
+    # Lazy: a post never reaches Redis, so these tests do not need REDIS_HOST.
+    redis = Redis.from_url(RedisSettings().redis_url, decode_responses=True)
     try:
         # The worker takes the oldest item due: another row would be taken first.
         async with engine.connect() as connection:
@@ -168,8 +179,9 @@ async def env(_migrated: None, tmp_path: Path) -> AsyncIterator[Env]:  # noqa: F
             queued_rows_removed(ContentKind.POST.value),
             build_moderation_http() as http,
         ):
-            yield Env(engine, http, tmp_path)
+            yield Env(engine, http, tmp_path, redis)
     finally:
+        await redis.aclose()
         async with engine.begin() as connection:
             for statement in DELETE_OWN_ROWS:
                 await connection.execute(statement, {"prefix": f"{PREFIX}-%"})

@@ -8,6 +8,7 @@ outings is ``CHAT_OUTING_ROOM_PREFIX`` in the same module.
 
 import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -16,7 +17,9 @@ from app.application.chat.chat_service import ChatService
 from app.application.realtime.room_handler import RoomHandler, RoomRequest
 from app.application.shared.errors import ForbiddenError
 from app.application.users.user_service import UserService
+from app.domain.chat.models import ChatAuthor, ChatMessage
 from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat.ws_handler import (
     CHAT_OUTING_ROOM_PREFIX,
     CHAT_ROOM_PREFIX,
@@ -100,9 +103,24 @@ async def test_tg668_subscribing_to_an_unknown_outing_is_outing_not_found(
 async def test_tg668_a_message_is_sent_to_the_outing_with_the_connection_as_origin(
     handler: ChatWsHandler, env: ChatFakes
 ) -> None:
-    ack = await handler.message(_request(env, conn="conn-5"), _payload(" hola "))
+    # TG-81 (#711): at send, only the retry of an approved message is published
+    approved = ChatMessage(
+        id=uuid.uuid7(),
+        room_id=env.outing_room.id,
+        author=ChatAuthor(id=env.user, name=None),
+        client_message_id=uuid.uuid4(),
+        text="hola",
+        sent_at=datetime.now(UTC) - timedelta(minutes=1),
+        moderation_status=ModerationStatus.APPROVED,
+    )
+    env.messages.append(approved)
+
+    ack = await handler.message(
+        _request(env, conn="conn-5"), _payload(" hola ", approved.client_message_id)
+    )
 
     [stored] = env.messages
+    assert stored == approved
     assert stored.text == "hola"
     assert stored.room_id == env.outing_room.id
     assert stored.author.id == env.user

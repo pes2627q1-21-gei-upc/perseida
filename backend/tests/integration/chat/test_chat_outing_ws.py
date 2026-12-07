@@ -5,9 +5,10 @@ Same harness as ``test_chat_ws`` (real lifespan, fake Google, TCP proxy to Redis
 extended with outings. Contract fixed here, with the same protocol as the event
 (ADR-0030; room ``chat:outing:<outing_id>``):
 
-* The participants of an outing talk in real time: the others receive the frame
-  ``message`` (payload = the DTO of the message, no ``client_message_id``), the
-  sender gets the ack with the id and ``sent_at``, with no echo.
+* The participants of an outing talk in real time: the sender gets the ack with
+  the id and ``sent_at``; once the moderation worker approves the message (TG-81,
+  #711; ``Harness.moderate()``) every socket of the room, the sender's too,
+  receives the frame ``message`` (payload = the DTO, no ``client_message_id``).
 * Who is not a participant cannot join (``FORBIDDEN``) nor send (``FORBIDDEN``).
 * The rate limit (per user, shared with the events), idempotency of
   ``client_message_id``, validation errors and ``PUBSUB_UNAVAILABLE`` behave as in
@@ -35,12 +36,15 @@ from tests.integration.chat.test_chat_ws import (  # noqa: F401
     MESSAGE_KEYS,
     RATE_LIMIT_MESSAGES,
     Harness,
+    SteppedWorker,
     _environment,
     _preexisting_data_is_kept,
     _schema_at_head,
     assert_error,
     proxy,
+    receive_within,
     sql,
+    stepped,
 )
 from tests.integration.test_websocket_redis import TcpProxy
 
@@ -60,8 +64,10 @@ DELETE_OUTINGS = text("DELETE FROM outings WHERE id IN :ids").bindparams(
 class OutingHarness(Harness):
     """``Harness`` that can also seed outings and clean them up."""
 
-    def __init__(self, client: TestClient, proxy: TcpProxy) -> None:
-        super().__init__(client, proxy)
+    def __init__(
+        self, client: TestClient, proxy: TcpProxy, stepped: SteppedWorker | None
+    ) -> None:
+        super().__init__(client, proxy, stepped)
         self.outings: list[uuid.UUID] = []
 
     def outing(self, author: str, *participants: str) -> uuid.UUID:
@@ -110,9 +116,12 @@ class OutingHarness(Harness):
 
 
 @pytest.fixture
-def harness(proxy: TcpProxy) -> Iterator[OutingHarness]:  # noqa: F811
+def harness(
+    proxy: TcpProxy,  # noqa: F811
+    stepped: SteppedWorker | None,  # noqa: F811
+) -> Iterator[OutingHarness]:
     with TestClient(create_app()) as client:
-        env = OutingHarness(client, proxy)
+        env = OutingHarness(client, proxy, stepped)
         try:
             yield env
         finally:
@@ -140,7 +149,9 @@ def test_tg668_w1_a_message_reaches_the_other_participant_and_the_sender_gets_an
         harness.join(listener, room)
 
         ack = harness.send(sender, room, {"text": "Hola, sortida!"}, "m1")
-        received = listener.receive_json()
+        harness.assert_alive(listener)  # TG-81 (#711): pending, not broadcast yet
+        harness.moderate()
+        received = receive_within(listener)
 
         assert received["type"] == "message"
         assert received["room"] == room
@@ -153,7 +164,9 @@ def test_tg668_w1_a_message_reaches_the_other_participant_and_the_sender_gets_an
         assert ack["id"] == "m1"
         assert ack["room"] == room
         assert ack["payload"] == {"id": dto["id"], "sent_at": dto["sent_at"]}
-        harness.assert_alive(sender)  # no echo of its own message
+        # TG-81 (#711): the worker's broadcast has no origin: the sender gets it too
+        assert receive_within(sender) == received
+        harness.assert_alive(sender)  # once
         harness.assert_alive(listener)  # and no duplicate
 
 
@@ -177,8 +190,9 @@ def test_tg668_w2_the_message_goes_only_to_the_room_of_that_outing(
         harness.join(elsewhere, f"chat:event:{event_id}")
 
         harness.send(sender, room, {"text": "nomes per a la sortida"}, "m1")
+        harness.moderate()
 
-        assert listener.receive_json()["payload"]["text"] == "nomes per a la sortida"
+        assert receive_within(listener)["payload"]["text"] == "nomes per a la sortida"
         harness.assert_alive(elsewhere)  # a message for it would have arrived first
 
 
@@ -239,8 +253,9 @@ def test_tg668_w5_a_forbidden_client_gets_no_messages_nor_can_it_send(
 
         harness.send(sender, room, {"text": "privat"}, "m1")
         refused = harness.send(intruder, room, {"text": "intrus"}, "m2")
+        harness.moderate()
 
-        assert listener.receive_json()["payload"]["text"] == "privat"
+        assert receive_within(listener)["payload"]["text"] == "privat"
         assert_error(refused, "FORBIDDEN", "m2", room)
         assert [m["text"] for m in harness.outing_history("ana", outing_id)] == [
             "privat"
@@ -298,11 +313,14 @@ def test_tg668_w8_the_eleventh_message_in_the_window_is_rate_limited(
         for index in range(RATE_LIMIT_MESSAGES):
             ack = harness.send(sender, room, {"text": f"m{index}"}, f"m{index}")
             assert ack["type"] == "message"
-            assert listener.receive_json()["payload"]["text"] == f"m{index}"
         limited = harness.send(sender, room, {"text": "una de massa"}, "m10")
 
         assert_error(limited, "RATE_LIMITED", "m10", room)
         harness.assert_alive(sender)
+        # TG-81 (#711): broadcast when approved, in the order they were sent
+        harness.moderate()
+        for index in range(RATE_LIMIT_MESSAGES):
+            assert receive_within(listener)["payload"]["text"] == f"m{index}"
         harness.assert_alive(listener)
         assert len(harness.outing_history("ana", outing_id)) == RATE_LIMIT_MESSAGES
 
@@ -353,13 +371,25 @@ def test_tg668_w10_an_identical_retry_gets_the_same_ack_and_is_stored_once(
         first = harness.send(
             sender, room, {"text": "Hola", "client_message_id": key}, "m1"
         )
-        listener.receive_json()
-        retry = harness.send(
+        pending = harness.send(
             sender, room, {"text": " Hola ", "client_message_id": key}, "m2"
         )
+        assert pending["payload"] == first["payload"]
+        harness.assert_alive(listener)  # TG-81 (#711): pending, not published
+        harness.moderate()
+        original = receive_within(listener)
+        assert receive_within(sender) == original
+        # approved and never marked as published: the retry is published again
+        retry = harness.send(
+            sender, room, {"text": " Hola ", "client_message_id": key}, "m3"
+        )
+        assert receive_within(listener)["payload"] == original["payload"]
+        again = harness.send(
+            sender, room, {"text": "Hola", "client_message_id": key}, "m4"
+        )
 
-        assert retry["id"] == "m2"
-        assert retry["payload"] == first["payload"]
+        assert retry["id"] == "m3"
+        assert retry["payload"] == again["payload"] == first["payload"]
         harness.assert_alive(listener)  # in the cooldown it is not published again
         assert [m["id"] for m in harness.outing_history("ana", outing_id)] == [
             first["payload"]["id"]
@@ -405,10 +435,26 @@ def test_tg668_w12_with_pubsub_down_the_error_is_controlled_and_the_message_is_s
         harness.join(sender, room)
         harness.join(listener, room)
 
+        key = str(uuid4())
         harness.proxy.drop_publish = True
-        reply = harness.send(sender, room, {"text": "es desa igualment"}, "m1")
+        # TG-81 (#711): not published at send: acked and stored, pending
+        reply = harness.send(
+            sender, room, {"text": "es desa igualment", "client_message_id": key}, "m1"
+        )
 
-        assert_error(reply, "PUBSUB_UNAVAILABLE", "m1", room)
+        assert reply["type"] == "message"
+        harness.assert_alive(sender)
+        harness.assert_alive(listener)
+        harness.proxy.drop_publish = False
+        harness.moderate()
+        assert receive_within(listener)["payload"]["text"] == "es desa igualment"
+        assert receive_within(sender)["payload"]["text"] == "es desa igualment"
+        # the retry of the approved message is republished: that publish fails
+        harness.proxy.drop_publish = True
+        retry = harness.send(
+            sender, room, {"text": "es desa igualment", "client_message_id": key}, "m2"
+        )
+        assert_error(retry, "PUBSUB_UNAVAILABLE", "m2", room)
         harness.assert_alive(sender)
         harness.proxy.drop_publish = False
         assert [m["text"] for m in harness.outing_history("ana", outing_id)] == [
@@ -439,8 +485,10 @@ def test_tg668_w13_leaving_the_outing_drops_the_room_of_the_open_sockets(
         harness.join(leaver, f"chat:event:{event_id}")
         sent = harness.send(sender, room, {"text": "abans"}, "m1")
         assert sent["type"] == "message"
-        assert leaver.receive_json()["payload"]["text"] == "abans"
-        assert stayer.receive_json()["payload"]["text"] == "abans"
+        harness.moderate()
+        assert receive_within(leaver)["payload"]["text"] == "abans"
+        assert receive_within(stayer)["payload"]["text"] == "abans"
+        assert receive_within(sender)["payload"]["text"] == "abans"  # no origin
 
         harness.leave("carol", outing_id)
 
@@ -450,7 +498,8 @@ def test_tg668_w13_leaving_the_outing_drops_the_room_of_the_open_sockets(
             "payload": {},
         }
         harness.send(sender, room, {"text": "despres"}, "m2")
-        assert stayer.receive_json()["payload"]["text"] == "despres"  # the others: yes
+        harness.moderate()
+        assert receive_within(stayer)["payload"]["text"] == "despres"  # others: yes
         harness.assert_alive(leaver)  # the socket lives and got nothing else
         refused = harness.send(leaver, room, {"text": "intrus"}, "m3")
         assert_error(refused, "FORBIDDEN", "m3", room)

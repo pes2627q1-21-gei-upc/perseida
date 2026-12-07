@@ -12,6 +12,7 @@ from app.domain.chat.models import (
     RoomTarget,
 )
 from app.domain.shared.errors import NotFoundError
+from app.domain.shared.moderation import ModerationStatus
 
 
 class ChatFakes:
@@ -39,6 +40,9 @@ class ChatFakes:
         self.fail_publish = False
         self.missing = False
         self.channels: list[str] = []
+        # TG-81 (#711): find_approved hides the messages of a hidden outing (TG-740)
+        self.outing_hidden = False
+        self.approved_lookups: list[uuid.UUID] = []
 
     async def is_subscribed(self, user_id: uuid.UUID, event_id: uuid.UUID) -> bool:
         self.calls.append("subscription")
@@ -102,6 +106,26 @@ class ChatFakes:
         if self.fail_mark:
             raise ExternalServiceError("REDIS_DOWN")
         self.recent.add((author_id, client_message_id))
+
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        """The stored message and the target of its room if it is approved, not
+        hidden and its room is not the one of a hidden outing (TG-81, #711)."""
+        self.calls.append("find_approved")
+        self.approved_lookups.append(message_id)
+        message = next((m for m in self.messages if m.id == message_id), None)
+        if (
+            message is None
+            or message.moderation_status is not ModerationStatus.APPROVED
+            or message.hidden
+        ):
+            return None
+        if message.room_id == self.room.id:
+            return message, RoomTarget.event(self.event)
+        if message.room_id == self.outing_room.id and not self.outing_hidden:
+            return message, RoomTarget.outing(self.outing)
+        return None
 
     async def add_message(self, message: ChatMessage) -> ChatMessage:
         self.calls.append("save")

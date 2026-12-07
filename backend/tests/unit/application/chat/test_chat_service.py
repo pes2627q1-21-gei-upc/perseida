@@ -1,6 +1,7 @@
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -18,6 +19,9 @@ from app.domain.shared.errors import (
 from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.chat import ChatFakes
 
+if TYPE_CHECKING:
+    from app.application.chat.chat_service import ApprovedMessagePublisher
+
 
 @pytest.fixture
 def env() -> ChatFakes:
@@ -27,6 +31,14 @@ def env() -> ChatFakes:
 @pytest.fixture
 def service(env: ChatFakes) -> ChatService:
     return ChatService(env, env, env, env, env, outing_participants=env)
+
+
+@pytest.fixture
+def publisher(env: ChatFakes) -> ApprovedMessagePublisher:
+    # Imported here (TG-81, #711): the other tests of the file do not need it.
+    from app.application.chat.chat_service import ApprovedMessagePublisher
+
+    return ApprovedMessagePublisher(env, env)
 
 
 async def test_tg439_send_flow_and_cleaned_text(
@@ -40,25 +52,12 @@ async def test_tg439_send_flow_and_cleaned_text(
         author_name=None,
     )
     assert message.text == "hola"
-    assert env.calls == [
-        "event",
-        "subscription",
-        "room",
-        "find",
-        "rate",
-        "save",
-        "publish",
-        "mark",
-    ]
+    # TG-81 (#711): stored and queued, not published: the worker fans it out
+    # once approved (its envelope: test_tg81_t5_the_publisher_fans_out_...)
+    assert env.calls == ["event", "subscription", "room", "find", "rate", "save"]
     assert env.messages == [message]
-    assert env.channels == [f"room:chat:event:{env.event}"]
-    envelope = json.loads(env.published[0])
-    assert envelope["from"] is None
-    assert envelope["frame"]["type"] == "message"
-    assert envelope["frame"]["room"] == f"chat:event:{env.event}"
-    assert envelope["frame"]["payload"] == message.model_dump(
-        mode="json", exclude={"client_message_id", "hidden"}
-    )
+    assert env.published == []
+    assert env.channels == []
 
 
 async def test_tg439_validation_stops_before_rate(
@@ -145,9 +144,10 @@ async def test_tg81_a_message_is_stored_pending_without_being_moderated(
     assert message.moderation_status is ModerationStatus.PENDING
     assert env.messages == [message]
     assert env.messages[0].moderation_status is ModerationStatus.PENDING
-    assert env.calls[-4:] == ["rate", "save", "publish", "mark"]
-    # The live frame keeps hiding the status (exclude=True, TG-654).
-    assert "moderation_status" not in json.loads(env.published[0])["frame"]["payload"]
+    # TG-81 (#711): a pending message is not published (the frame of an approved
+    # one keeps hiding the status: test_tg81_t5_the_published_payload_...)
+    assert env.calls[-2:] == ["rate", "save"]
+    assert env.published == []
 
 
 async def test_tg442_save_failure_does_not_publish(
@@ -166,21 +166,31 @@ async def test_tg442_save_failure_does_not_publish(
     assert not env.messages and not env.published
 
 
-async def test_tg442_publish_failure_keeps_message_with_stable_code(
+async def test_tg81_t5_a_new_message_is_neither_published_nor_marked(
     service: ChatService, env: ChatFakes
 ) -> None:
+    # TG-81 (#711): un missatge nou no es difon en enviar-lo (el difon el worker en
+    # aprovar-lo); amb el pub/sub o el guard caiguts l'enviament va igual
     env.fail_publish = True
-    with pytest.raises(ExternalServiceError) as error:
-        await service.send_message(
-            env.user,
-            RoomTarget.event(env.event),
-            "hello",
-            client_message_id=uuid.uuid4(),
-            author_name=None,
-        )
-    assert error.value.code == "PUBSUB_UNAVAILABLE"
-    assert env.calls[-2:] == ["save", "publish"]
+    env.fail_mark = True
+    env.fail_recent = True
+
+    message = await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hello",
+        client_message_id=uuid.uuid4(),
+        origin="conn-1",
+        author_name=None,
+    )
+
     assert [m.text for m in env.messages] == ["hello"]
+    assert env.messages == [message]
+    assert "publish" not in env.calls
+    assert "mark" not in env.calls
+    assert "recent" not in env.calls
+    assert env.published == []
+    assert env.recent == set()
 
 
 async def test_tg439_missing_event_is_404_before_subscription(
@@ -312,11 +322,14 @@ async def test_tg439_deep_cursor_is_validation_error(
 async def test_tg459_published_envelope_carries_the_origin_of_the_connection(
     service: ChatService, env: ChatFakes
 ) -> None:
-    message = await service.send_message(
+    # TG-81 (#711): only the retry of an approved message is published at send
+    message = _approved(env)
+
+    await service.send_message(
         env.user,
         RoomTarget.event(env.event),
         "hola",
-        client_message_id=uuid.uuid4(),
+        client_message_id=message.client_message_id,
         origin="conn-1",
         author_name=None,
     )
@@ -334,12 +347,13 @@ async def test_tg459_published_envelope_carries_the_origin_of_the_connection(
 async def test_tg459_without_origin_the_envelope_has_no_sender(
     service: ChatService, env: ChatFakes, explicit_none: bool
 ) -> None:
+    key = _approved(env).client_message_id
     if explicit_none:
         await service.send_message(
             env.user,
             RoomTarget.event(env.event),
             "hola",
-            client_message_id=uuid.uuid4(),
+            client_message_id=key,
             origin=None,
             author_name=None,
         )
@@ -348,7 +362,7 @@ async def test_tg459_without_origin_the_envelope_has_no_sender(
             env.user,
             RoomTarget.event(env.event),
             "hola",
-            client_message_id=uuid.uuid4(),
+            client_message_id=key,
             author_name=None,
         )
 
@@ -372,6 +386,14 @@ def _stored(env: ChatFakes, **overrides: object) -> ChatMessage:
     return ChatMessage(**fields)
 
 
+def _approved(env: ChatFakes, **overrides: object) -> ChatMessage:
+    """A message of ``env.user`` already approved by the worker (TG-81, #711),
+    stored in ``env`` and not published in the cooldown."""
+    message = _stored(env, moderation_status=ModerationStatus.APPROVED, **overrides)
+    env.messages.append(message)
+    return message
+
+
 async def test_tg654_a_new_message_keeps_the_client_message_id_and_looks_up_first(
     service: ChatService, env: ChatFakes
 ) -> None:
@@ -388,23 +410,14 @@ async def test_tg654_a_new_message_keeps_the_client_message_id_and_looks_up_firs
 
     assert message.client_message_id == key
     assert env.messages == [message]
-    assert env.calls == [
-        "event",
-        "subscription",
-        "room",
-        "find",
-        "rate",
-        "save",
-        "publish",
-        "mark",
-    ]
+    assert env.calls == ["event", "subscription", "room", "find", "rate", "save"]
 
 
 async def test_tg654_an_identical_retry_returns_the_stored_message_without_new_work(
     service: ChatService, env: ChatFakes
 ) -> None:
-    # TG-654: duplicat identic = no modera, no compta al rate limit, no desa; dins del
-    # cooldown (el primer publish consta) tampoc no es torna a publicar
+    # TG-654: duplicat identic = no modera, no compta al rate limit, no desa;
+    # TG-81 (#711): encara pending, ni es publica ni es consulta el guard
     key = uuid.uuid4()
     first = await service.send_message(
         env.user,
@@ -425,25 +438,17 @@ async def test_tg654_an_identical_retry_returns_the_stored_message_without_new_w
 
     assert (second.id, second.sent_at) == (first.id, first.sent_at)
     assert env.messages == [first]
-    assert env.calls == ["event", "subscription", "room", "find", "recent"]
-    assert len(env.published) == 1
+    assert env.calls == ["event", "subscription", "room", "find"]
+    assert env.published == []
 
 
 async def test_tg654_an_identical_retry_republishes_the_original_message(
     service: ChatService, env: ChatFakes
 ) -> None:
     # TG-654: es republica (fora del cooldown): la primera difusio potser no va arribar
-    key = uuid.uuid4()
-    first = await service.send_message(
-        env.user,
-        RoomTarget.event(env.event),
-        "hola",
-        client_message_id=key,
-        origin="conn-1",
-        author_name=None,
-    )
-    env.recent.clear()  # the cooldown is over (or the mark was lost)
-    env.calls.clear()
+    # TG-81 (#711): nomes si ja es aprovat (l'ha difos el worker)
+    first = _approved(env)
+    key = first.client_message_id
 
     await service.send_message(
         env.user,
@@ -454,8 +459,8 @@ async def test_tg654_an_identical_retry_republishes_the_original_message(
         author_name=None,
     )
 
-    assert len(env.published) == 2
-    envelope = json.loads(env.published[1])
+    assert len(env.published) == 1
+    envelope = json.loads(env.published[0])
     assert envelope["from"] == "conn-2"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
     assert envelope["frame"]["payload"] == first.model_dump(
@@ -477,18 +482,9 @@ async def test_tg740_a_retry_of_a_hidden_message_does_not_republish_it(
 ) -> None:
     # TG-740 (review de la PR #234): un reintent no pot tornar a difondre el
     # text d'un missatge que la moderacio ha ocultat
-    key = uuid.uuid4()
-    first = await service.send_message(
-        env.user,
-        RoomTarget.event(env.event),
-        "hola",
-        client_message_id=key,
-        author_name=None,
-    )
-    hidden = first.model_copy(update={"hidden": True})
-    env.messages[:] = [hidden]
-    env.recent.clear()  # fora del cooldown: sense ocultar, es republicaria
-    env.calls.clear()
+    # TG-81 (#711): aprovat i fora del cooldown: sense ocultar, es republicaria
+    hidden = _approved(env, hidden=True)
+    key = hidden.client_message_id
 
     retried = await service.send_message(
         env.user,
@@ -499,7 +495,7 @@ async def test_tg740_a_retry_of_a_hidden_message_does_not_republish_it(
     )
 
     assert retried == hidden
-    assert len(env.published) == 1
+    assert env.published == []
     assert env.calls == ["event", "subscription", "room", "find"]
 
 
@@ -559,17 +555,8 @@ async def test_tg654_an_identical_retry_still_reports_a_pubsub_failure(
     service: ChatService, env: ChatFakes
 ) -> None:
     # TG-654: si la republicacio falla, el client ha de poder tornar a provar
-    key = uuid.uuid4()
-    await service.send_message(
-        env.user,
-        RoomTarget.event(env.event),
-        "hola",
-        client_message_id=key,
-        author_name=None,
-    )
-    env.recent.clear()
+    key = _approved(env).client_message_id
     env.fail_publish = True
-    env.calls.clear()
 
     with pytest.raises(ExternalServiceError) as error:
         await service.send_message(
@@ -610,7 +597,7 @@ async def test_tg654_the_same_key_with_another_text_is_an_idempotency_conflict(
 
     assert error.value.code == "CHAT_IDEMPOTENCY_CONFLICT"
     assert env.messages == [first]
-    assert len(env.published) == 1
+    assert env.published == []
     assert env.calls == ["event", "subscription", "room", "find"]
 
 
@@ -658,7 +645,7 @@ async def test_tg654_the_same_key_of_another_author_is_not_a_duplicate(
 
     assert message.author.id == env.user
     assert len(env.messages) == 2
-    assert env.calls[-4:] == ["rate", "save", "publish", "mark"]
+    assert env.calls[-2:] == ["rate", "save"]
 
 
 async def test_tg654_an_invalid_text_is_rejected_before_looking_up_the_key(
@@ -690,26 +677,25 @@ def test_tg654_idempotency_conflict_is_http_409_and_a_known_realtime_code() -> N
 
 
 async def test_tg654_the_published_frame_does_not_carry_the_client_message_id(
-    service: ChatService, env: ChatFakes
+    publisher: ApprovedMessagePublisher, env: ChatFakes
 ) -> None:
     # TG-654: els receptors dedupliquen per id; la clau del client no es difon
-    await service.send_message(
-        env.user,
-        RoomTarget.event(env.event),
-        "hola",
-        client_message_id=uuid.uuid4(),
-        author_name=None,
-    )
+    # TG-81 (#711): ni l'estat de moderacio ni l'ocultacio (el difon el worker)
+    message = _approved(env)
+
+    await publisher.publish(message.id)
 
     payload = json.loads(env.published[0])["frame"]["payload"]
     assert "client_message_id" not in payload
+    assert "moderation_status" not in payload
     assert set(payload) == {"id", "room_id", "author", "text", "sent_at"}
 
 
-async def test_tg654_when_a_concurrent_retry_wins_its_message_is_published_and_returned(
+async def test_tg654_when_a_concurrent_retry_wins_its_message_is_returned(
     service: ChatService, env: ChatFakes
 ) -> None:
     # TG-654: add_message retorna el desat; si ha perdut la cursa no es el construit
+    # TG-81 (#711): no es publica (encara no es aprovat)
     key = uuid.uuid4()
     winner = _stored(env, client_message_id=key, sent_at=datetime.now(UTC))
     env.race_winner = winner
@@ -724,13 +710,9 @@ async def test_tg654_when_a_concurrent_retry_wins_its_message_is_published_and_r
     )
 
     assert message == winner
-    envelope = json.loads(env.published[0])
-    assert envelope["from"] == "conn-9"
-    assert envelope["frame"]["payload"]["id"] == str(winner.id)
-    assert (
-        envelope["frame"]["payload"]["sent_at"]
-        == winner.model_dump(mode="json")["sent_at"]
-    )
+    assert message.sent_at == winner.sent_at
+    assert env.published == []
+    assert env.calls[-1] == "save"
 
 
 # --- TG-654: cursa i limit de republicacio -------------------------------------
@@ -770,9 +752,10 @@ async def test_tg654_a_race_winner_with_another_text_or_room_is_a_conflict(
     assert "mark" not in env.calls
 
 
-async def test_tg654_a_race_winner_with_the_same_text_and_room_is_published_and_marked(
+async def test_tg654_a_race_winner_with_the_same_text_and_room_is_returned_unmarked(
     service: ChatService, env: ChatFakes
 ) -> None:
+    # TG-81 (#711): ni es publica ni es marca: el difon el worker en aprovar-lo
     key = uuid.uuid4()
     winner = _stored(env, client_message_id=key)
     env.race_winner = winner
@@ -786,14 +769,16 @@ async def test_tg654_a_race_winner_with_the_same_text_and_room_is_published_and_
     )
 
     assert message == winner
-    assert env.calls[-2:] == ["publish", "mark"]
-    assert (env.user, key) in env.recent
+    assert env.calls[-1] == "save"
+    assert env.published == []
+    assert env.recent == set()
 
 
 async def test_tg654_a_successful_publish_marks_the_message_as_published(
     service: ChatService, env: ChatFakes
 ) -> None:
-    key = uuid.uuid4()
+    # TG-81 (#711): the publish at send is the one of the retry of an approved one
+    key = _approved(env).client_message_id
 
     await service.send_message(
         env.user,
@@ -803,30 +788,35 @@ async def test_tg654_a_successful_publish_marks_the_message_as_published(
         author_name=None,
     )
 
+    assert len(env.published) == 1
     assert env.recent == {(env.user, key)}
 
 
 async def test_tg654_a_failure_marking_is_ignored_because_the_publish_went_out(
     service: ChatService, env: ChatFakes
 ) -> None:
+    stored = _approved(env)
     env.fail_mark = True
 
     message = await service.send_message(
         env.user,
         RoomTarget.event(env.event),
         "hola",
-        client_message_id=uuid.uuid4(),
+        client_message_id=stored.client_message_id,
         author_name=None,
     )
 
-    assert env.messages == [message]
+    assert message == stored
+    assert env.messages == [stored]
     assert len(env.published) == 1
+    assert env.calls[-2:] == ["publish", "mark"]
 
 
 async def test_tg654_a_failed_publish_is_not_marked_and_the_retry_publishes_again(
     service: ChatService, env: ChatFakes
 ) -> None:
-    key = uuid.uuid4()
+    stored = _approved(env)
+    key = stored.client_message_id
     env.fail_publish = True
     with pytest.raises(ExternalServiceError):
         await service.send_message(
@@ -858,22 +848,16 @@ async def test_tg654_a_failed_publish_is_not_marked_and_the_retry_publishes_agai
         "mark",
     ]
     assert len(env.messages) == 1
-    assert env.messages == [message]
+    assert env.messages == [message] == [stored]
     assert len(env.published) == 1
 
 
 async def test_tg654_an_identical_retry_inside_the_cooldown_does_not_publish(
     service: ChatService, env: ChatFakes
 ) -> None:
-    key = uuid.uuid4()
-    first = await service.send_message(
-        env.user,
-        RoomTarget.event(env.event),
-        "hola",
-        client_message_id=key,
-        author_name=None,
-    )
-    env.calls.clear()
+    first = _approved(env)
+    key = first.client_message_id
+    env.recent.add((env.user, key))  # published less than the cooldown ago
 
     second = await service.send_message(
         env.user,
@@ -886,20 +870,13 @@ async def test_tg654_an_identical_retry_inside_the_cooldown_does_not_publish(
 
     assert second == first
     assert env.calls == ["event", "subscription", "room", "find", "recent"]
-    assert len(env.published) == 1
+    assert env.published == []
 
 
 async def test_tg654_a_failure_asking_the_guard_is_pubsub_unavailable(
     service: ChatService, env: ChatFakes
 ) -> None:
-    key = uuid.uuid4()
-    await service.send_message(
-        env.user,
-        RoomTarget.event(env.event),
-        "hola",
-        client_message_id=key,
-        author_name=None,
-    )
+    key = _approved(env).client_message_id
     env.fail_recent = True
 
     with pytest.raises(ExternalServiceError) as error:
@@ -912,7 +889,7 @@ async def test_tg654_a_failure_asking_the_guard_is_pubsub_unavailable(
         )
 
     assert error.value.code == "PUBSUB_UNAVAILABLE"
-    assert len(env.published) == 1
+    assert env.published == []
 
 
 # --- TG-64 / TG-469: l'autor del missatge porta el nom del perfil ----------------
@@ -948,16 +925,162 @@ async def test_tg469_send_message_without_profile_name_has_a_null_name(
 
 
 async def test_tg469_the_published_frame_carries_the_author_id_and_name(
-    service: ChatService, env: ChatFakes
+    publisher: ApprovedMessagePublisher, env: ChatFakes
 ) -> None:
-    await service.send_message(
-        env.user,
-        RoomTarget.event(env.event),
-        "hola",
-        client_message_id=uuid.uuid4(),
-        author_name="Ada",
-    )
+    # TG-81 (#711): the frame is published by the worker once approved
+    message = _approved(env, author=ChatAuthor(id=env.user, name="Ada"))
+
+    await publisher.publish(message.id)
 
     payload = json.loads(env.published[0])["frame"]["payload"]
     assert payload["author"] == {"id": str(env.user), "name": "Ada"}
     assert "author_id" not in payload
+
+
+# --- TG-81 task 5/8 (#711): fanned out when the worker approves it --------------
+
+
+@pytest.mark.parametrize(
+    "status", [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+)
+async def test_tg81_t5_a_retry_of_a_message_not_yet_approved_is_not_published(
+    service: ChatService, env: ChatFakes, status: ModerationStatus
+) -> None:
+    # TG-81 (#711): un reintent d'un missatge pendent o en revisio es retorna tal
+    # qual, sense publicar-lo ni consultar el guard (fora del cooldown i tot)
+    stored = _stored(env, moderation_status=status)
+    env.messages.append(stored)
+    env.fail_recent = True  # asking the guard would fail the send
+
+    retried = await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=stored.client_message_id,
+        origin="conn-1",
+        author_name=None,
+    )
+
+    assert retried == stored
+    assert env.calls == ["event", "subscription", "room", "find"]
+    assert env.published == []
+    assert env.recent == set()
+
+
+async def test_tg81_t5_a_retry_of_an_approved_message_is_published_as_before(
+    service: ChatService, env: ChatFakes
+) -> None:
+    # TG-81 (#711): aprovat, visible i fora del cooldown: es republica i es marca
+    stored = _approved(env)
+
+    retried = await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=stored.client_message_id,
+        origin="conn-3",
+        author_name=None,
+    )
+
+    assert retried == stored
+    assert env.calls[-3:] == ["recent", "publish", "mark"]
+    assert env.channels == [f"room:chat:event:{env.event}"]
+    assert json.loads(env.published[0]) == {
+        "from": "conn-3",
+        "frame": {
+            "type": "message",
+            "room": f"chat:event:{env.event}",
+            "payload": stored.model_dump(
+                mode="json", exclude={"client_message_id", "hidden"}
+            ),
+            "id": None,
+        },
+    }
+    assert env.recent == {(env.user, stored.client_message_id)}
+
+
+@pytest.mark.parametrize("kind", ["event", "outing"])
+async def test_tg81_t5_the_publisher_fans_out_an_approved_message_without_origin(
+    publisher: ApprovedMessagePublisher, env: ChatFakes, kind: str
+) -> None:
+    # TG-81 (#711): el mateix sobre que publicava l'enviament, amb "from" None
+    # (ningu no el filtra: tambe el rep la sessio de l'autor)
+    if kind == "event":
+        room, message = f"chat:event:{env.event}", _approved(env)
+    else:
+        room = f"chat:outing:{env.outing}"
+        message = _approved(env, room_id=env.outing_room.id)
+
+    await publisher.publish(message.id)
+
+    assert env.approved_lookups == [message.id]
+    assert env.calls == ["find_approved", "publish"]
+    assert env.channels == [f"room:{room}"]
+    assert [json.loads(published) for published in env.published] == [
+        {
+            "from": None,
+            "frame": {
+                "type": "message",
+                "room": room,
+                "payload": message.model_dump(
+                    mode="json", exclude={"client_message_id", "hidden"}
+                ),
+                "id": None,
+            },
+        }
+    ]
+
+
+async def test_tg81_t5_the_publisher_does_not_touch_the_republish_guard(
+    publisher: ApprovedMessagePublisher, env: ChatFakes
+) -> None:
+    # TG-81 (#711): no marca ni consulta el guard (el guard es de l'enviament)
+    message = _approved(env)
+    env.fail_recent = env.fail_mark = True
+
+    await publisher.publish(message.id)
+
+    assert "recent" not in env.calls
+    assert "mark" not in env.calls
+    assert len(env.published) == 1
+
+
+@pytest.mark.parametrize(
+    "case", ["unknown", "pending", "in_review", "hidden", "hidden-outing"]
+)
+async def test_tg81_t5_the_publisher_publishes_nothing_when_it_is_not_approved(
+    publisher: ApprovedMessagePublisher, env: ChatFakes, case: str
+) -> None:
+    # TG-81 (#711): find_approved no el troba (o ja no ho es): res a difondre
+    if case == "unknown":
+        message_id = uuid.uuid7()
+    elif case == "hidden-outing":
+        env.outing_hidden = True
+        message_id = _approved(env, room_id=env.outing_room.id).id
+    elif case == "hidden":
+        message_id = _approved(env, hidden=True).id
+    else:
+        stored = _stored(env, moderation_status=ModerationStatus(case))
+        env.messages.append(stored)
+        message_id = stored.id
+
+    await publisher.publish(message_id)
+
+    assert env.approved_lookups == [message_id]
+    assert env.calls == ["find_approved"]
+    assert env.published == []
+
+
+async def test_tg81_t5_a_pubsub_failure_of_the_publisher_is_pubsub_unavailable(
+    publisher: ApprovedMessagePublisher, env: ChatFakes
+) -> None:
+    # TG-81 (#711): codi estable; el worker el registra i completa l'element
+    message = _approved(env)
+    env.fail_publish = True
+
+    with pytest.raises(ExternalServiceError) as error:
+        await publisher.publish(message.id)
+
+    assert error.value.code == "PUBSUB_UNAVAILABLE"
+    assert isinstance(error.value.__cause__, ExternalServiceError)
+    assert env.messages == [message]
