@@ -475,8 +475,10 @@ docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM user_achievements WHERE user_id = '<id>'; DELETE FROM daily_streaks WHERE user_id = '<id>'; DELETE FROM outings WHERE author_id = '<id>'; DELETE FROM user_identities WHERE user_id = '<id>'; DELETE FROM users WHERE id = '<id>'; COMMIT;"
 # 4. Sesiones: los miembros de user_sessions:<subject> son <sid>:<tipo>:<jti> y las claves, session:<tipo>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
-# 5. Los ficheros de imagen del paso 2 (los escribió el usuario de la API, que puede borrarlos).
-docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p"; done' < deleted-images.txt && rm deleted-images.txt
+# 5. Los ficheros de imagen del paso 2 (los escribió el usuario de la API, que puede borrarlos). Las
+#    rutas que no se han podido borrar van a pending-images.txt y se conservan las dos listas: si la
+#    orden falla, ejecuta `mv pending-images.txt deleted-images.txt` y repítela hasta que acabe sin error.
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p" || echo "$p"; done' < deleted-images.txt > pending-images.txt && [ ! -s pending-images.txt ] && rm deleted-images.txt pending-images.txt
 ```
 
 Después, responde la petición desde el correo del equipo.
