@@ -100,11 +100,19 @@ class FakeRateLimiter:
 class FakeImageStore:
     """PostImageStore fake: the files it would have on disk, by path (TG-96)."""
 
-    def __init__(self, *, invalid: bool = False, fails_delete: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        invalid: bool = False,
+        fails_delete: bool = False,
+        fails_read: bool = False,
+    ) -> None:
         self.invalid = invalid
         self.fails_delete = fails_delete
+        self.fails_read = fails_read
         self.files: dict[str, bytes] = {}
         self.deleted: list[str] = []
+        self.read_paths: list[str] = []
 
     async def save(self, data: bytes) -> str:
         if self.invalid:
@@ -118,3 +126,10 @@ class FakeImageStore:
             raise ExternalServiceError(MEDIA_UNAVAILABLE)
         self.deleted.append(path)
         self.files.pop(path, None)
+
+    async def read(self, path: str) -> bytes | None:
+        # TG-81: the moderation worker reads the image of a post to evaluate it
+        self.read_paths.append(path)
+        if self.fails_read:
+            raise ExternalServiceError(MEDIA_UNAVAILABLE)
+        return self.files.get(path)
