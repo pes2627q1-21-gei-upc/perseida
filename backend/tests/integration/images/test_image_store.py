@@ -205,3 +205,37 @@ async def test_tg96_a_file_that_cannot_be_removed_is_unavailable(
         await store.delete("posts/stuck.jpg")
 
     assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+async def test_tg81_read_returns_the_exact_bytes_of_a_saved_image(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    # TG-81 criteri 5: the moderation worker reads the image of a post to evaluate it.
+    path = await store.save(_photo_with_gps())
+
+    data = await store.read(path)
+
+    assert data is not None
+    assert data == (tmp_path / path).read_bytes()
+
+
+async def test_tg81_reading_a_file_that_is_gone_returns_none(
+    store: LocalImageStore,
+) -> None:
+    # TG-81 criteri 6: a missing image goes to human review, not to a retry.
+    data = await store.read("posts/0190a000-0000-7000-8000-000000000000.jpg")
+
+    assert data is None
+
+
+async def test_tg81_a_file_that_cannot_be_read_is_unavailable(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    # TG-81 criteri 6: a folder at the path of the image, so reading it fails with
+    # an error other than "not found" (also as root): the worker retries later.
+    (tmp_path / "posts" / "stuck.jpg").mkdir(parents=True)
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.read("posts/stuck.jpg")
+
+    assert caught.value.code == MEDIA_UNAVAILABLE
