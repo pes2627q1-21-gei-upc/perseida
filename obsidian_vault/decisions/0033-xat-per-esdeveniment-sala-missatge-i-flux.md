@@ -13,6 +13,9 @@ etiquetes: [adr, backend, xat, websocket, redis, postgres, moderacio]
 > [!info] Actualització (TG-101, 03/12/2026)
 > [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] canvia el flux quan TG-81 connecti el moderador real: el missatge es desa com a pendent, l'enviament respon sense esperar el model i només es difon amb `allow`.
 
+> [!warning] Esmena parcial (TG-81, tasca 3/8, 07/12/2026)
+> El pas 4 (moderar amb `MessageModerator` i `CHAT_MESSAGE_REJECTED`) i el «moderador provisional» ja no són vigents: el servei no modera, `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` s'han esborrat del backend i el repositori desa el missatge `pending` i l'encua en la mateixa transacció ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Fins a la 5/8 el missatge `pending` es difon igual que abans. L'esmena formal d'aquesta ADR és a la tasca 8/8.
+
 ## Context
 
 La US #64 demana un xat per a cada esdeveniment astronòmic, en temps real, només per a qui el segueix, amb historial i moderació abans de difondre ([[0007-moderacio-local-kev-4b-sincrona]]). El protocol WebSocket i la revocació per pub/sub ja són decidits ([[0030-protocol-websocket-i-revocacio-per-pub-sub]]); falten el model de dades, les regles d'accés i l'ordre en què un missatge travessa validació, moderació, base de dades i Redis. Hi ha tres restriccions: PostgreSQL és la font de veritat i Redis no guarda res definitiu ([[0006-postgresql-postgis-font-de-veritat]], [[0005-redis-nomes-com-a-cache-lazy]]); el client reintenta els enviaments que no reben ack; i el moderador Kev-4B (#81) encara no existeix.
