@@ -28,7 +28,11 @@ class PostAuthor(BaseModel):
 
 
 class Post(BaseModel):
-    """A text publication created by a user under an astronomical event."""
+    """A publication created by a user under an astronomical event.
+
+    ``image_path`` is where its optional image is stored, relative to the media
+    root (TG-96); editing a post never changes it.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -38,6 +42,7 @@ class Post(BaseModel):
     text: str
     created_at: AwareDatetime
     edited_at: AwareDatetime | None = None
+    image_path: str | None = None
 
     @field_validator("text")
     @classmethod
@@ -61,6 +66,7 @@ class Post(BaseModel):
         text: str,
         id: uuid.UUID | None = None,
         now: AwareDatetime | None = None,
+        image_path: str | None = None,
     ) -> Self:
         """Create a new post instance with generated UUIDv7 and UTC timestamp."""
         return cls(
@@ -69,6 +75,7 @@ class Post(BaseModel):
             author=author,
             text=text,
             created_at=now or datetime.now(UTC),
+            image_path=image_path,
         )
 
     def edit(self, new_text: str, *, edited_at: AwareDatetime | None = None) -> Self:
@@ -80,6 +87,7 @@ class Post(BaseModel):
             text=new_text,
             created_at=self.created_at,
             edited_at=edited_at or datetime.now(UTC),
+            image_path=self.image_path,
         )
 
 

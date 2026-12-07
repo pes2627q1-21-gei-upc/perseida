@@ -468,10 +468,19 @@ Para publicar la pantalla de inicio de sesión como *In production*, Google pide
 cd /opt/perseida
 # 1. Identificador de Google (clave de la sesión en Redis) e id del usuario.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -c "SELECT u.id, i.subject FROM users u JOIN user_identities i ON i.user_id = u.id WHERE u.email = '<correo>';"
-# 2. Primero las filas con RESTRICT; borrar el usuario borra en cascada publicaciones, mensajes, suscripciones y respuestas del quiz.
+# 2. Imágenes de sus publicaciones (TG-96): la cascada del paso 3 borra las filas, no los ficheros que
+#    NPM sirve en público desde media_data, así que primero se guardan sus rutas (posts/<uuid>.jpg).
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -At -c "SELECT image_path FROM posts WHERE user_id = '<id>' AND image_path IS NOT NULL;" > deleted-images.txt
+# 3. Primero las filas con RESTRICT; borrar el usuario borra en cascada publicaciones, mensajes, suscripciones y respuestas del quiz.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM user_achievements WHERE user_id = '<id>'; DELETE FROM daily_streaks WHERE user_id = '<id>'; DELETE FROM outings WHERE author_id = '<id>'; DELETE FROM user_identities WHERE user_id = '<id>'; DELETE FROM users WHERE id = '<id>'; COMMIT;"
-# 3. Sesiones: los miembros de user_sessions:<subject> son <sid>:<tipo>:<jti> y las claves, session:<tipo>:<jti>.
+# 4. Sesiones: los miembros de user_sessions:<subject> son <sid>:<tipo>:<jti> y las claves, session:<tipo>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
+# 5. Los ficheros de imagen del paso 2 (los escribió el usuario de la API, que puede borrarlos).
+#    deleted-images.txt siempre conserva las rutas que quedan por borrar: solo se sustituye, por las
+#    que han fallado, cuando el bucle ha recorrido toda la lista. Si `exec` falla o se interrumpe, la
+#    lista queda entera (borrar un fichero que ya no está no es un error). Si la línea acaba con
+#    error, vuelve a ejecutarla hasta que acabe sin error y deleted-images.txt ya no esté.
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p" || echo "$p"; done' < deleted-images.txt > pending-images.tmp && mv pending-images.tmp deleted-images.txt && [ ! -s deleted-images.txt ] && rm deleted-images.txt
 ```
 
 Después, responde la petición desde el correo del equipo.
@@ -482,6 +491,23 @@ Después, responde la petición desde el correo del equipo.
 2. *Google Auth Platform → Branding*: nombre de la app `Perseida`, correo de asistencia y de contacto del desarrollador (el correo del equipo, `perseida.fib@gmail.com`), *Application home page* `https://perseida.duckdns.org:40431/`, *privacy policy* `…/privacy`, *terms of service* `…/terms` y dominio autorizado `perseida.duckdns.org` (ya está). **Sin logo**: activa la verificación de marca.
 3. *Audience → Publish app*: el estado pasa a *In production*. Con los ámbitos `openid`, `email` y `profile`, Google no pide verificación.
 4. Inicia sesión en la app con una cuenta de Google que no sea usuaria de test.
+
+### Imágenes de las publicaciones (TG-96)
+
+La API guarda las imágenes de las publicaciones en el volumen `media_data` (`/app/media/posts/`), y NPM las sirve en `/media/posts/...` con las cabeceras de `static.conf`. NPM acepta cuerpos de hasta 2000 MB (su `nginx.conf`); `security-headers.conf` lo rebaja a 6 MB (`client_max_body_size`: una imagen de 5 MB y su texto), de modo que una subida mayor recibe `413` del proxy antes de llegar a la API, con el mismo problem+json y el mismo código que la API (`IMAGE_TOO_LARGE`). La `location` de /api/events de `rate-limit.conf` repite este `error_page`, porque nginx descarta los heredados en una `location` que tiene los suyos.
+
+- **Tras el primer despliegue que lo traiga:**
+  1. Vuelve a pegar `security-headers.conf` y `rate-limit.conf` en *Advanced* (sustituye sus bloques): el segundo usa la `location` del 413 del primero.
+  2. Da el volumen al usuario de la API, una sola vez. La imagen crea `/app/media` del `appuser` (uid 1001) y un volumen nuevo hereda ese propietario, pero `perseida_media_data` ya existe desde TG-89 y puede ser de root:
+
+     ```bash
+     cd /opt/perseida
+     docker compose exec -u 0 api chown 1001:1001 /app/media
+     docker compose exec api sh -c 'touch /app/media/.w && rm /app/media/.w'   # sin error: la API puede escribir
+     ```
+
+- **Comprobación:** publica una publicación con imagen desde la app y abre su `image_url`; un cuerpo de más de 6 MB responde `413` con `"code":"IMAGE_TOO_LARGE"`.
+- **Test:** `bash infra/scripts/test-upload-size.sh` (necesita Docker; lo ejecuta el job `proxy` de la CI).
 
 ### Panel de administración (TG-77)
 
