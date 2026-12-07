@@ -241,3 +241,29 @@ async def test_tg75_a_disabled_scheduler_registers_no_jobs(
         pass
 
     assert calls == []
+
+
+async def test_tg81_the_lifespan_runs_the_moderation_worker_and_cancels_it(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # TG-81 criteris 4, 5 i 6: the worker takes the queue while the app runs.
+    from app.application.moderation.worker import ModerationWorker
+
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def tracking_run(self: ModerationWorker) -> None:
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    monkeypatch.setattr(ModerationWorker, "run", tracking_run)
+
+    async with app.router.lifespan_context(app):
+        await asyncio.wait_for(started.wait(), 3)
+        assert cancelled.is_set() is False
+
+    assert cancelled.is_set() is True
