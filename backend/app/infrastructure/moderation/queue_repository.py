@@ -2,12 +2,24 @@ import uuid
 
 from pydantic import AwareDatetime
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.moderation.models import ContentKind, QueueItem
 from app.infrastructure.moderation.queue_table import ModerationQueueRow
+
+
+def enqueue_statement(kind: ContentKind, content_id: uuid.UUID, version: int) -> Insert:
+    """Idempotent insert of a content version into the queue. The content
+    repositories run it in the transaction that saves the content (TG-81)."""
+    return (
+        insert(ModerationQueueRow)
+        .values(content_type=kind.value, content_id=content_id, version=version)
+        .on_conflict_do_nothing(
+            index_elements=["content_type", "content_id", "version"]
+        )
+    )
 
 
 class SqlModerationQueue:
@@ -20,15 +32,8 @@ class SqlModerationQueue:
     async def enqueue(
         self, kind: ContentKind, content_id: uuid.UUID, version: int
     ) -> None:
-        statement = (
-            insert(ModerationQueueRow)
-            .values(content_type=kind.value, content_id=content_id, version=version)
-            .on_conflict_do_nothing(
-                index_elements=["content_type", "content_id", "version"]
-            )
-        )
         async with self._session_factory() as session, session.begin():
-            await session.execute(statement)
+            await session.execute(enqueue_statement(kind, content_id, version))
 
     async def claim_next(self) -> QueueItem | None:
         statement = (
