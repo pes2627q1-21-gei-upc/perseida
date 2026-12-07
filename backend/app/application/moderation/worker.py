@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 
 from app.application.shared.errors import ExternalServiceError
 from app.domain.moderation.models import (
+    RETRY_MAX_DELAY,
+    UNEXPECTED_FAILURE_LIMIT,
     ModerationTarget,
     QueueItem,
     Verdict,
@@ -61,20 +63,52 @@ class ModerationWorker:
         item = await self._queue.claim_next()
         if item is None:
             return False
+        try:
+            await self._process(item)
+        except Exception as error:
+            await self._after_unexpected(item, error)
+        return True
+
+    async def _process(self, item: QueueItem) -> None:
         target = await self._content.load(item)
         if target is None:
             await self._queue.complete(item.id)
-            return True
+            return
         try:
             verdict = await self._verdict(target)
         except ExternalServiceError as error:
             await self._postpone(item, error.code)
-            return True
+            return
         # Completed only after the verdict: a crash in between takes the item
         # again, and ``load`` then finds nothing to wait for.
         await self._content.apply(item, verdict, now=self._now())
         await self._queue.complete(item.id)
-        return True
+
+    async def _after_unexpected(self, item: QueueItem, error: Exception) -> None:
+        """Postpone the item; from the 10th failure on, send it to human review so
+        that one broken item never blocks the queue. Never approves. The log has
+        no message nor traceback: they may carry the text."""
+        logger.warning(
+            "moderation step failed: kind=%s content_id=%s attempts=%s error=%s",
+            item.kind.value,
+            item.content_id,
+            item.attempts,
+            type(error).__name__,
+        )
+        if item.attempts + 1 < UNEXPECTED_FAILURE_LIMIT:
+            await self._queue.fail(item.id, self._now() + retry_delay(item.attempts))
+            return
+        try:
+            await self._content.apply(item, Verdict.FLAGGED, now=self._now())
+            await self._queue.complete(item.id)
+        except Exception as second:
+            logger.error(
+                "moderation review not saved: kind=%s content_id=%s error=%s",
+                item.kind.value,
+                item.content_id,
+                type(second).__name__,
+            )
+            await self._queue.fail(item.id, self._now() + RETRY_MAX_DELAY)
 
     async def _verdict(self, target: ModerationTarget) -> Verdict:
         evaluator = self._evaluator
@@ -110,8 +144,10 @@ class ModerationWorker:
         while True:
             try:
                 progressed = await self.process_next()
-            except Exception:
-                logger.exception("moderation worker step failed")
+            except Exception as error:
+                logger.error(
+                    "moderation worker step failed: error=%s", type(error).__name__
+                )
                 progressed = False
             if not progressed:
                 await self._sleep(self._poll_seconds)
