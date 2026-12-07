@@ -5,7 +5,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.application.posts.post_service import PostService
-from app.application.shared.error_codes import DATABASE_UNAVAILABLE, RATE_LIMITED
+from app.application.shared.error_codes import (
+    DATABASE_UNAVAILABLE,
+    MEDIA_UNAVAILABLE,
+    RATE_LIMITED,
+)
 from app.application.shared.errors import (
     ExternalServiceError,
     ForbiddenError,
@@ -507,22 +511,40 @@ async def test_tg96_deleting_a_post_without_image_touches_no_file(
     assert images.deleted == []
 
 
-async def test_tg96_a_file_that_cannot_be_removed_does_not_undo_the_deletion(
+async def test_tg96_a_post_whose_image_cannot_be_removed_is_not_deleted(
     post_repo: FakePostRepository,
     event_repo: FakeEventRepoWithSingleEvent,
     limiter: FakeRateLimiter,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # Review of PR #252: deleting the row first would leave the file public with no
+    # path left to retry. The post stays, so deleting it again removes both.
     images = FakeImageStore(fails_delete=True)
     service = PostService(post_repo, event_repo, limiter, images)
     post = await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
 
-    with caplog.at_level(logging.WARNING):
+    with pytest.raises(ExternalServiceError) as caught:
         await service.delete_post(post.id, AUTHOR_ID)
 
+    assert caught.value.code == MEDIA_UNAVAILABLE
+    assert post.id in post_repo.posts
+
+
+async def test_tg96_deleting_again_after_the_image_failed_removes_post_and_image(
+    post_repo: FakePostRepository,
+    event_repo: FakeEventRepoWithSingleEvent,
+    limiter: FakeRateLimiter,
+) -> None:
+    images = FakeImageStore(fails_delete=True)
+    service = PostService(post_repo, event_repo, limiter, images)
+    post = await service.create_post(EVENT_ID, AUTHOR, "Lluna", image=PHOTO)
+    with pytest.raises(ExternalServiceError):
+        await service.delete_post(post.id, AUTHOR_ID)
+
+    images.fails_delete = False
+    await service.delete_post(post.id, AUTHOR_ID)
+
     assert post_repo.posts == {}
-    assert post.image_path is not None
-    assert any(post.image_path in record.getMessage() for record in caplog.records)
+    assert images.files == {}
 
 
 async def test_tg96_editing_a_post_keeps_its_image(
