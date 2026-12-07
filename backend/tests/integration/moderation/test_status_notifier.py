@@ -224,6 +224,24 @@ async def test_tg81_status_a_verdict_of_an_older_revision_is_told_to_nobody(
     assert pubsub.published == []
 
 
+@pytest.mark.parametrize("resolved_later", ["approved_post", "revision_in_review"])
+async def test_tg81_status_an_old_verdict_of_a_resolved_post_is_told_to_nobody(
+    resolved_later: str, env: Env
+) -> None:
+    # TG-81 (#712): la publicacio ja es a la versio 2 amb un estat resolt (aprovada
+    # o amb la revisio en revisio); el veredicte de la versio 1 no es el seu i no
+    # se n'avisa (mateix criteri de versio que ``SqlModeratedContent.load``)
+    if resolved_later == "approved_post":
+        post = await _post(env, moderation_status=APPROVED, version=2)
+    else:
+        post = await _with_revision(env, IN_REVIEW)
+    pubsub = FakePubSub()
+
+    await _notifier(env, pubsub).resolved(_item(POST, post.id, 1))
+
+    assert pubsub.published == []
+
+
 @pytest.mark.parametrize("kind", MESSAGES)
 async def test_tg81_status_a_pending_message_is_told_to_nobody(
     kind: ContentKind, env: Env
