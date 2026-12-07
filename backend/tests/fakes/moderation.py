@@ -184,3 +184,20 @@ class FakeApprovedContentListener:
         self.items.append(item)
         if self.error is not None:
             raise self.error
+
+
+class FakeModerationStatusNotifier:
+    """ModerationStatusNotifier fake (TG-81, #712): appends ``resolved:<item id>``
+    to ``log`` (shared with the other fakes to check the order of the calls) and
+    keeps the items it was told of. ``error``, when set, is raised after that."""
+
+    def __init__(self, log: list[str] | None = None) -> None:
+        self.log = log if log is not None else []
+        self.items: list[QueueItem] = []
+        self.error: BaseException | None = None
+
+    async def resolved(self, item: QueueItem) -> None:
+        self.log.append(f"resolved:{item.id}")
+        self.items.append(item)
+        if self.error is not None:
+            raise self.error

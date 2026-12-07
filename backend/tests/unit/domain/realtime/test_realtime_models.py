@@ -28,8 +28,10 @@ def test_frame_type_values_are_the_wire_contract() -> None:
         "dm.send",
         "dm.message",
         "dm.typing",
+        # TG-81 (#712): the verdict of a content, to its author
+        "moderation.status",
     }
-    assert len(FrameType) == 10
+    assert len(FrameType) == 11
 
 
 def test_frame_type_is_a_str_enum() -> None:
