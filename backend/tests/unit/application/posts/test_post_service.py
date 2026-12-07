@@ -213,8 +213,9 @@ def recording_service(
     recording_repo: RecordingPostRepository,
     event_repo: FakeEventRepoWithSingleEvent,
     limiter: FakeRateLimiter,
+    images: FakeImageStore,
 ) -> PostService:
-    return PostService(recording_repo, event_repo, limiter)
+    return PostService(recording_repo, event_repo, limiter, images)
 
 
 def _approved(text: str = "Text aprovat", *, version: int = 3) -> Post:
