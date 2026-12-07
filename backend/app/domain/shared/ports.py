@@ -3,8 +3,6 @@ from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
-from app.domain.shared.moderation import Verdict
-
 
 class Cache(Protocol):
     """Key-value cache with expiration. Keys are ``<domain>:<id>``.
@@ -60,20 +58,6 @@ class ActivityLog(Protocol):
 
     async def record(self, user_id: uuid.UUID, activity: str, value: int) -> None:
         """Record the activity. Unknown activities are ignored."""
-        ...
-
-
-class MessageModerator(Protocol):
-    """Decides whether a text may be published (ADR-0041)."""
-
-    async def moderate(self, text: str) -> Verdict:
-        """Return the verdict on ``text``.
-
-        A failure is never turned into a verdict.
-
-        Raises:
-            ExternalServiceError: if no usable verdict could be obtained.
-        """
         ...
 
 
