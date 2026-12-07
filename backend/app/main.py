@@ -116,6 +116,8 @@ GOOGLE_HTTP_TIMEOUT_SECONDS = 5.0
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    moderation_settings = ModerationSettings()
+    posts_settings = PostsSettings()
     redis_settings = RedisSettings()
     auth_settings = AuthSettings()
     settings = DatabaseSettings()
@@ -153,7 +155,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with httpx.AsyncClient(
             timeout=GOOGLE_HTTP_TIMEOUT_SECONDS, transport=e2e_transport(e2e_mode)
         ) as client:
-            engine = create_async_engine(settings.database_url)
+            engine = create_async_engine(settings.database_url, hide_parameters=True)
             try:
                 session_factory = async_sessionmaker(
                     engine,
@@ -287,10 +289,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     )
                     outbox_task = asyncio.create_task(dispatcher.run())
                     moderation_worker = build_moderation_worker(
-                        ModerationSettings(),
+                        moderation_settings,
                         session_factory,
                         moderation_http,
-                        PostsSettings().media_root,
+                        posts_settings.media_root,
                     )
                     moderation_task = asyncio.create_task(moderation_worker.run())
                     try:
