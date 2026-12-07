@@ -149,6 +149,14 @@ describe('EventSheet', () => {
     expect(openURL).not.toHaveBeenCalled();
   });
 
+  it('is the opaque glass, so the list behind never shows through the text (TG-833)', async () => {
+    await renderSheet(launch);
+
+    for (const panel of screen.getAllByTestId('glass-panel')) {
+      expect(panel).toHaveStyle({ backgroundColor: colors.dia.surface.glassSolid });
+    }
+  });
+
   it('closes with its button', async () => {
     const onClose = jest.fn();
     await renderSheet(launch, onClose);

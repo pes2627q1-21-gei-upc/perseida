@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { colors } from '../theme/colors';
 import { TopBar } from './TopBar';
 
 const SAFE_AREA = {
@@ -37,5 +38,15 @@ describe('TopBar title (TG-669)', () => {
     await fireEvent.press(link);
 
     expect(onTitlePress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TopBar surface (TG-833)', () => {
+  it('is the opaque glass: it floats over scrolling text, which must not show through', async () => {
+    await renderBar();
+
+    expect(within(screen.getByTestId('bar-panel')).getByTestId('glass-panel')).toHaveStyle({
+      backgroundColor: colors.dia.surface.glassSolid,
+    });
   });
 });

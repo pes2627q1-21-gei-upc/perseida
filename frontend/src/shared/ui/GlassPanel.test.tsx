@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 
+import { colors } from '../theme/colors';
 import { GlassPanel } from './GlassPanel';
 
 /** The wrapper of the panel and the view of its content: the parents of the child, innermost first. */
@@ -36,5 +37,25 @@ describe('GlassPanel', () => {
     const { wrapper, content } = layers();
     expect(wrapper.flex).toBeUndefined();
     expect(content.flex).toBeUndefined();
+  });
+
+  it('is the translucent glass by default', async () => {
+    await render(
+      <GlassPanel>
+        <Text>Dins</Text>
+      </GlassPanel>,
+    );
+
+    expect(layers().content.backgroundColor).toBe(colors.dia.surface.glass);
+  });
+
+  it('is the opaque glass with solid, so the content behind never shows through (TG-833)', async () => {
+    await render(
+      <GlassPanel solid>
+        <Text>Dins</Text>
+      </GlassPanel>,
+    );
+
+    expect(layers().content.backgroundColor).toBe(colors.dia.surface.glassSolid);
   });
 });
