@@ -26,7 +26,7 @@ from app.domain.posts.errors import (
     POST_TEXT_EMPTY,
     POST_TEXT_TOO_LONG,
 )
-from app.domain.posts.models import Post, PostAuthor
+from app.domain.posts.models import Post, PostAuthor, PostRevision
 from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.api.error_handlers import register_error_handlers
@@ -659,3 +659,130 @@ async def test_tg66_a_multipart_form_with_a_malformed_client_id_is_422() -> None
     _assert_problem(response, 422, "VALIDATION_ERROR")
     assert [error["field"] for error in response.json()["errors"]] == ["client_id"]
     assert repo.posts == {}
+
+
+# --- TG-81 (#712): the state of a post and, only for its author, its revision ----
+
+# Same Google account as ME (the fake verifier always logs it in) but another user:
+# a reader who is not the author of the posts of ME.
+READER = User.create(
+    google_sub="google-123", email="carla@example.com", display_name="Carla"
+)
+
+
+def _approved(author: User, text: str = "Aprovada", minutes: int = 0) -> Post:
+    return _post(author, text, minutes).model_copy(
+        update={"moderation_status": ModerationStatus.APPROVED}
+    )
+
+
+def _with_revision(post: Post, text: str, status: ModerationStatus) -> Post:
+    return post.model_copy(
+        update={"pending_revision": PostRevision(text=text, status=status)}
+    )
+
+
+async def test_tg81_t6_a_new_post_is_pending_without_revision() -> None:
+    repo = FakePostRepository()
+    async for client, auth in _client(repo):
+        response = await client.post(
+            POSTS_OF_EVENT, json={"text": "Es veu Júpiter"}, headers=auth
+        )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["moderation_status"] == "pending"
+    assert "pending_revision" in body
+    assert body["pending_revision"] is None
+
+
+@pytest.mark.parametrize(
+    "status", [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+)
+async def test_tg81_t6_the_list_tells_the_author_the_state_of_her_post(
+    status: ModerationStatus,
+) -> None:
+    post = _post(ME, "Meva").model_copy(update={"moderation_status": status})
+    async for client, auth in _client(FakePostRepository([post])):
+        response = await client.get(POSTS_OF_EVENT, headers=auth)
+
+    [item] = response.json()["items"]
+    assert (item["moderation_status"], item["pending_revision"]) == (
+        status.value,
+        None,
+    )
+
+
+async def test_tg81_t6_the_list_gives_another_reader_approved_and_no_revision() -> None:
+    post = _with_revision(_approved(ME), "Text nou", ModerationStatus.PENDING)
+    async for client, auth in _client(FakePostRepository([post]), me=READER):
+        response = await client.get(POSTS_OF_EVENT, headers=auth)
+
+    [item] = response.json()["items"]
+    assert item["text"] == "Aprovada"
+    assert item["moderation_status"] == "approved"
+    assert item["pending_revision"] is None
+    assert "Text nou" not in response.text
+
+
+@pytest.mark.parametrize(
+    "status", [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+)
+async def test_tg81_t6_the_list_gives_the_author_the_revision_of_her_approved_post(
+    status: ModerationStatus,
+) -> None:
+    post = _with_revision(_approved(ME), "Text nou", status)
+    async for client, auth in _client(FakePostRepository([post])):
+        response = await client.get(POSTS_OF_EVENT, headers=auth)
+
+    [item] = response.json()["items"]
+    assert item["text"] == "Aprovada"
+    assert item["moderation_status"] == "approved"
+    assert item["pending_revision"] == {"text": "Text nou", "status": status.value}
+
+
+async def test_tg81_t6_editing_an_approved_post_answers_its_text_and_revision() -> None:
+    post = _approved(ME)
+    repo = FakePostRepository([post])
+    async for client, auth in _client(repo):
+        edited = await client.patch(
+            f"/api/posts/{post.id}", json={"text": " Text nou "}, headers=auth
+        )
+    async for client, auth in _client(repo, me=READER):
+        listed = await client.get(POSTS_OF_EVENT, headers=auth)
+
+    assert edited.status_code == 200
+    body = edited.json()
+    assert body["text"] == "Aprovada"
+    assert body["moderation_status"] == "approved"
+    assert body["pending_revision"] == {"text": "Text nou", "status": "pending"}
+    [item] = listed.json()["items"]
+    assert (item["text"], item["moderation_status"]) == ("Aprovada", "approved")
+    assert item["pending_revision"] is None
+
+
+async def test_tg81_t6_editing_a_pending_post_answers_pending_without_revision() -> (
+    None
+):
+    post = _post(ME, "Abans")
+    async for client, auth in _client(FakePostRepository([post])):
+        response = await client.patch(
+            f"/api/posts/{post.id}", json={"text": "Després"}, headers=auth
+        )
+
+    body = response.json()
+    assert (body["text"], body["moderation_status"]) == ("Després", "pending")
+    assert body["pending_revision"] is None
+
+
+def test_tg81_t6_the_openapi_post_schema_has_the_state_and_the_revision() -> None:
+    components = create_app().openapi()["components"]["schemas"]
+    post = components["PostResponse"]
+
+    assert "moderation_status" in post["required"]
+    status = post["properties"]["moderation_status"]
+    if "$ref" in status:
+        status = components[status["$ref"].rsplit("/", 1)[-1]]
+    assert set(status["enum"]) == {"pending", "in_review", "approved"}
+    options = post["properties"]["pending_revision"]["anyOf"]
+    assert {"type": "null"} in options

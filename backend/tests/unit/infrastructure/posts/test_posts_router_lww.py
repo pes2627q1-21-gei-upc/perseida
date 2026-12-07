@@ -33,6 +33,9 @@ POST_RESPONSE_FIELDS = {
     "created_at",
     "edited_at",
     "image_url",
+    # TG-81 (#712): the state of the post and, for its author, her pending edit
+    "moderation_status",
+    "pending_revision",
 }
 
 
