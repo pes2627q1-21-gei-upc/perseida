@@ -1,9 +1,10 @@
-"""LocalImageStore with real files on disk (TG-96 criteria 2, 3 and 5).
+"""LocalImageStore with real files on disk (TG-96 criteria 2, 3 and 5; TG-68).
 
 Pillow builds the uploads in memory; the store writes them under a temporary media
 root, as nginx-proxy-manager would serve them from the `media_data` volume.
 """
 
+import uuid
 from io import BytesIO
 from pathlib import Path
 
@@ -205,3 +206,49 @@ async def test_tg96_a_file_that_cannot_be_removed_is_unavailable(
         await store.delete("posts/stuck.jpg")
 
     assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+# --- Folder of the stories (TG-68, task TG-838) ---
+
+
+def _stored_uuid(path: str, folder: str, extension: str) -> uuid.UUID:
+    prefix, _, name = path.partition("/")
+    stem, _, suffix = name.partition(".")
+    assert (prefix, suffix) == (folder, extension)
+    return uuid.UUID(stem)
+
+
+async def test_tg68_saves_a_jpeg_under_the_folder_it_is_given(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+
+    path = await store.save(_photo_with_gps())
+
+    assert _stored_uuid(path, "stories", "jpg").version == 7
+    assert (tmp_path / path).is_file()
+    assert (tmp_path / path).parent == tmp_path / "stories"
+    assert not (tmp_path / "posts").exists()
+    with _open(tmp_path, path) as saved:
+        assert saved.format == "JPEG"
+
+
+async def test_tg68_saves_a_transparent_png_under_the_folder_it_is_given(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    upload = _encode(Image.new("RGBA", (32, 32), (255, 0, 0, 0)), "PNG")
+
+    path = await store.save(upload)
+
+    _stored_uuid(path, "stories", "png")
+    assert (tmp_path / "stories" / path.removeprefix("stories/")).is_file()
+
+
+async def test_tg68_delete_removes_a_file_of_the_folder_it_is_given(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    path = await store.save(_photo_with_gps())
+
+    await store.delete(path)
+
+    assert not (tmp_path / path).exists()
