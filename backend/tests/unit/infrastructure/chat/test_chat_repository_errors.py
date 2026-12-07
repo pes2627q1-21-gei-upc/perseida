@@ -131,7 +131,8 @@ async def test_tg448_get_or_create_room_of_an_event_deleted_meanwhile() -> None:
 
 
 @pytest.mark.parametrize("failure", DB_FAILURES)
-@pytest.mark.parametrize("method", ["scalar", "commit"])
+# ``execute`` queues the message for moderation in the same transaction (TG-81).
+@pytest.mark.parametrize("method", ["scalar", "execute", "commit"])
 async def test_tg448_add_message_maps_a_database_failure(
     failure: Exception, method: str
 ) -> None:
@@ -275,4 +276,5 @@ async def test_tg469_a_winning_insert_returns_the_row_without_reading_it_back() 
     stored = await _repository(session).add_message(message)
 
     assert stored == message
-    assert session.calls == ["scalar", "commit"]
+    # ``execute`` queues it for moderation (TG-81); nothing is read back.
+    assert session.calls == ["scalar", "execute", "commit"]

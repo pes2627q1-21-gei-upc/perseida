@@ -668,7 +668,7 @@ async def test_tg654_the_same_key_of_another_author_is_not_a_duplicate(
 
     assert message.author.id == env.user
     assert len(env.messages) == 2
-    assert env.calls[-5:] == ["rate", "save", "publish", "mark"]
+    assert env.calls[-4:] == ["rate", "save", "publish", "mark"]
 
 
 async def test_tg654_an_invalid_text_is_rejected_before_looking_up_the_key(
