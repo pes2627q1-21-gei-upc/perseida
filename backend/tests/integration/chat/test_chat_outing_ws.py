@@ -537,3 +537,30 @@ def test_tg668_w14_a_user_who_left_and_joins_again_can_talk_again(
         ack = harness.send(ws, room, {"text": "tornat"}, "m1")
 
         assert ack["type"] == "message"
+
+
+# --- TG-81 (#712): the moderation status in the ack and in the broadcast ----------
+
+
+def test_tg81_ws_the_outing_ack_is_pending_and_the_broadcast_is_approved(
+    harness: OutingHarness,
+) -> None:
+    harness.login("ana")
+    harness.login("bob")
+    outing_id = harness.outing("ana", "bob")
+    room = room_of(outing_id)
+    with ExitStack() as stack:
+        sender = harness.connect("ana", stack)
+        listener = harness.connect("bob", stack)
+        harness.join(sender, room)
+        harness.join(listener, room)
+
+        ack = harness.send(sender, room, {"text": "Estat de sortida"}, "m1")
+        assert ack["type"] == "message"
+        assert ack["payload"]["moderation_status"] == "pending"
+
+        harness.moderate()
+        received = receive_within(listener)
+        assert received["payload"]["id"] == ack["payload"]["id"]
+        assert received["payload"]["moderation_status"] == "approved"
+        assert receive_within(sender) == received

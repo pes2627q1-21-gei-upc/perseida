@@ -1199,3 +1199,42 @@ def test_tg81_t5_the_worker_of_the_lifespan_broadcasts_an_approval_by_itself(
         assert received["type"] == "message"
         assert received["payload"]["id"] == ack["payload"]["id"]
         assert receive_within(sender)["payload"]["id"] == ack["payload"]["id"]
+
+
+# --- TG-81 (#712): the moderation status in the ack and in the broadcast ----------
+
+
+def test_tg81_ws_the_ack_is_pending_and_the_broadcast_and_the_retry_are_approved(
+    harness: Harness,
+) -> None:
+    harness.login("ana")
+    harness.login("bob")
+    event_id = harness.event("ana", "bob")
+    room = room_of(event_id)
+    key = str(uuid4())
+    with ExitStack() as stack:
+        sender = harness.connect("ana", stack)
+        listener = harness.connect("bob", stack)
+        harness.join(sender, room)
+        harness.join(listener, room)
+
+        ack = harness.send(
+            sender, room, {"text": "Estat", "client_message_id": key}, "m1"
+        )
+        assert ack["type"] == "message"
+        assert ack["payload"]["moderation_status"] == "pending"
+
+        harness.moderate()
+        received = receive_within(listener)
+        assert received["payload"]["id"] == ack["payload"]["id"]
+        assert received["payload"]["moderation_status"] == "approved"
+        assert receive_within(sender) == received
+
+        # a retry after the approval: the ack is the real status of the stored one
+        retry = harness.send(
+            sender, room, {"text": "Estat", "client_message_id": key}, "m2"
+        )
+        assert retry["id"] == "m2"
+        assert retry["payload"]["id"] == ack["payload"]["id"]
+        assert retry["payload"]["moderation_status"] == "approved"
+        assert receive_within(listener)["payload"]["moderation_status"] == "approved"

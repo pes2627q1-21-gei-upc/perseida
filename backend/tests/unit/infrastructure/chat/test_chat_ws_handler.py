@@ -428,3 +428,40 @@ async def test_tg469_the_message_passes_the_profile_display_name_as_author_name(
     [stored] = env.messages
     assert stored.author.id == env.user
     assert stored.author.name == display_name
+
+
+# --- TG-81 (#712): the ack carries the moderation status of the message ----------
+
+
+async def test_tg81_ws_the_ack_of_a_new_message_is_pending(
+    handler: ChatWsHandler, env: ChatFakes
+) -> None:
+    ack = await handler.message(request(env), _payload("hola"))
+
+    [stored] = env.messages
+    dto = stored.model_dump(mode="json")
+    assert ack["moderation_status"] == "pending"
+    assert ack == {
+        "id": dto["id"],
+        "sent_at": dto["sent_at"],
+        "moderation_status": "pending",
+    }
+
+
+@pytest.mark.parametrize(
+    "status", [ModerationStatus.APPROVED, ModerationStatus.IN_REVIEW]
+)
+async def test_tg81_ws_the_ack_of_a_retry_is_the_real_status_of_the_stored_message(
+    handler: ChatWsHandler, env: ChatFakes, status: ModerationStatus
+) -> None:
+    # the worker resolved it between the first send and the retry
+    stored = _approved(env).model_copy(update={"moderation_status": status})
+    env.messages[:] = [stored]
+
+    ack = await handler.message(
+        request(env), _payload("hola", stored.client_message_id)
+    )
+
+    assert ack["moderation_status"] == status.value
+    assert ack["id"] == str(stored.id)
+    assert len(env.messages) == 1

@@ -1084,3 +1084,43 @@ async def test_tg81_t5_a_pubsub_failure_of_the_publisher_is_pubsub_unavailable(
     assert error.value.code == "PUBSUB_UNAVAILABLE"
     assert isinstance(error.value.__cause__, ExternalServiceError)
     assert env.messages == [message]
+
+
+# --- TG-81 (#712): the frame ``message`` carries the moderation status ----------
+
+
+async def test_tg81_ws_the_frame_of_the_publisher_carries_the_approved_status(
+    publisher: ApprovedMessagePublisher, env: ChatFakes
+) -> None:
+    # explicit in the payload: the dump of the domain excludes the status
+    message = _approved(env)
+
+    await publisher.publish(message.id)
+
+    payload = json.loads(env.published[0])["frame"]["payload"]
+    assert payload["moderation_status"] == "approved"
+    assert payload == {
+        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
+
+
+async def test_tg81_ws_the_frame_of_a_republished_retry_carries_the_approved_status(
+    service: ChatService, env: ChatFakes
+) -> None:
+    message = _approved(env)
+
+    await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=message.client_message_id,
+        origin="conn-1",
+        author_name=None,
+    )
+
+    [published] = env.published
+    payload = json.loads(published)["frame"]["payload"]
+    assert payload["moderation_status"] == "approved"
+    assert "client_message_id" not in payload
+    assert "hidden" not in payload
