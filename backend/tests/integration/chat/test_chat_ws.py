@@ -89,7 +89,7 @@ JWT_SECRET = "s" * 40
 SOCKET_TIMEOUT_SECONDS = 1.0
 RATE_LIMIT_WINDOW_SECONDS = 3
 RATE_LIMIT_MESSAGES = 10
-MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at"}
+MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at", "moderation_status"}
 SET_DISPLAY_NAME = text("UPDATE users SET display_name = :name WHERE id = :id")
 # A broadcast is waited for this long at most, so that a missing one fails the
 # test instead of hanging it (the real loop of the worker polls every second).
@@ -933,7 +933,8 @@ def test_tg654_an_identical_retry_gets_the_same_ack_and_is_stored_once(
         retry = harness.send(
             sender, room, {"text": " Hola ", "client_message_id": key}, "m3"
         )
-        assert retry["payload"] == first["payload"]
+        # TG-81 (#712): the retry acks the real status, approved by now
+        assert retry["payload"] == {**first["payload"], "moderation_status": "approved"}
         assert receive_within(listener)["payload"] == original["payload"]
         # TG-654 (approved contract change): in the cooldown the retry is not published
         # again (the listener only has the publish of the previous retry).

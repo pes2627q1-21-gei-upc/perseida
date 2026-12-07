@@ -137,7 +137,7 @@ def test_tg65_dm_send_ack_and_private_delivery_to_both_participants(
 
         assert ack["type"] == "dm.send"
         assert ack["id"] == "m1"
-        assert set(ack["payload"]) == {"id", "sent_at"}
+        assert set(ack["payload"]) == {"id", "sent_at", "moderation_status"}
         for socket in (recipient, other_sender):
             frame = receive_json(socket)
             assert frame["type"] == "dm.message"

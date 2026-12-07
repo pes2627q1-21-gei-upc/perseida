@@ -163,7 +163,11 @@ def test_tg668_w1_a_message_reaches_the_other_participant_and_the_sender_gets_an
         assert ack["type"] == "message"
         assert ack["id"] == "m1"
         assert ack["room"] == room
-        assert ack["payload"] == {"id": dto["id"], "sent_at": dto["sent_at"]}
+        assert ack["payload"] == {
+            "id": dto["id"],
+            "sent_at": dto["sent_at"],
+            "moderation_status": "pending",
+        }
         # TG-81 (#711): the worker's broadcast has no origin: the sender gets it too
         assert receive_within(sender) == received
         harness.assert_alive(sender)  # once
@@ -390,7 +394,15 @@ def test_tg668_w10_an_identical_retry_gets_the_same_ack_and_is_stored_once(
         )
 
         assert retry["id"] == "m3"
-        assert retry["payload"] == again["payload"] == first["payload"]
+        # TG-81 (#712): the retries ack the real status, approved by now
+        assert (
+            retry["payload"]
+            == again["payload"]
+            == {
+                **first["payload"],
+                "moderation_status": "approved",
+            }
+        )
         harness.assert_alive(listener)  # in the cooldown it is not published again
         assert [m["id"] for m in harness.outing_history("ana", outing_id)] == [
             first["payload"]["id"]

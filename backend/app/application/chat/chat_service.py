@@ -216,9 +216,11 @@ async def publish_message(
         room=room,
         # The key is only meaningful to its author: do not expose it needlessly.
         # A live message is never hidden (TG-740): the frame keeps its fields.
-        payload=message.model_dump(
-            mode="json", exclude={"client_message_id", "hidden"}
-        ),
+        # TG-81: only the approved is fanned out; the dump excludes the status
+        payload={
+            **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+            "moderation_status": message.moderation_status.value,
+        },
     )
     envelope = {"from": origin, "frame": frame.model_dump(mode="json")}
     try:

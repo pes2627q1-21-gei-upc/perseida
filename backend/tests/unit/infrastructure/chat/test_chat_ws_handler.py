@@ -245,9 +245,10 @@ async def test_a_message_is_sent_with_the_connection_as_origin(
     assert stored.author.id == env.user
     envelope = json.loads(env.published[0])
     assert envelope["from"] == "conn-5"
-    assert envelope["frame"]["payload"] == stored.model_dump(
-        mode="json", exclude={"client_message_id", "hidden"}
-    )
+    assert envelope["frame"]["payload"] == {
+        **stored.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
     assert "client_message_id" not in envelope["frame"]["payload"]
     assert env.channels == [f"room:{CHAT_ROOM_PREFIX}{env.event}"]
     assert ack  # see the next test for its content
@@ -261,7 +262,11 @@ async def test_the_ack_is_the_id_and_the_timestamp_of_the_stored_message(
     # TG-81 (#711): a new message is not published; the ack is the stored one
     [stored] = env.messages
     dto = stored.model_dump(mode="json")
-    assert ack == {"id": dto["id"], "sent_at": dto["sent_at"]}
+    assert ack == {
+        "id": dto["id"],
+        "sent_at": dto["sent_at"],
+        "moderation_status": "pending",
+    }
     assert env.published == []
 
 
