@@ -1,8 +1,12 @@
-"""SqlChatRepository saves and reads the moderation status (TG-81, task 2/8).
+"""SqlChatRepository saves and reads the moderation status (TG-81, tasks 2/8, 3/8).
 
 Criteria 6 and 8 of the US: a new message is stored ``pending`` unless the domain says
 otherwise, and the status written is the one read back (by add, by client id and by
 page). Same fixtures as ``test_chat_repository`` (real PostgreSQL, own rows only).
+
+Task 3/8 (#709): ``add_message`` queues the new message for moderation in the same
+transaction (``('chat_message', id, 1)``: a message is never edited); an idempotent
+retry and a failed insert queue nothing. ``conftest.py`` removes the queued rows.
 """
 
 import uuid
@@ -13,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.domain.chat.models import ChatMessage
 from app.domain.chat.ports import ChatRepository
+from app.domain.shared.errors import NotFoundError
 from app.domain.shared.moderation import ModerationStatus
 from tests.integration.chat.test_chat_repository import (  # noqa: F401
     NOW,
@@ -34,6 +39,18 @@ INSERT_WITH_STATUS = text(
     " VALUES (:id, :room, :author, 'Hola', :sent_at, gen_random_uuid(), :status)"
 )
 EXPLICIT = (ModerationStatus.APPROVED, ModerationStatus.IN_REVIEW)
+QUEUED_FOR = text(
+    "SELECT content_type, content_id, version FROM moderation_queue"
+    " WHERE content_id = :id ORDER BY id"
+)
+
+
+async def _queued(
+    database: AsyncEngine, content_id: uuid.UUID
+) -> list[tuple[str, uuid.UUID, int]]:
+    async with database.connect() as connection:
+        rows = await connection.execute(QUEUED_FOR, {"id": content_id})
+    return [(row[0], row[1], row[2]) for row in rows]
 
 
 async def _stored_status(database: AsyncEngine, message_id: uuid.UUID) -> str | None:
@@ -125,3 +142,53 @@ async def test_tg81_c8_chat_page_reads_the_status_stored_in_the_row(
     page = await repo.page(room.id, None, 50)
 
     assert [m.moderation_status for m in page.messages] == [status]
+
+
+async def test_tg81_t3_a_new_chat_message_is_queued_for_moderation(
+    repo: ChatRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+    engine: AsyncEngine,  # noqa: F811
+) -> None:
+    author = await _user(sessions)
+    room = await _room_with(repo, sessions)
+    message = _message(room, author, NOW)
+
+    await repo.add_message(message)
+
+    assert await _queued(engine, message.id) == [("chat_message", message.id, 1)]
+
+
+async def test_tg81_t3_an_idempotent_retry_does_not_queue_the_message_again(
+    repo: ChatRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+    engine: AsyncEngine,  # noqa: F811
+) -> None:
+    author = await _user(sessions)
+    room = await _room_with(repo, sessions)
+    first = _message(room, author, NOW)
+    await repo.add_message(first)
+    # Same author and key, new id: the insert hits ON CONFLICT and stores nothing.
+    retry = _message(room, author, NOW, client_message_id=first.client_message_id)
+
+    stored = await repo.add_message(retry)
+
+    assert stored.id == first.id
+    assert await _queued(engine, first.id) == [("chat_message", first.id, 1)]
+    assert await _queued(engine, retry.id) == []
+
+
+async def test_tg81_t3_a_message_to_a_missing_room_queues_nothing(
+    repo: ChatRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+    engine: AsyncEngine,  # noqa: F811
+) -> None:
+    # Guard: the queue row goes in the transaction of the message, so a failed
+    # insert (room FK) leaves no orphan in the queue.
+    author = await _user(sessions)
+    room = await _room_with(repo, sessions)
+    message = _message(room, author, NOW).model_copy(update={"room_id": uuid.uuid7()})
+
+    with pytest.raises(NotFoundError):
+        await repo.add_message(message)
+
+    assert await _queued(engine, message.id) == []

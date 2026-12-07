@@ -104,6 +104,12 @@ COUNT_MESSAGES_OF_ROOM = text(
     "SELECT count(*) FROM chat_messages WHERE room_id = :room"
 )
 
+# TG-81 (#709): the queue row of a message, with the version of a message (1).
+QUEUED_CHAT_MESSAGE = text(
+    "SELECT count(*) FROM moderation_queue"
+    " WHERE content_type = 'chat_message' AND content_id = :id AND version = 1"
+)
+
 
 @pytest.fixture(scope="module", autouse=True)
 def _schema_at_head() -> None:
@@ -458,3 +464,20 @@ async def test_tg740_the_room_of_a_hidden_outing_is_not_listed(
     summaries = await repo.list_rooms_of(me.id)
 
     assert [s.room for s in summaries] == [visible_room]
+
+
+async def test_tg81_t3_a_message_of_an_outing_room_is_queued_for_moderation(
+    repo: ChatRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    # TG-81 (#709): the room of an outing queues its messages like the one of an event
+    author = await _user(sessions)
+    room = await repo.get_or_create_room(
+        RoomTarget.outing((await _outing(sessions, author)).id)
+    )
+    message = _message(room, author, NOW)
+
+    await repo.add_message(message)
+
+    assert await _count(engine, QUEUED_CHAT_MESSAGE, id=message.id) == 1

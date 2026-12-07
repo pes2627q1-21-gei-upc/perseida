@@ -3,7 +3,7 @@
 The service is generalised, not duplicated: a ``RoomTarget`` (event or outing)
 picks the access check (``EventSubscriptions.is_subscribed`` or
 ``OutingParticipation.is_participant``) and the pub/sub room; every other flow
-(rate limit, moderation, idempotency, history) is the one of the event.
+(rate limit, idempotency, history) is the one of the event.
 """
 
 import json
@@ -19,11 +19,11 @@ from app.domain.chat.errors import CHAT_IDEMPOTENCY_CONFLICT, CHAT_INVALID_LIMIT
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
 from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
-    BusinessRuleViolation,
     ConflictError,
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.chat import ChatFakes
 
 
@@ -39,7 +39,7 @@ def target(env: ChatFakes) -> RoomTarget:
 
 @pytest.fixture
 def service(env: ChatFakes) -> ChatService:
-    return ChatService(env, env, env, env, env, env, outing_participants=env)
+    return ChatService(env, env, env, env, env, outing_participants=env)
 
 
 async def _send(
@@ -73,7 +73,6 @@ async def test_tg668_send_flow_of_an_outing_checks_the_participation(
         "room",
         "find",
         "rate",
-        "moderate",
         "save",
         "publish",
         "mark",
@@ -115,7 +114,7 @@ async def test_tg668_an_outing_and_an_event_with_the_same_uuid_publish_apart(
     env.event = env.outing = same
     env.room = env.room.model_copy(update={"event_id": same})
     env.outing_room = env.outing_room.model_copy(update={"outing_id": same})
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    service = ChatService(env, env, env, env, env, outing_participants=env)
 
     await _send(service, env, RoomTarget.event(same))
     await _send(service, env, RoomTarget.outing(same))
@@ -222,16 +221,18 @@ async def test_tg668_the_rate_limit_applies_to_the_outing_room(
     assert not env.messages and not env.published
 
 
-async def test_tg668_the_moderation_applies_to_the_outing_room(
+async def test_tg81_a_message_of_the_outing_is_stored_pending_without_moderation(
     service: ChatService, env: ChatFakes, target: RoomTarget
 ) -> None:
+    # TG-81 (#709): tambe a la sala d'una sortida el missatge es desa pending
     env.verdict = Verdict.FLAGGED
 
-    with pytest.raises(BusinessRuleViolation) as error:
-        await _send(service, env, target)
+    message = await _send(service, env, target)
 
-    assert error.value.code == "CHAT_MESSAGE_REJECTED"
-    assert not env.messages and not env.published
+    assert message.moderation_status is ModerationStatus.PENDING
+    assert env.messages == [message]
+    assert "moderate" not in env.calls
+    assert len(env.published) == 1
 
 
 async def test_tg668_an_empty_text_is_rejected_before_the_rate_limit(
