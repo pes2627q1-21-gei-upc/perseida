@@ -102,13 +102,16 @@ class ChatService:
         author_name: str | None,
         origin: str | None = None,
     ) -> ChatMessage:
-        """Store a pending message, queued for moderation, and fan it out, idempotently.
+        """Store a pending message, queued for moderation, idempotently.
+
+        A new message is not fanned out here: the moderation worker does it once it
+        approves it (``ApprovedMessagePublisher``, TG-81).
 
         ``client_message_id`` is the sender's idempotency key, unique per author.
         A retry with the same key, room and cleaned text returns the stored
         message without rate limit, moderation or a new row, and republishes it
-        only if it was not published in the last ``REPUBLISH_COOLDOWN_SECONDS``
-        and moderation has not hidden it;
+        only if it is approved, moderation has not hidden it and it was not
+        published in the last ``REPUBLISH_COOLDOWN_SECONDS``;
         the same key for another room or text raises ``ConflictError``.
 
         ``author_name`` is the sender's profile name (``None`` if it has none).

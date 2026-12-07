@@ -222,7 +222,8 @@ class SqlChatRepository:
     ) -> ChatRepositoryPage:
         if limit < 1:
             raise ValueError("limit must be >= 1")
-        # The index (room_id, sent_at DESC, id DESC) serves filter and order.
+        # The index (room_id, sent_at DESC, id DESC) serves the room, the cursor
+        # and the order; the moderation filter (TG-81) is checked on each row read.
         statement = select(ChatMessageRow).where(
             col(ChatMessageRow.room_id) == room_id,
             or_(

@@ -14,7 +14,7 @@ etiquetes: [adr, backend, xat, websocket, redis, postgres, moderacio]
 > [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] canvia el flux quan TG-81 connecti el moderador real: el missatge es desa com a pendent, l'enviament respon sense esperar el model i només es difon amb `allow`.
 
 > [!warning] Esmena parcial (TG-81, tasca 3/8, 07/12/2026)
-> El pas 4 (moderar amb `MessageModerator` i `CHAT_MESSAGE_REJECTED`) i el «moderador provisional» ja no són vigents: el servei no modera, `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` s'han esborrat del backend i el repositori desa el missatge `pending` i l'encua en la mateixa transacció ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Fins a la 5/8 el missatge `pending` es difon igual que abans. L'esmena formal d'aquesta ADR és a la tasca 8/8.
+> El pas 4 (moderar amb `MessageModerator` i `CHAT_MESSAGE_REJECTED`) i el «moderador provisional» ja no són vigents: el servei no modera, `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` s'han esborrat del backend i el repositori desa el missatge `pending` i l'encua en la mateixa transacció ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Des de la 5/8 l'enviament ja no publica (passos 6 i 7): el missatge el difon el worker de moderació quan l'aprova, i `PUBSUB_UNAVAILABLE` només el pot donar el reintent d'un missatge aprovat ([[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]]). L'esmena formal d'aquesta ADR és a la tasca 8/8.
 
 ## Context
 

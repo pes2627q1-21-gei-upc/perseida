@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat. Des de la 3/8 de TG-81, publicacions i missatges es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]); fins a la 5/8 el contingut `pending` es difon igual i fins a la 6/8 el `PATCH` d'una publicació aprovada respon amb el text aprovat. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat. Des de la 3/8 de TG-81, publicacions i missatges es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]); des de la 5/8 només es difon i es mostra als altres el contingut aprovat (l'autora veu el seu en qualsevol estat), i fins a la 6/8 el `PATCH` d'una publicació aprovada respon amb el text aprovat. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 
@@ -179,7 +179,7 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 | Endpoint | Què fa |
 |---|---|
 | `POST /api/events/{event_id}/posts` | Crea una publicació de l'usuària de la sessió: `multipart/form-data` (`text` i `image` opcional, TG-96) o JSON (`{text}`, el que envien les versions de l'app ja instal·lades). 201 amb `image_url`, 404 `EVENT_NOT_FOUND`, 413 `IMAGE_TOO_LARGE`, 422 `POST_TEXT_EMPTY`, `POST_TEXT_TOO_LONG`, `INVALID_IMAGE` o `VALIDATION_ERROR` (també una part de més al formulari), 503 `MEDIA_UNAVAILABLE` |
-| `GET /api/events/{event_id}/posts` | Llista paginada per cursor, de la més nova a la més antiga. 404 `EVENT_NOT_FOUND`, 422 `INVALID_CURSOR` |
+| `GET /api/events/{event_id}/posts` | Llista paginada per cursor, de la més nova a la més antiga; de les altres persones, només les publicacions aprovades (TG-81). 404 `EVENT_NOT_FOUND`, 422 `INVALID_CURSOR` |
 | `PATCH /api/posts/{post_id}` | Edita el text (només l'autora). 403 `POST_FORBIDDEN`, 404 `POST_NOT_FOUND`, 422, 429 `RATE_LIMITED` |
 | `DELETE /api/posts/{post_id}` | Esborra (només l'autora) la publicació i la seva imatge. 204, 403, 404, 422 si l'identificador no és vàlid, 429 `RATE_LIMITED`, 503 `MEDIA_UNAVAILABLE` si la imatge no es pot esborrar (la publicació es manté) |
 
@@ -234,8 +234,8 @@ Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`). Només subscripto
 | `PUT /api/outings/{outing_id}/chat/room` | Obre (o crea) la sala d'una sortida; idempotent, 200. `403 FORBIDDEN` si no s'hi participa; `404 OUTING_NOT_FOUND` |
 | `GET /api/outings/{outing_id}/chat/messages` | Historial paginat d'una sortida (`before`, `limit` 1 a 50); cal participar-hi. Mateixos 422 que el d'esdeveniment |
 | `PUT /api/events/{event_id}/chat/room` | Obre (o crea) la sala; idempotent, 200. 404 `EVENT_NOT_FOUND` |
-| `GET /api/events/{event_id}/chat/messages` | Historial paginat per cursor opac (`before`, `limit` 1 a 50). 422 `CHAT_INVALID_LIMIT` o `CHAT_INVALID_CURSOR` |
-| `WS /api/ws`, sala `chat:event:<event_id>` o `chat:outing:<outing_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` |
+| `GET /api/events/{event_id}/chat/messages` | Historial paginat per cursor opac (`before`, `limit` 1 a 50); dels altres, només els missatges aprovats, i de qui llegeix, tots els seus (TG-81). 422 `CHAT_INVALID_LIMIT` o `CHAT_INVALID_CURSOR` |
+| `WS /api/ws`, sala `chat:event:<event_id>` o `chat:outing:<outing_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` (només en reintentar un missatge aprovat: un missatge nou el difon el worker en aprovar-lo, TG-81) |
 
 Variables opcionals: `CHAT_RATE_LIMIT_MESSAGES`, `CHAT_RATE_LIMIT_WINDOW_SECONDS` i `CHAT_MESSAGE_MAX_LENGTH` (vegeu [[chat]]).
 
@@ -262,8 +262,8 @@ Els endpoints del xat directe (TG-65) són privats i requereixen sessió. Errors
 | Endpoint | Funció |
 |---|---|
 | `POST /api/direct-conversations` | Cos `{user_id}`; crea (201) o recupera (200) la conversa de la parella |
-| `GET /api/direct-conversations` | Converses amb perfil de l'altre usuari, vista prèvia i no llegits |
-| `GET /api/direct-conversations/{id}/messages` | Historial amb `before` i `limit` (50 per defecte) |
+| `GET /api/direct-conversations` | Converses amb perfil de l'altre usuari, vista prèvia i no llegits (dels altres, només l'aprovat; TG-81) |
+| `GET /api/direct-conversations/{id}/messages` | Historial amb `before` i `limit` (50 per defecte); de l'altre, només els aprovats (TG-81) |
 | `POST /api/direct-conversations/{id}/read` | Cos `{last_message_id}`; avança la marca del participant fins al missatge carregat (204); un missatge aliè o inexistent retorna 404 |
 | `PUT` / `DELETE /api/users/{id}/block` | Bloqueig i desbloqueig idempotents (204) |
 
@@ -291,7 +291,7 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 
 | Endpoint | Funció |
 |---|---|
-| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida, o contingut ja ocultat per moderació, TG-740), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
+| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida, o contingut ja ocultat per moderació, TG-740, o encara no aprovat, TG-81), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
 | `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut i, si és una publicació amb imatge, `content_image_url` (`/media/posts/...`, `null` als altres; TG-741). 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
 | `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED`. `reviewed` oculta el contingut denunciat (TG-740) |
 
