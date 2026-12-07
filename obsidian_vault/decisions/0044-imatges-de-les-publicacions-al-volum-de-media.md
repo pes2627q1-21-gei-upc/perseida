@@ -25,7 +25,7 @@ Una foto de mòbil porta metadades (EXIF, sovint la ubicació GPS), pot fer dese
 
   Del fitxer original no se'n guarda cap byte, i amb ell desapareixen les metadades (GPS inclòs). Una imatge de més de 60 MP es rebutja abans de descodificar-la (bomba de descompressió).
 - **Emmagatzematge:** port `PostImageStore` (domini) i adaptador `LocalImageStore`, que escriu a `MEDIA_ROOT/posts/` (`/app/media`, el volum `media_data`). Escriu primer a un fitxer `.part` i el renomena, perquè nginx no serveixi mai un fitxer a mig escriure. La taula `posts` només guarda la ruta relativa (`image_path`).
-- **Cicle de vida:** la imatge es desa després de validar l'esdeveniment i el text, i s'esborra si la publicació no es pot desar. En esborrar la publicació s'esborra el fitxer; si no es pot, la publicació s'esborra igualment i el fitxer queda al log (`MEDIA_UNAVAILABLE` només quan no es pot desar).
+- **Cicle de vida:** la imatge es desa després de validar l'esdeveniment i el text, i s'esborra si la publicació no es pot desar. En esborrar la publicació s'esborra primer el fitxer i després la fila: si el fitxer no es pot esborrar, la publicació es manté i la petició falla amb 503 `MEDIA_UNAVAILABLE`, de manera que tornar-ho a provar ho esborra tot (review de la PR #252). Al revés, la imatge quedaria pública sense cap fila per trobar-la.
 - **Proxy:** `client_max_body_size 6m` al proxy host (NPM deixa passar fins a 2.000 MB), perquè l'API no hagi d'escriure al disc una pujada enorme abans de rebutjar-la. El 413 del proxy porta el mateix problem+json que el de l'API (`IMAGE_TOO_LARGE`; review de la PR #252). Les capçaleres de `/media/` (`sandbox`, `nosniff`, de TG-89) no canvien.
 - **Permisos:** la imatge de l'API crea `/app/media` de l'`appuser`, i un volum nou n'hereta el propietari. El volum de producció, que ja existia, se li dona una sola vegada amb `chown` (README d'`infra`).
 
@@ -42,7 +42,7 @@ Una foto de mòbil porta metadades (EXIF, sovint la ubicació GPS), pot fer dese
 
 - Recodificar consumeix CPU de l'API (en un fil a part, `asyncio.to_thread`); amb 5 MB i 2.048 px és acceptable per al volum d'un projecte acadèmic.
 - Un JPEG es torna a comprimir (qualitat 85): es perd una mica de qualitat respecte de l'original.
-- Un fitxer que no es pot esborrar es queda al volum (es veu al log). Les imatges de les publicacions ocultades per moderació (TG-740) també s'hi queden: netejar-les és fora d'abast. En esborrar un compte a petició, el procediment de `infra/README.md` esborra les imatges de les seves publicacions (review de la PR #252).
+- Si no es pot desar una publicació, la seva imatge s'esborra; si tampoc es pot, es queda al volum (es veu al log), però cap fila no hi apunta. Les imatges de les publicacions ocultades per moderació (TG-740) també s'hi queden: netejar-les és fora d'abast. En esborrar un compte a petició, el procediment de `infra/README.md` esborra les imatges de les seves publicacions (review de la PR #252).
 - El cos *multipart* es llegeix a mà al router (FastAPI no admet dos tipus de cos en una ruta), i l'OpenAPI el descriu amb `openapi_extra`.
 
 ## Alternatives descartades
