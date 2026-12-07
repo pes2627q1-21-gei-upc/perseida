@@ -21,8 +21,8 @@ class PubSubModerationStatusNotifier:
     """``ModerationStatusNotifier`` over the internal channel of the author.
 
     It tells the effective status (that of the pending revision of a post, if it
-    has one) and nothing when the content is gone or waits again for a verdict
-    (the verdict was of an older version).
+    has one) and nothing when the content is gone, waits again for a verdict or
+    the verdict was of an older version of a post.
     """
 
     def __init__(
@@ -58,7 +58,8 @@ class PubSubModerationStatusNotifier:
         async with self._session_factory() as session:
             if item.kind is ContentKind.POST:
                 row = await session.get(PostRow, item.content_id)
-                if row is None:
+                # Same version criterion as ``SqlModeratedContent.load``.
+                if row is None or row.version != item.version:
                     return None
                 post = to_domain(row, author_name=None)
                 revision = post.pending_revision
