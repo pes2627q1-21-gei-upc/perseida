@@ -9,6 +9,9 @@ ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED"
 ACCOUNT_DELETED = "ACCOUNT_DELETED"
 # The account is active but its role is not one the route requires (require_role).
 INSUFFICIENT_ROLE = "INSUFFICIENT_ROLE"
+# The user is not allowed to act on that resource (e.g. deleting a story of someone
+# else, TG-68).
+FORBIDDEN = "FORBIDDEN"
 
 # NotFoundError (404): the user looked up (public profile, direct chat) does not exist
 # or was deleted.

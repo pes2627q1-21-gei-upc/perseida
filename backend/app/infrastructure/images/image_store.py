@@ -1,5 +1,7 @@
-"""Images of the posts on the local media volume (TG-96, ADR-0009).
+"""Images of the posts (TG-96) and of the 24-hour stories (TG-68) on the local media
+volume (ADR-0009).
 
+Each store keeps its files in its own folder of the volume (``posts``, ``stories``).
 nginx-proxy-manager serves the volume at ``/media/``; the API only writes to it.
 Every upload is decoded and encoded again, so what is stored is always a plain
 JPEG or PNG made here: no metadata (EXIF, GPS) and no bytes of the original.
@@ -23,7 +25,6 @@ _FORMATS = ("JPEG", "PNG", "WEBP")
 # Far above any photo of a phone (50 MP); refuses decompression bombs before decoding.
 _MAX_PIXELS = 60_000_000
 _JPEG_QUALITY = 85
-_FOLDER = "posts"
 _OPAQUE = 255
 
 
@@ -73,14 +74,18 @@ def _write(target: Path, data: bytes) -> None:
 
 
 class LocalImageStore:
-    """PostImageStore on a folder of the server: the ``media_data`` volume."""
+    """PostImageStore and StoryImageStore on the ``media_data`` volume.
 
-    def __init__(self, root: Path) -> None:
+    The files go under ``folder`` inside ``root``.
+    """
+
+    def __init__(self, root: Path, folder: str = "posts") -> None:
         self._root = root
+        self._folder = folder
 
     async def save(self, data: bytes) -> str:
         encoded, extension = await asyncio.to_thread(_reencode, data)
-        path = f"{_FOLDER}/{uuid.uuid7()}.{extension}"
+        path = f"{self._folder}/{uuid.uuid7()}.{extension}"
         try:
             await asyncio.to_thread(_write, self._root / path, encoded)
         except OSError as exc:

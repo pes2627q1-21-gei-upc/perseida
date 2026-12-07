@@ -1,0 +1,119 @@
+import logging
+import uuid
+from collections.abc import Callable
+from datetime import datetime
+
+from app.application.shared.error_codes import FORBIDDEN, RATE_LIMITED
+from app.application.shared.errors import (
+    ExternalServiceError,
+    ForbiddenError,
+    PayloadTooLargeError,
+    RateLimitedError,
+)
+from app.domain.shared.errors import NotFoundError
+from app.domain.shared.images import IMAGE_MAX_BYTES, IMAGE_TOO_LARGE
+from app.domain.stories.errors import STORY_NOT_FOUND
+from app.domain.stories.models import EventStory, StoryAuthor
+from app.domain.stories.ports import (
+    EventLookup,
+    StoryCreateRateLimiter,
+    StoryImageStore,
+    StoryRepository,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class StoryService:
+    """Application use cases of the 24-hour event stories (TG-68).
+
+    ``now`` is the clock: every expiry is decided with it, never with the system one.
+    """
+
+    def __init__(
+        self,
+        stories: StoryRepository,
+        events: EventLookup,
+        limiter: StoryCreateRateLimiter,
+        images: StoryImageStore,
+        now: Callable[[], datetime],
+    ) -> None:
+        self._stories = stories
+        self._events = events
+        self._limiter = limiter
+        self._images = images
+        self._now = now
+
+    async def _ensure_event(self, event_id: uuid.UUID) -> None:
+        if not await self._events.exists(event_id):
+            raise NotFoundError("EVENT_NOT_FOUND", f"Event {event_id} does not exist")
+
+    async def _check_create_rate(self, author_id: uuid.UUID) -> None:
+        # Fail open: Redis is only a cache (ADR-0005), so a down counter must not
+        # block publishing.
+        try:
+            allowed = await self._limiter.hit(author_id)
+        except ExternalServiceError:
+            logger.warning(
+                "Story rate limiter unavailable; allowing the publication",
+                exc_info=True,
+            )
+            return
+        if not allowed:
+            raise RateLimitedError(RATE_LIMITED)
+
+    async def create_story(
+        self, event_id: uuid.UUID, author: StoryAuthor, image: bytes
+    ) -> EventStory:
+        """Publish an image under an event, pending moderation, for 24 hours.
+
+        The image is stored only once the event exists and the rate limit allows it,
+        and removed again if the story cannot be saved.
+        """
+        if len(image) > IMAGE_MAX_BYTES:
+            raise PayloadTooLargeError(
+                IMAGE_TOO_LARGE, f"The image must be at most {IMAGE_MAX_BYTES} bytes"
+            )
+        await self._ensure_event(event_id)
+        await self._check_create_rate(author.id)
+        path = await self._images.save(image)
+        try:
+            story = EventStory.create(
+                event_id=event_id, author=author, image_path=path, now=self._now()
+            )
+            return await self._stories.create(story)
+        except Exception:
+            await self._discard_image(path)
+            raise
+
+    async def _discard_image(self, path: str) -> None:
+        # The story was never saved, so nothing points to the file: one left behind
+        # only takes space, and it is logged instead of hiding the original error.
+        try:
+            await self._images.delete(path)
+        except ExternalServiceError:
+            logger.warning("Could not delete the image %s", path, exc_info=True)
+
+    async def list_stories(
+        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> list[EventStory]:
+        """List the stories of an event that ``viewer_id`` can see now, newest first."""
+        await self._ensure_event(event_id)
+        return await self._stories.list_visible(event_id, viewer_id, self._now())
+
+    async def delete_story(self, story_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Delete a story that has not expired, and its image. Only its author can.
+
+        Raises:
+            ExternalServiceError: ``MEDIA_UNAVAILABLE`` if the image cannot be removed;
+                the story is then kept.
+        """
+        story = await self._stories.get_by_id(story_id)
+        if story is None or story.is_expired(self._now()):
+            raise NotFoundError(STORY_NOT_FOUND, f"Story {story_id} does not exist")
+        if not story.is_author(user_id):
+            raise ForbiddenError(FORBIDDEN, "Only the author can delete this story")
+        # The file goes first: if it cannot be removed the story stays, so deleting it
+        # again retries both; a file already gone is not an error.
+        await self._images.delete(story.image_path)
+        await self._stories.delete(story_id)

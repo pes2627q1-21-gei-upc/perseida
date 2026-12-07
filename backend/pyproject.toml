@@ -409,7 +409,7 @@ forbidden_modules = [
 # and share the image rules with the posts through app.domain.shared.images.
 name = "The stories do not import other features"
 type = "forbidden"
-source_modules = ["app.domain.stories"]
+source_modules = ["app.domain.stories", "app.application.stories"]
 forbidden_modules = [
     "app.domain.achievements",
     "app.domain.apod",
