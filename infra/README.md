@@ -22,7 +22,7 @@ flowchart TB
         PG[(postgres 18 + PostGIS)]
         VOL[(media volume)]
         NPM -- proxy_pass --> API
-        API -. async moderation, not wired yet .-> MOD
+        API -. async moderation worker, off in production .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL

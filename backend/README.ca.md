@@ -297,6 +297,16 @@ L'API no arrenca sense `NASA_API_KEY`. En producció ve del secret de GitHub `NA
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise només serveix HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Temps d'espera de cada petició (el que recomana Spotwise) |
 
+## Worker i client de moderació (TG-81, TG-101)
+
+L'API arrenca un worker de moderació (`app/application/moderation/worker.py`) com a tasca del `lifespan`. Treu la cua `moderation_queue` d'un en un, per ordre d'arribada, i aplica el veredicte del servei intern `moderation` (client a `app/infrastructure/moderation`). Amb `MODERATION_ENABLED=false` (per defecte, i a producció fins que hi hagi la cua de revisió humana) aprova el contingut encuat sense cridar el servei. Encès, és fail-closed: res no s'aprova sense veredicte. Els logs no porten contingut. Contracte i comportament: `obsidian_vault/arquitectura/components/moderation.md` i `obsidian_vault/arquitectura/model-de-domini.md`.
+
+| Variable | Per defecte | Significat |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | URL base `http` o `https`. Es rebutgen en carregar els ajustos: port o host invàlid, port 0, query, fragment, credencials o un espai inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Termini total d'una petició, sense l'espera del torn. Positiu i finit; el valor encara no està validat |
+| `MODERATION_ENABLED` | `false` | `true` avalua el contingut encuat amb el servei `moderation`; `false` l'aprova sense cridar el servei |
+
 ## Avaluació de la moderació de text (TG-101)
 
 `scripts/evaluate_moderation.py` envia d'una en una les frases de `tests/moderation_dataset/text.jsonl` al servei `moderation` i escriu un informe en Markdown amb les deteccions i els falsos positius per idioma i grup. S'executa a mà, mai a la CI, amb el servei en marxa.

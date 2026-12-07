@@ -61,7 +61,8 @@ class ModerationTarget(BaseModel):
 
 RETRY_BASE_DELAY = timedelta(seconds=5)
 RETRY_MAX_DELAY = timedelta(minutes=5)
-# Unexpected failures of an item after which a person reviews it (TG-81).
+# Attempts (any failure) from which an unexpected failure sends the item to
+# human review (TG-81).
 UNEXPECTED_FAILURE_LIMIT = 10
 # From this many failed attempts on, the doubled delay is past the cap.
 _CAPPED_FROM_ATTEMPTS = 6
