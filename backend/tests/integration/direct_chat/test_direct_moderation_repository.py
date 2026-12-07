@@ -14,6 +14,8 @@ import uuid
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import Insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.application.shared.errors import ForbiddenError
@@ -24,7 +26,10 @@ from app.domain.direct_chat.ports import (
     DirectMessageRepository,
     UserBlockRepository,
 )
+from app.domain.moderation.models import ContentKind
 from app.domain.shared.moderation import ModerationStatus
+from app.infrastructure.direct_chat import repository as direct_repository
+from app.infrastructure.moderation.queue_repository import enqueue_statement
 from tests.integration.direct_chat.test_direct_chat_repository import (  # noqa: F401
     NOW,
     _message,
@@ -49,6 +54,8 @@ QUEUED_FOR = text(
     "SELECT content_type, content_id, version FROM moderation_queue"
     " WHERE content_id = :id ORDER BY id"
 )
+STORED_MESSAGES = text("SELECT count(*) FROM direct_messages WHERE id = :id")
+QUEUE_VERSION_CHECK = "ck_moderation_queue_version"
 OUTBOX_ROWS_OF = text(
     "SELECT count(*) FROM direct_message_outbox WHERE message_id = :id"
 )
@@ -65,6 +72,17 @@ async def _queued(
 async def _outbox_rows(database: AsyncEngine, message_id: uuid.UUID) -> int:
     async with database.connect() as connection:
         return int(await connection.scalar(OUTBOX_ROWS_OF, {"id": message_id}) or 0)
+
+
+async def _stored_messages(database: AsyncEngine, message_id: uuid.UUID) -> int:
+    async with database.connect() as connection:
+        return int(await connection.scalar(STORED_MESSAGES, {"id": message_id}) or 0)
+
+
+def _invalid_enqueue(kind: ContentKind, content_id: uuid.UUID, version: int) -> Insert:
+    # Version 0 breaks the CHECK of moderation_queue: a real failure of the queue
+    # insert, inside the transaction of the message and its outbox row.
+    return enqueue_statement(kind, content_id, 0)
 
 
 async def _stored_status(database: AsyncEngine, message_id: uuid.UUID) -> str | None:
@@ -222,3 +240,26 @@ async def test_tg81_t3_a_message_to_a_blocked_conversation_queues_nothing(
     assert exc_info.value.code == USER_BLOCKED
     assert await _queued(engine, message.id) == []
     assert await _outbox_rows(engine, message.id) == 0
+
+
+async def test_tg81_t3_a_failed_queue_insert_rolls_back_the_message_and_its_outbox(
+    conversations: DirectConversationRepository,  # noqa: F811
+    messages: DirectMessageRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+    engine: AsyncEngine,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Guard: message, outbox row and queue row share one transaction, so if the
+    # queue insert fails nothing is stored nor delivered.
+    one, other = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(one.id, other.id)
+    message = _message(conversation, one.id, NOW)
+    monkeypatch.setattr(direct_repository, "enqueue_statement", _invalid_enqueue)
+
+    with pytest.raises(IntegrityError) as exc_info:
+        await messages.add(message, origin="o1")
+
+    assert QUEUE_VERSION_CHECK in str(exc_info.value.orig)
+    assert await _stored_messages(engine, message.id) == 0
+    assert await _outbox_rows(engine, message.id) == 0
+    assert await _queued(engine, message.id) == []
