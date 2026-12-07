@@ -496,9 +496,8 @@ Después, responde la petición desde el correo del equipo.
 
 La API guarda las imágenes de las publicaciones en el volumen `media_data` (`/app/media/posts/`), y NPM las sirve en `/media/posts/...` con las cabeceras de `static.conf`. NPM acepta cuerpos de hasta 2000 MB (su `nginx.conf`); `security-headers.conf` lo rebaja a 6 MB (`client_max_body_size`: una imagen de 5 MB y su texto), de modo que una subida mayor recibe `413` del proxy antes de llegar a la API, con el mismo problem+json y el mismo código que la API (`IMAGE_TOO_LARGE`). La `location` de /api/events de `rate-limit.conf` repite este `error_page`, porque nginx descarta los heredados en una `location` que tiene los suyos.
 
-- **Tras el primer despliegue que lo traiga:**
-  1. Vuelve a pegar `security-headers.conf` y `rate-limit.conf` en *Advanced* (sustituye sus bloques): el segundo usa la `location` del 413 del primero.
-  2. Da el volumen al usuario de la API, una sola vez. La imagen crea `/app/media` del `appuser` (uid 1001) y un volumen nuevo hereda ese propietario, pero `perseida_media_data` ya existe desde TG-89 y puede ser de root:
+- El CD instala a la vez los `security-headers.conf` y `rate-limit.conf` nuevos (issue #819): el segundo usa la `location` del 413 del primero.
+- **Tras el primer despliegue que lo traiga**, da el volumen al usuario de la API, una sola vez. La imagen crea `/app/media` del `appuser` (uid 1001) y un volumen nuevo hereda ese propietario, pero `perseida_media_data` ya existe desde TG-89 y puede ser de root:
 
      ```bash
      cd /opt/perseida
