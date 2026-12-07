@@ -39,6 +39,7 @@ import {
   useSubscriptionErrors,
   useToggleSubscription,
 } from '../hooks/useSubscriptions';
+import { AddToCalendarButton } from './AddToCalendarButton';
 import { EventOrb } from './EventOrb';
 import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
@@ -274,6 +275,7 @@ function SheetBody({
               </Text>
             </Pressable>
           )}
+          <AddToCalendarButton eventId={event.id} />
           {onShowOutings && (
             <QuietButton
               label={t('events.sheet.outings')}
@@ -394,6 +396,7 @@ function Body({
   if (outing) return <OutingSheetBody outing={outing} onOpenOuting={onOpenOuting} {...rest} />;
   return event ? (
     <SheetBody
+      key={event.id}
       event={event}
       onShowMeetingPoints={onShowMeetingPoints}
       onShowZones={onShowZones}

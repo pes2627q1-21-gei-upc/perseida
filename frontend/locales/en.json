@@ -457,6 +457,7 @@
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
     "SHARE_FAILED": "We couldn't open the share menu. Please try again.",
+    "SHARING_UNAVAILABLE": "This device can't open the share sheet. Try from another one.",
     "REMINDER_EVENT_UNAVAILABLE": "This event is no longer available.",
     "OUTING_TITLE_EMPTY": "Give the outing a title.",
     "OUTING_TITLE_TOO_LONG": "The title can be at most 120 characters.",
@@ -495,7 +496,10 @@
     "MINIGAME_CHALLENGE_EXPIRED": "This challenge has expired.",
     "MINIGAME_ALREADY_PLAYED": "You've already played this challenge.",
     "MINIGAME_NOT_STARTED": "The game hasn't started. Open the challenge again.",
-    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again."
+    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again.",
+    "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
+    "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
+    "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while."
   },
   "events": {
     "category": {
@@ -546,6 +550,11 @@
       "meetingPoints": "Meeting points",
       "zones": "Places to observe",
       "details": "Technical sheet"
+    },
+    "calendar": {
+      "add": "Add to calendar",
+      "preparing": "Preparing...",
+      "retry": "Try again"
     },
     "status": {
       "active": "Happening now"
@@ -805,7 +814,10 @@
       "hint": "Share observations and tips with the community.",
       "label": "Your post",
       "publish": "Post",
-      "save": "Save"
+      "save": "Save",
+      "addPhoto": "Add a photo",
+      "removePhoto": "Remove the photo",
+      "photoPreview": "Photo to be added to the post"
     },
     "item": {
       "anonymous": "User #{{tag}}",
@@ -814,7 +826,8 @@
       "deleteHint": "Asks for confirmation before deleting the post",
       "edit": "Edit",
       "editHint": "Edits the text of your post",
-      "edited": "edited"
+      "edited": "edited",
+      "photo": "Photo of the post by {{author}}"
     },
     "list": {
       "empty": "No posts yet. Share the first one!",

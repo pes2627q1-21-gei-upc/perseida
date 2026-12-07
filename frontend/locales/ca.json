@@ -457,6 +457,7 @@
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
     "SHARE_FAILED": "No s'ha pogut obrir el menú de compartir. Torna-ho a provar.",
+    "SHARING_UNAVAILABLE": "Aquest dispositiu no pot obrir el menú de compartir. Prova-ho des d'un altre.",
     "REMINDER_EVENT_UNAVAILABLE": "Aquest esdeveniment ja no està disponible.",
     "OUTING_TITLE_EMPTY": "Posa un títol a la sortida.",
     "OUTING_TITLE_TOO_LONG": "El títol pot tenir com a màxim 120 caràcters.",
@@ -495,7 +496,10 @@
     "MINIGAME_CHALLENGE_EXPIRED": "Aquest repte ha caducat.",
     "MINIGAME_ALREADY_PLAYED": "Ja has jugat aquest repte.",
     "MINIGAME_NOT_STARTED": "La partida no ha començat. Torna a obrir el repte.",
-    "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar."
+    "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar.",
+    "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
+    "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
+    "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona."
   },
   "events": {
     "category": {
@@ -546,6 +550,11 @@
       "meetingPoints": "Punts de trobada",
       "zones": "Zones per observar",
       "details": "Fitxa tècnica"
+    },
+    "calendar": {
+      "add": "Afegeix al calendari",
+      "preparing": "Preparant...",
+      "retry": "Torna-ho a provar"
     },
     "status": {
       "active": "Actiu ara"
@@ -805,7 +814,10 @@
       "hint": "Comparteix observacions i consells amb la comunitat.",
       "label": "La teva publicació",
       "publish": "Publica",
-      "save": "Desa"
+      "save": "Desa",
+      "addPhoto": "Afegeix una foto",
+      "removePhoto": "Treu la foto",
+      "photoPreview": "Foto que s’afegirà a la publicació"
     },
     "item": {
       "anonymous": "Usuari/a #{{tag}}",
@@ -814,7 +826,8 @@
       "deleteHint": "Demana confirmació abans d'esborrar la publicació",
       "edit": "Edita",
       "editHint": "Edita el text de la teva publicació",
-      "edited": "editada"
+      "edited": "editada",
+      "photo": "Foto de la publicació de {{author}}"
     },
     "list": {
       "empty": "Encara no hi ha publicacions. Comparteix la primera!",

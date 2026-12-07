@@ -74,6 +74,8 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai|ADR-0041 Moderació local asíncrona]]
 - [[0042-una-connexio-de-pub-sub-per-proces|ADR-0042 Una connexió de pub/sub per procés]]
 - [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura|ADR-0043 Dades tècniques dels esdeveniments: JSONB, càlcul en lectura i circumstàncies locals]]
+- [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044 Imatges de les publicacions al volum de media]]
+- [[0045-configuracio-avancada-de-npm-desplegada-pel-cd|ADR-0045 Configuració avançada del proxy host desplegada pel CD]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 

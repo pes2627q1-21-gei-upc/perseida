@@ -37,6 +37,10 @@ Tancar la traducció del panell (US d'auditoria): selector d'idioma a la barra, 
 - [[2026-12-05-tg-95-push-unavailable-sense-text]]
 - [[2026-12-05-tg-95-regio-viva-visible]]
 
+## Actualització 2026-12-07
+
+Fusionat `develop` a la branca de la PR #256: un sol conflicte, al frontmatter de [[frontend]] (llista `us` amb TG-95 i TG-76). `tsc` i els tests relacionats passen; `UserActions.test.tsx` va superar el temps límit un cop dins l'execució completa i passa tot sol.
+
 ## Pendent
 
 - Comprovació visual a la web per part de Raquel: barra a 360 px i en portàtil, quatre temes, text al 200 % i desplegable obert.

@@ -191,3 +191,29 @@ def test_post_cursor_and_page() -> None:
 def test_an_author_may_have_no_name() -> None:
     # Sense display_name, el nom public es null: mai el correu (TG-628, dades personals)
     assert PostAuthor(id=AUTHOR_ID, name=None).name is None
+
+
+# --- Imatge opcional (TG-96) ---
+
+
+def test_tg96_a_post_has_no_image_unless_given_one() -> None:
+    assert _post().image_path is None
+
+
+def test_tg96_a_post_keeps_the_path_of_its_image() -> None:
+    post = Post.create(
+        event_id=EVENT_ID, author=_author(), text="Lluna", image_path="posts/a.jpg"
+    )
+
+    assert post.image_path == "posts/a.jpg"
+
+
+def test_tg96_editing_a_post_changes_the_text_and_keeps_the_image() -> None:
+    post = Post.create(
+        event_id=EVENT_ID, author=_author(), text="Lluna", image_path="posts/a.jpg"
+    )
+
+    edited = post.edit("Lluna plena")
+
+    assert edited.text == "Lluna plena"
+    assert edited.image_path == "posts/a.jpg"

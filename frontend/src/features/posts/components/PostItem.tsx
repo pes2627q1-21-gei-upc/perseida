@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
@@ -10,6 +10,7 @@ import { UserName } from '../../profile/components/UserName';
 import { ContentMenu } from '../../reports/components/ContentMenu';
 import type { Post } from '../api/posts';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
+import { mediaUrl } from '../postImage';
 import { PostForm } from './PostForm';
 
 interface Props {
@@ -26,6 +27,10 @@ type Mode = 'view' | 'edit' | 'confirmDelete';
 
 /** Characters of the author id that tell apart two authors without a profile name. */
 const TAG_LENGTH = 6;
+/** Frame of a photo while it loads (TG-96). */
+const PHOTO_RATIO = 4 / 3;
+/** The photo never takes more than this height, whatever its proportion. */
+const PHOTO_MAX_HEIGHT = 320;
 
 /**
  * One post of an event: author, date and text. The text is always plain text, never markup
@@ -38,6 +43,9 @@ export function PostItem({ eventId, post, own }: Props) {
   const [mode, setMode] = useState<Mode>('view');
   const update = useUpdatePost(eventId);
   const remove = useDeletePost(eventId);
+
+  const photoUrl = mediaUrl(post.image_url);
+  const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
 
   const meta = [
     // Without a profile name: a generic name plus the end of the id (random in a UUIDv7),
@@ -99,6 +107,19 @@ export function PostItem({ eventId, post, own }: Props) {
         </Text>
       )}
 
+      {photoUrl && (
+        <Image
+          source={{ uri: photoUrl }}
+          accessibilityLabel={t('posts.item.photo', { author: meta[0] })}
+          resizeMode="contain"
+          // Until it loads, a 4:3 frame; then the proportion of the photo itself.
+          onLoad={({ nativeEvent: { source } }) => {
+            if (source.width > 0 && source.height > 0) setPhotoRatio(source.width / source.height);
+          }}
+          style={[styles.photo, { aspectRatio: photoRatio, borderRadius: radii.md }]}
+        />
+      )}
+
       {own === false && (
         <View style={styles.report}>
           <ContentMenu contentType="post" contentId={post.id} />
@@ -154,6 +175,7 @@ export function PostItem({ eventId, post, own }: Props) {
 }
 
 const styles = StyleSheet.create({
+  photo: { width: '100%', maxHeight: PHOTO_MAX_HEIGHT },
   card: { borderWidth: 1 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' },
   report: { alignItems: 'flex-end' },
