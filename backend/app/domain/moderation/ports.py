@@ -99,3 +99,11 @@ class StoredImages(Protocol):
             ExternalServiceError: if the file cannot be read.
         """
         ...
+
+
+class ApprovedContentListener(Protocol):
+    """Told of the content the worker approves (TG-81); best effort."""
+
+    async def approved(self, item: QueueItem) -> None:
+        """Content approved by the worker; best effort."""
+        ...

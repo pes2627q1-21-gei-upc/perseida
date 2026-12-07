@@ -190,6 +190,29 @@ class SqlChatRepository:
                     CHAT_ROOM_NOT_FOUND, f"Room {message.room_id} does not exist"
                 ) from None
 
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        statement = (
+            select(ChatMessageRow, col(UserRow.display_name), ChatRoomRow)
+            .join(UserRow, col(UserRow.id) == col(ChatMessageRow.author_id))
+            .join(ChatRoomRow, col(ChatRoomRow.id) == col(ChatMessageRow.room_id))
+            .outerjoin(OutingRow, col(OutingRow.id) == col(ChatRoomRow.outing_id))
+            .where(
+                col(ChatMessageRow.id) == message_id,
+                col(ChatMessageRow.moderation_status) == ModerationStatus.APPROVED,
+                col(ChatMessageRow.hidden_at).is_(None),
+                col(OutingRow.hidden_at).is_(None),
+            )
+        )
+        with database_errors():
+            async with self._session_factory() as session:
+                record = (await session.execute(statement)).one_or_none()
+        if record is None:
+            return None
+        room = _room(record[2])
+        return _message(record[0], record[1]), room.target
+
     async def page(
         self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
     ) -> ChatRepositoryPage:

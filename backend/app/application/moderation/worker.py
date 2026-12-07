@@ -15,6 +15,7 @@ from app.domain.moderation.models import (
     retry_delay,
 )
 from app.domain.moderation.ports import (
+    ApprovedContentListener,
     ContentEvaluator,
     ModeratedContent,
     ModerationQueue,
@@ -46,6 +47,7 @@ class ModerationWorker:
         images: StoredImages,
         evaluator: ContentEvaluator | None,
         *,
+        listener: ApprovedContentListener,
         now: Callable[[], datetime] = _utc_now,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         poll_seconds: float = 1.0,
@@ -54,6 +56,7 @@ class ModerationWorker:
         self._content = content
         self._images = images
         self._evaluator = evaluator
+        self._listener = listener
         self._now = now
         self._sleep = sleep
         self._poll_seconds = poll_seconds
@@ -82,7 +85,20 @@ class ModerationWorker:
         # Completed only after the verdict: a crash in between takes the item
         # again, and ``load`` then finds nothing to wait for.
         await self._content.apply(item, verdict, now=self._now())
+        if verdict is Verdict.ALLOW:
+            await self._tell_approved(item)
         await self._queue.complete(item.id)
+
+    async def _tell_approved(self, item: QueueItem) -> None:
+        try:
+            await self._listener.approved(item)
+        except Exception as error:
+            logger.warning(
+                "approved content not announced: kind=%s content_id=%s error=%s",
+                item.kind.value,
+                item.content_id,
+                type(error).__name__,
+            )
 
     async def _after_unexpected(self, item: QueueItem, error: Exception) -> None:
         """Postpone the item; from the 10th failure on, send it to human review so

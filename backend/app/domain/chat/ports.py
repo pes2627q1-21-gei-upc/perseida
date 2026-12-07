@@ -54,6 +54,12 @@ class ChatRepository(Protocol):
         """
         ...
 
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        """The message and the target of its room if it is approved and visible."""
+        ...
+
     async def page(
         self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
     ) -> ChatRepositoryPage:

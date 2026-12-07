@@ -36,6 +36,7 @@ from app.domain.shared.errors import (
     ConflictError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.shared.ports import PubSub, SendRateLimiter
 
 logger = logging.getLogger(__name__)
@@ -128,9 +129,11 @@ class ChatService:
         if existing is not None:
             if existing.room_id != room.id or existing.text != message.text:
                 raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
-            # A hidden message is never fanned out again (TG-740).
-            if existing.hidden or await self._was_published_recently(
-                user_id, client_message_id
+            # Only an approved, visible message is fanned out again (TG-740, TG-81).
+            if (
+                existing.moderation_status is not ModerationStatus.APPROVED
+                or existing.hidden
+                or await self._was_published_recently(user_id, client_message_id)
             ):
                 return existing
             await self._publish(existing, target, origin)
@@ -142,8 +145,6 @@ class ChatService:
         if stored.room_id != message.room_id or stored.text != message.text:
             # A concurrent send won the key with another room or text.
             raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
-        await self._publish(stored, target, origin)
-        await self._mark_published(user_id, client_message_id)
         return stored
 
     async def _was_published_recently(
@@ -168,22 +169,7 @@ class ChatService:
     async def _publish(
         self, message: ChatMessage, target: RoomTarget, origin: str | None
     ) -> None:
-        """Fan the stored message out; on failure it stays stored (history)."""
-        room = target.room_name
-        frame = Frame(
-            type=FrameType.MESSAGE,
-            room=room,
-            # The key is only meaningful to its author: do not expose it needlessly.
-            # A live message is never hidden (TG-740): the frame keeps its fields.
-            payload=message.model_dump(
-                mode="json", exclude={"client_message_id", "hidden"}
-            ),
-        )
-        envelope = {"from": origin, "frame": frame.model_dump(mode="json")}
-        try:
-            await self._pubsub.publish(room_channel(room), json.dumps(envelope))
-        except ExternalServiceError as exc:
-            raise ExternalServiceError(PUBSUB_UNAVAILABLE) from exc
+        await publish_message(self._pubsub, message, target, origin)
 
     async def history(
         self,
@@ -212,3 +198,39 @@ class ChatService:
 
     async def list_rooms(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:
         return await self._repository.list_rooms_of(user_id)
+
+
+async def publish_message(
+    pubsub: PubSub, message: ChatMessage, target: RoomTarget, origin: str | None
+) -> None:
+    """Fan the stored message out; on failure it stays stored (history)."""
+    room = target.room_name
+    frame = Frame(
+        type=FrameType.MESSAGE,
+        room=room,
+        # The key is only meaningful to its author: do not expose it needlessly.
+        # A live message is never hidden (TG-740): the frame keeps its fields.
+        payload=message.model_dump(
+            mode="json", exclude={"client_message_id", "hidden"}
+        ),
+    )
+    envelope = {"from": origin, "frame": frame.model_dump(mode="json")}
+    try:
+        await pubsub.publish(room_channel(room), json.dumps(envelope))
+    except ExternalServiceError as exc:
+        raise ExternalServiceError(PUBSUB_UNAVAILABLE) from exc
+
+
+class ApprovedMessagePublisher:
+    """Fans out a chat message once the moderation worker approves it (TG-81)."""
+
+    def __init__(self, repository: ChatRepository, pubsub: PubSub) -> None:
+        self._repository = repository
+        self._pubsub = pubsub
+
+    async def publish(self, message_id: uuid.UUID) -> None:
+        found = await self._repository.find_approved(message_id)
+        if found is None:
+            return
+        message, target = found
+        await publish_message(self._pubsub, message, target, None)
