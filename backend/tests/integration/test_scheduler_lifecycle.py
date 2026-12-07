@@ -1,11 +1,13 @@
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Callable, Coroutine, Iterator
+from typing import Any
 
+import pydantic
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.application.health.health_service import HealthService
 from app.infrastructure.health.dependencies import get_health_service
@@ -267,3 +269,64 @@ async def test_tg81_the_lifespan_runs_the_moderation_worker_and_cancels_it(
         assert cancelled.is_set() is False
 
     assert cancelled.is_set() is True
+
+
+async def test_tg81_the_engine_hides_the_sql_parameters_of_its_errors(
+    app: FastAPI,
+) -> None:
+    # TG-81 criteri 11: an SQL error never quotes the content it was writing.
+    async with app.router.lifespan_context(app):
+        engine = app.state.session_factory.kw["bind"]
+
+    assert isinstance(engine, AsyncEngine)
+    assert engine.sync_engine.hide_parameters is True
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [("MODERATION_URL", "ftp://moderation.test"), ("POSTS_WRITE_RATE_LIMIT", "0")],
+    ids=["moderation", "posts"],
+)
+async def test_tg81_invalid_settings_fail_before_anything_is_created_or_started(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, variable: str, value: str
+) -> None:
+    # TG-81 criteri 14: a wrong setting stops the start before Redis, the engine,
+    # the outbox or the moderation worker exist.
+    from app.application.moderation.worker import ModerationWorker
+    from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
+
+    monkeypatch.setenv(variable, value)
+    created: list[str] = []
+
+    async def idle() -> None:
+        return None
+
+    def tracking_run(name: str) -> Callable[[object], Coroutine[Any, Any, None]]:
+        # Recorded when run() is called, before any task could start it.
+        def run(_self: object) -> Coroutine[Any, Any, None]:
+            created.append(name)
+            return idle()
+
+        return run
+
+    real_from_url = Redis.from_url
+
+    def tracking_from_url(*args: Any, **kwargs: Any) -> Redis:
+        created.append("redis")
+        return real_from_url(*args, **kwargs)
+
+    def tracking_create_engine(*args: Any, **kwargs: Any) -> AsyncEngine:
+        created.append("engine")
+        return create_async_engine(*args, **kwargs)
+
+    monkeypatch.setattr(DirectOutboxDispatcher, "run", tracking_run("outbox"))
+    monkeypatch.setattr(ModerationWorker, "run", tracking_run("moderation"))
+    monkeypatch.setattr(Redis, "from_url", tracking_from_url)
+    monkeypatch.setattr("app.main.create_async_engine", tracking_create_engine)
+
+    with pytest.raises(pydantic.ValidationError) as caught:
+        async with app.router.lifespan_context(app):
+            pass
+
+    assert variable.lower() in str(caught.value)
+    assert created == []
