@@ -155,6 +155,7 @@ class PostService:
         *,
         cursor: str | None = None,
         limit: int = 20,
+        reader_id: uuid.UUID,
     ) -> PostPage:
         """List posts of an event, sorted newest first, cursor-paginated."""
         if not await self._events.exists(event_id):
@@ -162,7 +163,7 @@ class PostService:
         clamped_limit = max(1, min(limit, 50))
         decoded_cursor = _decode_cursor(cursor) if cursor is not None else None
         repo_page = await self._posts.list_by_event(
-            event_id, before=decoded_cursor, limit=clamped_limit
+            event_id, before=decoded_cursor, limit=clamped_limit, reader_id=reader_id
         )
         next_cursor = (
             _encode_cursor(repo_page.next_cursor)

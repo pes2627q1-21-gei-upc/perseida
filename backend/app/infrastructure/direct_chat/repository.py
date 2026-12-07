@@ -2,7 +2,17 @@ import uuid
 from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import case, delete, exists, func, or_, select, true, update
+from sqlalchemy import (
+    ColumnElement,
+    case,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col, tuple_
@@ -23,6 +33,7 @@ from app.domain.direct_chat.models import (
 )
 from app.domain.moderation.models import ContentKind
 from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.direct_chat.tables import (
     DirectConversationRow,
     DirectMessageOutboxRow,
@@ -48,6 +59,14 @@ def _message(row: DirectMessageRow) -> DirectMessage:
 def _aware(value: datetime | None) -> None:
     if value is not None and (value.tzinfo is None or value.utcoffset() is None):
         raise ValidationError(VALIDATION_ERROR, "The time must have a time zone")
+
+
+def _visible_to(reader_id: uuid.UUID) -> ColumnElement[bool]:
+    # TG-81: the others see only the approved messages; the sender, all of hers.
+    return or_(
+        col(DirectMessageRow.moderation_status) == ModerationStatus.APPROVED,
+        col(DirectMessageRow.sender_id) == reader_id,
+    )
 
 
 class SqlDirectConversationRepository:
@@ -150,7 +169,8 @@ class SqlDirectConversationRepository:
         last = (
             select(DirectMessageRow)
             .where(
-                col(DirectMessageRow.conversation_id) == col(DirectConversationRow.id)
+                col(DirectMessageRow.conversation_id) == col(DirectConversationRow.id),
+                _visible_to(user_id),
             )
             .order_by(
                 col(DirectMessageRow.sent_at).desc(), col(DirectMessageRow.id).desc()
@@ -171,6 +191,7 @@ class SqlDirectConversationRepository:
             .where(
                 col(DirectMessageRow.conversation_id) == col(DirectConversationRow.id),
                 col(DirectMessageRow.sender_id) != user_id,
+                col(DirectMessageRow.moderation_status) == ModerationStatus.APPROVED,
                 or_(mark.is_(None), col(DirectMessageRow.sent_at) > mark),
             )
             .correlate(DirectConversationRow)
@@ -227,6 +248,7 @@ class SqlDirectConversationRepository:
                     sent_at=row.sent_at,
                     client_message_id=row.client_message_id,
                     hidden=row.hidden_at is not None,
+                    moderation_status=ModerationStatus(row.moderation_status),
                 ),
                 unread_count=row.unread,
                 other_display_name=row.other_display_name,
@@ -323,12 +345,17 @@ class SqlDirectMessageRepository:
         return _message(row)
 
     async def page(
-        self, conversation_id: uuid.UUID, before: DirectCursor | None, limit: int
+        self,
+        conversation_id: uuid.UUID,
+        before: DirectCursor | None,
+        limit: int,
+        reader_id: uuid.UUID,
     ) -> DirectMessagePage:
         if limit < 1:
             raise ValueError("limit must be >= 1")
         statement = select(DirectMessageRow).where(
-            col(DirectMessageRow.conversation_id) == conversation_id
+            col(DirectMessageRow.conversation_id) == conversation_id,
+            _visible_to(reader_id),
         )
         if before is not None:
             statement = statement.where(

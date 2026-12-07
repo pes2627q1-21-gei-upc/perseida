@@ -87,7 +87,7 @@ class ChatService:
     ) -> ChatRoomSummary:
         """Return the room of the target, as in the list, with its latest message."""
         room = await self.get_or_create_room(user_id, target)
-        newest = await self._repository.page(room.id, None, 1)
+        newest = await self._repository.page(room.id, None, 1, user_id)
         return ChatRoomSummary(
             room=room, last_message=newest.messages[0] if newest.messages else None
         )
@@ -186,7 +186,7 @@ class ChatService:
         if before is not None:
             sent_at, message_id = decode_cursor(before, CHAT_INVALID_CURSOR)
             cursor = ChatCursor(sent_at=sent_at, id=message_id)
-        page = await self._repository.page(room.id, cursor, limit)
+        page = await self._repository.page(room.id, cursor, limit, user_id)
         return ChatMessagePage(
             messages=page.messages,
             next_cursor=(

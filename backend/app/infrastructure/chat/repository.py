@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import Select, exists, select, true, union_all
+from sqlalchemy import Select, exists, or_, select, true, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -214,12 +214,22 @@ class SqlChatRepository:
         return _message(record[0], record[1]), room.target
 
     async def page(
-        self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
+        self,
+        room_id: uuid.UUID,
+        before: ChatCursor | None,
+        limit: int,
+        reader_id: uuid.UUID,
     ) -> ChatRepositoryPage:
         if limit < 1:
             raise ValueError("limit must be >= 1")
         # The index (room_id, sent_at DESC, id DESC) serves filter and order.
-        statement = select(ChatMessageRow).where(col(ChatMessageRow.room_id) == room_id)
+        statement = select(ChatMessageRow).where(
+            col(ChatMessageRow.room_id) == room_id,
+            or_(
+                col(ChatMessageRow.moderation_status) == ModerationStatus.APPROVED,
+                col(ChatMessageRow.author_id) == reader_id,
+            ),
+        )
         if before is not None:
             statement = statement.where(
                 tuple_(col(ChatMessageRow.sent_at), col(ChatMessageRow.id))
@@ -257,7 +267,13 @@ class SqlChatRepository:
         # reads the history index.
         last = (
             select(ChatMessageRow)
-            .where(col(ChatMessageRow.room_id) == col(ChatRoomRow.id))
+            .where(
+                col(ChatMessageRow.room_id) == col(ChatRoomRow.id),
+                or_(
+                    col(ChatMessageRow.moderation_status) == ModerationStatus.APPROVED,
+                    col(ChatMessageRow.author_id) == user_id,
+                ),
+            )
             .order_by(col(ChatMessageRow.sent_at).desc(), col(ChatMessageRow.id).desc())
             .limit(1)
             .lateral("last_message")
@@ -297,6 +313,7 @@ class SqlChatRepository:
                 last.c.sent_at.label("sent_at"),
                 last.c.client_message_id.label("client_message_id"),
                 last.c.hidden_at.label("hidden_at"),
+                last.c.moderation_status.label("moderation_status"),
             )
             .select_from(ChatRoomRow)
             .outerjoin(last, true())
@@ -330,6 +347,7 @@ class SqlChatRepository:
                         sent_at=row.sent_at,
                         client_message_id=row.client_message_id,
                         hidden=row.hidden_at is not None,
+                        moderation_status=ModerationStatus(row.moderation_status),
                     )
                 ),
             )

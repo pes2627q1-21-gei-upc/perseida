@@ -239,7 +239,7 @@ class DirectChatService:
         if before is not None:
             sent_at, id_ = decode_cursor(before, VALIDATION_ERROR)
             cursor = DirectCursor(sent_at=sent_at, id=id_)
-        page = await self._messages.page(conversation_id, cursor, limit)
+        page = await self._messages.page(conversation_id, cursor, limit, user_id)
         next_cursor = page.next_cursor
         return DirectHistoryPage(
             items=page.messages,

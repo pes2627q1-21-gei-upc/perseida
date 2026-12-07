@@ -101,9 +101,14 @@ class DirectMessageRepository(Protocol):
         ...
 
     async def page(
-        self, conversation_id: uuid.UUID, before: DirectCursor | None, limit: int
+        self,
+        conversation_id: uuid.UUID,
+        before: DirectCursor | None,
+        limit: int,
+        reader_id: uuid.UUID,
     ) -> DirectMessagePage:
-        """Return newest first by (sent_at, id), before the exclusive key.
+        """Return newest first by (sent_at, id), before the exclusive key: the
+        approved messages and the own ones of ``reader_id`` (TG-81).
 
         Raises:
             ExternalServiceError: if the database is unavailable.
