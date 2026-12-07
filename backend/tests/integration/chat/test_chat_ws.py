@@ -31,6 +31,9 @@ approval can be told apart. Moderation is off here (``MODERATION_ENABLED`` false
 the default), so each step approves. One test (``live_harness``) keeps the real
 loop of the lifespan to check that it broadcasts by itself.
 
+TG-81 task 6/8 (#712): the author also gets a frame ``moderation.status`` with each
+verdict; the sockets of ``Harness.connect`` drop it (see ``_hide_verdicts``).
+
 Error codes fixed by these tests for the WebSocket (as frames ``error`` whose
 ``payload.code`` is the domain code unchanged): ``CHAT_MESSAGE_EMPTY``,
 ``CHAT_MESSAGE_TOO_LONG``, ``FORBIDDEN``, ``RATE_LIMITED``, ``PUBSUB_UNAVAILABLE``
@@ -47,7 +50,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import uuid4
 
 import pytest
@@ -96,6 +99,7 @@ SET_DISPLAY_NAME = text("UPDATE users SET display_name = :name WHERE id = :id")
 BROADCAST_TIMEOUT_SECONDS = 5.0
 # More steps than any test queues: a queue that never empties fails the test.
 MODERATION_MAX_STEPS = 50
+VERDICT_FRAME = "moderation.status"
 
 INSERT_EVENT = text(
     "INSERT INTO astronomical_events"
@@ -201,6 +205,22 @@ class SteppedWorker:
 
 
 BUILD_MODERATION_WORKER = build_moderation_worker
+
+
+def _hide_verdicts(ws: WebSocketTestSession) -> None:
+    """TG-81 (#712): the author gets a frame ``moderation.status`` for each verdict
+    of her content, on a channel of its own, so in no fixed order with the frames
+    these tests wait for. They are not about it (that frame is checked in
+    ``test_moderation_status_ws.py``): the sockets of the harness drop it."""
+    receive = ws.receive_json
+
+    def receive_json(mode: Literal["text", "binary"] = "text") -> Any:
+        while True:
+            frame = receive(mode)
+            if not (isinstance(frame, dict) and frame.get("type") == VERDICT_FRAME):
+                return frame
+
+    ws.receive_json = receive_json  # type: ignore[method-assign]
 
 
 def receive_within(
@@ -323,6 +343,7 @@ class Harness:
         ws = stack.enter_context(self.client.websocket_connect(URL))
         ws.send_json({"type": "auth", "token": self.tokens[name]})
         assert ws.receive_json() == {"type": "auth", "payload": {}}
+        _hide_verdicts(ws)
         return ws
 
     @staticmethod

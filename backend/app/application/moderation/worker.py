@@ -19,6 +19,7 @@ from app.domain.moderation.ports import (
     ContentEvaluator,
     ModeratedContent,
     ModerationQueue,
+    ModerationStatusNotifier,
     StoredImages,
 )
 from app.domain.shared.errors import ValidationError
@@ -48,6 +49,7 @@ class ModerationWorker:
         evaluator: ContentEvaluator | None,
         *,
         listener: ApprovedContentListener,
+        notifier: ModerationStatusNotifier,
         now: Callable[[], datetime] = _utc_now,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         poll_seconds: float = 1.0,
@@ -57,6 +59,7 @@ class ModerationWorker:
         self._images = images
         self._evaluator = evaluator
         self._listener = listener
+        self._notifier = notifier
         self._now = now
         self._sleep = sleep
         self._poll_seconds = poll_seconds
@@ -87,6 +90,7 @@ class ModerationWorker:
         await self._content.apply(item, verdict, now=self._now())
         if verdict is Verdict.ALLOW:
             await self._tell_approved(item)
+        await self._tell_author(item)
         await self._queue.complete(item.id)
 
     async def _tell_approved(self, item: QueueItem) -> None:
@@ -95,6 +99,17 @@ class ModerationWorker:
         except Exception as error:
             logger.warning(
                 "approved content not announced: kind=%s content_id=%s error=%s",
+                item.kind.value,
+                item.content_id,
+                type(error).__name__,
+            )
+
+    async def _tell_author(self, item: QueueItem) -> None:
+        try:
+            await self._notifier.resolved(item)
+        except Exception as error:
+            logger.warning(
+                "moderation status not told: kind=%s content_id=%s error=%s",
                 item.kind.value,
                 item.content_id,
                 type(error).__name__,
@@ -116,6 +131,7 @@ class ModerationWorker:
             return
         try:
             await self._content.apply(item, Verdict.FLAGGED, now=self._now())
+            await self._tell_author(item)
             await self._queue.complete(item.id)
         except Exception as second:
             logger.error(

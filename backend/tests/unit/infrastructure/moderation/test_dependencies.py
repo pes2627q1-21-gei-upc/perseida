@@ -17,7 +17,10 @@ from app.application.moderation.worker import ModerationWorker
 from app.domain.moderation.ports import ModeratedContent
 from app.infrastructure.moderation import dependencies as moderation_dependencies
 from app.infrastructure.moderation.config import ModerationSettings
-from tests.fakes.moderation import FakeApprovedContentListener
+from tests.fakes.moderation import (
+    FakeApprovedContentListener,
+    FakeModerationStatusNotifier,
+)
 
 BASE_URL = "http://moderation.test:8000"
 
@@ -34,6 +37,7 @@ class NoContent:
 
 CONTENT: ModeratedContent = NoContent()
 LISTENER = FakeApprovedContentListener([])
+NOTIFIER = FakeModerationStatusNotifier()
 
 
 @pytest.fixture
@@ -79,6 +83,7 @@ async def test_tg81_enabled_builds_a_worker(
         tmp_path,
         content=CONTENT,
         listener=LISTENER,
+        notifier=NOTIFIER,
     )
 
     assert isinstance(worker, ModerationWorker)
@@ -100,6 +105,7 @@ async def test_tg81_disabled_builds_a_worker_without_service_and_says_so(
         tmp_path,
         content=CONTENT,
         listener=LISTENER,
+        notifier=NOTIFIER,
     )
 
     assert isinstance(worker, ModerationWorker)

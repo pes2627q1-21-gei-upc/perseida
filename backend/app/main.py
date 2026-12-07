@@ -80,6 +80,9 @@ from app.infrastructure.moderation.client import build_moderation_http
 from app.infrastructure.moderation.config import ModerationSettings
 from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
 from app.infrastructure.moderation.dependencies import build_moderation_worker
+from app.infrastructure.moderation.status_notifier import (
+    PubSubModerationStatusNotifier,
+)
 from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
 from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
 from app.infrastructure.notifications.router import router as notifications_router
@@ -328,6 +331,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         posts_settings.media_root,
                         content=build_moderated_content(session_factory),
                         listener=build_approval_listener(session_factory, redis),
+                        notifier=PubSubModerationStatusNotifier(
+                            session_factory, RedisPubSub(redis)
+                        ),
                     )
                     moderation_task = asyncio.create_task(moderation_worker.run())
                     try:

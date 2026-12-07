@@ -7,7 +7,11 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.application.moderation.worker import ModerationWorker
-from app.domain.moderation.ports import ApprovedContentListener, ModeratedContent
+from app.domain.moderation.ports import (
+    ApprovedContentListener,
+    ModeratedContent,
+    ModerationStatusNotifier,
+)
 from app.infrastructure.images.image_store import LocalImageStore
 from app.infrastructure.moderation.client import HttpContentEvaluator
 from app.infrastructure.moderation.config import ModerationSettings
@@ -24,6 +28,7 @@ def build_moderation_worker(
     *,
     content: ModeratedContent,
     listener: ApprovedContentListener,
+    notifier: ModerationStatusNotifier,
 ) -> ModerationWorker:
     """The worker of the moderation queue. With ``MODERATION_ENABLED`` off it
     approves what is queued without calling the service (production until the
@@ -42,4 +47,5 @@ def build_moderation_worker(
         LocalImageStore(media_root),
         evaluator,
         listener=listener,
+        notifier=notifier,
     )

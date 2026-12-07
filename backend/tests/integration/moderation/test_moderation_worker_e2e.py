@@ -36,11 +36,15 @@ from app.domain.moderation.models import ContentKind
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.users.models import User
 from app.infrastructure.cache.config import RedisSettings
+from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.events.tables import AstronomicalEventRow
 from app.infrastructure.images.image_store import LocalImageStore
 from app.infrastructure.moderation import dependencies as moderation_dependencies
 from app.infrastructure.moderation.client import build_moderation_http
 from app.infrastructure.moderation.config import ModerationSettings
+from app.infrastructure.moderation.status_notifier import (
+    PubSubModerationStatusNotifier,
+)
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
@@ -115,6 +119,9 @@ class Env:
             self.media_root,
             content=build_moderated_content(self.sessions),
             listener=build_approval_listener(self.sessions, self.redis),
+            notifier=PubSubModerationStatusNotifier(
+                self.sessions, RedisPubSub(self.redis)
+            ),
         )
 
     async def post(self, image_path: str | None = None) -> uuid.UUID:
@@ -166,7 +173,8 @@ class Env:
 @pytest.fixture
 async def env(_migrated: None, tmp_path: Path) -> AsyncIterator[Env]:  # noqa: F811
     engine = create_async_engine(DatabaseSettings().database_url)
-    # Lazy: a post never reaches Redis, so these tests do not need REDIS_HOST.
+    # Lazy: a post reaches Redis only with the frame that tells its author the
+    # verdict (TG-81, #712), best effort, so these tests do not need REDIS_HOST.
     redis = Redis.from_url(RedisSettings().redis_url, decode_responses=True)
     try:
         # The worker takes the oldest item due: another row would be taken first.

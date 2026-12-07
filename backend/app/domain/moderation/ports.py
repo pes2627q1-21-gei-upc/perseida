@@ -107,3 +107,12 @@ class ApprovedContentListener(Protocol):
     async def approved(self, item: QueueItem) -> None:
         """Content approved by the worker; best effort."""
         ...
+
+
+class ModerationStatusNotifier(Protocol):
+    """Tells the author the verdict of her content (TG-81); best effort."""
+
+    async def resolved(self, item: QueueItem) -> None:
+        """The worker applied a verdict to ``item``; tell its author the
+        effective status, if any is still to tell."""
+        ...
