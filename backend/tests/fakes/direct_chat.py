@@ -193,6 +193,8 @@ class InMemoryDirectMessageRepository:
             for m in self.messages
             if m.conversation_id == conversation_id
             and m.sender_id != user_id
+            # Only approved content counts, like the adapter (TG-81, #711).
+            and m.moderation_status is ModerationStatus.APPROVED
             and (since is None or m.sent_at > since)
         )
 

@@ -609,10 +609,13 @@ async def test_tg65_c5_unread_counts_only_the_other_participant_after_since(
 ) -> None:
     ada, grace = await _pair(sessions)
     conversation, _ = await conversations.get_or_create(ada.id, grace.id)
-    # Grace writes at +1, +3 and +5 minutes; Ada at +2 and +4.
+    # Grace writes at +1, +3 and +5 minutes; Ada at +2 and +4. Approved: only the
+    # approved ones count as unread (TG-81, #711).
     for minutes, sender in ((1, grace), (2, ada), (3, grace), (4, ada), (5, grace)):
         await messages.add(
-            _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+            _approved(
+                _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+            )
         )
 
     def unread(user: User, since: datetime | None) -> Awaitable[int]:
@@ -626,6 +629,34 @@ async def test_tg65_c5_unread_counts_only_the_other_participant_after_since(
     assert await unread(ada, NOW + timedelta(minutes=3)) == 1
     assert await unread(ada, NOW + timedelta(minutes=5)) == 0
     assert await unread(grace, NOW + timedelta(minutes=3)) == 1
+
+
+async def test_tg81_t5_count_unread_counts_only_the_approved_messages_of_the_other(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    # TG-81 (#711): com la previsualitzacio (summaries_of), el comptador de no
+    # llegits no revela els missatges pendents ni en revisio de l'altre
+    ada, grace = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ada.id, grace.id)
+    statuses = (
+        ModerationStatus.PENDING,
+        ModerationStatus.IN_REVIEW,
+        ModerationStatus.APPROVED,
+        ModerationStatus.PENDING,
+        ModerationStatus.APPROVED,
+    )
+    for seconds, status in enumerate(statuses, start=1):
+        message = _message(conversation, grace.id, NOW + timedelta(seconds=seconds))
+        await messages.add(message.model_copy(update={"moderation_status": status}))
+
+    assert await messages.count_unread(conversation.id, ada.id, None) == 2
+    assert await messages.count_unread(conversation.id, ada.id, NOW) == 2
+    assert (
+        await messages.count_unread(conversation.id, ada.id, NOW + timedelta(seconds=3))
+        == 1
+    )
 
 
 # --- mark_read through a persisted message ----------------------------------

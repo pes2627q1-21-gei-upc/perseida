@@ -12,6 +12,7 @@ from app.domain.direct_chat.ports import (
     UserBlockRepository,
 )
 from app.domain.shared.errors import BusinessRuleViolation
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.direct_chat import (
     InMemoryDirectConversationRepository,
     InMemoryDirectMessageRepository,
@@ -40,6 +41,11 @@ def _message(
     if sent_at is not None:
         message = message.model_copy(update={"sent_at": sent_at})
     return message
+
+
+def _approved(message: DirectMessage) -> DirectMessage:
+    """Only approved content counts as unread (TG-81, #711)."""
+    return message.model_copy(update={"moderation_status": ModerationStatus.APPROVED})
 
 
 # --- DirectConversationRepository ------------------------------------------
@@ -200,9 +206,9 @@ async def test_count_unread_without_since_counts_every_message_of_the_other() ->
     # TG-65 criteri 11
     repository: DirectMessageRepository = InMemoryDirectMessageRepository()
     conversation_id = uuid.uuid7()
-    await repository.add(_message(conversation_id, USER_2))
-    await repository.add(_message(conversation_id, USER_2))
-    await repository.add(_message(conversation_id, USER_1))
+    await repository.add(_approved(_message(conversation_id, USER_2)))
+    await repository.add(_approved(_message(conversation_id, USER_2)))
+    await repository.add(_approved(_message(conversation_id, USER_1)))
 
     assert await repository.count_unread(conversation_id, USER_1, since=None) == 2
 
@@ -212,15 +218,24 @@ async def test_count_unread_only_counts_messages_after_since() -> None:
     repository: DirectMessageRepository = InMemoryDirectMessageRepository()
     conversation_id = uuid.uuid7()
     mark = datetime(2026, 1, 1, tzinfo=UTC)
-    await repository.add(
-        _message(conversation_id, USER_2, sent_at=mark - timedelta(seconds=1))
-    )
-    await repository.add(_message(conversation_id, USER_2, sent_at=mark))
-    await repository.add(
-        _message(conversation_id, USER_2, sent_at=mark + timedelta(seconds=1))
-    )
+    for offset in (-1, 0, 1):
+        sent_at = mark + timedelta(seconds=offset)
+        await repository.add(
+            _approved(_message(conversation_id, USER_2, sent_at=sent_at))
+        )
 
     assert await repository.count_unread(conversation_id, USER_1, since=mark) == 1
+
+
+async def test_tg81_t5_count_unread_only_counts_approved_messages() -> None:
+    # TG-81 (#711): el fake compta com l'adaptador, nomes el contingut aprovat
+    repository: DirectMessageRepository = InMemoryDirectMessageRepository()
+    conversation_id = uuid.uuid7()
+    for status in ModerationStatus:
+        message = _message(conversation_id, USER_2)
+        await repository.add(message.model_copy(update={"moderation_status": status}))
+
+    assert await repository.count_unread(conversation_id, USER_1, since=None) == 1
 
 
 # --- UserBlockRepository ---------------------------------------------------
