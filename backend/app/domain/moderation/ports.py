@@ -82,7 +82,9 @@ class ModeratedContent(Protocol):
         it was deleted, is another version or is already resolved."""
         ...
 
-    async def apply(self, item: QueueItem, verdict: Verdict) -> None:
+    async def apply(
+        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+    ) -> None:
         """Apply ``verdict`` to that version; nothing if it no longer waits."""
         ...
 

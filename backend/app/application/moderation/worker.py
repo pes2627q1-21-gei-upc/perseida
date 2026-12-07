@@ -72,7 +72,7 @@ class ModerationWorker:
             return True
         # Completed only after the verdict: a crash in between takes the item
         # again, and ``load`` then finds nothing to wait for.
-        await self._content.apply(item, verdict)
+        await self._content.apply(item, verdict, now=self._now())
         await self._queue.complete(item.id)
         return True
 

@@ -1,5 +1,6 @@
 """The content tables seen from the moderation worker (TG-81, task 4/8)."""
 
+from pydantic import AwareDatetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
@@ -41,9 +42,11 @@ class SqlModeratedContent:
             return await self._load_post(item)
         return await self._load_message(_MESSAGE_TABLES[item.kind], item)
 
-    async def apply(self, item: QueueItem, verdict: Verdict) -> None:
+    async def apply(
+        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+    ) -> None:
         if item.kind is ContentKind.POST:
-            await self._apply_post(item, verdict)
+            await self._apply_post(item, verdict, now)
         else:
             await self._apply_message(_MESSAGE_TABLES[item.kind], item, verdict)
 
@@ -60,7 +63,9 @@ class SqlModeratedContent:
             return ModerationTarget(text=post.pending_revision.text)
         return ModerationTarget(text=post.text, image_path=post.image_path)
 
-    async def _apply_post(self, item: QueueItem, verdict: Verdict) -> None:
+    async def _apply_post(
+        self, item: QueueItem, verdict: Verdict, now: AwareDatetime
+    ) -> None:
         async with self._session_factory() as session, session.begin():
             # Read again under lock: an edit made after ``load`` is never undone.
             row = (
@@ -73,7 +78,7 @@ class SqlModeratedContent:
             if row is None:
                 return
             post = _to_domain(row, author_name=None).apply_verdict(
-                item.version, verdict
+                item.version, verdict, now=now
             )
             # The version condition repeats what the lock already guarantees
             # (decision of the review of task 3/8).
