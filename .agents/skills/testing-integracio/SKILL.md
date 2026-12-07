@@ -64,6 +64,8 @@ Els tests que depenen de l'hora (TTL, ratxes diàries, finestres horàries, last
 
 Cada migració nova es prova **upgrade -> downgrade -> upgrade** sobre PostgreSQL real, i el resultat ha de coincidir amb el model (cap diferència en autogenerar). Alineat amb el downgrade del CD (ADR-0025). Test automàtic a la CI: **instal·lat (TG-360)**, `tests/integration/test_alembic.py::test_every_revision_can_be_undone` (només s'executa amb `POSTGRES_HOST` definit; en local fa `downgrade base` i **esborra la base de dades** a la qual apunta).
 
+Dues branques amb una migració nova cada una que pengen de la mateixa revisió deixen **dos heads** quan arriben a `develop`: `alembic upgrade head` falla i cauen tots els tests d'integració. Ha passat tres vegades (TG-78, TG-96 i TG-81, vegeu [l'error de TG-81](../../../obsidian_vault/estat/errors/2026-12-07-tg-81-dos-heads-en-rebasar-la-pila.md)). Comprova `uv run alembic heads` abans d'obrir la PR i després de cada rebase o fusió de `develop`.
+
 ## Contracte OpenAPI (instal·lat, TG-360)
 
 - **schemathesis** contra l'OpenAPI (casos generats; cap 5xx ni resposta fora d'esquema; errors RFC 9457 amb el check propi `problem_check.py`): `tests/integration/test_api_contract.py`.
@@ -82,6 +84,7 @@ Proximitat PostGIS <= 150 ms i cache <= 200 ms: **mediana** de diverses peticion
 - [ ] Camins d'error: extern caigut amb i sense cache, 401/403, 500 sense filtrar.
 - [ ] Sense N+1; `EXPLAIN` de les consultes crítiques.
 - [ ] Migració provada upgrade -> downgrade -> upgrade (si n'hi ha).
+- [ ] Si la PR porta una migració: abans d'obrir-la i després de cada rebase o fusió de `develop` (també en una pila de `gh stack`), `uv run alembic heads` torna un sol head. Si no, la migració nova passa a penjar de l'última de `develop` i el test que fixa la revisió anterior s'actualitza primer (`test:` en vermell, després `fix:`).
 - [ ] Fixtures sintètiques, sense secrets ni dades personals.
 
 ## Què NO fer

@@ -61,6 +61,9 @@ Quan una US es divideix en diverses PR que depenen les unes de les altres (per l
 > [!warning] Sempre `--base develop`
 > Observat a TG-81 (07/12/2026): la PR de baix de l'stack va quedar apuntant a `main`, probablement per un `gh stack link` sense `--base`. Dins d'un stack, GitHub no deixa canviar la base: `gh pr edit --base` falla i `gh stack link --base develop` torna un 422. Per corregir-ho: `gh stack unstack <número de l'stack>`, `gh pr edit <PR de baix> --base develop` i `gh stack link --base develop <PR de baix a dalt>`. L'stack nou té un altre número. Comprova després les bases amb `gh pr view <n> --json baseRefName`. Vegeu [[2026-12-07-tg-81-base-de-l-stack-a-main]].
 
+> [!warning] Després de `gh stack rebase`, verifica cada capa abans de pujar
+> Observat a TG-81 (07/12/2026): en rebasar la pila sobre `develop` (amb TG-96 ja fusionada), git va resoldre bé els conflictes de text, però van quedar dos heads d'Alembic i una fixture que cridava un constructor amb un paràmetre menys. Abans de `gh stack push`, fes a cada capa `uv run alembic heads` (un sol head), lint, tipus i la suite. Vegeu [[2026-12-07-tg-81-dos-heads-en-rebasar-la-pila]].
+
 > [!warning] Els agents no pugen ni fusionen per iniciativa pròpia
 > Segons `AGENTS.md`, un agent no fa `push`, `gh stack submit` ni `gh stack merge` si la persona no ho demana explícitament. Tampoc no pot saltar-se les proteccions de les branques.
 
