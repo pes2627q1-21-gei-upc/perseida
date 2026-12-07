@@ -207,6 +207,7 @@ class DirectChatService:
             last_message_hidden=last is not None and last.hidden,
             last_message_at=last.sent_at if last else None,
             last_message_sender_id=last.sender_id if last else None,
+            last_message_moderation_status=last.moderation_status if last else None,
             unread_count=summary.unread_count,
             blocked_by_me=other_id in blocked,
             created_at=conversation.created_at,

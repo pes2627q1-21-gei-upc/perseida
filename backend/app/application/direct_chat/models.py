@@ -5,6 +5,7 @@ import uuid
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from app.domain.direct_chat.models import DirectMessage
+from app.domain.shared.moderation import ModerationStatus
 
 
 class ConversationOverview(BaseModel):
@@ -22,6 +23,8 @@ class ConversationOverview(BaseModel):
     last_message_hidden: bool = False
     last_message_at: AwareDatetime | None
     last_message_sender_id: uuid.UUID | None
+    # TG-81: null without messages; the others only ever read `approved`.
+    last_message_moderation_status: ModerationStatus | None = None
     unread_count: int
     blocked_by_me: bool
     created_at: AwareDatetime

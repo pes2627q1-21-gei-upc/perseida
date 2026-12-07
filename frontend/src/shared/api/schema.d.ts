@@ -913,7 +913,7 @@ export interface paths {
     head?: never;
     /**
      * Edita una publicació pròpia
-     * @description Desa el text nou, pendent de moderació. Només ho pot fer l'autora. Una publicació no aprovada canvia el text; una d'aprovada manté el text publicat fins al veredicte, que publica el nou i desa `edited_at`. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).
+     * @description Desa el text nou, que s'avalua abans de publicar-lo. Només ho pot fer l'autora. Una publicació no aprovada canvia el text; una d'aprovada manté el text publicat i porta el nou a `pending_revision` fins al veredicte, que publica el text i desa `edited_at`. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).
      */
     patch: operations['update_post'];
     trace?: never;
@@ -1749,6 +1749,8 @@ export interface components {
        * @description Instant d'enviament (el posa el servidor).
        */
       sent_at: string;
+      /** @description Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; la resta només rep missatges `approved`. */
+      moderation_status: components['schemas']['ModerationStatus'];
       /**
        * Hidden
        * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
@@ -1863,6 +1865,7 @@ export interface components {
       last_message_at: string | null;
       /** Last Message Sender Id */
       last_message_sender_id: string | null;
+      last_message_moderation_status?: components['schemas']['ModerationStatus'] | null;
       /** Unread Count */
       unread_count: number;
       /** Blocked By Me */
@@ -1956,6 +1959,8 @@ export interface components {
        * Format: date-time
        */
       sent_at: string;
+      /** @description Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; l'altra participant només rep missatges `approved`. */
+      moderation_status: components['schemas']['ModerationStatus'];
       /**
        * Hidden
        * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
@@ -2443,6 +2448,11 @@ export interface components {
       population_index: number | null;
     };
     /**
+     * ModerationStatus
+     * @enum {string}
+     */
+    ModerationStatus: 'pending' | 'approved' | 'in_review';
+    /**
      * NotificationCategory
      * @description Kinds of event a user can be notified about. Same values as
      *     ``EventCategory``; an architecture test keeps them in sync, so this feature does
@@ -2815,6 +2825,24 @@ export interface components {
        * @description Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96).
        */
       image_url: string | null;
+      /** @description Estat de moderació de `text` (TG-81) */
+      moderation_status: components['schemas']['ModerationStatus'];
+      /** @description Edició d'una publicació aprovada encara no publicada; només la rep l'autora, per a la resta sempre `null` (TG-81). */
+      pending_revision: components['schemas']['PostRevisionResponse'] | null;
+    };
+    /** PostRevisionResponse */
+    PostRevisionResponse: {
+      /**
+       * Text
+       * @description Text nou, encara no publicat
+       */
+      text: string;
+      /**
+       * Status
+       * @description `pending` mentre s'avalua; `in_review` si la revisa una persona
+       * @enum {string}
+       */
+      status: 'pending' | 'in_review';
     };
     /**
      * PostStaleWriteProblem
@@ -6620,7 +6648,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description La publicació. Si ja estava aprovada, encara amb el text publicat. */
+      /** @description La publicació editada. */
       200: {
         headers: {
           [name: string]: unknown;

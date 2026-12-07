@@ -158,7 +158,16 @@ async def test_create_post_returns_201_with_the_trimmed_post_of_the_session_user
     assert body["text"] == "Es veu Júpiter"
     assert body["author"] == {"id": str(ME.id), "name": "Ana"}
     assert body["edited_at"] is None
-    assert set(body) == {"id", "author", "text", "created_at", "edited_at", "image_url"}
+    assert set(body) == {
+        "id",
+        "author",
+        "text",
+        "created_at",
+        "edited_at",
+        "image_url",
+        "moderation_status",
+        "pending_revision",
+    }
     assert [str(p.id) for p in repo.posts.values()] == [body["id"]]
 
 
@@ -255,6 +264,8 @@ async def test_list_posts_returns_the_contract_fields() -> None:
             "created_at": "2026-11-17T10:00:00Z",
             "edited_at": None,
             "image_url": None,
+            "moderation_status": "approved",
+            "pending_revision": None,
         }
     ]
 

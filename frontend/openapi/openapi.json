@@ -4239,7 +4239,7 @@
           "posts"
         ],
         "summary": "Edita una publicació pròpia",
-        "description": "Desa el text nou, pendent de moderació. Només ho pot fer l'autora. Una publicació no aprovada canvia el text; una d'aprovada manté el text publicat fins al veredicte, que publica el nou i desa `edited_at`. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).",
+        "description": "Desa el text nou, que s'avalua abans de publicar-lo. Només ho pot fer l'autora. Una publicació no aprovada canvia el text; una d'aprovada manté el text publicat i porta el nou a `pending_revision` fins al veredicte, que publica el text i desa `edited_at`. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).",
         "operationId": "update_post",
         "security": [
           {
@@ -4270,7 +4270,7 @@
         },
         "responses": {
           "200": {
-            "description": "La publicació. Si ja estava aprovada, encara amb el text publicat.",
+            "description": "La publicació editada.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7821,6 +7821,10 @@
             "title": "Sent At",
             "description": "Instant d'enviament (el posa el servidor)."
           },
+          "moderation_status": {
+            "$ref": "#/components/schemas/ModerationStatus",
+            "description": "Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; la resta només rep missatges `approved`."
+          },
           "hidden": {
             "type": "boolean",
             "title": "Hidden",
@@ -7834,7 +7838,8 @@
           "room_id",
           "author",
           "text",
-          "sent_at"
+          "sent_at",
+          "moderation_status"
         ],
         "title": "ChatMessageResponse"
       },
@@ -8053,6 +8058,16 @@
             ],
             "title": "Last Message Sender Id"
           },
+          "last_message_moderation_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModerationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unread_count": {
             "type": "integer",
             "title": "Unread Count"
@@ -8225,6 +8240,10 @@
             "format": "date-time",
             "title": "Sent At"
           },
+          "moderation_status": {
+            "$ref": "#/components/schemas/ModerationStatus",
+            "description": "Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; l'altra participant només rep missatges `approved`."
+          },
           "hidden": {
             "type": "boolean",
             "title": "Hidden",
@@ -8238,7 +8257,8 @@
           "conversation_id",
           "sender_id",
           "text",
-          "sent_at"
+          "sent_at",
+          "moderation_status"
         ],
         "title": "DirectMessageResponse"
       },
@@ -9242,6 +9262,15 @@
         ],
         "title": "MeteorShowerTechnicalDataResponse"
       },
+      "ModerationStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "in_review"
+        ],
+        "title": "ModerationStatus"
+      },
       "NotificationCategory": {
         "type": "string",
         "enum": [
@@ -9919,6 +9948,21 @@
             ],
             "title": "Image Url",
             "description": "Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
+          },
+          "moderation_status": {
+            "$ref": "#/components/schemas/ModerationStatus",
+            "description": "Estat de moderació de `text` (TG-81)"
+          },
+          "pending_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostRevisionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Edició d'una publicació aprovada encara no publicada; només la rep l'autora, per a la resta sempre `null` (TG-81)."
           }
         },
         "type": "object",
@@ -9928,9 +9972,35 @@
           "text",
           "created_at",
           "edited_at",
-          "image_url"
+          "image_url",
+          "moderation_status",
+          "pending_revision"
         ],
         "title": "PostResponse"
+      },
+      "PostRevisionResponse": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Text nou, encara no publicat"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_review"
+            ],
+            "title": "Status",
+            "description": "`pending` mentre s'avalua; `in_review` si la revisa una persona"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "status"
+        ],
+        "title": "PostRevisionResponse"
       },
       "PostStaleWriteProblem": {
         "properties": {
