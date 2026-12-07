@@ -19,7 +19,7 @@ Atendre els quatre comentaris de la segona review d'Oriol (oorbea) a la PR #252,
 - **Esborrar una publicació amb imatge:** ara s'esborra primer el fitxer i després la fila. Si el fitxer no es pot esborrar, la publicació es manté i la petició respon 503 `MEDIA_UNAVAILABLE`, de manera que tornar-ho a provar ho esborra tot. Abans, la imatge podia quedar pública sense cap fila que hi apuntés. Decisió de Manel: aquesta opció, i no una cua d'esborrats pendents. Queda recollit a l'ADR-0044, a [[api]] i a l'OpenAPI.
 - **413 del proxy:** el cos porta `instance`, que és la ruta de la publicació (`/api/events/<uuid>/posts`) o `/`. Es calcula amb un `set` i un `if` dins de `location @request_too_large`, i no amb un `map` a `http_top.conf`, perquè `security-headers.conf` no depengui d'aquell fitxer. `test-upload-size.sh` comprova l'`instance` i que una ruta amb cometes no arriba al cos.
 - **Catàleg de codis:** `IMAGE_TOO_LARGE` recull que el 413 del proxy també porta el codi.
-- **Esborrat d'un compte (`infra/README*.md`):** les rutes que no s'han pogut esborrar van a `pending-images.txt` i es conserven les dues llistes. Abans, el bucle retornava l'estat de l'últim `rm`.
+- **Esborrat d'un compte (`infra/README*.md`):** abans, el bucle retornava l'estat de l'últim `rm`. Ara `deleted-images.txt` conserva sempre les rutes que queden per esborrar: només se substitueix per les que han fallat quan el bucle ha recorregut tota la llista. Si `exec` falla o s'interromp, la llista queda sencera i n'hi ha prou de tornar a executar la línia. Una primera versió (`> pending-images.txt`) la podia perdre si `exec` fallava abans del bucle: ho va trobar Oriol en una tercera review.
 
 ## Verificació
 
