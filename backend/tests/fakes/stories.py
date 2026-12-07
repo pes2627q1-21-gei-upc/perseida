@@ -85,17 +85,23 @@ class FakeStoryRateLimiter:
 
 
 class FakeStoryImageStore:
-    """StoryImageStore: the files it would have on disk, by path."""
+    """StoryImageStore: the files it would have on disk, by path.
+
+    ``fails_delete`` makes every ``delete`` fail; ``fails_delete_for`` only the
+    deletes of those paths.
+    """
 
     def __init__(
         self,
         *,
         invalid: bool = False,
         fails_delete: bool = False,
+        fails_delete_for: set[str] | None = None,
         journal: list[str] | None = None,
     ) -> None:
         self.invalid = invalid
         self.fails_delete = fails_delete
+        self.fails_delete_for = fails_delete_for or set()
         self.journal = journal if journal is not None else []
         self.files: dict[str, bytes] = {}
         self.saved: list[str] = []
@@ -112,7 +118,7 @@ class FakeStoryImageStore:
 
     async def delete(self, path: str) -> None:
         self.journal.append(f"image.delete:{path}")
-        if self.fails_delete:
+        if self.fails_delete or path in self.fails_delete_for:
             raise ExternalServiceError(MEDIA_UNAVAILABLE)
         self.deleted.append(path)
         self.files.pop(path, None)

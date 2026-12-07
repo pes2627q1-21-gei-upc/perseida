@@ -440,3 +440,161 @@ async def test_tg68_delete_story_keeps_the_row_if_the_image_cannot_be_removed(
     assert caught.value.code == MEDIA_UNAVAILABLE
     assert stories.stories == {story.id: story}
     assert journal == [f"image.delete:{story.image_path}"]
+
+
+# --- purge_expired (TG-840) ---
+
+
+def _infos(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.name == LOGGER and r.levelno == logging.INFO]
+
+
+async def test_tg840_purge_removes_the_expired_stories_and_their_images(
+    service: StoryService,
+    stories: FakeStoryRepository,
+    images: FakeStoryImageStore,
+) -> None:
+    expired = _stored(created_at=NOW - STORY_LIFETIME - timedelta(hours=1))
+    alive = _stored(created_at=NOW - timedelta(hours=1))
+    stories.stories = {expired.id: expired, alive.id: alive}
+
+    purged = await service.purge_expired()
+
+    assert purged == 1
+    assert stories.stories == {alive.id: alive}
+    assert images.deleted == [expired.image_path]
+
+
+async def test_tg840_purge_uses_the_injected_clock_and_its_exact_expiry(
+    service: StoryService,
+    stories: FakeStoryRepository,
+    images: FakeStoryImageStore,
+) -> None:
+    # Expires exactly at NOW (gone); the other one tick later (kept).
+    at_expiry = _stored(created_at=NOW - STORY_LIFETIME)
+    one_tick_left = _stored(created_at=NOW - STORY_LIFETIME + TICK)
+    stories.stories = {at_expiry.id: at_expiry, one_tick_left.id: one_tick_left}
+
+    purged = await service.purge_expired()
+
+    assert purged == 1
+    assert stories.stories == {one_tick_left.id: one_tick_left}
+    assert images.deleted == [at_expiry.image_path]
+
+
+@pytest.mark.parametrize("status", list(StoryStatus))
+async def test_tg840_purge_removes_expired_stories_whatever_their_status(
+    service: StoryService,
+    stories: FakeStoryRepository,
+    images: FakeStoryImageStore,
+    status: StoryStatus,
+) -> None:
+    story = _stored(created_at=NOW - STORY_LIFETIME, status=status)
+    stories.stories = {story.id: story}
+
+    assert await service.purge_expired() == 1
+    assert stories.stories == {}
+    assert images.deleted == [story.image_path]
+
+
+async def test_tg840_purge_removes_the_image_before_the_row(
+    service: StoryService, stories: FakeStoryRepository, journal: list[str]
+) -> None:
+    story = _stored(created_at=NOW - STORY_LIFETIME)
+    stories.stories = {story.id: story}
+
+    await service.purge_expired()
+
+    assert journal == [f"image.delete:{story.image_path}", f"story.delete:{story.id}"]
+
+
+async def test_tg840_purge_with_nothing_expired_deletes_nothing(
+    service: StoryService, stories: FakeStoryRepository, journal: list[str]
+) -> None:
+    alive = _stored(created_at=NOW - timedelta(hours=23))
+    stories.stories = {alive.id: alive}
+
+    assert await service.purge_expired() == 0
+    assert stories.stories == {alive.id: alive}
+    assert journal == []
+
+
+async def test_tg840_a_second_purge_deletes_nothing(
+    service: StoryService, stories: FakeStoryRepository, journal: list[str]
+) -> None:
+    for _ in range(3):
+        story = _stored(created_at=NOW - STORY_LIFETIME - timedelta(minutes=5))
+        stories.stories[story.id] = story
+
+    first = await service.purge_expired()
+    journal.clear()
+    second = await service.purge_expired()
+
+    assert (first, second) == (3, 0)
+    assert journal == []
+
+
+async def test_tg840_purge_keeps_a_story_whose_image_cannot_be_removed(
+    stories: FakeStoryRepository,
+    events: FakeEventLookup,
+    limiter: FakeStoryRateLimiter,
+    journal: list[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    stuck = _stored(created_at=NOW - STORY_LIFETIME - timedelta(hours=2))
+    others = [_stored(created_at=NOW - STORY_LIFETIME) for _ in range(2)]
+    stories.stories = {s.id: s for s in [stuck, *others]}
+    images = FakeStoryImageStore(fails_delete_for={stuck.image_path}, journal=journal)
+    service = StoryService(stories, events, limiter, images, now=lambda: NOW)
+
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        purged = await service.purge_expired()
+
+    # The row stays so the next run retries it; the rest are purged anyway.
+    assert purged == 2
+    assert stories.stories == {stuck.id: stuck}
+    assert sorted(images.deleted) == sorted(s.image_path for s in others)
+    assert f"story.delete:{stuck.id}" not in journal
+    assert len(_warnings(caplog)) == 1
+
+
+async def test_tg840_purge_logs_how_many_stories_it_removed(
+    service: StoryService,
+    stories: FakeStoryRepository,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    for _ in range(2):
+        story = _stored(created_at=NOW - STORY_LIFETIME)
+        stories.stories[story.id] = story
+
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        await service.purge_expired()
+
+    [record] = _infos(caplog)
+    assert "2" in record.getMessage()
+
+
+async def test_tg840_purge_logs_no_ids_image_paths_or_names(
+    stories: FakeStoryRepository,
+    events: FakeEventLookup,
+    limiter: FakeStoryRateLimiter,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    stuck = _stored(created_at=NOW - STORY_LIFETIME)
+    purged = _stored(created_at=NOW - STORY_LIFETIME)
+    stories.stories = {stuck.id: stuck, purged.id: purged}
+    images = FakeStoryImageStore(fails_delete_for={stuck.image_path})
+    service = StoryService(stories, events, limiter, images, now=lambda: NOW)
+
+    with caplog.at_level(logging.DEBUG, logger=LOGGER):
+        await service.purge_expired()
+
+    assert _infos(caplog)
+    assert _warnings(caplog)
+    secrets = [AUTHOR.name or ""]
+    for story in (stuck, purged):
+        secrets += [str(story.id), story.image_path, str(story.event_id)]
+        secrets += [str(story.author.id)]
+    logged = caplog.text
+    for secret in secrets:
+        assert secret not in logged

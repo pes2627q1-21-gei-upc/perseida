@@ -204,7 +204,29 @@ async def test_tg75_the_lifespan_registers_the_event_notification_job(
     args, kwargs = calls[0]
     assert args[0] is get_job_scheduler()
     assert isinstance(args[1], EventNotificationService)
-    assert kwargs == {"interval_seconds": 120}
+    assert kwargs["interval_seconds"] == 120
+
+
+async def test_tg840_the_lifespan_registers_the_stories_purge_with_its_interval(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # TG-840: the purge period comes from STORIES_PURGE_INTERVAL_SECONDS.
+    from app.application.stories.story_service import StoryService
+
+    monkeypatch.setenv("STORIES_PURGE_INTERVAL_SECONDS", "1800")
+    calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    def recording_register(*args: object, **kwargs: object) -> None:
+        calls.append((args, kwargs))
+
+    monkeypatch.setattr("app.main.register_jobs", recording_register)
+
+    async with app.router.lifespan_context(app):
+        pass
+
+    [(args, kwargs)] = calls
+    assert isinstance(args[2], StoryService)
+    assert kwargs["stories_purge_interval_seconds"] == 1800
 
 
 async def test_tg75_c1_lifespan_uses_the_shared_event_service_builder(
