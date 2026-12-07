@@ -239,3 +239,43 @@ async def test_tg81_a_file_that_cannot_be_read_is_unavailable(
         await store.read("posts/stuck.jpg")
 
     assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+def _outside_the_root(tmp_path: Path, escape: str) -> tuple[LocalImageStore, Path, str]:
+    """A store rooted at ``media`` and a file outside it, reachable by ``escape``."""
+    root = tmp_path / "media"
+    (root / "posts").mkdir(parents=True)
+    outside = tmp_path / "other" / "outside.jpg"
+    outside.parent.mkdir()
+    outside.write_bytes(b"synthetic bytes outside the media root")
+    paths = {
+        "parent": "../other/outside.jpg",
+        "nested-parent": "posts/../../other/outside.jpg",
+        "absolute": str(outside),
+    }
+    return LocalImageStore(root), outside, paths[escape]
+
+
+ESCAPES = ["parent", "nested-parent", "absolute"]
+
+
+@pytest.mark.parametrize("escape", ESCAPES)
+async def test_tg81_a_path_outside_the_media_root_is_read_as_missing(
+    tmp_path: Path, escape: str
+) -> None:
+    # TG-81 criteri 11: defence in depth, only the media volume is ever read.
+    store, _, path = _outside_the_root(tmp_path, escape)
+
+    assert await store.read(path) is None
+
+
+@pytest.mark.parametrize("escape", ESCAPES)
+async def test_tg81_a_path_outside_the_media_root_is_never_deleted(
+    tmp_path: Path, escape: str
+) -> None:
+    # TG-81 criteri 11: defence in depth, only the media volume is ever written.
+    store, outside, path = _outside_the_root(tmp_path, escape)
+
+    await store.delete(path)
+
+    assert outside.read_bytes() == b"synthetic bytes outside the media root"
