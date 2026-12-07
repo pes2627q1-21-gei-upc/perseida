@@ -353,13 +353,20 @@ async def update_post(
     operation_id="delete_post",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Esborra una publicació pròpia",
-    description="Esborra la publicació. Només ho pot fer l'autora.",
+    description=(
+        "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Si la "
+        "imatge no es pot esborrar, la publicació es manté i es pot tornar a provar."
+    ),
     response_description="Publicació esborrada.",
     response_class=Response,
     responses={
         **_POST_ERRORS,
         422: _problem("Identificador de publicació invàlid (`VALIDATION_ERROR`)."),
         429: _WRITE_RATE_LIMITED,
+        503: _problem(
+            f"{_SESSION_ERRORS[503]['description']} No es pot esborrar la imatge "
+            "(`MEDIA_UNAVAILABLE`); la publicació es manté."
+        ),
     },
 )
 async def delete_post(

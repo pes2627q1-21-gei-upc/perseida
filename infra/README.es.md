@@ -476,7 +476,11 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' s
 # 4. Sesiones: los miembros de user_sessions:<subject> son <sid>:<tipo>:<jti> y las claves, session:<tipo>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
 # 5. Los ficheros de imagen del paso 2 (los escribió el usuario de la API, que puede borrarlos).
-docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p"; done' < deleted-images.txt && rm deleted-images.txt
+#    deleted-images.txt siempre conserva las rutas que quedan por borrar: solo se sustituye, por las
+#    que han fallado, cuando el bucle ha recorrido toda la lista. Si `exec` falla o se interrumpe, la
+#    lista queda entera (borrar un fichero que ya no está no es un error). Si la línea acaba con
+#    error, vuelve a ejecutarla hasta que acabe sin error y deleted-images.txt ya no esté.
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p" || echo "$p"; done' < deleted-images.txt > pending-images.tmp && mv pending-images.tmp deleted-images.txt && [ ! -s deleted-images.txt ] && rm deleted-images.txt
 ```
 
 Después, responde la petición desde el correo del equipo.
