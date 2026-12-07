@@ -87,15 +87,25 @@ class LocalImageStore:
             raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc
         return path
 
+    def _inside(self, path: str) -> Path | None:
+        target = (self._root / path).resolve()
+        return target if target.is_relative_to(self._root.resolve()) else None
+
     async def delete(self, path: str) -> None:
+        target = self._inside(path)
+        if target is None:
+            return
         try:
-            await asyncio.to_thread((self._root / path).unlink, missing_ok=True)
+            await asyncio.to_thread(target.unlink, missing_ok=True)
         except OSError as exc:
             raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc
 
     async def read(self, path: str) -> bytes | None:
+        target = self._inside(path)
+        if target is None:
+            return None
         try:
-            return await asyncio.to_thread((self._root / path).read_bytes)
+            return await asyncio.to_thread(target.read_bytes)
         except FileNotFoundError:
             return None
         except OSError as exc:
