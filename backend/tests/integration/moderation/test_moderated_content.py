@@ -63,6 +63,8 @@ IN_REVIEW = ModerationStatus.IN_REVIEW
 ALLOW = Verdict.ALLOW
 FLAGGED = Verdict.FLAGGED
 NOW = datetime(2026, 12, 7, 21, 0, tzinfo=UTC)
+# The time the worker passes to apply: an allowed revision is edited at it.
+APPLIED_AT = datetime(2026, 12, 7, 21, 30, tzinfo=UTC)
 PREFIX = "modcontent"
 APPROVED_TEXT = "Text aprovat de la publicació"
 REVISION_TEXT = "Text nou de la revisió"
@@ -443,7 +445,7 @@ async def test_tg81_c4_c5_apply_resolves_a_pending_post(
     # TG-81 criteris 4 i 5: allow -> approved, flagged -> in review.
     post = await _post(env, image_path=IMAGE)
 
-    await env.content().apply(_item(POST, post.id), verdict)
+    await env.content().apply(_item(POST, post.id), verdict, now=APPLIED_AT)
 
     stored = await env.post_row(post.id)
     assert stored["moderation_status"] == status.value
@@ -457,11 +459,10 @@ async def test_tg81_c4_c5_apply_resolves_a_pending_post(
 
 
 async def test_tg81_c4_apply_allow_publishes_the_revision(env: Env) -> None:
-    # TG-81 criteri 4
+    # TG-81 criteri 4: edited at the time of the worker, not at the clock of the DB.
     post = await _with_revision(env)
-    before = datetime.now(UTC)
 
-    await env.content().apply(_item(POST, post.id, 2), ALLOW)
+    await env.content().apply(_item(POST, post.id, 2), ALLOW, now=APPLIED_AT)
 
     stored = await env.post_row(post.id)
     assert stored["moderation_status"] == "approved"
@@ -472,16 +473,14 @@ async def test_tg81_c4_apply_allow_publishes_the_revision(env: Env) -> None:
     )
     assert stored["pending_revision_text"] is None
     assert stored["pending_revision_status"] is None
-    assert stored["edited_at"] is not None
-    assert before - timedelta(seconds=5) <= stored["edited_at"]
-    assert stored["edited_at"] <= datetime.now(UTC) + timedelta(seconds=5)
+    assert stored["edited_at"] == APPLIED_AT
 
 
 async def test_tg81_c5_apply_flagged_sends_the_revision_to_review(env: Env) -> None:
     # TG-81 criteri 5: the approved text keeps being shown.
     post = await _with_revision(env)
 
-    await env.content().apply(_item(POST, post.id, 2), FLAGGED)
+    await env.content().apply(_item(POST, post.id, 2), FLAGGED, now=APPLIED_AT)
 
     stored = await env.post_row(post.id)
     assert stored["moderation_status"] == "approved"
@@ -510,7 +509,7 @@ async def test_tg81_c7_apply_of_a_version_edited_after_load_changes_nothing(
     edited = await env.post_row(post.id)
     assert edited["version"] == post.version + 1
 
-    await content.apply(item, verdict)
+    await content.apply(item, verdict, now=APPLIED_AT)
 
     assert await env.post_row(post.id) == edited
 
@@ -537,7 +536,7 @@ async def test_tg81_c7_apply_to_a_post_already_resolved_changes_nothing(
     post = await _post(env, **changes)
     before = await env.post_row(post.id)
 
-    await env.content().apply(_item(POST, post.id, version), ALLOW)
+    await env.content().apply(_item(POST, post.id, version), ALLOW, now=APPLIED_AT)
 
     assert await env.post_row(post.id) == before
 
@@ -549,7 +548,7 @@ async def test_tg81_c4_apply_resolves_a_hidden_post_and_keeps_it_hidden(
     post = await _post(env)
     await env.execute(HIDE[POST], id=post.id)
 
-    await env.content().apply(_item(POST, post.id), ALLOW)
+    await env.content().apply(_item(POST, post.id), ALLOW, now=APPLIED_AT)
 
     stored = await env.post_row(post.id)
     assert stored["moderation_status"] == "approved"
@@ -569,7 +568,7 @@ async def test_tg81_c4_c5_apply_resolves_a_pending_message(
     # TG-81 criteris 4 i 5: allow -> approved, flagged -> in review.
     message_id = await _message(env, kind, PENDING)
 
-    await env.content().apply(_item(kind, message_id), verdict)
+    await env.content().apply(_item(kind, message_id), verdict, now=APPLIED_AT)
 
     assert await env.message_row(kind, message_id) == (
         status.value,
@@ -585,8 +584,8 @@ async def test_tg81_c7_a_second_apply_does_not_change_the_first_result(
     message_id = await _message(env, kind, PENDING)
     content = env.content()
 
-    await content.apply(_item(kind, message_id), FLAGGED)
-    await content.apply(_item(kind, message_id), ALLOW)
+    await content.apply(_item(kind, message_id), FLAGGED, now=APPLIED_AT)
+    await content.apply(_item(kind, message_id), ALLOW, now=APPLIED_AT)
 
     assert await env.message_row(kind, message_id) == ("in_review", "Missatge pending")
 
@@ -600,7 +599,7 @@ async def test_tg81_c7_apply_to_a_resolved_message_changes_nothing(
     message_id = await _message(env, kind, status)
     verdict = FLAGGED if status is APPROVED else ALLOW
 
-    await env.content().apply(_item(kind, message_id), verdict)
+    await env.content().apply(_item(kind, message_id), verdict, now=APPLIED_AT)
 
     assert await env.message_row(kind, message_id) == (
         status.value,
@@ -616,7 +615,7 @@ async def test_tg81_c5_apply_resolves_a_hidden_message(
     message_id = await _message(env, kind, PENDING)
     await env.execute(HIDE[kind], id=message_id)
 
-    await env.content().apply(_item(kind, message_id), FLAGGED)
+    await env.content().apply(_item(kind, message_id), FLAGGED, now=APPLIED_AT)
 
     assert await env.message_row(kind, message_id) == ("in_review", "Missatge pending")
 
@@ -636,7 +635,7 @@ async def test_tg81_c7_apply_to_a_deleted_content_does_nothing(
         content_id = await _message(env, kind, PENDING)
     await env.execute(DELETE_CONTENT[kind], id=content_id)
 
-    await env.content().apply(_item(kind, content_id), verdict)
+    await env.content().apply(_item(kind, content_id), verdict, now=APPLIED_AT)
 
     if kind is POST:
         async with env.engine.connect() as connection:
@@ -658,6 +657,6 @@ async def test_tg81_c14_apply_leaves_the_queue_to_the_worker(
         content_id = await _message(env, kind, PENDING)
     assert await env.queued(content_id) == [(kind.value, 1)]
 
-    await env.content().apply(_item(kind, content_id), ALLOW)
+    await env.content().apply(_item(kind, content_id), ALLOW, now=APPLIED_AT)
 
     assert await env.queued(content_id) == [(kind.value, 1)]
