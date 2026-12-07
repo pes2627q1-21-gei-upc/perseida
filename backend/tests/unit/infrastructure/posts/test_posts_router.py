@@ -286,8 +286,9 @@ async def test_list_posts_with_a_limit_out_of_range_is_422(limit: int) -> None:
     _assert_problem(response, 422, "VALIDATION_ERROR")
 
 
-async def test_patch_own_post_updates_text_and_edited_at() -> None:
-    # TG-628 criteri 3: l'autora edita el text i es desa edited_at
+async def test_patch_own_post_updates_its_text() -> None:
+    # TG-628 criteri 3: l'autora edita el text; TG-81: una publicació mai aprovada
+    # substitueix el text i edited_at només canvia quan s'aprova una edició
     post = _post(ME, "Abans")
     repo = FakePostRepository([post])
     async for client, auth in _client(repo):
@@ -297,7 +298,7 @@ async def test_patch_own_post_updates_text_and_edited_at() -> None:
 
     assert response.status_code == 200
     assert response.json()["text"] == "Després"
-    assert response.json()["edited_at"] is not None
+    assert response.json()["edited_at"] is None
     assert repo.posts[post.id].text == "Després"
 
 
