@@ -118,7 +118,8 @@ class DirectMessageRepository(Protocol):
     async def count_unread(
         self, conversation_id: uuid.UUID, user_id: uuid.UUID, since: datetime | None
     ) -> int:
-        """Count the messages of the other participant sent after ``since``.
+        """Count the approved messages of the other participant sent after
+        ``since`` (TG-81).
 
         Without ``since`` every message of the other participant counts. ``since``
         must be timezone-aware.

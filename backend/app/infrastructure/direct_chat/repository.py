@@ -386,6 +386,8 @@ class SqlDirectMessageRepository:
             .where(
                 col(DirectMessageRow.conversation_id) == conversation_id,
                 col(DirectMessageRow.sender_id) != user_id,
+                # Only approved content counts, like ``summaries_of`` (TG-81).
+                col(DirectMessageRow.moderation_status) == ModerationStatus.APPROVED,
             )
         )
         if since is not None:
