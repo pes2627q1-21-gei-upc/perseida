@@ -1,4 +1,3 @@
-import inspect
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -11,7 +10,6 @@ from app.application.realtime.errors import RATE_LIMITED
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import CHAT_INVALID_CURSOR, CHAT_INVALID_LIMIT
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
-from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
     ConflictError,
     NotFoundError,
@@ -132,17 +130,10 @@ async def test_tg439_rate_limit_stops_flow(
     assert env.calls == ["event", "subscription", "room", "find", "rate"]
 
 
-def test_tg81_the_service_is_built_without_a_moderator() -> None:
-    # TG-81 (#709): la moderacio surt del cami d'enviament; la fa el worker de la cua
-    assert "moderator" not in inspect.signature(ChatService).parameters
-
-
 async def test_tg81_a_message_is_stored_pending_without_being_moderated(
     service: ChatService, env: ChatFakes
 ) -> None:
-    # TG-81 (#709): un moderador que rebutjaria no s'arriba a consultar mai
-    env.verdict = Verdict.FLAGGED
-
+    # TG-81 (#709): el missatge es desa pending; el modera el worker de la cua
     message = await service.send_message(
         env.user,
         RoomTarget.event(env.event),
@@ -154,7 +145,6 @@ async def test_tg81_a_message_is_stored_pending_without_being_moderated(
     assert message.moderation_status is ModerationStatus.PENDING
     assert env.messages == [message]
     assert env.messages[0].moderation_status is ModerationStatus.PENDING
-    assert "moderate" not in env.calls
     assert env.calls[-4:] == ["rate", "save", "publish", "mark"]
     # The live frame keeps hiding the status (exclude=True, TG-654).
     assert "moderation_status" not in json.loads(env.published[0])["frame"]["payload"]

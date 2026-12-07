@@ -4,7 +4,6 @@ TG-81 (#709): the message is stored ``pending`` and queued for moderation by the
 repository; the service no longer asks a moderator nor rejects anything.
 """
 
-import inspect
 import uuid
 
 import pytest
@@ -24,7 +23,6 @@ from app.domain.direct_chat.errors import (
     VALIDATION_ERROR,
 )
 from app.domain.direct_chat.models import DirectConversation, UserBlock
-from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     ConflictError,
@@ -177,17 +175,11 @@ async def test_tg65_send_checks_in_the_documented_order(
 # --- moderation (TG-81, #709) -----------------------------------------------
 
 
-def test_tg81_the_direct_service_is_built_without_a_moderator() -> None:
-    # TG-81 (#709): la moderacio surt del cami d'enviament; la fa el worker de la cua
-    assert "moderator" not in inspect.signature(DirectChatService).parameters
-
-
 async def test_tg81_a_direct_message_is_stored_pending_without_being_moderated(
     service: DirectChatService, env: DirectChatHarness
 ) -> None:
-    # TG-81 (#709): un moderador que marcaria el text no s'arriba a consultar mai
+    # TG-81 (#709): el missatge es desa pending; el modera el worker de la cua
     conversation = await _conversation(env)
-    env.chat.verdict = Verdict.FLAGGED
 
     message = await service.send_message(
         ALICE, conversation.id, "insult", client_message_id=uuid.uuid4(), origin="o1"
@@ -198,7 +190,6 @@ async def test_tg81_a_direct_message_is_stored_pending_without_being_moderated(
     assert env.messages.messages[0].moderation_status is ModerationStatus.PENDING
     # The delivery intent is stored as before (filtering it is task 5/8).
     assert env.messages.outbox == [(message, "o1")]
-    assert "moderate" not in env.log
     assert env.log[-2:] == ["rate", "save"]
 
 

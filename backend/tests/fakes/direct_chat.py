@@ -276,11 +276,7 @@ class _LoggedBlocks(InMemoryUserBlockRepository):
 
 
 class _Chat(ChatFakes):
-    """Limiter of the event chat, with a way to make the limiter fail.
-
-    TG-81: the direct chat service takes no moderator; ``verdict`` and ``moderate``
-    (inherited) only let a test prove that nobody asks for a verdict.
-    """
+    """Limiter of the event chat, with a way to make the limiter fail."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -297,7 +293,7 @@ class DirectChatHarness:
     """Every port of the direct chat service, all writing to one ordered ``log``.
 
     The limiter is that of ``ChatFakes`` (flag ``allowed``); it logs ``"rate"`` into
-    the same list. A ``"moderate"`` there would mean someone asked for a verdict.
+    the same list.
     """
 
     def __init__(self) -> None:

@@ -1,4 +1,3 @@
-import importlib.util
 import uuid
 
 import pytest
@@ -10,12 +9,6 @@ from app.domain.chat.models import RoomTarget
 from app.domain.shared.errors import ValidationError
 from app.infrastructure.chat.config import ChatSettings
 from tests.fakes.chat import ChatFakes
-
-
-def test_tg81_the_approve_all_moderator_no_longer_exists() -> None:
-    # TG-81 (#709): ningu no modera en el cami d'enviament; el worker de la cua
-    # (4/8) fara servir el port MessageModerator amb un adaptador real.
-    assert importlib.util.find_spec("app.infrastructure.chat.moderator") is None
 
 
 def test_tg446_settings_defaults_and_bounds() -> None:

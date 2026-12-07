@@ -39,6 +39,9 @@ async def queued_rows_removed(content_type: str) -> AsyncIterator[None]:
         async with engine.connect() as connection:
             last = await _last_queued(connection)
         yield
+        # Edge case: if the table did not exist on entry (``last is None``), every
+        # row of ``content_type`` is removed, and after a downgrade/upgrade the
+        # identity restarts. Acceptable: the CI gives each worker its own database.
         async with engine.begin() as connection:
             if await connection.scalar(QUEUE_EXISTS):
                 await connection.execute(

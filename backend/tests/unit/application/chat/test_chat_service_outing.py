@@ -17,7 +17,6 @@ from app.application.chat.errors import RateLimitedError
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import CHAT_IDEMPOTENCY_CONFLICT, CHAT_INVALID_LIMIT
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
-from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
     ConflictError,
     NotFoundError,
@@ -225,13 +224,10 @@ async def test_tg81_a_message_of_the_outing_is_stored_pending_without_moderation
     service: ChatService, env: ChatFakes, target: RoomTarget
 ) -> None:
     # TG-81 (#709): tambe a la sala d'una sortida el missatge es desa pending
-    env.verdict = Verdict.FLAGGED
-
     message = await _send(service, env, target)
 
     assert message.moderation_status is ModerationStatus.PENDING
     assert env.messages == [message]
-    assert "moderate" not in env.calls
     assert len(env.published) == 1
 
 

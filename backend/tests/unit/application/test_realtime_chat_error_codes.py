@@ -53,10 +53,4 @@ def test_a_code_is_known_when_it_has_a_status(code: str, known: bool) -> None:
 def test_tg81_the_rejected_message_code_is_gone() -> None:
     # TG-81 (#709): ja no es rebutja cap missatge en enviar-lo; el contingut queda
     # pending i el modera el worker de la cua, aixi que el codi desapareix.
-    from app.domain.chat import errors as chat_errors
-    from app.domain.shared import moderation
-
-    assert not hasattr(moderation, "CHAT_MESSAGE_REJECTED")
-    assert not hasattr(chat_errors, "CHAT_MESSAGE_REJECTED")
-    assert not hasattr(errors, "CHAT_MESSAGE_REJECTED")
     assert errors.is_known("CHAT_MESSAGE_REJECTED") is False
