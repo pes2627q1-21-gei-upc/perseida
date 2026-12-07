@@ -12,7 +12,6 @@ from app.domain.chat.errors import (
     CHAT_IDEMPOTENCY_CONFLICT,
     CHAT_INVALID_CURSOR,
     CHAT_INVALID_LIMIT,
-    CHAT_MESSAGE_REJECTED,
     CHAT_MESSAGE_TOO_LONG,
     MESSAGE_MAX_LENGTH,
     PAGE_MAX_LIMIT,
@@ -34,12 +33,10 @@ from app.domain.chat.ports import (
 )
 from app.domain.realtime.models import Frame, FrameType, room_channel
 from app.domain.shared.errors import (
-    BusinessRuleViolation,
     ConflictError,
     ValidationError,
 )
-from app.domain.shared.moderation import Verdict
-from app.domain.shared.ports import MessageModerator, PubSub, SendRateLimiter
+from app.domain.shared.ports import PubSub, SendRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +51,6 @@ class ChatService:
         repository: ChatRepository,
         subscriptions: EventSubscriptions,
         limiter: SendRateLimiter,
-        moderator: MessageModerator,
         pubsub: PubSub,
         republish_guard: RepublishGuard,
         *,
@@ -68,7 +64,6 @@ class ChatService:
         self._subscriptions = subscriptions
         self._outing_participants = outing_participants
         self._limiter = limiter
-        self._moderator = moderator
         self._pubsub = pubsub
         self._republish_guard = republish_guard
 
@@ -106,7 +101,7 @@ class ChatService:
         author_name: str | None,
         origin: str | None = None,
     ) -> ChatMessage:
-        """Store, moderate and fan out a message, idempotently.
+        """Store a pending message, queued for moderation, and fan it out, idempotently.
 
         ``client_message_id`` is the sender's idempotency key, unique per author.
         A retry with the same key, room and cleaned text returns the stored
@@ -143,8 +138,6 @@ class ChatService:
             return existing
         if not await self._limiter.hit(user_id):
             raise RateLimitedError(RATE_LIMITED)
-        if await self._moderator.moderate(message.text) is not Verdict.ALLOW:
-            raise BusinessRuleViolation(CHAT_MESSAGE_REJECTED)
         stored = await self._repository.add_message(message)
         if stored.room_id != message.room_id or stored.text != message.text:
             # A concurrent send won the key with another room or text.

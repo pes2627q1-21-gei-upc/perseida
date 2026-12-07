@@ -18,6 +18,7 @@ from app.domain.chat.models import (
     RoomTarget,
 )
 from app.domain.events.errors import EVENT_NOT_FOUND
+from app.domain.moderation.models import ContentKind
 from app.domain.outings.errors import OUTING_NOT_FOUND
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.moderation import ModerationStatus
@@ -26,6 +27,7 @@ from app.infrastructure.events.tables import (
     AstronomicalEventRow,
     EventSubscriptionRow,
 )
+from app.infrastructure.moderation.queue_repository import enqueue_statement
 from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.users.tables import UserRow
@@ -165,6 +167,12 @@ class SqlChatRepository:
             try:
                 async with self._session_factory() as session:
                     inserted = await session.scalar(statement)
+                    if inserted is not None:
+                        # Same transaction: a stored message is always queued;
+                        # an idempotent resend is not queued again (TG-81).
+                        await session.execute(
+                            enqueue_statement(ContentKind.CHAT_MESSAGE, message.id, 1)
+                        )
                     await session.commit()
                     if inserted is not None:
                         # This call stored it: the caller already has the name.
