@@ -42,7 +42,8 @@ L'agent principal ha decidit i n'ha informat que el límit de freqüència compt
 - [[model-de-domini]]: nova secció d'encuament, riscos actualitzats (fora el de l'`enqueue` en sessió pròpia; s'hi afegeixen la concurrència d'`update` i les files òrfenes).
 - [[moderation]], [[chat]] i [[api]]: sense moderació síncrona ni `CHAT_MESSAGE_REJECTED`, i amb l'estat intermedi.
 - Notes d'esmena a [[0030-protocol-websocket-i-revocacio-per-pub-sub]] i [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]; frase actualitzada a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]].
-- Errors: [[2026-12-07-tg-81-typeerror-amagava-un-tall-del-test]] i [[2026-12-07-tg-81-git-add-amb-ruta-esborrada]].
+- Errors: [[2026-12-07-tg-81-typeerror-amagava-un-tall-del-test]], [[2026-12-07-tg-81-git-add-amb-ruta-esborrada]] i [[2026-12-07-tg-81-base-de-l-stack-a-main]].
+- [[pr-apilades-amb-gh-stack]]: sempre `--base develop`, i com canviar la base d'una PR que és dins d'un stack.
 
 ## Pendent / següents passos
 

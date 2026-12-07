@@ -3,8 +3,8 @@ titol: PR apilades amb l'extensió gh stack
 tipus: guia
 estat: vigent
 data: 2026-12-03
-us: ["TG-64", "TG-469", "TG-101"]
-font: "gh stack v0.3.0 (--help de cada ordre, 19/11/2026); documentació oficial de GitHub sobre stacked PR (gh.io/stacks); TG-652; que una feature/* surti de l'anterior en una pila és una convenció aprovada per Oriol Orbea (22/11/2026, TG-64/TG-469); observació de `gh stack rebase` amb una branca no pujada (TG-101, 03/12/2026)"
+us: ["TG-64", "TG-469", "TG-101", "TG-81"]
+font: "gh stack v0.3.0 (--help de cada ordre, 19/11/2026); documentació oficial de GitHub sobre stacked PR (gh.io/stacks); TG-652; que una feature/* surti de l'anterior en una pila és una convenció aprovada per Oriol Orbea (22/11/2026, TG-64/TG-469); observació de `gh stack rebase` amb una branca no pujada (TG-101, 03/12/2026); base de l'stack a `main` per `gh stack link` sense `--base` (TG-81, 07/12/2026)"
 etiquetes: [guia, git, pull-requests, gh-stack]
 ---
 
@@ -42,7 +42,7 @@ Quan una US es divideix en diverses PR que depenen les unes de les altres (per l
 | `gh stack sync` | Fetch, rebase en cascada, push i estat de les PR; útil després d'un merge |
 | `gh stack rebase` | Rebase en cascada de tot l'stack (`--downstack`, `--upstack`) |
 | `gh stack modify` | Reordenar, plegar, inserir, esborrar o reanomenar branques (TUI) |
-| `gh stack link` | Enllaça branques o PR existents en un stack sense seguiment local |
+| `gh stack link` | Enllaça branques o PR existents en un stack sense seguiment local. Sense `--base`, la PR de baix apunta a la branca per defecte del repositori (`main`): posa sempre `--base develop` |
 | `gh stack merge` | Fusió atòmica fins a una PR (`--yes`, `--squash`) |
 | `gh stack checkout`, `up`, `down`, `top`, `bottom`, `switch` | Navegació entre capes |
 | `gh stack unstack` | Desfà l'stack al local i a GitHub |
@@ -50,13 +50,16 @@ Quan una US es divideix en diverses PR que depenen les unes de les altres (per l
 ## Flux a Perseida
 
 1. Una branca `feature/TG-NN-<part>` per PR, en l'ordre del pla de la US (`implementar-us`), cada una sobre l'anterior.
-2. Adopta-les com a stack: `gh stack init --base develop feature/TG-NN-a feature/TG-NN-b …`.
+2. Adopta-les com a stack: `gh stack init --base develop feature/TG-NN-a feature/TG-NN-b …` (o, sense seguiment local, `gh stack link --base develop …`). Sempre amb `--base develop`.
 3. `gh stack submit` (editor interactiu) o, des d'un terminal no interactiu, `gh stack submit --auto`.
 4. Revisa l'stack amb `gh stack view`; després de cada fusió, `gh stack sync`.
 5. Cada PR segueix la política de [[gitflow]]: plantilla omplerta, TG-NN al títol, CI verda i una aprovació d'una persona que no sigui l'autora. Qui obre la PR n'és responsable ([[assistents-ia]]).
 
 > [!note] Branca nova sense pujar
 > Observat a TG-101 (03/12/2026): `gh stack rebase` va fallar amb una branca nova que no existia a `origin` i va funcionar després de `git push -u`.
+
+> [!warning] Sempre `--base develop`
+> Observat a TG-81 (07/12/2026): la PR de baix de l'stack va quedar apuntant a `main`, probablement per un `gh stack link` sense `--base`. Dins d'un stack, GitHub no deixa canviar la base: `gh pr edit --base` falla i `gh stack link --base develop` torna un 422. Per corregir-ho: `gh stack unstack <número de l'stack>`, `gh pr edit <PR de baix> --base develop` i `gh stack link --base develop <PR de baix a dalt>`. L'stack nou té un altre número. Comprova després les bases amb `gh pr view <n> --json baseRefName`. Vegeu [[2026-12-07-tg-81-base-de-l-stack-a-main]].
 
 > [!warning] Els agents no pugen ni fusionen per iniciativa pròpia
 > Segons `AGENTS.md`, un agent no fa `push`, `gh stack submit` ni `gh stack merge` si la persona no ho demana explícitament. Tampoc no pot saltar-se les proteccions de les branques.
