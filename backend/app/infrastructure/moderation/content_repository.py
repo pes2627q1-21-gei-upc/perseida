@@ -9,11 +9,7 @@ from app.domain.moderation.models import ContentKind, ModerationTarget, QueueIte
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.infrastructure.chat.tables import ChatMessageRow
 from app.infrastructure.direct_chat.tables import DirectMessageRow
-from app.infrastructure.posts.repository import (
-    _revision_status,
-    _revision_text,
-    _to_domain,
-)
+from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
 from app.infrastructure.posts.tables import PostRow
 
 type MessageTable = type[ChatMessageRow] | type[DirectMessageRow]
@@ -55,7 +51,7 @@ class SqlModeratedContent:
             row = await session.get(PostRow, item.content_id)
         if row is None or row.version != item.version:
             return None
-        post = _to_domain(row, author_name=None)
+        post = to_domain(row, author_name=None)
         if not post.awaiting_verdict:
             return None
         if post.pending_revision is not None:
@@ -77,7 +73,7 @@ class SqlModeratedContent:
             ).scalar_one_or_none()
             if row is None:
                 return
-            post = _to_domain(row, author_name=None).apply_verdict(
+            post = to_domain(row, author_name=None).apply_verdict(
                 item.version, verdict, now=now
             )
             # The version condition repeats what the lock already guarantees
@@ -92,8 +88,8 @@ class SqlModeratedContent:
                     moderation_status=post.moderation_status.value,
                     text=post.text,
                     edited_at=post.edited_at,
-                    pending_revision_text=_revision_text(post),
-                    pending_revision_status=_revision_status(post),
+                    pending_revision_text=revision_text(post),
+                    pending_revision_status=revision_status(post),
                 )
                 .execution_options(synchronize_session=False)
             )
