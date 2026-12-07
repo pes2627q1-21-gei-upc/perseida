@@ -7,6 +7,7 @@ import {
   createPost,
   deletePost,
   listEventPosts,
+  type PostImage,
   updatePost,
 } from '../api/posts';
 
@@ -45,8 +46,8 @@ function useInvalidateEventPosts(eventId: string) {
 
 export function useCreatePost(eventId: string) {
   const invalidate = useInvalidateEventPosts(eventId);
-  return useMutation<Post, AppError, string>({
-    mutationFn: (text) => createPost(eventId, text),
+  return useMutation<Post, AppError, { text: string; image?: PostImage }>({
+    mutationFn: ({ text, image }) => createPost(eventId, text, image),
     onSuccess: invalidate,
   });
 }
