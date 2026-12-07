@@ -7,7 +7,6 @@ import Animated, {
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -47,7 +46,7 @@ import {
   type Tuft,
   type Wave,
 } from './lakeLayout';
-import { useScreenReaderEnabled } from './useScreenReaderEnabled';
+import { useCalmMotion } from './useCalmMotion';
 
 /**
  * The lake of the "Cel viu" scene (cel-viu.md). It is drawn in two layers so that things can
@@ -65,10 +64,7 @@ const alpha = (hex: string, value: number) =>
 
 /** 0 → 1 loop (back and forth when `reverse`); frozen at `still` with reduced motion. */
 function useLoop(periodMs: number, delayMs: number, reverse: boolean, still: number) {
-  // Also with a screen reader on: a scene that never stops makes TalkBack lose the focus (TG-833).
-  const systemReduceMotion = useReducedMotion();
-  const screenReader = useScreenReaderEnabled();
-  const reduceMotion = systemReduceMotion || screenReader;
+  const reduceMotion = useCalmMotion();
   const progress = useSharedValue(still);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../theme';
 import { useReduceTransparency } from './useReduceTransparency';
@@ -12,9 +12,9 @@ interface Props {
   /** Fills the height of its parent, so the content inside can scroll (side panels). */
   fill?: boolean;
   /**
-   * Always the opaque glass, for a panel that floats over text (a top bar over a scrolling page,
-   * a sheet over a list): expo-blur does not blur on Android and the translucent glass lets that
-   * text show through (TG-833).
+   * The opaque glass on Android, for a panel that floats over text (a top bar over a scrolling
+   * page, a sheet over a list): expo-blur does not blur there and the translucent glass lets that
+   * text show through (TG-833). On iOS and the web the blur does its job and the glass is kept.
    */
   solid?: boolean;
 }
@@ -25,7 +25,7 @@ interface Props {
  */
 export function GlassPanel({ children, fill = false, solid = false }: Props) {
   const theme = useTheme();
-  const reduceTransparency = useReduceTransparency() || solid;
+  const reduceTransparency = useReduceTransparency() || (solid && Platform.OS === 'android');
   const { surface } = theme.colors;
 
   return (

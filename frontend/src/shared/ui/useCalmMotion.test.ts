@@ -4,12 +4,12 @@ import { useCalmMotion } from './useCalmMotion';
 import { useScreenReaderEnabled } from './useScreenReaderEnabled';
 
 jest.mock('./useScreenReaderEnabled', () => ({ useScreenReaderEnabled: jest.fn(() => false) }));
-let systemReduceMotion = false;
-jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => systemReduceMotion }));
+let mockReduceMotion = false;
+jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => mockReduceMotion }));
 
 describe('useCalmMotion (TG-833)', () => {
   beforeEach(() => {
-    systemReduceMotion = false;
+    mockReduceMotion = false;
     jest.mocked(useScreenReaderEnabled).mockReturnValue(false);
   });
 
@@ -19,7 +19,7 @@ describe('useCalmMotion (TG-833)', () => {
   });
 
   it('is true with reduced motion', async () => {
-    systemReduceMotion = true;
+    mockReduceMotion = true;
     const { result } = await renderHook(() => useCalmMotion());
     expect(result.current).toBe(true);
   });
