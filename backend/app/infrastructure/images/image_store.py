@@ -92,3 +92,11 @@ class LocalImageStore:
             await asyncio.to_thread((self._root / path).unlink, missing_ok=True)
         except OSError as exc:
             raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc
+
+    async def read(self, path: str) -> bytes | None:
+        try:
+            return await asyncio.to_thread((self._root / path).read_bytes)
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc
