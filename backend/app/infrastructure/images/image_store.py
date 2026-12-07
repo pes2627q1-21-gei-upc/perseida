@@ -16,8 +16,8 @@ from PIL import Image, ImageOps
 
 from app.application.shared.error_codes import MEDIA_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
-from app.domain.posts.errors import INVALID_IMAGE, POST_IMAGE_MAX_SIDE
 from app.domain.shared.errors import ValidationError
+from app.domain.shared.images import IMAGE_MAX_SIDE, INVALID_IMAGE
 
 _FORMATS = ("JPEG", "PNG", "WEBP")
 # Far above any photo of a phone (50 MP); refuses decompression bombs before decoding.
@@ -50,7 +50,7 @@ def _reencode(data: bytes) -> tuple[bytes, str]:
             upload.load()
             # The photo is turned as the camera said before its EXIF is dropped.
             image = ImageOps.exif_transpose(upload)
-            image.thumbnail((POST_IMAGE_MAX_SIDE, POST_IMAGE_MAX_SIDE))
+            image.thumbnail((IMAGE_MAX_SIDE, IMAGE_MAX_SIDE))
             out = BytesIO()
             if _is_transparent(image):
                 image.convert("RGBA").save(out, format="PNG", optimize=True)
