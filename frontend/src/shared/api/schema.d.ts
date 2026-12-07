@@ -822,7 +822,7 @@ export interface paths {
     post?: never;
     /**
      * Esborra una publicació pròpia
-     * @description Esborra la publicació. Només ho pot fer l'autora.
+     * @description Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
      */
     delete: operations['delete_post'];
     options?: never;
@@ -5958,7 +5958,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté. */
       503: {
         headers: {
           [name: string]: unknown;

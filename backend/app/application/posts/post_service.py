@@ -131,8 +131,8 @@ class PostService:
             raise
 
     async def _discard_image(self, path: str) -> None:
-        # The post is already gone (or never saved): a file left behind only takes
-        # space, so it is logged instead of failing the request.
+        # The post was never saved, so nothing points to the file: one left behind only
+        # takes space, and it is logged instead of hiding the original error.
         try:
             await self._images.delete(path)
         except ExternalServiceError:
@@ -181,7 +181,12 @@ class PostService:
         post_id: uuid.UUID,
         author_id: uuid.UUID,
     ) -> None:
-        """Delete an existing post. Only the author is allowed."""
+        """Delete an existing post and its image. Only the author is allowed.
+
+        Raises:
+            ExternalServiceError: ``MEDIA_UNAVAILABLE`` if the image cannot be removed;
+                the post is then kept.
+        """
         await self._check_write_rate(author_id)
         post = await self._posts.get_by_id(post_id)
         if post is None:
@@ -190,6 +195,11 @@ class PostService:
             raise ForbiddenError(
                 "POST_FORBIDDEN", "Only the author can delete this post"
             )
-        await self._posts.delete(post_id)
+        # The file goes first: if it cannot be removed the post stays and the request
+        # fails (MEDIA_UNAVAILABLE), so deleting it again retries both. The other way
+        # round, a failed unlink would leave a public image with no row to find it.
+        # A file already gone is not an error, so retrying after a failed row delete
+        # works too.
         if post.image_path is not None:
-            await self._discard_image(post.image_path)
+            await self._images.delete(post.image_path)
+        await self._posts.delete(post_id)
