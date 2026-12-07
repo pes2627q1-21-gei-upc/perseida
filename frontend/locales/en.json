@@ -456,6 +456,7 @@
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
     "SHARE_FAILED": "We couldn't open the share menu. Please try again.",
+    "SHARING_UNAVAILABLE": "This device can't open the share sheet. Try from another one.",
     "REMINDER_EVENT_UNAVAILABLE": "This event is no longer available.",
     "OUTING_TITLE_EMPTY": "Give the outing a title.",
     "OUTING_TITLE_TOO_LONG": "The title can be at most 120 characters.",
@@ -545,6 +546,11 @@
       "meetingPoints": "Meeting points",
       "zones": "Places to observe",
       "details": "Technical sheet"
+    },
+    "calendar": {
+      "add": "Add to calendar",
+      "preparing": "Preparing...",
+      "retry": "Try again"
     },
     "status": {
       "active": "Happening now"

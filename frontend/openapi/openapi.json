@@ -1757,6 +1757,81 @@
         }
       }
     },
+    "/api/events/{event_id}/calendar.ics": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Exporta un esdeveniment al calendari",
+        "description": "Retorna l'esdeveniment com a fitxer iCalendar (`.ics`) perquè es pugui afegir al calendari del dispositiu. El fitxer es descarrega com a `perseida-<event_id>.ics`. Un esdeveniment que ja ha acabat també s'exporta. Endpoint públic, sense autenticació.",
+        "operationId": "get_event_calendar",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fitxer iCalendar (RFC 5545) amb l'esdeveniment.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Perseida//Events//EN\r\nBEGIN:VEVENT\r\nUID:01a19288-a3f6-7576-a37b-89276502d574@perseida\r\nDTSTART:20261213T000000Z\r\nDTEND:20261214T000000Z\r\nSUMMARY:Geminids\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+              }
+            }
+          },
+          "404": {
+            "description": "L'esdeveniment no existeix (`EVENT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paràmetre invàlid (code `VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperat (code `INTERNAL_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{event_id}/details": {
       "get": {
         "tags": [
@@ -3335,7 +3410,7 @@
           "posts"
         ],
         "summary": "Publica un text en un esdeveniment",
-        "description": "Crea una publicació de text de la usuària de la sessió.",
+        "description": "Crea una publicació de la usuària de la sessió. Amb `multipart/form-data` pot portar una imatge (`image`), que el servidor redimensiona a un costat màxim de 2048 px i torna a codificar sense metadades (TG-96); amb JSON, només text.",
         "operationId": "create_event_post",
         "security": [
           {
@@ -3354,16 +3429,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PostTextRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "201": {
             "description": "La publicació creada.",
@@ -3396,7 +3461,7 @@
             }
           },
           "503": {
-            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3425,8 +3490,18 @@
               }
             }
           },
+          "413": {
+            "description": "La imatge passa de 5 MB (`IMAGE_TOO_LARGE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`).",
+            "description": "Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3442,6 +3517,36 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text pla de la publicació."
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Imatge opcional: JPEG, PNG o WebP de fins a 5 MB."
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostTextRequest"
               }
             }
           }
@@ -3701,7 +3806,7 @@
           "posts"
         ],
         "summary": "Esborra una publicació pròpia",
-        "description": "Esborra la publicació. Només ho pot fer l'autora.",
+        "description": "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.",
         "operationId": "delete_post",
         "security": [
           {
@@ -3745,7 +3850,7 @@
             }
           },
           "503": {
-            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9023,6 +9128,18 @@
             ],
             "title": "Edited At",
             "description": "Última edició; `null` si no s'ha editat mai"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
           }
         },
         "type": "object",
@@ -9031,7 +9148,8 @@
           "author",
           "text",
           "created_at",
-          "edited_at"
+          "edited_at",
+          "image_url"
         ],
         "title": "PostResponse"
       },

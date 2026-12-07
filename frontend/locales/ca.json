@@ -456,6 +456,7 @@
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
     "SHARE_FAILED": "No s'ha pogut obrir el menú de compartir. Torna-ho a provar.",
+    "SHARING_UNAVAILABLE": "Aquest dispositiu no pot obrir el menú de compartir. Prova-ho des d'un altre.",
     "REMINDER_EVENT_UNAVAILABLE": "Aquest esdeveniment ja no està disponible.",
     "OUTING_TITLE_EMPTY": "Posa un títol a la sortida.",
     "OUTING_TITLE_TOO_LONG": "El títol pot tenir com a màxim 120 caràcters.",
@@ -545,6 +546,11 @@
       "meetingPoints": "Punts de trobada",
       "zones": "Zones per observar",
       "details": "Fitxa tècnica"
+    },
+    "calendar": {
+      "add": "Afegeix al calendari",
+      "preparing": "Preparant...",
+      "retry": "Torna-ho a provar"
     },
     "status": {
       "active": "Actiu ara"
