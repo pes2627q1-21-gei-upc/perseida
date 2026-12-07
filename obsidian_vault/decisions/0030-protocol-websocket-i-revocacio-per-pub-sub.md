@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-11-26"
 us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78", "TG-81"]
-font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026)"
+font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026); TG-81 (#712): trama moderation.status (08/12/2026)"
 etiquetes: [adr, backend, websocket, redis, pubsub, seguretat]
 ---
 
@@ -76,6 +76,9 @@ El xat directe afegeix frames i un canal sense canviar l'embolcall:
 
 - **Frames `dm.*`.** El catàleg de `type` admet `dm.send` (client a servidor; ack amb `{id, sent_at}`), `dm.message` (servidor a client, el DTO del missatge) i `dm.typing` (en tots dos sentits, `{conversation_id, is_typing}`, efímer). Els errors són els del catàleg (`VALIDATION_ERROR`, `RATE_LIMITED`, `USER_BLOCKED`, `CONVERSATION_NOT_FOUND`, ...) i la connexió continua oberta.
 - **Canal fix per usuari.** Cada connexió s'hi subscriu en autenticar-se a `direct-user:<user_id>`, intern i fora del protocol de sales. Per tant el màxim de canals per socket passa a ser `WS_MAX_ROOMS + 3`: sales, revocació de sessió, revocació de sala i `direct-user`. El límit de sales (`WS_MAX_ROOMS`) no el compta.
+
+> [!note] Nota (TG-81, tasca 6/8, 08/12/2026)
+> Tipus de trama nou `moderation.status`, només del servidor cap al client pel canal privat `direct-user:<user_id>`: avisa l'autora del veredicte de la moderació (`{content_type, content_id, moderation_status}`, sense `id` ni `room`). Si un client l'envia, rep `VALIDATION_ERROR`, com amb `dm.message`. Els acks de `message` i `dm.send` i les trames `message` i `dm.message` porten `moderation_status`. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]]; l'esmena formal és a la tasca 8/8.
 
 ## Conseqüències
 
