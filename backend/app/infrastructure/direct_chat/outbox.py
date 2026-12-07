@@ -11,6 +11,7 @@ from sqlmodel import col, tuple_
 
 from app.domain.direct_chat.models import DirectMessage
 from app.domain.direct_chat.ports import DirectMessageBroadcaster, PushNotifier
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.direct_chat.tables import (
     DirectConversationRow,
     DirectMessageOutboxRow,
@@ -73,6 +74,12 @@ class DirectOutboxDispatcher:
                     == col(DirectMessageRow.conversation_id),
                 )
                 .where(col(DirectMessageOutboxRow.delivered_at).is_(None))
+                # Pending content waits for its verdict outside the batch (TG-81),
+                # so it never starves the approved messages behind it.
+                .where(
+                    col(DirectMessageRow.moderation_status)
+                    != ModerationStatus.PENDING.value
+                )
                 .order_by(
                     col(DirectMessageOutboxRow.attempts),
                     col(DirectMessageOutboxRow.message_id),
@@ -140,9 +147,14 @@ class DirectOutboxDispatcher:
                     )
                 )
             )
-            # Hidden while it waited (TG-740): its text never leaves the server,
-            # so it is closed as delivered without delivery nor push.
-            if not blocked and row.hidden_at is None:
+            if row.moderation_status == ModerationStatus.PENDING.value:
+                # Defensive: still waiting for its verdict (TG-81), so it stays.
+                return False
+            # Hidden while it waited (TG-740) or sent to human review (TG-81): its
+            # text never leaves the server, so it is closed as delivered without
+            # delivery nor push.
+            approved = row.moderation_status == ModerationStatus.APPROVED.value
+            if approved and not blocked and row.hidden_at is None:
                 try:
                     message = DirectMessage.model_validate(row, from_attributes=True)
                     recipient = b if row.sender_id == a else a
