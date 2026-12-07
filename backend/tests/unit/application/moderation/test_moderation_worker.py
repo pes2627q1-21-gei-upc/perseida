@@ -461,6 +461,32 @@ async def test_tg81_at_the_limit_a_review_that_cannot_be_saved_waits_5_minutes(
     _assert_no_trace_logged(caplog)
 
 
+@pytest.mark.parametrize(
+    ("source", "steps"),
+    [
+        ("load", ["apply:{id}:flagged", "complete:{id}"]),
+        ("apply", ["fail:{id}"]),
+        ("complete", ["apply:{id}:allow", "apply:{id}:flagged", "fail:{id}"]),
+    ],
+)
+async def test_tg81_an_external_error_outside_the_service_counts_to_the_limit(
+    source: str, steps: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    # TG-81 criteris 5 i 6: nomes la caiguda del servei de moderacio no te limit;
+    # un ExternalServiceError del contingut o de la cua va a revisio al 10e intent
+    setup, item = _broken_setup(source, attempts=LIMIT - 1, error=_unavailable())
+    start = setup.clock.now
+
+    with caplog.at_level(logging.DEBUG):
+        assert await setup.worker().process_next() is True
+
+    assert setup.log == [step.format(id=item.id) for step in steps]
+    assert "postponed" not in caplog.text
+    if source != "load":
+        postponed = setup.queue.items[item.id]
+        assert postponed.next_attempt_at == start + RETRY_MAX_DELAY
+
+
 async def test_tg81_at_the_limit_a_failing_apply_never_approves() -> None:
     # TG-81 criteri 5: amb apply trencat no s'escriu cap veredicte
     setup, item = _broken_setup("apply", attempts=LIMIT - 1)
