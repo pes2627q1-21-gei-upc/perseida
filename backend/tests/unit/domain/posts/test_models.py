@@ -178,7 +178,7 @@ def test_tg96_editing_a_post_changes_the_text_and_keeps_the_image() -> None:
         event_id=EVENT_ID, author=_author(), text="Lluna", image_path="posts/a.jpg"
     )
 
-    edited = post.edit("Lluna plena")
+    edited = post.submit_edit("Lluna plena")
 
     assert edited.text == "Lluna plena"
     assert edited.image_path == "posts/a.jpg"

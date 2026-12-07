@@ -315,7 +315,7 @@ async def test_tg96_editing_the_text_keeps_the_image(
         )
     )
 
-    await post_repo.update(post.edit("Saturn i els anells"))
+    await post_repo.update(post.submit_edit("Saturn i els anells"))
 
     fetched = await post_repo.get_by_id(post.id)
     assert fetched is not None
