@@ -81,6 +81,7 @@ POST_STATUS = text("SELECT moderation_status FROM posts WHERE id = :id")
 QUEUED_FOR = text(
     "SELECT attempts, next_attempt_at FROM moderation_queue WHERE content_id = :id"
 )
+QUEUE_SIZE = text("SELECT count(*) FROM moderation_queue")
 
 
 class Env:
@@ -152,6 +153,12 @@ class Env:
 async def env(_migrated: None, tmp_path: Path) -> AsyncIterator[Env]:  # noqa: F811
     engine = create_async_engine(DatabaseSettings().database_url)
     try:
+        # The worker takes the oldest item due: another row would be taken first.
+        async with engine.connect() as connection:
+            queued = await connection.scalar(QUEUE_SIZE)
+        assert queued == 0, (
+            f"moderation_queue must be empty before these tests, it has {queued} rows"
+        )
         async with (
             queued_rows_removed(ContentKind.POST.value),
             build_moderation_http() as http,
@@ -250,10 +257,10 @@ async def test_tg81_c5_enabled_sends_the_stored_image_and_reviews_a_flagged_one(
     assert await env.queued(post_id) == []
 
 
-async def test_tg81_c4_disabled_approves_without_calling_the_service(
+async def test_tg81_disabled_approves_without_calling_the_service(
     env: Env, service: respx.MockRouter
 ) -> None:
-    # TG-81 criteri 4: MODERATION_ENABLED=false approves what is queued.
+    # TG-81 MODERATION_ENABLED: false approves what is queued.
     text_route = service.post("/evaluate/text").respond(json=TEXT_FLAGGED)
     image_route = service.post("/evaluate/image").respond(json=IMAGE_FLAGGED)
     image_path = await LocalImageStore(env.media_root).save(_photo())

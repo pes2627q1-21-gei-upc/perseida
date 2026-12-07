@@ -271,7 +271,7 @@ async def test_tg81_a_stale_version_is_completed_without_evaluating() -> None:
 
 
 async def test_tg81_with_moderation_off_everything_is_allowed_without_reading() -> None:
-    # TG-81 criteri 9: MODERATION_ENABLED=false -> allow sense cridar el servei
+    # TG-81 MODERATION_ENABLED: false -> allow sense cridar el servei
     setup = Setup(None)
     item = setup.with_image()
 
@@ -303,7 +303,7 @@ async def test_tg81_items_are_processed_one_by_one_in_queue_order() -> None:
 
 
 async def test_tg81_an_unexpected_error_propagates_and_keeps_the_item() -> None:
-    # TG-81 criteri 14 (reinici): el que no s'ha acabat no es perd
+    # TG-81 criteri 6 (reinici): el que no s'ha acabat no es perd
     setup = Setup(FakeContentEvaluator(texts={TEXT: RuntimeError("boom")}))
     item = setup.waiting()
 
@@ -315,7 +315,7 @@ async def test_tg81_an_unexpected_error_propagates_and_keeps_the_item() -> None:
 
 
 async def test_tg81_a_new_worker_finishes_what_the_previous_one_left() -> None:
-    # TG-81 criteri 14 (reinici): un worker nou sobre la mateixa cua el processa
+    # TG-81 criteri 6 (reinici): un worker nou sobre la mateixa cua el processa
     setup = Setup(FakeContentEvaluator(texts={TEXT: RuntimeError("boom")}))
     item = setup.waiting()
     with pytest.raises(RuntimeError):
@@ -391,7 +391,7 @@ async def test_tg81_run_sleeps_only_when_there_is_no_progress() -> None:
 async def test_tg81_run_survives_an_unexpected_error_without_logging_content(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    # TG-81 criteris 11 i 14: el bucle no mor i el log no porta contingut
+    # TG-81 criteris 6 i 11: el bucle no mor i el log no porta contingut
     evaluator = FakeContentEvaluator(texts={TEXT: RuntimeError("boom")})
     setup = Setup(evaluator)
     item = setup.with_image()

@@ -222,7 +222,7 @@ async def test_tg81_read_returns_the_exact_bytes_of_a_saved_image(
 async def test_tg81_reading_a_file_that_is_gone_returns_none(
     store: LocalImageStore,
 ) -> None:
-    # TG-81 criteri 6: a missing image goes to human review, not to a retry.
+    # TG-81 criteri 5: a missing image goes to human review, not to a retry.
     data = await store.read("posts/0190a000-0000-7000-8000-000000000000.jpg")
 
     assert data is None

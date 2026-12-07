@@ -1,6 +1,6 @@
 """SqlModeratedContent, the content tables seen from the moderation worker (TG-81, 4/8).
 
-Criteria 4, 5, 6 and 7 of the US: ``load`` gives the worker the text (and the image of
+Criteria 4, 5, 7 and 14 of the US: ``load`` gives the worker the text (and the image of
 a new post) of a version that still waits for a verdict, and ``apply`` writes the
 verdict of that version only, in one transaction, without touching the queue. A
 verdict of an obsolete version (the author edited in between) changes nothing.
@@ -291,7 +291,7 @@ def _item(kind: ContentKind, content_id: uuid.UUID, version: int = 1) -> QueueIt
     )
 
 
-# --- load: posts (criteris 4, 5 i 7) -----------------------------------------
+# --- load: posts (criteris 4 i 7) -------------------------------------------
 
 
 @pytest.mark.parametrize("image_path", [None, IMAGE])
@@ -333,10 +333,10 @@ async def test_tg81_c4_load_of_a_pending_revision_gives_its_text_without_image(
     ],
     ids=["in_review", "approved_without_revision", "revision_in_review"],
 )
-async def test_tg81_c5_load_of_a_post_that_no_longer_waits_is_none(
+async def test_tg81_c7_load_of_a_post_that_no_longer_waits_is_none(
     changes: dict[str, Any], version: int, env: Env
 ) -> None:
-    # TG-81 criteri 5
+    # TG-81 criteri 7: already resolved, so the worker drops the item.
     post = await _post(env, **changes)
 
     assert await env.content().load(_item(POST, post.id, version)) is None
@@ -367,7 +367,7 @@ async def test_tg81_c7_load_of_a_version_edited_after_it_was_queued_is_none(
     )
 
 
-# --- load: messages (criteris 4 i 5) -----------------------------------------
+# --- load: messages (criteris 4 i 7) ----------------------------------------
 
 
 @pytest.mark.parametrize("kind", MESSAGES)
@@ -384,10 +384,10 @@ async def test_tg81_c4_load_of_a_pending_message_gives_its_text(
 
 @pytest.mark.parametrize("status", [APPROVED, IN_REVIEW])
 @pytest.mark.parametrize("kind", MESSAGES)
-async def test_tg81_c5_load_of_a_resolved_message_is_none(
+async def test_tg81_c7_load_of_a_resolved_message_is_none(
     kind: ContentKind, status: ModerationStatus, env: Env
 ) -> None:
-    # TG-81 criteri 5
+    # TG-81 criteri 7: already resolved, so the worker drops the item.
     message_id = await _message(env, kind, status)
 
     assert await env.content().load(_item(kind, message_id)) is None
@@ -403,14 +403,14 @@ async def test_tg81_c7_load_of_a_message_version_other_than_1_is_none(
     assert await env.content().load(_item(kind, message_id, 2)) is None
 
 
-# --- load: deleted and hidden content (criteri 5) -----------------------------
+# --- load: deleted and hidden content (criteris 4 i 7) ----------------------
 
 
 @pytest.mark.parametrize("kind", list(ContentKind))
-async def test_tg81_c5_load_of_a_missing_content_is_none(
+async def test_tg81_c7_load_of_a_missing_content_is_none(
     kind: ContentKind, env: Env
 ) -> None:
-    # TG-81 criteri 5: an orphan item of the queue (the content was deleted).
+    # TG-81 criteri 7: an orphan item of the queue (the content was deleted).
     assert await env.content().load(_item(kind, uuid.uuid7())) is None
 
 
@@ -431,16 +431,16 @@ async def test_tg81_c4_hidden_content_is_still_loaded(
     assert target.text == expected
 
 
-# --- apply: posts (criteris 6 i 7) -------------------------------------------
+# --- apply: posts (criteris 4, 5 i 7) ---------------------------------------
 
 
 @pytest.mark.parametrize(
     ("verdict", "status"), [(ALLOW, APPROVED), (FLAGGED, IN_REVIEW)]
 )
-async def test_tg81_c6_apply_resolves_a_pending_post(
+async def test_tg81_c4_c5_apply_resolves_a_pending_post(
     verdict: Verdict, status: ModerationStatus, env: Env
 ) -> None:
-    # TG-81 criteri 6
+    # TG-81 criteris 4 i 5: allow -> approved, flagged -> in review.
     post = await _post(env, image_path=IMAGE)
 
     await env.content().apply(_item(POST, post.id), verdict)
@@ -456,8 +456,8 @@ async def test_tg81_c6_apply_resolves_a_pending_post(
     assert stored["pending_revision_text"] is None
 
 
-async def test_tg81_c6_apply_allow_publishes_the_revision(env: Env) -> None:
-    # TG-81 criteri 6
+async def test_tg81_c4_apply_allow_publishes_the_revision(env: Env) -> None:
+    # TG-81 criteri 4
     post = await _with_revision(env)
     before = datetime.now(UTC)
 
@@ -477,8 +477,8 @@ async def test_tg81_c6_apply_allow_publishes_the_revision(env: Env) -> None:
     assert stored["edited_at"] <= datetime.now(UTC) + timedelta(seconds=5)
 
 
-async def test_tg81_c6_apply_flagged_sends_the_revision_to_review(env: Env) -> None:
-    # TG-81 criteri 6: the approved text keeps being shown.
+async def test_tg81_c5_apply_flagged_sends_the_revision_to_review(env: Env) -> None:
+    # TG-81 criteri 5: the approved text keeps being shown.
     post = await _with_revision(env)
 
     await env.content().apply(_item(POST, post.id, 2), FLAGGED)
@@ -530,10 +530,10 @@ async def test_tg81_c7_apply_of_a_version_edited_after_load_changes_nothing(
     ],
     ids=["in_review", "revision_in_review"],
 )
-async def test_tg81_c6_apply_to_a_post_already_resolved_changes_nothing(
+async def test_tg81_c7_apply_to_a_post_already_resolved_changes_nothing(
     changes: dict[str, Any], version: int, env: Env
 ) -> None:
-    # TG-81 criteri 6: only content waiting for a verdict is resolved.
+    # TG-81 criteri 7: only content waiting for a verdict is resolved.
     post = await _post(env, **changes)
     before = await env.post_row(post.id)
 
@@ -542,10 +542,10 @@ async def test_tg81_c6_apply_to_a_post_already_resolved_changes_nothing(
     assert await env.post_row(post.id) == before
 
 
-async def test_tg81_c6_apply_resolves_a_hidden_post_and_keeps_it_hidden(
+async def test_tg81_c4_apply_resolves_a_hidden_post_and_keeps_it_hidden(
     env: Env,
 ) -> None:
-    # TG-81 criteri 6: hiding (TG-740) is independent of the moderation status.
+    # TG-81 criteri 4: hiding (TG-740) is independent of the moderation status.
     post = await _post(env)
     await env.execute(HIDE[POST], id=post.id)
 
@@ -556,17 +556,17 @@ async def test_tg81_c6_apply_resolves_a_hidden_post_and_keeps_it_hidden(
     assert stored["hidden_at"] is not None
 
 
-# --- apply: messages (criteri 6) ---------------------------------------------
+# --- apply: messages (criteris 4, 5 i 7) ------------------------------------
 
 
 @pytest.mark.parametrize(
     ("verdict", "status"), [(ALLOW, APPROVED), (FLAGGED, IN_REVIEW)]
 )
 @pytest.mark.parametrize("kind", MESSAGES)
-async def test_tg81_c6_apply_resolves_a_pending_message(
+async def test_tg81_c4_c5_apply_resolves_a_pending_message(
     kind: ContentKind, verdict: Verdict, status: ModerationStatus, env: Env
 ) -> None:
-    # TG-81 criteri 6
+    # TG-81 criteris 4 i 5: allow -> approved, flagged -> in review.
     message_id = await _message(env, kind, PENDING)
 
     await env.content().apply(_item(kind, message_id), verdict)
@@ -578,10 +578,10 @@ async def test_tg81_c6_apply_resolves_a_pending_message(
 
 
 @pytest.mark.parametrize("kind", MESSAGES)
-async def test_tg81_c6_a_second_apply_does_not_change_the_first_result(
+async def test_tg81_c7_a_second_apply_does_not_change_the_first_result(
     kind: ContentKind, env: Env
 ) -> None:
-    # TG-81 criteri 6: a message that is no longer pending is not resolved again.
+    # TG-81 criteri 7: a message that is no longer pending is not resolved again.
     message_id = await _message(env, kind, PENDING)
     content = env.content()
 
@@ -593,10 +593,10 @@ async def test_tg81_c6_a_second_apply_does_not_change_the_first_result(
 
 @pytest.mark.parametrize("status", [APPROVED, IN_REVIEW])
 @pytest.mark.parametrize("kind", MESSAGES)
-async def test_tg81_c6_apply_to_a_resolved_message_changes_nothing(
+async def test_tg81_c7_apply_to_a_resolved_message_changes_nothing(
     kind: ContentKind, status: ModerationStatus, env: Env
 ) -> None:
-    # TG-81 criteri 6
+    # TG-81 criteri 7
     message_id = await _message(env, kind, status)
     verdict = FLAGGED if status is APPROVED else ALLOW
 
@@ -609,10 +609,10 @@ async def test_tg81_c6_apply_to_a_resolved_message_changes_nothing(
 
 
 @pytest.mark.parametrize("kind", MESSAGES)
-async def test_tg81_c6_apply_resolves_a_hidden_message(
+async def test_tg81_c5_apply_resolves_a_hidden_message(
     kind: ContentKind, env: Env
 ) -> None:
-    # TG-81 criteri 6: hiding (TG-740) is independent of the moderation status.
+    # TG-81 criteri 5: hiding (TG-740) is independent of the moderation status.
     message_id = await _message(env, kind, PENDING)
     await env.execute(HIDE[kind], id=message_id)
 
@@ -621,15 +621,15 @@ async def test_tg81_c6_apply_resolves_a_hidden_message(
     assert await env.message_row(kind, message_id) == ("in_review", "Missatge pending")
 
 
-# --- apply: deleted content and the queue (criteri 5) -------------------------
+# --- apply: deleted content and the queue (criteris 7 i 14) -----------------
 
 
 @pytest.mark.parametrize("verdict", list(Verdict))
 @pytest.mark.parametrize("kind", list(ContentKind))
-async def test_tg81_c5_apply_to_a_deleted_content_does_nothing(
+async def test_tg81_c7_apply_to_a_deleted_content_does_nothing(
     kind: ContentKind, verdict: Verdict, env: Env
 ) -> None:
-    # TG-81 criteri 5: no exception; the worker completes the orphan item.
+    # TG-81 criteri 7: no exception; the worker completes the orphan item.
     if kind is POST:
         content_id = (await _post(env)).id
     else:
@@ -648,10 +648,10 @@ async def test_tg81_c5_apply_to_a_deleted_content_does_nothing(
 
 
 @pytest.mark.parametrize("kind", list(ContentKind))
-async def test_tg81_c6_apply_leaves_the_queue_to_the_worker(
+async def test_tg81_c14_apply_leaves_the_queue_to_the_worker(
     kind: ContentKind, env: Env
 ) -> None:
-    # TG-81 criteri 6: removing the item is the job of complete().
+    # TG-81 criteri 14: removing the item is the job of complete().
     if kind is POST:
         content_id = (await _post(env)).id
     else:
