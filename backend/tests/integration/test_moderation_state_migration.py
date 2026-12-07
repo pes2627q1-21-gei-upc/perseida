@@ -28,7 +28,9 @@ pytestmark = pytest.mark.skipif(
 )
 
 NEW_REVISION = "a3f1c9d2b845"
-PREVIOUS_HEAD = "73b992c432d4"
+# It first hung from 73b992c432d4, like TG-96 (f1a96c3d2b40): two heads once both
+# reached develop, so it now follows TG-96.
+PREVIOUS_HEAD = "f1a96c3d2b40"
 
 # Fixed identifiers of the committed rows (revision before the migration).
 SEED_USER_A = "00000000-0000-4000-8000-0000000081a1"
@@ -709,4 +711,5 @@ def test_tg81_c8_the_downgrade_leaves_the_previous_columns_untouched() -> None:
         "created_at",
         "edited_at",
         "hidden_at",
+        "image_path",
     ]
