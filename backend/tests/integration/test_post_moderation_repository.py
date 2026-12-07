@@ -11,14 +11,18 @@ from typing import Any
 
 import pytest
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import Insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
+from app.domain.moderation.models import ContentKind
 from app.domain.posts.models import Post, PostAuthor, PostRevision
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.infrastructure.events.repository import SqlEventRepository
+from app.infrastructure.moderation.queue_repository import enqueue_statement
 from app.infrastructure.moderation.queue_table import ModerationQueueRow
+from app.infrastructure.posts import repository as post_repository
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
 from tests.integration.test_post_repository import (  # noqa: F401
@@ -39,6 +43,7 @@ STORED = text(
 PENDING = ModerationStatus.PENDING
 APPROVED = ModerationStatus.APPROVED
 IN_REVIEW = ModerationStatus.IN_REVIEW
+QUEUE_VERSION_CHECK = "ck_moderation_queue_version"
 
 
 async def _post(
@@ -69,6 +74,12 @@ async def _queued(
     async with session_factory() as session:
         rows = (await session.execute(statement)).scalars().all()
     return [(row.content_type, row.content_id, row.version) for row in rows]
+
+
+def _invalid_enqueue(kind: ContentKind, content_id: uuid.UUID, version: int) -> Insert:
+    # Version 0 breaks the CHECK of moderation_queue: a real failure of the queue
+    # insert, inside the transaction of the post.
+    return enqueue_statement(kind, content_id, 0)
 
 
 async def _stored(
@@ -405,4 +416,45 @@ async def test_tg81_cua_a_post_that_cannot_be_saved_is_not_queued(
         await post_repo.create(post)
 
     assert await post_repo.get_by_id(post.id) is None
+    assert await _queued(session_factory, post) == []
+
+
+async def test_tg81_cua_a_failed_queue_insert_rolls_the_new_post_back(
+    post_repo: SqlPostRepository,  # noqa: F811
+    user_repo: SqlUserRepository,  # noqa: F811
+    event_repo: SqlEventRepository,  # noqa: F811
+    session_factory: async_sessionmaker[AsyncSession],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Guard: post and queue row share one transaction, so if the queue insert
+    # fails the post is not stored either (no content left out of moderation).
+    post = await _post(user_repo, event_repo)
+    monkeypatch.setattr(post_repository, "enqueue_statement", _invalid_enqueue)
+
+    with pytest.raises(IntegrityError) as exc_info:
+        await post_repo.create(post)
+
+    assert QUEUE_VERSION_CHECK in str(exc_info.value.orig)
+    assert await post_repo.get_by_id(post.id) is None
+    assert await _queued(session_factory, post) == []
+
+
+async def test_tg81_cua_a_failed_queue_insert_rolls_the_edit_back(
+    post_repo: SqlPostRepository,  # noqa: F811
+    user_repo: SqlUserRepository,  # noqa: F811
+    event_repo: SqlEventRepository,  # noqa: F811
+    session_factory: async_sessionmaker[AsyncSession],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Guard: the edit and its queue row share one transaction, so if the queue
+    # insert fails the post keeps its previous version and nothing new is queued.
+    post = await _post(user_repo, event_repo, moderation_status=APPROVED, version=3)
+    await post_repo.create(post)
+    monkeypatch.setattr(post_repository, "enqueue_statement", _invalid_enqueue)
+
+    with pytest.raises(IntegrityError) as exc_info:
+        await post_repo.update(post.submit_edit("Text nou pendent"))
+
+    assert QUEUE_VERSION_CHECK in str(exc_info.value.orig)
+    assert await _stored(session_factory, post) == ("approved", 3, None, None)
     assert await _queued(session_factory, post) == []
