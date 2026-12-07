@@ -1,5 +1,10 @@
-"""TG-65 (task #401): open a direct conversation and send a message."""
+"""TG-65 (task #401): open a direct conversation and send a message.
 
+TG-81 (#709): the message is stored ``pending`` and queued for moderation by the
+repository; the service no longer asks a moderator nor rejects anything.
+"""
+
+import inspect
 import uuid
 
 import pytest
@@ -26,9 +31,9 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.direct_chat import DirectChatHarness
 
-CHAT_MESSAGE_REJECTED = "CHAT_MESSAGE_REJECTED"
 RATE_LIMITED = "RATE_LIMITED"
 
 ALICE = uuid.uuid7()
@@ -50,7 +55,6 @@ def service(env: DirectChatHarness) -> DirectChatService:
         env.messages,
         env.blocks,
         env.users,
-        env.chat,
         env.chat,
         env.broadcaster,
         env.push,
@@ -165,28 +169,37 @@ async def test_tg65_send_checks_in_the_documented_order(
         ALICE, conversation.id, "hola", client_message_id=uuid.uuid4()
     )
 
-    # Blocks, idempotency, rate limit, moderation and atomic persistence.
-    assert env.log == ["block", "block", "find", "rate", "moderate", "save"]
+    # Blocks, idempotency, rate limit and atomic persistence (TG-81: no moderation;
+    # the repository queues the message in the same transaction).
+    assert env.log == ["block", "block", "find", "rate", "save"]
 
 
-# --- moderation (criteri 8) ---------------------------------------------------
+# --- moderation (TG-81, #709) -----------------------------------------------
 
 
-async def test_tg65_rejected_message_is_not_stored_delivered_or_pushed(
+def test_tg81_the_direct_service_is_built_without_a_moderator() -> None:
+    # TG-81 (#709): la moderacio surt del cami d'enviament; la fa el worker de la cua
+    assert "moderator" not in inspect.signature(DirectChatService).parameters
+
+
+async def test_tg81_a_direct_message_is_stored_pending_without_being_moderated(
     service: DirectChatService, env: DirectChatHarness
 ) -> None:
+    # TG-81 (#709): un moderador que marcaria el text no s'arriba a consultar mai
     conversation = await _conversation(env)
     env.chat.verdict = Verdict.FLAGGED
 
-    with pytest.raises(BusinessRuleViolation) as exc_info:
-        await service.send_message(
-            ALICE, conversation.id, "insult", client_message_id=uuid.uuid4()
-        )
+    message = await service.send_message(
+        ALICE, conversation.id, "insult", client_message_id=uuid.uuid4(), origin="o1"
+    )
 
-    assert exc_info.value.code == CHAT_MESSAGE_REJECTED
-    assert "moderate" in env.log
-    assert "save" not in env.log
-    _no_side_effects(env)
+    assert message.moderation_status is ModerationStatus.PENDING
+    assert env.messages.messages == [message]
+    assert env.messages.messages[0].moderation_status is ModerationStatus.PENDING
+    # The delivery intent is stored as before (filtering it is task 5/8).
+    assert env.messages.outbox == [(message, "o1")]
+    assert "moderate" not in env.log
+    assert env.log[-2:] == ["rate", "save"]
 
 
 # --- validation (criteri 7) ---------------------------------------------------
@@ -205,7 +218,6 @@ async def test_tg65_empty_text_is_a_validation_error(
 
     assert exc_info.value.code == VALIDATION_ERROR
     assert "rate" not in env.log
-    assert "moderate" not in env.log
     _no_side_effects(env)
 
 
@@ -258,7 +270,6 @@ async def test_tg65_rate_limit_exceeded_is_rejected_and_not_stored(
         )
 
     assert exc_info.value.code == RATE_LIMITED
-    assert "moderate" not in env.log
     _no_side_effects(env)
 
 
@@ -381,7 +392,6 @@ async def test_tg65_repeated_acceptance_reuses_the_outbox_entry(
     assert env.messages.messages == [stored]
     assert env.messages.outbox == [(stored, None)]
     assert env.broadcaster.calls == []
-    assert "moderate" not in env.log
     assert "rate" not in env.log
     assert "save" not in env.log
 
@@ -403,7 +413,6 @@ async def test_tg65_a_repeated_client_message_id_returns_the_stored_one(
     assert second == first
     assert env.messages.messages == [first]
     assert "rate" not in env.log
-    assert "moderate" not in env.log
     assert "save" not in env.log
 
 
@@ -430,7 +439,6 @@ async def test_tg65_a_reused_client_message_id_with_other_content_is_a_conflict(
 
     assert exc_info.value.code == DIRECT_IDEMPOTENCY_CONFLICT
     assert "rate" not in env.log
-    assert "moderate" not in env.log
     assert "save" not in env.log
     assert "deliver" not in env.log
     assert env.messages.messages == [first]

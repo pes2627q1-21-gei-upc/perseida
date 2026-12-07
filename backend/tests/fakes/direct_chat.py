@@ -14,7 +14,6 @@ from app.domain.direct_chat.models import (
     DirectMessagePage,
     UserBlock,
 )
-from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import NotFoundError
 from tests.fakes.chat import ChatFakes
 
@@ -277,7 +276,11 @@ class _LoggedBlocks(InMemoryUserBlockRepository):
 
 
 class _Chat(ChatFakes):
-    """Limiter and moderator of the event chat, with a way to make the limiter fail."""
+    """Limiter of the event chat, with a way to make the limiter fail.
+
+    TG-81: the direct chat service takes no moderator; ``verdict`` and ``moderate``
+    (inherited) only let a test prove that nobody asks for a verdict.
+    """
 
     def __init__(self) -> None:
         super().__init__()
@@ -289,15 +292,12 @@ class _Chat(ChatFakes):
             raise ExternalServiceError("REDIS_UNAVAILABLE")
         return await super().hit(user_id)
 
-    async def moderate(self, text: str) -> Verdict:
-        return await super().moderate(text)
-
 
 class DirectChatHarness:
     """Every port of the direct chat service, all writing to one ordered ``log``.
 
-    The limiter and the moderator are those of ``ChatFakes`` (flags ``allowed`` and
-    ``verdict``); they log ``"rate"`` and ``"moderate"`` into the same list.
+    The limiter is that of ``ChatFakes`` (flag ``allowed``); it logs ``"rate"`` into
+    the same list. A ``"moderate"`` there would mean someone asked for a verdict.
     """
 
     def __init__(self) -> None:

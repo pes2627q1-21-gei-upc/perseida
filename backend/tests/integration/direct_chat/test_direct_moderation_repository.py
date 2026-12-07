@@ -1,8 +1,13 @@
-"""SqlDirectMessageRepository saves and reads the moderation status (TG-81, task 2/8).
+"""SqlDirectMessageRepository saves and reads the moderation status (TG-81, 2/8, 3/8).
 
 Criteria 6 and 8 of the US: a new message is stored ``pending`` unless the domain says
 otherwise, and the status written is the one read back (by add, by client id and by
 page). Same fixtures as ``test_direct_chat_repository`` (real PostgreSQL, own rows).
+
+Task 3/8 (#709): ``add`` queues the new message for moderation in the transaction that
+stores it and its outbox row (``('direct_message', id, 1)``: a message is never
+edited); an idempotent retry and a blocked conversation queue nothing. ``conftest.py``
+removes the queued rows.
 """
 
 import uuid
@@ -11,15 +16,20 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.application.shared.errors import ForbiddenError
+from app.domain.direct_chat.errors import USER_BLOCKED
+from app.domain.direct_chat.models import UserBlock
 from app.domain.direct_chat.ports import (
     DirectConversationRepository,
     DirectMessageRepository,
+    UserBlockRepository,
 )
 from app.domain.shared.moderation import ModerationStatus
 from tests.integration.direct_chat.test_direct_chat_repository import (  # noqa: F401
     NOW,
     _message,
     _pair,
+    blocks,
     conversations,
     engine,
     messages,
@@ -35,6 +45,26 @@ INSERT_WITH_STATUS = text(
     " :status)"
 )
 EXPLICIT = (ModerationStatus.APPROVED, ModerationStatus.IN_REVIEW)
+QUEUED_FOR = text(
+    "SELECT content_type, content_id, version FROM moderation_queue"
+    " WHERE content_id = :id ORDER BY id"
+)
+OUTBOX_ROWS_OF = text(
+    "SELECT count(*) FROM direct_message_outbox WHERE message_id = :id"
+)
+
+
+async def _queued(
+    database: AsyncEngine, content_id: uuid.UUID
+) -> list[tuple[str, uuid.UUID, int]]:
+    async with database.connect() as connection:
+        rows = await connection.execute(QUEUED_FOR, {"id": content_id})
+    return [(row[0], row[1], row[2]) for row in rows]
+
+
+async def _outbox_rows(database: AsyncEngine, message_id: uuid.UUID) -> int:
+    async with database.connect() as connection:
+        return int(await connection.scalar(OUTBOX_ROWS_OF, {"id": message_id}) or 0)
 
 
 async def _stored_status(database: AsyncEngine, message_id: uuid.UUID) -> str | None:
@@ -130,3 +160,65 @@ async def test_tg81_c8_direct_page_reads_the_status_stored_in_the_row(
     page = await messages.page(conversation.id, None, 50)
 
     assert [m.moderation_status for m in page.messages] == [status]
+
+
+async def test_tg81_t3_a_new_direct_message_is_queued_with_its_outbox_row(
+    conversations: DirectConversationRepository,  # noqa: F811
+    messages: DirectMessageRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+    engine: AsyncEngine,  # noqa: F811
+) -> None:
+    # TG-81 (#709): missatge, outbox i cua de moderacio, en la mateixa transaccio
+    one, other = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(one.id, other.id)
+    message = _message(conversation, one.id, NOW)
+
+    await messages.add(message, origin="o1")
+
+    assert await _queued(engine, message.id) == [("direct_message", message.id, 1)]
+    assert await _outbox_rows(engine, message.id) == 1
+
+
+async def test_tg81_t3_an_idempotent_retry_does_not_queue_the_direct_message_again(
+    conversations: DirectConversationRepository,  # noqa: F811
+    messages: DirectMessageRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+    engine: AsyncEngine,  # noqa: F811
+) -> None:
+    one, other = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(one.id, other.id)
+    first = _message(conversation, one.id, NOW)
+    await messages.add(first)
+    # Same sender and key, new id: the insert hits ON CONFLICT and stores nothing.
+    retry = _message(
+        conversation, one.id, NOW, client_message_id=first.client_message_id
+    )
+
+    stored = await messages.add(retry)
+
+    assert stored.id == first.id
+    assert await _queued(engine, first.id) == [("direct_message", first.id, 1)]
+    assert await _queued(engine, retry.id) == []
+    assert await _outbox_rows(engine, first.id) == 1
+
+
+async def test_tg81_t3_a_message_to_a_blocked_conversation_queues_nothing(
+    conversations: DirectConversationRepository,  # noqa: F811
+    messages: DirectMessageRepository,  # noqa: F811
+    blocks: UserBlockRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+    engine: AsyncEngine,  # noqa: F811
+) -> None:
+    # Guard: the block is checked under the pair lock before the insert; the queue
+    # row goes in the same transaction, so a refused message leaves no orphan.
+    one, other = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(one.id, other.id)
+    await blocks.block(UserBlock.create(other.id, one.id))
+    message = _message(conversation, one.id, NOW)
+
+    with pytest.raises(ForbiddenError) as exc_info:
+        await messages.add(message)
+
+    assert exc_info.value.code == USER_BLOCKED
+    assert await _queued(engine, message.id) == []
+    assert await _outbox_rows(engine, message.id) == 0

@@ -18,6 +18,7 @@ from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
 from tests.integration.isolation import row_counts
+from tests.integration.moderation_queue_cleanup import queued_rows_removed
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
@@ -33,13 +34,6 @@ DELETE_OWN_ROWS = (
     ),
     text("DELETE FROM users WHERE email LIKE 'post-%@test.cat'"),
     text("DELETE FROM astronomical_events WHERE external_id LIKE 'test-event-%'"),
-)
-
-# Saving a post queues it for moderation (TG-81); the rows of the queue are generic
-# and have no FK, so the fixture removes the post rows queued after it started.
-LAST_QUEUED = text("SELECT max(id) FROM moderation_queue")
-DELETE_QUEUED_SINCE = text(
-    "DELETE FROM moderation_queue WHERE content_type = 'post' AND id > :last"
 )
 
 
@@ -68,14 +62,13 @@ async def session_factory(
     try:
         async with factory() as session:
             await session.execute(text("TRUNCATE posts CASCADE"))
-            last_queued = await session.scalar(LAST_QUEUED)
             await session.commit()
-        yield factory
+        # Saving a post queues it (TG-81); the queue has no FK, so its rows go by hand.
+        async with queued_rows_removed("post"):
+            yield factory
     finally:
         # Leave no users behind: other modules count every row of ``users``.
         async with factory() as session:
-            # The queue has no FK (TG-81): the rows queued by the test go by hand.
-            await session.execute(DELETE_QUEUED_SINCE, {"last": last_queued or 0})
             for statement in DELETE_OWN_ROWS:
                 await session.execute(statement)
             await session.commit()

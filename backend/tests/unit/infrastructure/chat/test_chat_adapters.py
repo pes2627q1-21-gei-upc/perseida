@@ -1,3 +1,4 @@
+import importlib.util
 import uuid
 
 import pytest
@@ -6,16 +7,15 @@ from pydantic import ValidationError as PydanticValidationError
 from app.application.chat.chat_service import ChatService
 from app.domain.chat.errors import CHAT_MESSAGE_TOO_LONG
 from app.domain.chat.models import RoomTarget
-from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import ValidationError
 from app.infrastructure.chat.config import ChatSettings
-from app.infrastructure.chat.moderator import ApproveAllModerator
 from tests.fakes.chat import ChatFakes
 
 
-@pytest.mark.parametrize("text", ["", "hello", "anything\n🔥"])
-async def test_tg444_moderator_approves_all(text: str) -> None:
-    assert await ApproveAllModerator().moderate(text) is Verdict.ALLOW
+def test_tg81_the_approve_all_moderator_no_longer_exists() -> None:
+    # TG-81 (#709): ningu no modera en el cami d'enviament; el worker de la cua
+    # (4/8) fara servir el port MessageModerator amb un adaptador real.
+    assert importlib.util.find_spec("app.infrastructure.chat.moderator") is None
 
 
 def test_tg446_settings_defaults_and_bounds() -> None:
