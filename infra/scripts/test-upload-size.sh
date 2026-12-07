@@ -10,7 +10,8 @@
 #   1. Una publicació amb una imatge de 5 MB (el màxim de l'API) i el seu text arriba a l'API.
 #   2. Un cos de més de 6 MB el rebutja el proxy amb 413, sense arribar a l'API, i amb el
 #      problem+json de l'API (codi IMAGE_TOO_LARGE), tant a les publicacions (que passen pel
-#      `location` de `rate-limit.conf`) com a la resta de rutes.
+#      `location` de `rate-limit.conf`) com a la resta de rutes. L'`instance` és la ruta de
+#      la publicació o `/`, mai text que hagi escrit el client (review de la PR #252).
 #   3. La imatge de l'API crea /app/media de l'usuari de l'aplicació, perquè el volum
 #      media_data nou hereti el propietari i l'API hi pugui escriure.
 #
@@ -120,7 +121,7 @@ post_image() {
 
 # El 413 del proxy té la forma dels errors de l'API (ADR-0018): l'app hi llegeix el codi.
 assert_too_large() {
-  local where="$1"
+  local where="$1" instance="$2"
   grep -qi '^content-type: application/problem+json' "$WORK_DIR/headers" \
     || fail "el 413 ($where) no és application/problem+json"
   grep -q '"status":413' "$WORK_DIR/body" || fail "el 413 ($where) no porta status 413"
@@ -128,6 +129,7 @@ assert_too_large() {
     || fail "el 413 ($where) no porta el codi IMAGE_TOO_LARGE"
   grep -Eq '"correlation_id":"[0-9a-f]{32}"' "$WORK_DIR/body" \
     || fail "el 413 ($where) no porta correlation_id"
+  grep -qF "\"instance\":\"$instance\"," "$WORK_DIR/body"     || fail "el 413 ($where) no porta l'instance $instance: $(cat "$WORK_DIR/body")"
 }
 
 # 1. 5 MB, el màxim que accepta l'API, amb el text i les capçaleres del multipart.
@@ -137,11 +139,16 @@ code="$(post_image $((5 * 1024 * 1024)))"
 # 2. Més de 6 MB: el proxy talla abans que l'API hagi de desar-lo al disc.
 code="$(post_image $((6 * 1024 * 1024 + 1)))"
 [ "$code" = "413" ] || fail "un cos de més de 6 MB no es rebutja amb 413 (codi $code)"
-assert_too_large "publicacions"
+assert_too_large "publicacions" "$POSTS"
 
 # El límit és de tot el host: fora de /api/events també respon problem+json.
 code="$(post_image $((6 * 1024 * 1024 + 1)) /api/users/me)"
 [ "$code" = "413" ] || fail "un cos de més de 6 MB fora de /api/events no dona 413 (codi $code)"
-assert_too_large "resta de rutes"
+assert_too_large "resta de rutes" "/"
+
+# Una ruta que no és la d'una publicació no arriba al cos: nginx no escapa el JSON.
+code="$(post_image $((6 * 1024 * 1024 + 1)) '/api/events/%22%7D%2C%22x/posts')"
+[ "$code" = "413" ] || fail "un cos de més de 6 MB a una ruta estranya no dona 413 (codi $code)"
+assert_too_large "ruta amb cometes" "/"
 
 echo "OK: mida de les pujades (fins a 6 MB)"
