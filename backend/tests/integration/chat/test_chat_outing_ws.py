@@ -208,6 +208,7 @@ def test_tg668_w3_a_message_sent_over_the_websocket_appears_in_the_rest_history(
         harness.join(sender, room)
 
         ack = harness.send(sender, room, {"text": "per a l'historic"}, "m1")
+        harness.moderate()  # TG-81 (#711): bob reads it once approved
 
         stored = harness.outing_history("bob", outing_id)  # bob was not connected
         assert [m["id"] for m in stored] == [ack["payload"]["id"]]

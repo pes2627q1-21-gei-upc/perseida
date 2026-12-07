@@ -139,20 +139,28 @@ async def test_every_endpoint_requires_a_session(
 
 
 async def _content(
-    connection: AsyncConnection, kind: str, author: uuid.UUID, other: uuid.UUID
+    connection: AsyncConnection,
+    kind: str,
+    author: uuid.UUID,
+    other: uuid.UUID,
+    status: str = "approved",
 ) -> tuple[uuid.UUID, str]:
     """A content of ``kind`` written by ``author`` (``other`` is its recipient, and
-    a subscriber of the event of a chat message)."""
+    a subscriber of the event of a chat message), in the moderation ``status``
+    (TG-81; an outing has none)."""
     if kind == "chat_message":
         message_id = await insert_chat_message(
-            connection, author, "Mireu!", readers=[other]
+            connection, author, "Mireu!", readers=[other], status=status
         )
         return message_id, "Mireu!"
     if kind == "direct_message":
-        return await insert_direct_message(connection, author, other, "Ei"), "Ei"
+        message_id = await insert_direct_message(
+            connection, author, other, "Ei", status=status
+        )
+        return message_id, "Ei"
     if kind == "outing":
         return await insert_outing(connection, author, "Sortida"), "Sortida"
-    return await insert_post(connection, author, "Foto"), "Foto"
+    return await insert_post(connection, author, "Foto", status=status), "Foto"
 
 
 @pytest.mark.parametrize("kind", ["chat_message", "direct_message", "outing", "post"])
@@ -1250,3 +1258,59 @@ async def test_a_report_id_that_is_not_a_uuid_is_a_422(
     )
 
     assert_problem(response, 422, VALIDATION_ERROR)
+
+
+# --- TG-81 (#711): what is not approved yet cannot be reported -------------------
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+@pytest.mark.parametrize("kind", ["chat_message", "direct_message", "post"])
+async def test_tg81_t5_a_content_not_approved_yet_is_the_same_404_as_a_missing_one(
+    client: AsyncClient, connection: AsyncConnection, kind: str, status: str
+) -> None:
+    # Until it is approved, nobody but its author sees it: no oracle, no excerpt.
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    content_id, excerpt = await _content(connection, kind, author, reporter.id, status)
+
+    hidden = await client.post(
+        REPORTS,
+        json={"content_type": kind, "content_id": str(content_id), "reason": "spam"},
+        headers=reporter.headers,
+    )
+    missing = await client.post(
+        REPORTS,
+        json={"content_type": kind, "content_id": str(uuid.uuid7()), "reason": "spam"},
+        headers=reporter.headers,
+    )
+
+    assert_problem(hidden, 404, REPORTED_CONTENT_NOT_FOUND)
+    assert_problem(missing, 404, REPORTED_CONTENT_NOT_FOUND)
+    for key in ("status", "code", "title", "type"):
+        assert hidden.json()[key] == missing.json()[key]
+    assert excerpt not in hidden.text
+    count = await connection.execute(
+        text("SELECT count(*) FROM content_reports WHERE content_id = :id"),
+        {"id": content_id},
+    )
+    assert count.scalar_one() == 0
+
+
+@pytest.mark.parametrize("kind", ["chat_message", "direct_message", "post"])
+async def test_tg81_t5_an_approved_content_is_reported_as_before(
+    client: AsyncClient, connection: AsyncConnection, kind: str
+) -> None:
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    content_id, excerpt = await _content(
+        connection, kind, author, reporter.id, "approved"
+    )
+
+    response = await client.post(
+        REPORTS,
+        json={"content_type": kind, "content_id": str(content_id), "reason": "spam"},
+        headers=reporter.headers,
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["content_excerpt"] == excerpt

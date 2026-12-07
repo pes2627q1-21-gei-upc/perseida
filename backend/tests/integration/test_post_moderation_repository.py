@@ -125,7 +125,7 @@ async def test_tg81_c8_status_and_version_round_trip_by_id_and_by_event(
     await post_repo.create(post)
 
     by_id = await post_repo.get_by_id(post.id)
-    page = await post_repo.list_by_event(post.event_id)
+    page = await post_repo.list_by_event(post.event_id, reader_id=post.author.id)
 
     assert by_id is not None
     assert (by_id.moderation_status, by_id.version) == (status, version)
@@ -158,7 +158,7 @@ async def test_tg81_c14_pending_revision_round_trips_by_id_and_by_event(
         status.value,
     )
     by_id = await post_repo.get_by_id(post.id)
-    page = await post_repo.list_by_event(post.event_id)
+    page = await post_repo.list_by_event(post.event_id, reader_id=post.author.id)
     assert by_id is not None
     assert by_id.pending_revision == revision
     assert [p.pending_revision for p in page.posts] == [revision]
@@ -175,7 +175,7 @@ async def test_tg81_c14_post_without_revision_reads_none(
     await post_repo.create(post)
 
     by_id = await post_repo.get_by_id(post.id)
-    page = await post_repo.list_by_event(post.event_id)
+    page = await post_repo.list_by_event(post.event_id, reader_id=post.author.id)
 
     assert by_id is not None
     assert by_id.pending_revision is None

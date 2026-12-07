@@ -47,13 +47,17 @@ async def seed_message(
     sender: uuid.UUID,
     sent_at: datetime,
     body: str,
+    status: str = "approved",
 ) -> str:
+    """A stored message, approved unless told otherwise: the other participant
+    reads only the approved ones (TG-81, #711)."""
     message_id = uuid.uuid7()
     await connection.execute(
         text(
-            "INSERT INTO direct_messages "
-            "(id, conversation_id, sender_id, client_message_id, text, sent_at) "
-            "VALUES (:id, :conversation, :sender, :client_id, :body, :sent_at)"
+            "INSERT INTO direct_messages (id, conversation_id, sender_id,"
+            " client_message_id, text, sent_at, moderation_status)"
+            " VALUES (:id, :conversation, :sender, :client_id, :body, :sent_at,"
+            " :status)"
         ),
         {
             "id": message_id,
@@ -62,6 +66,7 @@ async def seed_message(
             "client_id": uuid.uuid4(),
             "body": body,
             "sent_at": sent_at,
+            "status": status,
         },
     )
     return str(message_id)
@@ -295,3 +300,77 @@ async def test_tg740_a_hidden_direct_message_stays_without_its_text(
     [row] = overview.json()
     assert (row["last_message_hidden"], row["last_message_preview"]) == (True, "")
     assert "insult" not in history.text + overview.text
+
+
+# --- TG-81 (#711): the other participant reads only what is approved -----------
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_history_shows_the_other_only_approved_and_the_sender_all(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob = await login_headers(client), await login_headers(client)
+    ana_id, bob_id = await user_id_of(client, ana), await user_id_of(client, bob)
+    conversation = await open_conversation(client, ana, bob_id)
+    approved = await seed_message(connection, conversation, bob_id, NOW, "aprovat")
+    waiting = await seed_message(
+        connection, conversation, bob_id, NOW + timedelta(seconds=1), "esperant", status
+    )
+    mine = await seed_message(
+        connection, conversation, ana_id, NOW + timedelta(seconds=2), "meu", status
+    )
+    path = f"{ROOT}/{conversation}/messages"
+
+    for_ana = await client.get(path, headers=ana)
+    for_bob = await client.get(path, headers=bob)
+
+    assert [m["id"] for m in for_ana.json()["messages"]] == [mine, approved]
+    assert "esperant" not in for_ana.text
+    assert [m["id"] for m in for_bob.json()["messages"]] == [waiting, approved]
+
+
+async def test_tg81_t5_a_message_waiting_for_the_moderator_takes_no_place_in_a_page(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    ana, bob = await login_headers(client), await login_headers(client)
+    bob_id = await user_id_of(client, bob)
+    conversation = await open_conversation(client, ana, bob_id)
+    oldest = await seed_message(connection, conversation, bob_id, NOW, "1")
+    await seed_message(
+        connection, conversation, bob_id, NOW + timedelta(seconds=1), "2", "pending"
+    )
+    newest = await seed_message(
+        connection, conversation, bob_id, NOW + timedelta(seconds=2), "3"
+    )
+    path = f"{ROOT}/{conversation}/messages"
+
+    first = await client.get(path, headers=ana, params={"limit": 1})
+    second = await client.get(
+        path, headers=ana, params={"limit": 1, "before": first.json()["next_cursor"]}
+    )
+
+    assert [m["id"] for m in first.json()["messages"]] == [newest]
+    assert [m["id"] for m in second.json()["messages"]] == [oldest]
+    assert second.json()["next_cursor"] is None
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_the_list_previews_only_approved_messages_of_the_other(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob = await login_headers(client), await login_headers(client)
+    bob_id = await user_id_of(client, bob)
+    conversation = await open_conversation(client, ana, bob_id)
+    await seed_message(connection, conversation, bob_id, NOW, "aprovat")
+    await seed_message(
+        connection, conversation, bob_id, NOW + timedelta(seconds=1), "esperant", status
+    )
+
+    [for_ana] = (await client.get(ROOT, headers=ana)).json()
+    [for_bob] = (await client.get(ROOT, headers=bob)).json()
+
+    assert for_ana["last_message_preview"] == "aprovat"
+    assert for_ana["last_message_at"] == "2026-11-20T00:00:00Z"
+    assert for_ana["unread_count"] == 1
+    assert for_bob["last_message_preview"] == "esperant"
+    assert for_bob["unread_count"] == 0

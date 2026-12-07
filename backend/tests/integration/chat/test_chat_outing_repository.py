@@ -47,6 +47,7 @@ from app.domain.outings.errors import OUTING_NOT_FOUND
 from app.domain.outings.models import Outing
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.location import Location
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.chat.repository import SqlChatRepository
 from app.infrastructure.events.subscription_repository import (
@@ -326,7 +327,7 @@ async def test_tg668_r6_messages_of_an_outing_room_are_stored_and_paged_apart(
     for message in (older, newer, _message(event_room, author, NOW, "esdeveniment")):
         await repo.add_message(message)
 
-    page = await repo.page(outing_room.id, None, 50)
+    page = await repo.page(outing_room.id, None, 50, author.id)
 
     assert page.messages == [newer, older]
     assert page.next_cursor is None
@@ -360,7 +361,11 @@ async def test_tg668_r8_the_list_holds_event_and_outing_rooms_by_last_message(
     event_room = await repo.get_or_create_room(RoomTarget.event(event_id))
     outing_room = await repo.get_or_create_room(RoomTarget.outing(my_outing.id))
     silent_room = await repo.get_or_create_room(RoomTarget.outing(silent_outing.id))
-    event_last = _message(event_room, other, NOW + timedelta(minutes=1), "event")
+    # Approved: the other's message is the last one I see only once approved
+    # (TG-81, #711).
+    event_last = _message(
+        event_room, other, NOW + timedelta(minutes=1), "event"
+    ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
     outing_last = _message(outing_room, me, NOW + timedelta(minutes=2), "outing")
     for message in (event_last, outing_last):
         await repo.add_message(message)

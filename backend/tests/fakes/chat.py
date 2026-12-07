@@ -144,10 +144,24 @@ class ChatFakes:
         self.published.append(message)
 
     async def page(
-        self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
+        self,
+        room_id: uuid.UUID,
+        before: ChatCursor | None,
+        limit: int,
+        reader_id: uuid.UUID | None = None,
     ) -> ChatRepositoryPage:
+        # TG-81 (#711): the reader sees the approved messages and her own ones.
         messages = sorted(
-            (m for m in self.messages if m.room_id == room_id),
+            (
+                m
+                for m in self.messages
+                if m.room_id == room_id
+                and (
+                    reader_id is None
+                    or m.moderation_status is ModerationStatus.APPROVED
+                    or m.author.id == reader_id
+                )
+            ),
             key=lambda m: (m.sent_at, m.id),
             reverse=True,
         )

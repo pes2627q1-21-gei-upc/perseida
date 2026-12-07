@@ -136,7 +136,9 @@ async def test_add_with_a_repeated_client_message_id_returns_the_existing() -> N
 
     assert stored_first == first
     assert stored_retry == first
-    page = await repository.page(conversation_id, before=None, limit=50)
+    page = await repository.page(
+        conversation_id, before=None, limit=50, reader_id=USER_1
+    )
     assert page.messages == [first]
 
 
@@ -152,11 +154,17 @@ async def test_history_pages_are_newest_first_without_gaps_or_repeats() -> None:
     for message in sent:
         await repository.add(message)
 
-    first = await repository.page(conversation_id, before=None, limit=2)
+    first = await repository.page(
+        conversation_id, before=None, limit=2, reader_id=USER_1
+    )
     assert first.next_cursor is not None
-    second = await repository.page(conversation_id, before=first.next_cursor, limit=2)
+    second = await repository.page(
+        conversation_id, before=first.next_cursor, limit=2, reader_id=USER_1
+    )
     assert second.next_cursor is not None
-    third = await repository.page(conversation_id, before=second.next_cursor, limit=2)
+    third = await repository.page(
+        conversation_id, before=second.next_cursor, limit=2, reader_id=USER_1
+    )
 
     seen = [*first.messages, *second.messages, *third.messages]
     assert [m.id for m in seen] == [m.id for m in reversed(sent)]
@@ -167,7 +175,7 @@ async def test_an_empty_conversation_has_an_empty_history() -> None:
     # TG-65 criteri 1
     repository: DirectMessageRepository = InMemoryDirectMessageRepository()
 
-    page = await repository.page(uuid.uuid7(), before=None, limit=50)
+    page = await repository.page(uuid.uuid7(), before=None, limit=50, reader_id=USER_1)
 
     assert page.messages == []
     assert page.next_cursor is None
@@ -181,7 +189,9 @@ async def test_history_only_holds_the_messages_of_its_conversation() -> None:
     await repository.add(mine)
     await repository.add(_message(uuid.uuid7()))
 
-    page = await repository.page(conversation_id, before=None, limit=50)
+    page = await repository.page(
+        conversation_id, before=None, limit=50, reader_id=USER_1
+    )
 
     assert page.messages == [mine]
 

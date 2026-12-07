@@ -799,6 +799,8 @@ def test_tg457_a_message_sent_over_the_websocket_appears_in_the_rest_history(
         harness.join(sender, room)
 
         ack = harness.send(sender, room, {"text": "per a l'historic"}, "m1")
+        # TG-81 (#711): the others read it once the worker approves it
+        harness.moderate()
 
         # even a user who was not connected reads it
         stored = harness.history("bob", event_id)
@@ -1124,6 +1126,7 @@ def test_tg469_the_history_of_a_message_sent_over_ws_has_the_author_name(
         harness.join(sender, room)
 
         harness.send(sender, room, {"text": "per a l'historic"}, "m1")
+        harness.moderate()  # TG-81 (#711): bob reads it once approved
 
         [stored] = harness.history("bob", event_id)
         assert stored["author"] == {"id": str(harness.users["ana"]), "name": "Ada"}
