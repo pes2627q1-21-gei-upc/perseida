@@ -149,7 +149,8 @@ describe('EventSheet', () => {
     expect(openURL).not.toHaveBeenCalled();
   });
 
-  it('is the opaque glass, so the list behind never shows through the text (TG-833)', async () => {
+  it('is the opaque glass on Android, so the list behind never shows through the text (TG-833)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     await renderSheet(launch);
 
     for (const panel of screen.getAllByTestId('glass-panel')) {

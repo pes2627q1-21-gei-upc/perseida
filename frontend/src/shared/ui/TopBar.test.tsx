@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '../theme/colors';
@@ -42,7 +43,8 @@ describe('TopBar title (TG-669)', () => {
 });
 
 describe('TopBar surface (TG-833)', () => {
-  it('is the opaque glass: it floats over scrolling text, which must not show through', async () => {
+  it('is the opaque glass on Android: it floats over scrolling text, which must not show through', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     await renderBar();
 
     expect(within(screen.getByTestId('bar-panel')).getByTestId('glass-panel')).toHaveStyle({

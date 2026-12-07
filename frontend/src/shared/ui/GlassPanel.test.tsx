@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 
 import { colors } from '../theme/colors';
 import { GlassPanel } from './GlassPanel';
@@ -49,7 +49,8 @@ describe('GlassPanel', () => {
     expect(layers().content.backgroundColor).toBe(colors.dia.surface.glass);
   });
 
-  it('is the opaque glass with solid, so the content behind never shows through (TG-833)', async () => {
+  it('is the opaque glass with solid on Android, where the blur does not blur (TG-833)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     await render(
       <GlassPanel solid>
         <Text>Dins</Text>
@@ -58,4 +59,18 @@ describe('GlassPanel', () => {
 
     expect(layers().content.backgroundColor).toBe(colors.dia.surface.glassSolid);
   });
+
+  it.each(['ios', 'web'] as const)(
+    'keeps the translucent glass and its blur with solid on %s (TG-833)',
+    async (os) => {
+      jest.replaceProperty(Platform, 'OS', os);
+      await render(
+        <GlassPanel solid>
+          <Text>Dins</Text>
+        </GlassPanel>,
+      );
+
+      expect(layers().content.backgroundColor).toBe(colors.dia.surface.glass);
+    },
+  );
 });
