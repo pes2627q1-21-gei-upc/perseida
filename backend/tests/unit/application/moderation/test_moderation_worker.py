@@ -4,6 +4,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
+import pydantic
 import pytest
 
 from app.application.moderation import worker as moderation_worker
@@ -13,10 +14,12 @@ from app.application.moderation.errors import (
 )
 from app.application.shared.errors import ExternalServiceError
 from app.domain.moderation.models import (
+    RETRY_MAX_DELAY,
     ContentKind,
     ModerationTarget,
     QueueItem,
     Verdict,
+    retry_delay,
 )
 from app.domain.shared.errors import ValidationError
 from tests.fakes.moderation import (
@@ -302,23 +305,224 @@ async def test_tg81_items_are_processed_one_by_one_in_queue_order() -> None:
     assert await worker.process_next() is False
 
 
-async def test_tg81_an_unexpected_error_propagates_and_keeps_the_item() -> None:
+# --- Unexpected errors after claim_next (TG-81, review of task 4/8) ------------
+
+# Unexpected failures of an item after which a person reviews it. Decision of the
+# person: the same counter as the outages of the service, which have no limit.
+LIMIT = 10
+UNEXPECTED_SOURCES = ["load", "text", "image", "read", "apply"]
+
+
+class _UnexpectedError(Exception):
+    """An unexpected error of a step of the worker: not the service being down."""
+
+
+class _Probe(pydantic.BaseModel):
+    count: int
+
+
+def _content_error() -> pydantic.ValidationError:
+    """A real pydantic error whose text quotes TEXT (as its input_value)."""
+    try:
+        _Probe.model_validate({"count": TEXT})
+    except pydantic.ValidationError as error:
+        assert TEXT in str(error)
+        return error
+    raise AssertionError("TEXT must not validate as an int")
+
+
+class _ReadBreaksImageStore(FakeImageStore):
+    async def read(self, path: str) -> bytes | None:
+        self.read_paths.append(path)
+        raise _UnexpectedError
+
+
+def _broken_setup(
+    source: str, *, attempts: int, error: Exception | None = None
+) -> tuple[Setup, QueueItem]:
+    """A post with an image whose processing fails, unexpectedly, at ``source``."""
+    failure = error if error is not None else _UnexpectedError()
+    evaluator = FakeContentEvaluator(
+        texts={TEXT: Verdict.ALLOW}, images={IMAGE: Verdict.ALLOW}
+    )
+    if source == "text":
+        evaluator.texts[TEXT] = failure
+    if source == "image":
+        evaluator.images[IMAGE] = failure
+    setup = Setup(evaluator)
+    if source == "read":
+        setup.images = _ReadBreaksImageStore()
+    item = setup.with_image(attempts=attempts)
+    if source == "load":
+        setup.content.load_error = failure
+    if source == "apply":
+        setup.content.apply_error = failure
+    if source == "complete":
+        setup.queue.complete_error = failure
+    return setup, item
+
+
+@pytest.mark.parametrize("attempts", [0, 3, LIMIT - 2])
+@pytest.mark.parametrize("source", UNEXPECTED_SOURCES)
+async def test_tg81_an_unexpected_error_postpones_the_item_by_its_retry_delay(
+    source: str, attempts: int
+) -> None:
+    # TG-81 criteri 6: no es propaga; es reintenta com una caiguda del servei
+    setup, item = _broken_setup(source, attempts=attempts)
+    start = setup.clock.now
+
+    assert await setup.worker().process_next() is True
+
+    assert setup.log == [f"fail:{item.id}"]
+    assert setup.content.applied == []
+    postponed = setup.queue.items[item.id]
+    assert postponed.attempts == attempts + 1
+    assert postponed.next_attempt_at == start + retry_delay(attempts)
+
+
+async def test_tg81_after_an_unexpected_error_the_next_item_is_taken() -> None:
+    # TG-81 criteris 6 i 14: l'element aplacat no bloqueja la cua
+    setup = Setup(
+        FakeContentEvaluator(
+            texts={"primer": _UnexpectedError(), "segon": Verdict.ALLOW}
+        )
+    )
+    first = setup.waiting("primer")
+    second = setup.waiting("segon")
+    worker = setup.worker()
+
+    assert await worker.process_next() is True
+    assert await worker.process_next() is True
+
+    assert setup.content.applied == [(second.id, Verdict.ALLOW)]
+    assert list(setup.queue.items) == [first.id]
+    assert setup.queue.items[first.id].attempts == 1
+
+
+async def test_tg81_a_failed_complete_after_the_verdict_loses_nothing() -> None:
+    # TG-81 criteri 6: el veredicte ja hi es; l'element torna i es completa
+    setup, item = _broken_setup("complete", attempts=3)
+    start = setup.clock.now
+    worker = setup.worker()
+
+    assert await worker.process_next() is True
+
+    assert setup.log == [f"apply:{item.id}:allow", f"fail:{item.id}"]
+    postponed = setup.queue.items[item.id]
+    assert postponed.attempts == 4
+    assert postponed.next_attempt_at == start + retry_delay(3)
+
+    setup.queue.complete_error = None
+    setup.clock.now = postponed.next_attempt_at
+    assert await worker.process_next() is True
+
+    assert setup.log[-1] == f"complete:{item.id}"
+    assert setup.queue.items == {}
+    assert setup.content.applied == [(item.id, Verdict.ALLOW)]
+    assert setup.evaluator is not None
+    assert setup.evaluator.evaluated_texts == [TEXT]
+
+
+@pytest.mark.parametrize("attempts", [LIMIT - 1, LIMIT + 10])
+@pytest.mark.parametrize("source", ["load", "text", "image", "read"])
+async def test_tg81_an_unexpected_failure_at_the_limit_sends_the_item_to_review(
+    source: str, attempts: int
+) -> None:
+    # TG-81 criteri 5: a revisio humana despres de 10 errors inesperats
+    setup, item = _broken_setup(source, attempts=attempts)
+
+    assert await setup.worker().process_next() is True
+
+    assert setup.log == [f"apply:{item.id}:flagged", f"complete:{item.id}"]
+    assert setup.content.applied == [(item.id, Verdict.FLAGGED)]
+    assert setup.content.applied_at == [setup.clock.now]
+    assert setup.queue.items == {}
+
+
+@pytest.mark.parametrize("source", ["apply", "complete"])
+async def test_tg81_at_the_limit_a_review_that_cannot_be_saved_waits_5_minutes(
+    source: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    # TG-81 criteris 5 i 11: espera 5 min a la cua; error al log, sense contingut
+    setup, item = _broken_setup(source, attempts=LIMIT - 1, error=_content_error())
+    start = setup.clock.now
+
+    with caplog.at_level(logging.DEBUG):
+        assert await setup.worker().process_next() is True
+
+    assert setup.log[-1] == f"fail:{item.id}"
+    postponed = setup.queue.items[item.id]
+    assert postponed.attempts == LIMIT
+    assert postponed.next_attempt_at == start + RETRY_MAX_DELAY
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert "ValidationError" in errors[0].getMessage()
+    _assert_no_content_logged(caplog)
+    _assert_no_trace_logged(caplog)
+
+
+async def test_tg81_at_the_limit_a_failing_apply_never_approves() -> None:
+    # TG-81 criteri 5: amb apply trencat no s'escriu cap veredicte
+    setup, item = _broken_setup("apply", attempts=LIMIT - 1)
+
+    assert await setup.worker().process_next() is True
+
+    assert setup.log == [f"fail:{item.id}"]
+    assert setup.content.applied == []
+
+
+@pytest.mark.parametrize("attempts", [LIMIT - 1, LIMIT + 10])
+async def test_tg81_an_unavailable_service_has_no_limit_of_attempts(
+    attempts: int,
+) -> None:
+    # TG-81 criteri 6: les caigudes del servei mai porten a revisio
+    setup, item = _unavailable_setup("text", attempts=attempts)
+    start = setup.clock.now
+
+    assert await setup.worker().process_next() is True
+
+    assert setup.log == [f"fail:{item.id}"]
+    assert setup.content.applied == []
+    assert setup.queue.items[item.id].next_attempt_at == start + RETRY_MAX_DELAY
+
+
+async def test_tg81_the_verdict_is_applied_at_the_time_of_the_worker() -> None:
+    # TG-81 criteri 4: apply rep el now del worker (edited_at d'una revisio)
+    setup = Setup(FakeContentEvaluator(texts={TEXT: Verdict.ALLOW}))
+    setup.waiting()
+    setup.clock.now = datetime(2026, 12, 8, 3, 4, 5, tzinfo=UTC)
+
+    await setup.worker().process_next()
+
+    assert setup.content.applied_at == [datetime(2026, 12, 8, 3, 4, 5, tzinfo=UTC)]
+
+
+async def test_tg81_an_error_taking_the_next_item_propagates() -> None:
+    # TG-81 criteri 14: sense element no hi ha res a aplacar; ho tracta run
+    setup = Setup(FakeContentEvaluator())
+    setup.queue.claim_error = _UnexpectedError()
+
+    with pytest.raises(_UnexpectedError):
+        await setup.worker().process_next()
+
+
+async def test_tg81_a_cancelled_step_propagates_and_keeps_the_item() -> None:
     # TG-81 criteri 6 (reinici): el que no s'ha acabat no es perd
-    setup = Setup(FakeContentEvaluator(texts={TEXT: RuntimeError("boom")}))
+    setup = Setup(FakeContentEvaluator(texts={TEXT: asyncio.CancelledError()}))
     item = setup.waiting()
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(asyncio.CancelledError):
         await setup.worker().process_next()
 
     assert setup.log == []
-    assert list(setup.queue.items) == [item.id]
+    assert setup.queue.items == {item.id: item}
 
 
 async def test_tg81_a_new_worker_finishes_what_the_previous_one_left() -> None:
     # TG-81 criteri 6 (reinici): un worker nou sobre la mateixa cua el processa
-    setup = Setup(FakeContentEvaluator(texts={TEXT: RuntimeError("boom")}))
+    setup = Setup(FakeContentEvaluator(texts={TEXT: asyncio.CancelledError()}))
     item = setup.waiting()
-    with pytest.raises(RuntimeError):
+    with pytest.raises(asyncio.CancelledError):
         await setup.worker().process_next()
 
     setup.evaluator = FakeContentEvaluator(texts={TEXT: Verdict.ALLOW})
@@ -326,6 +530,31 @@ async def test_tg81_a_new_worker_finishes_what_the_previous_one_left() -> None:
 
     assert setup.log == [f"apply:{item.id}:allow", f"complete:{item.id}"]
     assert setup.queue.items == {}
+
+
+def _assert_no_trace_logged(caplog: pytest.LogCaptureFixture) -> None:
+    assert all(r.exc_info is None and r.exc_text is None for r in caplog.records)
+    assert "Traceback" not in caplog.text
+
+
+@pytest.mark.parametrize("attempts", [0, LIMIT - 1])
+async def test_tg81_an_unexpected_error_is_logged_without_content_nor_trace(
+    attempts: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    # TG-81 criteri 11: nom del tipus, tipus de contingut, id i intents; res mes
+    setup, item = _broken_setup("load", attempts=attempts, error=_content_error())
+
+    with caplog.at_level(logging.DEBUG):
+        assert await setup.worker().process_next() is True
+
+    notices = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert notices
+    message = notices[0].getMessage()
+    assert "ValidationError" in message
+    assert str(item.content_id) in message
+    assert item.kind.value in message
+    _assert_no_content_logged(caplog)
+    _assert_no_trace_logged(caplog)
 
 
 def _assert_no_content_logged(caplog: pytest.LogCaptureFixture) -> None:
@@ -391,16 +620,18 @@ async def test_tg81_run_sleeps_only_when_there_is_no_progress() -> None:
 async def test_tg81_run_survives_an_unexpected_error_without_logging_content(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    # TG-81 criteris 6 i 11: el bucle no mor i el log no porta contingut
-    evaluator = FakeContentEvaluator(texts={TEXT: RuntimeError("boom")})
+    # TG-81 criteris 6 i 11: el bucle no mor i el log no porta contingut ni traca
+    evaluator = FakeContentEvaluator(
+        texts={TEXT: Verdict.ALLOW}, images={IMAGE: Verdict.ALLOW}
+    )
     setup = Setup(evaluator)
     item = setup.with_image()
+    setup.queue.claim_error = _content_error()
 
     class RecoveringSleeper(Sleeper):
         async def __call__(self, seconds: float) -> None:
-            # the service comes back during the first pause
-            evaluator.texts[TEXT] = Verdict.ALLOW
-            evaluator.images[IMAGE] = Verdict.ALLOW
+            # the queue comes back during the first pause
+            setup.queue.claim_error = None
             await super().__call__(seconds)
 
     sleeper = RecoveringSleeper(cancel_on=2)
@@ -421,5 +652,6 @@ async def test_tg81_run_survives_an_unexpected_error_without_logging_content(
     assert setup.content.applied == [(item.id, Verdict.ALLOW)]
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 1
-    assert errors[0].exc_info is not None
+    assert "ValidationError" in errors[0].getMessage()
     _assert_no_content_logged(caplog)
+    _assert_no_trace_logged(caplog)
