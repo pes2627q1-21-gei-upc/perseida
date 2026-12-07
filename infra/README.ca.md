@@ -475,10 +475,12 @@ docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM user_achievements WHERE user_id = '<id>'; DELETE FROM daily_streaks WHERE user_id = '<id>'; DELETE FROM outings WHERE author_id = '<id>'; DELETE FROM user_identities WHERE user_id = '<id>'; DELETE FROM users WHERE id = '<id>'; COMMIT;"
 # 4. Sessions: els membres de user_sessions:<subject> són <sid>:<tipus>:<jti> i les claus, session:<tipus>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
-# 5. Els fitxers d'imatge del pas 2 (els va escriure l'usuari de l'API, que els pot esborrar). Les
-#    rutes que no s'han pogut esborrar van a pending-images.txt i es conserven les dues llistes: si
-#    l'ordre falla, executa `mv pending-images.txt deleted-images.txt` i repeteix-la fins que acabi sense error.
-docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p" || echo "$p"; done' < deleted-images.txt > pending-images.txt && [ ! -s pending-images.txt ] && rm deleted-images.txt pending-images.txt
+# 5. Els fitxers d'imatge del pas 2 (els va escriure l'usuari de l'API, que els pot esborrar).
+#    deleted-images.txt sempre conserva les rutes que queden per esborrar: només se substitueix, per
+#    les que han fallat, quan el bucle ha recorregut tota la llista. Si `exec` falla o s'interromp, la
+#    llista queda sencera (esborrar un fitxer que ja no hi és no és cap error). Si la línia acaba amb
+#    error, torna-la a executar fins que acabi sense error i deleted-images.txt ja no hi sigui.
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p" || echo "$p"; done' < deleted-images.txt > pending-images.tmp && mv pending-images.tmp deleted-images.txt && [ ! -s deleted-images.txt ] && rm deleted-images.txt
 ```
 
 Després, respon la petició des del correu d'equip.
