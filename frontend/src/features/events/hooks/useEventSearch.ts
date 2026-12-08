@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import { type AstronomicalEvent, type EventSearchFilters, searchEvents } from '../api/getEvents';
 import { eventKeys, FIVE_MINUTES_MS, retryOnceIfTransient } from './useEvents';
@@ -9,11 +10,13 @@ import { eventKeys, FIVE_MINUTES_MS, retryOnceIfTransient } from './useEvents';
  * the previous ones stays in view instead of a spinner.
  */
 export function useEventSearch(filters: EventSearchFilters) {
-  return useQuery<AstronomicalEvent[], AppError>({
-    queryKey: eventKeys.search(filters),
-    queryFn: () => searchEvents(filters),
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-    placeholderData: keepPreviousData,
-  });
+  return offlineAware(
+    useQuery<AstronomicalEvent[], AppError>({
+      queryKey: eventKeys.search(filters),
+      queryFn: () => searchEvents(filters),
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+      placeholderData: keepPreviousData,
+    }),
+  );
 }

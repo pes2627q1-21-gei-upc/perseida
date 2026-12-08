@@ -10,6 +10,8 @@ import {
 } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import type { AppError } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
 import { newClientId, sendOrQueue, whenSent } from '../../offline/sendOrQueue';
@@ -41,19 +43,21 @@ function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
 
 /** The future outings of the filter, one page per cursor (TG-644). Online only. */
 export function useOutings(filter: OutingFilter) {
-  return useInfiniteQuery<
-    OutingPage,
-    AppError,
-    { pages: OutingPage[]; pageParams: (string | undefined)[] },
-    ReturnType<typeof outingKeys.list>,
-    string | undefined
-  >({
-    queryKey: outingKeys.list(filter),
-    queryFn: ({ pageParam }) => listOutings(filter, pageParam),
-    initialPageParam: undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useInfiniteQuery<
+      OutingPage,
+      AppError,
+      { pages: OutingPage[]; pageParams: (string | undefined)[] },
+      ReturnType<typeof outingKeys.list>,
+      string | undefined
+    >({
+      queryKey: outingKeys.list(filter),
+      queryFn: ({ pageParam }) => listOutings(filter, pageParam),
+      initialPageParam: undefined,
+      getNextPageParam: (last) => last.next_cursor ?? undefined,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** Chains the next pages until there are none (the map shows every outing). A failed page stops the chain. */
@@ -82,12 +86,14 @@ export function useOutingsById(ids: string[]): Outing[] {
 
 /** `enabled` is false when the id is not the one of an outing (e.g. the room of an event). */
 export function useOuting(id: string, enabled = true) {
-  return useQuery<Outing, AppError>({
-    queryKey: outingKeys.detail(id),
-    queryFn: () => getOuting(id),
-    enabled,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<Outing, AppError>({
+      queryKey: outingKeys.detail(id),
+      queryFn: () => getOuting(id),
+      enabled,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** After any change, every list and detail is stale: they are read again when shown. */
@@ -99,17 +105,20 @@ function useRefreshOutings() {
 /** The outing is no longer shown: out of its detail and of every list (TG-66, deleted offline). */
 function forgetOuting(client: QueryClient, id: string) {
   client.removeQueries({ queryKey: outingKeys.detail(id), exact: true });
-  client.setQueriesData<InfiniteData<OutingPage>>(
-    { queryKey: [...outingKeys.all, 'list'] },
-    (data) =>
-      data && {
-        ...data,
-        pages: data.pages.map((page) => ({
-          ...page,
-          outings: page.outings.filter((outing) => outing.id !== id),
-        })),
-      },
-  );
+  for (const [queryKey] of client.getQueriesData({ queryKey: [...outingKeys.all, 'list'] })) {
+    patchQueryData<InfiniteData<OutingPage>>(
+      client,
+      queryKey,
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            outings: page.outings.filter((outing) => outing.id !== id),
+          })),
+        },
+    );
+  }
 }
 
 /**
@@ -150,7 +159,8 @@ export function useUpdateOuting(id: string) {
         () => updateOuting(id, payload),
       );
       if (updated === null) {
-        client.setQueryData<Outing>(
+        patchQueryData<Outing>(
+          client,
           outingKeys.detail(id),
           (outing) => outing && { ...outing, ...changes },
         );

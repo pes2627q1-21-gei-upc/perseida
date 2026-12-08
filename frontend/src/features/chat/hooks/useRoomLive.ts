@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import { type ChatRoom, ensureRoom, type RoomKind } from '../api/chat';
 import { chatKeys, useRoomMessages } from './useChat';
@@ -20,11 +21,13 @@ function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
  * history and joins its live room `chat:<kind>:<id>`. How it works is in useLiveConversation.
  */
 export function useRoomLive(id: string, kind: RoomKind = 'event') {
-  const room = useQuery<ChatRoom, AppError>({
-    queryKey: chatKeys.room(id),
-    queryFn: () => ensureRoom(id, kind),
-    retry: retryOnceIfTransient,
-  });
+  const room = offlineAware(
+    useQuery<ChatRoom, AppError>({
+      queryKey: chatKeys.room(id),
+      queryFn: () => ensureRoom(id, kind),
+      retry: retryOnceIfTransient,
+    }),
+  );
   const history = useRoomMessages(id, room.isSuccess, kind);
   return useLiveConversation({
     room,

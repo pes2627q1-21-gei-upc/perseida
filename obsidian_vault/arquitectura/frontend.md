@@ -382,7 +382,7 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 - **Disparador:** `useOutboxSync` drena quan el socket passa a `open` (`subscribeToSocketState`).
 - **Reintents:** la cua fa els reintents i el socket només un intent per a aquests enviaments (`socketClient.send(frame, {attempts: 1})`). La reintentabilitat es calcula per estat HTTP a `toAppError` (408, 429 i 5xx; el backend no envia cap flag `retryable`); els executors no miren el codi HTTP. Un `SEND_UNCERTAIN` esgotat es desa `pending` amb `attempts` 0 i es reenvia amb el mateix id quan el socket torna a `open`.
 - **Errors:** `PERMANENT_CODES` (al client) decideix si la bombolla ofereix «Reintenta». L'estat `uncertain` desapareix de la UI: un error que pot haver desat el missatge es mostra com a `sending`.
-- **Compositor:** no es desactiva sense connexió, ni al xat de sala ni al directe; el missatge s'encua i es mostra com a «s'està enviant».
+- **Compositor:** no es desactiva sense connexió, ni al xat de sala ni al directe (al directe, a la capa 4b); el missatge s'encua i es mostra com a «s'està enviant».
 - **Límit conegut:** a la web sense aïllament entre orígens, el magatzem és en memòria i la cua no sobreviu a un reinici (acceptat, ADR-0046).
 - **`dm.typing`** no s'encua mai (`sendEphemeral`).
 
