@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { type ServerFrame, useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
 import type { UseLiveTransport } from '../../chat/hooks/useLiveConversation';
+import { moderationStatusUpdate } from '../../chat/moderationStatus';
 import type { ConversationOverview } from '../api/directChat';
 import { asChatMessage, directEvent } from '../directMessages';
 import { directChatKeys } from '../keys';
@@ -29,6 +30,8 @@ export const useDirectTransport: UseLiveTransport = (handlers, joinAttempt, conv
   useEffect(() => {
     if (!conversationId || status !== 'open') return;
     const unsubscribe = subscribePrivate((frame: ServerFrame) => {
+      const update = moderationStatusUpdate(frame);
+      if (update) handlersRef.current.onModerationStatus?.(update);
       if (frame.type !== 'dm.message') return;
       const message = directEvent(frame.payload);
       if (!message || message.conversation_id !== conversationId) return;

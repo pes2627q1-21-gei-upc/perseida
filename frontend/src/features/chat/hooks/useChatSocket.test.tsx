@@ -563,45 +563,6 @@ describe('tg81 useChatSocket: moderation status (TG-81)', () => {
     return hook;
   }
 
-  it('tg81 moderation status: sendMessage returns the moderation_status of the ack', async () => {
-    const { result } = await mountWithModeration();
-
-    const { sending } = await startSending(result.current.sendMessage, 'hola');
-    await serverSends({
-      type: 'message',
-      room: ROOM,
-      id: lastSent()?.id,
-      payload: { id: 'm-1', sent_at: '2026-11-18T20:00:00Z', moderation_status: 'in_review' },
-    });
-
-    await expect(sending).resolves.toEqual({
-      id: 'm-1',
-      sent_at: '2026-11-18T20:00:00Z',
-      moderation_status: 'in_review',
-    });
-  });
-
-  it.each([
-    ['without moderation_status', {}],
-    ['with an unknown moderation_status', { moderation_status: 'rejected' }],
-  ])('tg81 moderation status: an ack %s gives a pending message', async (_case, status) => {
-    const { result } = await mountWithModeration();
-
-    const { sending } = await startSending(result.current.sendMessage, 'hola');
-    await serverSends({
-      type: 'message',
-      room: ROOM,
-      id: lastSent()?.id,
-      payload: { id: 'm-1', sent_at: '2026-11-18T20:00:00Z', ...status },
-    });
-
-    await expect(sending).resolves.toEqual({
-      id: 'm-1',
-      sent_at: '2026-11-18T20:00:00Z',
-      moderation_status: 'pending',
-    });
-  });
-
   it('tg81 moderation status: a moderation.status of the private channel goes to onModerationStatus', async () => {
     await mountWithModeration();
 

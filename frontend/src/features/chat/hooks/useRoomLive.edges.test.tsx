@@ -64,6 +64,7 @@ const MESSAGES_PATH = `/api/events/${EVENT_ID}/chat/messages`;
 const ACK: SentChatMessage = {
   id: '01a1bd9a-0000-7000-8000-0000000000f1',
   sent_at: '2026-11-18T21:05:00Z',
+  moderation_status: 'pending',
 };
 
 let client: QueryClient;

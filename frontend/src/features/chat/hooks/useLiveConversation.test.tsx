@@ -517,13 +517,32 @@ describe('tg81 moderation status (TG-81): what the author sees of her own messag
       .filter((message) => message.id === id)
       .map((message) => message.moderation_status);
 
-  /** Sends «Hola» and the server acknowledges it with `status`. */
-  async function sendAcknowledgedAs(status: 'pending' | 'in_review' | 'approved') {
-    mockSocket.sendMessage.mockResolvedValueOnce({ ...ACK, moderation_status: status });
+  /** Sends «Hola» and the server acknowledges it with `status` (``undefined``: none). */
+  async function sendAcknowledgedAs(status: unknown) {
+    registerOutboxExecutors();
+    mockSocket.send.mockResolvedValueOnce({
+      type: 'message',
+      payload: {
+        id: 'ack-1',
+        sent_at: ACK_AT,
+        ...(status === undefined ? {} : { moderation_status: status }),
+      },
+    });
     const hook = await mount();
     await act(async () => hook.result.current.send('Hola'));
+    // The outbox confirms it afterwards (TG-792): the bubble is the confirmed message.
+    await waitFor(() => expect(statusIn(hook.result.current.items, 'ack-1')).toHaveLength(1));
     return hook;
   }
+
+  it.each([
+    ['without moderation_status', undefined],
+    ['with an unknown moderation_status', 'rejected'],
+  ])('tg81 moderation status: an ack %s gives a pending message', async (_case, status) => {
+    const { result } = await sendAcknowledgedAs(status);
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['pending']);
+  });
 
   it('tg81 moderation status: the confirmed message takes the status of the ack (in_review on a retry)', async () => {
     const { result } = await sendAcknowledgedAs('in_review');

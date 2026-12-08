@@ -4,10 +4,11 @@ import type { components } from '../../../shared/api/schema';
 import type { AppError } from '../../../shared/errors';
 import { errorOfFrame, useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
+import { type ModerationStatusUpdate, moderationStatusUpdate } from '../moderationStatus';
 
 export type ChatMessage = components['schemas']['ChatMessageResponse'];
 /** What the server's ack of a sent message carries (ADR-0030, TG-64). */
-export type SentChatMessage = Pick<ChatMessage, 'id' | 'sent_at'>;
+export type SentChatMessage = Pick<ChatMessage, 'id' | 'sent_at' | 'moderation_status'>;
 
 export interface ChatSocketHandlers {
   /** A message from another user of the room (the server does not echo the sender's own). */
@@ -21,6 +22,8 @@ export interface ChatSocketHandlers {
    * subscription is active, so from now on nothing published in the room is missed.
    */
   onJoined?: () => void;
+  /** The verdict on a message of the user, from her private channel (TG-81). */
+  onModerationStatus?: (update: ModerationStatusUpdate) => void;
 }
 
 /** How many message ids per room are remembered to discard the ones delivered twice. */
@@ -32,7 +35,7 @@ const SEEN_IDS_LIMIT = 200;
  * by itself).
  */
 export function useChatSocket(room: string, handlers: ChatSocketHandlers, joinAttempt = 0) {
-  const { status, error, subscribe, reconnect } = useSocket(socketAuth);
+  const { status, error, subscribe, subscribePrivate, reconnect } = useSocket(socketAuth);
 
   // The latest handlers, without leaving and joining the room again on every render.
   const handlersRef = useRef(handlers);
@@ -66,6 +69,16 @@ export function useChatSocket(room: string, handlers: ChatSocketHandlers, joinAt
     // `joinAttempt` is not read: changing it is what joins the room again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room, subscribe, joinAttempt]);
+
+  // The verdicts on what the user wrote arrive by her private channel, not by the room (TG-81).
+  useEffect(
+    () =>
+      subscribePrivate((frame) => {
+        const update = moderationStatusUpdate(frame);
+        if (update) handlersRef.current.onModerationStatus?.(update);
+      }),
+    [subscribePrivate],
+  );
 
   return { status, error, reconnect };
 }

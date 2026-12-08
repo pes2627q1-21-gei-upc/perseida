@@ -19,14 +19,14 @@ function isNewer(a: ChatMessage, b: ChatMessage): boolean {
  * The history with a new message on its first page (TG-469), for a message that arrives by the
  * socket or is confirmed by the server. It goes where its `sent_at` puts it (newest first, the
  * bigger id first on a tie), since messages can arrive out of order. A message is known by its id:
- * one that is already there leaves the history as it was (the same object, so nothing
- * re-renders). Without a history there is nothing to add to: the first fetch brings it anyway.
+ * one that is already there only takes its moderation status (withStatusOf). Without a history there is nothing to add to: the first fetch brings it anyway.
  */
 export function addMessage(
   history: ChatHistoryData | undefined,
   message: ChatMessage,
 ): ChatHistoryData | undefined {
-  if (!history || contains(history, message.id)) return history;
+  if (!history) return history;
+  if (contains(history, message.id)) return withStatusOf(history, message);
   return {
     ...history,
     pages: history.pages.map((page, index) => {
@@ -37,6 +37,34 @@ export function addMessage(
       return { ...page, messages };
     }),
   };
+}
+
+/** `messages` where the one with `id` takes `status` (TG-81); the same list if none changes. */
+export function withModerationStatus(
+  messages: ChatMessage[],
+  id: string,
+  status: ChatMessage['moderation_status'],
+): ChatMessage[] {
+  if (!messages.some((message) => message.id === id && message.moderation_status !== status))
+    return messages;
+  return messages.map((message) =>
+    message.id === id ? { ...message, moderation_status: status } : message,
+  );
+}
+
+/**
+ * A message the history already has keeps its first copy, with the moderation status of the new
+ * one (TG-81): its broadcast, approved, follows the pending ack. The same status leaves the
+ * history as it was.
+ */
+function withStatusOf(history: ChatHistoryData, message: ChatMessage): ChatHistoryData {
+  const pages = history.pages.map((page) => {
+    const messages = withModerationStatus(page.messages, message.id, message.moderation_status);
+    return messages === page.messages ? page : { ...page, messages };
+  });
+  return pages.some((page, index) => page !== history.pages[index])
+    ? { ...history, pages }
+    : history;
 }
 
 /**

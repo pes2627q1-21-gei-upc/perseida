@@ -15,12 +15,18 @@ import { isAccountBlocked } from '../../auth/accountBlocked';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { clearSession } from '../../auth/session';
 import type { ChatMessage, ChatRoom } from '../api/chat';
-import { addMessage, type ChatHistoryData, flattenMessages } from '../chatCache';
+import {
+  addMessage,
+  type ChatHistoryData,
+  flattenMessages,
+  withModerationStatus,
+} from '../chatCache';
 import { buildChatItems, type ChatListItem } from '../chatItems';
 import { eventKeys } from '../../events/hooks/useEvents';
 import { outingKeys } from '../../outings/hooks/useOutings';
 import { textOf, UNKNOWN_FAILURE } from '../queuedMessages';
 import { chatKeys } from './useChat';
+import type { ModerationStatusUpdate } from '../moderationStatus';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
 import { useQueuedMessages } from './useQueuedMessages';
 
@@ -156,7 +162,26 @@ export function useLiveConversation({
         addMessage(cached, message),
       );
       setArrived((current) =>
-        current.some((kept) => kept.id === message.id) ? current : [...current, message],
+        current.some((kept) => kept.id === message.id)
+          ? withModerationStatus(current, message.id, message.moderation_status)
+          : [...current, message],
+      );
+    },
+    [historyKey, queryClient],
+  );
+  // The verdict on a message of this conversation that is already here (TG-81); a post, or a
+  // message it does not have, changes nothing.
+  const onModerationStatus = useCallback(
+    (update: ModerationStatusUpdate) => {
+      if (update.content_type === 'post') return;
+      queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) => {
+        const known = flattenMessages(cached).find((message) => message.id === update.content_id);
+        return known
+          ? addMessage(cached, { ...known, moderation_status: update.moderation_status })
+          : cached;
+      });
+      setArrived((current) =>
+        withModerationStatus(current, update.content_id, update.moderation_status),
       );
     },
     [historyKey, queryClient],
@@ -207,6 +232,7 @@ export function useLiveConversation({
         else setSocketError(error);
       },
       onJoined,
+      onModerationStatus,
     },
     joinAttempt,
     transportTarget,
@@ -269,8 +295,8 @@ export function useLiveConversation({
         text: textOf(entry),
         sent_at: ack.sent_at,
         hidden: false,
-        // A new message always waits for its moderation verdict (TG-81).
-        moderation_status: 'pending',
+        // Pending when new; a retry of a stored one says where it is (TG-81).
+        moderation_status: ack.moderation_status,
       });
       void haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     });

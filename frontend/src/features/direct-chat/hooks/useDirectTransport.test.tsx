@@ -54,7 +54,7 @@ beforeEach(() => {
   mockSocket.listeners.clear();
   mockSocket.send.mockReset().mockResolvedValue({
     type: 'dm.send',
-    payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z' },
+    payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z', moderation_status: 'pending' },
   });
   mockSocket.reconnect.mockReset();
   handlers = {
@@ -62,6 +62,7 @@ beforeEach(() => {
     onRevoked: jest.fn(),
     onError: jest.fn(),
     onJoined: jest.fn(),
+    onModerationStatus: jest.fn(),
   };
 });
 afterEach(() => client.clear());
@@ -194,47 +195,6 @@ describe('tg81 useDirectTransport: moderation status (TG-81)', () => {
       },
     );
   };
-
-  it('tg81 moderation status: sendMessage returns the moderation_status of the dm.send ack', async () => {
-    mockSocket.send.mockResolvedValue({
-      type: 'dm.send',
-      payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z', moderation_status: 'in_review' },
-    });
-    const { result } = await mountWithModeration();
-
-    let ack: unknown;
-    await act(async () => {
-      ack = await result.current.sendMessage('Hola', 'client-1');
-    });
-
-    expect(ack).toEqual({
-      id: 'message-2',
-      sent_at: '2026-11-22T12:01:00Z',
-      moderation_status: 'in_review',
-    });
-  });
-
-  it.each([
-    ['without moderation_status', {}],
-    ['with an unknown moderation_status', { moderation_status: 'rejected' }],
-  ])('tg81 moderation status: a dm.send ack %s gives a pending message', async (_case, status) => {
-    mockSocket.send.mockResolvedValue({
-      type: 'dm.send',
-      payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z', ...status },
-    });
-    const { result } = await mountWithModeration();
-
-    let ack: unknown;
-    await act(async () => {
-      ack = await result.current.sendMessage('Hola', 'client-1');
-    });
-
-    expect(ack).toEqual({
-      id: 'message-2',
-      sent_at: '2026-11-22T12:01:00Z',
-      moderation_status: 'pending',
-    });
-  });
 
   it('tg81 moderation status: a moderation.status goes to onModerationStatus, not as a message', async () => {
     await mountWithModeration();
