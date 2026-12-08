@@ -24,8 +24,8 @@ import {
 import { buildChatItems, type ChatListItem } from '../chatItems';
 import { eventKeys } from '../../events/hooks/useEvents';
 import { outingKeys } from '../../outings/hooks/useOutings';
+import { isModerationStatus, type ModerationStatusUpdate } from '../moderationStatus';
 import { textOf, UNKNOWN_FAILURE } from '../queuedMessages';
-import type { ModerationStatusUpdate } from '../moderationStatus';
 import { chatKeys } from './useChat';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
 import { useQueuedMessages } from './useQueuedMessages';
@@ -156,16 +156,25 @@ export function useLiveConversation({
   // by id and keeps the order), so no render lacks a message that already arrived and its key
   // does not change: it is not shown as new a second time.
   const [arrived, setArrived] = useState<ChatMessage[]>([]);
+  // The socket is not typed (TG-81): a copy with a status the client does not know changes no
+  // message that is already here and does not go into the history, where it would replace the copy
+  // kept live once pruned. A new one is shown as approved, the only status that is broadcast.
   const addLive = useCallback(
     (message: ChatMessage) => {
-      queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) =>
-        addMessage(cached, message),
-      );
-      setArrived((current) =>
-        current.some((kept) => kept.id === message.id)
+      const known = isModerationStatus(message.moderation_status);
+      if (known) {
+        queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) =>
+          addMessage(cached, message),
+        );
+      }
+      setArrived((current) => {
+        if (!current.some((kept) => kept.id === message.id)) {
+          return [...current, known ? message : { ...message, moderation_status: 'approved' }];
+        }
+        return known
           ? withModerationStatus(current, message.id, message.moderation_status)
-          : [...current, message],
-      );
+          : current;
+      });
     },
     [historyKey, queryClient],
   );
