@@ -25,8 +25,8 @@ import { buildChatItems, type ChatListItem } from '../chatItems';
 import { eventKeys } from '../../events/hooks/useEvents';
 import { outingKeys } from '../../outings/hooks/useOutings';
 import { textOf, UNKNOWN_FAILURE } from '../queuedMessages';
-import { chatKeys } from './useChat';
 import type { ModerationStatusUpdate } from '../moderationStatus';
+import { chatKeys } from './useChat';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
 import { useQueuedMessages } from './useQueuedMessages';
 

@@ -20,7 +20,9 @@ function isNewer(a: ChatMessage, b: ChatMessage): boolean {
  * The history with a new message on its first page (TG-469), for a message that arrives by the
  * socket or is confirmed by the server. It goes where its `sent_at` puts it (newest first, the
  * bigger id first on a tie), since messages can arrive out of order. A message is known by its id:
- * one that is already there only takes its moderation status (withStatusOf). Without a history there is nothing to add to: the first fetch brings it anyway.
+ * one that is already there only takes its moderation status (withStatusOf); with the same status
+ * the history is the same object, so nothing re-renders. Without a history there is nothing to add
+ * to: the first fetch brings it anyway.
  */
 export function addMessage(
   history: ChatHistoryData | undefined,

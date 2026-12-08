@@ -5,11 +5,11 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
+import { ModerationNote } from '../../chat/components/ModerationNote';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import { ContentMenu } from '../../reports/components/ContentMenu';
 import type { Post } from '../api/posts';
-import { ModerationNote } from '../../chat/components/ModerationNote';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { mediaUrl } from '../postImage';
 import { PostForm } from './PostForm';
@@ -59,7 +59,8 @@ export function PostItem({ eventId, post, own }: Props) {
   const update = useUpdatePost(eventId);
   const remove = useDeletePost(eventId);
 
-  // The author sees her edit not published yet and its status; the others, the published text (TG-81).
+  // The author sees her edit not published yet and its status; the others, the published text
+  // (TG-81).
   const revision = own ? post.pending_revision : null;
   const text = revision?.text ?? post.text;
   const moderation = own ? (revision?.status ?? post.moderation_status) : 'approved';
@@ -116,8 +117,8 @@ export function PostItem({ eventId, post, own }: Props) {
         <PostForm
           mode="edit"
           initialText={text}
-          onSubmit={async (text) => {
-            await update.mutateAsync({ postId: post.id, text });
+          onSubmit={async (newText) => {
+            await update.mutateAsync({ postId: post.id, text: newText });
             setMode('view');
           }}
           onCancel={() => setMode('view')}
