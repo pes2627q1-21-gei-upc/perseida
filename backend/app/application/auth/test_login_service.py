@@ -1,13 +1,8 @@
 """Application orchestration for the opt-in E2E identity."""
 
-from typing import Protocol
-
 from app.application.auth.auth_service import AuthService
 from app.domain.auth.models import GoogleIdentity, SessionTokens
-
-
-class TestRoleStore(Protocol):
-    async def set_role(self, subject: str, email: str, role: str) -> None: ...
+from app.domain.auth.ports import TestRoleStore
 
 
 class TestLoginService:
