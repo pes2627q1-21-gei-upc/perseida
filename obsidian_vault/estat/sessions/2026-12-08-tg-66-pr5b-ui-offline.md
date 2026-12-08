@@ -29,7 +29,7 @@ Pendents, fallides, conflictes i frescor de les dades. Detall a [[frontend#Mode 
 
 ## Pendent / següents passos
 
-- [ ] Mutation testing de 5a i 5b.
+- [ ] Mutation testing de 5a i 5b: comprovar-lo a la CI de les PR (decisió de la persona). En local, la passada inicial va superar els 5 minuts i el segon intent es va aturar per falta de memòria.
 - [ ] Prova manual en mode avió (Android) i sense xarxa (web), tasca #794.
 - [ ] Revisió visual a mòbil i web.
 
