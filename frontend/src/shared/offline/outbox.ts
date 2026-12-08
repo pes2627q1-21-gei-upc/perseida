@@ -249,6 +249,13 @@ async function recordFailure(
     refresh(entry, executor);
     return true;
   }
+  // The session has to be renewed first: the server did not apply it. It waits, with no attempt
+  // counted, for the next drain.
+  if (isAppError(error) && error.status === 401) {
+    await store.save({ ...entry, status: 'pending' });
+    again = null;
+    return false;
+  }
   if (isAppError(error) && error.code === STALE_WRITE) {
     // A conflict stays in the outbox, failed, until the person discards it.
     await store.save({ ...entry, status: 'failed', errorCode: STALE_WRITE });
@@ -330,6 +337,8 @@ export async function retry(userId: string, id: number): Promise<void> {
 /** Removes the operation and reads again what it had changed on screen. */
 export async function discard(userId: string, id: number): Promise<void> {
   const entry = await store.get(userId, id);
+  // One being sent may already be on the server: it cannot be taken back.
+  if (entry?.status === 'sending') return;
   await store.remove(userId, id);
   emit();
   if (!entry) return;

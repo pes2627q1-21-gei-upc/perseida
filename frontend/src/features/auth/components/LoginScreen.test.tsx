@@ -13,6 +13,7 @@ import * as googleSignInModule from '../api/googleSignIn';
 import * as currentUserModule from '../api/getCurrentUser';
 import * as refreshTokenModule from '../api/refreshToken';
 import * as tokenStorage from '../tokenStorage';
+import * as offlineDb from '../../../shared/offline/db';
 import LoginScreen from '../../../app/login';
 
 // Texts of the sign-in UI in Catalan, the language of the tests (jest.setup.js), US #93.
@@ -206,6 +207,30 @@ describe('Login screen', () => {
     expect(googleSignInModule.signInWithGoogle).toHaveBeenCalledWith('id-token-valid');
     expect(saveSpy).toHaveBeenCalledWith({ accessToken: 'acc-1', refreshToken: 'ref-1' });
     expect(mockReplace).toHaveBeenCalledWith('/(app)');
+  });
+
+  it('TG-66 Criteri 7: wipes the offline data of whoever was before saving the new session', async () => {
+    jest.spyOn(googleSignInModule, 'signInWithGoogle').mockResolvedValueOnce({
+      access_token: 'acc-1',
+      refresh_token: 'ref-1',
+      token_type: 'bearer' as const,
+      expires_in: 900,
+    });
+    const calls: string[] = [];
+    jest.spyOn(offlineDb, 'wipeOfflineDb').mockImplementation(async () => void calls.push('wipe'));
+    jest.spyOn(tokenStorage, 'saveTokens').mockImplementation(async () => void calls.push('save'));
+    jest.spyOn(googleAuthHook, 'useGoogleAuth').mockImplementation((opts) => ({
+      signIn: jest.fn(async () => {
+        await opts?.onSuccess?.('id-token-valid');
+        return { type: 'success' as const, idToken: 'id-token-valid' };
+      }),
+      isAuthenticating: false,
+    }));
+
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: TEXT.continueWithGoogle }));
+
+    await waitFor(() => expect(calls).toEqual(['wipe', 'save']));
   });
 
   describe('on the web, where the panel lives (TG-77 criteri 2)', () => {

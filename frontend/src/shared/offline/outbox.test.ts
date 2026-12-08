@@ -1152,6 +1152,56 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
     });
   });
 
+  describe('an expired session and a send in flight (TG-66, reviews de #240 i #272)', () => {
+    const UPDATE = { kind: 'outing.update', resourceKey: 'o1', payload: {}, idempotencyKey: null };
+
+    it('keeps the operation pending after a 401 and stops the drain', async () => {
+      const { outbox, AppError } = loaded;
+      const expired = new AppError({
+        kind: 'http',
+        code: 'INVALID_SESSION',
+        status: 401,
+        retryable: false,
+      });
+      const { sent, executor } = recorder([expired]);
+      outbox.registerExecutor('outing.update', executor);
+      await outbox.enqueue('u1', UPDATE);
+      await outbox.enqueue('u1', { ...UPDATE, resourceKey: 'o2' });
+
+      await outbox.drain('u1');
+
+      expect(sent).toHaveLength(1);
+      expect((await rows(loaded)).map((row) => row.status)).toEqual(['pending', 'pending']);
+    });
+
+    it('does not discard an operation that is being sent', async () => {
+      const { outbox } = loaded;
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let started = () => {};
+      const sending = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const { executor } = recorder();
+      executor.send.mockImplementation(async () => {
+        started();
+        await gate;
+      });
+      outbox.registerExecutor('outing.update', executor);
+      const entry = await outbox.enqueue('u1', UPDATE);
+      const drained = outbox.drain('u1');
+      await sending;
+
+      await outbox.discard('u1', entry!.id);
+
+      expect(await rows(loaded)).toHaveLength(1);
+      release();
+      await drained;
+    });
+  });
+
   describe('retry and discard (TG-66 #790)', () => {
     async function failedEntry(): Promise<{ id: number; sent: OutboxEntry[] }> {
       const { outbox, AppError } = loaded;
