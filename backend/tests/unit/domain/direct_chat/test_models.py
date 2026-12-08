@@ -13,6 +13,7 @@ from app.domain.direct_chat.errors import (
 from app.domain.direct_chat.models import (
     DirectConversation,
     DirectMessage,
+    DirectMessageKind,
     UserBlock,
 )
 from app.domain.shared.errors import (
@@ -399,3 +400,63 @@ def test_block_is_frozen() -> None:
 
     with pytest.raises(PydanticValidationError):
         block.blocked_id = STRANGER  # type: ignore[misc]
+
+
+# --- TG-97: minigame messages ----------------------------------------------------
+
+
+def test_tg97_a_message_is_text_by_default_without_a_challenge() -> None:
+    message = DirectMessage.create(
+        conversation_id=uuid.uuid7(),
+        sender_id=USER_1,
+        text="Hola",
+        client_message_id=uuid.uuid7(),
+    )
+
+    assert message.kind is DirectMessageKind.TEXT
+    assert message.minigame_challenge_id is None
+
+
+@pytest.mark.parametrize(
+    "kind", [DirectMessageKind.MINIGAME_CHALLENGE, DirectMessageKind.MINIGAME_RESULT]
+)
+def test_tg97_a_minigame_message_points_to_its_challenge(
+    kind: DirectMessageKind,
+) -> None:
+    challenge_id = uuid.uuid7()
+
+    message = DirectMessage.create(
+        conversation_id=uuid.uuid7(),
+        sender_id=USER_1,
+        text="Repte",
+        client_message_id=uuid.uuid7(),
+        kind=kind,
+        minigame_challenge_id=challenge_id,
+    )
+
+    assert message.kind is kind
+    assert message.minigame_challenge_id == challenge_id
+
+
+@pytest.mark.parametrize(
+    ("kind", "challenge_id"),
+    [
+        (DirectMessageKind.MINIGAME_RESULT, None),
+        (DirectMessageKind.TEXT, uuid.uuid7()),
+    ],
+    ids=["minigame without challenge", "text with challenge"],
+)
+def test_tg97_kind_and_challenge_go_together(
+    kind: DirectMessageKind, challenge_id: uuid.UUID | None
+) -> None:
+    with pytest.raises(ValidationError) as error:
+        DirectMessage.create(
+            conversation_id=uuid.uuid7(),
+            sender_id=USER_1,
+            text="Repte",
+            client_message_id=uuid.uuid7(),
+            kind=kind,
+            minigame_challenge_id=challenge_id,
+        )
+
+    assert error.value.code == VALIDATION_ERROR
