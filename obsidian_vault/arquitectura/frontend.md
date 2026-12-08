@@ -2,8 +2,8 @@
 titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-04"
-us: ["TG-76", "TG-78", "TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75", "TG-665", "TG-666", "TG-55"]
+data: "2026-12-08"
+us: ["TG-76", "TG-78", "TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75", "TG-665", "TG-666", "TG-55", "TG-68"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026); Taiga: TG-78, tasques #690 a #692, #820 i #821 i frontend/src/features/admin/users (03/12/2026); Taiga: TG-75, recordatoris d'esdeveniments (PR #209 i #210 i reviews, 02-03/12/2026); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -143,6 +143,17 @@ Codi a `src/features/posts/`; API a [[model-de-domini#Publicacions d'esdevenimen
 - **Foto (TG-96, [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]):** `postImage.ts` obre la galeria amb `expo-image-picker` (només imatges, sense càmera ni permís de càmera) i rebutja abans de pujar una foto de més de 5 MB; el servidor la torna a comprovar i la recodifica. En crear, `PostForm` ofereix «Afegeix una foto», en mostra una miniatura amb «Treu la foto» i, si el servidor la rebutja, conserva el text i la foto. Editar no toca la foto. `PostItem` la mostra sota el text, a amplada completa (proporció de la foto, 4:3 mentre carrega, 320 px d'alçada com a màxim), amb el text alternatiu «Foto de la publicació de <autora>»; `mediaUrl` només carrega camins `/media/` de l'API.
 - **Pantalla:** `EventPosts` va al final del scroll de la fitxa (`EventSheet`), tant al full inferior del mòbil com al panell lateral. Té els estats de càrrega, buit i error (amb reintent només si l'error és transitori) i «Carrega'n més» per a la pàgina següent. `PostItem` mostra l'autora, la data, «editada» i el text, sempre com a text pla.
 - **Edició i esborrat al lloc:** editar substitueix el text pel formulari dins de la mateixa publicació. Esborrar demana confirmació també dins la publicació, i no amb `Alert.alert`, que React Native Web ignora (decisió de la persona responsable, 17/11/2026). Com que el botó que tenia el focus desapareix, en editar el focus va al camp de text (`autoFocus`) i la pregunta de confirmació és una alerta (WCAG 2.4.3 i 4.1.3).
+
+## Publicacions de 24 h (TG-68)
+
+Codi a `src/features/stories/`; API a [[api#Publicacions de 24 h (TG-68)]] i regles a [[model-de-domini#Publicacions de 24 h (implementat al backend)]].
+
+- **Dades:** `api/stories.ts` (llistar, pujar com a *multipart* amb només `image`, i esborrar) i `hooks/useStories.ts` (`useEventStories`, `useCreateStory` i `useDeleteStory`, que torna a carregar la llista també si falla). Només en línia.
+- **Fila:** `EventStories` va a la fitxa de l'esdeveniment (`EventSheet`), abans de les publicacions, al full inferior i al panell lateral. Primer la bombolla d'afegir (galeria amb `postImage.ts`, el mateix límit de 5 MB) i després les fotos, amb el nom de l'autora o «En revisió». Estats de càrrega, buit, error amb reintent i «s'està revisant» en pujar.
+- **Vista o no vista:** un anell (color `brand`) marca les fotos no obertes. El servidor no guarda qui les ha vist, de manera que es recorda **només al dispositiu** i per usuària (`seenStories.ts`: `expo-secure-store` al mòbil i `localStorage` al web, com a màxim 50 identificadors). Decisió de la persona responsable (08/12/2026).
+- **Visor:** `StoryViewer`, un `Modal` a pantalla completa amb l'autora, el temps que quedava en obrir-lo (`formatTimeLeft`) i, si és pròpia, l'esborrat amb `ConfirmDialog`. El diàleg es tanca abans de demanar l'esborrat perquè no es desmuntin dos modals alhora. El visor guarda la foto, no l'identificador: si ja ha caducat, es queda obert i explica l'error.
+- **Escape al web:** el panell lateral ignora Escape mentre hi ha un modal obert (`[aria-modal="true"]`), perquè el `Modal` de React Native Web el tracta al `keyup`, després del `keydown` del panell.
+- **Fora d'abast:** passar d'una foto a l'altra, avanç automàtic i denunciar una foto.
 
 ## Sortides d'observació (TG-629)
 

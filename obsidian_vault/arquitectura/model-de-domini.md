@@ -409,7 +409,7 @@ Regles:
 - **Purga:** la tasca `stories-purge` del planificador (cada `STORIES_PURGE_INTERVAL_SECONDS`, 900 per defecte) esborra fitxer i fila de totes les caducades, de qualsevol estat. Si un fitxer no es pot esborrar, la fila es queda per a la propera execució. Al log només hi va el nombre d'esborrades ([[0022-logging-json-global-amb-stdlib|ADR-0022]]).
 - **Aïllament:** `stories` no importa cap altra feature (contracte d'import-linter); l'existència de l'esdeveniment la demana amb el seu propi `EventLookup`.
 
-Endpoints a [[api#Publicacions de 24 h (TG-68)]].
+Endpoints a [[api#Publicacions de 24 h (TG-68)]]. L'app és a [[frontend#Publicacions de 24 h (TG-68)]].
 
 ## Zona d'observació (implementat al backend)
 
