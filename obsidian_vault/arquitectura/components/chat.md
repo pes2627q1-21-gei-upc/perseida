@@ -49,7 +49,7 @@ La sala és `chat:event:<event_id>` o, per a una sortida, `chat:outing:<outing_i
 | Frame del client | Resposta |
 |---|---|
 | `subscribe` | Eco amb `payload: {}`; `FORBIDDEN` si no hi ha subscripció |
-| `message` amb `payload {text, client_message_id}` | Ack `{id, sent_at}` del missatge desat; la resta de subscriptors reben el missatge complet. Errors: `VALIDATION_ERROR` (falta text o `client_message_id` canònic), `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_IDEMPOTENCY_CONFLICT`, `PUBSUB_UNAVAILABLE` |
+| `message` amb `payload {text, client_message_id}` | Ack `{id, sent_at}` del missatge desat. Un missatge nou no es difon en enviar-lo: quan el worker l'aprova, el difon amb `from: null` a tots els subscriptors de la sala, també a l'autora, i el client el deduplica per `id` (TG-81, 5/8). Un reintent que torna a difondre un missatge aprovat no en fa eco a la sessió emissora. Errors: `VALIDATION_ERROR` (falta text o `client_message_id` canònic), `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_IDEMPOTENCY_CONFLICT`, `PUBSUB_UNAVAILABLE` |
 | `unsubscribe` | Eco |
 
 Un `unsubscribe` enviat pel servidor (sense petició) vol dir que s'ha perdut la sala (baixa de l'esdeveniment o, a una sortida, haver-la deixat: `OutingService.leave` ho anuncia pel canal de revocació de la sessió, [[0030-protocol-websocket-i-revocacio-per-pub-sub]]). Esborrar la sortida no revoca (deute, [[0038-xat-per-sortida-sala-generalitzada-i-participants]]).

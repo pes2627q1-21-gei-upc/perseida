@@ -116,8 +116,11 @@ class ChatService:
 
         ``author_name`` is the sender's profile name (``None`` if it has none).
 
-        ``origin`` is the id of the sender's connection (it is put in ``from`` of
-        the published envelope so that its own session does not echo it back).
+        ``origin`` is the id of the sender's connection. It only goes in ``from``
+        of the envelope when a retry republishes an approved message, so that the
+        sender's own session does not echo it. A new message is fanned out by the
+        moderation worker with no origin (``from: null``), so the sender's sessions
+        also receive it (the client deduplicates by ``id``).
         """
         room = await self.get_or_create_room(user_id, target)
         message = ChatMessage.create(
