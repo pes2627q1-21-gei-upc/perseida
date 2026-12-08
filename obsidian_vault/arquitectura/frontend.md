@@ -389,6 +389,7 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 - **Per usuari:** cada fila porta el `user_id` de la persona. `findCachedUserId()` troba la persona en arrencada en fred sense xarxa a partir de la fila `users.me`; el logout buida la taula (`wipeOfflineDb`).
 - **Cablejat** (`useQueryPersistence(isReady, userId)`, a `(app)/_layout.tsx`): restaura en arrencar i persisteix quan es coneix la persona; en canviar-la desubscriu l'anterior. Si `userId` arriba ja al primer render, persisteix però no restaura (decisió del subagent, no fixada per la persona). Els errors de la cache s'ignoren: la cache és optimització.
 - **Web sense aïllament (Safari):** no-op, com la cua (acceptat, ADR-0042).
+- **En memòria:** els prefixos de la llista blanca tenen `gcTime: Infinity` (`shared/api/queryClient.ts`). Amb els 5 minuts per defecte, sense connexió es perdien ([[2026-12-08-tg-793-consultes-fora-de-memoria]]).
 - **Pendent a 5b:** l'indicador «actualitzat el…» i la UI de pendents, fallides i conflictes.
 
 ## Panell d'administració

@@ -16,10 +16,12 @@ Primera meitat de la PR 5 de TG-66 (tasca #793, 7/9). La segona meitat (5b: UI d
 
 ## Què s'ha fet
 
-- **Commits (en vermell, després en verd):** `48b4190b` i `0ca4f0c3` per a `shared/offline/queryPersistence.ts`; `3497a112` i `4e49feb3` per al hook `useQueryPersistence` i el cablejat a `(app)/_layout.tsx`.
+- **Commits (en vermell, després en verd):** `d872d2b4` i `1d1da9cb` per a `shared/offline/queryPersistence.ts`; `150fcf2c` i `65a437d4` per al hook `useQueryPersistence` i el cablejat a `(app)/_layout.tsx`.
 - **Tests:** 29 de `queryPersistence` (taula de llista blanca, round trip, aïllament per usuari, `findCachedUserId`, esborrat, web sense aïllament, fast-check) i 6 de `useQueryPersistence`. `pnpm jest src/shared/offline`: 244 tests verds; `pnpm typecheck` i `pnpm eslint` sobre els fitxers tocats, exit 0.
 - **Cobertura del codi nou:** `queryPersistence.ts` 95,8 % de línies i 100 % de branques; `useQueryPersistence.ts` 100 %.
 - **Vault:** secció PR 5a a [[frontend#Mode offline]].
+
+- **08/12/2026:** rebase sobre la 4b actual i correcció del `gcTime` (`20ee2415`, `dcb58565`; [[2026-12-08-tg-793-consultes-fora-de-memoria]]).
 
 ## Decisions
 
