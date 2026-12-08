@@ -8,7 +8,7 @@ font: "Prova manual al Pixel 10 Pro (Android 17) amb TalkBack"
 fase: prova-manual
 capa: frontend
 regressio: "frontend/src/shared/ui/GlassPanel.test.tsx, TopBar.test.tsx, EventSheet.test.tsx, useScreenReaderEnabled.test.ts, Lake.test.tsx, PerseidShower.calm.test.tsx, EventMap.test.tsx, useCalmMotion.test.ts i MessageBubble.motion.test.tsx"
-commit: "47e7226b (test), a5545858 (fix), f47182fc (test), 2db88773 (feat), 5147d61c (test), 08deacdb (test), 555433d8 (fix), bbdd678a (test), d00fdf8a (fix), aacbee5f (test, mutants), 20b00f5a (test), 02dda7e9 (test), c2110c6e (fix)"
+commit: "19b88b57 (test), 97ac701d (fix), fa55ff2e (test), be02b4e7 (feat), 270268d8 (test), 223dadc8 (test), 51b00c7a (fix), c9a756a7 (test), e61e07e3 (fix), 7fa6baa1 (test, mutants), 7f08decc (test), 1f3d4595 (test), 527d1682 (fix)"
 llico: cap
 etiquetes: [error-testing, accessibilitat, android, talkback]
 ---
@@ -36,7 +36,7 @@ etiquetes: [error-testing, accessibilitat, android, talkback]
 
 ## Test de regressió
 
-Els tests de superfície opaca, els del hook (inclòs `Platform.OS = 'web'`) i els de cada escena (el llac, `PerseidShower`, el punt d'enviament i l'halo del mapa, amb el lector actiu des del principi i activat després), inclosa la transició del lector de `false` a `true` al punt d'enviament. Es van veure fallar abans de cada correcció, tret del llac: el `feat:` del llac (2db88773) va abans del seu test (5147d61c), excepció acceptada i documentada a la PR i a la sessió. La verificació visual al dispositiu confirma que ja no es transparenta.
+Els tests de superfície opaca, els del hook (inclòs `Platform.OS = 'web'`) i els de cada escena (el llac, `PerseidShower`, el punt d'enviament i l'halo del mapa, amb el lector actiu des del principi i activat després), inclosa la transició del lector de `false` a `true` al punt d'enviament. Es van veure fallar abans de cada correcció, tret del llac: el `feat:` del llac (be02b4e7) va abans del seu test (270268d8), excepció acceptada i documentada a la PR i a la sessió. La verificació visual al dispositiu confirma que ja no es transparenta.
 
 ## Lliçó
 

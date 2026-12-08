@@ -30,7 +30,7 @@ etiquetes: [sessio, accessibilitat, android, tg-833]
 
 ## Canvis
 
-`GlassPanel` amb `solid` a `TopBar` i `EventSheet`; hook `useScreenReaderEnabled` i `Lake` aturat amb lector de pantalla. `useCalmMotion` (reduce motion o lector) a `Lake`, `PerseidShower` i el punt d'enviament de `MessageBubble`; al web el lector no es llegeix (react-native-web sempre diu que sí). TDD amb commit `test:` abans del `fix:`, **tret del llac**: el `feat:` 2db88773 va abans del seu test 5147d61c; no s'ha reescrit l'historial i queda com a excepció explícita (ADR-0028).
+`GlassPanel` amb `solid` a `TopBar` i `EventSheet`; hook `useScreenReaderEnabled` i `Lake` aturat amb lector de pantalla. `useCalmMotion` (reduce motion o lector) a `Lake`, `PerseidShower` i el punt d'enviament de `MessageBubble`; al web el lector no es llegeix (react-native-web sempre diu que sí). TDD amb commit `test:` abans del `fix:`, **tret del llac**: el `feat:` be02b4e7 va abans del seu test 270268d8; no s'ha reescrit l'historial i queda com a excepció explícita (ADR-0028).
 
 ## Verificació
 

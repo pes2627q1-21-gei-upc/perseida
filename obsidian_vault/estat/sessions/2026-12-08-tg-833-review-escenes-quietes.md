@@ -4,7 +4,7 @@ tipus: sessio
 estat: vigent
 data: "2026-12-08"
 us: ["TG-833"]
-font: "Review de la PR #264; commits bbdd678a i d00fdf8a"
+font: "Review de la PR #264; commits c9a756a7 i e61e07e3"
 etiquetes: [sessio, accessibilitat, frontend, review]
 ---
 
