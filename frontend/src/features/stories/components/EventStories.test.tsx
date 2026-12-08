@@ -229,6 +229,37 @@ describe('EventStories, the bubbles (TG-68 criterion 10)', () => {
   );
 });
 
+describe('EventStories, the photo in full (TG-68 criteria 5 and 10)', () => {
+  const CLOSE = 'Tanca la foto';
+
+  async function open(...stories: ReturnType<typeof makeStory>[]) {
+    mockList(...stories);
+    await renderStories();
+    await fireEvent.press(await screen.findByRole('button', { name: new RegExp(LAIA) }));
+  }
+
+  it('opens the photo touched, and closes it', async () => {
+    await open(makeStory(1));
+
+    expect(screen.getByTestId('story-viewer')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: CLOSE }));
+
+    expect(screen.queryByTestId('story-viewer')).toBeNull();
+  });
+
+  it('offers to delete only the own photos', async () => {
+    await open(makeStory(1));
+
+    expect(screen.queryByRole('button', { name: 'Esborra' })).toBeNull();
+  });
+
+  it('offers to delete a photo of the person of the session', async () => {
+    await open(makeStory(1, { author: { id: ME.id, name: 'Laia' } }));
+
+    expect(await screen.findByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+  });
+});
+
 describe('EventStories, adding a photo (TG-68 criterion 10)', () => {
   it('uploads the photo picked, says it is being reviewed and asks for the list again', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');

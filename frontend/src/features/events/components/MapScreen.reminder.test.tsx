@@ -241,6 +241,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
       // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
       if (pathname.endsWith('/posts')) {
         return jsonResponse({ items: [], next_cursor: null });
       }
@@ -270,6 +271,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
       // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
       if (pathname.endsWith('/posts')) {
         return jsonResponse({ items: [], next_cursor: null });
       }
@@ -300,6 +302,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
       // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
       if (pathname.endsWith('/posts')) return jsonResponse({ items: [], next_cursor: null });
       return problemResponse(503, 'INTERNAL_ERROR');
     });
