@@ -248,8 +248,9 @@ Els llança el client del servei `moderation`; cap endpoint no els retorna encar
 | `MODERATION_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei no respon a temps, no s'hi pot connectar, respon un estat que no és 200, 400, 413 ni 422, o un cos inservible; TG-101) |
 | `MODERATION_REJECTED_INPUT` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei respon 400, 413 o 422, i també, sense cridar-lo, si el text no es pot codificar en UTF-8; TG-101) |
 | `MODERATION_REVIEW_CONFLICT` | 409 | `ConflictError` | No | Aquest contingut ja no està pendent de revisió: s'ha resolt, esborrat o editat. | Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado. | This content is no longer awaiting review: it was resolved, deleted or edited. | domain/shared (constant a `moderation.py`; `ModerationStatus.reviewed` si el contingut no és `in_review` i `Post.resolve_review` si la versió no és l'actual; TG-812) |
+| `MODERATION_REVIEW_NOT_FOUND` | 404 | `NotFoundError` | No | Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista. | Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista. | This content is no longer in the review queue. Reload the list. | domain/moderation (constant a `errors.py`; `ModerationReviews.resolve` si no hi ha cap revisió amb aquest id; TG-812) |
 
-Textos de `MODERATION_REVIEW_CONFLICT` (TG-812) aprovats per la persona responsable (08/12/2026).
+Textos de `MODERATION_REVIEW_CONFLICT` i `MODERATION_REVIEW_NOT_FOUND` (TG-812) aprovats per la persona responsable (08/12/2026).
 
 ## Taula plantilla
 

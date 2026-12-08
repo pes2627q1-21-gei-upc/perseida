@@ -38,6 +38,17 @@ class ContentKind(StrEnum):
     STORY = "story"
 
 
+class ModeratedRef(BaseModel):
+    """One version of a content, as the listener and the notifier are told of it
+    (TG-812): from the worker and from the human review alike."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: ContentKind
+    content_id: uuid.UUID
+    version: int = Field(ge=1)
+
+
 class QueueItem(BaseModel):
     """One content version waiting to be moderated. It carries no text: the worker
     reads it from the content table."""
@@ -50,6 +61,13 @@ class QueueItem(BaseModel):
     version: int = Field(ge=1)
     attempts: int = Field(ge=0)
     next_attempt_at: AwareDatetime
+
+    @property
+    def ref(self) -> ModeratedRef:
+        """The content version this item waits for."""
+        return ModeratedRef(
+            kind=self.kind, content_id=self.content_id, version=self.version
+        )
 
 
 class ModerationTarget(BaseModel):
@@ -67,6 +85,52 @@ class ModerationTarget(BaseModel):
         if self.text is None and self.image_path is None:
             raise ValueError("A moderation target needs a text or an image")
         return self
+
+
+class ReviewCursor(BaseModel):
+    """Position in the queue of reviews, ordered by ``(flagged_at, id)`` (TG-812)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    flagged_at: AwareDatetime
+    id: int
+
+
+class ReviewItem(BaseModel):
+    """A content version waiting for a moderator (TG-812). ``text`` is the one in
+    review (that of the revision for an edited post); ``category`` the one given
+    by the evaluator, if any."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    kind: ContentKind
+    content_id: uuid.UUID
+    version: int = Field(ge=1)
+    text: str
+    category: str | None
+    author_id: uuid.UUID
+    author_name: str | None
+    flagged_at: AwareDatetime
+    is_edit: bool
+
+
+class ReviewPage(BaseModel):
+    """A page of the queue of reviews and the position of the next one, if any."""
+
+    model_config = ConfigDict(frozen=True)
+
+    items: list[ReviewItem]
+    next_cursor: ReviewCursor | None
+
+
+class ResolvedReview(BaseModel):
+    """A decided review: its content version and the effective status after it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    ref: ModeratedRef
+    status: ModerationStatus
 
 
 RETRY_BASE_DELAY = timedelta(seconds=5)

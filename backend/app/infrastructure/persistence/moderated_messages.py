@@ -15,7 +15,12 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
+from app.domain.moderation.models import (
+    ContentOutcome,
+    ModeratedRef,
+    ModerationTarget,
+    QueueItem,
+)
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.infrastructure.persistence.moderation_review import open_review_statement
 
@@ -81,9 +86,9 @@ class SqlModeratedMessages:
             if resolved is not None and status is ModerationStatus.IN_REVIEW:
                 await session.execute(open_review_statement(item, now, category))
 
-    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+    async def outcome(self, ref: ModeratedRef) -> ContentOutcome | None:
         statement = select(col(self._author), col(self._table.moderation_status)).where(
-            col(self._table.id) == item.content_id
+            col(self._table.id) == ref.content_id
         )
         async with self._session_factory() as session:
             found = (await session.execute(statement)).one_or_none()

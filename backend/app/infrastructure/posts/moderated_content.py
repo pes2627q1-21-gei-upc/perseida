@@ -5,7 +5,12 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
+from app.domain.moderation.models import (
+    ContentOutcome,
+    ModeratedRef,
+    ModerationTarget,
+    QueueItem,
+)
 from app.domain.shared.moderation import Verdict
 from app.infrastructure.persistence.moderation_review import open_review_statement
 from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
@@ -77,12 +82,12 @@ class SqlModeratedPosts:
             if before.awaiting_verdict and post.awaiting_review:
                 await session.execute(open_review_statement(item, now, category))
 
-    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+    async def outcome(self, ref: ModeratedRef) -> ContentOutcome | None:
         async with self._session_factory() as session:
-            row = await session.get(PostRow, item.content_id)
+            row = await session.get(PostRow, ref.content_id)
         # Same version criterion as ``load``: a verdict of an older version is not
         # the one of the content as it is now.
-        if row is None or row.version != item.version:
+        if row is None or row.version != ref.version:
             return None
         post = to_domain(row, author_name=None)
         revision = post.pending_revision
