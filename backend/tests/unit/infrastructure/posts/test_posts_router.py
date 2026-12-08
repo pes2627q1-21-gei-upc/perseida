@@ -798,3 +798,33 @@ def test_tg81_t6_the_openapi_post_schema_has_the_state_and_the_revision() -> Non
     assert set(status["enum"]) == {"pending", "in_review", "approved", "rejected"}
     options = post["properties"]["pending_revision"]["anyOf"]
     assert {"type": "null"} in options
+
+
+async def test_tg812_the_author_sees_her_rejected_revision() -> None:
+    # TG-812 criteri 4: the rejected edit stays, rejected, until she edits again;
+    # the other readers keep seeing only the approved text.
+    post = _with_revision(_approved(ME), "Text nou", ModerationStatus.REJECTED)
+    repo = FakePostRepository([post])
+    async for client, auth in _client(repo):
+        mine = await client.get(POSTS_OF_EVENT, headers=auth)
+    async for client, auth in _client(repo, me=READER):
+        theirs = await client.get(POSTS_OF_EVENT, headers=auth)
+
+    assert mine.status_code == 200
+    [item] = mine.json()["items"]
+    assert (item["text"], item["moderation_status"]) == ("Aprovada", "approved")
+    assert item["pending_revision"] == {"text": "Text nou", "status": "rejected"}
+    assert theirs.status_code == 200
+    [other] = theirs.json()["items"]
+    assert other["pending_revision"] is None
+
+
+def test_tg812_the_openapi_revision_status_admits_rejected() -> None:
+    components = create_app().openapi()["components"]["schemas"]
+    revision = components["PostRevisionResponse"]
+
+    assert set(revision["properties"]["status"]["enum"]) == {
+        "pending",
+        "in_review",
+        "rejected",
+    }

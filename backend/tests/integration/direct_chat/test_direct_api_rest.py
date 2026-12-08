@@ -447,12 +447,10 @@ async def test_tg81_t6_the_openapi_schemas_of_the_direct_chat_have_the_state(
     assert "moderation_status" in message["required"]
     # Required and nullable, like the other last_message_* fields.
     assert "last_message_moderation_status" in overview["required"]
-    assert _enum_of(message["properties"]["moderation_status"], components) == {
-        "pending",
-        "in_review",
-        "approved",
-    }
+    # TG-812: a moderator can reject what is in review.
+    statuses = {"pending", "in_review", "approved", "rejected"}
+    assert _enum_of(message["properties"]["moderation_status"], components) == statuses
     nullable = overview["properties"]["last_message_moderation_status"]["anyOf"]
     assert {"type": "null"} in nullable
     [status] = [option for option in nullable if option != {"type": "null"}]
-    assert _enum_of(status, components) == {"pending", "in_review", "approved"}
+    assert _enum_of(status, components) == statuses
