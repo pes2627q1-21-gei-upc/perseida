@@ -4,7 +4,9 @@ The moderation status of ``chat_messages``, ``direct_messages`` and ``posts`` an
 the status of the pending revision of a post admit ``rejected``.
 
 ``moderation_review`` holds one row per ``(content_type, content_id, version)``
-sent to review, open while ``decision`` is NULL. Like ``moderation_queue`` it has no
+sent to review, open while ``decision`` is NULL: the decision and its date go
+together (``resolved_at`` is NULL exactly when ``decision`` is) and the version
+starts at 1, as in the queue. Like ``moderation_queue`` it has no
 foreign key to the content; only ``resolved_by`` points at ``users``. The content
 already ``in_review`` enters it with no category: a message with its version 1 and
 ``sent_at``, a post (or its revision in review) with the current version of the post
@@ -85,6 +87,11 @@ def upgrade() -> None:
             "decision IN ('approve', 'reject')",
             name=op.f("ck_moderation_review_decision"),
         ),
+        sa.CheckConstraint(
+            "(decision IS NULL) = (resolved_at IS NULL)",
+            name=op.f("ck_moderation_review_decision_pair"),
+        ),
+        sa.CheckConstraint("version >= 1", name=op.f("ck_moderation_review_version")),
         sa.ForeignKeyConstraint(
             ["resolved_by"],
             ["users.id"],

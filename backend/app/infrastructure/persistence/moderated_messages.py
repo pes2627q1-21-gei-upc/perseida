@@ -21,7 +21,7 @@ from app.infrastructure.persistence.moderation_review import open_review_stateme
 
 # Messages are never edited: they are queued with version 1 (task 3/8).
 _MESSAGE_VERSION = 1
-_PENDING = ModerationStatus.PENDING.value
+_PENDING = ModerationStatus.PENDING
 
 
 # The mapped class of a message table; both have ``id``, ``text`` and
@@ -52,7 +52,7 @@ class SqlModeratedMessages:
             return None
         statement = select(col(self._table.text)).where(
             col(self._table.id) == item.content_id,
-            col(self._table.moderation_status) == _PENDING,
+            col(self._table.moderation_status) == _PENDING.value,
         )
         async with self._session_factory() as session:
             text = await session.scalar(statement)
@@ -66,14 +66,14 @@ class SqlModeratedMessages:
         now: AwareDatetime,
         category: str | None = None,
     ) -> None:
-        status = ModerationStatus.PENDING.after(verdict)
+        status = _PENDING.after(verdict)
         content_id: uuid.UUID = item.content_id
         async with self._session_factory() as session, session.begin():
             resolved = await session.scalar(
                 update(self._table)
                 .where(
                     col(self._table.id) == content_id,
-                    col(self._table.moderation_status) == _PENDING,
+                    col(self._table.moderation_status) == _PENDING.value,
                 )
                 .values(moderation_status=status.value)
                 .returning(col(self._table.id))

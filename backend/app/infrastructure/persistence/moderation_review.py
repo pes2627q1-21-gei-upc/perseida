@@ -36,6 +36,11 @@ class ModerationReviewRow(SQLModel, table=True):
             name="content_type",
         ),
         CheckConstraint("decision IN ('approve', 'reject')", name="decision"),
+        # Open (neither) or resolved (both), never half of it.
+        CheckConstraint(
+            "(decision IS NULL) = (resolved_at IS NULL)", name="decision_pair"
+        ),
+        CheckConstraint("version >= 1", name="version"),
         UniqueConstraint(
             "content_type",
             "content_id",

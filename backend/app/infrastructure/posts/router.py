@@ -21,6 +21,7 @@ from app.domain.posts.errors import (
     POST_IMAGE_MAX_BYTES,
     POST_MAX_LENGTH,
     POST_NOT_FOUND,
+    POST_REJECTED,
     POST_TEXT_EMPTY,
     POST_TEXT_TOO_LONG,
 )
@@ -197,6 +198,26 @@ class PostStaleWriteProblem(ProblemDetails):
 _STALE_WRITE = stale_write_problem(
     STALE_WRITE_DESCRIPTION, "PostStaleWriteProblem", PostStaleWriteProblem
 )
+
+# The edit has two 409: the stale write of TG-66, with ``current``, and a rejected
+# post (TG-812), without it.
+_EDIT_CONFLICT: dict[str, Any] = {
+    **_STALE_WRITE,
+    "description": (
+        f"{STALE_WRITE_DESCRIPTION} O bé la publicació és rebutjada i no es pot "
+        f"editar (`{POST_REJECTED}`)."
+    ),
+    "content": {
+        "application/problem+json": {
+            "schema": {
+                "anyOf": [
+                    {"$ref": "#/components/schemas/PostStaleWriteProblem"},
+                    {"$ref": "#/components/schemas/ProblemDetails"},
+                ]
+            }
+        }
+    },
+}
 
 
 class PostPageResponse(BaseModel):
@@ -425,7 +446,7 @@ async def list_event_posts(
     responses={
         **_POST_ERRORS,
         400: _UNREADABLE_BODY,
-        409: _STALE_WRITE,
+        409: _EDIT_CONFLICT,
         422: _problem(_INVALID_TEXT),
         429: _WRITE_RATE_LIMITED,
     },

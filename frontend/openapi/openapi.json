@@ -4330,11 +4330,18 @@
             }
           },
           "409": {
-            "description": "L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET.",
+            "description": "L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. O bé la publicació és rebutjada i no es pot editar (`POST_REJECTED`).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PostStaleWriteProblem"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PostStaleWriteProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    }
+                  ]
                 }
               }
             }

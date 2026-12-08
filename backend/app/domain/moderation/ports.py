@@ -93,8 +93,9 @@ class ModeratedContent(Protocol):
     ) -> None:
         """Apply ``verdict`` to that version; nothing if it no longer waits.
 
-        ``category`` is the one given by the evaluator to a flagged text; None
-        for any other verdict (TG-812)."""
+        A version that waited and is now left for a moderator opens its review
+        (once: a repeated verdict keeps the first). ``category`` is the one given
+        by the evaluator to a flagged text; None for any other verdict (TG-812)."""
         ...
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:

@@ -140,6 +140,14 @@ class Post(BaseModel):
             return revision.status is ModerationStatus.PENDING
         return self.moderation_status is ModerationStatus.PENDING
 
+    @property
+    def awaiting_review(self) -> bool:
+        """Whether the post itself or its revision waits for a moderator (TG-812)."""
+        revision = self.pending_revision
+        if revision is not None:
+            return revision.status is ModerationStatus.IN_REVIEW
+        return self.moderation_status is ModerationStatus.IN_REVIEW
+
     def submit_edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
         """Return a copy with the author's new text, waiting for moderation.
 
