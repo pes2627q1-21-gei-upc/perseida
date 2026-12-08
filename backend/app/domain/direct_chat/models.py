@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Self
 
 from pydantic import (
@@ -125,8 +126,20 @@ class DirectConversation(BaseModel):
             )
 
 
+class DirectMessageKind(StrEnum):
+    """What a message is: one written by a user, or one the minigame posts (TG-97)."""
+
+    TEXT = "text"
+    MINIGAME_CHALLENGE = "minigame_challenge"
+    MINIGAME_RESULT = "minigame_result"
+
+
 class DirectMessage(BaseModel):
-    """A text message of a direct conversation. Messages are never edited."""
+    """A message of a direct conversation. Messages are never edited.
+
+    A minigame message (TG-97) points to its challenge; the app draws it as a card
+    and its ``text`` (written by the server) is the summary of the notification.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -141,6 +154,19 @@ class DirectMessage(BaseModel):
     # Hidden by moderation (TG-740): it stays in the thread, but its text is never
     # shown to anyone.
     hidden: bool = False
+    kind: DirectMessageKind = DirectMessageKind.TEXT
+    minigame_challenge_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _check_minigame_challenge(self) -> Self:
+        # A minigame message always has its challenge; a text message never has one.
+        if (self.kind is DirectMessageKind.TEXT) != (
+            self.minigame_challenge_id is None
+        ):
+            raise ValidationError(
+                VALIDATION_ERROR, "Only a minigame message points to a challenge"
+            )
+        return self
 
     @field_validator("text")
     @classmethod
@@ -163,6 +189,8 @@ class DirectMessage(BaseModel):
         sender_id: uuid.UUID,
         text: str,
         client_message_id: uuid.UUID,
+        kind: DirectMessageKind = DirectMessageKind.TEXT,
+        minigame_challenge_id: uuid.UUID | None = None,
     ) -> DirectMessage:
         """Build a new message; the server sets its id and ``sent_at``."""
         return cls(
@@ -172,6 +200,8 @@ class DirectMessage(BaseModel):
             text=text,
             sent_at=datetime.now(UTC),
             client_message_id=client_message_id,
+            kind=kind,
+            minigame_challenge_id=minigame_challenge_id,
         )
 
 

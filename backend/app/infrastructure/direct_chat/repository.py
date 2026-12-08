@@ -232,6 +232,8 @@ class SqlDirectConversationRepository:
                     sent_at=row.sent_at,
                     client_message_id=row.client_message_id,
                     hidden=row.hidden_at is not None,
+                    kind=row.kind,
+                    minigame_challenge_id=row.minigame_challenge_id,
                 ),
                 unread_count=row.unread,
                 other_display_name=row.other_display_name,
