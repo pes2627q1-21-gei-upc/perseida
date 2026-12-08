@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.e2e.seed import seed_data
+from app.infrastructure.e2e.seed import seed_data
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),

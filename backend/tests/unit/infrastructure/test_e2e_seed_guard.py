@@ -6,7 +6,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.e2e.seed import EVENT_ID, ROOM_ID, main, seed_data
+from app.infrastructure.e2e.seed import EVENT_ID, ROOM_ID, main, seed_data
 
 
 @pytest.mark.parametrize(
@@ -33,7 +33,9 @@ async def test_tg361_seed_rejects_remote_services_before_connecting(
     def no_connection(*args: object, **kwargs: object) -> None:
         raise AssertionError("seed attempted to connect")
 
-    monkeypatch.setattr("app.e2e.seed.create_async_engine", no_connection)
+    monkeypatch.setattr(
+        "app.infrastructure.e2e.seed.create_async_engine", no_connection
+    )
     with pytest.raises(RuntimeError):
         await main()
 

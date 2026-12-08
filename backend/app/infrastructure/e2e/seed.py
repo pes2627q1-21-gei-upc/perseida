@@ -13,8 +13,8 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from app.e2e.router import E2ESettings
 from app.infrastructure.cache.config import RedisSettings
+from app.infrastructure.e2e.config import E2ESettings
 from app.infrastructure.persistence.config import DatabaseSettings
 
 EVENT_ID = UUID("00000000-0000-7000-8000-000000000361")
