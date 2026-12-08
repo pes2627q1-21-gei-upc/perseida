@@ -526,7 +526,7 @@ Feu servir una base PostgreSQL/PostGIS i una instància Redis efímeres. Configu
 `REDIS_DB=15`; el host de PostgreSQL ha de ser `db` o loopback, i el de Redis
 `cache` o loopback. Configureu la resta de variables de base de dades, Redis,
 JWT, client de Google i NASA amb valors sintètics de prova. Executeu les
-migracions amb `alembic upgrade head` i després `python -m app.e2e.seed` abans
+migracions amb `alembic upgrade head` i després `python -m app.infrastructure.e2e.seed` abans
 d'arrencar l'API.
 
 **El seed reinicia les taules mutables i buida la base Redis 15.** No l'apunteu

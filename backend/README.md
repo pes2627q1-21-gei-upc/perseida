@@ -602,7 +602,7 @@ Use a disposable PostgreSQL/PostGIS database and Redis instance. Set `APP_ENV=e2
 PostgreSQL host must be `db` or loopback, and the Redis host `cache` or loopback.
 Configure the remaining database, Redis, JWT, Google client and NASA settings as
 usual, using synthetic test-only values. Apply migrations with `alembic upgrade
-head`, then run `python -m app.e2e.seed` before starting the API.
+head`, then run `python -m app.infrastructure.e2e.seed` before starting the API.
 
 **The seed resets mutable database tables and flushes Redis database 15.** Never
 point it at data you need to keep; hostname checks cannot prove a service is
