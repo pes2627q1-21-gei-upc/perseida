@@ -6,6 +6,7 @@ import { Platform, Text } from 'react-native';
 import AppLayout from '../../../app/(app)/_layout';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // The screens have their own tests: here only that the Agenda tab and the technical sheet of an
 // event (TG-55) both resolve inside the app, the sheet off the tab bar.
@@ -45,7 +46,7 @@ async function renderApp(initialUrl: string) {
       '(app)/apod': stub('apod-route'),
       login: stub('login-route'),
     },
-    { initialUrl },
+    { initialUrl, wrapper: currentUserProviders().wrapper },
   );
 }
 
