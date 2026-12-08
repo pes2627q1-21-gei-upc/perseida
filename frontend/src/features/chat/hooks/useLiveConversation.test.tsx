@@ -630,4 +630,28 @@ describe('tg81 moderation status (TG-81): what the author sees of her own messag
       expect(result.current.items).toBe(items);
     },
   );
+
+  // The socket is not typed (TG-81, review of #274): like the history (withStatusOf), a message
+  // that arrives live takes no status the client does not know. A new one, here one of mine sent
+  // from another device, is shown as approved: the only status that is broadcast.
+  it.each([
+    ['without a status', undefined],
+    ['with an unknown status', 'rejected'],
+    ['with a status that is not a string', 1],
+  ])(
+    'tg81 moderation status: a broadcast %s of a new message of mine shows no status it does not know',
+    async (_case, status) => {
+      const { result } = await mount();
+      const mine = makeMessage(7, { author: { id: ME.id, name: ME.display_name } });
+
+      await act(async () =>
+        mockSocket.handlers?.onMessage({
+          ...mine,
+          moderation_status: status,
+        } as unknown as Parameters<ChatSocketHandlers['onMessage']>[0]),
+      );
+
+      expect(statusIn(result.current.items, mine.id)).toEqual(['approved']);
+    },
+  );
 });
