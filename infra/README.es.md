@@ -17,12 +17,12 @@ flowchart TB
     subgraph VIRTECH[Servidor Virtech - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, proxy_pass, media + SPA admin]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai<br/>perfil moderation, no en producción]
         REDIS[(redis 8<br/>caché + pub/sub)]
         PG[(postgres 18 + PostGIS)]
         VOL[(volumen media)]
         NPM -- proxy_pass --> API
-        API -- HTTP síncrono --> MOD
+        API -. moderación asíncrona, aún sin conectar .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -46,7 +46,18 @@ flowchart TB
 | `api` | Imagen del backend `perseida-api:<git-sha>`. Un solo proceso: REST + WebSocket + APScheduler. Ejecuta las migraciones de Alembic en el entrypoint antes de arrancar. |
 | `postgres` | PostgreSQL 18 + PostGIS, volumen `pgdata` (fuente de verdad). |
 | `redis` | Redis 8, caché con TTL y pub/sub. Nada esencial vive solo aquí. |
-| `moderation` | Servicio del modelo Kev-4B, versión fijada, límites de recursos y healthcheck; accesible solo desde la red interna de Docker. |
+| `moderation` | Servicio local de moderación: reglas de spam + SingGuard-0.8b (texto) y Falconsai (imágenes). Con el perfil `moderation`; producción no lo arranca (véase más abajo). |
+
+### Servicio de moderación
+
+- **Modelos:** el texto pasa por unas reglas de spam y después por SingGuard-0.8b; las imágenes, por `Falconsai/nsfw_image_detection`. Todo se ejecuta en local y en ejecución no se descarga nada.
+- **Límites:** `cpus: "1.0"`, `mem_limit: 2300m`, con healthcheck en `/health`.
+- **Red:** solo en la red `internal`, sin puertos publicados. `api` no depende de él para arrancar.
+- **Perfil:** `moderation`. Sin activarlo el servicio no arranca, y **producción no lo arranca**.
+- **Imagen:** `perseida-moderation:latest` se construye en local y no se publica en ningún registro.
+- **Estado:** el backend tiene un cliente, pero ninguna funcionalidad lo usa todavía.
+
+Comandos, contrato, versiones y licencias: [README del servicio](moderation/README.md) (en catalán). Decisión: [ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md).
 
 ## CI/CD (GitHub Actions)
 
@@ -304,7 +315,7 @@ El workflow `.github/workflows/android-release.yml` compila, firma y publica el 
 ## Configuración y secretos
 
 - Los secretos y variables viven en **Secrets and variables** de GitHub; el job de CD genera el `.env` en el servidor. El `.env` **nunca** se versiona; un `.env.example` sin valores hace de plantilla.
-- Versiones fijadas: PostgreSQL 18 (+ PostGIS), Redis 8, imagen de Kev-4B.
+- Versiones fijadas: PostgreSQL 18 (+ PostGIS), Redis 8 y los modelos de moderación (revisiones en el [README del servicio](moderation/README.md)).
 - Solo dos entornos: **local** (el mismo Docker Compose) y **producción** (Virtech). Sin staging.
 
 ## Estructura prevista
@@ -315,7 +326,7 @@ infra/
 ├── docker-compose.override.yml # override para desarrollo local (bind mount, puertos dev)
 ├── .env.example
 ├── nginx-proxy-manager/        # configuración del proxy
-├── moderation/                 # imagen/configuración del servicio Kev-4B
+├── moderation/                 # servicio de moderación: código, tests y Dockerfile
 └── scripts/
     ├── deploy.sh                # se ejecuta en el servidor: pull, copia, up, healthcheck, rollback
     ├── backup-db.sh             # se ejecuta en el servidor: pg_dump -Fc antes de migrar, con rotación
@@ -399,8 +410,8 @@ El panel solo escucha en `127.0.0.1`, nunca desde fuera. La primera vez que entr
 
 1. **Details:** dominio `perseida.duckdns.org` (en local, `perseida.localhost`; no `localhost`, que NPM ya se reserva en el puerto 443 y rechaza el *handshake* TLS), esquema `http`, *forward hostname* `api`, *forward port* `8000`. Activa *Block Common Exploits* y *Websockets Support*; deja *Cache Assets* desactivado.
 2. **SSL:** el certificado de antes, con *Force SSL* y *HTTP/2 Support*. Deja desactivada la opción *HSTS* de NPM, porque ya la envía `security-headers.conf`.
-3. **Advanced:** pega `nginx-proxy-manager/security-headers.conf`, `nginx-proxy-manager/static.conf`, `nginx-proxy-manager/websocket.conf` y `nginx-proxy-manager/rate-limit.conf`, uno detrás de otro.
-   La pestaña *Advanced* no se monta ni la despliega el CD: cada vez que cambia uno de estos cuatro ficheros, vuelve a pegarlo a mano (sustituye su bloque, nunca añadas una segunda copia: un `location` repetido hace que nginx rechace la configuración y el host quede *Offline*). `http_top.conf` va aparte (véase *Límite de peticiones*). Tras pegarlo, comprueba que `curl.exe -s -o NUL -w "%{http_code}" https://perseida.duckdns.org:40431/api/events` responde `200`, no `301` (TG-670).
+3. **Advanced:** déjala vacía. `nginx-proxy-manager/security-headers.conf`, `static.conf`, `websocket.conf` y `rate-limit.conf` los instala el CD (issue #819): `infra/scripts/install-npm-advanced.sh` los une, en ese orden, en `/data/nginx/custom/server_proxy.conf`, que NPM incluye al final del `server` de cada proxy host. Antes hace `nginx -t`: si nginx los rechaza, vuelve a poner la versión anterior, no recarga y el paso del CD falla con el motivo, de modo que el proxy sigue sirviendo lo que tenía. En local, después de crear el host: `cd infra && sh scripts/install-npm-advanced.sh nginx-proxy-manager`.
+   No pegues nunca estos ficheros también en *Advanced*: cada `location` aparecería dos veces y nginx rechazaría la configuración. **Migración (una sola vez):** el primer despliegue que traiga #819 falla en el paso «Instal·lar la configuració avançada del proxy host» porque *Advanced* aún tiene los bloques; producción no cambia. Entonces vacía *Advanced*, guarda y, enseguida, ejecuta `cd /opt/perseida && sh install-npm-advanced.sh nginx-proxy-manager` en el servidor (el CD ya ha copiado los ficheros), o vuelve a lanzar el job del CD. Comprueba que `curl.exe -s -o NUL -w "%{http_code}" https://perseida.duckdns.org:40431/api/events` responde `200`, no `301` (TG-670).
 4. **Compruébalo** (en local, con `-k` porque el certificado es autofirmado):
 
    ```bash
@@ -421,26 +432,26 @@ El panel solo escucha en `127.0.0.1`, nunca desde fuera. La primera vez que entr
 
 ### Límite de peticiones
 
-Los endpoints públicos de eventos (`/api/events` y `/api/events/`, TG-351 y TG-51) admiten 600 peticiones por minuto entre todos los clientes, con una ráfaga de 100 servida de golpe. Los de asteroides (`/api/asteroids`, TG-54) tienen el mismo límite en un contador propio (`asteroids_per_ip`), porque el detalle llama a JPL para cada designación nueva. Cada uno es un solo contador compartido: en producción el NAT de la UPC reescribe la IP de origen y el proxy no distingue los clientes (TG-643). Por encima, el proxy responde `429` en `application/problem+json` con `code: RATE_LIMITED`, `instance` y `Retry-After: 1`, sin llegar a la API.
+Los endpoints públicos de eventos (`/api/events` y `/api/events/`, TG-351 y TG-51) conservan el límite compartido de 600 peticiones por minuto y ráfaga de 100. Los endpoints `/api/asteroids` mantienen su contador propio `asteroids_per_ip`, porque las designaciones nuevas llaman a JPL. El NAT de la UPC hace que estos límites de entrada de Nginx sean compartidos por todos los clientes; las peticiones que los superan reciben `429` en problem+json con `RATE_LIMITED`, `instance` y `Retry-After: 1`. El detalle del evento (`/api/events/{id}/details`, TG-55) mantiene ese límite general. El techo de salida de USNO es provisional y por proceso: 30 llamadas por minuto con ráfaga de 5, compartido entre los clientes y sin depender de IP, `lat` o `lon`; USNO no publica una cuota numérica y las peticiones resueltas desde la caché no consumen llamadas. NPM desactiva los logs de acceso y error en la ubicación `/api/events` porque los logs predeterminados incluyen la URI completa; esto también suprime los diagnósticos de error de NPM para estas rutas. `rate-limit.conf` lo instala el CD con el resto de la configuración avanzada (issue #819, véase *Proxy host*).
 
 - La zona (`limit_req_zone`) debe ir en el bloque `http` de nginx, al que la pestaña *Advanced* no llega. Está en `nginx-proxy-manager/http_top.conf`, que el Compose monta en `/data/nginx/custom/http_top.conf` (no en solo lectura: al arrancar, NPM hace `chown` de todo `/data` y falla con un fichero de solo lectura) (NPM lo incluye) y el CD copia a `/opt/perseida/nginx-proxy-manager/` con `infra/scripts/install-http-top.sh`: NPM hace el fichero de root al arrancar, así que el script lo escribe con un contenedor de un solo uso de la imagen de NPM (esté el proxy en marcha o no) cuando el usuario del despliegue ya no puede sobrescribirlo (hotfix 0.2.2).
-- La ubicación que lo aplica es `nginx-proxy-manager/rate-limit.conf` (pestaña *Advanced*). Usa las zonas y los map `$events_problem_instance` y `$asteroids_problem_instance`, todos definidos en `http_top.conf`.
+- La ubicación que lo aplica es `nginx-proxy-manager/rate-limit.conf` (la instala el CD en `server_proxy.conf`). Usa las zonas y los map `$events_problem_instance` y `$asteroids_problem_instance`, todos definidos en `http_top.conf`.
 
 > **El orden importa.** `rate-limit.conf` necesita la zona y el map de `http_top.conf`. Si no están, nginx no arranca y cae todo el proxy host.
 >
-> - **Para activarlo:** primero despliega (el CD copia `http_top.conf` y recarga nginx) y solo después pega `rate-limit.conf` en *Advanced*.
-> - **Para retirarlo** (o antes de un revert que quite el montaje de `http_top.conf`): primero borra `rate-limit.conf` de *Advanced* y guarda, y solo después despliega.
-> - **Si cambia la clave de la zona** (`$binary_remote_addr` → `$realip_remote_addr` en TG-643, o el revert de ese cambio): el reload no la aplica. nginx rechaza una zona viva con una clave distinta (`limit_req "events_per_ip" uses the "..." key while previously it used the "..." key`) y se queda con la configuración antigua, pero el paso del CD sale verde igualmente: `nginx -t` no compara con la zona viva y `nginx -s reload` solo envía la señal. Tampoco se aplica ningún guardado de *Advanced* hasta que se reinicia. Tras ese despliegue hay que reiniciar el proxy (unos segundos de corte): `cd /opt/perseida && docker compose restart reverse-proxy`. Compruébalo con `docker compose exec reverse-proxy nginx -T | grep limit_req_zone` (muestra el fichero, no la zona viva, por eso hace falta el reinicio), mira que `docker compose logs reverse-proxy` no tenga ese error, y solo después vuelve a pegar `rate-limit.conf` en *Advanced*.
+> - **Para activarlo:** no hay que hacer nada a mano: el CD copia `http_top.conf` y recarga nginx antes de instalar `rate-limit.conf`.
+> - **Para retirarlo** (o antes de un revert que quite el montaje de `http_top.conf`): primero despliega sin los `location` de `rate-limit.conf` (el CD instala el resto), y solo después quita el montaje.
+> - **Si cambia la clave de la zona** (`$binary_remote_addr` → `$realip_remote_addr` en TG-643, o el revert de ese cambio): el reload no la aplica. nginx rechaza una zona viva con una clave distinta (`limit_req "events_per_ip" uses the "..." key while previously it used the "..." key`) y se queda con la configuración antigua, pero el paso del CD sale verde igualmente: `nginx -t` no compara con la zona viva y `nginx -s reload` solo envía la señal. Tampoco se aplica ningún guardado de *Advanced* hasta que se reinicia. Tras ese despliegue hay que reiniciar el proxy (unos segundos de corte): `cd /opt/perseida && docker compose restart reverse-proxy`. Compruébalo con `docker compose exec reverse-proxy nginx -T | grep limit_req_zone` (muestra el fichero, no la zona viva, por eso hace falta el reinicio), mira que `docker compose logs reverse-proxy` no tenga ese error, y solo después vuelve a ejecutar `sh install-npm-advanced.sh nginx-proxy-manager`.
 
 - `docker compose up` no recrea el proxy si solo cambia el contenido de `http_top.conf`, así que el CD valida y recarga nginx tras cada despliegue (`nginx -t && nginx -s reload`). En local: `docker compose exec reverse-proxy nginx -s reload`.
-- Test: `bash infra/scripts/test-rate-limit.sh` (requiere Docker; lo ejecuta el job `proxy` de la CI). `bash infra/scripts/test-npm-startup.sh` arranca la imagen real de NPM con el montaje de `http_top.conf` del Compose y comprueba que se levanta y carga la zona, y que con un montaje de solo lectura falla (regresión del hotfix 0.2.1).
+- Test: `bash infra/scripts/test-rate-limit.sh` (requiere Docker; lo ejecuta el job `proxy` de la CI). `bash infra/scripts/test-npm-startup.sh` arranca la imagen real de NPM con el montaje de `http_top.conf` del Compose y comprueba que se levanta y carga la zona, y que con un montaje de solo lectura falla (regresión del hotfix 0.2.1). `bash infra/scripts/test-npm-advanced.sh` comprueba con la imagen real de NPM que `install-npm-advanced.sh` instala la configuración sin duplicarla y que no aplica una que nginx rechace o que choque con la pestaña *Advanced* (issue #819).
 - El límite cuenta la dirección de la conexión TCP (`$realip_remote_addr`), no la de `$remote_addr`: NPM se fía de la cabecera `X-Real-IP` cuando la petición llega de una red privada, y en producción llegan todas así (NAT de la UPC), de modo que un cliente podría elegirse la clave. El test lo comprueba con una `X-Real-IP` falsa en cada petición (TG-643).
 
 ### Páginas públicas (Google Auth Platform)
 
 Para publicar la pantalla de inicio de sesión como *In production*, Google pide una página principal, una política de privacidad y unas condiciones del servicio, todas públicas (TG-343). Son HTML estático en `nginx-proxy-manager/public/` (catalán, castellano e inglés en cada página, sin scripts), que el Compose monta de solo lectura en `/public` y el CD copia a `/opt/perseida/nginx-proxy-manager/public/`. `static.conf` las sirve en `/`, `/privacy` y `/terms` (coincidencia exacta: el resto de rutas siguen yendo a la API) con una CSP sin scripts.
 
-- **Después del primer despliegue que las traiga**, vuelve a pegar el `static.conf` nuevo en *Advanced* (no se monta) y comprueba:
+- **Después del primer despliegue que las traiga**, comprueba (el CD instala el `static.conf` nuevo):
 
   ```bash
   curl -sI https://perseida.duckdns.org:40431/ | head -1          # HTTP/2 200
@@ -457,10 +468,19 @@ Para publicar la pantalla de inicio de sesión como *In production*, Google pide
 cd /opt/perseida
 # 1. Identificador de Google (clave de la sesión en Redis) e id del usuario.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -c "SELECT u.id, i.subject FROM users u JOIN user_identities i ON i.user_id = u.id WHERE u.email = '<correo>';"
-# 2. Primero las filas con RESTRICT; borrar el usuario borra en cascada publicaciones, mensajes, suscripciones y respuestas del quiz.
+# 2. Imágenes de sus publicaciones (TG-96): la cascada del paso 3 borra las filas, no los ficheros que
+#    NPM sirve en público desde media_data, así que primero se guardan sus rutas (posts/<uuid>.jpg).
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -At -c "SELECT image_path FROM posts WHERE user_id = '<id>' AND image_path IS NOT NULL;" > deleted-images.txt
+# 3. Primero las filas con RESTRICT; borrar el usuario borra en cascada publicaciones, mensajes, suscripciones y respuestas del quiz.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM user_achievements WHERE user_id = '<id>'; DELETE FROM daily_streaks WHERE user_id = '<id>'; DELETE FROM outings WHERE author_id = '<id>'; DELETE FROM user_identities WHERE user_id = '<id>'; DELETE FROM users WHERE id = '<id>'; COMMIT;"
-# 3. Sesiones: los miembros de user_sessions:<subject> son <sid>:<tipo>:<jti> y las claves, session:<tipo>:<jti>.
+# 4. Sesiones: los miembros de user_sessions:<subject> son <sid>:<tipo>:<jti> y las claves, session:<tipo>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
+# 5. Los ficheros de imagen del paso 2 (los escribió el usuario de la API, que puede borrarlos).
+#    deleted-images.txt siempre conserva las rutas que quedan por borrar: solo se sustituye, por las
+#    que han fallado, cuando el bucle ha recorrido toda la lista. Si `exec` falla o se interrumpe, la
+#    lista queda entera (borrar un fichero que ya no está no es un error). Si la línea acaba con
+#    error, vuelve a ejecutarla hasta que acabe sin error y deleted-images.txt ya no esté.
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p" || echo "$p"; done' < deleted-images.txt > pending-images.tmp && mv pending-images.tmp deleted-images.txt && [ ! -s deleted-images.txt ] && rm deleted-images.txt
 ```
 
 Después, responde la petición desde el correo del equipo.
@@ -471,6 +491,22 @@ Después, responde la petición desde el correo del equipo.
 2. *Google Auth Platform → Branding*: nombre de la app `Perseida`, correo de asistencia y de contacto del desarrollador (el correo del equipo, `perseida.fib@gmail.com`), *Application home page* `https://perseida.duckdns.org:40431/`, *privacy policy* `…/privacy`, *terms of service* `…/terms` y dominio autorizado `perseida.duckdns.org` (ya está). **Sin logo**: activa la verificación de marca.
 3. *Audience → Publish app*: el estado pasa a *In production*. Con los ámbitos `openid`, `email` y `profile`, Google no pide verificación.
 4. Inicia sesión en la app con una cuenta de Google que no sea usuaria de test.
+
+### Imágenes de las publicaciones (TG-96)
+
+La API guarda las imágenes de las publicaciones en el volumen `media_data` (`/app/media/posts/`), y NPM las sirve en `/media/posts/...` con las cabeceras de `static.conf`. NPM acepta cuerpos de hasta 2000 MB (su `nginx.conf`); `security-headers.conf` lo rebaja a 6 MB (`client_max_body_size`: una imagen de 5 MB y su texto), de modo que una subida mayor recibe `413` del proxy antes de llegar a la API, con el mismo problem+json y el mismo código que la API (`IMAGE_TOO_LARGE`). La `location` de /api/events de `rate-limit.conf` repite este `error_page`, porque nginx descarta los heredados en una `location` que tiene los suyos.
+
+- El CD instala a la vez los `security-headers.conf` y `rate-limit.conf` nuevos (issue #819): el segundo usa la `location` del 413 del primero.
+- **Tras el primer despliegue que lo traiga**, da el volumen al usuario de la API, una sola vez. La imagen crea `/app/media` del `appuser` (uid 1001) y un volumen nuevo hereda ese propietario, pero `perseida_media_data` ya existe desde TG-89 y puede ser de root:
+
+     ```bash
+     cd /opt/perseida
+     docker compose exec -u 0 api chown 1001:1001 /app/media
+     docker compose exec api sh -c 'touch /app/media/.w && rm /app/media/.w'   # sin error: la API puede escribir
+     ```
+
+- **Comprobación:** publica una publicación con imagen desde la app y abre su `image_url`; un cuerpo de más de 6 MB responde `413` con `"code":"IMAGE_TOO_LARGE"`.
+- **Test:** `bash infra/scripts/test-upload-size.sh` (necesita Docker; lo ejecuta el job `proxy` de la CI).
 
 ### Panel de administración (TG-77)
 

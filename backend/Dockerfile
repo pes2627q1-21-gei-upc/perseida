@@ -83,7 +83,10 @@ COPY alembic/ ./alembic/
 COPY entrypoint.sh ./entrypoint.sh
 
 # ── Permisos ───────────────────────────────────────────────────────────────────
+# /app/media: un volum media_data nou n'hereta el propietari, i així l'API hi pot
+# desar les imatges de les publicacions (TG-96).
 RUN chmod +x /app/entrypoint.sh \
+ && mkdir -p /app/media \
  && chown -R appuser:appgroup /app
 
 # Canvia a l'usuari no privilegiat per a totes les instruccions posteriors

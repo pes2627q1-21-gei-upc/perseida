@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 # The head before TG-66: the migration of TG-66 comes right after it.
-BEFORE_TG66 = "e5a2c8f1b7d3"
+BEFORE_TG66 = "f1a96c3d2b40"
 PREFIX = "tg66-migration"
 
 

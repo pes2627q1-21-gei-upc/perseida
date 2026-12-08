@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026); nota amb la comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (TG-101, #516, 04/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
@@ -34,7 +34,7 @@ El contracte HTTP i l'estructura del servei són a [[moderation]]. El servei és
 
 ## Mesures
 
-Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. El límit **no s'ha provat amb Docker**.
+Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. En decidir, el límit encara no s'havia provat amb Docker (vegeu la nota de sota).
 
 | Mesura | Resultat |
 |---|---|
@@ -44,6 +44,22 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 | p95 en sèrie (imatge + text) | 1,10 s (12 MP) i 1,23 s (1080p) |
 | Primera petició de text en fred | 6,6 s |
 
+> [!note] Mesura posterior dins de Docker (04/12/2026, TG-101 #513)
+> A la VM, amb un límit de 2252 MiB i la memòria cau buidada: 251 de 251 peticions sense fallides, sense OOM ni reinicis, però `max` de `memory.events` 447, de manera que, amb la regla vigent en mesurar, el criteri de memòria de la US (2,2 GiB) no es complia. p95 de text 4,88 s; en ràfega, fins a uns 30 s. La decisió d'aquesta ADR no canvia. Detall a [[moderation#Mesura a la VM (04/12/2026, 15:44-16:03 CET)]].
+
+> [!note] Decisions de l'equip posteriors a la mesura (04/12/2026, TG-101)
+> - El criteri 3 passa a ser «sense OOM, reinicis ni errors, i la VM sempre amb almenys 500 MiB disponibles» (llindar sense validar); es revisarà amb usuaris reals. La mesura anterior el compleix (mínim mostrejat d'uns 1,94 GiB, amb límit de 2252 MiB; els `2300m` no s'han mesurat). L'script i la US a Taiga encara no s'han adaptat.
+> - El backend enviarà les peticions de moderació d'una en una i la resta esperarà a la cua (tasca 5/7, sense implementar). El temps d'espera continua sense validar.
+> - Provisional, no tancat: la imatge arribarà a producció copiada a mà (`docker save` i `docker load`); publicar-la en un registre exigiria revisar abans les llicències.
+>
+> Detall a [[moderation#Redefinició del criteri 3 (decisió de l'equip, 04/12/2026)]].
+
+> [!note] Script i US adaptats (04/12/2026, TG-101 #513)
+> Posterior a la nota anterior: la US de Taiga ja té el criteri 3 redefinit i `measure_moderation.py` l'aplica, amb `2300m`. La mesura a la VM no s'ha repetit i l'script nou no s'ha executat amb un Docker real. La decisió d'aquesta ADR no canvia. Detall i limitacions a [[moderation#Mesura de càrrega i criteri de memòria]].
+
+> [!note] Mesura repetida (04/12/2026, 21:55-22:14 CET, TG-101 #513)
+> Posterior a les notes anteriors: a la VM, amb l'script adaptat i `2300m`, «compleix»: 251 de 251 peticions sense fallides, sense OOM ni reinicis i un mínim disponible mostrejat d'uns 1,83 GiB. La decisió d'aquesta ADR no canvia. Detall a [[moderation#Segona mesura a la VM (04/12/2026, 21:55-22:14 CET)]].
+
 ## Límits no validats
 
 > [!warning] La qualitat de la moderació no està validada
@@ -52,6 +68,12 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 > - **`off_topic`:** sense solució (9/20).
 > - El temps d'espera de 10 s és una proposta sense validar.
 > - La llicència de Falconsai no s'ha verificat.
+
+> [!note] Xifres de text vigents (04/12/2026, TG-101 #515)
+> Les 48/69 i 16/66 de dalt són històriques (conjunt sense revisar). Les vigents, d'un altre conjunt i per tant no comparables directament, són 63/87 deteccions i 16/66 falsos positius, en local. La part de spam continua inflada. La decisió d'aquesta ADR no canvia. Detall i límits a [[moderation#Avaluació del text (TG-101, #515)]].
+
+> [!note] Llicència de Falconsai comprovada (04/12/2026, TG-101 #516)
+> Posterior a la llista de dalt. A l'API i la fitxa de Hugging Face (revisió `96cb0d0342c7afb80cab76ecc58b265fa44da256`) les metadades declaren `license: apache-2.0`; el repositori del model no té cap fitxer `LICENSE` ni `NOTICE`; la fitxa diu que s'ha ajustat amb un conjunt propietari d'unes 80.000 imatges, no publicat; el model base que cita, `google/vit-base-patch16-224-in21k`, també declara apache-2.0 (revisió d'aquell dia, no fixada). **No és una revisió legal.** La decisió d'aquesta ADR no canvia. Detall a [[moderation#Llicències]].
 
 ## Conseqüències
 

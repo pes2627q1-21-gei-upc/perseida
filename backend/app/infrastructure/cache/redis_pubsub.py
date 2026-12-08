@@ -1,29 +1,37 @@
-import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from redis.asyncio import Redis
-from redis.asyncio.client import PubSub as PubSubClient
 from redis.exceptions import RedisError
 
-from app.application.shared.errors import ExternalServiceError
+from app.infrastructure.cache.redis_subscriptions import (
+    PUBSUB_UNAVAILABLE,
+    RedisSubscriptions,
+    unavailable,
+)
 
-logger = logging.getLogger(__name__)
+__all__ = ["PUBSUB_UNAVAILABLE", "RedisPubSub"]
 
-PUBSUB_UNAVAILABLE = "PUBSUB_UNAVAILABLE"
-
-
-def _unavailable(exc: RedisError) -> ExternalServiceError:
-    # The Redis message may carry internal host and port: log it, do not expose it.
-    logger.warning("Redis pub/sub unavailable", exc_info=exc)
-    return ExternalServiceError(PUBSUB_UNAVAILABLE)
+# Queue of a subscriber when the adapter is built without shared subscriptions.
+_QUEUE_SIZE = 1000
 
 
 class RedisPubSub:
-    """``PubSub`` backed by Redis channels (the client decodes to ``str``)."""
+    """``PubSub`` backed by Redis channels (the client decodes to ``str``).
 
-    def __init__(self, redis: Redis) -> None:
+    Publishing goes through the pool of ``redis``. Subscribing goes through
+    ``subscriptions``, one pub/sub connection for every subscription of the
+    process (issue #663): the app passes the one of its state. Without it, the
+    adapter has its own (scripts and tests that only build this adapter).
+    """
+
+    def __init__(
+        self, redis: Redis, subscriptions: RedisSubscriptions | None = None
+    ) -> None:
         self._redis = redis
+        self._subscriptions = subscriptions or RedisSubscriptions(
+            redis, queue_size=_QUEUE_SIZE
+        )
 
     async def publish(self, channel: str, message: str) -> None:
         await self.publish_counted(channel, message)
@@ -33,22 +41,9 @@ class RedisPubSub:
         try:
             return int(await self._redis.publish(channel, message))
         except RedisError as exc:
-            raise _unavailable(exc) from exc
+            raise unavailable(exc) from exc
 
     @asynccontextmanager
     async def subscribe(self, channel: str) -> AsyncIterator[AsyncIterator[str]]:
-        async with self._redis.pubsub() as pubsub:
-            try:
-                await pubsub.subscribe(channel)
-            except RedisError as exc:
-                raise _unavailable(exc) from exc
-            yield self._messages(pubsub)
-
-    @staticmethod
-    async def _messages(pubsub: PubSubClient) -> AsyncIterator[str]:
-        try:
-            async for item in pubsub.listen():
-                if item["type"] == "message":
-                    yield str(item["data"])
-        except RedisError as exc:
-            raise _unavailable(exc) from exc
+        async with self._subscriptions.subscribe(channel) as messages:
+            yield messages

@@ -340,7 +340,8 @@
       "sending": "Enviando",
       "failed": "No se ha podido enviar el mensaje.",
       "retry": "Reintentar",
-      "discard": "Descartar"
+      "discard": "Descartar",
+      "hidden": "Mensaje ocultado por moderación"
     },
     "composer": {
       "label": "Escribe un mensaje",
@@ -454,6 +455,7 @@
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
     "SHARE_FAILED": "No se ha podido abrir el menú de compartir. Vuelve a intentarlo.",
+    "SHARING_UNAVAILABLE": "Este dispositivo no puede abrir el menú de compartir. Prueba desde otro.",
     "REMINDER_EVENT_UNAVAILABLE": "Este evento ya no está disponible.",
     "OUTING_TITLE_EMPTY": "Ponle un título a la salida.",
     "OUTING_TITLE_TOO_LONG": "El título puede tener como máximo 120 caracteres.",
@@ -492,7 +494,10 @@
     "MINIGAME_CHALLENGE_EXPIRED": "Este reto ha caducado.",
     "MINIGAME_ALREADY_PLAYED": "Ya has jugado este reto.",
     "MINIGAME_NOT_STARTED": "La partida no ha empezado. Vuelve a abrir el reto.",
-    "MINIGAME_ANSWERS_INVALID": "No se han podido enviar las respuestas. Inténtalo de nuevo."
+    "MINIGAME_ANSWERS_INVALID": "No se han podido enviar las respuestas. Inténtalo de nuevo.",
+    "INVALID_IMAGE": "La imagen no es válida. Elige una foto JPEG, PNG o WebP.",
+    "IMAGE_TOO_LARGE": "La imagen puede ocupar como máximo 5 MB.",
+    "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato."
   },
   "events": {
     "category": {
@@ -541,7 +546,13 @@
       "start": "Inicio",
       "outings": "Salidas de este evento",
       "meetingPoints": "Puntos de encuentro",
-      "zones": "Zonas para observar"
+      "zones": "Zonas para observar",
+      "details": "Ficha técnica"
+    },
+    "calendar": {
+      "add": "Añadir al calendario",
+      "preparing": "Preparando...",
+      "retry": "Inténtalo de nuevo"
     },
     "status": {
       "active": "Activo ahora"
@@ -582,6 +593,94 @@
     },
     "mine": {
       "empty": "Aún no sigues ningún evento. Toca la estrella de un evento para seguirlo."
+    },
+    "details": {
+      "title": "Ficha técnica",
+      "loading": "Cargando la ficha técnica",
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar la ficha técnica",
+      "notAvailable": "no disponible",
+      "sectionData": "Datos técnicos",
+      "phase": { "waxing": "Luna creciente", "waning": "Luna menguante" },
+      "fields": {
+        "status": "Estado",
+        "rocket": "Cohete",
+        "provider": "Proveedor",
+        "missionType": "Tipo de misión",
+        "orbit": "Órbita",
+        "pad": "Plataforma de lanzamiento",
+        "illumination": "Iluminación",
+        "distance": "Distancia",
+        "angularDiameter": "Diámetro angular",
+        "apsis": "Apsis",
+        "eclipseType": "Tipo de eclipse",
+        "umbralMagnitude": "Magnitud umbral",
+        "penumbralMagnitude": "Magnitud penumbral",
+        "zhr": "Tasa cenital (ZHR)",
+        "peak": "Máximo",
+        "period": "Periodo de actividad",
+        "radiant": "Radiante",
+        "velocity": "Velocidad de entrada",
+        "populationIndex": "Índice de población",
+        "obscuration": "Oscurecimiento",
+        "magnitude": "Magnitud",
+        "maxTime": "Máximo",
+        "duration": "Duración del eclipse visible"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteoros/h"
+      },
+      "unitsSpoken": {
+        "km": "kilómetros",
+        "arcmin": "minutos de arco",
+        "kmPerS": "kilómetros por segundo",
+        "zhr": "meteoros por hora"
+      },
+      "apsis": {
+        "perigee": "Cerca del perigeo",
+        "apogee": "Cerca del apogeo"
+      },
+      "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "ascensión recta {{ra}} grados, declinación {{dec}} grados",
+      "constellations": {
+        "Boo": "Boyero",
+        "Her": "Hércules",
+        "Aqr": "Acuario",
+        "Per": "Perseo",
+        "Ori": "Orión",
+        "Leo": "Leo",
+        "Gem": "Géminis",
+        "UMi": "Osa Menor"
+      },
+      "durationCaption": "No es el tiempo de totalidad",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Anular",
+          "partial": "Parcial",
+          "hybrid": "Híbrido"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Parcial",
+          "penumbral": "Penumbral"
+        },
+        "unknown": "Eclipse"
+      },
+      "local": {
+        "title": "Desde tu ubicación",
+        "locating": "Buscando tu ubicación…",
+        "loading": "Calculando el eclipse desde tu ubicación…",
+        "denied": "Para calcular el eclipse desde donde estás necesitamos tu ubicación. Solo se usa para eso.",
+        "browserSettingsHint": "Cambia el permiso de ubicación de este sitio desde la configuración del navegador.",
+        "ask": "Pedir el permiso otra vez",
+        "openSettings": "Abrir los ajustes",
+        "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo.",
+        "notVisible": "No hay datos de este eclipse desde tu ubicación."
+      }
     }
   },
   "home": {
@@ -713,7 +812,10 @@
       "hint": "Comparte observaciones y consejos con la comunidad.",
       "label": "Tu publicación",
       "publish": "Publicar",
-      "save": "Guardar"
+      "save": "Guardar",
+      "addPhoto": "Añade una foto",
+      "removePhoto": "Quita la foto",
+      "photoPreview": "Foto que se añadirá a la publicación"
     },
     "item": {
       "anonymous": "Usuario/a #{{tag}}",
@@ -722,7 +824,8 @@
       "deleteHint": "Pide confirmación antes de borrar la publicación",
       "edit": "Editar",
       "editHint": "Edita el texto de tu publicación",
-      "edited": "editada"
+      "edited": "editada",
+      "photo": "Foto de la publicación de {{author}}"
     },
     "list": {
       "empty": "Todavía no hay publicaciones. ¡Comparte la primera!",

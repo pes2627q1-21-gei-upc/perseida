@@ -19,30 +19,33 @@ interface Props {
   category: EventCategory | 'outing';
   /** Happening now: a still ring of light (the moving halo lives only on the map). */
   active: boolean;
+  /** Side of the whole orb (halo ring included). The marker of the map by default (TG-55: the hero grows it). */
+  size?: number;
 }
 
 /**
  * The glass orb of a category, as on the map, with the same gloss. Decorative: the row says
  * what it is.
  */
-export function EventOrb({ category, active }: Props) {
+export function EventOrb({ category, active, size = MARKER_SIZE }: Props) {
   const { colors, iconSizes } = useTheme();
   const palette = markerPalette(colors);
   const Icon = ICONS[category];
-  const orb = MARKER_SIZE - 8;
+  const orb = size - 8;
+  // Icon and halo keep the proportions of the marker of the map as the orb grows.
+  const scale = size / MARKER_SIZE;
 
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.box, { width: MARKER_SIZE, height: MARKER_SIZE }]}
+      testID="event-orb"
+      style={[styles.box, { width: size, height: size }]}
     >
       {active && (
         <View
-          style={[
-            styles.ring,
-            { width: MARKER_SIZE, height: MARKER_SIZE, borderColor: palette.glow },
-          ]}
+          testID="event-orb-ring"
+          style={[styles.ring, { width: size, height: size, borderColor: palette.glow }]}
         />
       )}
       <View
@@ -53,11 +56,11 @@ export function EventOrb({ category, active }: Props) {
             height: orb,
             backgroundColor: palette.orb,
             borderColor: palette.rim,
-            boxShadow: `0 0 14px ${palette.glow}99`,
+            boxShadow: `0 0 ${14 * scale}px ${palette.glow}99`,
           },
         ]}
       >
-        <Icon size={iconSizes.md} color={palette.icon} />
+        <Icon size={iconSizes.md * scale} color={palette.icon} />
         <LinearGradient colors={palette.gloss} style={styles.gloss} pointerEvents="none" />
       </View>
     </View>

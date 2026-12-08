@@ -223,7 +223,7 @@ async def test_a_message_is_sent_with_the_connection_as_origin(
     envelope = json.loads(env.published[0])
     assert envelope["from"] == "conn-5"
     assert envelope["frame"]["payload"] == stored.model_dump(
-        mode="json", exclude={"client_message_id"}
+        mode="json", exclude={"client_message_id", "hidden"}
     )
     assert "client_message_id" not in envelope["frame"]["payload"]
     assert env.channels == [f"room:{CHAT_ROOM_PREFIX}{env.event}"]

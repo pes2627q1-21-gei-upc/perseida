@@ -2,9 +2,9 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-12-04"
-us: ["TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-66"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026)"
+data: "2026-12-05"
+us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); encara no hi ha client. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat (TG-81). No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 
@@ -172,17 +172,32 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
 - [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]
 - [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]
+- [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]
 
 ## Publicacions d'esdeveniment (TG-628)
 
 | Endpoint | Què fa |
 |---|---|
-| `POST /api/events/{event_id}/posts` | Crea una publicació de text de l'usuària de la sessió. 201, 404 `EVENT_NOT_FOUND`, 422 `POST_TEXT_EMPTY` o `POST_TEXT_TOO_LONG` |
+| `POST /api/events/{event_id}/posts` | Crea una publicació de l'usuària de la sessió: `multipart/form-data` (`text` i `image` opcional, TG-96) o JSON (`{text}`, el que envien les versions de l'app ja instal·lades). 201 amb `image_url`, 404 `EVENT_NOT_FOUND`, 413 `IMAGE_TOO_LARGE`, 422 `POST_TEXT_EMPTY`, `POST_TEXT_TOO_LONG`, `INVALID_IMAGE` o `VALIDATION_ERROR` (també una part de més al formulari), 503 `MEDIA_UNAVAILABLE` |
 | `GET /api/events/{event_id}/posts` | Llista paginada per cursor, de la més nova a la més antiga. 404 `EVENT_NOT_FOUND`, 422 `INVALID_CURSOR` |
 | `PATCH /api/posts/{post_id}` | Edita el text (només l'autora). 403 `POST_FORBIDDEN`, 404 `POST_NOT_FOUND`, 422, 429 `RATE_LIMITED` |
-| `DELETE /api/posts/{post_id}` | Esborra (només l'autora). 204, 403, 404, 422 si l'identificador no és vàlid, 429 `RATE_LIMITED` |
+| `DELETE /api/posts/{post_id}` | Esborra (només l'autora) la publicació i la seva imatge. 204, 403, 404, 422 si l'identificador no és vàlid, 429 `RATE_LIMITED`, 503 `MEDIA_UNAVAILABLE` si la imatge no es pot esborrar (la publicació es manté) |
 
 Tots demanen sessió (`CurrentSessionDep`) i tots els errors són `application/problem+json`. Els dos de `/api/events/{event_id}/posts` també poden rebre el 429 `RATE_LIMITED` del proxy (el bloc `/api/events/` de `rate-limit.conf`); `PATCH` i `DELETE` de `/api/posts/` tenen un límit per usuària a l'API (TG-645): 10 edicions o esborrats per finestra fixa de 60 s, amb un sol comptador per a tots dos (`POSTS_WRITE_RATE_LIMIT`, `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). `PostService` el comprova abans de buscar la publicació, amb el port `PostWriteRateLimiter` i el `RedisSendRateLimiter` del xat (clau `ratelimit:posts:{user_id}`), i respon 429 `RATE_LIMITED`. No va al proxy perquè el NAT de la UPC amaga la IP del client i un límit per IP hi seria global (TG-643). Si [[redis]] no respon, deixa passar la petició i en registra un avís ([[0005-redis-nomes-com-a-cache-lazy]]). `RateLimitedError` i el codi `RATE_LIMITED` són a `app.application.shared` perquè els comparteixen el xat i les publicacions. Regles, taula i cursor a [[model-de-domini#Publicacions d'esdeveniment (implementat)]].
+
+**Imatges de les publicacions (TG-96, [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]):** totes les respostes de publicacions porten `image_url`: `/media/posts/<uuid>.jpg` o `.png`, relativa al mateix domini, o `null`. La serveix [[nginx-proxy-manager]] des del volum `media_data`, que l'API munta a `/app/media` (`MEDIA_ROOT`, per defecte `media`). El router llegeix el cos a mà (`_read_new_post`): *multipart* si el `Content-Type` ho diu, si no JSON amb els mateixos errors de validació que abans. L'OpenAPI descriu els dos tipus de cos amb `openapi_extra`. Del formulari només es llegeixen 5 MB + 1 byte de la imatge. El proxy talla els cossos de més de 6 MB amb 413.
+
+## Fitxa d'un esdeveniment (TG-55)
+
+`GET /api/events/{event_id}/details?lang=&lat=&lon=`: públic, sense sessió ([[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura]]). Torna les dades tècniques de l'esdeveniment i una explicació física curada. `EventResponse` i [[contracte-esdeveniments]] no canvien.
+
+- **Paràmetres:** `lang` (`ca`, `es` o `en`; per defecte `en`), i `lat` (−90 a 90) i `lon` (−180 a 180), que només tenen efecte en els eclipsis solars (la vista des d'aquell lloc) i s'han de donar tots dos.
+- **Resposta:** `EventDetailsResponse`, una unió discriminada per `category` (`launch`, `lunar`, `meteor_shower`, `solar`) amb `event_id`, `technical_data` i `explanation` (`title` i `body`, text pla). Tots els camps hi són sempre, nul·lables. `duration` en segons, `obscuration` de 0 a 1. Codi: `schemas.py` i `router.py` de `app/infrastructure/events/`, cas d'ús `EventDetailsService`.
+- **Errors:** `404 EVENT_NOT_FOUND` per a un UUID vàlid que no existeix; `422 VALIDATION_ERROR` per a un UUID mal format, si només es dona un de `lat`/`lon` o hi ha un valor fora de rang; `500 INTERNAL_ERROR` si les dades no són de la categoria de l'esdeveniment (error nostre); i `429 RATE_LIMITED` si s'esgota el límit general compartit d'Nginx.
+- **Una font que falla no fa fallar la fitxa:** la Lluna fora de les efemèrides, l'USNO caigut o un valor fora de rang surten com a `null` amb un avís i la resposta és 200.
+- **Límit de peticions:** té els 600 per minut compartits d'`/api/events` ([[nginx-proxy-manager#Límit de peticions (TG-351)]]) i el client USNO aplica 30 crides sortints per minut amb ràfega de 5 al procés del backend. El límit de quota no depèn de l'IP ni de la query; una resposta de cache no consumeix quota.
+- **Privadesa:** la query (`lat`, `lon`) no surt al log d'accés d'uvicorn (filtre `StripEventsQueryFilter` a `app/infrastructure/logging.py`); els logs d'Nginx d'`/api/events` i del handler intern de 429 són desactivats perquè registraven la URI completa. Els avisos de fallada i de cache ometen coordenades i claus.
+- **Connexions del `lifespan`:** el calculador lunar, l'adaptador de l'USNO local (amb Redis) i el catàleg d'explicacions són uns únics per procés (`app.state.lunar_calculator`, `solar_eclipse_local` i `explanations`).
 
 ## Escriptures sense connexió (TG-66)
 
@@ -190,7 +205,7 @@ Contracte de la cua offline de l'app ([[0011-client-offline-sqlite-last-write-wi
 
 | Endpoint | Camp nou (opcional) | Efecte |
 |---|---|---|
-| `POST /api/outings`, `POST /api/events/{event_id}/posts` | `client_id` (UUID) al cos | Si es reenvia, retorna el recurs ja creat amb el mateix 201; no se'n crea cap altre |
+| `POST /api/outings`, `POST /api/events/{event_id}/posts` | `client_id` (UUID) al cos (a les publicacions, també com a camp del formulari *multipart*) | Si es reenvia, retorna el recurs ja creat amb el mateix 201; no se'n crea cap altre |
 | `PATCH /api/outings/{id}`, `PATCH /api/posts/{post_id}` | `client_updated_at` (data amb zona) al cos | Last-write-wins |
 | `DELETE /api/outings/{id}`, `DELETE /api/posts/{post_id}` | `client_updated_at` com a paràmetre de consulta (sense zona, 422) | Last-write-wins |
 
@@ -259,12 +274,13 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 
 | Endpoint | Funció |
 |---|---|
-| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
+| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida, o contingut ja ocultat per moderació, TG-740), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
 | `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut. 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
-| `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED` |
+| `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED`. `reviewed` oculta el contingut denunciat (TG-740) |
 
 - **Resolució concurrent:** de dues resolucions simultànies, la segona rep 409.
 - **Límit de denúncies per usuària (TG-786):** 5 cada 60 s per defecte (`REPORTS_WRITE_RATE_LIMIT` i `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`), amb el port `ReportRateLimiter` i el `RedisSendRateLimiter` amb prefix `reports` ([[redis]]), com el límit d'escriptura dels posts (TG-645). Es comprova abans de cercar el contingut, perquè qui és al límit no pugui sondejar si un contingut existeix. En passar-se'n, 429 `RATE_LIMITED` amb `Retry-After` igual a la finestra (60 s), que és el màxim que cal esperar (decisió de Raquel, 03/12/2026). Si Redis cau, es deixa denunciar ([[0005-redis-nomes-com-a-cache-lazy|ADR-0005]]). A TG-80 (01/12/2026) es va decidir no posar-lo a la US i deixar-lo per a aquest seguiment.
+- **Contingut ocultat per moderació (TG-740):** marcar una denúncia com a `reviewed` posa `hidden_at` al contingut en la mateixa transacció que la resol (descartar-la no l'oculta; una segona denúncia revisada no canvia el moment). Ningú, tampoc l'autora, no veu una sortida ni una publicació ocultada: no surt als llistats i el detall, editar-la, esborrar-la o unir-s'hi responen 404, com si no existís. Un missatge ocultat es manté al fil amb `hidden: true` i `text: ""` (l'app hi escriu «Missatge ocultat per moderació» en l'idioma de la persona): a l'historial del xat i dels directes, a l'últim missatge de les sales (`last_message`) i a la llista de converses (`last_message_hidden: true` i `last_message_preview: ""`). El text no surt mai del servidor. No s'envia en temps real: es veu en tornar a carregar, i els frames del WebSocket no porten `hidden` (un missatge en directe mai no està ocultat): un reintent amb el mateix `client_message_id` d'un missatge ocultat el retorna sense difondre'l, i l'outbox dels directes tanca sense lliurar ni notificar un missatge ocultat mentre esperava. La sala de xat d'una sortida ocultada tampoc no existeix: obrir-la, llegir-la o escriure-hi respon 404 `OUTING_NOT_FOUND` i no surt a `GET /api/chat/rooms`. Un contingut ocultat no es pot tornar a denunciar (404). Decisions de Manel (03/12/2026 i, arran de la review de la PR #234, 04/12/2026).
 - **`Retry-After` als 429 de l'API:** `RateLimitedError` porta un `retry_after` opcional, i el handler d'errors el posa a la capçalera. Ara només l'envien les denúncies; el límit dels posts i el del xat no en porten.
 - Catàleg de codis a la skill `gestio-errors` (`references/cataleg-codis.md`); vegeu [[0018-errors-rfc-9457-amb-codis-estables]].
 
@@ -313,6 +329,14 @@ Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdevenime
 
 Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_test_event`; el contracte és a `frontend/openapi/openapi.json`.
 
+## Exportació d'un esdeveniment al calendari (TG-76)
+
+| Endpoint | Funció |
+|---|---|
+| `GET /api/events/{event_id}/calendar.ics` | Públic. Retorna l'esdeveniment com a iCalendar (`text/calendar; charset=utf-8`, `Content-Disposition: attachment; filename="perseida-<event_id>.ics"`). 200; 404 `EVENT_NOT_FOUND`; 422 `VALIDATION_ERROR` (`event_id` no és UUID); 429 `RATE_LIMITED` (del proxy); 500 |
+
+Router a `app/infrastructure/events/router.py` (`operation_id` `get_event_calendar`); servei `EventCalendarService`, port `EventCalendarRenderer` i adaptador `IcalEventCalendarRenderer` amb `icalendar` 7.3.2 (únic lloc que l'importa). Llegeix amb `EventRepository.get` i no refresca les fonts. Format i regles a [[contracte-esdeveniments#Exportació al calendari (TG-76)]]; app a [[frontend#Afegeix al calendari (TG-76)]].
+
 ## US de Taiga relacionades
 
 - TG-36 (Imatge Docker del backend i publicació a GHCR)
@@ -334,6 +358,8 @@ Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_t
 - TG-73 (integració amb FCM i registre de tokens de dispositiu)
 - TG-78 (gestió d'usuaris i suspensió de comptes)
 - TG-75 (recordatoris d'esdeveniments amb el planificador; absorbeix TG-94)
+- TG-55 (fitxa tècnica i explicació d'un esdeveniment)
+- TG-76 (exportació d'un esdeveniment al calendari en format iCalendar)
 
 ## Estat d'implementació
 
@@ -357,6 +383,7 @@ Router a `app/infrastructure/events/admin_router.py`, amb `operation_id` `push_t
 - **Migracions Alembic (TG-41)**: pendent.
 - **Xat d'esdeveniment (TG-64)**: backend implementat (`ChatService`, taules `chat_rooms` (abans `event_chat_rooms`) i `chat_messages`, tres endpoints REST i les sales `chat:event:<id>` del WebSocket; vegeu [[chat]]). El moderador és provisional (aprova tot) fins a #81.
 - **Recordatoris d'esdeveniments (TG-75)**: implementat (`EventNotificationService`, tasca `event-notifications`, taula `event_notification_deliveries`, `/api/admin/events/{event_id}/push-test`); l'app mostra l'avís i obre l'esdeveniment (vegeu [[frontend#Recordatoris d'esdeveniments (TG-75)]]).
+- **Exportació al calendari (TG-76)**: implementat (`EventCalendarService`, `IcalEventCalendarRenderer`, `/api/events/{event_id}/calendar.ics`); l'app, implementada (botó «Afegeix al calendari» a la fitxa).
 - **Resta de serveis (moderació real i purga)**: planificat.
 
 ## Enllaços

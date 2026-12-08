@@ -133,6 +133,12 @@ class ContentReport(BaseModel):
             raise ConflictError(REPORT_ALREADY_RESOLVED, "Report is already resolved")
         return self.model_copy(update={"status": status})
 
+    @property
+    def hides_content(self) -> bool:
+        """Whether the reported content is hidden: a moderator reviewed the report
+        and agreed with it (TG-740). A dismissed report leaves it visible."""
+        return self.status is ReportStatus.reviewed
+
 
 class ReportCursor(BaseModel):
     """Exclusive position cursor for pagination, ordered by created_at asc, id asc."""

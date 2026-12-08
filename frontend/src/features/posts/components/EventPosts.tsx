@@ -30,7 +30,7 @@ export function EventPosts({ eventId }: { eventId: string }) {
         {t('posts.list.title')}
       </Text>
 
-      <PostForm mode="create" onSubmit={(text) => create.mutateAsync(text)} />
+      <PostForm mode="create" onSubmit={(text, image) => create.mutateAsync({ text, image })} />
 
       {posts.isPending && (
         <ActivityIndicator

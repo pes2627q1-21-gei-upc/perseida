@@ -1,9 +1,9 @@
 """Public DTOs of the chat REST API (TG-455, rooms of outings TG-668)."""
 
 import uuid
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
 class ChatAuthorResponse(BaseModel):
@@ -24,6 +24,21 @@ class ChatMessageResponse(BaseModel):
     sent_at: AwareDatetime = Field(
         description="Instant d'enviament (el posa el servidor)."
     )
+
+    hidden: bool = Field(
+        default=False,
+        description=(
+            "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; "
+            "l'app hi escriu «Missatge ocultat per moderació»."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _hide_the_text(self) -> Self:
+        # The text of a hidden message never leaves the server.
+        if self.hidden:
+            self.text = ""
+        return self
 
 
 class ChatRoomResponse(BaseModel):

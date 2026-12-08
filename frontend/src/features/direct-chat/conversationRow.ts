@@ -20,9 +20,8 @@ export type Translate = (key: string, options?: Record<string, unknown>) => stri
 /** The line of the last message: its text («Tu: …» if mine), or «no messages yet». */
 export function previewText(t: Translate, lastMessage: ConversationView['lastMessage']): string {
   if (!lastMessage) return t('directChat.noMessages');
-  return previewKind(lastMessage) === 'mine'
-    ? t('directChat.you', { text: lastMessage.preview })
-    : lastMessage.preview;
+  const text = lastMessage.hidden ? t('chat.message.hidden') : lastMessage.preview;
+  return previewKind(lastMessage) === 'mine' ? t('directChat.you', { text }) : text;
 }
 
 /**

@@ -42,6 +42,16 @@ def test_tg97_minigame_migration_follows_user_suspension() -> None:
     assert migration.down_revision == "b7d2e5f8a031"
 
 
+def test_tg96_image_migration_follows_event_technical_data() -> None:
+    # TG-96 hung first from e5a2c8f1b7d3 (like TG-740) and then from
+    # c4d7e2a9f740 (like TG-55): each time, two heads.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("f1a96c3d2b40")
+
+    assert migration is not None
+    assert migration.down_revision == "73b992c432d4"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",

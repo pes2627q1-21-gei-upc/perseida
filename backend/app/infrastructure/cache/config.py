@@ -15,6 +15,11 @@ class RedisSettings(BaseSettings):
     redis_db: int = Field(default=0, ge=0, le=15)
     cache_default_ttl_seconds: int = Field(default=3600, gt=0)
     redis_socket_timeout_seconds: float = Field(default=2.0, gt=0)
+    # Connections of the pool shared by the cache, the sessions and publishing
+    # (the default of redis-py). Subscriptions do not take them (issue #663).
+    redis_max_connections: int = Field(default=100, gt=0)
+    # Messages a subscriber may fall behind before its connection fails alone.
+    redis_pubsub_queue_size: int = Field(default=1000, gt=0)
 
     @property
     def redis_url(self) -> str:

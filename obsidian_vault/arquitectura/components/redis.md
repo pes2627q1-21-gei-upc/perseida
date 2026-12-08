@@ -3,7 +3,7 @@ titol: "Component: redis"
 tipus: component
 estat: vigent
 data: "2026-12-03"
-us: ["TG-65", "TG-85", "TG-37", "TG-44", "TG-46", "TG-87", "TG-143", "TG-63", "TG-49", "TG-64", "TG-654", "TG-470", "TG-362", "TG-786"]
+us: ["TG-65", "TG-85", "TG-37", "TG-44", "TG-46", "TG-87", "TG-143", "TG-63", "TG-49", "TG-64", "TG-654", "TG-470", "TG-362", "TG-786", "TG-663"]
 font: "infra/README.md, backend/README.md, memòria §3.4.2, .env.example; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-87 (2026-10-16); Taiga TG-46 (2026-10-22); Taiga TG-143 (2026-10-22); TG-362 (tasca TG-381, review de la PR #131, 2026-11-21)"
 etiquetes: [component, redis, cache, pubsub]
 ---
@@ -25,14 +25,15 @@ Redis 8 (versió fixada).
 
 ## Configuració
 
-Variables de `.env.example`: `REDIS_HOST` i `REDIS_PORT` (el backend construeix `redis://host:port/db`). Opcionals, amb valor per defecte al codi i fora del `.env.example` de l'arrel (no cal donar-les d'alta a GitHub Actions): `REDIS_DB` (base de dades lògica, 0..15, per defecte 0; l'app fa servir la 0), `CACHE_DEFAULT_TTL_SECONDS` (TTL per defecte, 3600 s) i `REDIS_SOCKET_TIMEOUT_SECONDS` (timeout de connexió i de socket, 2 s; si Redis es penja, la cache respon com un miss en lloc de bloquejar la petició). Veure `backend/.env.example`.
+Variables de `.env.example`: `REDIS_HOST` i `REDIS_PORT` (el backend construeix `redis://host:port/db`). Opcionals, amb valor per defecte al codi i fora del `.env.example` de l'arrel (no cal donar-les d'alta a GitHub Actions): `REDIS_DB` (base de dades lògica, 0..15, per defecte 0; l'app fa servir la 0), `CACHE_DEFAULT_TTL_SECONDS` (TTL per defecte, 3600 s) `REDIS_SOCKET_TIMEOUT_SECONDS` (timeout de connexió i de socket, 2 s; si Redis es penja, la cache respon com un miss en lloc de bloquejar la petició), `REDIS_MAX_CONNECTIONS` (connexions del pool per a la cache, les sessions i les publicacions, 100) i `REDIS_PUBSUB_QUEUE_SIZE` (missatges que un subscriptor es pot quedar enrere abans de fallar, 1.000), aquestes dues de l'issue #663. Veure `backend/.env.example`.
 
 Tests (TG-362): fan servir els índexs 1..15, un per worker de pytest-xdist (`15 - N`; la 15 sense xdist), i **l'índex 0 no es buida mai**. Detall a [[testing]].
 
 ## Ports i adaptadors
 
 - Ports al domini (`app/domain/shared/ports.py`), seguint [[0016-ports-i-entitats-riques-al-domini]]: `Cache` (`get`, `set` amb `ttl_seconds` opcional per clau) i `PubSub` (`publish`, `subscribe`).
-- Adaptadors a `app/infrastructure/cache/` (`RedisCache`, `RedisPubSub`); el client es crea i es tanca al `lifespan` ([[0017-injeccio-de-dependencies-i-services-singleton]]).
+- Adaptadors a `app/infrastructure/cache/` (`RedisCache`, `RedisPubSub`, `RedisSubscriptions`); el client i les subscripcions es creen i es tanquen al `lifespan` ([[0017-injeccio-de-dependencies-i-services-singleton]]).
+- Subscripcions (issue #663): totes les del procés comparteixen una sola connexió de pub/sub (`RedisSubscriptions`, a `app.state.redis_subscriptions`), amb una subscripció a Redis per canal i una cua per subscriptor. Un subscriptor lent falla sol; una connexió perduda fa fallar tots els subscriptors i la següent subscripció es torna a connectar. El pool queda per a la cache, les sessions i les publicacions. Decisió a [[0042-una-connexio-de-pub-sub-per-proces]].
 - Cache lazy: `get_or_load` (`app/application/shared/cache.py`). Si Redis cau, `RedisCache` registra un avís i actua com una fallada: es torna a la font, sense HTTP 500.
 - Pub/sub: si Redis falla, `ExternalServiceError` amb el codi `PUBSUB_UNAVAILABLE` (503), segons [[0018-errors-rfc-9457-amb-codis-estables]].
 - Sessions (TG-44): el port `SessionStore` (`save`, `exists`, `delete`) i l'adaptador `RedisSessionStore` (`app/infrastructure/auth/`) desen cada token emès. A diferència de la cache, si Redis falla llança `SESSION_UNAVAILABLE` (503) en lloc de comportar-se com un *miss*.

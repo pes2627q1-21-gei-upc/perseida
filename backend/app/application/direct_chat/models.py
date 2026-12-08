@@ -16,7 +16,10 @@ class ConversationOverview(BaseModel):
     other_user_id: uuid.UUID
     other_display_name: str | None = None
     other_avatar_url: str | None = None
+    # Empty when the last message is hidden by moderation (TG-740): the app writes
+    # the notice in the language of the user.
     last_message_preview: str | None
+    last_message_hidden: bool = False
     last_message_at: AwareDatetime | None
     last_message_sender_id: uuid.UUID | None
     unread_count: int

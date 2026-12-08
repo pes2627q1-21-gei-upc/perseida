@@ -18,7 +18,10 @@ from app.application.posts.post_service import PostService
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
 from app.domain.posts.errors import (
+    IMAGE_TOO_LARGE,
+    INVALID_IMAGE,
     POST_FORBIDDEN,
+    POST_IMAGE_MAX_BYTES,
     POST_NOT_FOUND,
     POST_TEXT_EMPTY,
     POST_TEXT_TOO_LONG,
@@ -39,7 +42,7 @@ from tests.fakes.auth import (
     InMemorySessionStore,
 )
 from tests.fakes.events import FakeEventRepository
-from tests.fakes.posts import FakePostRepository, FakeRateLimiter
+from tests.fakes.posts import FakeImageStore, FakePostRepository, FakeRateLimiter
 from tests.fakes.users import InMemoryUserRepository
 
 PROBLEM_JSON = "application/problem+json"
@@ -72,6 +75,7 @@ async def _client(
     posts: FakePostRepository,
     me: User = ME,
     limiter: FakeRateLimiter | None = None,
+    images: FakeImageStore | None = None,
 ) -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
     auth = AuthService(
         FakeGoogleTokenVerifier(IDENTITY),
@@ -88,7 +92,10 @@ async def _client(
         InMemoryUserRepository(me, OTHER)
     )
     app.dependency_overrides[get_post_service] = lambda: PostService(
-        posts, FakeEventRepository([EVENT]), limiter or FakeRateLimiter()
+        posts,
+        FakeEventRepository([EVENT]),
+        limiter or FakeRateLimiter(),
+        images or FakeImageStore(),
     )
     tokens = await auth.login("google-id-token")
     async with AsyncClient(
@@ -150,7 +157,7 @@ async def test_create_post_returns_201_with_the_trimmed_post_of_the_session_user
     assert body["text"] == "Es veu Júpiter"
     assert body["author"] == {"id": str(ME.id), "name": "Ana"}
     assert body["edited_at"] is None
-    assert set(body) == {"id", "author", "text", "created_at", "edited_at"}
+    assert set(body) == {"id", "author", "text", "created_at", "edited_at", "image_url"}
     assert [str(p.id) for p in repo.posts.values()] == [body["id"]]
 
 
@@ -243,6 +250,7 @@ async def test_list_posts_returns_the_contract_fields() -> None:
             "text": "Cel net",
             "created_at": "2026-11-17T10:00:00Z",
             "edited_at": None,
+            "image_url": None,
         }
     ]
 
@@ -431,3 +439,192 @@ def test_the_proxy_rate_limit_is_documented_under_events(method: str) -> None:
     responses = create_app().openapi()["paths"][path][method]["responses"]
 
     assert "RATE_LIMITED" in responses["429"]["description"]
+
+
+# --- Imatge de la publicació, multipart (TG-96) ---
+
+PHOTO = b"jpeg bytes"
+POSTS_OF_EVENT = f"/api/events/{EVENT.id}/posts"
+
+
+async def test_tg96_a_post_with_an_image_is_created_from_a_multipart_form() -> None:
+    repo, images = FakePostRepository(), FakeImageStore()
+    async for client, auth in _client(repo, images=images):
+        response = await client.post(
+            POSTS_OF_EVENT,
+            data={"text": "  Saturn  "},
+            files={"image": ("saturn.jpg", PHOTO, "image/jpeg")},
+            headers=auth,
+        )
+
+    assert response.status_code == 201
+    body = response.json()
+    [path] = images.files
+    assert images.files[path] == PHOTO
+    assert body["text"] == "Saturn"
+    assert body["image_url"] == f"/media/{path}"
+
+
+async def test_tg96_a_multipart_form_without_image_creates_a_text_post() -> None:
+    images = FakeImageStore()
+    async for client, auth in _client(FakePostRepository(), images=images):
+        response = await client.post(
+            POSTS_OF_EVENT, files={"text": (None, "Núvols")}, headers=auth
+        )
+
+    assert response.status_code == 201
+    assert response.json()["image_url"] is None
+    assert images.files == {}
+
+
+async def test_tg96_a_json_body_still_creates_a_text_post() -> None:
+    # The app versions already installed send JSON.
+    async for client, auth in _client(FakePostRepository()):
+        response = await client.post(
+            POSTS_OF_EVENT, json={"text": "Hola"}, headers=auth
+        )
+
+    assert response.status_code == 201
+    assert response.json()["image_url"] is None
+
+
+async def test_tg96_an_image_over_5_mb_is_413() -> None:
+    repo = FakePostRepository()
+    async for client, auth in _client(repo):
+        response = await client.post(
+            POSTS_OF_EVENT,
+            data={"text": "Saturn"},
+            files={
+                "image": ("big.jpg", b"x" * (POST_IMAGE_MAX_BYTES + 1), "image/jpeg")
+            },
+            headers=auth,
+        )
+
+    _assert_problem(response, 413, IMAGE_TOO_LARGE)
+    assert repo.posts == {}
+
+
+async def test_tg96_a_file_that_is_not_an_image_is_422() -> None:
+    repo = FakePostRepository()
+    async for client, auth in _client(repo, images=FakeImageStore(invalid=True)):
+        response = await client.post(
+            POSTS_OF_EVENT,
+            data={"text": "Saturn"},
+            files={"image": ("notes.txt", b"hola", "text/plain")},
+            headers=auth,
+        )
+
+    _assert_problem(response, 422, INVALID_IMAGE)
+    assert repo.posts == {}
+
+
+@pytest.mark.parametrize(
+    ("fields", "field"),
+    [
+        pytest.param({"image": ("a.jpg", PHOTO, "image/jpeg")}, "text", id="no-text"),
+        pytest.param(
+            {"text": (None, "Saturn"), "image": (None, "not a file")},
+            "image",
+            id="image-is-text",
+        ),
+        pytest.param(
+            {"text": ("a.txt", b"Saturn", "text/plain")}, "text", id="text-is-file"
+        ),
+        # Like the JSON body (extra="forbid"): a part with another name is not
+        # dropped in silence, or the photo would be lost with a 201.
+        pytest.param(
+            {"text": (None, "Saturn"), "photo": ("a.jpg", PHOTO, "image/jpeg")},
+            "photo",
+            id="unknown-part",
+        ),
+        pytest.param(
+            [("text", (None, "Saturn")), ("text", (None, "Júpiter"))],
+            "text",
+            id="repeated-text",
+        ),
+    ],
+)
+async def test_tg96_a_malformed_multipart_form_is_422(
+    fields: dict[str, tuple[str | None, bytes | str] | tuple[str, bytes, str]]
+    | list[tuple[str, tuple[str | None, str]]],
+    field: str,
+) -> None:
+    async for client, auth in _client(FakePostRepository()):
+        response = await client.post(POSTS_OF_EVENT, files=fields, headers=auth)
+
+    _assert_problem(response, 422, "VALIDATION_ERROR")
+    assert [error["field"] for error in response.json()["errors"]] == [field]
+
+
+async def test_tg96_the_list_and_the_edit_give_the_url_of_the_image() -> None:
+    repo, images = FakePostRepository(), FakeImageStore()
+    async for client, auth in _client(repo, images=images):
+        created = await client.post(
+            POSTS_OF_EVENT,
+            data={"text": "Saturn"},
+            files={"image": ("s.jpg", PHOTO, "image/jpeg")},
+            headers=auth,
+        )
+        listed = await client.get(POSTS_OF_EVENT, headers=auth)
+        edited = await client.patch(
+            f"/api/posts/{created.json()['id']}",
+            json={"text": "Saturn i anells"},
+            headers=auth,
+        )
+
+    url = created.json()["image_url"]
+    assert [item["image_url"] for item in listed.json()["items"]] == [url]
+    assert edited.json()["image_url"] == url
+
+
+async def test_tg96_deleting_a_post_deletes_its_image() -> None:
+    repo, images = FakePostRepository(), FakeImageStore()
+    async for client, auth in _client(repo, images=images):
+        created = await client.post(
+            POSTS_OF_EVENT,
+            data={"text": "Saturn"},
+            files={"image": ("s.jpg", PHOTO, "image/jpeg")},
+            headers=auth,
+        )
+        deleted = await client.delete(
+            f"/api/posts/{created.json()['id']}", headers=auth
+        )
+
+    assert deleted.status_code == 204
+    assert images.files == {}
+
+
+async def test_tg66_a_multipart_form_resent_with_its_client_id_creates_one_post() -> (
+    None
+):
+    repo, images = FakePostRepository(), FakeImageStore()
+    form = {"text": "Saturn", "client_id": str(uuid.uuid4())}
+    async for client, auth in _client(repo, images=images):
+        responses = [
+            await client.post(
+                POSTS_OF_EVENT,
+                data=form,
+                files={"image": ("saturn.jpg", PHOTO, "image/jpeg")},
+                headers=auth,
+            )
+            for _ in range(2)
+        ]
+
+    assert [response.status_code for response in responses] == [201, 201]
+    assert responses[0].json() == responses[1].json()
+    assert len(repo.posts) == 1
+    assert len(images.files) == 1
+
+
+async def test_tg66_a_multipart_form_with_a_malformed_client_id_is_422() -> None:
+    repo = FakePostRepository()
+    async for client, auth in _client(repo):
+        response = await client.post(
+            POSTS_OF_EVENT,
+            files={"text": (None, "Saturn"), "client_id": (None, "abc")},
+            headers=auth,
+        )
+
+    _assert_problem(response, 422, "VALIDATION_ERROR")
+    assert [error["field"] for error in response.json()["errors"]] == ["client_id"]
+    assert repo.posts == {}

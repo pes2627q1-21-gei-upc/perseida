@@ -41,6 +41,7 @@ export function registerPostExecutors(): void {
       void (await createPost(
         payload.event_id as string,
         payload.text as string,
+        undefined,
         payload.client_id as string,
       )),
     invalidates,

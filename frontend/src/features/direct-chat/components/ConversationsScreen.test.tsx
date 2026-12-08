@@ -113,6 +113,18 @@ describe('ConversationsScreen (TG-65 criteria 10, 11, 15, 16)', () => {
     expect(screen.getByText('Tu: Hola')).toBeOnTheScreen();
   });
 
+  it('TG-740 says the latest message was hidden by moderation', async () => {
+    mockList.mockReturnValue({
+      data: [{ ...overview, last_message_preview: '', last_message_hidden: true }],
+      isPending: false,
+      error: null,
+      refetch: mockRefresh,
+    });
+    await renderScreen();
+
+    expect(screen.getByText('Missatge ocultat per moderació')).toBeOnTheScreen();
+  });
+
   it('shows the empty-message state when the conversation has no latest message', async () => {
     mockList.mockReturnValue({
       data: [
