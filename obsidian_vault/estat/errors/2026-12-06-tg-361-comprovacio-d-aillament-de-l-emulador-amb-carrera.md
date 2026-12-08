@@ -39,3 +39,5 @@ No hi ha un test unitari d'un workflow. L'evidència són runs reals a GitHub: e
 ## Lliçó
 
 Una comprovació d'entorn que s'executa just després d'un reinici (aquí `adb root`) ha de reintentar, i el que recull els artefactes s'ha de registrar abans de qualsevol pas que pugui fallar. Per a un workflow nou, un sol run verd no prova estabilitat: cal repetir-lo.
+
+Aplicada a [[testing#Entorn de les proves E2E (TG-361)]].
