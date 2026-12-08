@@ -1,7 +1,7 @@
 import type { InfiniteData } from '@tanstack/react-query';
 
 import type { ChatHistory, ChatMessage } from './api/chat';
-import { isModerationStatus } from './moderationStatus';
+import { isModerationStatus, type ModerationStatus } from './moderationStatus';
 
 /** The cached history of a room: one page per request, page 0 the newest, newest first. */
 export type ChatHistoryData = InfiniteData<ChatHistory, string | undefined>;
@@ -65,6 +65,29 @@ function withStatusOf(history: ChatHistoryData, message: ChatMessage): ChatHisto
   if (!isModerationStatus(message.moderation_status)) return history;
   const pages = history.pages.map((page) => {
     const messages = withModerationStatus(page.messages, message.id, message.moderation_status);
+    return messages === page.messages ? page : { ...page, messages };
+  });
+  return pages.some((page, index) => page !== history.pages[index])
+    ? { ...history, pages }
+    : history;
+}
+
+/**
+ * The history where a message it still has as pending takes the verdict that already arrived for
+ * it (TG-81). A message only moves on from pending, so an answer read before the verdict does not
+ * take it back; one that has moved on is kept as it is. With nothing to change, the same history.
+ */
+export function withVerdicts(
+  history: ChatHistoryData | undefined,
+  verdicts: ReadonlyMap<string, ModerationStatus>,
+): ChatHistoryData | undefined {
+  if (!history || verdicts.size === 0) return history;
+  const pages = history.pages.map((page) => {
+    let messages = page.messages;
+    for (const [id, status] of verdicts) {
+      if (messages.some((message) => message.id === id && message.moderation_status === 'pending'))
+        messages = withModerationStatus(messages, id, status);
+    }
     return messages === page.messages ? page : { ...page, messages };
   });
   return pages.some((page, index) => page !== history.pages[index])

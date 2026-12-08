@@ -20,11 +20,16 @@ import {
   type ChatHistoryData,
   flattenMessages,
   withModerationStatus,
+  withVerdicts,
 } from '../chatCache';
 import { buildChatItems, type ChatListItem } from '../chatItems';
 import { eventKeys } from '../../events/hooks/useEvents';
 import { outingKeys } from '../../outings/hooks/useOutings';
-import { isModerationStatus, type ModerationStatusUpdate } from '../moderationStatus';
+import {
+  isModerationStatus,
+  type ModerationStatus,
+  type ModerationStatusUpdate,
+} from '../moderationStatus';
 import { textOf, UNKNOWN_FAILURE } from '../queuedMessages';
 import { chatKeys } from './useChat';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
@@ -156,6 +161,15 @@ export function useLiveConversation({
   // by id and keeps the order), so no render lacks a message that already arrived and its key
   // does not change: it is not shown as new a second time.
   const [arrived, setArrived] = useState<ChatMessage[]>([]);
+  // The last verdict that arrived for each message (TG-81): a request of the history that read
+  // it before the verdict may answer after it and put it back to pending (withVerdicts).
+  const [verdicts, setVerdicts] = useState<ReadonlyMap<string, ModerationStatus>>(() => new Map());
+  const remember = useCallback((id: string, status: ModerationStatus) => {
+    if (status === 'pending') return;
+    setVerdicts((current) =>
+      current.get(id) === status ? current : new Map(current).set(id, status),
+    );
+  }, []);
   // The socket is not typed (TG-81): a copy with a status the client does not know changes no
   // message that is already here and does not go into the history, where it would replace the copy
   // kept live once pruned. A new one is shown as approved, the only status that is broadcast.
@@ -166,6 +180,7 @@ export function useLiveConversation({
         queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) =>
           addMessage(cached, message),
         );
+        remember(message.id, message.moderation_status);
       }
       setArrived((current) => {
         if (!current.some((kept) => kept.id === message.id)) {
@@ -176,13 +191,14 @@ export function useLiveConversation({
           : current;
       });
     },
-    [historyKey, queryClient],
+    [historyKey, queryClient, remember],
   );
   // The verdict on a message of this conversation that is already here (TG-81); a post, or a
   // message it does not have, changes nothing.
   const onModerationStatus = useCallback(
     (update: ModerationStatusUpdate) => {
       if (update.content_type === 'post') return;
+      remember(update.content_id, update.moderation_status);
       queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) => {
         const known = flattenMessages(cached).find((message) => message.id === update.content_id);
         return known
@@ -193,15 +209,18 @@ export function useLiveConversation({
         withModerationStatus(current, update.content_id, update.moderation_status),
       );
     },
-    [historyKey, queryClient],
+    [historyKey, queryClient, remember],
   );
   const merged = useMemo(
     () =>
-      arrived.reduce<ChatHistoryData | undefined>(
-        (data, message) => addMessage(data, message),
-        history.data,
+      withVerdicts(
+        arrived.reduce<ChatHistoryData | undefined>(
+          (data, message) => addMessage(data, message),
+          history.data,
+        ),
+        verdicts,
       ),
-    [arrived, history.data],
+    [arrived, history.data, verdicts],
   );
   // What the history already has leaves what is kept, with nothing to see. Not while a request is
   // on its way: it may be one that read the history before the message. It is done while
@@ -218,6 +237,15 @@ export function useLiveConversation({
       const stored = new Set(flattenMessages(history.data).map((message) => message.id));
       const remaining = arrived.filter((message) => !stored.has(message.id));
       if (remaining.length !== arrived.length) setArrived(remaining);
+      // A verdict the history already has (or has moved on from) is no longer needed.
+      const settled = flattenMessages(history.data).filter(
+        (message) => verdicts.has(message.id) && message.moderation_status !== 'pending',
+      );
+      if (settled.length > 0) {
+        const left = new Map(verdicts);
+        for (const message of settled) left.delete(message.id);
+        setVerdicts(left);
+      }
     }
   }
 
