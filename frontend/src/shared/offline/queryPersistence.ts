@@ -33,7 +33,17 @@ export const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
 
 const USER_KEY = JSON.stringify(['users', 'me']);
 
+/** A search near the device carries its position in the key: it is not written to disk. */
+function hasPosition([scope, kind, filters]: QueryKey): boolean {
+  return (
+    scope === 'events' &&
+    kind === 'search' &&
+    Boolean((filters as { near?: unknown } | undefined)?.near)
+  );
+}
+
 export function isPersistedQuery(queryKey: QueryKey): boolean {
+  if (hasPosition(queryKey)) return false;
   return PERSISTED_PREFIXES.some(
     (prefix) =>
       queryKey.length >= prefix.length &&
