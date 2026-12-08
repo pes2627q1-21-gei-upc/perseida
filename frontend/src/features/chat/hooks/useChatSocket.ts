@@ -11,7 +11,10 @@ export type ChatMessage = components['schemas']['ChatMessageResponse'];
 export type SentChatMessage = Pick<ChatMessage, 'id' | 'sent_at' | 'moderation_status'>;
 
 export interface ChatSocketHandlers {
-  /** A message from another user of the room (the server does not echo the sender's own). */
+  /**
+   * A message of the room, approved (TG-81): the moderation worker broadcasts it with no sender,
+   * so the user's own also arrives here, with the id of its ack.
+   */
   onMessage: (message: ChatMessage) => void;
   /** The server took the user out of the room (e.g. they left the event). */
   onRevoked: () => void;

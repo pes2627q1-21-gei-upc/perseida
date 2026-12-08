@@ -31,6 +31,18 @@ Tres cicles TDD, cada `test:` abans del seu `feat:` o `fix:`:
 
 Detall a [[frontend#Estat de moderació al client (TG-81, tasca 7/8)]].
 
+### Review de la PR #274 (09/12/2026)
+
+Quatre cicles TDD més, cada `test:` en vermell abans del seu `fix:`, i un refactor:
+
+- **El veredicte d'una publicació no es perd:** `usePostModerationUpdates` torna a llegir les publicacions en començar a escoltar amb el socket obert i en reconnectar.
+- **El que arriba en viu valida l'estat:** `addLive` no fa servir un estat que el client no coneix.
+- **Una resposta antiga de l'historial no fa tornar enrere un veredicte:** `verdicts` i `withVerdicts`.
+- **El pas a revisió s'anuncia al lector de pantalla:** `ModerationNote`.
+- **Fora `CHAT_MESSAGE_REJECTED`:** surt dels tests del frontend (ara fan servir `CHAT_MESSAGE_TOO_LONG`), de les traduccions i del catàleg de `gestio-errors`.
+
+Decisions de la persona responsable: recordar l'últim veredicte per missatge, anunciar només el pas a revisió i crear una tasca de Taiga per moure `ModerationNote` i `moderationStatus.ts` a `src/shared`.
+
 ## Decisions preses
 
 Les ha preses la persona responsable (pla de la tasca #713 i review):
