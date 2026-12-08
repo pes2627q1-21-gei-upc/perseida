@@ -8,7 +8,7 @@ font: "Job `frontend` de la CI de la PR #258 (Stryker, puntuació 40,77 % amb ll
 fase: ci-mutants
 capa: frontend
 regressio: "SuspendDialog.web.test.tsx, LoginScreen.test.tsx (bloc «E2E build login»), e2eSignIn.test.ts, HomeOutingsLink.test.tsx, ApodMedia.test.tsx"
-commit: "8a3dc377, 27f19948, 7e98da54, cba4ef20, 766c64ac (tests)"
+commit: "7ead7ef3, a4cb9eb3, efc46fb2, cbdf995b, 8bddf8ef (tests)"
 llico: skill
 etiquetes: [error-testing, e2e, mutation, frontend]
 ---

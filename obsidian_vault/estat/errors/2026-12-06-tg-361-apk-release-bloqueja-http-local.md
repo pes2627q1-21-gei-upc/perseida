@@ -8,7 +8,7 @@ font: "Primer flux Maestro `events` amb l'APK release; captura de pantalla amb Â
 fase: prova-manual
 capa: frontend
 regressio: "frontend/app.config.test.js::allows cleartext traffic to the local API only in an E2E build"
-commit: "a97a5a1f (test), 53369dba (fix)"
+commit: "f1ef645a (test), 8599ca0a (fix)"
 llico: cap
 etiquetes: [error-testing, e2e, android]
 ---

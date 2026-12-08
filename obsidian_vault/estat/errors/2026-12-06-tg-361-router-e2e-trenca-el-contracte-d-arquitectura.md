@@ -8,7 +8,7 @@ font: "Job `backend` de la CI de les PR #257 i #259; `tests/architecture/test_la
 fase: ci-mutants
 capa: backend
 regressio: "backend/tests/architecture/test_layer_dependencies.py::test_auth_infrastructure_does_not_depend_on_users"
-commit: "821db98d (fix)"
+commit: "4a62f507 (fix), 1a4ba55f (refactor de la review)"
 llico: cap
 etiquetes: [error-testing, e2e, arquitectura]
 ---
@@ -29,6 +29,8 @@ El router `POST /api/auth/test-login` vivia a `app/infrastructure/auth/` però e
 ## Correcció
 
 El router va a `app/e2e/router.py`, al costat del seed (que ja coneix totes les features). `main.py`, el seed i el test del login actualitzen la importació. El test d'arquitectura no es toca.
+
+A la review de la PR #257 es va veure que `app/e2e/` quedava fora de les capes i el contracte `layers` d'import-linter no el vigilava. El mode E2E es va moure a `app/infrastructure/e2e/` (una feature d'infraestructura que compon `auth` i `users`, com `main.py`), el port `TestRoleStore` al domini d'`auth` i el seed a `python -m app.infrastructure.e2e.seed`. El test d'`infrastructure/auth` continua verd. Vegeu [[backend-hexagonal#Mode E2E]].
 
 ## Test de regressió
 

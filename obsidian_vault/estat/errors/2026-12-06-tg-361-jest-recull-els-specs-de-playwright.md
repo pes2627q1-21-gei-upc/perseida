@@ -8,7 +8,7 @@ font: "Jest complet amb cobertura sobre la branca frontend-e2e"
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/jest.config.test.js::leaves the Playwright specs to Playwright"
-commit: "e75d8f27 (test), 679570f1 (fix)"
+commit: "60f3a3ff (test), cab6013c (fix)"
 llico: cap
 etiquetes: [error-testing, e2e, jest]
 ---
