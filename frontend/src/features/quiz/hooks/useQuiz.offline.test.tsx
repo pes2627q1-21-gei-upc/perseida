@@ -30,6 +30,8 @@ const USER_ID = mockUserProfile.id;
 const answer = { date: QUIZ_DATE, questionId: quizQuestion.question_id, chosenOption: 1 };
 const operation = {
   kind: 'quiz.answer',
+  // Kept under its question, so the screen finds it again (TG-66).
+  resourceKey: quizQuestion.question_id,
   payload: { lang: 'ca', ...answer },
 };
 
