@@ -81,6 +81,7 @@ describe('useScreenReaderEnabled (TG-833)', () => {
     // stand still for everybody (the admin panel included); there only reduced motion counts.
     it('is false even if react-native-web says there is a screen reader', async () => {
       const ask = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+      ask.mockClear();
 
       const { result } = await renderHook(() => useScreenReaderEnabled());
 
