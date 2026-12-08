@@ -26,9 +26,11 @@ export function createFakeOutbox() {
   const fake = {
     entries: [] as OutboxEntry[],
     listeners,
-    list: jest.fn(async (userId: string) => fake.entries.filter((e) => e.userId === userId)),
-    retry: jest.fn(async (_userId: string, _id: number) => undefined),
-    discard: jest.fn(async (_userId: string, _id: number) => undefined),
+    list: jest.fn(async (userId: string): Promise<OutboxEntry[]> =>
+      fake.entries.filter((entry: OutboxEntry) => entry.userId === userId),
+    ),
+    retry: jest.fn<Promise<undefined>, [string, number]>(async () => undefined),
+    discard: jest.fn<Promise<undefined>, [string, number]>(async () => undefined),
     subscribe: jest.fn((listener: (event: OutboxEvent) => void) => {
       listeners.add(listener);
       return () => {

@@ -69,6 +69,7 @@ function live(overrides: Partial<RoomLive> = {}): RoomLive {
     send: jest.fn(async () => undefined),
     retry: jest.fn(async () => undefined),
     discard: jest.fn(),
+    dataUpdatedAt: 0,
     hasMore: false,
     isFetchingMore: false,
     loadOlder: jest.fn(),
