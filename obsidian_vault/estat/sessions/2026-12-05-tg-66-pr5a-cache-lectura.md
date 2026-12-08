@@ -33,13 +33,13 @@ Primera meitat de la PR 5 de TG-66 (tasca #793, 7/9). La segona meitat (5b: UI d
 
 ## Limitacions i incidències
 
-- **`userId` al primer render:** si arriba ja al primer render, `useQueryPersistence` persisteix sense restaurar. En arrencada en fred no passa (l'usuari arriba de la cache). Decisió no fixada per la persona: cal validar-la a la review.
+- **`userId` al primer render:** si arriba ja al primer render, `useQueryPersistence` persisteix sense restaurar. En arrencada en fred no passa (l'usuari arriba de la cache). Confirmada per la persona el 08/12/2026.
 - **Avís de Jest «worker process has failed to exit gracefully»:** present també en les suites del mòdul offline anteriors. No l'he investigat.
 - **Cobertura de funcions 81,8 % a `queryPersistence.ts`** (una línia sense cobrir, la 55). La cobertura de línies i branques supera el 90 %.
 - **Sense push, PR ni merge.** Els commits són locals a la pila.
 
 ## Pendent
 
-- **Per a la persona:** validar la decisió de `userId` al primer render; validar la llista blanca (sobretot `chat.room` i `outings.detail`).
+- **Per a la persona:** res pendent; la decisió de `userId` al primer render i la llista blanca estan confirmades (08/12/2026).
 - **5b:** UI de pendents, fallides i conflictes en ca/es/en; indicador «actualitzat el…» als lectors de la cache; avís de persistència; propietats del last-write-wins; prova manual.
 - **Mutation testing de 5a:** no executat aquí. Cal mesurar amb `pnpm test:mutation` en local abans d'obrir la PR, només sobre els fitxers tocats.
