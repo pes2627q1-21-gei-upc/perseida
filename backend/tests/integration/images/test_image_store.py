@@ -1,0 +1,207 @@
+"""LocalImageStore with real files on disk (TG-96 criteria 2, 3 and 5).
+
+Pillow builds the uploads in memory; the store writes them under a temporary media
+root, as nginx-proxy-manager would serve them from the `media_data` volume.
+"""
+
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from app.application.shared.error_codes import MEDIA_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
+from app.domain.posts.errors import INVALID_IMAGE, POST_IMAGE_MAX_SIDE
+from app.domain.shared.errors import ValidationError
+from app.infrastructure.images.image_store import LocalImageStore
+
+GPS_INFO = 0x8825
+ORIENTATION = 0x0112
+
+
+def _encode(image: Image.Image, fmt: str, **options: object) -> bytes:
+    buffer = BytesIO()
+    image.save(buffer, format=fmt, **options)
+    return buffer.getvalue()
+
+
+def _photo_with_gps(size: tuple[int, int] = (64, 48)) -> bytes:
+    exif = Image.Exif()
+    exif[GPS_INFO] = {1: "N", 2: (41.0, 23.0, 0.0), 3: "E", 4: (2.0, 10.0, 0.0)}
+    return _encode(Image.new("RGB", size, (20, 40, 90)), "JPEG", exif=exif)
+
+
+def _open(root: Path, path: str) -> Image.Image:
+    return Image.open(root / path)
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> LocalImageStore:
+    return LocalImageStore(tmp_path)
+
+
+async def test_tg96_saves_a_jpeg_under_posts_and_returns_its_path(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    path = await store.save(_photo_with_gps())
+
+    assert path.startswith("posts/")
+    assert path.endswith(".jpg")
+    with _open(tmp_path, path) as saved:
+        assert saved.format == "JPEG"
+        assert saved.size == (64, 48)
+
+
+async def test_tg96_drops_the_exif_metadata_and_the_gps_location(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    path = await store.save(_photo_with_gps())
+
+    with _open(tmp_path, path) as saved:
+        assert GPS_INFO not in saved.getexif()
+        assert "exif" not in saved.info
+
+
+async def test_tg96_turns_the_photo_as_its_exif_said_before_dropping_it(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    # Orientation 6: the camera was turned; the pixels are stored sideways.
+    exif = Image.Exif()
+    exif[ORIENTATION] = 6
+    upload = _encode(Image.new("RGB", (80, 40), "white"), "JPEG", exif=exif)
+
+    path = await store.save(upload)
+
+    with _open(tmp_path, path) as saved:
+        assert saved.size == (40, 80)
+
+
+async def test_tg96_shrinks_the_longest_side_to_2048_px_keeping_the_proportion(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    upload = _encode(Image.new("RGB", (4096, 1024), "navy"), "PNG")
+
+    path = await store.save(upload)
+
+    with _open(tmp_path, path) as saved:
+        assert saved.size == (POST_IMAGE_MAX_SIDE, 512)
+
+
+async def test_tg96_keeps_a_small_image_at_its_size(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    path = await store.save(_encode(Image.new("RGB", (300, 200), "navy"), "PNG"))
+
+    with _open(tmp_path, path) as saved:
+        assert saved.size == (300, 200)
+
+
+async def test_tg96_keeps_a_transparent_image_as_png(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    upload = _encode(Image.new("RGBA", (32, 32), (255, 0, 0, 0)), "PNG")
+
+    path = await store.save(upload)
+
+    assert path.endswith(".png")
+    with _open(tmp_path, path) as saved:
+        assert saved.format == "PNG"
+        assert saved.mode == "RGBA"
+
+
+async def test_tg96_saves_an_opaque_png_and_a_webp_as_jpeg(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    opaque = _encode(Image.new("RGBA", (32, 32), (255, 0, 0, 255)), "PNG")
+    webp = _encode(Image.new("RGB", (32, 32), "green"), "WEBP")
+
+    for upload in (opaque, webp):
+        path = await store.save(upload)
+        assert path.endswith(".jpg")
+        with _open(tmp_path, path) as saved:
+            assert saved.format == "JPEG"
+
+
+@pytest.mark.parametrize(
+    "upload",
+    [
+        pytest.param(b"not an image at all", id="text"),
+        pytest.param(b"", id="empty"),
+        pytest.param(_encode(Image.new("RGB", (8, 8)), "GIF"), id="gif"),
+        pytest.param(_encode(Image.new("RGB", (8, 8)), "BMP"), id="bmp"),
+        pytest.param(_photo_with_gps()[:200], id="truncated-jpeg"),
+    ],
+)
+async def test_tg96_refuses_anything_but_a_whole_jpeg_png_or_webp(
+    store: LocalImageStore, tmp_path: Path, upload: bytes
+) -> None:
+    with pytest.raises(ValidationError) as caught:
+        await store.save(upload)
+
+    assert caught.value.code == INVALID_IMAGE
+    assert not any(tmp_path.rglob("*.*"))
+
+
+async def test_tg96_refuses_an_image_with_too_many_pixels_to_decode(
+    store: LocalImageStore,
+) -> None:
+    # A few KB that would decode into hundreds of MB (decompression bomb). The
+    # first one Pillow would still open; the second one it refuses itself.
+    for size in ((9_000, 9_000), (20_000, 20_000)):
+        upload = _encode(Image.new("1", size), "PNG")
+
+        with pytest.raises(ValidationError) as caught:
+            await store.save(upload)
+
+        assert caught.value.code == INVALID_IMAGE
+
+
+async def test_tg96_each_upload_gets_its_own_file(store: LocalImageStore) -> None:
+    upload = _photo_with_gps()
+
+    first = await store.save(upload)
+    second = await store.save(upload)
+
+    assert first != second
+
+
+async def test_tg96_delete_removes_the_file(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    path = await store.save(_photo_with_gps())
+
+    await store.delete(path)
+
+    assert not (tmp_path / path).exists()
+
+
+async def test_tg96_deleting_a_file_that_is_gone_is_not_an_error(
+    store: LocalImageStore,
+) -> None:
+    await store.delete("posts/0190a000-0000-7000-8000-000000000000.jpg")
+
+
+async def test_tg96_a_media_volume_that_cannot_be_written_is_unavailable(
+    tmp_path: Path,
+) -> None:
+    # A file where the folder of the posts should be: nothing can be written there.
+    (tmp_path / "posts").write_text("not a folder")
+    store = LocalImageStore(tmp_path)
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.save(_photo_with_gps())
+
+    assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+async def test_tg96_a_file_that_cannot_be_removed_is_unavailable(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    # A folder at the path of the image: unlink refuses it.
+    (tmp_path / "posts" / "stuck.jpg").mkdir(parents=True)
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.delete("posts/stuck.jpg")
+
+    assert caught.value.code == MEDIA_UNAVAILABLE

@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-03"
 us: ["TG-101"]
-font: "Review de la tasca 3/7 de TG-101 (#512); correcció a 8fef030c"
+font: "Review de la tasca 3/7 de TG-101 (#512)"
 fase: review
 capa: infra
 regressio: "infra/scripts/test-moderation-image.sh"
-commit: "8fef030c"
+commit:
 llico: cap
 etiquetes: [error-testing, moderacio, docker]
 ---
@@ -20,7 +20,7 @@ etiquetes: [error-testing, moderacio, docker]
 
 ## Símptoma
 
-La review va detectar que la primera versió del test (`888d4f69`) podia donar per bona una imatge o un `Dockerfile` defectuosos:
+La review va detectar que la primera versió del test podia donar per bona una imatge o un `Dockerfile` defectuosos:
 
 - una imatge sense les biblioteques de CPU de ggml, perquè `llama-server --version` passa sense elles i llavors no es pot carregar cap model;
 - només s'exigien i es provaven dos dels quatre SHA-256 (no els de `config.json` ni `preprocessor_config.json`);
@@ -34,7 +34,7 @@ El test comprovava la presència de text al `Dockerfile` i una ordre superficial
 
 ## Correcció
 
-A `8fef030c`:
+Amb la correcció:
 
 - s'exigeixen `libggml-cpu-haswell.so` i `libggml-cpu-x64.so`;
 - les comprovacions es fan sobre línies lògiques (sense comentaris i amb les continuacions unides) i sobre la instrucció concreta;
@@ -49,5 +49,7 @@ A `8fef030c`:
 ## Lliçó
 
 Cap canvi a skills ni convencions: primer cas anotat d'un test d'imatge, i la correcció queda dins l'script. Si la causa es repeteix, la lliçó passa a ser obligatòria ([[retroalimentacio-de-testing]]).
+
+Convenció posterior: [[testing#Retroalimentació dels errors trobats (TG-657)]].
 
 Component: [[moderation]].

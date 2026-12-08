@@ -2,9 +2,9 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-04"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-66"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026)"
+data: "2026-12-05"
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66"]
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (imatges de les publicacions, 03/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -190,11 +190,11 @@ Mòdul `app/{domain,application,infrastructure}/devices/` (TG-73). Decisió a [[
 
 ## Denúncia de contingut (implementat)
 
-Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona denuncia un missatge del xat d'esdeveniment, un missatge directe, una sortida o una publicació; un moderador o administrador revisa la cua des del panell. Resoldre només canvia l'estat: ocultar el contingut és una US a part (TG-740).
+Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona denuncia un missatge del xat d'esdeveniment, un missatge directe, una sortida o una publicació; un moderador o administrador revisa la cua des del panell. Revisar una denúncia (`reviewed`) oculta el contingut denunciat (TG-740); descartar-la (`dismissed`) només en canvia l'estat.
 
 | Entitat | Camps | Notes |
 |---|---|---|
-| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia |
+| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia; `hides_content` és cert si és `reviewed` (TG-740) |
 
 - **Enums:** `ReportedContentType` (`chat_message`, `direct_message`, `outing`, `post`; no hi ha `event`: un esdeveniment no es denuncia), `ReportReason` (`spam`, `harassment`, `offensive`, `other`) i `ReportStatus` (`pending`, `reviewed`, `dismissed`).
 - **Regles:** `details` s'ometen si queden buits i fan com a màxim 500 caràcters (`REPORT_DETAILS_TOO_LONG`). No es pot denunciar el contingut propi (`CANNOT_REPORT_OWN_CONTENT`, 422) ni dues vegades el mateix (`ALREADY_REPORTED`, 409), tampoc després que la primera denúncia es resolgui o es descarti. És volgut (criteri 3 de TG-80, confirmat a la review de la PR #200): una mateixa persona no pot insistir amb un contingut que moderació ja ha descartat, però altres persones sí que el poden denunciar. Només es resol una denúncia pendent: `resolve(pending)` és invàlid (`INVALID_REPORT_RESOLUTION`) i una ja resolta dona `REPORT_ALREADY_RESOLVED` (409).
@@ -202,6 +202,7 @@ Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona d
 - **Ports:** `ContentReportRepository` (`add`, `get`, `update`, `list_reports`) i `ReportableContent.find(content_type, content_id, reporter_id)`, que retorna `ReportedContent(author_id, excerpt)` o `None`. Un missatge directe d'una conversa on la denunciant no participa, o un missatge de xat d'una sala on no té accés (no està subscrita a l'esdeveniment ni participa a la sortida, la mateixa regla que el xat), dona el mateix `None` que un contingut inexistent: 404 `REPORTED_CONTENT_NOT_FOUND`, indistingible. L'accés es comprova en el moment de denunciar.
 - **Servei:** `ReportService` (`create_report`, `list_reports`, `resolve_report`); la resolució queda al log amb l'id de la denúncia, l'estat nou i el moderador.
 - **Persistència:** taula `content_reports` (migració `b7f4a2c9e815`): `id` amb `uuidv7()`, `reporter_id` amb FK a `users` `ON DELETE CASCADE`, `content_id` **sense FK** (apunta a quatre taules), `CHECK` sobre `content_type`, `reason` i `status`, `UNIQUE(reporter_id, content_type, content_id)` (cobreix la cursa de dues denúncies idèntiques) i índex `(status, created_at, id)` per a la cua ([[0023-convencions-del-model-de-dades]]). L'`UPDATE` de resoldre afegeix `AND status = 'pending'` perquè, de dues resolucions simultànies, es mantingui la primera.
+- **Ocultar (TG-740):** `chat_messages`, `direct_messages`, `outings` i `posts` tenen `hidden_at` (nul·la; migració `c4d7e2a9f740`). Si `report.hides_content`, `ContentReportRepository.update` hi posa `now()` en la mateixa transacció que el compare-and-set, només si encara és visible: una resolució que perd la cursa no oculta res. Les lectures de sortides i publicacions filtren `hidden_at IS NULL`; `ChatMessage` i `DirectMessage` porten `hidden` i les respostes de l'API en buiden el text. `ReportableContent.find` tampoc no troba un contingut ja ocultat.
 - **Cua:** de la denúncia més antiga a la més nova, amb cursor opac `(created_at, id)` i filtres per estat (per defecte `pending`) i tipus.
 
 ## Esdeveniment astronòmic (implementat)
@@ -217,6 +218,7 @@ Entitat `AstronomicalEvent` a `app/domain/events/models.py`; port `EventReposito
 | `starts_at`, `ends_at` | `timestamptz`; `CHECK ends_at >= starts_at` (a l'entitat, `EVENT_ENDS_BEFORE_START`). Índex a cadascuna |
 | `latitude`, `longitude` | `double precision`, opcionals però totes dues o cap; índex GiST d'expressió `geography` (sense `geoalchemy2`) |
 | `source_url` | opcional; només https (l'adaptador hi aplica `safe_https_url`) |
+| `technical_data` | `jsonb` nul·lable (TG-55, migració `73b992c432d4`): les dades tècniques de la categoria tal com les dona la font, o `NULL`. Sense índex. A l'entitat és un `dict` i no un tipus fort (els value objects de `technical_data.py` importen `models.py`) |
 | `created_at`, `updated_at` | `timestamptz`, `now()` per defecte |
 
 Consultes del port, ordenades per `starts_at`:
@@ -235,6 +237,12 @@ Escriptura i consulta per id (TG-50):
 - `upsert_many(drafts)`: desa els `EventDraft` (l'esdeveniment tal com el dona una font, amb `source` i `external_id` i sense `id`). Si `(source, external_id)` ja hi és, n'actualitza les dades i `updated_at` (`now()`) i en conserva l'`id` i `created_at`. Si el lot repeteix una clau, es desa l'últim.
 - `exists(event_id)`: si l'esdeveniment existeix (el fa servir TG-64 per a la sala de xat).
 - `get(event_id)`: l'esdeveniment, o `None` si no existeix (TG-53, per saber si ha acabat abans de subscriure-s'hi).
+
+Dades tècniques (TG-55, [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura|ADR-0043]]), a `app/domain/events/technical_data.py`. Una pluja de meteors i un llançament ja porten `technical_data` desat per la font; la Lluna i els eclipsis solars es calculen en llegir la fitxa i no es desen.
+
+- `LaunchTechnicalData` (`rocket_name`, `rocket_family`, `provider`, `status`, `mission_type`, `orbit`, `pad_name`), `LunarTechnicalData` (`illumination_pct`, `distance_km`, `angular_diameter_arcmin`, `apsis`, `waxing`, `eclipse_type`, `umbral_magnitude`, `penumbral_magnitude`), `MeteorShowerTechnicalData` (`zhr`, `peak`, `period` com a `ActivityPeriod`, `radiant_constellation`, `radiant_ra`, `radiant_dec`, `entry_velocity_km_s`, `population_index`) i `SolarEclipseTechnicalData` (`eclipse_type` i `local`: `SolarEclipseLocal` amb `magnitude`, `obscuration` de 0 a 1, `duration` i `max_time`). Tots els camps són opcionals.
+- Un valor fora del seu rang es descarta a `None` amb un avís (`_DiscardingData`); no llança mai. `EventDetails` (`event_id`, `category`, `technical_data`, `explanation`) valida que les dades siguin de la categoria de l'esdeveniment i, si no, llança `EventDetailsCategoryMismatchError` (un error nostre, 500).
+- Ports nous (`ports.py`): `LunarCalculator`, `SolarEclipseLocalCircumstances` i `ExplanationCatalog`; el servei és `EventDetailsService` (`app/application/events/`).
 
 Les fonts implementen el port `EventSource` (nom, TTL i `fetch()`); `EventService` les refresca sota demanda abans de cada consulta ([[0031-fonts-d-esdeveniments-sota-demanda]]).
 
@@ -328,7 +336,7 @@ Endpoints a [[api#Sortides d'observació (TG-629)]].
 
 ## Publicacions d'esdeveniment (implementat)
 
-Publicacions de text de la comunitat sota un esdeveniment (TG-628). Només text: les imatges vindran amb TG-68 i la moderació amb TG-81. Entitat `Post` (i el value object `PostAuthor`) a `app/domain/posts/models.py`; port `PostRepository` a `app/domain/posts/ports.py`; cas d'ús `PostService` a `app/application/posts/post_service.py`; taula `posts` a `app/infrastructure/posts/tables.py` (migració `create_posts`), repositori `SqlPostRepository` i router `app/infrastructure/posts/router.py`. Convencions de la taula: [[0023-convencions-del-model-de-dades]].
+Publicacions de la comunitat sota un esdeveniment (TG-628), amb una imatge opcional des de TG-96 ([[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]). Entitat `Post` (i el value object `PostAuthor`) a `app/domain/posts/models.py`; port `PostRepository` a `app/domain/posts/ports.py`; cas d'ús `PostService` a `app/application/posts/post_service.py`; taula `posts` a `app/infrastructure/posts/tables.py` (migració `create_posts`), repositori `SqlPostRepository` i router `app/infrastructure/posts/router.py`. Convencions de la taula: [[0023-convencions-del-model-de-dades]].
 
 | Camp | Notes |
 |---|---|
@@ -339,6 +347,7 @@ Publicacions de text de la comunitat sota un esdeveniment (TG-628). Només text:
 | `created_at`, `edited_at` | `timestamptz`; `edited_at` és `null` fins a la primera edició |
 | `updated_at` | `timestamptz` NOT NULL: l'última escriptura, per al last-write-wins (TG-66). En crear, és `created_at`; `Post.edit(text, at=t)` hi posa `t`, i també a `edited_at`. Per a les files que ja existien, la migració hi va posar `COALESCE(edited_at, created_at)` |
 | `client_id` | `uuid` o null: clau d'idempotència, `UNIQUE(user_id, client_id)` (TG-66) |
+| `image_path` | `varchar(255)`, nul·la: ruta de la imatge dins del volum de media (`posts/<uuid>.jpg` o `.png`; TG-96, migració `f1a96c3d2b40`). Al domini és `Post.image_path`; editar no la canvia |
 
 Índex `ix_posts_event_id_created_at_id` (`event_id`, `created_at DESC`, `id DESC`) per a la llista paginada.
 
@@ -348,13 +357,14 @@ Regles:
 - **Autoria:** només l'autora pot editar o esborrar (`POST_FORBIDDEN`, 403); una publicació inexistent dona `POST_NOT_FOUND` (404). El servei comprova primer l'existència i després l'autoria. L'autora surt sempre de la sessió, mai del cos ni de la ruta.
 - **Esdeveniment:** crear o llistar en un esdeveniment inexistent dona `EVENT_NOT_FOUND` (404), amb el port propi `EventLookup.exists` (`app/domain/posts/ports.py`), que compleix `SqlEventRepository`; `posts` no importa la feature `events` (vegeu [[backend-hexagonal]]).
 - **Nom de l'autora:** `display_name` del perfil, o `null` si no en té. El correu no surt mai: és una dada personal. L'app hi posa un nom genèric amb els 6 últims caràcters hexadecimals de l'`id` (`Usuari/a #3f9a2c`), que distingeix dues autores sense nom. Aquests caràcters són la part aleatòria del UUIDv7. L'`id` complet ja és públic a `author.id` i no dona cap permís (l'autoria es comprova amb la sessió), però porta la data de creació del compte (decisió de la persona responsable, 17/11/2026).
+- **Imatge (TG-96):** opcional, JPEG, PNG o WebP de fins a 5 MB (`IMAGE_TOO_LARGE`, 413, amb la classe nova `PayloadTooLargeError`); `INVALID_IMAGE` (422) si no és una imatge sencera d'aquests formats. El port `PostImageStore` (`save` i `delete`) la desa recodificada sense metadades; l'adaptador és `LocalImageStore` (`app/infrastructure/images/`). `PostService.create_post` la desa després de validar l'esdeveniment i el text, i l'esborra si la publicació no es pot desar; `delete_post` esborra el fitxer amb la publicació i, si no pot, ho registra al log sense desfer l'esborrat (`MEDIA_UNAVAILABLE`, 503, només quan no es pot desar). Detall a [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]].
 - **Ordre i paginació:** de la més nova a la més antiga per `(created_at, id)`, amb cursor exclusiu. El cursor públic és opac: `[created_at, id]` en JSON i base64url sense farciment, de 256 caràcters com a màxim. Un cursor mal format o no canònic dona `INVALID_CURSOR` (422). `limit` d'1 a 50, per defecte 20.
 
 Endpoints (privats, amb sessió; 401 `INVALID_SESSION` sense sessió vàlida):
 
 | Ruta | Què fa | Resposta |
 |---|---|---|
-| `POST /api/events/{event_id}/posts` | Crea una publicació (`{"text": "..."}`) | `201` publicació; 404, 422 |
+| `POST /api/events/{event_id}/posts` | Crea una publicació: *multipart* (`text` i `image` opcional) o JSON (`{"text": "..."}`) | `201` publicació amb `image_url`; 404, 413, 422 |
 | `GET /api/events/{event_id}/posts?cursor=&limit=` | Llista les publicacions de l'esdeveniment | `200` `{"items": [...], "next_cursor": "..." \| null}`; 404, 422 |
 | `PATCH /api/posts/{post_id}` | Edita el text i desa `edited_at` | `200` publicació; 403, 404, 422 |
 | `DELETE /api/posts/{post_id}` | Esborra la publicació | `204`; 403, 404 |

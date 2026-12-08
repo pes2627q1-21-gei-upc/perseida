@@ -17,9 +17,20 @@ import respx
 from app.application.shared.errors import ExternalServiceError
 from app.domain.events.models import EventCategory, EventSourceName
 from app.infrastructure.events.usno import USNO_SOLAR_URL, UsnoSolarEclipseSource
+from app.infrastructure.events.usno_local import USNO_LOCAL_URL, UsnoSolarEclipseLocal
+from tests.fakes.cache import FakeCache
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures"
 TODAY = date(2026, 11, 10)
+
+
+class ExhaustingRateLimiter:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def acquire(self) -> bool:
+        self.calls += 1
+        return self.calls <= 2
 
 
 def eclipses(year: int) -> Any:
@@ -151,3 +162,31 @@ async def test_tg50_c5_eclipses_stay_fresh_for_a_day(
 
     assert source.name is EventSourceName.USNO
     assert source.ttl_seconds == 24 * 3600
+
+
+@respx.mock
+async def test_tg55_all_usno_adapters_use_the_same_rate_limiter() -> None:
+    limiter = ExhaustingRateLimiter()
+    respx.get(USNO_SOLAR_URL, params={"year": "2026"}).mock(
+        return_value=httpx.Response(200, json=eclipses(2026))
+    )
+    respx.get(USNO_SOLAR_URL, params={"year": "2027"}).mock(
+        return_value=httpx.Response(200, json=eclipses(2027))
+    )
+    local_route = respx.get(USNO_LOCAL_URL).mock(
+        return_value=httpx.Response(200, json={})
+    )
+
+    async with httpx.AsyncClient() as http:
+        source = UsnoSolarEclipseSource(
+            http, USNO_SOLAR_URL, lambda: TODAY, rate_limiter=limiter
+        )
+        local = UsnoSolarEclipseLocal(http, FakeCache(), rate_limiter=limiter)
+
+        drafts = await source.fetch()
+        circumstances = await local.get(TODAY, 41.39, 2.17)
+
+    assert len(drafts) == 4
+    assert circumstances is None
+    assert limiter.calls == 3
+    assert local_route.call_count == 0

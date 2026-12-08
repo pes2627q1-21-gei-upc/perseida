@@ -27,7 +27,7 @@ Main functional areas: astronomical events (catalog, filters, map, subscriptions
 | Cache / pub-sub | Redis 8 (lazy cache with TTL; nothing persisted only here) |
 | Scheduler | APScheduler |
 | Auth | Google OAuth2 + PKCE · Google token validation via JWKS · own backend session (JWT) |
-| Moderation | Kev-4B microservice (local model, synchronous call) |
+| Moderation | Local `moderation` microservice: SingGuard (text, plus spam rules) and Falconsai (images), designed for asynchronous moderation ([ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md)); not yet used by any feature or deployed to production |
 | Dependencies | `uv` (`uv.lock` committed) |
 | Quality | `ruff` (lint + format, max complexity 10), `mypy` strict, SonarQube Cloud, `bandit` (code security), `pip-audit` (dependency vulnerabilities, OSV) |
 | Tests | `pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-randomly`, `pytest-xdist`, `httpx`, `respx` |
@@ -38,7 +38,7 @@ Main functional areas: astronomical events (catalog, filters, map, subscriptions
 flowchart TB
     subgraph Infrastructure
         CTRL[Controllers<br/>FastAPI routers]
-        REPO[(Repositories and clients<br/>PostgreSQL, Redis, NASA,<br/>Kev-4B, FCM)]
+        REPO[(Repositories and clients<br/>PostgreSQL, Redis, NASA,<br/>moderation, FCM)]
     end
     subgraph Application
         SVC["Services<br/>(use cases)"]
@@ -84,7 +84,7 @@ backend/
 │   ├── fakes/             # in-memory ports for the tests
 │   ├── fixtures/          # recorded NASA/weather responses, geo data
 │   ├── factories/         # users, events, messages, achievements
-│   └── moderation_dataset/# labeled Kev-4B evaluation set (ca/es/en)
+│   └── moderation_dataset/# text moderation evaluation set (ca/es/en)
 ├── .env.example
 ├── pyproject.toml
 └── uv.lock
@@ -316,6 +316,17 @@ The API does not start without `NASA_API_KEY`. In production it comes from the `
 >
 > Feed limits: only images (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`) are kept; a video entry is discarded (`APOD_UNAVAILABLE` if the API cannot answer either). The date of an entry is the UTC day of its publication, and the text of `explanation` and `copyright` is converted from HTML to plain text. The failure of a call is cached 15 minutes only when the feed **and** the API fail.
 
+## Event details (TG-55)
+
+`GET /api/events/{event_id}/details?lang=&lat=&lon=` (public) returns the technical data and a curated physical explanation of an event ([ADR-0043](../obsidian_vault/decisions/0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura.md)). `EventResponse` and the Spotwise contract do not change: the sheet is a separate response, a union discriminated by `category` (`launch`, `lunar`, `meteor_shower`, `solar`) in which every field is always present and may be `null`. `lang` is `ca`, `es` or `en` (default `en`); `lat` and `lon` (both or none, else 422) only matter for solar eclipses. 404 `EVENT_NOT_FOUND`.
+
+- **A source that fails never fails the sheet:** a Moon outside the ephemeris, USNO down or an out-of-range value come out as `null` with a warning and the answer is 200. Technical data of another category than the event is our bug: 500 `INTERNAL_ERROR`.
+- **Where the data comes from:** launches (rocket, provider, status, mission, orbit, pad) from the same Launch Library 2 call as the event; Moon figures computed on read with Skyfield and the bundled ephemeris (offline; outside 2026-2030 there are no lunar fields); meteor showers from the stored `technical_data` of the event; solar eclipse type from the USNO title and its local view from USNO.
+- **Local view of an eclipse:** `GET https://aa.usno.navy.mil/api/eclipses/solar/date` (no key) for the place rounded to 1 decimal (about 11 km), cached in Redis for 7 days under `eclipse:local:<date>:<lat>:<lon>`, one call per key at a time, and a 60 s failure marker. If USNO fails, the sheet has no local data. The duration is that of the eclipse visible at the place, not of totality. Obscuration is a 0-1 fraction and the duration is in seconds.
+- **Maintaining the data:** `app/infrastructure/events/data/meteor_showers.json` holds the nine main showers per year copied from Table 5 of the [IMO calendar](https://www.imo.net/files/meteor-shower/cal2026.pdf) (radiant RA/Dec in degrees, velocity, population index). To add a year, copy its Table 5 (the radiant constellation was derived once from RA/Dec with Skyfield; the Perseids are stored as `Per` by decision). `app/infrastructure/events/data/event_explanations.json` has the explanations in ca/es/en as plain text (never generated at run time); a missing key falls back to its parent (`solar.x` to `solar`), and the file is validated at startup.
+- **Privacy and limits:** the user's `lat`/`lon` never reach the logs (the uvicorn access line of `/api/events` is logged without its query string, application warnings omit the place, and NPM disables access and error logs for event routes). Event endpoints keep the general shared ingress limit of 600 requests per minute with a burst of 100. USNO has a provisional backend process-wide outbound ceiling of 30 calls per minute with a burst of 5, shared across callers and not derived from IP or coordinates; no numeric USNO quota is publicly documented, and cache hits do not consume a token (see `infra/README.md`).
+- **No new environment variables.** The migration `73b992c432d4` adds the nullable `astronomical_events.technical_data` JSONB column.
+
 ## Meeting points (Spotwise)
 
 `GET /api/meeting-points?profile=watch_party|study&lat=…&lon=…` recommends Spotwise spaces (libraries and cafés) near the user (TG-352). Contract: `obsidian_vault/arquitectura/contracte-spotwise.md`. Needs a session (401 `INVALID_SESSION`, 403 for a suspended or deleted account).
@@ -331,6 +342,43 @@ The API does not start without `NASA_API_KEY`. In production it comes from the `
 | `SPOTWISE_API_TOKEN` | (empty: mock) | Token Spotwise hands out privately. Sent in the `Authorization: Token …` header, never in the URL or the logs. In production it comes from the `SPOTWISE_API_TOKEN` GitHub secret; never commit it. |
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | Spotwise base URL (Spotwise serves HTTP only) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Timeout of each request (recommended by Spotwise) |
+
+## Moderation client (TG-101)
+
+Client of the internal `moderation` service (`app/infrastructure/moderation`). Nothing uses it yet (TG-81 will connect it). Contract and behaviour: `obsidian_vault/arquitectura/components/moderation.md`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | `http` or `https` base URL. Invalid port or host, port 0, query, fragment, credentials or a leading space are rejected when the settings are loaded |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Total deadline of a request, without the wait for its turn. Positive and finite; the value is not validated yet |
+
+## Text moderation evaluation (TG-101)
+
+`scripts/evaluate_moderation.py` sends the sentences of `tests/moderation_dataset/text.jsonl` to the `moderation` service one at a time and prints a Markdown report of detections and false positives by language and group. Run it by hand, never in CI, with the service up.
+
+To expose the service locally:
+
+```bash
+docker run -d --name perseida-moderation-eval --cpus 1 --memory 2300m --memory-swap 2300m -p 127.0.0.1:8000:8000 perseida-moderation:latest
+```
+
+Wait until `http://127.0.0.1:8000/health` returns 200 before running the script.
+
+```bash
+cd backend                    # from the repository root
+uv run python -m scripts.evaluate_moderation   # options: --dataset PATH, --url URL
+```
+
+Remove the container afterwards:
+
+```bash
+docker rm -f perseida-moderation-eval
+```
+
+- The default URL is `http://127.0.0.1:8000`. Docker Compose publishes no port for `moderation`, so start a separate container from the image built locally (`perseida-moderation:latest`). Port 8000 must be free (the API uses it by default).
+- Each request uses `MODERATION_TIMEOUT_SECONDS`.
+- There is no pass threshold and the returned category is not scored. Requests without a verdict are counted apart and make the exit code 1.
+- Current figures and their limits: `obsidian_vault/arquitectura/components/moderation.md`.
 
 ## Push notifications (FCM, TG-73)
 

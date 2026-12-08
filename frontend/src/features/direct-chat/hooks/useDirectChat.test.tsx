@@ -19,6 +19,7 @@ const message = (id: string) => ({
   sender_id: 'user-1',
   text: 'Hola',
   sent_at: '2026-11-22T12:00:00Z',
+  hidden: false,
 });
 const first = { messages: [message('new')], next_cursor: 'cursor-1' };
 const second = { messages: [message('older')], next_cursor: null };
@@ -31,6 +32,7 @@ const asChat = (page: { messages: (typeof first)['messages']; next_cursor: strin
     author: { id: m.sender_id, name: null },
     text: m.text,
     sent_at: m.sent_at,
+    hidden: m.hidden,
   })),
 });
 let client: QueryClient;

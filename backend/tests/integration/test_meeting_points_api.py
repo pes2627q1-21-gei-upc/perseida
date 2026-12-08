@@ -37,6 +37,7 @@ from app.infrastructure.auth.google_verifier import (
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.examples import ExampleSpaceSearch
 from app.infrastructure.meeting_points.spotwise_client import SpotwiseSpaceClient
@@ -140,6 +141,7 @@ async def _client(
         app.state.session_factory = factory
         app.state.user_service = users
         app.state.redis = redis
+        app.state.redis_subscriptions = RedisSubscriptions(redis, queue_size=100)
         app.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),
             JwtTokenCodec("i" * 40),

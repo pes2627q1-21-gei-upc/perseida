@@ -1,0 +1,48 @@
+{
+  "apiversion": "4.0.1", 
+  "geometry": {
+    "coordinates": [
+      2.17, 
+      41.39
+    ], 
+    "height": "0m", 
+    "type": "Point"
+  }, 
+  "properties": {
+    "day": 12, 
+    "delta_t": "74.0s", 
+    "description": "Sun in Partial Eclipse at this Location", 
+    "duration": "1h 19m 49.4s", 
+    "event": "Solar Eclipse of 2026 Aug. 12", 
+    "local_data": [
+      {
+        "altitude": "13.7", 
+        "azimuth": "277.8", 
+        "day": "12", 
+        "phenomenon": "Eclipse Begins", 
+        "position_angle": "297.1", 
+        "time": "17:35:01.1", 
+        "vertex_angle": "246.8"
+      }, 
+      {
+        "altitude": "3.7", 
+        "azimuth": "286.5", 
+        "day": "12", 
+        "phenomenon": "Maximum Eclipse", 
+        "time": "18:29:12.8"
+      }, 
+      {
+        "altitude": "----", 
+        "azimuth": "290.7", 
+        "day": "12", 
+        "phenomenon": "Sunset", 
+        "time": "18:55"
+      }
+    ], 
+    "magnitude": "0.997", 
+    "month": 8, 
+    "obscuration": "99.8%", 
+    "year": 2026
+  }, 
+  "type": "Feature"
+}

@@ -62,7 +62,7 @@ export function RoomListItem({ entry, now, onPress }: Props) {
 
   const { lastMessage } = entry;
   const preview = lastMessage
-    ? `${lastMessage.authorName ?? t('chat.unknownAuthor')}: ${lastMessage.text}`
+    ? `${lastMessage.authorName ?? t('chat.unknownAuthor')}: ${lastMessage.hidden ? t('chat.message.hidden') : lastMessage.text}`
     : t('chat.noMessages');
   const time = lastMessage ? formatMessageTime(lastMessage.sentAt, now, i18n.language) : undefined;
   const isOuting = entry.kind === 'outing';

@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import Select, exists, or_, select
+from sqlalchemy import Select, Update, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
@@ -22,8 +22,9 @@ _Lookup = Select[*tuple[Any, ...]]
 
 def _chat_message(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
     # The same access as the chat itself: the subscribers of the event or the
-    # participants of the outing see the room. For anyone else the message does not
-    # exist (the same answer as an id that was never used).
+    # participants of the outing see the room, and the room of a hidden outing
+    # (TG-740) is seen by no one. For anyone else the message does not exist (the
+    # same answer as an id that was never used).
     subscribed = exists().where(
         col(EventSubscriptionRow.event_id) == col(ChatRoomRow.event_id),
         col(EventSubscriptionRow.user_id) == reporter_id,
@@ -31,6 +32,10 @@ def _chat_message(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
     participating = exists().where(
         col(OutingParticipantRow.outing_id) == col(ChatRoomRow.outing_id),
         col(OutingParticipantRow.user_id) == reporter_id,
+        exists().where(
+            col(OutingRow.id) == col(ChatRoomRow.outing_id),
+            col(OutingRow.hidden_at).is_(None),
+        ),
     )
     return (
         select(col(ChatMessageRow.author_id), col(ChatMessageRow.text))
@@ -77,6 +82,28 @@ _LOOKUPS = {
     ReportedContentType.post: _post,
 }
 
+_TABLES: dict[ReportedContentType, Any] = {
+    ReportedContentType.chat_message: ChatMessageRow,
+    ReportedContentType.direct_message: DirectMessageRow,
+    ReportedContentType.outing: OutingRow,
+    ReportedContentType.post: PostRow,
+}
+
+
+def hide_content(content_type: ReportedContentType, content_id: uuid.UUID) -> Update:
+    """Statement that hides a content by moderation (TG-740).
+
+    Only a visible content is touched, so a second reviewed report of the same
+    content keeps the moment it was first hidden. A content deleted meanwhile
+    matches no row.
+    """
+    table = _TABLES[content_type]
+    return (
+        update(table)
+        .where(col(table.id) == content_id, col(table.hidden_at).is_(None))
+        .values(hidden_at=func.now())
+    )
+
 
 class SqlReportableContent:
     """Finds a reportable content in the tables of the features that own it.
@@ -94,7 +121,11 @@ class SqlReportableContent:
         content_id: uuid.UUID,
         reporter_id: uuid.UUID,
     ) -> ReportedContent | None:
-        statement = _LOOKUPS[content_type](content_id, reporter_id)
+        # A content already hidden (TG-740) is not reported again.
+        table = _TABLES[content_type]
+        statement = _LOOKUPS[content_type](content_id, reporter_id).where(
+            col(table.hidden_at).is_(None)
+        )
         with database_errors():
             async with self._session_factory() as session:
                 record = (await session.execute(statement)).one_or_none()

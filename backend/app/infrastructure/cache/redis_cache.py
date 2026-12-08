@@ -22,7 +22,7 @@ class RedisCache:
         try:
             value = await self._redis.get(f"{KEY_PREFIX}{key}")
         except RedisError:
-            logger.warning("Redis unavailable reading %s", key, exc_info=True)
+            logger.warning("Redis unavailable reading cache", exc_info=True)
             return None
         return None if value is None else str(value)
 
@@ -31,4 +31,4 @@ class RedisCache:
         try:
             await self._redis.set(f"{KEY_PREFIX}{key}", value, ex=ttl)
         except RedisError:
-            logger.warning("Redis unavailable writing %s", key, exc_info=True)
+            logger.warning("Redis unavailable writing cache", exc_info=True)
