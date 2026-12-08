@@ -35,6 +35,14 @@ Atendre els comentaris de la review de la cua offline.
 - Confirmat per la persona: un error reintentable esgotat queda `failed` (acordat amb el PO), el canvi del Test A, la llista blanca de la cache i no restaurar amb `userId` al primer render.
 - La pila s'ha propagat amb fusions, sense reescriure res.
 
+## Tercera passada (review de saimonSaysClapYourHands)
+
+- #239: tancar la sessió sense connexió, pantalles sense dades i dos esborrats alhora ([[2026-12-08-tg-66-sense-connexio-tot-quedava-en-pausa]]).
+- #240 i #248: un 401 no fa fallar l'operació i les escriptures renoven la sessió.
+- #249: el xat encuat només surt amb una pantalla de xat oberta; queda a «Negatives» de l'ADR 0046, pendent d'acordar amb el PO.
+- #271: entrar esborra les dades anteriors i les mutacions no es desen.
+- #272: no es descarta el que s'està enviant, l'hora de la lectura es conserva i les llistes la mostren.
+
 ## Decisions preses
 
 - Les publicacions amb foto no passen per la cua (excepció al criteri 2).

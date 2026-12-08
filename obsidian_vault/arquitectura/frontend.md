@@ -406,6 +406,14 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 > [!warning] La cache de l'agenda creix amb els filtres
 > `events.search` desa una fila per combinació de filtres. Les files no es poden fins al tancament de sessió, que les esborra (decisió de la persona, 08/12/2026). Les cerques amb «A prop meu» no es desen, perquè la clau porta la posició del dispositiu (review de la PR #272, 08/12/2026).
 
+**Tercera review de la pila (08/12/2026).**
+
+- **Sense connexió, res no queda en pausa sense dir-ho:** les mutacions van amb `networkMode: 'always'` per defecte (el tancament de sessió no espera la xarxa). Les consultes continuen en pausa i `offlineAware` (`shared/api`) fa que una consulta sense dades es llegeixi com a `NETWORK_ERROR`. No s'aplica a `useCurrentUser` (el panell tancaria la sessió) ni al panell, que només funciona en línia.
+- **Sessió caducada:** un 401 deixa l'operació `pending` i para el buidatge. Les escriptures de sortides i publicacions fan servir `withSession`.
+- **Descartar:** una operació `sending` no es descarta i el diàleg es tanca.
+- **Hora de la lectura:** un canvi local a la cache passa per `patchQueryData`, que conserva `dataUpdatedAt`. «Actualitzat el…» surt també a les sales, les converses i «Els meus».
+- **Entre persones:** entrar esborra la base local i la cache en memòria abans de desar els tokens. Si els tokens s'havien perdut sense tancar la sessió, la mateixa persona perd la cua. Les mutacions no es desen mai a la cache.
+
 ## Panell d'administració
 
 SPA amb React Native Web: gestió i suspensió d'usuaris, supervisió d'esdeveniments publicats, mètriques d'ús i cua de revisió d'informes. Accés per rol. El bundle estàtic el serveix [[nginx-proxy-manager]] ([[0009-nginx-proxy-manager-serveix-media-i-spa-admin]]).
