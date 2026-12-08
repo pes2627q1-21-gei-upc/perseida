@@ -80,7 +80,10 @@ export async function enqueue(
   if (create && kind.endsWith('.delete') && (await store.removeUntried(userId, create.id))) {
     await store.removeResource(userId, resourceKey!);
   } else if (create && !kind.endsWith('.delete')) {
-    entry = { ...create, payload: { ...create.payload, ...payload } };
+    // The time of the edit stays out: a create has no last-write-wins and the API refuses it.
+    const changes = { ...payload };
+    delete changes.client_updated_at;
+    entry = { ...create, payload: { ...create.payload, ...changes } };
     if (!(await store.merge(userId, create.id, entry.payload)))
       entry = await insert(userId, operation);
   } else {
@@ -109,8 +112,14 @@ function insert(userId: string, operation: OutboxOperation): Promise<OutboxEntry
 /** Sends the next pending operation; false when the drain has to stop. */
 async function sendNext(userId: string): Promise<boolean> {
   const next = await store.nextPending(userId);
-  const executor = next && executors.get(next.kind);
-  if (!next || !executor) return false;
+  if (!next) return false;
+  const executor = executors.get(next.kind);
+  if (!executor) {
+    // Nobody can send it (e.g. a kind of another version): failed, so it does not block the rest.
+    await store.save({ ...next, status: 'failed', errorCode: INTERNAL_ERROR });
+    emit();
+    return true;
+  }
   await store.save({ ...next, status: 'sending' });
   // Read again: an edit may have been merged into it, or a delete removed it, since it was read.
   const entry = await store.get(userId, next.id);
