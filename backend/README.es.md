@@ -519,3 +519,27 @@ Inicia sesión (`POST /api/auth/google`), suscríbete a un evento (`PUT /api/eve
 ## Equipo
 
 Manel Alaminos · Simona Duelt · Alex Garcia · Oriol Orbea · Javier Pascual · Raquel Rubio
+
+## Datos E2E del backend (TG-361)
+
+Usad una base PostgreSQL/PostGIS y una instancia Redis efímeras. Configurad
+`APP_ENV=e2e`, `E2E_LOGIN_ENABLED=true`, `POSTGRES_DB=perseida_e2e` y
+`REDIS_DB=15`; el host de PostgreSQL debe ser `db` o loopback, y el de Redis
+`cache` o loopback. Configurad las demás variables de base de datos, Redis, JWT,
+cliente de Google y NASA con valores sintéticos de prueba. Ejecutad las
+migraciones con `alembic upgrade head` y después `python -m app.infrastructure.e2e.seed` antes
+de arrancar la API.
+
+**El seed reinicia las tablas mutables y vacía la base Redis 15.** No lo apuntéis
+a datos que deban conservarse: comprobar el host no garantiza que el servicio
+sea efímero. Volved a ejecutarlo entre pruebas solo con las demás pruebas
+paradas. El evento y la sala tienen identificadores estables; el evento empieza
+mañana a las 12:00 UTC para que siga visible. El login de prueba está ausente
+por defecto y el arranque de la aplicación lo rechaza en producción. En modo
+E2E se desactivan la actualización de eventos, el planificador, el HTTP externo
+de los clientes del ciclo de vida y FCM. Mantened también el entorno aislado de
+la red.
+
+La URL de imagen APOD apunta a loopback para evitar peticiones externas; como
+aún no hay servidor HTTPS local de imágenes, la imagen no se muestra. El texto
+APOD está disponible. Este dato no verifica la representación de imágenes.

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canAccessAdmin } from '../features/admin/canAccessAdmin';
 import { type CurrentUser, getCurrentUser } from '../features/auth/api/getCurrentUser';
 import { signInWithGoogle } from '../features/auth/api/googleSignIn';
+import { signInForE2E } from '../features/auth/api/e2eSignIn';
 import { refreshSession } from '../features/auth/api/refreshToken';
 import { GoogleLogo } from '../features/auth/components/GoogleLogo';
 import { PerseidShower } from '../features/auth/components/PerseidShower';
@@ -17,7 +18,7 @@ import { isAppError } from '../shared/errors';
 import { authErrorMessage, toAuthErrorMessage } from '../features/auth/strings';
 import { getTokens, saveTokens } from '../features/auth/tokenStorage';
 import { useTheme } from '../shared/theme';
-import { GelButton, GlassPanel, SkyBackground } from '../shared/ui';
+import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../shared/ui';
 
 // An expired access token (401) is renewed once, so a person with a valid refresh token is not
 // mistaken for one without a profile.
@@ -52,6 +53,7 @@ export default function LoginScreen() {
   const { notice: noticeParam } = useLocalSearchParams<{ notice?: string }>();
   // A sign-out that the server could not confirm sends us here with a notice param.
   const [pressedNotice, setPressedNotice] = useState<string | null>(null);
+  const [e2ePending, setE2ePending] = useState(false);
   let paramNotice: string | null = null;
   if (noticeParam === LOGOUT_NOTICE) paramNotice = t('auth.logoutNotConfirmed');
   else if (isAccountBlocked(noticeParam)) paramNotice = authErrorMessage(noticeParam, false);
@@ -106,9 +108,22 @@ export default function LoginScreen() {
     }
   };
 
+  const handleE2ELogin = async () => {
+    setE2ePending(true);
+    try {
+      await signInForE2E();
+      router.replace('/(app)');
+    } catch (error: unknown) {
+      setPressedNotice(toAuthErrorMessage(error));
+    } finally {
+      setE2ePending(false);
+    }
+  };
+
   return (
     <SkyBackground behind={<PerseidShower />}>
       <View
+        testID="login-screen"
         className="flex-1 items-center justify-center"
         style={{
           gap: theme.spacing.lg,
@@ -142,6 +157,14 @@ export default function LoginScreen() {
                 busy={isAuthenticating}
                 disabled={isAuthenticating}
               />
+              {Platform.OS === 'android' && process.env.EXPO_PUBLIC_E2E_BUILD === 'true' ? (
+                <QuietButton
+                  testID="e2e-login"
+                  label={t('auth.testLogin')}
+                  busy={e2ePending}
+                  onPress={() => void handleE2ELogin()}
+                />
+              ) : null}
               {notice && (
                 <Text
                   accessibilityRole="alert"

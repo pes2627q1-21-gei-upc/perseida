@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useReducedMotion,
@@ -22,7 +23,7 @@ import Animated, {
 
 import { errorMessage } from '../../../shared/errors';
 import { type Theme, useTheme } from '../../../shared/theme';
-import { QuietButton, useReduceTransparency } from '../../../shared/ui';
+import { QuietButton, useCalmMotion, useReduceTransparency } from '../../../shared/ui';
 import { type BubbleSurface, bubbleSurface } from '../bubbleSurface';
 import type { MessageItem, PendingItem } from '../chatItems';
 import { dateTimeFormat } from '../dateFormat';
@@ -60,16 +61,22 @@ function moveFocusTo(element: ComponentRef<typeof View>) {
 /** Soft pulse of a message on its way; still with reduced motion. */
 function SendingDot({ styles }: { styles: Styles }) {
   const { duration } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion) {
+      // A screen reader switched on after the first render: the pulse already started (WCAG 2.2.2).
+      cancelAnimation(opacity);
+      opacity.value = 1;
+      return undefined;
+    }
     opacity.value = withRepeat(
       // Stryker disable next-line ObjectLiteral,ArithmeticOperator: pace of the pulse, visual only.
       withTiming(PULSE_LOW, { duration: duration.slow * 2, easing: Easing.inOut(Easing.sin) }),
       -1,
       true,
     );
+    return () => cancelAnimation(opacity);
   }, [reduceMotion, opacity, duration.slow]);
   // Stryker disable next-line ArrowFunction,ObjectLiteral: opacity of the pulse, visual only.
   const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));

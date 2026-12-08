@@ -52,7 +52,7 @@ export function TopBar({ title, testID, onBack, onTitlePress, titleHint, onLayou
       ]}
     >
       <View testID={`${testID}-panel`} style={[styles.panel, { maxWidth: readingMaxWidth }]}>
-        <GlassPanel>
+        <GlassPanel solid>
           <View style={[styles.titleRow, { gap: theme.spacing.sm }]}>
             <Pressable
               accessibilityRole="button"

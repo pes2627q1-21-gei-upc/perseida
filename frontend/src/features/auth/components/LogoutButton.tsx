@@ -14,6 +14,7 @@ export function LogoutButton() {
 
   return (
     <QuietButton
+      testID="logout-button"
       label={t('auth.logout')}
       accessibilityHint={t('auth.logoutHint')}
       busy={isPending}

@@ -83,7 +83,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 
 **estat/**: les sessions de treball són a `estat/sessions/` i el registre d'errors de testing a `estat/errors/` ([[errors-de-testing.base]]); l'estat de les US és a Taiga
 
-**guies/**: [[llegir-el-vault-com-a-agent]], [[arrencada]], [[skills-de-disseny-de-tercers]], [[pr-apilades-amb-gh-stack]]
+**guies/**: [[llegir-el-vault-com-a-agent]], [[arrencada]], [[proves-e2e]], [[skills-de-disseny-de-tercers]], [[pr-apilades-amb-gh-stack]]
 
 ## Plantilles
 

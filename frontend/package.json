@@ -54,6 +54,7 @@
   },
   "devDependencies": {
     "@babel/plugin-transform-react-jsx": "7.29.7",
+    "@playwright/test": "1.65.2",
     "@react-native/jest-preset": "0.88.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/jest-runner": "10.1.1",
@@ -87,6 +88,8 @@
     "typecheck": "tsc --noEmit",
     "api:generate": "openapi-typescript openapi/openapi.json -o src/shared/api/schema.d.ts && prettier --write src/shared/api/schema.d.ts",
     "test": "jest",
+    "e2e:admin": "playwright test",
+    "e2e:admin:ui": "playwright test --ui",
     "test:mutation": "node scripts/run-stryker-diff.mjs"
   },
   "private": true
