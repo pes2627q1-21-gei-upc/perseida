@@ -1,7 +1,7 @@
 """TG-361: E2E mode never refreshes event sources from the internet."""
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 import httpcore
 import httpx
@@ -12,12 +12,26 @@ from app.application.auth.test_login_service import TestLoginService
 from app.infrastructure.e2e.transport import NoExternalHttp
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.push.disabled_sender import DisabledPushSender
+from app.infrastructure.scheduler.dependencies import (
+    get_job_scheduler,
+    get_scheduler_settings,
+)
 from app.main import create_app, lifespan
 
 pytestmark = pytest.mark.skipif(
     not (os.getenv("POSTGRES_HOST") and os.getenv("REDIS_HOST")),
     reason="PostgreSQL and Redis integration test requires their hosts",
 )
+
+
+@pytest.fixture(autouse=True)
+def fresh_scheduler_settings() -> Iterator[None]:
+    """``get_scheduler_settings`` is cached: each test reads the environment it sets."""
+    get_scheduler_settings.cache_clear()
+    get_job_scheduler.cache_clear()
+    yield
+    get_scheduler_settings.cache_clear()
+    get_job_scheduler.cache_clear()
 
 
 @pytest.fixture
