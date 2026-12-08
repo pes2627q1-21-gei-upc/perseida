@@ -160,7 +160,7 @@ describe('useDirectTransport (TG-65): canal privat de la conversa directa', () =
     expect(mockSocket.listeners.size).toBe(0);
   });
 
-  // TG-792: the dm send is no longer an API of the transport: it goes through the outbox (ADR-0042).
+  // TG-792: the dm send is no longer an API of the transport: it goes through the outbox (ADR-0046).
   it('no exposa sendMessage: l’enviament d’un dm.send passa per la cua de l’outbox', async () => {
     const { result } = await mount();
 

@@ -1,14 +1,14 @@
 ---
 titol: "Xat a la cua persistent del client"
 tipus: adr
-estat: proposada
+estat: acceptada
 data: "2026-12-05"
 us: ["TG-66", "TG-792"]
 font: "Taiga TG-66, tasca #792 (6/9); decisions de Raquel (05/12/2026) sobre l'estat uncertain, l'ordre global, la cua de socketClient, el límit de 3 intents, resourceKey = sala, el web sense COOP/COEP, els reintents (cua), el compositor sense connexió i el SEND_UNCERTAIN esgotat; revisió de la PR 4 (05/12/2026); branca feature/TG-66-4-xat"
 etiquetes: [adr, frontend, offline, xat, sincronitzacio]
 ---
 
-# ADR-0042 · Xat a la cua persistent del client
+# ADR-0046 · Xat a la cua persistent del client
 
 > [!note] Relació amb altres ADR
 > Aquesta ADR és del client. No és [[0034-outbox-xat-directe|ADR-0034]], que és la outbox transaccional del servidor per al xat directe. Amplia [[0011-client-offline-sqlite-last-write-wins]] al xat i actualitza el que [[0030-protocol-websocket-i-revocacio-per-pub-sub]] diu de la cua en memòria del client.
