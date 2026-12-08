@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import {
   GelChip,
@@ -91,7 +92,8 @@ export function EventsScreen() {
     unavailable: t('events.search.near.unavailable'),
   }[location.status];
   const filters: EventSearchFilters = { categories, range, near };
-  const { data, isLoading, isError, error, refetch, isPlaceholderData } = useEventSearch(filters);
+  const { data, dataUpdatedAt, isLoading, isError, error, refetch, isPlaceholderData } =
+    useEventSearch(filters);
 
   // What the live regions say; only once the results of the current filters are here.
   let resultsMessage: string | undefined;
@@ -189,6 +191,7 @@ export function EventsScreen() {
   const searchControls = (
     <>
       {subscriptionsNotice}
+      {data && <UpdatedAt at={dataUpdatedAt} />}
       <GlassPanel>
         <View style={{ gap: spacing.md }}>
           <View style={{ gap: spacing.sm }}>

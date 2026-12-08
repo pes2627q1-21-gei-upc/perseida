@@ -6,6 +6,7 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area
 
 import { useTheme } from '../theme';
 import { GlassPanel } from '../ui';
+import { isOfflineStoragePersistent } from './db';
 import { useConnectivity } from './useConnectivity';
 
 interface Props {
@@ -26,7 +27,8 @@ export function OfflineBanner({ children }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const visible = useConnectivity() === 'offline';
-  const message = t('offline.banner');
+  // Without persistent storage the outbox is lost on reload: the strip does not promise to keep it.
+  const message = t(isOfflineStoragePersistent() ? 'offline.banner' : 'offline.bannerVolatile');
 
   // VoiceOver has no live regions: on iOS the message is announced explicitly.
   useEffect(() => {

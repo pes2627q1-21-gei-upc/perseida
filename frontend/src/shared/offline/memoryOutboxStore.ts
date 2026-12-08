@@ -85,6 +85,12 @@ export const memoryOutboxStore: OutboxStore = {
       .map((entry) => ({ ...entry, payload: { ...entry.payload } }));
   },
 
+  async list(userId) {
+    return entries
+      .filter((entry) => entry.userId === userId)
+      .map((entry) => ({ ...entry, payload: { ...entry.payload } }));
+  },
+
   async resetSending(userId) {
     entries.forEach((entry) => {
       if (entry.userId === userId && entry.status === 'sending') entry.status = 'pending';

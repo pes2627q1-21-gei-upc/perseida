@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import type { SocketStatus } from '../../../shared/realtime';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import {
@@ -369,6 +370,7 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
         style={styles.fill}
       >
         <View style={styles.fill}>{body}</View>
+        {canWrite && <UpdatedAt at={live.dataUpdatedAt} />}
         {canWrite && (
           <MessageComposer
             onSend={live.send}

@@ -227,7 +227,8 @@ async function recordFailure(
     return true;
   }
   if (isAppError(error) && error.code === STALE_WRITE) {
-    await store.remove(userId, entry.id);
+    // A conflict stays in the outbox, failed, until the person discards it.
+    await store.save({ ...entry, status: 'failed', errorCode: STALE_WRITE });
     try {
       executor.onStale?.(entry, error.current);
     } catch {
@@ -281,10 +282,13 @@ export function drain(userId: string): Promise<void> {
   return running;
 }
 
-/** A failed operation goes back to pending and the outbox is drained. */
+/**
+ * A failed operation goes back to pending and the outbox is drained. Not a conflict: the server
+ * has a newer version, so sending it again would be refused again.
+ */
 export async function retry(userId: string, id: number): Promise<void> {
   const entry = await store.get(userId, id);
-  if (entry?.status !== 'failed') return;
+  if (entry?.status !== 'failed' || entry.errorCode === STALE_WRITE) return;
   // With maxAttempts the retry gets its attempts again (TG-792); without it they are kept.
   const restart = executors.get(entry.kind)?.maxAttempts !== undefined;
   await store.save({
@@ -297,9 +301,23 @@ export async function retry(userId: string, id: number): Promise<void> {
   await drain(userId);
 }
 
+/** Removes the operation and reads again what it had changed on screen. */
 export async function discard(userId: string, id: number): Promise<void> {
+  const entry = await store.get(userId, id);
   await store.remove(userId, id);
   emit();
+  if (!entry) return;
+  executors
+    .get(entry.kind)
+    ?.invalidates(entry)
+    .forEach((queryKey) => {
+      void queryClient.invalidateQueries({ queryKey });
+    });
+}
+
+/** Every operation of the person, the oldest first. */
+export function list(userId: string): Promise<OutboxEntry[]> {
+  return store.list(userId);
 }
 
 /** The operations of the person over the resource and of the kind, the oldest first (TG-792). */

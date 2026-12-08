@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type AppError, errorMessage } from '../../../shared/errors';
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { type Theme, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton, SkyBackground, StatusPanel, TopBar } from '../../../shared/ui';
 import { MessageComposer } from '../../chat/components/MessageComposer';
@@ -189,6 +190,7 @@ export function DirectConversationScreen({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.fill}>{content}</View>
+        <UpdatedAt at={live.dataUpdatedAt} />
         {typing.isTyping && (
           <GlassPanel>
             <Text accessibilityLiveRegion="polite" style={styles.text}>
