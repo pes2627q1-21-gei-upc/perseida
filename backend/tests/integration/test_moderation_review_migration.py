@@ -359,7 +359,10 @@ def test_tg812_c_the_decision_is_approve_reject_or_none(
 def test_tg812_c_the_decision_rejects_any_other_value(decision: str) -> None:
     _upgraded()
 
-    assert _attempt(_review(decision=decision)) == "CheckViolationError"
+    assert (
+        _attempt(_review(decision=decision, resolved_at="now()"))
+        == "CheckViolationError"
+    )
 
 
 # --- moderation_review: decision and version checks (cycle D) ---
