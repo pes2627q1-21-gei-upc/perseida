@@ -25,6 +25,16 @@ Atendre els comentaris de la review de la cua offline.
 - #272: en reconnectar es torna a llegir tot i les cerques amb la posició no es desen.
 - La PR #238 ja és a `develop` (`8e570965`) i GitHub ha rebasat la 2a i la 2b. La capa 3 s'hi enllaça amb una fusió, sense reescriure res. Els hashes del vault són els nous.
 
+## Segona passada (review de saimonSaysClapYourHands)
+
+- #239: si la marca de l'esborrat no es pot llegir o escriure, la base no es dona amb dades anteriors.
+- #240 i #248: timeout de 120 min de la CI al vault i hashes de les notes. #248 i #249 es fusionen juntes.
+- #249 i #250: la cua salta el tipus d'operació que ha d'esperar i continua amb la resta; «Reconnectant…» s'anuncia a iOS.
+- #271: res no s'escriu a la cache després de l'esborrat ni es barreja entre persones.
+- #272: text general per a una operació sense nom i catàleg de `STALE_WRITE` igual que l'app.
+- Confirmat per la persona: un error reintentable esgotat queda `failed` (acordat amb el PO), el canvi del Test A, la llista blanca de la cache i no restaurar amb `userId` al primer render.
+- La pila s'ha propagat amb fusions, sense reescriure res.
+
 ## Decisions preses
 
 - Les publicacions amb foto no passen per la cua (excepció al criteri 2).
