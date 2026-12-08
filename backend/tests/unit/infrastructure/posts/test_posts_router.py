@@ -592,3 +592,39 @@ async def test_tg96_deleting_a_post_deletes_its_image() -> None:
 
     assert deleted.status_code == 204
     assert images.files == {}
+
+
+async def test_tg66_a_multipart_form_resent_with_its_client_id_creates_one_post() -> (
+    None
+):
+    repo, images = FakePostRepository(), FakeImageStore()
+    form = {"text": "Saturn", "client_id": str(uuid.uuid4())}
+    async for client, auth in _client(repo, images=images):
+        responses = [
+            await client.post(
+                POSTS_OF_EVENT,
+                data=form,
+                files={"image": ("saturn.jpg", PHOTO, "image/jpeg")},
+                headers=auth,
+            )
+            for _ in range(2)
+        ]
+
+    assert [response.status_code for response in responses] == [201, 201]
+    assert responses[0].json() == responses[1].json()
+    assert len(repo.posts) == 1
+    assert len(images.files) == 1
+
+
+async def test_tg66_a_multipart_form_with_a_malformed_client_id_is_422() -> None:
+    repo = FakePostRepository()
+    async for client, auth in _client(repo):
+        response = await client.post(
+            POSTS_OF_EVENT,
+            files={"text": (None, "Saturn"), "client_id": (None, "abc")},
+            headers=auth,
+        )
+
+    _assert_problem(response, 422, "VALIDATION_ERROR")
+    assert [error["field"] for error in response.json()["errors"]] == ["client_id"]
+    assert repo.posts == {}

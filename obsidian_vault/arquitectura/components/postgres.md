@@ -3,7 +3,7 @@ titol: "Component: postgres"
 tipus: component
 estat: vigent
 data: "2026-12-04"
-us: ["TG-65", "TG-85", "TG-37", "TG-40", "TG-41", "TG-70", "TG-46", "TG-64", "TG-654", "TG-668", "TG-75", "TG-740"]
+us: ["TG-65", "TG-85", "TG-37", "TG-40", "TG-41", "TG-70", "TG-46", "TG-64", "TG-654", "TG-668", "TG-75", "TG-740", "TG-66"]
 font: "infra/README.md, backend/README.md, memòria §3.4.2, .env.example; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 (2026-10-22); TG-64, tasques #448 i #450 (persistència del xat, 2026-11-18); TG-654 (client_message_id, 2026-11-19); TG-70, tasques #496 i #498 (zones d'observació, 2026-11-25)"
 etiquetes: [component, postgres, postgis, base-de-dades]
 ---
@@ -42,6 +42,7 @@ Variables de `.env.example`: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
 | `posts` | Publicacions de la comunitat d'un esdeveniment: `id` (UUIDv7), `event_id`, `user_id`, `text` (1–1000), `created_at`, `edited_at` (nullable), `hidden_at` (nul·la; ocultat per moderació en revisar-ne una denúncia, TG-740) | FK a `astronomical_events` i a `users` `ON DELETE CASCADE`, `ck_posts_post_text_length`, índexs `(event_id, created_at DESC, id DESC)` i `user_id` | `d5f8e2a3b104_create_posts`, `c4d7e2a9f740_add_hidden_at_to_reportable_content` | TG-740 |
 | `user_blocks` | Bloquejos direccionals entre usuaris | `not_self` | `a65d1ec70001_direct_chat` | TG-65 |
 | `event_notification_deliveries` | Registre dels recordatoris tractats: `id` (UUIDv7), `user_id`, `event_id`, `lead_time` (`1h`, `1d`, `7d`), `status` (`sent`, `skipped`, `failed`), `created_at` | `UNIQUE (user_id, event_id, lead_time)` (fa atòmic el `claim`), FK a `users` i `astronomical_events` `ON DELETE CASCADE`, `CHECK` de `lead_time` i `status`, índex `ix_event_notification_deliveries_event_id` | `e5a2c8f1b7d3_create_event_notification_deliveries` | TG-75, [[0040-recordatoris-d-esdeveniments-amb-el-planificador]] |
+| `posts`, `outings` (columnes de TG-66) | `posts.updated_at` (NOT NULL; el backfill és `COALESCE(edited_at, created_at)`), `posts.client_id` i `outings.client_id` (UUID, nullable) | `uq_posts_user_id (user_id, client_id)` i `uq_outings_author_id (author_id, client_id)`: els NULL no col·lideixen. El `downgrade` treu les tres columnes i les dues restriccions | `f3c6a9d2e481_add_lww_and_client_id` | TG-66, [[0011-client-offline-sqlite-last-write-wins]] |
 | `direct_message_outbox` | Intent de difusió durable, una fila per missatge: `message_id`, `origin`, `delivered_at`, `attempts` | PK i FK a `direct_messages` `ON DELETE CASCADE`; índex parcial `ix_direct_message_outbox_pending (attempts, message_id) WHERE delivered_at IS NULL` | `a65d1ec70002_direct_outbox`, `a65d1ec70003_outbox_attempts` | TG-65, [[0034-outbox-xat-directe]] |
 
 Segueix [[0023-convencions-del-model-de-dades]]: clau `uuid` generada per `uuidv7()` i `media_type` com a `VARCHAR` amb `CHECK`. El model és `ApodTable` (`app/infrastructure/persistence/apod_table.py`), d'infraestructura; l'entitat `Apod` del domini continua sent Pydantic pura ([[0016-ports-i-entitats-riques-al-domini]]). `SqlApodRepository` desa amb `ON CONFLICT (apod_date) DO NOTHING`: si la data ja hi és, es queda la primera fila. Si la NASA cau, `latest(until)` dona l'últim APOD desat per servir-lo com a APOD d'avui ([[serveis-externs]]).

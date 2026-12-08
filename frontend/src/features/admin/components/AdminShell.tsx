@@ -25,7 +25,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <SkyBackground>
-      <View style={styles.root}>
+      <View testID="admin-shell" style={styles.root}>
         {/* First thing the keyboard reaches; invisible until it has the focus (WCAG 2.4.1). */}
         <View
           testID="skip-link-ring"

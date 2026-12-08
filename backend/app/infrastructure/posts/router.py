@@ -25,8 +25,15 @@ from app.domain.posts.errors import (
     POST_TEXT_TOO_LONG,
 )
 from app.domain.posts.models import Post, PostAuthor
+from app.domain.shared.errors import StaleWriteError
 from app.domain.users.models import User
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
+from app.infrastructure.api.stale_write import (
+    CLIENT_UPDATED_AT_DESCRIPTION,
+    STALE_WRITE_DESCRIPTION,
+    stale_write_problem,
+    with_current,
+)
 from app.infrastructure.auth.dependencies import CurrentSessionDep
 from app.infrastructure.posts.dependencies import PostServiceDep
 from app.infrastructure.users.dependencies import UserServiceDep
@@ -94,6 +101,24 @@ class PostTextRequest(BaseModel):
     )
 
 
+class PostCreateRequest(PostTextRequest):
+    client_id: uuid.UUID | None = Field(
+        None,
+        description=(
+            "Clau d'idempotència que genera el client. Si l'autora ja ha creat una "
+            "publicació amb aquesta clau, es retorna aquella tal com es va crear "
+            "la primera vegada (201), encara que el cos d'aquest reenviament sigui "
+            "diferent, i no se'n crea cap altra."
+        ),
+    )
+
+
+class PostUpdateRequest(PostTextRequest):
+    client_updated_at: AwareDatetime | None = Field(
+        None, description=CLIENT_UPDATED_AT_DESCRIPTION
+    )
+
+
 class PostAuthorResponse(BaseModel):
     id: uuid.UUID = Field(..., description="Identificador de l'autora")
     name: str | None = Field(
@@ -133,6 +158,17 @@ class PostResponse(BaseModel):
         )
 
 
+class PostStaleWriteProblem(ProblemDetails):
+    """The 409 ``STALE_WRITE`` of a post, with the post as it is now."""
+
+    current: PostResponse = Field(..., description="La publicació tal com és ara")
+
+
+_STALE_WRITE = stale_write_problem(
+    STALE_WRITE_DESCRIPTION, "PostStaleWriteProblem", PostStaleWriteProblem
+)
+
+
 class PostPageResponse(BaseModel):
     items: list[PostResponse] = Field(..., description="De la més nova a la més antiga")
     next_cursor: str | None = Field(
@@ -162,6 +198,11 @@ _CREATE_BODY: dict[str, Any] = {
                             "type": "string",
                             "description": "Text pla de la publicació.",
                         },
+                        "client_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Clau d'idempotència, com al cos JSON.",
+                        },
                         "image": {
                             "type": "string",
                             "format": "binary",
@@ -172,9 +213,7 @@ _CREATE_BODY: dict[str, Any] = {
                     },
                 }
             },
-            "application/json": {
-                "schema": {"$ref": "#/components/schemas/PostTextRequest"}
-            },
+            "application/json": {"schema": PostCreateRequest.model_json_schema()},
         },
     }
 }
@@ -195,23 +234,36 @@ def _json_or_none(raw: bytes) -> object:
         return None
 
 
-_FORM_PARTS = frozenset({"text", "image"})
+_FORM_PARTS = frozenset({"text", "image", "client_id"})
 
 
-async def _read_new_post(request: Request) -> tuple[str, bytes | None]:
+def _form_client_id(value: UploadFile | str | None) -> uuid.UUID | None:
+    if value is None:
+        return None
+    try:
+        if isinstance(value, str):
+            return uuid.UUID(value)
+    except ValueError:
+        pass
+    raise _invalid_field("client_id", "uuid_parsing", "client_id must be a UUID")
+
+
+async def _read_new_post(
+    request: Request,
+) -> tuple[str, bytes | None, uuid.UUID | None]:
     """The text and the optional image of a new post, from a form or from JSON."""
     content_type = request.headers.get("content-type", "")
     if not content_type.startswith("multipart/form-data"):
         raw = await request.body()
         try:
-            body = PostTextRequest.model_validate_json(raw)
+            body = PostCreateRequest.model_validate_json(raw)
         except PydanticValidationError as exc:
             raise RequestValidationError(
                 [{**error, "loc": ("body", *error["loc"])} for error in exc.errors()],
                 body=_json_or_none(raw),
             ) from exc
-        return body.text, None
-    # A form with more parts than `text` and `image` is refused (400) before reading.
+        return body.text, None, body.client_id
+    # A form with more parts than the known ones is refused (400) before reading.
     async with request.form(max_files=1, max_fields=2) as form:
         # Like the JSON body (extra="forbid"): another name, or the same one twice,
         # is refused instead of dropped, so a misnamed photo is never lost with a 201.
@@ -224,12 +276,13 @@ async def _read_new_post(request: Request) -> tuple[str, bytes | None]:
         image = form.get("image")
         if not isinstance(text, str):
             raise _invalid_field("text", "string_type", "Text must be a form field")
+        client_id = _form_client_id(form.get("client_id"))
         if image is None:
-            return text, None
+            return text, None, client_id
         if not isinstance(image, UploadFile):
             raise _invalid_field("image", "file_type", "Image must be a file")
         # One byte over the limit is enough to know it is too large.
-        return text, await image.read(POST_IMAGE_MAX_BYTES + 1)
+        return text, await image.read(POST_IMAGE_MAX_BYTES + 1), client_id
 
 
 @router.post(
@@ -271,8 +324,10 @@ async def create_event_post(
 ) -> PostResponse:
     """Crea una publicació a l'esdeveniment, amb una imatge opcional."""
     user = await users.get_profile(session.sub)
-    text, image = await _read_new_post(request)
-    post = await posts.create_post(event_id, _author(user), text, image)
+    text, image, client_id = await _read_new_post(request)
+    post = await posts.create_post(
+        event_id, _author(user), text, image, client_id=client_id
+    )
     return PostResponse.build(post)
 
 
@@ -326,25 +381,35 @@ async def list_event_posts(
     response_model=PostResponse,
     status_code=status.HTTP_200_OK,
     summary="Edita una publicació pròpia",
-    description="Substitueix el text i desa `edited_at`. Només ho pot fer l'autora.",
+    description=(
+        "Substitueix el text i desa `edited_at`. Només ho pot fer l'autora. Amb "
+        "`client_updated_at`, només s'aplica si la publicació no s'ha canviat "
+        "després (last-write-wins)."
+    ),
     response_description="La publicació editada.",
     responses={
         **_POST_ERRORS,
         400: _UNREADABLE_BODY,
+        409: _STALE_WRITE,
         422: _problem(_INVALID_TEXT),
         429: _WRITE_RATE_LIMITED,
     },
 )
 async def update_post(
     post_id: uuid.UUID,
-    body: PostTextRequest,
+    body: PostUpdateRequest,
     session: CurrentSessionDep,
     users: UserServiceDep,
     posts: PostServiceDep,
 ) -> PostResponse:
     """Edita el text d'una publicació de la usuària."""
     user = await users.get_profile(session.sub)
-    post = await posts.update_post(post_id, user.id, body.text)
+    try:
+        post = await posts.update_post(
+            post_id, user.id, body.text, client_updated_at=body.client_updated_at
+        )
+    except StaleWriteError as error:
+        raise with_current(error, PostResponse.build(error.current)) from None
     return PostResponse.build(post)
 
 
@@ -354,14 +419,20 @@ async def update_post(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Esborra una publicació pròpia",
     description=(
-        "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Si la "
-        "imatge no es pot esborrar, la publicació es manté i es pot tornar a provar."
+        "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb "
+        "`client_updated_at`, només s'esborra si la publicació no s'ha canviat "
+        "després (last-write-wins). Si la imatge no es pot esborrar, la publicació "
+        "es manté i es pot tornar a provar."
     ),
     response_description="Publicació esborrada.",
     response_class=Response,
     responses={
         **_POST_ERRORS,
-        422: _problem("Identificador de publicació invàlid (`VALIDATION_ERROR`)."),
+        409: _STALE_WRITE,
+        422: _problem(
+            "Identificador de publicació o `client_updated_at` invàlids "
+            "(`VALIDATION_ERROR`)."
+        ),
         429: _WRITE_RATE_LIMITED,
         503: _problem(
             f"{_SESSION_ERRORS[503]['description']} No es pot esborrar la imatge "
@@ -374,7 +445,13 @@ async def delete_post(
     session: CurrentSessionDep,
     users: UserServiceDep,
     posts: PostServiceDep,
+    client_updated_at: Annotated[
+        AwareDatetime | None, Query(description=CLIENT_UPDATED_AT_DESCRIPTION)
+    ] = None,
 ) -> None:
     """Esborra una publicació de la usuària."""
     user = await users.get_profile(session.sub)
-    await posts.delete_post(post_id, user.id)
+    try:
+        await posts.delete_post(post_id, user.id, client_updated_at=client_updated_at)
+    except StaleWriteError as error:
+        raise with_current(error, PostResponse.build(error.current)) from None

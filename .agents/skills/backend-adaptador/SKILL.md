@@ -157,6 +157,7 @@ async def subscribe(
 - Router: camí feliç, validació, 401/403 sense sessió, format d'error (`gestio-errors`).
 - NFR: proximitat ≤ 150 ms i cache ≤ 200 ms (mediana de diverses peticions).
 - Cobertura: 80 % global i 90 % del codi nou (política TDD, `testing-tdd`). Fixtures a `backend/tests/fixtures/`.
+- Abans de pujar un adaptador, un router o qualsevol codi backend nou: executa `pytest tests/architecture` **complet** i `lint-imports`, no només els tests de la peça; un import que travessa capes només el veu el test d'arquitectura (TG-361).
 
 ## Checklist final
 
@@ -167,7 +168,7 @@ async def subscribe(
 - [ ] Router/WebSocket: `Depends()`, cap lògica de negoci, 401/403, OpenAPI coherent.
 - [ ] Cap `HTTPException` fora d'infrastructure; errors segons `gestio-errors`.
 - [ ] Migració Alembic si cal.
-- [ ] Tests d'integració escrits i verds; `ruff` i `mypy` strict nets.
+- [ ] Tests d'integració escrits i verds; `ruff` i `mypy` strict nets; `pytest tests/architecture` i `lint-imports` complets.
 - [ ] Vault actualitzat si hi ha canvi d'arquitectura o decisió rellevant.
 - [ ] Cap secret, `.env` ni dada personal.
 

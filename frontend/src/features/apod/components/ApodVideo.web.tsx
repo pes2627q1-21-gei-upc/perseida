@@ -43,6 +43,9 @@ export function ApodVideo({ url, label, onError }: Props) {
       allow="fullscreen; picture-in-picture"
       allowFullScreen
       loading="lazy"
+      // The page is cross-origin isolated (COEP credentialless, TG-66) and YouTube does not
+      // send COEP: a credentialless frame is the only way the browser lets it load.
+      {...{ credentialless: '' }}
       onError={onError}
       style={{ width: '100%', height: '100%', border: 0 }}
     />

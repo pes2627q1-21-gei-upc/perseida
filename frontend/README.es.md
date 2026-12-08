@@ -2,6 +2,8 @@
 
 [English](README.md) | [Català](README.ca.md) | **Español**
 
+Pruebas end-to-end (TG-361): Playwright para el panel de administración en cada PR (job `e2e-admin`, `pnpm e2e:admin`) y flujos Maestro para Android en el workflow `e2e-mobile`. La [guía local E2E](../obsidian_vault/guies/proves-e2e.md) recoge los comandos.
+
 > 🚧 **En construcción.** El proyecto está en fase de inception/primer sprint. La estructura y los comandos siguientes describen el estado **previsto** según la documentación del proyecto y pueden cambiar.
 
 App móvil y panel de administración de **Perseida**, una aplicación multiplataforma de divulgación, exploración y seguimiento de fenómenos astronómicos, desarrollada como proyecto de PES (UPC-FIB). Construida con **React Native + Expo** y TypeScript. Pensada para Android e iOS; de momento solo se despliega la versión **Android** (APK).
@@ -232,7 +234,7 @@ pnpm test --coverage --ci         # Jest + informe de cobertura
 - Prioridad para los custom hooks y la lógica de presentación (estados de carga / error / lista vacía, validación de formularios), componentes principales (tarjetas de evento, pantalla APOD, racha, formulario de denuncia, pantallas de admin) y la comprobación de que todos los textos de la UI tienen traducción en ca/es/en. El cliente de la API se simula.
 - El feedback de validación de los formularios debe aparecer en < 100 ms sin llamada a red.
 - Código nuevo de cada PR: cobertura ≥ 90 % y Quality Gate de SonarQube Cloud. Los componentes puramente visuales quedan excluidos de la cobertura.
-- Los criterios de aceptación dependientes de la UI se verifican manualmente en la rama release antes de cada sprint review. No hay pruebas end-to-end automatizadas.
+- Los flujos críticos tienen pruebas end-to-end automatizadas (TG-361): Playwright para el panel de administración en cada PR (`pnpm e2e:admin`) y Maestro para Android en el workflow `e2e-mobile`. El resto de criterios de aceptación dependientes de la UI se verifican manualmente en la rama release antes de cada sprint review.
 
 ## Convenciones
 

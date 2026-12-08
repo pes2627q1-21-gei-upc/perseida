@@ -25,6 +25,7 @@ export function SubscriptionStar({ title, subscribed, disabled, onPress }: StarP
   const { colors, iconSizes, radii, touch } = useTheme();
   return (
     <Pressable
+      testID="event-subscription"
       accessibilityRole="button"
       accessibilityLabel={t('events.subscription.follow', { title })}
       accessibilityState={{ selected: subscribed, disabled }}
