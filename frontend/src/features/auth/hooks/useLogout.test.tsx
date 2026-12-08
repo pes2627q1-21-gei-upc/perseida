@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -68,6 +68,23 @@ describe('useLogout', () => {
     expect(request.headers.get('Authorization')).toBe('Bearer access-1');
     expect(await getTokens()).toBeNull();
     expect(mockReplace).toHaveBeenCalledWith('/login');
+  });
+
+  it('TG-66 Criteri 7: signs out without connection, without waiting for it to come back', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      throw new TypeError('Network request failed');
+    });
+    onlineManager.setOnline(false);
+
+    try {
+      const { result } = await renderHook(() => useLogout(), { wrapper });
+      await act(async () => result.current.mutate());
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(UNCONFIRMED));
+      expect(await getTokens()).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('drops the cached data of the previous session', async () => {
