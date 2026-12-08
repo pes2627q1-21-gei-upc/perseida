@@ -49,7 +49,7 @@ export function PanelHome({ sections = PANEL_SECTIONS }: { sections?: readonly P
   const visible = user ? sectionsFor(sections, user.role) : [];
 
   return (
-    <View style={styles.page}>
+    <View testID="panel-home" style={styles.page}>
       <GlassPanel>
         <Text accessibilityRole="header" style={styles.welcome}>
           {t('admin.home.welcome')}

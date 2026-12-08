@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -11,6 +11,7 @@ from app.application.auth.errors import (
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.domain.auth.models import (
     AccountStatus,
+    GoogleIdentity,
     SessionClaims,
     SessionTokens,
     TokenType,
@@ -63,6 +64,14 @@ class AuthService:
         """
         identity = await self._verifier.verify(id_token)
         self._ensure_can_log_in(await self._accounts.get_status(identity, language))
+        return await self._issue_pair(identity.google_sub, str(uuid4()))
+
+    async def login_test_identity(
+        self, identity: GoogleIdentity, prepare: Callable[[], Awaitable[None]]
+    ) -> SessionTokens:
+        """Issue a normal session for an identity validated by the E2E adapter."""
+        self._ensure_can_log_in(await self._accounts.get_status(identity))
+        await prepare()
         return await self._issue_pair(identity.google_sub, str(uuid4()))
 
     async def refresh(self, refresh_token: str) -> SessionTokens:

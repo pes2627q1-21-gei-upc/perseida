@@ -1,5 +1,7 @@
-import { render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Image, Linking, Platform } from 'react-native';
+
+import e2eAsset from '../../../../assets/icon.png';
 
 import { apodImage, apodVideo } from '../../../../__mocks__/apod';
 import { ApodMedia } from './ApodMedia';
@@ -24,6 +26,41 @@ afterEach(() => {
 });
 
 describe('ApodMedia: URLs that come from the API', () => {
+  it('uses the bundled synthetic image only for the explicit E2E build and exact fixture URL', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    try {
+      await render(<ApodMedia apod={{ ...apodImage, url: 'https://127.0.0.1/e2e-apod.jpg' }} />);
+      expect(screen.getByTestId('apod-image').props.source).toBe(e2eAsset);
+    } finally {
+      process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
+  it('does not replace the synthetic URL in normal builds', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'false';
+    try {
+      await render(<ApodMedia apod={{ ...apodImage, url: 'https://127.0.0.1/e2e-apod.jpg' }} />);
+      expect(screen.getByTestId('apod-image').props.source).toEqual({
+        uri: 'https://127.0.0.1/e2e-apod.jpg',
+      });
+    } finally {
+      process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
+  it('does not replace other images in E2E builds', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    try {
+      await render(<ApodMedia apod={apodImage} />);
+      expect(screen.getByTestId('apod-image').props.source).toEqual({ uri: apodImage.url });
+    } finally {
+      process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
   it.each(UNSAFE_URLS)('does not load the image %s: it shows the error text', async (url) => {
     await render(<ApodMedia apod={{ ...apodImage, url }} />);
 
@@ -78,5 +115,57 @@ describe('keepInPlayer: links that leave the player', () => {
     expect(keepInPlayer(request('https://evil.example/page'), video)).toBe(false);
 
     expect(openURL).toHaveBeenCalledWith('https://evil.example/page');
+  });
+});
+
+describe('ApodMedia: E2E image branch (TG-361)', () => {
+  const E2E_URL = 'https://127.0.0.1/e2e-apod.jpg';
+  const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+
+  afterEach(() => {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_E2E_BUILD;
+    else process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+  });
+
+  const load = async (apod: Parameters<typeof ApodMedia>[0]['apod']) => {
+    const getSize = jest.spyOn(Image, 'getSize').mockImplementation(() => undefined);
+    await render(<ApodMedia apod={apod} />);
+    await fireEvent(screen.getByTestId('apod-image'), 'load', { nativeEvent: {} });
+    return getSize;
+  };
+
+  it('does not ask for the size of the bundled image', async () => {
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    const getSize = await load({ ...apodImage, url: E2E_URL });
+    expect(getSize).not.toHaveBeenCalled();
+  });
+
+  it('asks for the size when the build is not the E2E one', async () => {
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'false';
+    const getSize = await load({ ...apodImage, url: E2E_URL });
+    expect(getSize).toHaveBeenCalledWith(E2E_URL, expect.any(Function), expect.any(Function));
+    expect(screen.getByTestId('apod-image').props.source).toEqual({ uri: E2E_URL });
+  });
+
+  it('asks for the size when the URL is not the fixture one', async () => {
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    const getSize = await load(apodImage);
+    expect(getSize).toHaveBeenCalledWith(apodImage.url, expect.any(Function), expect.any(Function));
+  });
+
+  it('uses the real image on the web even in an E2E build', async () => {
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const getSize = await load({ ...apodImage, url: E2E_URL });
+    expect(getSize).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('apod-image').props.source).toEqual({ uri: E2E_URL });
+  });
+
+  it('passes a failure callback to getSize that does nothing', async () => {
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'false';
+    const getSize = await load(apodImage);
+    const onFail = getSize.mock.calls[0][2] as unknown as () => void;
+    expect(() => onFail()).not.toThrow();
+    expect(screen.getByTestId('apod-image')).toBeOnTheScreen();
   });
 });
