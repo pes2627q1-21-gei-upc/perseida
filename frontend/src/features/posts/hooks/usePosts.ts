@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 
 import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import type { AppError } from '../../../shared/errors';
 import { newClientId, sendOrQueue, whenSent } from '../../offline/sendOrQueue';
 import {
@@ -60,7 +61,8 @@ export function changePosts(
   eventId: string,
   change: (items: Post[]) => Post[],
 ) {
-  client.setQueryData<InfiniteData<PostPage>>(
+  patchQueryData<InfiniteData<PostPage>>(
+    client,
     postKeys.list(eventId),
     (data) =>
       data && {

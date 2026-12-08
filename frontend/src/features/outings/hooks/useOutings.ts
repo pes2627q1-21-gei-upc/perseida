@@ -11,6 +11,7 @@ import {
 import { useEffect } from 'react';
 
 import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import type { AppError } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
 import { newClientId, sendOrQueue, whenSent } from '../../offline/sendOrQueue';
@@ -104,17 +105,20 @@ function useRefreshOutings() {
 /** The outing is no longer shown: out of its detail and of every list (TG-66, deleted offline). */
 function forgetOuting(client: QueryClient, id: string) {
   client.removeQueries({ queryKey: outingKeys.detail(id), exact: true });
-  client.setQueriesData<InfiniteData<OutingPage>>(
-    { queryKey: [...outingKeys.all, 'list'] },
-    (data) =>
-      data && {
-        ...data,
-        pages: data.pages.map((page) => ({
-          ...page,
-          outings: page.outings.filter((outing) => outing.id !== id),
-        })),
-      },
-  );
+  for (const [queryKey] of client.getQueriesData({ queryKey: [...outingKeys.all, 'list'] })) {
+    patchQueryData<InfiniteData<OutingPage>>(
+      client,
+      queryKey,
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            outings: page.outings.filter((outing) => outing.id !== id),
+          })),
+        },
+    );
+  }
 }
 
 /**
@@ -155,7 +159,8 @@ export function useUpdateOuting(id: string) {
         () => updateOuting(id, payload),
       );
       if (updated === null) {
-        client.setQueryData<Outing>(
+        patchQueryData<Outing>(
+          client,
           outingKeys.detail(id),
           (outing) => outing && { ...outing, ...changes },
         );

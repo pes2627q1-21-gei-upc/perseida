@@ -8,6 +8,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
 import { sendOrQueue } from '../../offline/sendOrQueue';
@@ -61,13 +62,13 @@ export function useToggleSubscription() {
       ),
     onMutate: async ({ event, subscribed }) => {
       await client.cancelQueries({ queryKey: key });
-      client.setQueryData<AstronomicalEvent[]>(key, (current) =>
+      patchQueryData<AstronomicalEvent[]>(client, key, (current) =>
         toggled(current, event, subscribed),
       );
     },
     // Undo only this toggle, on the list as it is now: another one may still be in flight.
     onError: (_error, { event, subscribed }) => {
-      client.setQueryData<AstronomicalEvent[]>(key, (current) =>
+      patchQueryData<AstronomicalEvent[]>(client, key, (current) =>
         toggled(current, event, !subscribed),
       );
     },
