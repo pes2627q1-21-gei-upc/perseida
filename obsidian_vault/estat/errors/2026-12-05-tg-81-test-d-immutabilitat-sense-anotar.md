@@ -8,7 +8,7 @@ font: "TG-81 (#707); branca feature/TG-81-moderation-domain"
 fase: roig-inesperat
 capa: backend
 regressio: ""
-commit: "2bb6fb45"
+commit: "b1586257"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---
