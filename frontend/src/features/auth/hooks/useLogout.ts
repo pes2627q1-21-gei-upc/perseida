@@ -20,6 +20,8 @@ export function useLogout() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Signing out does not wait for the network (TG-66, criteri 7).
+    networkMode: 'always',
     mutationFn: async () => {
       try {
         const tokens = await getTokens();

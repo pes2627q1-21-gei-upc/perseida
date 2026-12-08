@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
 import { sendOrQueue } from '../../offline/sendOrQueue';
@@ -17,12 +19,14 @@ import { eventKeys, FIVE_MINUTES_MS, retryOnceIfTransient } from './useEvents';
 
 /** Events the user of the session follows (TG-53), ordered by start like the API. */
 export function useMySubscriptions() {
-  return useQuery<AstronomicalEvent[], AppError>({
-    queryKey: eventKeys.subscriptions(),
-    queryFn: listMySubscriptions,
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<AstronomicalEvent[], AppError>({
+      queryKey: eventKeys.subscriptions(),
+      queryFn: listMySubscriptions,
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 export interface SubscriptionToggle {
@@ -58,13 +62,13 @@ export function useToggleSubscription() {
       ),
     onMutate: async ({ event, subscribed }) => {
       await client.cancelQueries({ queryKey: key });
-      client.setQueryData<AstronomicalEvent[]>(key, (current) =>
+      patchQueryData<AstronomicalEvent[]>(client, key, (current) =>
         toggled(current, event, subscribed),
       );
     },
     // Undo only this toggle, on the list as it is now: another one may still be in flight.
     onError: (_error, { event, subscribed }) => {
-      client.setQueryData<AstronomicalEvent[]>(key, (current) =>
+      patchQueryData<AstronomicalEvent[]>(client, key, (current) =>
         toggled(current, event, !subscribed),
       );
     },

@@ -141,3 +141,17 @@ describe('useToggleSubscription without connection (TG-66)', () => {
     expect(ids()).toEqual([launchEvent.id, lunarEvent.id, solarEvent.id]);
   });
 });
+
+describe('the time of the read (TG-66, review de la PR #272)', () => {
+  it('stays after following an event offline', async () => {
+    const readAt = Date.parse('2026-12-01T10:00:00Z');
+    client.setQueryData(eventKeys.subscriptions(), [lunarEvent], { updatedAt: readAt });
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useToggleSubscription(), { wrapper });
+
+    await act(async () => result.current.mutate({ event: launchEvent, subscribed: true }));
+
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+    expect(client.getQueryState(eventKeys.subscriptions())?.dataUpdatedAt).toBe(readAt);
+  });
+});

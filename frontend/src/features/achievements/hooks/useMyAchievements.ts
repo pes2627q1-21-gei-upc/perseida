@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import { type Achievement, getMyAchievements } from '../api/getMyAchievements';
 
@@ -16,11 +17,13 @@ export const ACHIEVEMENTS_STALE_TIME_MS = 5 * 60 * 1000;
  * cards (TG-57) and the achievements section (TG-59): both read the same cached request.
  */
 export function useMyAchievements() {
-  return useQuery<Achievement[], AppError>({
-    queryKey: achievementKeys.mine(),
-    queryFn: getMyAchievements,
-    staleTime: ACHIEVEMENTS_STALE_TIME_MS,
-    // One retry, and only when the error is transient (network, 408, 429, 5xx).
-    retry: (failureCount, error) => failureCount < 1 && error.retryable,
-  });
+  return offlineAware(
+    useQuery<Achievement[], AppError>({
+      queryKey: achievementKeys.mine(),
+      queryFn: getMyAchievements,
+      staleTime: ACHIEVEMENTS_STALE_TIME_MS,
+      // One retry, and only when the error is transient (network, 408, 429, 5xx).
+      retry: (failureCount, error) => failureCount < 1 && error.retryable,
+    }),
+  );
 }
