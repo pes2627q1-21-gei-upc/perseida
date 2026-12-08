@@ -10,6 +10,7 @@ import { isOfflineStoragePersistent, openOfflineDb } from './db';
 export const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
   ['events', 'active'],
   ['events', 'upcoming'],
+  ['events', 'search'],
   ['outings', 'list'],
   ['outings', 'detail'],
   ['chat', 'messages'],
