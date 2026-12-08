@@ -18,17 +18,17 @@ Pendents, fallides, conflictes i frescor de les dades. Detall a [[frontend#Mode 
 
 - Tests en vermell (`325ed4a6`), ajust de tipus dels tests (`ff7a0f8e`) i implementació (`c6995344`).
 - `pnpm typecheck` net. Jest dels tests relacionats amb els fitxers canviats: 142 suites i 2035 tests verds.
+- `events.search` entra a la llista blanca, amb el test en vermell abans del codi.
 - Les propietats del last-write-wins i els tests d'integració del backend ja hi eren (`test_last_write_wins.py`, `test_outing_repository_lww.py`, `test_post_repository_lww.py`).
 
 ## Decisions preses
 
-- Els textos nous (`offline.*` i `errors.STALE_WRITE`) els ha redactat l'agent: falta que els aprovi la persona.
+- Els textos nous (`offline.*` i `errors.STALE_WRITE`), redactats per l'agent, els ha aprovat la persona.
+- La persona decideix desar el llistat de l'agenda, encara que amb «A prop meu» la posició quedi al dispositiu fins al tancament de sessió.
 - La concreció de la decisió s'afegeix a [[0011-client-offline-sqlite-last-write-wins]] en lloc d'obrir una ADR nova.
 
 ## Pendent / següents passos
 
-- [ ] Decidir si `events.search` entra a la llista blanca (l'agenda surt buida sense xarxa en arrencar).
-- [ ] Aprovar els textos nous.
 - [ ] Mutation testing de 5a i 5b.
 - [ ] Prova manual en mode avió (Android) i sense xarxa (web), tasca #794.
 - [ ] Revisió visual a mòbil i web.

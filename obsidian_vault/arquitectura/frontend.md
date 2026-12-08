@@ -385,7 +385,7 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 
 **PR 5a (tasca #793, cache de lectura).** La cache de lectura és `query_cache` (`shared/offline/queryPersistence.ts`), amb `dehydrate`/`hydrate` de TanStack Query i sense dependències noves:
 
-- **Llista blanca per prefix** (`isPersistedQuery`): esdeveniments actius i per data (`events.active`, `events.upcoming`), sortides (`outings.list`, `outings.detail`), missatges de sala i directe (`chat.messages`, `chat.room`, `direct-chat.messages`), APOD (`apod.today`), perfil propi i assoliments (`profile.me`, `achievements.me`) i `users.me`. **Fora:** cerca, subscripcions, llista de xats, converses directes, perfils públics i admin. Les mutacions no es persisteixen mai.
+- **Llista blanca per prefix** (`isPersistedQuery`): esdeveniments actius i per data (`events.active`, `events.upcoming`), llistat de l'agenda (`events.search`, afegit a la 5b), sortides (`outings.list`, `outings.detail`), missatges de sala i directe (`chat.messages`, `chat.room`, `direct-chat.messages`), APOD (`apod.today`), perfil propi i assoliments (`profile.me`, `achievements.me`) i `users.me`. **Fora:** subscripcions, llista de xats, converses directes, perfils públics i admin. Les mutacions no es persisteixen mai.
 - **Per usuari:** cada fila porta el `user_id` de la persona. `findCachedUserId()` troba la persona en arrencada en fred sense xarxa a partir de la fila `users.me`; el logout buida la taula (`wipeOfflineDb`).
 - **Cablejat** (`useQueryPersistence(isReady, userId)`, a `(app)/_layout.tsx`): restaura en arrencar i persisteix quan es coneix la persona; en canviar-la desubscriu l'anterior. Si `userId` arriba ja al primer render, persisteix però no restaura (decisió del subagent, no fixada per la persona). Els errors de la cache s'ignoren: la cache és optimització.
 - **Web sense aïllament (Safari):** no-op, com la cua (acceptat, ADR-0042).
@@ -399,8 +399,8 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 - **`UpdatedAt`** (`shared/offline/`): «Actualitzat el…», només sense connexió, a APOD, perfil, assoliments, agenda, mapa, sortides, detall de sortida i els dos xats. Al mapa val la meitat més antiga (actius i propers).
 - **Bàner sense emmagatzematge persistent:** `offline.bannerVolatile` no promet que es conservi res en tancar la pàgina.
 
-> [!warning] L'agenda no es persisteix
-> La pestanya d'esdeveniments llegeix `events.search`, que no és a la llista blanca. En una arrencada en fred sense xarxa surt buida, encara que el mapa sí que té dades. La tasca #793 inclou el llistat: cal decidir-ho abans de tancar la US.
+> [!warning] La cache de l'agenda creix amb els filtres
+> `events.search` desa una fila per combinació de filtres. Amb «A prop meu», la clau porta la posició del dispositiu. Les files no es poden fins al tancament de sessió, que les esborra. Decisió de la persona, 08/12/2026.
 
 ## Panell d'administració
 
