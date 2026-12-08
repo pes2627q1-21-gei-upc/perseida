@@ -317,7 +317,7 @@ SQLite local com a outbox i cache de lectura, sincronitzats més tard amb polít
 > [!note] Publicacions amb foto (TG-96)
 > No passen per la cua, que només desa JSON: s'envien al moment i, sense connexió, fallen amb l'error de xarxa i el formulari les conserva. Les publicacions només de text sí que s'encuen.
 
-TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt el backend (`client_id` i `client_updated_at`, 409 `STALE_WRITE`, [[api#Escriptures sense connexió (TG-66)]]) i la web: `expo-sqlite` 58.0.18, `.wasm` com a asset de Metro i les capçaleres COOP/COEP al servidor de desenvolupament (`metro.config.js`) i a [[nginx-proxy-manager#Aïllament entre orígens per a expo-sqlite (TG-66)]]. El codi offline de l'app (`shared/offline`) arriba a les PR 2a a 5.
+TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt el backend (`client_id` i `client_updated_at`, 409 `STALE_WRITE`, [[api#Escriptures sense connexió (TG-66)]]) i la web: `expo-sqlite` 58.0.18, `.wasm` com a asset de Metro i les capçaleres COOP/COEP al servidor de desenvolupament (`metro.config.js`) i a [[nginx-proxy-manager#Aïllament entre orígens per a expo-sqlite (TG-66)]]. El codi offline de l'app (`shared/offline`) arriba a les PR 2a a 5b.
 
 **PR 2a (tasca #789: base, connexió, bàner i esborrat) i PR 2b (tasca #790: motor de la cua, `useOutboxSync` i `useCurrentUser(enabled)`).** Tot és a `src/shared/offline/`, que no importa res de `features/`:
 
@@ -331,7 +331,7 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
   - Fusió: crear + editar dona un sol crear amb el payload combinat (`{...create, ...update}`), i crear + esborrar no deixa res. Només es fusiona si el crear és `pending` i té `attempts = 0`: un crear ja intentat potser va arribar al servidor. La fusió és **condicional a l'store** (`merge` i `removeUntried` amb `status='pending' AND attempts=0`). Si no toca cap fila, l'operació s'insereix a part. `save` mai reescriu el `payload`, i l'enviament rellegeix la fila després de marcar-la `sending`, així que una edició que es creua amb l'enviament no es perd (revisió de la PR 2, 04/12/2026).
   - Un error reintentable atura el buidatge i el reprèn amb espera exponencial i jitter (base d'1 s, sostre de 5 min).
   - Un error no reintentable deixa l'operació `failed` amb el codi d'error.
-  - Un 409 `STALE_WRITE` treu l'operació, passa `current` (que ara també és a `AppError.current`) a l'executor i emet l'esdeveniment `stale`.
+  - Un 409 `STALE_WRITE` deixa l'operació `failed` amb aquest codi (des de la PR 5b), passa `current` (que ara també és a `AppError.current`) a l'executor i emet l'esdeveniment `stale`.
   - Un `kind` sense executor es queda `pending`.
   - Un error que no és `AppError` deixa l'operació `failed` amb `INTERNAL_ERROR`.
   - Si l'store o `onStale` fallen, l'operació torna a `pending` i cap promesa queda rebutjada sense gestionar.
@@ -390,7 +390,17 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 - **Cablejat** (`useQueryPersistence(isReady, userId)`, a `(app)/_layout.tsx`): restaura en arrencar i persisteix quan es coneix la persona; en canviar-la desubscriu l'anterior. Si `userId` arriba ja al primer render, persisteix però no restaura (decisió del subagent, no fixada per la persona). Els errors de la cache s'ignoren: la cache és optimització.
 - **Web sense aïllament (Safari):** no-op, com la cua (acceptat, ADR-0042).
 - **En memòria:** els prefixos de la llista blanca tenen `gcTime: Infinity` (`shared/api/queryClient.ts`). Amb els 5 minuts per defecte, sense connexió es perdien ([[2026-12-08-tg-793-consultes-fora-de-memoria]]).
-- **Pendent a 5b:** l'indicador «actualitzat el…» i la UI de pendents, fallides i conflictes.
+
+**PR 5b (tasques #793 i #794): UI offline.**
+
+- **Cua:** `list(userId)` retorna totes les operacions de la persona. `discard` invalida les consultes de l'executor per desfer el canvi optimista. Un conflicte (`STALE_WRITE`) es queda a la llista i només es pot descartar: `retry` no hi fa res.
+- **`PendingNotice`** (`features/offline/`, al layout `(app)`): franja que compta pendents i fallides i obre `/pending`. Mostra el toast `offline.conflict` quan arriba un `stale`. Els missatges de xat no hi compten: ja es veuen a la conversa.
+- **`/pending`** (`PendingScreen`, ruta amagada): estat, motiu, «Reintenta» (només fallides que no són conflicte) i «Descarta» amb confirmació. Una operació `sending` no té accions.
+- **`UpdatedAt`** (`shared/offline/`): «Actualitzat el…», només sense connexió, a APOD, perfil, assoliments, agenda, mapa, sortides, detall de sortida i els dos xats. Al mapa val la meitat més antiga (actius i propers).
+- **Bàner sense emmagatzematge persistent:** `offline.bannerVolatile` no promet que es conservi res en tancar la pàgina.
+
+> [!warning] L'agenda no es persisteix
+> La pestanya d'esdeveniments llegeix `events.search`, que no és a la llista blanca. En una arrencada en fred sense xarxa surt buida, encara que el mapa sí que té dades. La tasca #793 inclou el llistat: cal decidir-ho abans de tancar la US.
 
 ## Panell d'administració
 
