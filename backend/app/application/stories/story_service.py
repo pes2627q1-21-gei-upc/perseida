@@ -117,3 +117,29 @@ class StoryService:
         # again retries both; a file already gone is not an error.
         await self._images.delete(story.image_path)
         await self._stories.delete(story_id)
+
+    async def purge_expired(self) -> int:
+        """Delete every expired story, whatever its status, and its image (TG-840).
+
+        A story whose image cannot be removed is kept, so the next run retries it.
+        The logs carry only counts and error codes: no ids, paths nor names.
+
+        Returns:
+            How many stories were deleted.
+        """
+        purged = 0
+        for story in await self._stories.list_expired(self._now()):
+            try:
+                await self._images.delete(story.image_path)
+            except ExternalServiceError as error:
+                # No exc_info: the chained OSError would carry the image path.
+                logger.warning(
+                    "Could not delete the image of an expired story (%s); "
+                    "it is kept until the next purge",
+                    error.code,
+                )
+                continue
+            await self._stories.delete(story.id)
+            purged += 1
+        logger.info("Purged %d expired stories", purged)
+        return purged

@@ -91,6 +91,10 @@ from app.infrastructure.scheduler.dependencies import (
     get_scheduler_settings,
 )
 from app.infrastructure.scheduler.jobs import register_jobs
+from app.infrastructure.stories.dependencies import (
+    build_story_service,
+    get_stories_settings,
+)
 from app.infrastructure.streaks.router import router as streaks_router
 from app.infrastructure.supervision.router import router as supervision_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
@@ -257,8 +261,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                             register_jobs(
                                 scheduler,
                                 event_notifications,
+                                # The purge of the expired stories (TG-68).
+                                build_story_service(
+                                    session_factory, redis, get_stories_settings()
+                                ),
                                 interval_seconds=(
                                     scheduler_settings.event_notifications_interval_seconds
+                                ),
+                                stories_purge_interval_seconds=(
+                                    scheduler_settings.stories_purge_interval_seconds
                                 ),
                             )
                             scheduler.start()

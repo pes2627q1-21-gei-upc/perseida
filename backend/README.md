@@ -173,6 +173,7 @@ APScheduler (`AsyncIOScheduler`) runs inside the API process: it starts in the F
 | `SCHEDULER_ENABLED` | `true` | `false` neither starts the scheduler nor reports it in `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | IANA time zone of the scheduler |
 | `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | seconds between runs of the event reminders job (> 0) |
+| `STORIES_PURGE_INTERVAL_SECONDS` | `900` | seconds between runs of the purge of the expired 24-hour stories (> 0) |
 
 **Registering a job** (the only place): add a line to `register_jobs` in `app/infrastructure/scheduler/jobs.py`, using the `JobScheduler` port (`app/domain/scheduler/ports.py`):
 
@@ -412,6 +413,8 @@ The `event-notifications` job (registered in `register_jobs`, `app/infrastructur
 - **Once:** every reminder is claimed in `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) before it is sent; a failed send, or one that reaches no device, is marked `failed` and not retried.
 - **Events:** the job reads them with `EventService.upcoming(7)`, with the same Redis cache and TTL as the API (it does not call the sources more often).
 - **Test endpoint:** `POST /api/admin/events/{event_id}/push-test` (admin role) sends the reminder to the calling admin's devices only, in their language and with the lead time that is due now (or 1 day), and records nothing. Answers 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
+
+The `stories-purge` job runs `StoryService.purge_expired()` every `STORIES_PURGE_INTERVAL_SECONDS` seconds (`900` by default, must be > 0): it deletes the expired 24-hour stories, whatever their status, and their image; if an image cannot be removed, the story is kept and the next run retries it (TG-68).
 
 ## Daily quiz
 
