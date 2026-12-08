@@ -445,6 +445,8 @@ async def test_tg81_t6_the_openapi_schemas_of_the_direct_chat_have_the_state(
     message = components["DirectMessageResponse"]
     overview = components["ConversationOverview"]
     assert "moderation_status" in message["required"]
+    # Required and nullable, like the other last_message_* fields.
+    assert "last_message_moderation_status" in overview["required"]
     assert _enum_of(message["properties"]["moderation_status"], components) == {
         "pending",
         "in_review",
