@@ -545,3 +545,93 @@ describe('useChatSocket: the room is joined (TG-469)', () => {
     });
   });
 });
+
+describe('tg81 useChatSocket: moderation status (TG-81)', () => {
+  const UPDATE = {
+    content_type: 'chat_message',
+    content_id: '01a1bd9a-0000-7000-8000-000000000042',
+    moderation_status: 'approved',
+  };
+  let onModerationStatus: jest.Mock;
+
+  async function mountWithModeration() {
+    onModerationStatus = jest.fn();
+    const hook = await renderHook(() => useChatSocket(ROOM, { ...handlers, onModerationStatus }));
+    await flush();
+    await serverOpens();
+    await serverSends(AUTH_ACK);
+    return hook;
+  }
+
+  it('tg81 moderation status: sendMessage returns the moderation_status of the ack', async () => {
+    const { result } = await mountWithModeration();
+
+    const { sending } = await startSending(result.current.sendMessage, 'hola');
+    await serverSends({
+      type: 'message',
+      room: ROOM,
+      id: lastSent()?.id,
+      payload: { id: 'm-1', sent_at: '2026-11-18T20:00:00Z', moderation_status: 'in_review' },
+    });
+
+    await expect(sending).resolves.toEqual({
+      id: 'm-1',
+      sent_at: '2026-11-18T20:00:00Z',
+      moderation_status: 'in_review',
+    });
+  });
+
+  it.each([
+    ['without moderation_status', {}],
+    ['with an unknown moderation_status', { moderation_status: 'rejected' }],
+  ])('tg81 moderation status: an ack %s gives a pending message', async (_case, status) => {
+    const { result } = await mountWithModeration();
+
+    const { sending } = await startSending(result.current.sendMessage, 'hola');
+    await serverSends({
+      type: 'message',
+      room: ROOM,
+      id: lastSent()?.id,
+      payload: { id: 'm-1', sent_at: '2026-11-18T20:00:00Z', ...status },
+    });
+
+    await expect(sending).resolves.toEqual({
+      id: 'm-1',
+      sent_at: '2026-11-18T20:00:00Z',
+      moderation_status: 'pending',
+    });
+  });
+
+  it('tg81 moderation status: a moderation.status of the private channel goes to onModerationStatus', async () => {
+    await mountWithModeration();
+
+    await serverSends({ type: 'moderation.status', payload: UPDATE });
+
+    expect(onModerationStatus).toHaveBeenCalledTimes(1);
+    expect(onModerationStatus).toHaveBeenCalledWith(UPDATE);
+    expect(handlers.onMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['without content_id', { ...UPDATE, content_id: undefined }],
+    ['with an unknown content_type', { ...UPDATE, content_type: 'event' }],
+    ['with an unknown status', { ...UPDATE, moderation_status: 'rejected' }],
+  ])('tg81 moderation status: a moderation.status %s is ignored', async (_case, payload) => {
+    await mountWithModeration();
+
+    await serverSends({ type: 'moderation.status', payload });
+
+    expect(onModerationStatus).not.toHaveBeenCalled();
+  });
+
+  it('tg81 moderation status: stops listening to the private channel on unmount', async () => {
+    const { unmount } = await mountWithModeration();
+    await renderHook(() => useSocket(socketAuth));
+    await flush();
+
+    await unmount();
+    await serverSends({ type: 'moderation.status', payload: UPDATE });
+
+    expect(onModerationStatus).not.toHaveBeenCalled();
+  });
+});

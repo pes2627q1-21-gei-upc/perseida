@@ -504,3 +504,111 @@ describe('useLiveConversation (TG-65): nucli genèric', () => {
     });
   });
 });
+
+describe('tg81 moderation status (TG-81): what the author sees of her own message', () => {
+  const statusIn = (items: ChatListItem[], id: string) =>
+    items.flatMap((item) =>
+      item.kind === 'message' && item.message.id === id ? [item.message.moderation_status] : [],
+    );
+  const cachedStatus = (id: string) =>
+    client
+      .getQueryData<ChatHistoryData>(HISTORY_KEY)
+      ?.pages.flatMap((page) => page.messages)
+      .filter((message) => message.id === id)
+      .map((message) => message.moderation_status);
+
+  /** Sends «Hola» and the server acknowledges it with `status`. */
+  async function sendAcknowledgedAs(status: 'pending' | 'in_review' | 'approved') {
+    mockSocket.sendMessage.mockResolvedValueOnce({ ...ACK, moderation_status: status });
+    const hook = await mount();
+    await act(async () => hook.result.current.send('Hola'));
+    return hook;
+  }
+
+  it('tg81 moderation status: the confirmed message takes the status of the ack (in_review on a retry)', async () => {
+    const { result } = await sendAcknowledgedAs('in_review');
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['in_review']);
+    expect(cachedStatus('ack-1')).toEqual(['in_review']);
+  });
+
+  it('tg81 moderation status: the approved broadcast with the same id moves it from pending to approved, once', async () => {
+    const { result } = await sendAcknowledgedAs('pending');
+    const mine = result.current.items.find(
+      (item) => item.kind === 'message' && item.message.id === 'ack-1',
+    );
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['pending']);
+
+    await act(async () =>
+      mockSocket.handlers?.onMessage({
+        ...(mine?.kind === 'message' ? mine.message : makeMessage(9)),
+        moderation_status: 'approved',
+      }),
+    );
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['approved']);
+    expect(cachedStatus('ack-1')).toEqual(['approved']);
+    expect(ids(result.current.items)).toEqual(['ack-1', makeMessage(2).id]);
+  });
+
+  it.each(['chat_message', 'direct_message'] as const)(
+    'tg81 moderation status: a moderation.status (%s) of my message gives it the new status',
+    async (contentType) => {
+      const { result } = await sendAcknowledgedAs('pending');
+
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: contentType,
+          content_id: 'ack-1',
+          moderation_status: 'in_review',
+        }),
+      );
+
+      expect(statusIn(result.current.items, 'ack-1')).toEqual(['in_review']);
+      expect(cachedStatus('ack-1')).toEqual(['in_review']);
+      expect(ids(result.current.items)).toEqual(['ack-1', makeMessage(2).id]);
+    },
+  );
+
+  it('tg81 moderation status: a moderation.status of a message of the history gives it the new status', async () => {
+    fetchHistory = jest.fn(
+      async () => makePage([makeMessage(2, { moderation_status: 'pending' })]) as ChatHistory,
+    );
+    const { result } = await mount();
+
+    await act(async () =>
+      mockSocket.handlers?.onModerationStatus?.({
+        content_type: 'chat_message',
+        content_id: makeMessage(2).id,
+        moderation_status: 'approved',
+      }),
+    );
+
+    expect(statusIn(result.current.items, makeMessage(2).id)).toEqual(['approved']);
+    expect(cachedStatus(makeMessage(2).id)).toEqual(['approved']);
+  });
+
+  it.each([
+    ['a post with the id of my message', 'post', 'ack-1'],
+    ['an id it does not have', 'chat_message', 'unknown-id'],
+  ] as const)(
+    'tg81 moderation status: %s changes nothing',
+    async (_case, contentType, contentId) => {
+      const { result } = await sendAcknowledgedAs('pending');
+      const cached = client.getQueryData<ChatHistoryData>(HISTORY_KEY);
+      const items = result.current.items;
+
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: contentType,
+          content_id: contentId,
+          moderation_status: 'approved',
+        }),
+      );
+
+      expect(statusIn(result.current.items, 'ack-1')).toEqual(['pending']);
+      expect(client.getQueryData<ChatHistoryData>(HISTORY_KEY)).toBe(cached);
+      expect(result.current.items).toBe(items);
+    },
+  );
+});

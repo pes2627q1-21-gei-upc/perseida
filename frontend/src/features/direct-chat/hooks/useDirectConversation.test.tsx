@@ -673,3 +673,77 @@ describe('useDirectConversation: nom, lectura i anuncis (review de TG-65)', () =
     expect(result.current.lastIncoming).toBeUndefined();
   });
 });
+
+describe('tg81 useDirectConversation: moderation status of my messages (TG-81)', () => {
+  const statusOf = (
+    items: { kind: string; message?: { id: string; moderation_status?: string } }[],
+    id: string,
+  ) =>
+    items.flatMap((item) =>
+      item.kind === 'message' && item.message?.id === id ? [item.message.moderation_status] : [],
+    );
+  const mine = {
+    ...message,
+    id: 'mine-1',
+    sender_id: mockUserProfile.id,
+    sent_at: '2026-11-22T11:00:00Z',
+  };
+
+  it('tg81 moderation status: my sent message takes the status of the dm.send ack', async () => {
+    mockSocket.send.mockResolvedValue({
+      type: 'dm.send',
+      payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z', moderation_status: 'in_review' },
+    });
+    const { result } = await mount();
+
+    await act(async () => {
+      await result.current.send('Hola');
+    });
+
+    await waitFor(() => expect(messageIds(result.current.items)).toContain('message-2'));
+    expect(statusOf(result.current.items, 'message-2')).toEqual(['in_review']);
+  });
+
+  it('tg81 moderation status: a moderation.status of my direct message gives it the new status', async () => {
+    mockSocket.send.mockResolvedValue({
+      type: 'dm.send',
+      payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z', moderation_status: 'pending' },
+    });
+    const { result } = await mount();
+    await act(async () => {
+      await result.current.send('Hola');
+    });
+    await waitFor(() => expect(statusOf(result.current.items, 'message-2')).toEqual(['pending']));
+
+    await act(async () =>
+      emit({
+        type: 'moderation.status',
+        payload: {
+          content_type: 'direct_message',
+          content_id: 'message-2',
+          moderation_status: 'approved',
+        },
+      }),
+    );
+
+    expect(statusOf(result.current.items, 'message-2')).toEqual(['approved']);
+  });
+
+  it('tg81 moderation status: the refresh of the history updates the status of a message it already shows', async () => {
+    jest.mocked(fetchMessages).mockResolvedValue({
+      messages: [{ ...mine, moderation_status: 'pending' }],
+      next_cursor: null,
+    });
+    const { result } = await mount();
+    await waitFor(() => expect(statusOf(result.current.items, 'mine-1')).toEqual(['pending']));
+
+    jest.mocked(fetchMessages).mockResolvedValue({
+      messages: [message, { ...mine, moderation_status: 'approved' }],
+      next_cursor: null,
+    });
+    await act(async () => emit({ type: 'dm.message', payload: message }));
+
+    await waitFor(() => expect(statusOf(result.current.items, 'mine-1')).toEqual(['approved']));
+    expect(messageIds(result.current.items)).toEqual([message.id, 'mine-1']);
+  });
+});

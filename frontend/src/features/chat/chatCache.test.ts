@@ -167,3 +167,58 @@ describe('flattenMessages (TG-469)', () => {
     expect(flattenMessages(makeHistoryData([[]]) as History)).toEqual([]);
   });
 });
+
+describe('tg81 addMessage: the moderation status of a message it already has (TG-81)', () => {
+  const pendingM3 = { ...m3, moderation_status: 'pending' } as ChatMessage;
+  const pendingM1 = { ...m1, moderation_status: 'pending' } as ChatMessage;
+
+  function withPending(): History {
+    return makeHistoryData([
+      [m4, pendingM3],
+      [m2, pendingM1],
+    ]) as History;
+  }
+
+  it('tg81 moderation status: a known id on the first page takes the new status in place, once', () => {
+    const next = addMessage(withPending(), { ...m3, moderation_status: 'approved' }) as History;
+
+    expect(next.pages[0]?.messages).toEqual([m4, { ...pendingM3, moderation_status: 'approved' }]);
+    expect(next.pages[1]?.messages).toEqual([m2, pendingM1]);
+  });
+
+  it('tg81 moderation status: a known id on an older page takes the new status there, once', () => {
+    const before = withPending();
+
+    const next = addMessage(before, { ...m1, moderation_status: 'in_review' }) as History;
+
+    expect(next.pages[1]?.messages).toEqual([m2, { ...pendingM1, moderation_status: 'in_review' }]);
+    expect(next.pages[0]).toBe(before.pages[0]);
+    expect(next.pageParams).toEqual(before.pageParams);
+    expect(next.pages[1]?.next_cursor).toBe(before.pages[1]?.next_cursor);
+  });
+
+  it('tg81 moderation status: only the status changes, the rest stays as the first copy had it', () => {
+    const next = addMessage(withPending(), {
+      ...m3,
+      text: 'Un altre text',
+      sent_at: '2026-11-17T23:59:00Z',
+      moderation_status: 'approved',
+    }) as History;
+
+    expect(next.pages[0]?.messages[1]).toEqual({ ...pendingM3, moderation_status: 'approved' });
+    expect(next.pages[0]?.messages[1]?.text).toBe(m3.text);
+  });
+
+  it('tg81 moderation status: does not change what it was given', () => {
+    const before = deepFreeze(withPending());
+
+    expect(() => addMessage(before, { ...m3, moderation_status: 'approved' })).not.toThrow();
+    expect(before.pages[0]?.messages[1]?.moderation_status).toBe('pending');
+  });
+
+  it('tg81 moderation status: the same status leaves the history as it was', () => {
+    const before = withPending();
+
+    expect(addMessage(before, pendingM3)).toBe(before);
+  });
+});
