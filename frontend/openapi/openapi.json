@@ -9587,7 +9587,8 @@
         "enum": [
           "pending",
           "approved",
-          "in_review"
+          "in_review",
+          "rejected"
         ],
         "title": "ModerationStatus"
       },

@@ -2495,7 +2495,7 @@ export interface components {
      * ModerationStatus
      * @enum {string}
      */
-    ModerationStatus: 'pending' | 'approved' | 'in_review';
+    ModerationStatus: 'pending' | 'approved' | 'in_review' | 'rejected';
     /**
      * NotificationCategory
      * @description Kinds of event a user can be notified about. Same values as
