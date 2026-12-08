@@ -85,9 +85,10 @@ describe('isPersistedQuery (TG-793, whitelist)', () => {
     [['achievements', 'me'], true],
     [['users', 'me'], true],
     [['events', 'search', 'eclipsi'], false],
-    [['events', 'subscriptions'], false],
-    [['chat', 'rooms'], false],
-    [['direct-chat', 'conversations'], false],
+    // The lists are the way to the history without connection (review de la PR #271).
+    [['events', 'subscriptions'], true],
+    [['chat', 'rooms'], true],
+    [['direct-chat', 'conversations'], true],
     [['profile', 'public', 'u2'], false],
     [['admin', 'users'], false],
     [['admin-users', 'list'], false],
@@ -127,6 +128,20 @@ describe('persistQueries and restoreQueries (TG-793, criteris 3 i 4)', () => {
 
     expect(afterRestart.getQueryData(['events', 'active'])).toEqual(payload);
     expect(afterRestart.getQueryState(['events', 'active'])?.dataUpdatedAt).toBe(updatedAt);
+  });
+
+  it('also stores what was already loaded when it starts, as users.me is (review de la PR #271)', async () => {
+    const { persist, db, QueryClient } = load();
+    const client = new QueryClient();
+    client.setQueryData(['users', 'me'], { id: 'u1' });
+    client.setQueryData(['profile', 'public', 'u2'], { id: 'u2' });
+
+    persist.persistQueries(client, 'u1');
+
+    await eventually(async () => {
+      expect((await rowsOf(db)).map((row) => row.key)).toEqual([JSON.stringify(['users', 'me'])]);
+    });
+    expect(await persist.findCachedUserId()).toBe('u1');
   });
 
   it('restores only the rows of the person given, never the ones of another person', async () => {

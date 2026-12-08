@@ -21,13 +21,13 @@ const PERSISTED: ReadonlyArray<readonly unknown[]> = [
   ['profile', 'me'],
   ['achievements', 'me'],
   ['users', 'me'],
+  ['events', 'subscriptions'],
+  ['chat', 'rooms'],
+  ['direct-chat', 'conversations'],
 ];
 
 const NOT_PERSISTED: ReadonlyArray<readonly unknown[]> = [
   ['events', 'search', 'eclipsi'],
-  ['events', 'subscriptions'],
-  ['chat', 'rooms'],
-  ['direct-chat', 'conversations'],
   ['profile', 'public', 'u2'],
   ['admin', 'users'],
   ['admin-users', 'list'],
