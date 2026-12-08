@@ -1,0 +1,136 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
+import { makeStory, STORY_EVENT_ID } from '../../../../__mocks__/stories';
+import { saveTokens } from '../../auth/tokenStorage';
+import { storyKeys, useCreateStory, useDeleteStory, useEventStories } from './useStories';
+
+// SecureStore is native: an in-memory store stands in for the device keychain.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+const PHOTO = { uri: 'file:///photo.jpg', name: 'photo.jpg', type: 'image/jpeg' };
+let client: QueryClient;
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+/** Records the method of every request and answers with `respond`. */
+function mockFetch(respond: (method: string) => Response) {
+  const methods: string[] = [];
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    methods.push(request.method);
+    return respond(request.method);
+  });
+  return methods;
+}
+
+/** The list hook next to a mutation, to see whether the mutation refreshes the list. */
+async function renderWithList<T>(useMutationHook: () => T) {
+  const view = await renderHook(
+    () => ({ list: useEventStories(STORY_EVENT_ID), mutation: useMutationHook() }),
+    { wrapper },
+  );
+  await waitFor(() => expect(view.result.current.list.isSuccess).toBe(true));
+  return view;
+}
+
+beforeEach(async () => {
+  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+});
+
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
+
+describe('storyKeys', () => {
+  it('centralises the query keys of the stories feature', () => {
+    expect(storyKeys.list(STORY_EVENT_ID)).toEqual(['stories', 'list', STORY_EVENT_ID]);
+  });
+});
+
+describe('useEventStories (TG-68 criterion 10)', () => {
+  it('gives the stories of the event', async () => {
+    mockFetch(() => jsonResponse({ stories: [makeStory(1)] }));
+
+    const { result } = await renderHook(() => useEventStories(STORY_EVENT_ID), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toEqual([makeStory(1)]));
+  });
+
+  it('retries once a transient failure', async () => {
+    const methods = mockFetch(() => problemResponse(503, 'SESSION_UNAVAILABLE'));
+
+    const { result } = await renderHook(() => useEventStories(STORY_EVENT_ID), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error?.code).toBe('SESSION_UNAVAILABLE');
+    expect(methods).toHaveLength(2);
+  });
+
+  it('does not retry a final failure', async () => {
+    const methods = mockFetch(() => problemResponse(404, 'EVENT_NOT_FOUND'));
+
+    const { result } = await renderHook(() => useEventStories(STORY_EVENT_ID), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(methods).toHaveLength(1);
+  });
+});
+
+describe('useCreateStory (TG-68 criterion 10)', () => {
+  it('uploads the photo and asks for the list again', async () => {
+    const methods = mockFetch((method) =>
+      method === 'POST' ? jsonResponse(makeStory(1), 201) : jsonResponse({ stories: [] }),
+    );
+    const { result } = await renderWithList(() => useCreateStory(STORY_EVENT_ID));
+
+    await act(() => result.current.mutation.mutateAsync(PHOTO));
+
+    await waitFor(() => expect(methods).toEqual(['GET', 'POST', 'GET']));
+  });
+});
+
+describe('useDeleteStory (TG-68 criterion 5)', () => {
+  it('deletes the story and asks for the list again', async () => {
+    const methods = mockFetch((method) =>
+      method === 'DELETE'
+        ? new Response(null, { status: 204 })
+        : jsonResponse({ stories: [makeStory(1)] }),
+    );
+    const { result } = await renderWithList(() => useDeleteStory(STORY_EVENT_ID));
+
+    await act(() => result.current.mutation.mutateAsync(makeStory(1).id));
+
+    await waitFor(() => expect(methods).toEqual(['GET', 'DELETE', 'GET']));
+  });
+
+  it('also asks for the list again when the story had already expired', async () => {
+    const methods = mockFetch((method) =>
+      method === 'DELETE'
+        ? problemResponse(404, 'STORY_NOT_FOUND')
+        : jsonResponse({ stories: [makeStory(1)] }),
+    );
+    const { result } = await renderWithList(() => useDeleteStory(STORY_EVENT_ID));
+
+    await act(async () => {
+      await expect(result.current.mutation.mutateAsync(makeStory(1).id)).rejects.toMatchObject({
+        code: 'STORY_NOT_FOUND',
+      });
+    });
+
+    await waitFor(() => expect(methods).toEqual(['GET', 'DELETE', 'GET']));
+  });
+});
