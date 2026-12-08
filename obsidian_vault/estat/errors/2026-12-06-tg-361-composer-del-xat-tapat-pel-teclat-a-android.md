@@ -8,7 +8,7 @@ font: "Flux Maestro `chat` a l'emulador Android 34 (320x640) i en un Pixel 10 Pr
 fase: prova-manual
 capa: frontend
 regressio: "frontend/src/shared/ui/useKeyboardInset.test.tsx; ChatRoomScreen.test.tsx i DirectConversationScreen.test.tsx (padding per l'inset del teclat)"
-commit: "7568c9ed (test), 57bbd6bf (fix chat), 16c668b9 (test), 6a121330 (fix xat directe)"
+commit: "63a18b1f (test), cc04c387 (fix chat), f1602a8c (test), 53cae0d0 (fix xat directe)"
 llico: convencio
 etiquetes: [error-testing, e2e, android, xat]
 ---
