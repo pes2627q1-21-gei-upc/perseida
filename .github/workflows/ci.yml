@@ -347,6 +347,9 @@ jobs:
           git diff --exit-code -- src/shared/api/schema.d.ts
       - name: Tests (jest amb cobertura)
         run: pnpm test --coverage --ci
+      # Comprovador de l'historial del xat del flux Maestro (TG-361): només la lògica, sense emulador.
+      - name: Comprovador de l'historial del xat (Maestro)
+        run: python3 -m unittest discover -s .maestro -p 'test_check_chat_history.py' -v
       - name: Tests dels scripts del frontend (node --test)
         run: node --test scripts/*.test.mjs
       # En una PR apilada (stacked PRs de GitHub) `github.base_ref` val el tronc de la pila (`develop`) i no la
