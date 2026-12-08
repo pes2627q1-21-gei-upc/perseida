@@ -46,10 +46,10 @@ describe('queryClient (TG-793)', () => {
   });
 
   it('still drops an answer outside the whitelist', () => {
-    queryClient.setQueryData(['events', 'subscriptions'], []);
+    queryClient.setQueryData(['profile', 'public', 'u2'], []);
 
     jest.advanceTimersByTime(ONE_HOUR_MS);
 
-    expect(queryClient.getQueryData(['events', 'subscriptions'])).toBeUndefined();
+    expect(queryClient.getQueryData(['profile', 'public', 'u2'])).toBeUndefined();
   });
 });
