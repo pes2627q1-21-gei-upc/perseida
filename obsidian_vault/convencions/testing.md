@@ -2,9 +2,9 @@
 titol: "Estratègia de proves"
 tipus: convencio
 estat: vigent
-data: "2026-12-04"
-us: ["TG-85", "TG-35", "TG-353", "TG-360", "TG-359", "TG-628", "TG-450", "TG-652", "TG-385", "TG-362", "TG-383", "TG-384", "TG-657", "TG-59", "TG-101"]
-font: "TG-657 (retroalimentació de testing, 22/11/2026); memòria §2.5, §2.9.3; .github/workflows/ci.yml (PR #24, PR #80); ADR-0028 (TG-353); TG-359; decisió de la persona responsable a TG-628 (17/11/2026); review de la PR #109 (TG-64, tasca #450, 2026-11-18); TG-652; TG-385 (exclusió dels estils de Stryker, aprovada per la persona responsable el 18/11/2026); TG-362 (tasca TG-381: pytest-randomly i pytest-xdist; tasca TG-382: quarantena sense reintents, 20/11/2026; tasca TG-383: bandit i pip-audit, 21/11/2026; tasca TG-384: `pnpm audit`, 21/11/2026; `pnpm audit` bloquejant per decisió de l'equip al xat de l'equip, 21/11/2026); TG-101, tasca #513 (lliçons de dues causes repetides, aprovades el 04/12/2026; lliçó sobre els dobles d'infraestructura, aprovada el 04/12/2026); TG-101, tasca #514 (filtre de mutmut i dues lliçons de la review, 04/12/2026)"
+data: "2026-12-06"
+us: ["TG-85", "TG-35", "TG-353", "TG-360", "TG-359", "TG-628", "TG-450", "TG-652", "TG-385", "TG-362", "TG-383", "TG-384", "TG-657", "TG-59", "TG-101", "TG-361"]
+font: "TG-657 (retroalimentació de testing, 22/11/2026); memòria §2.5, §2.9.3; .github/workflows/ci.yml (PR #24, PR #80); ADR-0028 (TG-353); TG-359; decisió de la persona responsable a TG-628 (17/11/2026); review de la PR #109 (TG-64, tasca #450, 2026-11-18); TG-652; TG-385 (exclusió dels estils de Stryker, aprovada per la persona responsable el 18/11/2026); TG-362 (tasca TG-381: pytest-randomly i pytest-xdist; tasca TG-382: quarantena sense reintents, 20/11/2026; tasca TG-383: bandit i pip-audit, 21/11/2026; tasca TG-384: `pnpm audit`, 21/11/2026; `pnpm audit` bloquejant per decisió de l'equip al xat de l'equip, 21/11/2026); TG-101, tasca #513 (lliçons de dues causes repetides, aprovades el 04/12/2026; lliçó sobre els dobles d'infraestructura, aprovada el 04/12/2026); TG-101, tasca #514 (filtre de mutmut i dues lliçons de la review, 04/12/2026); TG-361 i les branques de treball de l'E2E (2026-12-06)"
 etiquetes: [convencio, testing, tdd, cobertura, mutation, nfr]
 ---
 
@@ -15,7 +15,7 @@ etiquetes: [convencio, testing, tdd, cobertura, mutation, nfr]
 TDD estricte a tot el backend i el frontend ([[0028-tdd-estricte-i-politica-de-testing-avancada]]): el test en vermell s'escriu **abans** del codi. Les proves segueixen la piràmide 60/30/10. Cap US arriba a Done sense les seves proves.
 
 > [!info] Estat de la implantació
-> La política és vigent per a l'equip des del 2026-10-28. Des de TG-360 (US #360) i TG-359 (US #359) són a la CI els tests de contracte (schemathesis i còpia d'OpenAPI), l'arquitectura (import-linter), les migracions reversibles, els llindars de cobertura bloquejants (backend i frontend) i el mutation testing sobre el diff (mutmut i Stryker). Des de TG-362 (tasca TG-381), els tests del backend s'executen en ordre aleatori (pytest-randomly) i, a la CI, en paral·lel (pytest-xdist); des de la tasca TG-382, els tests inestables van en quarantena en un pas no bloquejant, des de la tasca TG-383, bandit i pip-audit bloquegen el job `backend`, i des de la tasca TG-384, `pnpm audit` bloqueja el job `frontend` (decisió de l'equip, 21/11/2026). L'automatització dels E2E, marcats com a «previst», és pendent i va a la US #361 del backlog; fins llavors, la comprova la persona en local i el revisor a la PR.
+> La política és vigent per a l'equip des del 2026-10-28. Des de TG-360 (US #360) i TG-359 (US #359) són a la CI els tests de contracte (schemathesis i còpia d'OpenAPI), l'arquitectura (import-linter), les migracions reversibles, els llindars de cobertura bloquejants (backend i frontend) i el mutation testing sobre el diff (mutmut i Stryker). Des de TG-362 (tasca TG-381), els tests del backend s'executen en ordre aleatori (pytest-randomly) i, a la CI, en paral·lel (pytest-xdist); des de la tasca TG-382, els tests inestables van en quarantena en un pas no bloquejant, des de la tasca TG-383, bandit i pip-audit bloquegen el job `backend`, i des de la tasca TG-384, `pnpm audit` bloqueja el job `frontend` (decisió de l'equip, 21/11/2026). TG-361 incorpora el job bloquejant `e2e-admin` a `ci.yml`; Playwright s'ha verificat localment amb 10 casos, tres passades consecutives i reset de dades abans de cada cas, i passa a la CI de les PR. A Android, els tres fluxos Maestro (`events`, `chat` i `quiz-apod`) passen a l'emulador; el de `chat` passa després de corregir el teclat (vegeu [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]]). El workflow `e2e-mobile.yml` és actiu (de nit, a mà i a les PR que el toquen) i ha passat a GitHub (vegeu [[proves-e2e#Workflow de GitHub E2E mobile]]).
 
 ## TDD
 
@@ -35,7 +35,7 @@ TDD estricte a tot el backend i el frontend ([[0028-tdd-estricte-i-politica-de-t
 |---|---|---|
 | Unitàries | ≈ 60 % dels tests | Backend: pytest, pytest-asyncio. Frontend: Jest i React Native Testing Library |
 | Integració | ≈ 30 % dels tests | httpx.AsyncClient, respx, PostgreSQL/PostGIS i Redis reals (docker-compose de la CI), stubs/fakes propis per port |
-| E2E | ≈ 10 % dels tests, només fluxos crítics | Maestro (app mòbil) i Playwright (admin); **previst (US #359-#362)** |
+| E2E | ≈ 10 % dels tests, només fluxos crítics | Maestro (app mòbil) i Playwright (admin); **instal·lat (TG-361): admin a la CI de cada PR; Android, els 3 fluxos al workflow `e2e-mobile`** |
 | Acceptació | 100 % dels criteris verificats (automàtic o manual); ≥ 80 % amb test automatitzat | Tests automatitzats; la resta, llista de comprovació manual sobre la branca `release/*` |
 
 ## Tipus de test i eines
@@ -49,7 +49,7 @@ TDD estricte a tot el backend i el frontend ([[0028-tdd-estricte-i-politica-de-t
 | Mutation | Que els tests detecten errors; obligatori al domini, només fitxers canviats (al frontend, només les seves línies canviades), score ≥ 70 % | mutmut (backend), Stryker (frontend) | Instal·lat (TG-359) |
 | Contracte | OpenAPI: casos generats (cap 5xx, respostes segons l'esquema, errors RFC 9457) i còpia `frontend/openapi/openapi.json` igual a l'esquema del backend; el job `frontend` falla si `schema.d.ts` no està regenerat | schemathesis, `pytest`, `pnpm api:generate` | Instal·lat |
 | Arquitectura | Capes del backend; import-linter bloquejant | `backend/tests/architecture`; import-linter (`[tool.importlinter]` a `pyproject.toml`) | Instal·lat |
-| E2E | Fluxos crítics | Maestro, Playwright | Previst |
+| E2E | Fluxos crítics | Playwright admin (tres execucions de deu casos, reset per cas); Maestro Android (`events`, `chat` i `quiz-apod` passen) | Instal·lat (TG-361): job `e2e-admin` a `ci.yml` i workflow `e2e-mobile.yml` actiu |
 | Accessibilitat | Queries per rol/etiqueta als tests; lint d'a11y | RNTL; `eslint-plugin-jsx-a11y` | RNTL instal·lat; lint previst |
 | Robustesa | Ordre aleatori i execució en paral·lel; quarantena sense reintents | pytest-randomly, pytest-xdist, marcador `quarantine` | Instal·lat (TG-362) |
 | Seguretat | Anàlisi estàtica i dependències | bandit, pip-audit, `pnpm audit` | bandit i pip-audit instal·lats i bloquejants (TG-362); `pnpm audit` instal·lat (TG-384) i bloquejant per decisió de l'equip (21/11/2026) |
@@ -101,6 +101,17 @@ Com es posa un test en quarantena (TG-362, tasca TG-382):
 5. Quan la tasca s'arregla, es treu el marcador a la mateixa PR del `fix:`.
 
 En local: `uv run pytest -m quarantine` executa només els tests en quarantena.
+
+### Entorn de les proves E2E (TG-361)
+
+La prohibició de reintents és per als tests, no per a les comprovacions de l'entorn on corren. Als scripts i workflows E2E:
+
+- Una comprovació d'entorn que s'executa just després d'un reinici (p. ex. `adb root`, que reinicia `adbd`) reintenta amb un límit fix; un resultat que ha de ser un rebuig immediat (Internet bloquejat) continua sent d'un sol intent.
+- La recollida d'artefactes (`trap` de neteja, `logcat`, vídeos) es registra **abans** de qualsevol pas que pugui fallar.
+- Un problema de disposició o de dispositiu que no cedeix després d'un parell d'intents no es torna a «arreglar» a cegues: abans del tercer intent es **mesura** (coordenades reals per `logcat`, jerarquia de la UI) amb una build de diagnòstic.
+- Un workflow nou no es dona per estable amb un sol run verd: es repeteix (tres passades seguides sense canviar res) i es prova una fallada forçada per veure que puja els artefactes.
+
+Origen: [[2026-12-06-tg-361-comprovacio-d-aillament-de-l-emulador-amb-carrera]] i [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]].
 
 ### Seguretat estàtica i dependències (TG-362)
 
@@ -205,7 +216,7 @@ Els tests de temps prenen la mediana de diverses peticions consecutives.
 
 En local: per comprovar el llindar global del 80 %, `uv run pytest --cov-fail-under=80` (backend) i `pnpm test --coverage` (frontend; el llindar de `coverageThreshold` només s'activa amb `--coverage`); per comprovar mutation testing sobre el diff local: l'ordre unificada de Docker per a `mutmut` (backend) o `pnpm test:mutation` (frontend). O amb Docker Compose.
 
-A la CI, GitHub Actions executa els tests a cada PR cap a `develop` o `main` i a cada push a aquestes branques, amb filtres per ruta i memòria cau de dependències:
+A la CI, GitHub Actions executa els tests a cada PR cap a `develop`, `main` o una branca `feature/**` (les capes d'un stack de PR apilades, que apunten a la capa anterior; vegeu [[pr-apilades-amb-gh-stack]]) i a cada push a `develop` o `main`, amb filtres per ruta i memòria cau de dependències:
 
 | Job | Ordre de tests | Informe de cobertura (artefacte) |
 |---|---|---|
