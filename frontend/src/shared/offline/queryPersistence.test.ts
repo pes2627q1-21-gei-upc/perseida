@@ -255,3 +255,47 @@ describe('queries that are not successful (TG-793, criteri 8)', () => {
     expect(client.getQueryState(['events', 'active'])?.status).toBe('error');
   });
 });
+
+describe('no data of a person for the next one (TG-66 criteri 7, review de la PR #271)', () => {
+  it('writes nothing that arrives once the offline data has been wiped', async () => {
+    const { persist, db, QueryClient } = load();
+    const client = new QueryClient();
+    persist.persistQueries(client, 'u1');
+
+    await db.wipeOfflineDb();
+    client.setQueryData(['events', 'active'], [{ id: 'e1' }]);
+    await pause(50);
+
+    expect(await rowsOf(db)).toEqual([]);
+    client.clear();
+  });
+
+  it('removes the rows of other persons when it starts to persist for one', async () => {
+    const { persist, db, QueryClient } = load();
+    const raw = await db.openOfflineDb();
+    await raw.runAsync(
+      "INSERT INTO query_cache (user_id, key, data, updated_at) VALUES ('u1', 'k', '{}', '2026-12-04T10:00:00.000Z')",
+    );
+
+    persist.persistQueries(new QueryClient(), 'u2');
+
+    await eventually(async () => expect(await rowsOf(db)).toEqual([]));
+  });
+
+  it('does not restore the cache of one person into the session of another', async () => {
+    const { persist, db, QueryClient } = load();
+    const previous = new QueryClient();
+    const stop = persist.persistQueries(previous, 'u1');
+    previous.setQueryData(['events', 'active'], [{ id: 'e1' }]);
+    await eventually(async () => expect(await rowsOf(db)).toHaveLength(1));
+    stop();
+    const next = new QueryClient();
+    next.setQueryData(['users', 'me'], { id: 'u2' });
+
+    await persist.restoreQueries(next, 'u1');
+
+    expect(next.getQueryData(['events', 'active'])).toBeUndefined();
+    previous.clear();
+    next.clear();
+  });
+});
