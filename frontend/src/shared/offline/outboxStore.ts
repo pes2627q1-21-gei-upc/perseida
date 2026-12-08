@@ -30,7 +30,7 @@ export interface OutboxStore {
   /** The pending create of the resource that was never tried: an edit or a delete merges into it. */
   untriedCreate(userId: string, resourceKey: string): Promise<OutboxEntry | null>;
   /** The oldest pending operation (FIFO). */
-  nextPending(userId: string): Promise<OutboxEntry | null>;
+  nextPending(userId: string, skipKinds?: string[]): Promise<OutboxEntry | null>;
   /** Stores the status, the error code and the attempts of the entry; never its payload. */
   save(entry: OutboxEntry): Promise<void>;
   /** Replaces the payload of a create only if it is still pending and never tried. */
@@ -114,10 +114,13 @@ export const sqliteOutboxStore: OutboxStore = {
       [userId, resourceKey],
     ),
 
-  nextPending: (userId) =>
-    first("SELECT * FROM outbox WHERE user_id = ? AND status = 'pending' ORDER BY id LIMIT 1", [
-      userId,
-    ]),
+  nextPending: (userId, skipKinds = []) =>
+    first(
+      // Only placeholders go into the SQL: the kinds are parameters (ADR-0024).
+      `SELECT * FROM outbox WHERE user_id = ? AND status = 'pending'
+         AND kind NOT IN (${skipKinds.map(() => '?').join(', ')}) ORDER BY id LIMIT 1`,
+      [userId, ...skipKinds],
+    ),
 
   async save(entry) {
     const db = await openOfflineDb();
