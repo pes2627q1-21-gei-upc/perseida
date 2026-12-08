@@ -205,7 +205,7 @@ Contracte de la cua offline de l'app ([[0011-client-offline-sqlite-last-write-wi
 
 | Endpoint | Camp nou (opcional) | Efecte |
 |---|---|---|
-| `POST /api/outings`, `POST /api/events/{event_id}/posts` | `client_id` (UUID) al cos | Si es reenvia, retorna el recurs ja creat amb el mateix 201; no se'n crea cap altre |
+| `POST /api/outings`, `POST /api/events/{event_id}/posts` | `client_id` (UUID) al cos (a les publicacions, també com a camp del formulari *multipart*) | Si es reenvia, retorna el recurs ja creat amb el mateix 201; no se'n crea cap altre |
 | `PATCH /api/outings/{id}`, `PATCH /api/posts/{post_id}` | `client_updated_at` (data amb zona) al cos | Last-write-wins |
 | `DELETE /api/outings/{id}`, `DELETE /api/posts/{post_id}` | `client_updated_at` com a paràmetre de consulta (sense zona, 422) | Last-write-wins |
 

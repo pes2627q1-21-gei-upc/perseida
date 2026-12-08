@@ -198,6 +198,11 @@ _CREATE_BODY: dict[str, Any] = {
                             "type": "string",
                             "description": "Text pla de la publicació.",
                         },
+                        "client_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Clau d'idempotència, com al cos JSON.",
+                        },
                         "image": {
                             "type": "string",
                             "format": "binary",
@@ -229,7 +234,18 @@ def _json_or_none(raw: bytes) -> object:
         return None
 
 
-_FORM_PARTS = frozenset({"text", "image"})
+_FORM_PARTS = frozenset({"text", "image", "client_id"})
+
+
+def _form_client_id(value: UploadFile | str | None) -> uuid.UUID | None:
+    if value is None:
+        return None
+    try:
+        if isinstance(value, str):
+            return uuid.UUID(value)
+    except ValueError:
+        pass
+    raise _invalid_field("client_id", "uuid_parsing", "client_id must be a UUID")
 
 
 async def _read_new_post(
@@ -247,7 +263,7 @@ async def _read_new_post(
                 body=_json_or_none(raw),
             ) from exc
         return body.text, None, body.client_id
-    # A form with more parts than `text` and `image` is refused (400) before reading.
+    # A form with more parts than the known ones is refused (400) before reading.
     async with request.form(max_files=1, max_fields=2) as form:
         # Like the JSON body (extra="forbid"): another name, or the same one twice,
         # is refused instead of dropped, so a misnamed photo is never lost with a 201.
@@ -260,12 +276,13 @@ async def _read_new_post(
         image = form.get("image")
         if not isinstance(text, str):
             raise _invalid_field("text", "string_type", "Text must be a form field")
+        client_id = _form_client_id(form.get("client_id"))
         if image is None:
-            return text, None, None
+            return text, None, client_id
         if not isinstance(image, UploadFile):
             raise _invalid_field("image", "file_type", "Image must be a file")
         # One byte over the limit is enough to know it is too large.
-        return text, await image.read(POST_IMAGE_MAX_BYTES + 1), None
+        return text, await image.read(POST_IMAGE_MAX_BYTES + 1), client_id
 
 
 @router.post(

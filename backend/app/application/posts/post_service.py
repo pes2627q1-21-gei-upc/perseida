@@ -21,8 +21,8 @@ from app.domain.posts.ports import (
     PostRepository,
     PostWriteRateLimiter,
 )
-from app.domain.shared.errors import NotFoundError, ValidationError
-from app.domain.shared.last_write_wins import effective_write_time
+from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
+from app.domain.shared.last_write_wins import STALE_WRITE, effective_write_time
 
 logger = logging.getLogger(__name__)
 
@@ -130,15 +130,19 @@ class PostService:
             return await self._posts.create(post)
         path = await self._images.save(image)
         try:
-            return await self._posts.create(
+            stored = await self._posts.create(
                 post.model_copy(update={"image_path": path})
             )
         except Exception:
             await self._discard_image(path)
             raise
+        # A resend: the post of the first time keeps its own image (TG-66).
+        if stored.id != post.id:
+            await self._discard_image(path)
+        return stored
 
     async def _discard_image(self, path: str) -> None:
-        # The post was never saved, so nothing points to the file: one left behind only
+        # No post was saved with it, so nothing points to the file: one left behind only
         # takes space, and it is logged instead of hiding the original error.
         try:
             await self._images.delete(path)
@@ -227,6 +231,13 @@ class PostService:
             raise ForbiddenError(
                 "POST_FORBIDDEN", "Only the author can delete this post"
             )
+        at = effective_write_time(client_updated_at, datetime.now(UTC))
+        # Checked before touching the file: a stale delete keeps the post and its
+        # image. The repository checks it again inside the DELETE.
+        if at < post.updated_at:
+            raise StaleWriteError(
+                STALE_WRITE, "The post was changed after this write", current=post
+            )
         # The file goes first: if it cannot be removed the post stays and the request
         # fails (MEDIA_UNAVAILABLE), so deleting it again retries both. The other way
         # round, a failed unlink would leave a public image with no row to find it.
@@ -234,6 +245,4 @@ class PostService:
         # works too.
         if post.image_path is not None:
             await self._images.delete(post.image_path)
-        await self._posts.delete(
-            post_id, at=effective_write_time(client_updated_at, datetime.now(UTC))
-        )
+        await self._posts.delete(post_id, at=at)

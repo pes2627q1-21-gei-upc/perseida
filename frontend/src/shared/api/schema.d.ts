@@ -5923,6 +5923,11 @@ export interface operations {
           /** @description Text pla de la publicació. */
           text: string;
           /**
+           * Format: uuid
+           * @description Clau d'idempotència, com al cos JSON.
+           */
+          client_id?: string;
+          /**
            * Format: binary
            * @description Imatge opcional: JPEG, PNG o WebP de fins a 5 MB.
            */

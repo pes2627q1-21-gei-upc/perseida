@@ -3575,6 +3575,11 @@
                     "type": "string",
                     "description": "Text pla de la publicació."
                   },
+                  "client_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Clau d'idempotència, com al cos JSON."
+                  },
                   "image": {
                     "type": "string",
                     "format": "binary",
