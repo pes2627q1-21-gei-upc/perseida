@@ -982,5 +982,13 @@
       "useCoordinates": "Tria aquestes coordenades",
       "invalidCoordinates": "La latitud ha d'estar entre −90 i 90, i la longitud entre −180 i 180."
     }
+  },
+  "stories": {
+    "timeLeft": {
+      "hours_one": "Queda {{count}} h",
+      "hours_other": "Queden {{count}} h",
+      "minutes_one": "Queda {{count}} min",
+      "minutes_other": "Queden {{count}} min"
+    }
   }
 }

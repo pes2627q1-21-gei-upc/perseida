@@ -982,5 +982,13 @@
       "useCoordinates": "Elige estas coordenadas",
       "invalidCoordinates": "La latitud debe estar entre −90 y 90, y la longitud entre −180 y 180."
     }
+  },
+  "stories": {
+    "timeLeft": {
+      "hours_one": "Queda {{count}} h",
+      "hours_other": "Quedan {{count}} h",
+      "minutes_one": "Queda {{count}} min",
+      "minutes_other": "Quedan {{count}} min"
+    }
   }
 }

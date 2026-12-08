@@ -7,6 +7,7 @@ import { createStory, deleteStory, listEventStories, type Story } from '../api/s
 export const storyKeys = {
   all: ['stories'] as const,
   list: (eventId: string) => [...storyKeys.all, 'list', eventId] as const,
+  seen: (userId: string | undefined) => [...storyKeys.all, 'seen', userId] as const,
 };
 
 /** The 24-hour photos of an event (TG-68). Online only. */
