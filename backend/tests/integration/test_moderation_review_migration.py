@@ -343,11 +343,16 @@ def test_tg812_c_the_review_rejects_an_invalid_content_type(content_type: str) -
     assert _attempt(_review(content_type=content_type)) == "CheckViolationError"
 
 
-@pytest.mark.parametrize("decision", ["NULL", "'approve'", "'reject'"])
-def test_tg812_c_the_decision_is_approve_reject_or_none(decision: str) -> None:
+@pytest.mark.parametrize(
+    ("decision", "resolved_at"),
+    [("NULL", "NULL"), ("'approve'", "now()"), ("'reject'", "now()")],
+)
+def test_tg812_c_the_decision_is_approve_reject_or_none(
+    decision: str, resolved_at: str
+) -> None:
     _upgraded()
 
-    assert _attempt(_review(decision=decision)) is None
+    assert _attempt(_review(decision=decision, resolved_at=resolved_at)) is None
 
 
 @pytest.mark.parametrize("decision", ["'approved'", "'rejected'", "''", "'APPROVE'"])
@@ -355,6 +360,54 @@ def test_tg812_c_the_decision_rejects_any_other_value(decision: str) -> None:
     _upgraded()
 
     assert _attempt(_review(decision=decision)) == "CheckViolationError"
+
+
+# --- moderation_review: decision and version checks (cycle D) ---
+
+REVIEW_CHECKS = """
+    SELECT conname::text, pg_get_constraintdef(oid)
+    FROM pg_constraint
+    WHERE conrelid = 'public.moderation_review'::regclass AND contype = 'c'
+      AND conname IN ('ck_moderation_review_decision_pair',
+                      'ck_moderation_review_version')
+    ORDER BY 1"""
+
+
+def test_tg812_d_the_review_checks_the_decision_pair_and_the_version() -> None:
+    # The names follow the convention ck_<table>_<name>, like moderation_queue.
+    _upgraded()
+
+    checks = asyncio.run(_fetch(REVIEW_CHECKS))
+
+    assert checks == [
+        (
+            "ck_moderation_review_decision_pair",
+            "CHECK (((decision IS NULL) = (resolved_at IS NULL)))",
+        ),
+        ("ck_moderation_review_version", "CHECK ((version >= 1))"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("decision", "resolved_at"),
+    [("'approve'", "NULL"), ("'reject'", "NULL"), ("NULL", "now()")],
+)
+def test_tg812_d_a_decision_and_its_date_go_together(
+    decision: str, resolved_at: str
+) -> None:
+    # A review is open (neither) or resolved (both), never half of it.
+    _upgraded()
+
+    outcome = _attempt(_review(decision=decision, resolved_at=resolved_at))
+
+    assert outcome == "CheckViolationError"
+
+
+@pytest.mark.parametrize("version", [0, -1])
+def test_tg812_d_the_review_version_starts_at_one(version: int) -> None:
+    _upgraded()
+
+    assert _attempt(_review(version=version)) == "CheckViolationError"
 
 
 def test_tg812_c_the_review_id_is_generated_and_the_category_is_optional() -> None:

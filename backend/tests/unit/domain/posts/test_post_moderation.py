@@ -425,6 +425,28 @@ def test_tg81_awaiting_verdict_is_never_serialised() -> None:
     assert "awaiting_verdict" not in post.model_dump(mode="json")
 
 
+# --- awaiting_review: espera una moderadora (TG-812, cicle D) ---
+
+
+@pytest.mark.parametrize(
+    ("post", "expected"),
+    [
+        pytest.param(_post(), False, id="nova"),
+        pytest.param(_stored("pending"), False, id="pending"),
+        pytest.param(_stored("approved"), False, id="approved"),
+        pytest.param(_stored("in_review"), True, id="in_review"),
+        pytest.param(_stored("rejected"), False, id="rejected"),
+        pytest.param(_with_revision("pending"), False, id="revisio-pending"),
+        pytest.param(_with_revision("in_review"), True, id="revisio-in_review"),
+        pytest.param(_with_revision("rejected"), False, id="revisio-rejected"),
+    ],
+)
+def test_tg812_d_awaiting_review_only_with_content_in_review(
+    post: models.Post, expected: bool
+) -> None:
+    assert post.awaiting_review is expected
+
+
 # --- Propietat: seqüències d'edicions i veredictes (criteris 3, 4, 5 i 7) ---
 
 # Few texts, so that sequences often resubmit or go back to a previous one.

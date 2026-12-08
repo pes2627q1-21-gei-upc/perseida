@@ -23,6 +23,7 @@ from app.domain.posts.errors import (
     POST_FORBIDDEN,
     POST_IMAGE_MAX_BYTES,
     POST_NOT_FOUND,
+    POST_REJECTED,
     POST_TEXT_EMPTY,
     POST_TEXT_TOO_LONG,
 )
@@ -828,3 +829,28 @@ def test_tg812_the_openapi_revision_status_admits_rejected() -> None:
         "in_review",
         "rejected",
     }
+
+
+async def test_tg812_d_editing_a_rejected_post_is_409() -> None:
+    # TG-812: a rejected post cannot be edited; its text stays as it was.
+    post = _post(ME, "Rebutjada").model_copy(
+        update={"moderation_status": ModerationStatus.REJECTED}
+    )
+    repo = FakePostRepository([post])
+    async for client, auth in _client(repo):
+        response = await client.patch(
+            f"/api/posts/{post.id}", json={"text": "Text nou"}, headers=auth
+        )
+
+    _assert_problem(response, 409, POST_REJECTED)
+    assert repo.posts[post.id] == post
+
+
+def test_tg812_d_the_edit_documents_the_409_of_a_rejected_post() -> None:
+    paths = create_app().openapi()["paths"]["/api/posts/{post_id}"]
+    responses = paths["patch"]["responses"]
+
+    assert set(responses["409"]["content"]) == {PROBLEM_JSON}
+    assert f"`{POST_REJECTED}`" in responses["409"]["description"]
+    # The delete has its own 409 (the stale write of TG-66), never this one.
+    assert POST_REJECTED not in paths["delete"]["responses"]["409"]["description"]
