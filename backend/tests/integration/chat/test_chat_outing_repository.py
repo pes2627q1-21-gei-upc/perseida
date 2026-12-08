@@ -414,3 +414,47 @@ async def test_tg668_r11_without_messages_the_rooms_go_last_newest_room_first(
     summaries = await repo.list_rooms_of(me.id)
 
     assert [s.room.id for s in summaries] == [talking.id, second.id, first.id]
+
+
+async def _hide(engine: AsyncEngine, outing: Outing) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE outings SET hidden_at = now() WHERE id = :id"),
+            {"id": outing.id},
+        )
+
+
+async def test_tg740_the_room_of_a_hidden_outing_is_not_found(
+    repo: ChatRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    # TG-740 (review de la PR #234): una sortida ocultada es com si no existis,
+    # tambe per al seu xat (ni obrir-lo, ni llegir-hi, ni escriure-hi)
+    outing = await _outing(sessions, await _user(sessions))
+    await repo.get_or_create_room(RoomTarget.outing(outing.id))
+    await _hide(engine, outing)
+
+    with pytest.raises(NotFoundError) as required:
+        await repo.require_target(RoomTarget.outing(outing.id))
+    with pytest.raises(NotFoundError) as opened:
+        await repo.get_or_create_room(RoomTarget.outing(outing.id))
+
+    assert required.value.code == opened.value.code == OUTING_NOT_FOUND
+
+
+async def test_tg740_the_room_of_a_hidden_outing_is_not_listed(
+    repo: ChatRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    me = await _user(sessions)
+    hidden, visible = await _outing(sessions, me), await _outing(sessions, me)
+    hidden_room = await repo.get_or_create_room(RoomTarget.outing(hidden.id))
+    visible_room = await repo.get_or_create_room(RoomTarget.outing(visible.id))
+    await repo.add_message(_message(hidden_room, me, NOW))
+    await _hide(engine, hidden)
+
+    summaries = await repo.list_rooms_of(me.id)
+
+    assert [s.room for s in summaries] == [visible_room]

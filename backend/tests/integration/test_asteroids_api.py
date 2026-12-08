@@ -26,6 +26,7 @@ from app.infrastructure.asteroids.jpl_client import (
     SENTRY_PATH,
     JplClient,
 )
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.scheduler.dependencies import get_scheduler_settings
 from app.main import create_app
@@ -81,6 +82,7 @@ async def app_client(
     app = create_app()
     async with app.router.lifespan_context(app):
         app.state.redis = redis
+        app.state.redis_subscriptions = RedisSubscriptions(redis, queue_size=100)
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as http:

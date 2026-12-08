@@ -14,6 +14,7 @@ import {
   createPost,
   deletePost,
   listEventPosts,
+  type PostImage,
   updatePost,
 } from '../api/posts';
 
@@ -74,10 +75,12 @@ export function changePosts(
 export function useCreatePost(eventId: string) {
   const client = useQueryClient();
   const invalidate = useInvalidateEventPosts(eventId);
-  return useMutation<Post | null, AppError, string>({
+  return useMutation<Post | null, AppError, { text: string; image?: PostImage }>({
     // Also offline: then it goes to the outbox instead of waiting paused.
     networkMode: 'always',
-    mutationFn: (text) => {
+    mutationFn: ({ text, image }) => {
+      // A photo is not kept in the outbox, which stores JSON: it is sent now or it fails.
+      if (image) return createPost(eventId, text, image);
       const clientId = newClientId();
       return sendOrQueue(
         client,
@@ -87,7 +90,7 @@ export function useCreatePost(eventId: string) {
           payload: { event_id: eventId, text, client_id: clientId },
           idempotencyKey: clientId,
         },
-        () => createPost(eventId, text, clientId),
+        () => createPost(eventId, text, undefined, clientId),
       );
     },
     onSuccess: whenSent(invalidate),

@@ -109,6 +109,9 @@ class ChatMessage(BaseModel):
     # Idempotency key chosen by the sender: unique per author, so a retry of the
     # same send never stores a second message (it is not published to the room).
     client_message_id: uuid.UUID
+    # Hidden by moderation (TG-740): it stays in the thread, but its text is never
+    # shown to anyone.
+    hidden: bool = False
 
     @field_validator("text")
     @classmethod

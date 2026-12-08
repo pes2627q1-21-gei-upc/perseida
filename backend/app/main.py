@@ -31,6 +31,7 @@ from app.infrastructure.auth.router import router as auth_router
 from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_cache import RedisCache
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.chat.router import router as chat_router
 from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.devices.router import admin_router as devices_admin_router
@@ -42,15 +43,19 @@ from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.events.admin_router import router as events_admin_router
 from app.infrastructure.events.config import EventsSettings
 from app.infrastructure.events.dependencies import build_event_service
+from app.infrastructure.events.explanations import JsonExplanationCatalog
 from app.infrastructure.events.launch_library import LaunchLibraryEventSource
 from app.infrastructure.events.meteor_catalog import MeteorShowerCatalogSource
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.events.router import router as events_router
+from app.infrastructure.events.skyfield_lunar import SkyfieldLunarCalculator
 from app.infrastructure.events.skyfield_source import SkyfieldLunarSource
 from app.infrastructure.events.subscriptions_router import (
     router as subscriptions_router,
 )
 from app.infrastructure.events.usno import UsnoSolarEclipseSource
+from app.infrastructure.events.usno_local import UsnoSolarEclipseLocal
+from app.infrastructure.events.usno_rate_limit import UsnoRateLimiter
 from app.infrastructure.health.dependencies import build_health_service
 from app.infrastructure.health.router import router as health_router
 from app.infrastructure.logging import configure_logging
@@ -117,9 +122,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         decode_responses=True,
         socket_connect_timeout=timeout,
         socket_timeout=timeout,
+        max_connections=redis_settings.redis_max_connections,
+    )
+    # Every subscription of the process on one pub/sub connection (issue #663).
+    subscriptions = RedisSubscriptions(
+        redis,
+        queue_size=redis_settings.redis_pubsub_queue_size,
+        timeout_seconds=timeout,
     )
     try:
         app.state.redis = redis
+        app.state.redis_subscriptions = subscriptions
         app.state.cache_default_ttl_seconds = redis_settings.cache_default_ttl_seconds
         app.state.realtime_config = RealtimeSettings().config()
         async with httpx.AsyncClient(timeout=GOOGLE_HTTP_TIMEOUT_SECONDS) as client:
@@ -188,13 +201,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     app.state.jpl = build_jpl_client(jpl_settings, jpl_http)
                     app.state.asteroids_approaches_lock = asyncio.Lock()
                     app.state.asteroids_risks_lock = asyncio.Lock()
+                    # One quota shared by all USNO calls in this process.
+                    usno_rate_limiter = UsnoRateLimiter()
                     # One instance per process: LL2 enforces its quota and
                     # Skyfield loads the ephemeris once (ADR-0031).
                     app.state.event_sources = [
                         LaunchLibraryEventSource(
                             events_http, events_settings.launch_library_url
                         ),
-                        UsnoSolarEclipseSource(events_http),
+                        UsnoSolarEclipseSource(
+                            events_http, rate_limiter=usno_rate_limiter
+                        ),
                         SkyfieldLunarSource(),
                         MeteorShowerCatalogSource(),
                     ]
@@ -213,6 +230,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         event_repository=event_repository,
                     )
                     app.state.event_notification_service = event_notifications
+                    # The sheet of an event (TG-55): one USNO adapter per process,
+                    # as its locks give a single call per place and day.
+                    app.state.lunar_calculator = SkyfieldLunarCalculator()
+                    app.state.solar_eclipse_local = UsnoSolarEclipseLocal(
+                        events_http,
+                        RedisCache(redis, redis_settings.cache_default_ttl_seconds),
+                        rate_limiter=usno_rate_limiter,
+                    )
+                    app.state.explanations = JsonExplanationCatalog()
                     app.state.nasa_http = nasa_http
                     app.state.nasa_api_key = nasa_settings.nasa_api_key
                     app.state.nasa_timeout_seconds = nasa_timeout
@@ -250,6 +276,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             finally:
                 await engine.dispose()
     finally:
+        await subscriptions.aclose()
         await redis.aclose()
 
 

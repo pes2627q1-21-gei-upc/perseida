@@ -58,11 +58,13 @@ async def test_tg146_unavailable_redis_reads_as_a_miss_and_logs(
     redis = _redis()
     redis.get.side_effect = RedisConnectionError("down")
     cache = RedisCache(cast(Any, redis), default_ttl_seconds=60)
+    key = "eclipse:local:2026-08-12:41.4:2.2"
 
     with caplog.at_level(logging.WARNING):
-        assert await cache.get("apod:today") is None
+        assert await cache.get(key) is None
 
-    assert "Redis unavailable reading apod:today" in caplog.text
+    assert "Redis unavailable reading" in caplog.text
+    assert key not in caplog.text
 
 
 async def test_tg146_unavailable_redis_does_not_fail_writes(
@@ -71,8 +73,10 @@ async def test_tg146_unavailable_redis_does_not_fail_writes(
     redis = _redis()
     redis.set.side_effect = RedisConnectionError("down")
     cache = RedisCache(cast(Any, redis), default_ttl_seconds=60)
+    key = "eclipse:local:2026-08-12:41.4:2.2"
 
     with caplog.at_level(logging.WARNING):
-        await cache.set("apod:today", "value")
+        await cache.set(key, "value")
 
-    assert "Redis unavailable writing apod:today" in caplog.text
+    assert "Redis unavailable writing" in caplog.text
+    assert key not in caplog.text

@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from sqlalchemy import (
     CheckConstraint,
@@ -16,6 +16,7 @@ from sqlalchemy import (
     Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 # The location as a PostGIS ``geography``. The spatial index is built on this
@@ -82,6 +83,12 @@ class AstronomicalEventRow(SQLModel, table=True):
     )
     source_url: str | None = Field(
         default=None, sa_column=Column(Text(), nullable=True)
+    )
+    # Technical data of the event (TG-55): one object per category, NULL when
+    # the source gave none (``none_as_null``: None is SQL NULL, not JSON null).
+    # Never filtered on, so it has no index.
+    technical_data: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSONB(none_as_null=True), nullable=True)
     )
     # Filled in by PostgreSQL.
     created_at: datetime | None = Field(default=None, sa_column=_timestamptz_now())

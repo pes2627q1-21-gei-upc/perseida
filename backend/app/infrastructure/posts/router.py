@@ -1,8 +1,12 @@
+import json
 import uuid
 from typing import Annotated, Any, Self
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import ValidationError as PydanticValidationError
+from starlette.datastructures import UploadFile
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
 from app.application.shared.error_codes import (
@@ -11,7 +15,10 @@ from app.application.shared.error_codes import (
     INVALID_SESSION,
 )
 from app.domain.posts.errors import (
+    IMAGE_TOO_LARGE,
+    INVALID_IMAGE,
     POST_FORBIDDEN,
+    POST_IMAGE_MAX_BYTES,
     POST_MAX_LENGTH,
     POST_NOT_FOUND,
     POST_TEXT_EMPTY,
@@ -131,6 +138,13 @@ class PostResponse(BaseModel):
     edited_at: AwareDatetime | None = Field(
         ..., description="Última edició; `null` si no s'ha editat mai"
     )
+    image_url: str | None = Field(
+        ...,
+        description=(
+            "Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per "
+            "nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
+        ),
+    )
 
     @classmethod
     def build(cls, post: Post) -> Self:
@@ -140,6 +154,7 @@ class PostResponse(BaseModel):
             text=post.text,
             created_at=post.created_at,
             edited_at=post.edited_at,
+            image_url=None if post.image_path is None else f"/media/{post.image_path}",
         )
 
 
@@ -165,33 +180,153 @@ def _author(user: User) -> PostAuthor:
     return PostAuthor(id=user.id, name=user.display_name)
 
 
+_MB = POST_IMAGE_MAX_BYTES // (1024 * 1024)
+# The body of the POST is read by hand: multipart (with the image, TG-96) or JSON
+# (the app versions already installed), so OpenAPI is told both shapes here.
+_CREATE_BODY: dict[str, Any] = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["text"],
+                    # Like the JSON body (extra="forbid"): any other part is refused.
+                    "additionalProperties": False,
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "description": "Text pla de la publicació.",
+                        },
+                        "client_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Clau d'idempotència, com al cos JSON.",
+                        },
+                        "image": {
+                            "type": "string",
+                            "format": "binary",
+                            "description": (
+                                f"Imatge opcional: JPEG, PNG o WebP de fins a {_MB} MB."
+                            ),
+                        },
+                    },
+                }
+            },
+            "application/json": {"schema": PostCreateRequest.model_json_schema()},
+        },
+    }
+}
+
+
+def _invalid_field(field: str, kind: str, message: str) -> RequestValidationError:
+    return RequestValidationError(
+        [{"type": kind, "loc": ("body", field), "msg": message, "input": None}],
+        body={field: None},
+    )
+
+
+def _json_or_none(raw: bytes) -> object:
+    # The error handler names the wrong fields from the body it was sent.
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+_FORM_PARTS = frozenset({"text", "image", "client_id"})
+
+
+def _form_client_id(value: UploadFile | str | None) -> uuid.UUID | None:
+    if value is None:
+        return None
+    try:
+        if isinstance(value, str):
+            return uuid.UUID(value)
+    except ValueError:
+        pass
+    raise _invalid_field("client_id", "uuid_parsing", "client_id must be a UUID")
+
+
+async def _read_new_post(
+    request: Request,
+) -> tuple[str, bytes | None, uuid.UUID | None]:
+    """The text and the optional image of a new post, from a form or from JSON."""
+    content_type = request.headers.get("content-type", "")
+    if not content_type.startswith("multipart/form-data"):
+        raw = await request.body()
+        try:
+            body = PostCreateRequest.model_validate_json(raw)
+        except PydanticValidationError as exc:
+            raise RequestValidationError(
+                [{**error, "loc": ("body", *error["loc"])} for error in exc.errors()],
+                body=_json_or_none(raw),
+            ) from exc
+        return body.text, None, body.client_id
+    # A form with more parts than the known ones is refused (400) before reading.
+    async with request.form(max_files=1, max_fields=2) as form:
+        # Like the JSON body (extra="forbid"): another name, or the same one twice,
+        # is refused instead of dropped, so a misnamed photo is never lost with a 201.
+        for name in form:
+            if name not in _FORM_PARTS:
+                raise _invalid_field(name, "extra_forbidden", "Unknown form part")
+            if len(form.getlist(name)) > 1:
+                raise _invalid_field(name, "too_long", "Part must appear only once")
+        text = form.get("text")
+        image = form.get("image")
+        if not isinstance(text, str):
+            raise _invalid_field("text", "string_type", "Text must be a form field")
+        client_id = _form_client_id(form.get("client_id"))
+        if image is None:
+            return text, None, client_id
+        if not isinstance(image, UploadFile):
+            raise _invalid_field("image", "file_type", "Image must be a file")
+        # One byte over the limit is enough to know it is too large.
+        return text, await image.read(POST_IMAGE_MAX_BYTES + 1), client_id
+
+
 @router.post(
     "/events/{event_id}/posts",
     operation_id="create_event_post",
     response_model=PostResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Publica un text en un esdeveniment",
-    description="Crea una publicació de text de la usuària de la sessió.",
+    description=(
+        "Crea una publicació de la usuària de la sessió. Amb `multipart/form-data` "
+        "pot portar una imatge (`image`), que el servidor redimensiona a un costat "
+        "màxim de 2048 px i torna a codificar sense metadades (TG-96); amb JSON, "
+        "només text."
+    ),
     response_description="La publicació creada.",
+    openapi_extra=_CREATE_BODY,
     responses={
         **_SESSION_ERRORS,
         400: _UNREADABLE_BODY,
         404: _EVENT_NOT_FOUND,
-        422: _problem(_INVALID_TEXT),
+        413: _problem(f"La imatge passa de {_MB} MB (`{IMAGE_TOO_LARGE}`)."),
+        422: _problem(
+            f"{_INVALID_TEXT} La imatge no és un JPEG, PNG o WebP vàlid "
+            f"(`{INVALID_IMAGE}`)."
+        ),
         429: _RATE_LIMITED,
+        503: _problem(
+            f"{_SESSION_ERRORS[503]['description']} No es pot desar la imatge "
+            "(`MEDIA_UNAVAILABLE`)."
+        ),
     },
 )
 async def create_event_post(
     event_id: uuid.UUID,
-    body: PostCreateRequest,
+    request: Request,
     session: CurrentSessionDep,
     users: UserServiceDep,
     posts: PostServiceDep,
 ) -> PostResponse:
-    """Crea una publicació a l'esdeveniment."""
+    """Crea una publicació a l'esdeveniment, amb una imatge opcional."""
     user = await users.get_profile(session.sub)
+    text, image, client_id = await _read_new_post(request)
     post = await posts.create_post(
-        event_id, _author(user), body.text, client_id=body.client_id
+        event_id, _author(user), text, image, client_id=client_id
     )
     return PostResponse.build(post)
 
@@ -284,9 +419,10 @@ async def update_post(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Esborra una publicació pròpia",
     description=(
-        "Esborra la publicació. Només ho pot fer l'autora. Amb "
+        "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb "
         "`client_updated_at`, només s'esborra si la publicació no s'ha canviat "
-        "després (last-write-wins)."
+        "després (last-write-wins). Si la imatge no es pot esborrar, la publicació "
+        "es manté i es pot tornar a provar."
     ),
     response_description="Publicació esborrada.",
     response_class=Response,
@@ -298,6 +434,10 @@ async def update_post(
             "(`VALIDATION_ERROR`)."
         ),
         429: _WRITE_RATE_LIMITED,
+        503: _problem(
+            f"{_SESSION_ERRORS[503]['description']} No es pot esborrar la imatge "
+            "(`MEDIA_UNAVAILABLE`); la publicació es manté."
+        ),
     },
 )
 async def delete_post(

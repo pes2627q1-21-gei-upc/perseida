@@ -264,3 +264,109 @@ async def test_an_author_without_display_name_is_read_without_name(
     assert fetched is not None
     assert fetched.author.name is None
     assert [p.author.name for p in page.posts if p.id == post.id] == [None]
+
+
+async def test_tg96_the_path_of_the_image_is_stored_and_read_back(
+    post_repo: SqlPostRepository,
+    user_repo: SqlUserRepository,
+    event_repo: SqlEventRepository,
+) -> None:
+    user = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Pau")
+    event = await _create_test_event(event_repo)
+    author = PostAuthor(id=user.id, name="Pau")
+    with_image = await post_repo.create(
+        Post.create(
+            event_id=event.id, author=author, text="Saturn", image_path="posts/s.jpg"
+        )
+    )
+    without = await post_repo.create(
+        Post.create(event_id=event.id, author=author, text="Núvols")
+    )
+
+    fetched = await post_repo.get_by_id(with_image.id)
+    page = await post_repo.list_by_event(event.id)
+
+    assert fetched is not None
+    assert fetched.image_path == "posts/s.jpg"
+    assert {p.id: p.image_path for p in page.posts} == {
+        with_image.id: "posts/s.jpg",
+        without.id: None,
+    }
+
+
+async def test_tg96_editing_the_text_keeps_the_image(
+    post_repo: SqlPostRepository,
+    user_repo: SqlUserRepository,
+    event_repo: SqlEventRepository,
+) -> None:
+    user = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Pau")
+    event = await _create_test_event(event_repo)
+    post = await post_repo.create(
+        Post.create(
+            event_id=event.id,
+            author=PostAuthor(id=user.id, name="Pau"),
+            text="Saturn",
+            image_path="posts/s.jpg",
+        )
+    )
+
+    await post_repo.update(post.edit("Saturn i els anells"))
+
+    fetched = await post_repo.get_by_id(post.id)
+    assert fetched is not None
+    assert fetched.image_path == "posts/s.jpg"
+
+
+# --- hidden by moderation: TG-740 criteri 3 ------------------------------------
+
+
+async def _hide(factory: async_sessionmaker[AsyncSession], post: Post) -> None:
+    async with factory() as session:
+        await session.execute(
+            text("UPDATE posts SET hidden_at = now() WHERE id = :id"), {"id": post.id}
+        )
+        await session.commit()
+
+
+async def test_tg740_a_hidden_post_is_not_found(
+    post_repo: SqlPostRepository,
+    user_repo: SqlUserRepository,
+    event_repo: SqlEventRepository,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    # Not found for everyone, its author too: editing and deleting it answer 404.
+    user = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Aina")
+    event = await _create_test_event(event_repo)
+    post = await post_repo.create(
+        Post.create(
+            event_id=event.id, author=PostAuthor(id=user.id, name="Aina"), text="1"
+        )
+    )
+
+    await _hide(session_factory, post)
+
+    assert await post_repo.get_by_id(post.id) is None
+
+
+async def test_tg740_a_hidden_post_leaves_the_list_of_the_event(
+    post_repo: SqlPostRepository,
+    user_repo: SqlUserRepository,
+    event_repo: SqlEventRepository,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    user = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Aina")
+    event = await _create_test_event(event_repo)
+    author = PostAuthor(id=user.id, name="Aina")
+    hidden = await post_repo.create(
+        Post.create(event_id=event.id, author=author, text="1", now=NOW)
+    )
+    visible = await post_repo.create(
+        Post.create(
+            event_id=event.id, author=author, text="2", now=NOW + timedelta(seconds=1)
+        )
+    )
+
+    await _hide(session_factory, hidden)
+
+    page = await post_repo.list_by_event(event_id=event.id, limit=10)
+    assert [post.id for post in page.posts] == [visible.id]

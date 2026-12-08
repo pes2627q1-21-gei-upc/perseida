@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
@@ -238,5 +239,39 @@ describe('PostItem, report (TG-80 criteris 1 i 3)', () => {
 
     expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
+  });
+});
+
+describe('PostItem, the photo of a post (TG-96)', () => {
+  it('TG-96 shows the photo under the text, from the API, named after its author', async () => {
+    await renderItem(makePost(1, { image_url: '/media/posts/a.jpg' }), false);
+
+    const photo = screen.getByLabelText('Foto de la publicació de Ana');
+    expect(photo.props.source).toEqual({ uri: 'http://api.test/media/posts/a.jpg' });
+  });
+
+  it('TG-96 keeps the proportion of the photo once it loads, 4:3 until then', async () => {
+    await renderItem(makePost(1, { image_url: '/media/posts/a.jpg' }), false);
+    const photo = () => screen.getByLabelText('Foto de la publicació de Ana');
+    const ratio = () => StyleSheet.flatten(photo().props.style).aspectRatio;
+    expect(ratio()).toBe(4 / 3);
+
+    await fireEvent(photo(), 'load', { nativeEvent: { source: { width: 0, height: 0 } } });
+    expect(ratio()).toBe(4 / 3);
+
+    await fireEvent(photo(), 'load', { nativeEvent: { source: { width: 1600, height: 900 } } });
+    expect(ratio()).toBe(16 / 9);
+  });
+
+  it('TG-96 a post without photo shows none', async () => {
+    await renderItem(makePost(1), false);
+
+    expect(screen.queryByLabelText(/^Foto de la publicació/)).toBeNull();
+  });
+
+  it('TG-96 never loads a photo from outside the media of the API', async () => {
+    await renderItem(makePost(1, { image_url: 'https://evil.test/a.jpg' }), false);
+
+    expect(screen.queryByLabelText(/^Foto de la publicació/)).toBeNull();
   });
 });

@@ -26,7 +26,14 @@ from tests.unit.infrastructure.posts.test_posts_router import (
     _post,
 )
 
-POST_RESPONSE_FIELDS = {"id", "author", "text", "created_at", "edited_at"}
+POST_RESPONSE_FIELDS = {
+    "id",
+    "author",
+    "text",
+    "created_at",
+    "edited_at",
+    "image_url",
+}
 
 
 def _iso(minutes: int) -> str:

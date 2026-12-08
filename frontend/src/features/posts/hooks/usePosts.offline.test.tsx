@@ -89,7 +89,7 @@ describe('useCreatePost without connection (TG-66)', () => {
     const { result } = await renderHook(() => useCreatePost(EVENT_ID), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync('Es veu Júpiter');
+      await result.current.mutateAsync({ text: 'Es veu Júpiter' });
     });
 
     const [request] = sent().filter((r) => r.method === 'POST');
@@ -105,7 +105,7 @@ describe('useCreatePost without connection (TG-66)', () => {
     const { result } = await renderHook(() => useCreatePost(EVENT_ID), { wrapper });
 
     await act(async () => {
-      result.current.mutate('Es veu Júpiter');
+      result.current.mutate({ text: 'Es veu Júpiter' });
     });
 
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
@@ -121,12 +121,27 @@ describe('useCreatePost without connection (TG-66)', () => {
     expect(sent()).toHaveLength(0);
   });
 
+  it('offline, a post with a photo is not queued: it fails so the form keeps it', async () => {
+    onlineManager.setOnline(false);
+    failForTheNetwork();
+    const { result } = await renderHook(() => useCreatePost(EVENT_ID), { wrapper });
+    const image = { uri: 'file:///saturn.jpg', name: 'saturn.jpg', type: 'image/jpeg' };
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({ text: 'Saturn', image })).rejects.toMatchObject({
+        kind: 'network',
+      });
+    });
+
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it('online, queues it with the same client_id when the call fails for the network', async () => {
     failForTheNetwork();
     const { result } = await renderHook(() => useCreatePost(EVENT_ID), { wrapper });
 
     await act(async () => {
-      result.current.mutate('Es veu Júpiter');
+      result.current.mutate({ text: 'Es veu Júpiter' });
     });
 
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));

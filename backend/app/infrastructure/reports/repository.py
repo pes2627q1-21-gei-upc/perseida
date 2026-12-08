@@ -20,6 +20,7 @@ from app.domain.reports.models import (
 )
 from app.domain.shared.errors import ConflictError, NotFoundError
 from app.infrastructure.persistence.errors import database_errors
+from app.infrastructure.reports.content import hide_content
 from app.infrastructure.reports.tables import ContentReportRow
 
 _UNIQUE_REPORT = "uq_content_reports_reporter_content"
@@ -95,6 +96,12 @@ class SqlContentReportRepository:
         with database_errors():
             async with self._session_factory() as session, session.begin():
                 row = (await session.execute(statement)).scalar_one_or_none()
+                # In the same transaction: a resolution that loses the race hides
+                # nothing, and a reviewed report never leaves the content visible.
+                if row is not None and report.hides_content:
+                    await session.execute(
+                        hide_content(report.content_type, report.content_id)
+                    )
         if row is not None:
             return _to_domain(row)
         if await self.get(report.id) is None:
