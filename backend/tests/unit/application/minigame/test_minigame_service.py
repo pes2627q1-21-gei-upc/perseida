@@ -42,6 +42,7 @@ from tests.fakes.minigame import (
     FakeChallengeAudience,
     FakeQuestionBank,
     InMemoryChallengeRepository,
+    RecordingAnnouncer,
 )
 
 STRANGER_ID = question_id(999)
@@ -82,8 +83,16 @@ def log() -> FakeActivityLog:
 
 
 @pytest.fixture
+def announcer() -> RecordingAnnouncer:
+    return RecordingAnnouncer()
+
+
+@pytest.fixture
 def service(
-    clock: Clock, repo: InMemoryChallengeRepository, log: FakeActivityLog
+    clock: Clock,
+    repo: InMemoryChallengeRepository,
+    log: FakeActivityLog,
+    announcer: RecordingAnnouncer,
 ) -> MinigameService:
     ids = iter(uuid.UUID(int=n) for n in range(1, 100))
     return MinigameService(
@@ -91,6 +100,7 @@ def service(
         repo,
         FakeChallengeAudience((CHALLENGER_ID, OPPONENT_ID)),
         log,
+        announcer=announcer,
         clock=clock,
         rng=random.Random(7),
         new_id=lambda: next(ids),
@@ -388,3 +398,40 @@ async def test_c2_answers_sent_twice_at_once_count_once(
 
 async def test_c4_without_plays_there_is_no_record(service: MinigameService) -> None:
     assert await service.best_score(OPPONENT_ID) is None
+
+
+# --- Messages in the direct chat (TG-97, PR 2) -----------------------------------
+
+
+async def test_c1_a_new_challenge_is_posted_in_the_conversation(
+    service: MinigameService, announcer: RecordingAnnouncer
+) -> None:
+    view = await service.challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    assert announcer.sent == [view.challenge]
+
+
+async def test_c1_a_refused_challenge_is_not_posted(
+    service: MinigameService, announcer: RecordingAnnouncer
+) -> None:
+    with pytest.raises(BusinessRuleViolation):
+        await service.challenge(CHALLENGER_ID, STRANGER_ID)
+
+    assert announcer.sent == []
+
+
+async def test_c3_the_result_is_posted_when_both_have_played_by_the_last_one(
+    service: MinigameService, announcer: RecordingAnnouncer, clock: Clock
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(service, OPPONENT_ID, challenge_id, 5)
+
+    assert announcer.results == []
+
+    clock.now = CREATED_AT + timedelta(minutes=10)
+    await _play(service, CHALLENGER_ID, challenge_id, 8)
+
+    [(challenge, sender_id)] = announcer.results
+    assert sender_id == CHALLENGER_ID
+    assert challenge.is_complete
+    assert challenge.id == challenge_id

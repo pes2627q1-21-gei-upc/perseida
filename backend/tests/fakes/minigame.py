@@ -94,3 +94,17 @@ class FakeChallengeAudience:
         self, challenger_id: uuid.UUID, opponent_id: uuid.UUID
     ) -> bool:
         return frozenset((challenger_id, opponent_id)) in self.pairs
+
+
+class RecordingAnnouncer:
+    """``ChallengeAnnouncer`` that records what it was told."""
+
+    def __init__(self) -> None:
+        self.sent: list[Challenge] = []
+        self.results: list[tuple[Challenge, uuid.UUID]] = []
+
+    async def challenge_sent(self, challenge: Challenge) -> None:
+        self.sent.append(challenge)
+
+    async def result_ready(self, challenge: Challenge, sender_id: uuid.UUID) -> None:
+        self.results.append((challenge, sender_id))
