@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import type { Language } from '../../../shared/i18n';
 import { sendOrQueue } from '../../offline/sendOrQueue';
@@ -51,14 +52,16 @@ function utcToday(): string {
  * foreground on another day (timers do not run in the background).
  */
 export function useQuizToday(lang: Language) {
-  const query = useQuery<QuizToday, AppError>({
-    queryKey: quizKeys.today(lang),
-    queryFn: () => getQuizToday(lang),
-    staleTime: FIVE_MINUTES_MS,
-    // One retry, and only when the error is transient (network, 408, 429, 5xx).
-    retry: (failureCount, error) => failureCount < 1 && error.retryable,
-    refetchInterval: () => msUntilNextUtcDay() + NEW_DAY_MARGIN_MS,
-  });
+  const query = offlineAware(
+    useQuery<QuizToday, AppError>({
+      queryKey: quizKeys.today(lang),
+      queryFn: () => getQuizToday(lang),
+      staleTime: FIVE_MINUTES_MS,
+      // One retry, and only when the error is transient (network, 408, 429, 5xx).
+      retry: (failureCount, error) => failureCount < 1 && error.retryable,
+      refetchInterval: () => msUntilNextUtcDay() + NEW_DAY_MARGIN_MS,
+    }),
+  );
   const { data, refetch } = query;
 
   useEffect(() => {

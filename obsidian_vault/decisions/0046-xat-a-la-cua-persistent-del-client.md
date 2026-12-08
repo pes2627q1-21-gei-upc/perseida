@@ -50,6 +50,7 @@ El servidor ja deduplica els missatges pel `client_message_id`: el xat ho fa amb
 - **Ordre global:** un missatge de xat en reintent amb espera atura les escriptures d'altres features fins que s'esgoten els intents.
 - **Web sense aïllament entre orígens** (Safari, sense COOP/COEP): el magatzem és en memòria i la cua no sobreviu a un reinici. Acceptat per la persona (05/12/2026) i documentat aquí; es tanca quan la web tingui SQLite.
 - **Timeout amb socket obert:** un ack perdut sense desconnexió deixa el missatge `sending` fins al següent `open`, foreground o online. No es força cap reconnexió.
+- **El xat encuat només surt amb una pantalla de xat oberta:** si la connexió torna, o s'obre l'app, sense entrar a cap xat, els missatges esperen `pending`. No compleix del tot el criteri 3 de TG-66 i cal acordar-ho amb el PO. Decidit per la persona a la review de les PR #249 i #250 (08/12/2026).
 - **`PERMANENT_CODES` és una llista al client.** El servidor no indica la reintentabilitat per al client; es decidirà en una PR futura si cal.
 
 ## Alternatives descartades
