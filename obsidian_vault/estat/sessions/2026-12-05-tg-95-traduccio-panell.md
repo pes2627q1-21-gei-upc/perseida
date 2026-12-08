@@ -43,7 +43,7 @@ Fusionat `develop` a la branca de la PR #256: un sol conflicte, al frontmatter d
 
 ## Actualització 2026-12-08: criteri 9
 
-Comprovat a la web amb una API falsa local: 360 i 1366 px, quatre temes (forçats temporalment), text doblat i desplegable obert. Contrast calculat des dels tokens (sense el blur): text 9,47:1 com a mínim, idioma seleccionat 5,80:1, anell de focus 4,18:1. S'ha trobat i corregit [[2026-12-08-tg-95-sortir-tapa-desplegable]]. Queda el criteri 8 amb un lector de pantalla real.
+Comprovat a la web amb una API falsa local: 360 i 1366 px, quatre temes (forçats temporalment), text doblat i desplegable obert. Contrast calculat des dels tokens (sense el blur): text 9,47:1 com a mínim, idioma seleccionat 5,80:1, anell de focus 4,18:1. S'ha trobat i corregit [[2026-12-08-tg-95-sortir-tapa-desplegable]]. El criteri 8, amb un lector de pantalla real, l'ha comprovat Raquel (08/12/2026).
 
 ## Pendent
 
