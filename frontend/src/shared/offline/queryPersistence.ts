@@ -2,7 +2,13 @@
 // whitelisted queries go to the `query_cache` table of the offline database, per person, and are
 // hydrated back into the client after a restart. Only the successful answers are stored; the
 // rows of a person are removed with the rest of the offline data on logout (wipeOfflineDb).
-import { dehydrate, hydrate, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import {
+  dehydrate,
+  hydrate,
+  type Query,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 
 import { isOfflineStoragePersistent, openOfflineDb } from './db';
 
@@ -20,6 +26,9 @@ export const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
   ['profile', 'me'],
   ['achievements', 'me'],
   ['users', 'me'],
+  ['events', 'subscriptions'],
+  ['chat', 'rooms'],
+  ['direct-chat', 'conversations'],
 ];
 
 const USER_KEY = JSON.stringify(['users', 'me']);
@@ -32,28 +41,37 @@ export function isPersistedQuery(queryKey: QueryKey): boolean {
   );
 }
 
+/** Writes the answer of one query of the whitelist to the database of the person. */
+function store(queryClient: QueryClient, userId: string, query: Query): void {
+  if (!isPersistedQuery(query.queryKey)) return;
+  const data = JSON.stringify(
+    dehydrate(queryClient, { shouldDehydrateQuery: (q) => q.queryHash === query.queryHash }),
+  );
+  const updatedAt = new Date(query.state.dataUpdatedAt).toISOString();
+  void openOfflineDb()
+    .then((db) =>
+      db.runAsync(
+        'INSERT OR REPLACE INTO query_cache (user_id, key, data, updated_at) VALUES (?, ?, ?, ?)',
+        [userId, JSON.stringify(query.queryKey), data, updatedAt],
+      ),
+    )
+    .catch(() => undefined);
+}
+
 /**
- * Writes every successful answer of the whitelist to the database of the person. Returns how to
- * stop. Without persistent storage (web without cross-origin isolation) it does nothing.
+ * Writes every successful answer of the whitelist to the database of the person, starting with the
+ * ones already loaded: `users.me` always is, as the person is only known once it answered. Returns
+ * how to stop. Without persistent storage (web without cross-origin isolation) it does nothing.
  */
 export function persistQueries(queryClient: QueryClient, userId: string): () => void {
   if (!isOfflineStoragePersistent()) return () => undefined;
-  return queryClient.getQueryCache().subscribe((event) => {
+  const cache = queryClient.getQueryCache();
+  for (const query of cache.getAll()) {
+    if (query.state.status === 'success') store(queryClient, userId, query);
+  }
+  return cache.subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return;
-    const { query } = event;
-    if (!isPersistedQuery(query.queryKey)) return;
-    const data = JSON.stringify(
-      dehydrate(queryClient, { shouldDehydrateQuery: (q) => q.queryHash === query.queryHash }),
-    );
-    const updatedAt = new Date(query.state.dataUpdatedAt).toISOString();
-    void openOfflineDb()
-      .then((db) =>
-        db.runAsync(
-          'INSERT OR REPLACE INTO query_cache (user_id, key, data, updated_at) VALUES (?, ?, ?, ?)',
-          [userId, JSON.stringify(query.queryKey), data, updatedAt],
-        ),
-      )
-      .catch(() => undefined);
+    store(queryClient, userId, event.query);
   });
 }
 

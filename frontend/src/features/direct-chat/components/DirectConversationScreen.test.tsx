@@ -169,6 +169,12 @@ describe('TG-65 direct conversation safety and recovery', () => {
     expect(screen.getByText('Reconnectant…')).toHaveProp('accessibilityLiveRegion', 'polite');
   });
 
+  it('shows no reconnection notice once the connection is back (review de la PR #250)', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), status: 'open' });
+    await renderScreen();
+    expect(screen.queryByText('Reconnectant…')).toBeNull();
+  });
+
   it('offers reconnection when the live session is closed', async () => {
     const reconnect = jest.fn();
     mockLive.mockReturnValue({ ...mockLive(), status: 'closed', reconnect });
