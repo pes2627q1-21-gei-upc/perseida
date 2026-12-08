@@ -1,7 +1,15 @@
 module.exports = {
   root: true,
   env: { node: true },
-  ignorePatterns: ['metro.config.js', 'tailwind.config.js', 'coverage/'],
+  ignorePatterns: [
+    'metro.config.js',
+    'tailwind.config.js',
+    'coverage/',
+    'dist/',
+    'android/',
+    'playwright-report/',
+    'test-results/',
+  ],
   extends: [
     'eslint:recommended',
     'plugin:@typescript-eslint/recommended',
