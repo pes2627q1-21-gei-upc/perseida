@@ -222,3 +222,20 @@ describe('tg81 addMessage: the moderation status of a message it already has (TG
     expect(addMessage(before, pendingM3)).toBe(before);
   });
 });
+
+describe('tg81 addMessage: a copy without a known moderation status changes nothing (TG-81)', () => {
+  const pendingM3 = { ...m3, moderation_status: 'pending' } as ChatMessage;
+
+  it.each([
+    ['without a status', undefined],
+    ['with an unknown status', 'rejected'],
+    ['with a status that is not a string', 1],
+  ])('tg81 moderation status: a known id %s keeps its status', (_, status) => {
+    const before = makeHistoryData([[m4, pendingM3], [m2]]) as History;
+
+    const next = addMessage(before, { ...m3, moderation_status: status } as unknown as ChatMessage);
+
+    expect(next).toBe(before);
+    expect(next?.pages[0]?.messages[1]?.moderation_status).toBe('pending');
+  });
+});

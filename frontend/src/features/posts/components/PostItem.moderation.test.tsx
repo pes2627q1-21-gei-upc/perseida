@@ -133,3 +133,19 @@ describe('tg81 PostItem: the author sees the moderation status of her post (TG-8
     expectNoStatus();
   });
 });
+
+describe('tg81 PostItem: the status of her post is an element of its own (TG-81)', () => {
+  it.each([
+    ['pending', PENDING],
+    ['in_review', IN_REVIEW],
+  ] as const)(
+    'tg81 post: her own post %s has one element a screen reader reads with its status',
+    async (status, text) => {
+      await renderItem(makePost(1, { moderation_status: status }), true);
+
+      const notes = screen.queryAllByLabelText(`${text}. ${ONLY_YOU}`);
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toHaveProp('accessible', true);
+    },
+  );
+});

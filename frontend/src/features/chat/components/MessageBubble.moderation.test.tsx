@@ -120,3 +120,27 @@ describe('tg81 MessageBubble: the author sees the moderation status of her messa
     expect(bubble(item.key)).toHaveProp('accessibilityLabel', 'Tu: Hola. Enviant');
   });
 });
+
+describe('tg81 MessageBubble: the status is read once, as part of the bubble (TG-81)', () => {
+  it.each([
+    ['pending', PENDING],
+    ['in_review', IN_REVIEW],
+  ] as const)(
+    'tg81 bubble: mine %s has no other element inside it that reads its status',
+    async (status, text) => {
+      const item = messageItem(status, true);
+      await render(<MessageBubble item={item} />);
+
+      expect(screen.queryAllByLabelText(`${text}. ${ONLY_YOU}`, HIDDEN)).toHaveLength(0);
+      expect(screen.queryAllByText(text)).toHaveLength(0);
+      // The note itself, like the menu of the bubble: neither an element nor read (iOS, Android).
+      const note = screen.getByText(text, HIDDEN).parent;
+      expect(note).toHaveProp('accessible', false);
+      expect(note).toHaveProp('accessibilityElementsHidden', true);
+      expect(note).toHaveProp('importantForAccessibility', 'no-hide-descendants');
+      expect(screen.getByLabelText(`Tu, ${TIME}: Missatge 1. ${text}. ${ONLY_YOU}`)).toBe(
+        bubble(item.key),
+      );
+    },
+  );
+});

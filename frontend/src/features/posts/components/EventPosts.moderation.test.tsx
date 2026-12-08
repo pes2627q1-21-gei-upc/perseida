@@ -19,6 +19,8 @@ jest.mock('expo-secure-store', () => {
 // The private channel of the shared connection: the test sends the frames itself.
 const mockSocket = {
   listeners: new Set<(frame: ServerFrame) => void>(),
+  /** Renders that asked for the connection: none while no post of hers waits (TG-81). */
+  uses: 0,
   // Stable, like the real one: the hooks re-subscribe whenever its identity changes.
   subscribePrivate: (listener: (frame: ServerFrame) => void) => {
     mockSocket.listeners.add(listener);
@@ -26,15 +28,18 @@ const mockSocket = {
   },
 };
 jest.mock('../../../shared/realtime', () => ({
-  useSocket: () => ({
-    status: 'open',
-    error: null,
-    reconnect: jest.fn(),
-    send: jest.fn(),
-    sendEphemeral: jest.fn(),
-    subscribe: jest.fn(() => () => undefined),
-    subscribePrivate: mockSocket.subscribePrivate,
-  }),
+  useSocket: () => {
+    mockSocket.uses += 1;
+    return {
+      status: 'open',
+      error: null,
+      reconnect: jest.fn(),
+      send: jest.fn(),
+      sendEphemeral: jest.fn(),
+      subscribe: jest.fn(() => () => undefined),
+      subscribePrivate: mockSocket.subscribePrivate,
+    };
+  },
 }));
 
 /** Same id as the author of `makePost`: those posts are the ones of the session. */
@@ -53,8 +58,17 @@ const MAX_READS = 5;
 
 let client: QueryClient;
 
-/** `/api/users/me` answers with ME; the posts, with the status of the current read. */
-function mockApi(statusOfRead: (read: number) => 'pending' | 'approved') {
+/** Someone else: her posts never open the connection. */
+const PAU = { id: '01a1bd9a-0000-7000-8000-0000000000bb', name: 'Pau' };
+
+/**
+ * `/api/users/me` answers with ME; the posts, with the status of the current read and the given
+ * fields.
+ */
+function mockApi(
+  statusOfRead: (read: number) => 'pending' | 'in_review' | 'approved',
+  fields: Record<string, unknown> = {},
+) {
   let reads = 0;
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
@@ -63,7 +77,7 @@ function mockApi(statusOfRead: (read: number) => 'pending' | 'approved') {
     if (pathname !== POSTS_PATH || reads >= MAX_READS) throw new Error(`unexpected ${pathname}`);
     reads += 1;
     return jsonResponse({
-      items: [makePost(1, { moderation_status: statusOfRead(reads) })],
+      items: [makePost(1, { moderation_status: statusOfRead(reads), ...fields })],
       next_cursor: null,
     });
   });
@@ -74,6 +88,7 @@ const emit = (frame: ServerFrame) => mockSocket.listeners.forEach((listener) => 
 beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   mockSocket.listeners.clear();
+  mockSocket.uses = 0;
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
 });
 afterEach(() => {
@@ -95,7 +110,7 @@ const verdictOnPost = (contentType = 'post'): ServerFrame => ({
 
 describe('tg81 EventPosts: the verdict on a post of the author arrives live (TG-81)', () => {
   it('tg81 event posts: a moderation.status of a post reads the posts of the event again', async () => {
-    const reads = mockApi(() => 'approved');
+    const reads = mockApi(() => 'pending');
     await renderPosts();
     expect(await screen.findByText('Publicació 1')).toBeTruthy();
     expect(reads()).toBe(1);
@@ -106,7 +121,7 @@ describe('tg81 EventPosts: the verdict on a post of the author arrives live (TG-
   });
 
   it('tg81 event posts: a moderation.status of a chat message does not read the posts again', async () => {
-    const reads = mockApi(() => 'approved');
+    const reads = mockApi(() => 'pending');
     await renderPosts();
     expect(await screen.findByText('Publicació 1')).toBeTruthy();
     expect(mockSocket.listeners.size).toBe(1);
@@ -127,5 +142,67 @@ describe('tg81 EventPosts: the verdict on a post of the author arrives live (TG-
       expect(screen.queryByText(PENDING, { includeHiddenElements: true })).toBeNull(),
     );
     expect(screen.getByText('Publicació 1')).toBeTruthy();
+  });
+});
+
+describe('tg81 EventPosts: the connection only while a post of hers waits (TG-81)', () => {
+  /** Her own posts show their actions once the session owner is known. */
+  const ownerKnown = () => screen.findByRole('button', { name: 'Edita' });
+
+  it('tg81 event posts: with her posts approved the connection is not opened', async () => {
+    mockApi(() => 'approved');
+    await renderPosts();
+    expect(await ownerKnown()).toBeTruthy();
+
+    expect(mockSocket.uses).toBe(0);
+    expect(mockSocket.listeners.size).toBe(0);
+  });
+
+  it.each(['pending', 'in_review'] as const)(
+    'tg81 event posts: a post %s of someone else does not open the connection',
+    async (status) => {
+      mockApi(() => status, { author: PAU });
+      await renderPosts();
+      expect(await screen.findByRole('button', { name: 'Més accions' })).toBeTruthy();
+
+      expect(mockSocket.uses).toBe(0);
+      expect(mockSocket.listeners.size).toBe(0);
+    },
+  );
+
+  it.each(['pending', 'in_review'] as const)(
+    'tg81 event posts: a post %s of hers opens the connection and listens to it',
+    async (status) => {
+      mockApi(() => status);
+      await renderPosts();
+      expect(await ownerKnown()).toBeTruthy();
+
+      expect(mockSocket.uses).toBeGreaterThan(0);
+      expect(mockSocket.listeners.size).toBe(1);
+    },
+  );
+
+  it('tg81 event posts: her approved post with an edit waiting listens and reads the posts again', async () => {
+    const reads = mockApi(() => 'approved', {
+      pending_revision: { text: 'Text nou', status: 'pending' },
+    });
+    await renderPosts();
+    expect(await ownerKnown()).toBeTruthy();
+    expect(mockSocket.listeners.size).toBe(1);
+
+    await act(async () => emit(verdictOnPost()));
+
+    await waitFor(() => expect(reads()).toBe(2));
+  });
+
+  it('tg81 event posts: once her post is approved the connection is let go', async () => {
+    mockApi((read) => (read === 1 ? 'pending' : 'approved'));
+    await renderPosts();
+    expect(await ownerKnown()).toBeTruthy();
+    expect(mockSocket.listeners.size).toBe(1);
+
+    await act(async () => emit(verdictOnPost()));
+
+    await waitFor(() => expect(mockSocket.listeners.size).toBe(0));
   });
 });
