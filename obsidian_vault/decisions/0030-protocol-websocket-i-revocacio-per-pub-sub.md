@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-11-26"
 us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78", "TG-81"]
-font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026); TG-81 (#712): trama moderation.status (08/12/2026)"
+font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026); TG-81 (#712): trama moderation.status (08/12/2026); TG-81 (#714): esmena formal (08/12/2026)"
 etiquetes: [adr, backend, websocket, redis, pubsub, seguretat]
 ---
 
@@ -68,7 +68,7 @@ El client reintenta els `message` sense ack (caiguda, connexió morta, timeout) 
 - **Client** (vegeu [[frontend#Temps real: connexió WebSocket compartida (TG-64)]]): cua de reintents en memòria (tres intents) i `SEND_UNCERTAIN` si no hi ha cap resposta. Una cua persistent que sobrevisqui al tancament de l'app (outbox, [[0011-client-offline-sqlite-last-write-wins]]) queda fora d'abast d'aquesta ADR. Des de TG-792 el xat la fa servir per als seus missatges ([[0046-xat-a-la-cua-persistent-del-client]]); la cua en memòria de `socketClient` es manté com a transport.
 
 > [!warning] Esmena parcial (TG-81, tasca 3/8, 07/12/2026)
-> `CHAT_MESSAGE_REJECTED` ja no existeix al backend: el xat no modera de manera síncrona i el missatge es desa `pending` ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]). L'esmena formal és a la tasca 8/8.
+> `CHAT_MESSAGE_REJECTED` ja no existeix al backend: el xat no modera de manera síncrona i el missatge es desa `pending` ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]). Esmena formal a [[#Actualització (TG-81)]].
 
 ## Actualització (TG-65)
 
@@ -78,7 +78,7 @@ El xat directe afegeix frames i un canal sense canviar l'embolcall:
 - **Canal fix per usuari.** Cada connexió s'hi subscriu en autenticar-se a `direct-user:<user_id>`, intern i fora del protocol de sales. Per tant el màxim de canals per socket passa a ser `WS_MAX_ROOMS + 3`: sales, revocació de sessió, revocació de sala i `direct-user`. El límit de sales (`WS_MAX_ROOMS`) no el compta.
 
 > [!note] Nota (TG-81, tasca 6/8, 08/12/2026)
-> Tipus de trama nou `moderation.status`, només del servidor cap al client pel canal privat `direct-user:<user_id>`: avisa l'autora del veredicte de la moderació (`{content_type, content_id, moderation_status}`, sense `id` ni `room`). Si un client l'envia, rep `VALIDATION_ERROR`, com amb `dm.message`. Els acks de `message` i `dm.send` i les trames `message` i `dm.message` porten `moderation_status`. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]]; l'esmena formal és a la tasca 8/8.
+> Tipus de trama nou `moderation.status`, només del servidor cap al client pel canal privat `direct-user:<user_id>`: avisa l'autora del veredicte de la moderació (`{content_type, content_id, moderation_status}`, sense `id` ni `room`). Si un client l'envia, rep `VALIDATION_ERROR`, com amb `dm.message`. Els acks de `message` i `dm.send` i les trames `message` i `dm.message` porten `moderation_status`. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]]; esmena formal a [[#Actualització (TG-81)]].
 
 ## Conseqüències
 
@@ -105,9 +105,22 @@ El xat directe afegeix frames i un canal sense canviar l'embolcall:
 - `Authorization` al handshake: els navegadors i React Native Web no permeten capçaleres als WebSocket.
 - Revocació per sondeig periòdic només: la sessió revocada duraria fins al tic següent.
 
+## Actualització (TG-81)
+
+La moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0046-cua-persistent-de-moderacio-amb-un-sol-worker]]) canvia el protocol així:
+
+- **`CHAT_MESSAGE_REJECTED` surt del catàleg.** El xat ja no modera en enviar: el missatge es desa `pending` i s'encua ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]).
+- **Acks amb estat.** Els acks de `message` i `dm.send` porten `moderation_status`: `pending` en un enviament nou i l'estat real en un reintent idempotent.
+- **Trames amb estat.** Les trames `message` i `dm.message` porten `moderation_status`, que sempre és `approved`: només es difon l'aprovat.
+- **Tipus nou `moderation.status`.** Només del servidor cap al client, pel canal privat `direct-user:<user_id>` de l'autora, amb `{content_type, content_id, moderation_status}` i sense `id` ni `room`. Si un client l'envia, rep `VALIDATION_ERROR`, com amb `dm.message`.
+- **Duplicat idèntic** (mateixa clau, sala i text net, [[#Actualització (TG-654)]]): no es desa ni s'encua de nou, així que no es torna a avaluar.
+
+Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]].
+
 ## US de Taiga relacionades
 
 - TG-63
+- TG-81 (moderació: protocol)
 
 ## Enllaços
 

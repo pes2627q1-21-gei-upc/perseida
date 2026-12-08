@@ -3,8 +3,8 @@ titol: "ADR-0033: Xat per esdeveniment, model sala-missatge i flux d'enviament"
 tipus: adr
 estat: acceptada
 data: "2026-11-21"
-us: ["TG-64", "TG-654", "TG-469", "TG-470"]
-font: "US TG-64 de Taiga i tasca TG-470; codi a backend/app/{domain,application,infrastructure}/chat; ADR-0030 (actualitzacions TG-64 i TG-654); TG-469 (autor al DTO)"
+us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-81"]
+font: "US TG-64 de Taiga i tasca TG-470; codi a backend/app/{domain,application,infrastructure}/chat; ADR-0030 (actualitzacions TG-64 i TG-654); TG-469 (autor al DTO); TG-81 (#714): esmena formal (08/12/2026)"
 etiquetes: [adr, backend, xat, websocket, redis, postgres, moderacio]
 ---
 
@@ -14,7 +14,7 @@ etiquetes: [adr, backend, xat, websocket, redis, postgres, moderacio]
 > [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] canvia el flux quan TG-81 connecti el moderador real: el missatge es desa com a pendent, l'enviament respon sense esperar el model i només es difon amb `allow`.
 
 > [!warning] Esmena parcial (TG-81, tasca 3/8, 07/12/2026)
-> El pas 4 (moderar amb `MessageModerator` i `CHAT_MESSAGE_REJECTED`) i el «moderador provisional» ja no són vigents: el servei no modera, `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` s'han esborrat del backend i el repositori desa el missatge `pending` i l'encua en la mateixa transacció ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Des de la 5/8 l'enviament ja no publica (passos 6 i 7): el missatge el difon el worker de moderació quan l'aprova, i `PUBSUB_UNAVAILABLE` només el pot donar el reintent d'un missatge aprovat ([[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]]). L'esmena formal d'aquesta ADR és a la tasca 8/8.
+> El pas 4 (moderar amb `MessageModerator` i `CHAT_MESSAGE_REJECTED`) i el «moderador provisional» ja no són vigents: el servei no modera, `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` s'han esborrat del backend i el repositori desa el missatge `pending` i l'encua en la mateixa transacció ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Des de la 5/8 l'enviament ja no publica (passos 6 i 7): el missatge el difon el worker de moderació quan l'aprova, i `PUBSUB_UNAVAILABLE` només el pot donar el reintent d'un missatge aprovat ([[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]]). Esmena formal a [[#Actualització (TG-81)]].
 
 ## Context
 
@@ -78,9 +78,21 @@ La US #64 demana un xat per a cada esdeveniment astronòmic, en temps real, nom�
 - Idempotència només al client (deduplicar per `id`): no evita files repetides quan un ack es perd.
 - Rate limit en memòria per procés: no es comparteix entre processos; Redis ja és al sistema i el servei ja n'depèn per al pub/sub.
 
+## Actualització (TG-81)
+
+La moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0046-cua-persistent-de-moderacio-amb-un-sol-worker]]) canvia el flux d'enviament. El text de dalt es manté com a historial; on no coincideix, val aquesta secció.
+
+- **Pas 4 i «Moderador provisional»: ja no valen.** El servei no modera. `MessageModerator`, `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` s'han esborrat del backend.
+- **Pas 5: es desa `pending` i s'encua.** El repositori desa el missatge `pending` i l'encua a `moderation_queue` en la mateixa transacció. Un reintent idempotent no torna a encuar ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]).
+- **Passos 6 i 7: l'enviament ja no publica.** El servei respon l'ack (amb `moderation_status`) sense publicar. Publica el worker de moderació quan aprova el missatge, amb `from: null`; l'autora també el rep i el client el deduplica per `id`. És *best effort* ([[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]]).
+- **Desar abans de publicar i idempotència.** A la publicació, `PUBSUB_UNAVAILABLE` només el pot donar el reintent d'un missatge aprovat, si falla la guarda de republicació o la publicació: un duplicat idèntic només es torna a publicar si és aprovat, no ocult i fora del *cooldown*. El límit de freqüència continua donant `PUBSUB_UNAVAILABLE` si Redis no respon.
+- **Historial i llista de sales.** Els altres només veuen els missatges aprovats; l'autora hi veu també els seus pendents i en revisió (filtre SQL a l'historial i al darrer missatge de la llista de sales).
+- **Conseqüència negativa «Sense moderació real fins a #81».** Queda substituïda per [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] i [[0046-cua-persistent-de-moderacio-amb-un-sol-worker]]. Mentre `MODERATION_ENABLED` és `false` (producció), el worker aprova tot sense avaluar.
+
 ## US de Taiga relacionades
 
 - TG-64 (xat d'esdeveniment), TG-654 (idempotència i reintents), TG-469 (pantalles i autor als DTO), TG-470 (documentació)
+- TG-81 (moderació asíncrona)
 
 ## Enllaços
 

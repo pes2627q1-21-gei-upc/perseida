@@ -3,8 +3,8 @@ titol: "Outbox transaccional per al xat directe"
 tipus: adr
 estat: acceptada
 data: "2026-11-26"
-us: ["TG-65"]
-font: "TG-65 i decisions de la persona responsable durant la sessió del 2026-11-22"
+us: ["TG-65", "TG-81"]
+font: "TG-65 i decisions de la persona responsable durant la sessió del 2026-11-22; TG-81 (#711): l'outbox espera el veredicte (07/12/2026); TG-81 (#714): esmena formal (08/12/2026)"
 etiquetes: [adr, xat, postgres, redis, outbox]
 ---
 
@@ -48,9 +48,20 @@ Desar el missatge i una entrada de sortida en una mateixa transacció PostgreSQL
 > [!note] Abast confirmat
 > L'abast de `dm.typing` dins de TG-65 queda confirmat (26/11/2026) per la persona responsable.
 
+## Actualització (TG-81)
+
+Amb la moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0046-cua-persistent-de-moderacio-amb-un-sol-worker]]), el missatge, l'entrada de l'outbox i la fila de la cua de moderació es desen en la mateixa transacció. L'outbox espera el veredicte:
+
+- **Les entrades de missatges `pending` no entren al lot**, perquè no ocupin el lot ni el cursor del despachador.
+- **Només es lliura i es notifica (push) l'aprovat** que no està ocult.
+- **Un missatge `in_review` es tanca com a lliurat sense lliurament ni push**, com un missatge ocult (TG-740). Si la revisió humana l'aprova més endavant, no es lliurarà en directe (risc acceptat).
+
+Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
+
 ## US de Taiga relacionades
 
 - TG-65
+- TG-81 (moderació asíncrona)
 
 ## Enllaços
 
