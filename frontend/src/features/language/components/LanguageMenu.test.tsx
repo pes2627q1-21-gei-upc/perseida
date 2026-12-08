@@ -350,6 +350,14 @@ describe('LanguageMenu placement (TG-95 criteri 3)', () => {
     expect(flat(screen.getByLabelText('Idioma').props.style).position).toBe('absolute');
   });
 
+  // At 360 px the sign-out button wraps under the menu. On the web every View is a stacking
+  // context, so a later sibling is drawn over the open list and takes its taps.
+  it('TG-95 Criteri 9: inline, the menu is drawn over the siblings that come after it', async () => {
+    await renderInline();
+
+    expect(flat(root().props.style).zIndex).toBeGreaterThan(0);
+  });
+
   it('floats at the top right of the profile card by default', async () => {
     await renderMenu();
 
