@@ -8089,6 +8089,7 @@
           "last_message_preview",
           "last_message_at",
           "last_message_sender_id",
+          "last_message_moderation_status",
           "unread_count",
           "blocked_by_me",
           "created_at"

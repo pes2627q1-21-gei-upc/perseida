@@ -24,7 +24,7 @@ class ConversationOverview(BaseModel):
     last_message_at: AwareDatetime | None
     last_message_sender_id: uuid.UUID | None
     # TG-81: null without messages; the others only ever read `approved`.
-    last_message_moderation_status: ModerationStatus | None = None
+    last_message_moderation_status: ModerationStatus | None
     unread_count: int
     blocked_by_me: bool
     created_at: AwareDatetime

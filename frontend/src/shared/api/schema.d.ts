@@ -1865,7 +1865,7 @@ export interface components {
       last_message_at: string | null;
       /** Last Message Sender Id */
       last_message_sender_id: string | null;
-      last_message_moderation_status?: components['schemas']['ModerationStatus'] | null;
+      last_message_moderation_status: components['schemas']['ModerationStatus'] | null;
       /** Unread Count */
       unread_count: number;
       /** Blocked By Me */
