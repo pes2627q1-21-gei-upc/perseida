@@ -1577,6 +1577,62 @@ describe.each<Store>(['sqlite', 'memory'])(
       });
     });
 
+    // TG-66 criteri 3 (review de la PR #249): a chat message that cannot go out now does not hold
+    // back the rest of the outbox, and the order among the messages is kept.
+    describe('an operation that has to wait does not stop the other kinds', () => {
+      const message = (n: number) => ({
+        kind: 'chat.message',
+        resourceKey: 'chat:event:e1',
+        payload: { n },
+      });
+      const answer = { kind: 'quiz.answer', resourceKey: 'q1', payload: {} };
+
+      it('sends the later operations while a message cannot be sent, and keeps the messages', async () => {
+        const { outbox } = loaded;
+        const chat = executorWith(async () => undefined, { canSend: () => false });
+        const quiz = executorWith(async () => undefined);
+        registerWith(outbox, 'chat.message', chat);
+        registerWith(outbox, 'quiz.answer', quiz);
+        await outbox.enqueue('u1', message(1));
+        await outbox.enqueue('u1', message(2));
+        await outbox.enqueue('u1', answer);
+
+        await outbox.drain('u1');
+
+        expect(quiz.send).toHaveBeenCalledTimes(1);
+        expect(chat.send).not.toHaveBeenCalled();
+        expect((await rows(loaded)).map((row) => [row.kind, row.status, row.attempts])).toEqual([
+          ['chat.message', 'pending', 0],
+          ['chat.message', 'pending', 0],
+        ]);
+      });
+
+      it('sends the later operations after an uncertain send, but no later message before it', async () => {
+        const { outbox, AppError } = loaded;
+        const chat = executorWith(
+          async () => {
+            throw new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true });
+          },
+          { maxAttempts: 1 },
+        );
+        const quiz = executorWith(async () => undefined);
+        registerWith(outbox, 'chat.message', chat);
+        registerWith(outbox, 'quiz.answer', quiz);
+        await outbox.enqueue('u1', message(1));
+        await outbox.enqueue('u1', message(2));
+        await outbox.enqueue('u1', answer);
+
+        await outbox.drain('u1');
+
+        expect(quiz.send).toHaveBeenCalledTimes(1);
+        expect(chat.send).toHaveBeenCalledTimes(1);
+        expect((await rows(loaded)).map((row) => [row.kind, row.status])).toEqual([
+          ['chat.message', 'pending'],
+          ['chat.message', 'pending'],
+        ]);
+      });
+    });
+
     describe('an entry left sending by a session that ended (E6)', () => {
       it('is sent by the next drain', async () => {
         const { outbox } = loaded;
