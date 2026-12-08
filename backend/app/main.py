@@ -41,6 +41,7 @@ from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.e2e.config import E2ESettings
+from app.infrastructure.e2e.dependencies import build_test_login_service
 from app.infrastructure.e2e.router import router as e2e_auth_router
 from app.infrastructure.e2e.transport import e2e_transport
 from app.infrastructure.events.admin_router import router as events_admin_router
@@ -169,6 +170,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.auth_service = build_auth_service(
                     auth_settings, redis, client, UserAccountGateway(user_service)
                 )
+                if e2e_mode:
+                    app.state.test_login_service = build_test_login_service(
+                        app.state.auth_service, session_factory
+                    )
                 device_registry = SqlDeviceRegistry(session_factory)
                 device_service = DeviceService(device_registry)
                 # One sender per process: the Firebase app is created once.
