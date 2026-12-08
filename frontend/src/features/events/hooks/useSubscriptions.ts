@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
 import { sendOrQueue } from '../../offline/sendOrQueue';
@@ -17,12 +18,14 @@ import { eventKeys, FIVE_MINUTES_MS, retryOnceIfTransient } from './useEvents';
 
 /** Events the user of the session follows (TG-53), ordered by start like the API. */
 export function useMySubscriptions() {
-  return useQuery<AstronomicalEvent[], AppError>({
-    queryKey: eventKeys.subscriptions(),
-    queryFn: listMySubscriptions,
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<AstronomicalEvent[], AppError>({
+      queryKey: eventKeys.subscriptions(),
+      queryFn: listMySubscriptions,
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 export interface SubscriptionToggle {

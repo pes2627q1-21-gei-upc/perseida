@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import type { Position } from '../../../shared/location/position';
 import { FIVE_MINUTES_MS, retryOnceIfTransient } from '../../events/hooks/useEvents';
@@ -16,10 +17,12 @@ export const zoneKeys = {
  * is no position. Fresh for 5 minutes; a transient failure is retried once.
  */
 export function useRecommendedZones(position: Position | null, at?: string) {
-  return useQuery<RecommendedZone[], AppError>({
-    queryKey: zoneKeys.recommended(position, at),
-    queryFn: position ? () => fetchRecommendedZones({ ...position, at }) : skipToken,
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<RecommendedZone[], AppError>({
+      queryKey: zoneKeys.recommended(position, at),
+      queryFn: position ? () => fetchRecommendedZones({ ...position, at }) : skipToken,
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
