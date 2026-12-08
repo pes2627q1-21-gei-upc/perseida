@@ -18,11 +18,11 @@ Complementa [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. Aquest
 
 ## Decisió
 
-- **Cua persistent a PostgreSQL** (2/8): taula `moderation_queue`, una fila per `(content_type, content_id, version)`. És genèrica: sense FK i sense text; el text es llegeix de la taula del contingut quan es processa. Avui admet `chat_message`, `direct_message` i `post`. Per a un tipus nou (p. ex. les imatges de TG-68) cal una migració que ampliï el `CHECK` de `content_type` (`backend/app/infrastructure/moderation/queue_table.py`), afegir-lo a `ContentKind` (`backend/app/domain/moderation/models.py`) i donar-li suport a `SqlModeratedContent` (`load`/`apply`, `backend/app/infrastructure/moderation/content_repository.py`), a `PubSubModerationStatusNotifier` (`backend/app/infrastructure/moderation/status_notifier.py`) i, si es difon en directe, a l'escoltador d'aprovació (port `ApprovedContentListener`, adaptador `ChatApprovalListener`); l'estructura de la taula no canvia. `id` `bigint` d'identitat dona l'ordre d'arribada. Detall a [[model-de-domini#Persistència de l'estat i cua de moderació (TG-81, tasca 2/8)]].
+- **Cua persistent a PostgreSQL** (2/8): taula `moderation_queue`, una fila per `(content_type, content_id, version)`. És genèrica: sense FK i sense text; el text es llegeix de la taula del contingut quan es processa. Avui admet `chat_message`, `direct_message` i `post`. Per a un tipus nou (p. ex. les imatges de TG-68) cal una migració que ampliï el `CHECK` de `content_type` (`backend/app/infrastructure/moderation/queue_table.py`), afegir-lo a `ContentKind` (`backend/app/domain/moderation/models.py`) i donar-li suport a `SqlModeratedContent` (`load`/`apply`, `backend/app/infrastructure/moderation/content_repository.py`), a `PubSubModerationStatusNotifier` (`backend/app/infrastructure/moderation/status_notifier.py`) i, si es difon en directe, a l'escoltador d'aprovació (port `ApprovedContentListener`, adaptador `ChatApprovalListener`); l'estructura de la taula no canvia. `id` `bigint` d'identitat dona l'ordre d'arribada: és una excepció a la clau primària UUIDv7 de [[0023-convencions-del-model-de-dades]], declarada al callout «Esmena: clau primària de les taules de cua» d'aquesta ADR i limitada a les taules de cua internes. Detall a [[model-de-domini#Persistència de l'estat i cua de moderació (TG-81, tasca 2/8)]].
 - **Encuament en la mateixa transacció** (3/8): el repositori desa el contingut `pending` i l'encua en la mateixa transacció, com l'outbox del directe ([[0034-outbox-xat-directe]]). Si falla una cosa, no es desa cap de les dues. Un reintent idempotent no torna a encuar. No hi ha moderació síncrona. Detall a [[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]].
 - **Un sol worker** (4/8): `ModerationWorker` és una tasca del `lifespan` dins el procés de l'API. Pren un element cada vegada, per ordre d'arribada, i espera 1 s si no hi ha res per fer. `claim_next` no bloqueja res: està pensat per a un sol worker. Detall a [[model-de-domini#Worker de la cua (TG-81, tasca 4/8)]].
 - **Què s'avalua** (4/8): primer el text; si és `allow` i és una publicació (no una revisió) amb imatge, també la imatge (TG-96).
-- **Fail-closed** (4/8): amb la moderació encesa, mai s'aprova res sense veredicte.
+- **Fail-closed** (4/8): amb la moderació encesa, el worker no aprova res sense veredicte. Excepció coneguda: dues edicions concurrents de la mateixa publicació (vegeu «Negatives»).
   - Si el servei no respon, l'element es reintenta sense límit, amb una espera de 5 s × 2^intents fins a 5 min.
   - Una entrada que el servei rebutja o una imatge sense fitxer van a revisió humana (`in_review`).
   - Un error inesperat també es reintenta. Quan un error inesperat fa el 10è intent fallit de l'element (de qualsevol mena, també els del servei sense resposta), l'element va a revisió humana i surt de la cua.
@@ -38,7 +38,7 @@ Complementa [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. Aquest
 - No hi pot haver contingut `pending` sense fila a la cua i no cal cap reconciliació (3/8).
 - La cua sobreviu a un reinici de l'API: un element que no s'ha completat torna a sortir, i el veredicte es desa abans de completar-lo (4/8).
 - Un element fallit s'ajorna i deixa passar els següents; un element trencat no bloqueja la cua (2/8 i 4/8).
-- Mai s'aprova res sense veredicte quan la moderació està encesa (4/8).
+- Amb la moderació encesa, el worker no aprova res sense veredicte (4/8), llevat de la carrera de dues edicions concurrents (vegeu «Negatives»).
 
 ### Negatives (assumides)
 
@@ -46,7 +46,8 @@ Complementa [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. Aquest
   - Un sol worker i un element cada vegada: en una ràfaga, la latència creix amb la cua. Amb la moderació apagada, el xat i els directes triguen fins a ~1 s més (sondeig).
   - La difusió i l'avís a l'autora són *best effort*: si Redis falla o el procés cau entre el veredicte i el final de l'element, no arriben en directe (el contingut és a l'historial i al REST).
   - Errors de BD intermitents durant uns 20 min envien l'element a revisió humana (mai s'aprova).
-  - Una edició de l'usuari llegida abans d'un veredicte el pot trepitjar (sempre fail-closed).
+  - Una edició de l'usuari llegida abans d'un veredicte el pot trepitjar: el contingut torna a `pending` i s'encua, així que és fail-closed.
+  - **Dues edicions concurrents** de la mateixa publicació (totes dues llegeixen la mateixa versió) **no són fail-closed**: el worker pot avaluar el primer text i aplicar-ne el veredicte al segon, que no ha avaluat. Es corregeix en rebasar l'stack sobre `develop`, amb l'`UPDATE` condicional de TG-66 que també comprova la versió llegida; fins llavors `MODERATION_ENABLED` no s'ha d'encendre. Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]] (review de la #268 i de la #275).
   - Un missatge directe `in_review` es tanca a l'outbox: si després s'aprova, no es lliura en directe.
   - Si Redis cau, cada element s'endarrereix uns 2 s per l'avís a l'autora (uns 4 s per a un missatge del xat aprovat, que també es difon).
 - `in_review` no té cap sortida: la revisió humana encara no existeix.
