@@ -214,3 +214,13 @@ describe('PendingScreen (TG-66 #794)', () => {
     expect(mockOutbox.retry).not.toHaveBeenCalled();
   });
 });
+
+// TG-66 criteri 8 (review de la PR #272): a kind of operation without a name never shows its key.
+it('names a kind of operation it does not know with a general text', async () => {
+  mockOutbox.entries = [makeEntry({ kind: 'photo.upload' })];
+
+  await renderScreen();
+
+  expect(await screen.findByText('Canvi')).toBeOnTheScreen();
+  expect(screen.queryByText(/offline\.pending\.kind/)).toBeNull();
+});
