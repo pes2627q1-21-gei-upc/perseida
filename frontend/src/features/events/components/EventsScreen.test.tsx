@@ -1218,6 +1218,25 @@ describe('Events tab: layout with the summary (TG-671)', () => {
   });
 });
 
+describe('My events: updated on (TG-66, review de la PR #272)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the followed events were read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: i18n.t('events.tabs.mine') }));
+    await waitFor(() => expect(Date.now).toHaveBeenCalled());
+    await act(async () => undefined);
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
+  });
+});
+
 describe('Events list: updated on (TG-66 #793, PR 5b)', () => {
   afterEach(async () => {
     await setConnection(true);

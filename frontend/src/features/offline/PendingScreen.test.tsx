@@ -224,3 +224,18 @@ it('names a kind of operation it does not know with a general text', async () =>
   expect(await screen.findByText('Canvi')).toBeOnTheScreen();
   expect(screen.queryByText(/offline\.pending\.kind/)).toBeNull();
 });
+
+// TG-66 (review de la PR #272): the dialog says it will not be sent, so it cannot stay once it is.
+it('closes the discard dialog when the operation starts to be sent', async () => {
+  mockOutbox.entries = [makeEntry({ id: 5 })];
+  await renderScreen();
+  await fireEvent.press(
+    (await screen.findAllByRole('button', { name: new RegExp(discardText()) }))[0]!,
+  );
+  expect(screen.getByTestId('confirm-dialog')).toBeOnTheScreen();
+
+  mockOutbox.entries = [makeEntry({ id: 5, status: 'sending' })];
+  await act(async () => mockOutbox.emit());
+
+  await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+});
