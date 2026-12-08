@@ -6,7 +6,7 @@ import { currentUserProviders } from '../../../../__mocks__/currentUser';
 import AppLayout from '../../../app/(app)/_layout';
 import i18n from '../../../shared/i18n';
 import { wipeOfflineDb } from '../../../shared/offline/db';
-import { enqueue } from '../../../shared/offline/outbox';
+import { enqueue, registerExecutor } from '../../../shared/offline/outbox';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
 
@@ -38,7 +38,12 @@ describe('(app) layout and the pending operations (TG-66 #794)', () => {
       token_type: 'bearer',
       expires_in: 900,
     });
-    // A kind without executor stays pending whatever the drain does.
+    // A kind that cannot be sent now stays pending whatever the drain does.
+    registerExecutor('demo.write', {
+      send: async () => undefined,
+      invalidates: () => [],
+      canSend: () => false,
+    });
     await enqueue('u1', { kind: 'demo.write', resourceKey: 'a', payload: {} });
     await enqueue('u2', { kind: 'demo.write', resourceKey: 'b', payload: {} });
 
