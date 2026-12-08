@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-08"
 us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66", "TG-81"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026); TG-81 (#712): DTO, acks, trama moderation.status i frontend/openapi/openapi.json (08/12/2026)"
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026); TG-81 (#712): DTO, acks, trama moderation.status i frontend/openapi/openapi.json (08/12/2026); TG-81 (#713): client de l'estat de moderació (08/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -297,12 +297,10 @@ Els altres només reben contingut aprovat (filtre de la 5/8), així que per a el
 
 **Contracte.** `frontend/openapi/openapi.json` i `frontend/src/shared/api/schema.d.ts` regenerats (`test_openapi_copy`). Els acks i les trames del WebSocket no són a l'OpenAPI.
 
-> [!todo] Pendent al frontend (TG-81, tasca 7/8)
-> - Les etiquetes «s'està avaluant» i «en revisió».
-> - Fusionar l'estat quan arriba la difusió aprovada d'un missatge amb el mateix `id` (avui `addLive`, a `useLiveConversation.ts`, es queda la primera còpia, `pending`).
-> - Consumir `moderation.status` a `src/shared/realtime/socketClient.ts` (avui la descarta) i fer servir `moderation_status` de l'ack.
+> [!success] Client fet (TG-81, tasca 7/8)
+> El frontend fa servir `moderation_status` de l'ack, actualitza l'estat quan arriba la difusió aprovada d'un missatge amb el mateix `id`, consumeix `moderation.status` pel canal privat i mostra a l'autora «s'està avaluant» o «en revisió» a les bombolles i a les publicacions (amb el text de `pending_revision`). Detall a [[frontend#Estat de moderació al client (TG-81, tasca 7/8)]].
 >
-> En aquesta tasca el frontend només s'ha tocat perquè compili amb el camp obligatori: el missatge optimista és `pending`, el directe en viu és `approved` i el nucli del xat conserva l'estat (desviació aprovada per la persona).
+> A la 6/8 el frontend només es va tocar perquè compilés amb el camp obligatori (desviació aprovada per la persona). La previsualització de `last_message_moderation_status` a la llista de converses no es fa servir al client.
 
 > [!warning] Limitació coneguda
 > La imatge d'una publicació pendent continua accessible per `/media/` si se'n coneix la URL. Està fora de l'abast de TG-81.
