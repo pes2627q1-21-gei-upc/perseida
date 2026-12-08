@@ -347,6 +347,20 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
       ]);
     });
 
+    it('leaves the time of an edit out of the create it merges into: a create does not take it', async () => {
+      const { outbox } = loaded;
+      await outbox.enqueue('u1', { kind: 'outing.create', resourceKey: 'o1', payload: { a: 1 } });
+
+      await outbox.enqueue('u1', {
+        kind: 'outing.update',
+        resourceKey: 'o1',
+        payload: { a: 2, client_updated_at: '2026-12-04T22:00:00.000Z' },
+      });
+
+      const [row] = await rows(loaded);
+      expect(JSON.parse(row.payload)).toEqual({ a: 2 });
+    });
+
     it('does not merge operations over different resources', async () => {
       const { outbox } = loaded;
       await outbox.enqueue('u1', { kind: 'outing.create', resourceKey: 'c1', payload: CREATE });
@@ -888,7 +902,7 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
       });
     });
 
-    it('stops at an operation whose kind has no executor and leaves it pending', async () => {
+    it('fails an operation whose kind has no executor and goes on with the next ones (review de la PR #240)', async () => {
       const { outbox } = loaded;
       const { sent, executor } = recorder();
       outbox.registerExecutor('post.create', executor);
@@ -897,10 +911,9 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
 
       await outbox.drain('u1');
 
-      expect(sent).toEqual([]);
+      expect(sent.map((entry) => entry.kind)).toEqual(['post.create']);
       expect((await rows(loaded)).map((row) => [row.kind, row.status, row.error_code])).toEqual([
-        ['quiz.answer', 'pending', null],
-        ['post.create', 'pending', null],
+        ['quiz.answer', 'failed', 'INTERNAL_ERROR'],
       ]);
     });
 
