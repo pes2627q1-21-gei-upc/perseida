@@ -33,6 +33,10 @@ export function PendingScreen() {
   const [barBottom, setBarBottom] = useState(0);
   const [discarding, setDiscarding] = useState<number | null>(null);
 
+  // The dialog says it will not be sent: it closes once it is being sent, or already gone.
+  const canDiscard = entries.some((entry) => entry.id === discarding && entry.status !== 'sending');
+  if (discarding !== null && !canDiscard) setDiscarding(null);
+
   function goBack() {
     // Opened from a link there is nowhere to go back to: go home instead.
     if (router.canGoBack()) router.back();

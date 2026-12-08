@@ -277,7 +277,7 @@ export function EventsScreen() {
   const header = (
     <View style={{ gap: spacing.md }}>
       {top}
-      {tab === 'all' ? searchControls : null}
+      {tab === 'all' ? searchControls : <UpdatedAt at={mine.updatedAt} />}
     </View>
   );
 
