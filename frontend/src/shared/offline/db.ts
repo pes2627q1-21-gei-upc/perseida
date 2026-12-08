@@ -36,6 +36,8 @@ PRAGMA user_version = 1;
 `;
 
 let opening: Promise<SQLiteDatabase> | null = null;
+/** The pending wipe, also in memory: the marker may not have been written. */
+let wipePending = false;
 
 /** Whether the offline data survives a restart: not on the web without cross-origin isolation. */
 export function isOfflineStoragePersistent(): boolean {
@@ -59,8 +61,10 @@ async function open(): Promise<SQLiteDatabase> {
   // IF NOT EXISTS: a migration cut short is completed on the next start.
   if ((version?.user_version ?? 0) < 1) await db.execAsync(MIGRATION_V1);
   // A wipe left pending comes first; while it fails nobody gets the database.
-  if (await isWipePending().catch(() => false)) {
+  // Not being able to read the marker counts as a failure too: it is read again next time.
+  if (wipePending || (await isWipePending())) {
     await deleteAll(db);
+    wipePending = false;
     await clearWipePending().catch(() => undefined);
   }
   // A send cut short when the app closed never got its answer: it goes out again, as tried (it
@@ -87,6 +91,7 @@ export async function wipeOfflineDb(): Promise<void> {
     clearMemoryOutbox();
     return;
   }
+  wipePending = true;
   await markWipePending().catch(() => undefined);
   try {
     await deleteAll(await openOfflineDb());
@@ -95,5 +100,6 @@ export async function wipeOfflineDb(): Promise<void> {
     opening = null;
     throw error;
   }
+  wipePending = false;
   await clearWipePending().catch(() => undefined);
 }
