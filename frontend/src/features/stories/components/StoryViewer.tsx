@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Modal, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { ConfirmDialog, QuietButton } from '../../../shared/ui';
@@ -32,6 +33,10 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
   // The time left is the one at the moment of opening.
   const [openedAt] = useState(() => Date.now());
   const author = authorName(story.author, t);
+  const failure = remove.error
+    ? errorMessage(t, remove.error.code, remove.error.retryable)
+    : undefined;
+  useAnnounceOnIos(failure);
 
   // Visual only, not mutated. A solid surface: the text keeps its contrast around any photo.
   // Stryker disable all
@@ -46,8 +51,11 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
   };
   // Stryker restore all
 
-  const confirm = () =>
-    remove.mutate(story.id, { onSuccess: onClose, onSettled: () => setAsking(false) });
+  // The dialog closes first: two modals leaving together can leave an iPhone deaf to touches.
+  const confirm = () => {
+    setAsking(false);
+    remove.mutate(story.id, { onSuccess: onClose });
+  };
 
   return (
     <Modal testID="story-viewer" visible animationType="fade" onRequestClose={onClose}>
@@ -70,6 +78,7 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
           </View>
 
           <Image
+            accessible
             source={{ uri: mediaUrl(story.image_url) }}
             accessibilityLabel={t('stories.row.photo', { author })}
             resizeMode="contain"
@@ -80,9 +89,9 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
             <Text style={look.body}>{t('stories.viewer.inReview')}</Text>
           )}
 
-          {remove.error && (
-            <Text accessibilityRole="alert" style={look.error}>
-              {errorMessage(t, remove.error.code, remove.error.retryable)}
+          {failure && (
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={look.error}>
+              {failure}
             </Text>
           )}
 
@@ -90,6 +99,7 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
             <QuietButton
               label={t('stories.viewer.delete')}
               accessibilityHint={t('stories.viewer.deleteHint')}
+              busy={remove.isPending}
               onPress={() => {
                 remove.reset();
                 setAsking(true);
@@ -105,7 +115,6 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
         message={t('stories.viewer.confirmDelete')}
         confirmLabel={t('stories.viewer.delete')}
         cancelLabel={t('stories.viewer.cancel')}
-        busy={remove.isPending}
         onConfirm={confirm}
         onCancel={() => setAsking(false)}
       />

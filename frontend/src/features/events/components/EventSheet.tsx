@@ -524,7 +524,9 @@ function SidePanel({
   useEffect(() => {
     if (Platform.OS === 'web') {
       const onKey = (keyEvent: KeyboardEvent) => {
-        if (keyEvent.key === 'Escape') onClose();
+        // A modal over the panel (a photo, a confirmation) takes its own Escape, on keyup, after
+        // this keydown: without this check the whole panel would close under it (TG-68).
+        if (keyEvent.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) onClose();
       };
       document.addEventListener('keydown', onKey);
       return () => document.removeEventListener('keydown', onKey);

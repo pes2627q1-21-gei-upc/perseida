@@ -405,7 +405,7 @@
     }
   },
   "errors": {
-    "STORY_NOT_FOUND": "Esta foto ya no existe.",
+    "STORY_NOT_FOUND": "Esta foto ya no está disponible.",
     "ACCOUNT_DELETED": "Esta cuenta ha sido eliminada.",
     "ACCOUNT_SUSPENDED": "Tu cuenta está suspendida.",
     "APOD_UNAVAILABLE": "Ahora mismo no hemos podido cargar el APOD. Vuelve a intentarlo en un rato.",

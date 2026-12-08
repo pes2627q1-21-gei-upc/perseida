@@ -29,9 +29,9 @@ export function EventStories({ eventId }: { eventId: string }) {
   const me = useCurrentUser();
   const { seen, markSeen } = useSeenStories(me.data?.id);
   const [tooLarge, setTooLarge] = useState(false);
-  const [openId, setOpenId] = useState<string>();
-  // From the list, so a photo that is no longer there (deleted or expired) closes by itself.
-  const open = stories.data?.find((story) => story.id === openId);
+  // The photo itself, not its id: it stays open if the list drops it, so that the viewer can
+  // say why it could not be deleted.
+  const [open, setOpen] = useState<Story>();
 
   const empty = stories.data?.length === 0 ? t('stories.row.empty') : undefined;
   const sent = create.isSuccess ? t('stories.row.sent') : undefined;
@@ -47,6 +47,13 @@ export function EventStories({ eventId }: { eventId: string }) {
   };
 
   const failure = tooLarge ? { code: 'IMAGE_TOO_LARGE', retryable: false } : create.error;
+  const failureText = failure ? errorMessage(t, failure.code, failure.retryable) : undefined;
+  const listError = stories.error
+    ? errorMessage(t, stories.error.code, stories.error.retryable)
+    : undefined;
+  // `alert` alone is not read out by iOS.
+  useAnnounceOnIos(failureText);
+  useAnnounceOnIos(listError);
   const textStyle = [typography.body, { color: colors.text.primary }];
 
   const bubble = (story: Story) => {
@@ -64,7 +71,7 @@ export function EventStories({ eventId }: { eventId: string }) {
         ring={unseen}
         ringTestID={`story-ring-${story.id}`}
         onPress={() => {
-          setOpenId(story.id);
+          setOpen(story);
           void markSeen(story.id);
         }}
       >
@@ -113,7 +120,7 @@ export function EventStories({ eventId }: { eventId: string }) {
       {stories.isError && (
         <View style={{ gap: spacing.sm }}>
           <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={textStyle}>
-            {errorMessage(t, stories.error.code, stories.error.retryable)}
+            {listError}
           </Text>
           {stories.error.retryable && (
             <QuietButton
@@ -137,9 +144,13 @@ export function EventStories({ eventId }: { eventId: string }) {
         </Text>
       )}
 
-      {failure && (
-        <Text accessibilityRole="alert" style={[typography.body, { color: colors.state.danger }]}>
-          {errorMessage(t, failure.code, failure.retryable)}
+      {failureText && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[typography.body, { color: colors.state.danger }]}
+        >
+          {failureText}
         </Text>
       )}
 
@@ -148,7 +159,7 @@ export function EventStories({ eventId }: { eventId: string }) {
           eventId={eventId}
           story={open}
           own={me.data?.id === open.author.id}
-          onClose={() => setOpenId(undefined)}
+          onClose={() => setOpen(undefined)}
         />
       )}
     </View>
