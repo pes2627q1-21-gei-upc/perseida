@@ -18,6 +18,20 @@ const message = (n: number, sentAt: string, overrides: Record<string, unknown> =
   makeMessage(n, { sent_at: sentAt, ...overrides });
 
 describe('buildRoomList (TG-469)', () => {
+  it('TG-740 marks a last message hidden by moderation', () => {
+    const e = event(1);
+    const hidden = message(1, '2026-11-18T09:30:00Z', { text: '', hidden: true });
+
+    const [entry] = buildRoomList([e], [room(e.id, hidden)]);
+
+    expect(entry?.lastMessage).toEqual({
+      authorName: 'Laia',
+      text: '',
+      sentAt: '2026-11-18T09:30:00Z',
+      hidden: true,
+    });
+  });
+
   it('returns nothing when there are no subscriptions', () => {
     expect(buildRoomList([], [])).toEqual([]);
   });

@@ -268,6 +268,7 @@ export function useLiveConversation({
         author: { id: me.id, name: me.display_name },
         text: textOf(entry),
         sent_at: ack.sent_at,
+        hidden: false,
       });
       void haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     });

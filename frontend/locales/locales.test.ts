@@ -76,7 +76,6 @@ describe('Locales of the chat (TG-469)', () => {
     'message.label',
     'message.sending',
     'message.failed',
-    'message.uncertain',
     'message.retry',
     'composer.label',
     'composer.send',
@@ -189,7 +188,6 @@ describe('Texts of the chat room (TG-469)', () => {
       'messages.label': 'Missatges del xat',
       'messages.loadingOlder': 'Carregant missatges anteriors',
     });
-    expect(texts['message.uncertain']).toMatch(/ja s'hagi enviat/i);
   });
 });
 

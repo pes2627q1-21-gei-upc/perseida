@@ -80,7 +80,7 @@ afterEach(() => {
 
 describe('the notice of a queued post (TG-66)', () => {
   it('creating offline resolves null and says it was saved to send later', async () => {
-    const resolved = await whenQueued(() => useCreatePost(EVENT_ID), 'Es veu Júpiter');
+    const resolved = await whenQueued(() => useCreatePost(EVENT_ID), { text: 'Es veu Júpiter' });
 
     await waitFor(() => expect(resolved()).toBeNull());
     expect(showToast).toHaveBeenCalledTimes(1);
@@ -111,7 +111,7 @@ describe('the notice of a queued post (TG-66)', () => {
     const { result } = await renderHook(() => useCreatePost(EVENT_ID), { wrapper });
 
     await act(async () => {
-      result.current.mutate('Es veu Júpiter');
+      result.current.mutate({ text: 'Es veu Júpiter' });
     });
 
     await waitFor(() => expect(showToast).toHaveBeenCalledWith(saved()));
@@ -121,7 +121,7 @@ describe('the notice of a queued post (TG-66)', () => {
     const { result } = await renderHook(() => useCreatePost(EVENT_ID), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync('Es veu Júpiter');
+      await result.current.mutateAsync({ text: 'Es veu Júpiter' });
     });
 
     expect(showToast).not.toHaveBeenCalled();
@@ -131,7 +131,7 @@ describe('the notice of a queued post (TG-66)', () => {
 describe('a queued write of a post leaves the list as the person sees it (TG-66)', () => {
   // A refetch now would bring the server as it was and undo the change made at once.
   it.each([
-    ['creating', () => whenQueued(() => useCreatePost(EVENT_ID), 'Es veu Júpiter')],
+    ['creating', () => whenQueued(() => useCreatePost(EVENT_ID), { text: 'Es veu Júpiter' })],
     [
       'editing',
       () => whenQueued(() => useUpdatePost(EVENT_ID), { postId: POST.id, text: 'Corregit' }),

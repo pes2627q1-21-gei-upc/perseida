@@ -79,3 +79,12 @@ class PostRow(SQLModel, table=True):
     client_id: uuid.UUID | None = Field(
         default=None, sa_column=Column(Uuid(), nullable=True)
     )
+    # Optional image (TG-96): path under the media root, e.g. posts/<uuid>.jpg.
+    image_path: str | None = Field(
+        default=None, sa_column=Column(String(255), nullable=True)
+    )
+    # Hidden by moderation when a report of it is reviewed (TG-740); nobody sees it.
+    hidden_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )

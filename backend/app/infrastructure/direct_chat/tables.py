@@ -108,6 +108,12 @@ class DirectMessageRow(SQLModel, table=True):
         )
     )
     client_message_id: uuid.UUID = Field(sa_column=Column(Uuid(), nullable=False))
+    # Hidden by moderation when a report of it is reviewed (TG-740); the thread keeps it
+    # without its text.
+    hidden_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
 
 
 class UserBlockRow(SQLModel, table=True):

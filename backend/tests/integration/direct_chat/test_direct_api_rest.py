@@ -264,3 +264,34 @@ async def test_tg65_read_requires_the_identifier_of_a_message_in_the_conversatio
     assert (
         await client.post(path, headers=ana, json={"last_message_id": foreign})
     ).status_code == 404
+
+
+# --- hidden by moderation: TG-740 criteri 2 ------------------------------------
+
+
+async def test_tg740_a_hidden_direct_message_stays_without_its_text(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    ana, bob = await login_headers(client), await login_headers(client)
+    bob_id = await user_id_of(client, bob)
+    conversation = await open_conversation(client, ana, bob_id)
+    before = await seed_message(connection, conversation, bob_id, NOW, "hola")
+    hidden = await seed_message(
+        connection, conversation, bob_id, NOW + timedelta(seconds=1), "insult"
+    )
+    await connection.execute(
+        text("UPDATE direct_messages SET hidden_at = now() WHERE id = :id"),
+        {"id": uuid.UUID(hidden)},
+    )
+
+    history = await client.get(f"{ROOT}/{conversation}/messages", headers=ana)
+    overview = await client.get(ROOT, headers=ana)
+
+    messages = history.json()["messages"]
+    assert [(m["id"], m["hidden"], m["text"]) for m in messages] == [
+        (hidden, True, ""),
+        (before, False, "hola"),
+    ]
+    [row] = overview.json()
+    assert (row["last_message_hidden"], row["last_message_preview"]) == (True, "")
+    assert "insult" not in history.text + overview.text

@@ -124,7 +124,9 @@ def test_tg65_two_instances_deliver_privately_and_retry_idempotently(
         recipient1 = second_instance.connect("recipient", stack)
         recipient2 = second_instance.connect("recipient", stack)
         outsider = second_instance.connect("outsider", stack)
-        assert subscriber_count(dm_env, "recipient") == 2
+        # Redis counts processes, not sockets: both share the one subscription
+        # of the second instance (ADR-0042).
+        assert subscriber_count(dm_env, "recipient") == 1
         key = str(uuid.uuid4())
         first = publish_frame(sender, conversation, key, "first")
         assert first["type"] == "dm.send"
