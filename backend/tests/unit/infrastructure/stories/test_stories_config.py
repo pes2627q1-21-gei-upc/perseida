@@ -8,6 +8,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from app.infrastructure.stories.config import StoriesSettings
 
+BACKEND_ENV_EXAMPLE = Path(__file__).resolve().parents[4] / ".env.example"
 FIELDS = ["stories_create_rate_limit", "stories_create_rate_limit_window_seconds"]
 
 
@@ -49,3 +50,10 @@ def test_tg840_stories_rate_limit_settings_must_be_positive(
 
     with pytest.raises(PydanticValidationError):
         StoriesSettings(_env_file=None)
+
+
+def test_tg841_the_backend_env_example_documents_the_publication_rate_limit() -> None:
+    lines = BACKEND_ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
+
+    assert "STORIES_CREATE_RATE_LIMIT=10" in lines
+    assert "STORIES_CREATE_RATE_LIMIT_WINDOW_SECONDS=60" in lines
