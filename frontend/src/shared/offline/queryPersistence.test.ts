@@ -299,3 +299,27 @@ describe('no data of a person for the next one (TG-66 criteri 7, review de la PR
     next.clear();
   });
 });
+
+describe('the mutations (TG-66, review de la PR #271)', () => {
+  it('are never stored, not even the paused ones', async () => {
+    const { persist, db, QueryClient } = load();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { onlineManager } = require('@tanstack/react-query') as RqModule;
+    const client = new QueryClient();
+    onlineManager.setOnline(false);
+    const mutation = client
+      .getMutationCache()
+      .build(client, { mutationFn: async () => 'sent', gcTime: Infinity });
+    void mutation.execute({ text: 'private' });
+    await eventually(() => expect(mutation.state.isPaused).toBe(true));
+    persist.persistQueries(client, 'u1');
+
+    client.setQueryData(['events', 'active'], [{ id: 'e1' }]);
+
+    await eventually(async () => expect(await rowsOf(db)).toHaveLength(1));
+    const [row] = await rowsOf(db);
+    expect(JSON.parse(row!.data).mutations).toEqual([]);
+    client.clear();
+    onlineManager.setOnline(true);
+  });
+});
