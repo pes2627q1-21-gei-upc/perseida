@@ -4,6 +4,14 @@
  */
 import type * as SQLite from 'expo-sqlite';
 
+// The marker of a wipe still to be done lives in the keychain: a map stands in for it.
+const mockKeychain = new Map<string, string>();
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async (key: string) => mockKeychain.get(key) ?? null),
+  setItemAsync: jest.fn(async (key: string, value: string) => void mockKeychain.set(key, value)),
+  deleteItemAsync: jest.fn(async (key: string) => void mockKeychain.delete(key)),
+}));
+
 type DbModule = typeof import('./db');
 type SQLiteMock = { openDatabaseAsync: jest.MockedFunction<typeof SQLite.openDatabaseAsync> };
 
@@ -34,6 +42,7 @@ async function rawDb(sqlite: SQLiteMock): Promise<SQLite.SQLiteDatabase> {
 }
 
 afterEach(() => {
+  mockKeychain.clear();
   delete (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated;
 });
 
@@ -282,6 +291,67 @@ describe('wipeOfflineDb (TG-66 #789, criteri 7)', () => {
     await expect(db.wipeOfflineDb()).resolves.toBeUndefined();
 
     expect(sqlite.openDatabaseAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('a wipe that fails (TG-66 criteri 7, review de la PR #239)', () => {
+  const PENDING_KEY = 'perseida.offlineWipePending';
+  const count = async (raw: SQLite.SQLiteDatabase, table: 'outbox' | 'query_cache') =>
+    (await raw.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))?.n;
+
+  /** A database with a row in each table where deleting the query cache fails. */
+  async function brokenWipe() {
+    const loaded = load();
+    await loaded.db.openOfflineDb();
+    const raw = await rawDb(loaded.sqlite);
+    await raw.runAsync(
+      `INSERT INTO outbox (user_id, kind, payload, client_updated_at, status, created_at)
+       VALUES ('u1', 'outing.create', '{}', '2026-12-04T10:00:00.000Z', 'pending', '2026-12-04T10:00:00.000Z')`,
+    );
+    await raw.runAsync(
+      "INSERT INTO query_cache (user_id, key, data, updated_at) VALUES ('u1', 'k', '{}', '2026-12-04T10:00:00.000Z')",
+    );
+    await raw.execAsync(
+      "CREATE TRIGGER broken BEFORE DELETE ON query_cache BEGIN SELECT RAISE(ABORT, 'busy'); END",
+    );
+    return { ...loaded, raw };
+  }
+
+  it('deletes both tables or neither', async () => {
+    const { db, raw } = await brokenWipe();
+
+    await expect(db.wipeOfflineDb()).rejects.toThrow('busy');
+
+    expect(await count(raw, 'outbox')).toBe(1);
+    expect(await count(raw, 'query_cache')).toBe(1);
+  });
+
+  it('is done again before the database is used, so the next person reads nothing', async () => {
+    const { db, raw } = await brokenWipe();
+    await expect(db.wipeOfflineDb()).rejects.toThrow('busy');
+    expect(mockKeychain.get(PENDING_KEY)).toBe('1');
+    await raw.execAsync('DROP TRIGGER broken');
+
+    await db.openOfflineDb();
+
+    expect(await count(raw, 'outbox')).toBe(0);
+    expect(await count(raw, 'query_cache')).toBe(0);
+    expect(mockKeychain.has(PENDING_KEY)).toBe(false);
+  });
+
+  it('keeps the database closed while the pending wipe still fails', async () => {
+    const { db } = await brokenWipe();
+    await expect(db.wipeOfflineDb()).rejects.toThrow('busy');
+
+    await expect(db.openOfflineDb()).rejects.toThrow('busy');
+  });
+
+  it('leaves nothing pending after a wipe that works', async () => {
+    const { db } = load();
+
+    await db.wipeOfflineDb();
+
+    expect(mockKeychain.has(PENDING_KEY)).toBe(false);
   });
 });
 
