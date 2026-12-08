@@ -58,7 +58,12 @@ class SqlModeratedMessages:
         return None if text is None else ModerationTarget(text=text)
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
         status = ModerationStatus.PENDING.after(verdict).value
         content_id: uuid.UUID = item.content_id

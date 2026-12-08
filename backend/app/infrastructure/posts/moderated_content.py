@@ -35,7 +35,12 @@ class SqlModeratedPosts:
         return ModerationTarget(text=post.text, image_path=post.image_path)
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
         async with self._session_factory() as session, session.begin():
             # Read again under lock: an edit made after ``load`` is never undone.

@@ -84,9 +84,17 @@ class ModeratedContent(Protocol):
         ...
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
-        """Apply ``verdict`` to that version; nothing if it no longer waits."""
+        """Apply ``verdict`` to that version; nothing if it no longer waits.
+
+        ``category`` is the one given by the evaluator to a flagged text; None
+        for any other verdict (TG-812)."""
         ...
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:
