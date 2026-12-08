@@ -53,7 +53,7 @@ services:
       context: ../backend
     environment: *e2e-environment
     entrypoint: ["/bin/sh", "-c"]
-    command: ["alembic upgrade head && python -m app.e2e.seed"]
+    command: ["alembic upgrade head && python -m app.infrastructure.e2e.seed"]
     depends_on:
       db:
         condition: service_healthy
