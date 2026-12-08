@@ -346,6 +346,35 @@ describe('a wipe that fails (TG-66 criteri 7, review de la PR #239)', () => {
     await expect(db.openOfflineDb()).rejects.toThrow('busy');
   });
 
+  /** The keychain the code under test uses (fresh modules: it has to be required after load). */
+  const keychain = () =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('expo-secure-store') as {
+      getItemAsync: jest.Mock;
+      setItemAsync: jest.Mock;
+    };
+
+  it('keeps the database closed while it cannot tell whether a wipe is pending', async () => {
+    const { db } = load();
+    keychain().getItemAsync.mockRejectedValueOnce(new Error('keychain locked'));
+
+    await expect(db.openOfflineDb()).rejects.toThrow('keychain locked');
+    await expect(db.openOfflineDb()).resolves.toBeDefined();
+  });
+
+  it('is done again also when it could not be marked as pending', async () => {
+    const { db, raw } = await brokenWipe();
+    keychain().setItemAsync.mockRejectedValueOnce(new Error('keychain locked'));
+    await expect(db.wipeOfflineDb()).rejects.toThrow('busy');
+    expect(mockKeychain.has(PENDING_KEY)).toBe(false);
+    await raw.execAsync('DROP TRIGGER broken');
+
+    await db.openOfflineDb();
+
+    expect(await count(raw, 'outbox')).toBe(0);
+    expect(await count(raw, 'query_cache')).toBe(0);
+  });
+
   it('leaves nothing pending after a wipe that works', async () => {
     const { db } = load();
 

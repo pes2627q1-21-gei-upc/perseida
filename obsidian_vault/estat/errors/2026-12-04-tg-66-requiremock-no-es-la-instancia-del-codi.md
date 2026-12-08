@@ -8,7 +8,7 @@ font: "PR 2 de TG-66 (tasques #789 i #790), informe del subagent frontend, 04/12
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/src/shared/offline/db.test.ts, outbox.test.ts, useConnectivity.test.tsx"
-commit: "b864f483"
+commit: "6d7e4686"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ Els mocks manuals de `frontend/__mocks__/` (`expo-sqlite.js` i `expo-network.ts`
 
 ## Correcció
 
-S'ha afegit `jest.mock('expo-sqlite'); jest.mock('expo-network');` a `frontend/jest.setup.js` (originalment `554cfad5`; després de partir la PR 2, és al commit `b864f483` de `feature/TG-66-2a-base`). No s'ha tocat cap test ni cap simulació.
+S'ha afegit `jest.mock('expo-sqlite'); jest.mock('expo-network');` a `frontend/jest.setup.js` (originalment `554cfad5`; després de partir la PR 2, és al commit `6d7e4686` de `feature/TG-66-2a-base`). No s'ha tocat cap test ni cap simulació.
 
 ## Test de regressió
 
