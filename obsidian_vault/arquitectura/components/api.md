@@ -212,6 +212,7 @@ Contracte de la cua offline de l'app ([[0011-client-offline-sqlite-last-write-wi
 - **Last-write-wins:** `t = min(client_updated_at, ara)`. Si l'`updated_at` desat és posterior a `t`, la resposta és **409 `STALE_WRITE`** (`StaleWriteError`) amb l'extensió `current`, que és el recurs amb l'esquema del GET (`PostStaleWriteProblem` i `OutingStaleWriteProblem` a l'OpenAPI). Si `t` és igual, l'escriptura s'aplica. La condició va a l'SQL, i dues escriptures simultànies acaben amb la més nova guanyant (s'ha provat amb `asyncio.gather`, lliçó de TG-80). Les comprovacions de 404, 403 i 429 es fan abans.
 - **Cossos separats** a les publicacions: `PostCreateRequest` porta `client_id` i `PostUpdateRequest` porta `client_updated_at`. Cada un rebutja el camp de l'altre (422).
 - Els textos ca/es/en de `STALE_WRITE` són al catàleg de la skill `gestio-errors`.
+- **Risc acceptat en esborrar una publicació amb foto:** el servei comprova el conflicte, esborra el fitxer i després fa el `DELETE` condicional. Si un `PATCH` de la mateixa autora entra entremig, la resposta és `STALE_WRITE` i la publicació es queda sense foto. L'ordre es manté perquè, al revés, un error en esborrar el fitxer deixaria una imatge pública sense cap fila (review de la PR #238, 08/12/2026).
 
 ## Subscripcions a esdeveniments (TG-53)
 

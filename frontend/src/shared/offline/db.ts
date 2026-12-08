@@ -7,6 +7,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import { clearMemoryOutbox } from './memoryOutboxStore';
+import { clearWipePending, isWipePending, markWipePending } from './wipeMarker';
 
 const DB_NAME = 'perseida-offline.db';
 
@@ -44,11 +45,24 @@ export function isOfflineStoragePersistent(): boolean {
   );
 }
 
+/** Both tables or neither. */
+async function deleteAll(db: SQLiteDatabase): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.execAsync('DELETE FROM outbox');
+    await db.execAsync('DELETE FROM query_cache');
+  });
+}
+
 async function open(): Promise<SQLiteDatabase> {
   const db = await openDatabaseAsync(DB_NAME);
   const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   // IF NOT EXISTS: a migration cut short is completed on the next start.
   if ((version?.user_version ?? 0) < 1) await db.execAsync(MIGRATION_V1);
+  // A wipe left pending comes first; while it fails nobody gets the database.
+  if (await isWipePending().catch(() => false)) {
+    await deleteAll(db);
+    await clearWipePending().catch(() => undefined);
+  }
   // A send cut short when the app closed never got its answer: it goes out again, as tried (it
   // may have reached the server, so nothing merges into it).
   await db.runAsync('UPDATE outbox SET status = ?, attempts = MAX(attempts, 1) WHERE status = ?', [
@@ -73,6 +87,13 @@ export async function wipeOfflineDb(): Promise<void> {
     clearMemoryOutbox();
     return;
   }
-  const db = await openOfflineDb();
-  await db.execAsync('DELETE FROM outbox; DELETE FROM query_cache;');
+  await markWipePending().catch(() => undefined);
+  try {
+    await deleteAll(await openOfflineDb());
+  } catch (error) {
+    // The next use of the database opens it again, which does the pending wipe first.
+    opening = null;
+    throw error;
+  }
+  await clearWipePending().catch(() => undefined);
 }
