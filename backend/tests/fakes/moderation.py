@@ -1,8 +1,10 @@
-"""In-memory fakes of the moderation ports for the worker of the queue (TG-81)."""
+"""In-memory fakes of the moderation ports for the worker of the queue (TG-81) and
+the human review (TG-812)."""
 
 import uuid
 from collections.abc import Callable
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from pydantic import AwareDatetime
 
@@ -15,6 +17,17 @@ from app.domain.moderation.models import (
     TextEvaluation,
     Verdict,
 )
+
+if TYPE_CHECKING:
+    # Only in annotations (lazy in Python 3.14): while the review models of
+    # TG-812 are missing, the fakes of the worker still import.
+    from app.domain.moderation.models import (
+        ModeratedRef,
+        ResolvedReview,
+        ReviewCursor,
+        ReviewPage,
+    )
+    from app.domain.shared.moderation import ReviewDecision
 
 
 class FakeModerationQueue:
@@ -125,8 +138,8 @@ class FakeModeratedContent:
     def wait(self, item: QueueItem, target: ModerationTarget) -> None:
         self.pending[(item.kind, item.content_id, item.version)] = target
 
-    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
-        return self.outcomes.get((item.kind, item.content_id))
+    async def outcome(self, ref: ModeratedRef) -> ContentOutcome | None:
+        return self.outcomes.get((ref.kind, ref.content_id))
 
     async def load(self, item: QueueItem) -> ModerationTarget | None:
         self.loaded.append(item.id)
@@ -189,34 +202,91 @@ class FakeContentEvaluator:
 
 
 class FakeApprovedContentListener:
-    """ApprovedContentListener fake (TG-81, #711): appends ``approved:<item id>``
-    to ``log`` (shared with the other fakes to check the order of the calls) and
-    keeps the items it was told of. ``error``, when set, is raised after that."""
+    """ApprovedContentListener fake (TG-81, #711; ``ModeratedRef`` since TG-812):
+    appends ``approved:<content id>`` to ``log`` (shared with the other fakes to
+    check the order of the calls) and keeps the refs it was told of. ``error``,
+    when set, is raised after that."""
 
     def __init__(self, log: list[str] | None = None) -> None:
         self.log = log if log is not None else []
-        self.items: list[QueueItem] = []
+        self.refs: list[ModeratedRef] = []
         self.error: BaseException | None = None
 
-    async def approved(self, item: QueueItem) -> None:
-        self.log.append(f"approved:{item.id}")
-        self.items.append(item)
+    async def approved(self, ref: ModeratedRef) -> None:
+        self.log.append(f"approved:{ref.content_id}")
+        self.refs.append(ref)
         if self.error is not None:
             raise self.error
 
 
 class FakeModerationStatusNotifier:
-    """ModerationStatusNotifier fake (TG-81, #712): appends ``resolved:<item id>``
-    to ``log`` (shared with the other fakes to check the order of the calls) and
-    keeps the items it was told of. ``error``, when set, is raised after that."""
+    """ModerationStatusNotifier fake (TG-81, #712; ``ModeratedRef`` since TG-812):
+    appends ``resolved:<content id>`` to ``log`` (shared with the other fakes to
+    check the order of the calls) and keeps the refs it was told of. ``error``,
+    when set, is raised after that."""
 
     def __init__(self, log: list[str] | None = None) -> None:
         self.log = log if log is not None else []
-        self.items: list[QueueItem] = []
+        self.refs: list[ModeratedRef] = []
         self.error: BaseException | None = None
 
-    async def resolved(self, item: QueueItem) -> None:
-        self.log.append(f"resolved:{item.id}")
-        self.items.append(item)
+    async def resolved(self, ref: ModeratedRef) -> None:
+        self.log.append(f"resolved:{ref.content_id}")
+        self.refs.append(ref)
         if self.error is not None:
             raise self.error
+
+
+class FakeModerationReviews:
+    """ModerationReviews fake (TG-812): scripted, it does not filter nor resolve.
+
+    ``page`` returns ``next_page`` and keeps its arguments in ``page_calls``.
+    ``resolve`` returns or raises what ``outcomes`` has for the review id (one not
+    scripted fails the test with a KeyError), keeps its arguments in
+    ``resolve_calls`` and appends ``resolve:<review id>`` to ``log`` (shared with
+    the listener and the notifier). Past ``call_limit`` calls of either method it
+    raises, so a loop that never stops fails the test instead of hanging it.
+    """
+
+    def __init__(
+        self,
+        next_page: ReviewPage,
+        log: list[str] | None = None,
+        *,
+        call_limit: int = 10,
+    ) -> None:
+        self.next_page = next_page
+        self.log = log if log is not None else []
+        self.outcomes: dict[int, ResolvedReview | BaseException] = {}
+        self.page_calls: list[tuple[ContentKind | None, ReviewCursor | None, int]] = []
+        self.resolve_calls: list[tuple[int, ReviewDecision, uuid.UUID, datetime]] = []
+        self.call_limit = call_limit
+        self._calls = 0
+
+    def _count(self) -> None:
+        self._calls += 1
+        if self._calls > self.call_limit:
+            raise AssertionError("the reviews were called too many times")
+
+    async def page(
+        self, kind: ContentKind | None, after: ReviewCursor | None, limit: int
+    ) -> ReviewPage:
+        self._count()
+        self.page_calls.append((kind, after, limit))
+        return self.next_page
+
+    async def resolve(
+        self,
+        review_id: int,
+        decision: ReviewDecision,
+        *,
+        moderator_id: uuid.UUID,
+        now: AwareDatetime,
+    ) -> ResolvedReview:
+        self._count()
+        self.resolve_calls.append((review_id, decision, moderator_id, now))
+        self.log.append(f"resolve:{review_id}")
+        outcome = self.outcomes[review_id]
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome

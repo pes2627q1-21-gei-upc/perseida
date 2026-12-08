@@ -95,7 +95,7 @@ VERDICT_CASES = ["allow", "flagged", "moderation-off", "review-at-the-limit"]
 
 def _assert_after_apply(setup: StatusSetup, item: QueueItem, verdict: Verdict) -> None:
     applied = f"apply:{item.id}:{verdict.value}"
-    told = f"resolved:{item.id}"
+    told = f"resolved:{item.content_id}"
     assert setup.log.count(told) == 1
     assert setup.log.index(applied) < setup.log.index(told)
 
@@ -110,7 +110,7 @@ async def test_tg81_status_each_verdict_is_told_to_the_notifier_after_apply(
 
     assert await setup.worker().process_next() is True
 
-    assert setup.notifier.items == [item]
+    assert setup.notifier.refs == [item.ref]
     _assert_after_apply(setup, item, verdict)
     assert setup.log[-1] == f"complete:{item.id}"
     assert setup.queue.items == {}
@@ -144,7 +144,7 @@ async def test_tg81_status_nothing_is_told_without_a_verdict_written(
 
     assert await setup.worker().process_next() is True
 
-    assert setup.notifier.items == []
+    assert setup.notifier.refs == []
     assert not any(step.startswith("resolved:") for step in setup.log)
 
 
@@ -197,4 +197,4 @@ async def test_tg81_status_a_failing_notifier_does_not_stop_the_approval() -> No
 
     assert await setup.worker().process_next() is True
 
-    assert setup.listener.items == [item]
+    assert setup.listener.refs == [item.ref]

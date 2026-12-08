@@ -49,7 +49,7 @@ async def test_tg81_t6_a_resolved_content_is_told_to_its_author_only(
         author_id=author, status=status
     )
 
-    await PubSubModerationStatusNotifier(content, pubsub).resolved(item)
+    await PubSubModerationStatusNotifier(content, pubsub).resolved(item.ref)
 
     assert [channel for channel, _ in pubsub.published] == [direct_user_channel(author)]
     envelope = json.loads(pubsub.published[0][1])
@@ -74,7 +74,7 @@ async def test_tg81_t6_content_that_waits_again_for_a_verdict_is_told_to_nobody(
         author_id=uuid.uuid4(), status=ModerationStatus.PENDING
     )
 
-    await PubSubModerationStatusNotifier(content, pubsub).resolved(item)
+    await PubSubModerationStatusNotifier(content, pubsub).resolved(item.ref)
 
     assert pubsub.published == []
 
@@ -83,7 +83,7 @@ async def test_tg81_t6_content_that_is_gone_is_told_to_nobody() -> None:
     pubsub = FakePubSub()
 
     await PubSubModerationStatusNotifier(FakeModeratedContent(), pubsub).resolved(
-        _item()
+        _item().ref
     )
 
     assert pubsub.published == []
