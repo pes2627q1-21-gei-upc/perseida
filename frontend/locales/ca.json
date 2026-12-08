@@ -984,6 +984,20 @@
     }
   },
   "stories": {
+    "row": {
+      "title": "Fotos de les últimes 24 h",
+      "add": "Afegeix",
+      "addLabel": "Afegeix una foto",
+      "loading": "Carregant les fotos",
+      "empty": "Encara no hi ha fotos. Comparteix la primera!",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar les fotos",
+      "sent": "Foto enviada. S’està revisant.",
+      "inReview": "En revisió",
+      "photo": "Foto de {{author}} de l’esdeveniment",
+      "photoInReview": "{{label}}, en revisió",
+      "photoUnseen": "{{label}}, sense veure"
+    },
     "timeLeft": {
       "hours_one": "Queda {{count}} h",
       "hours_other": "Queden {{count}} h",

@@ -9,6 +9,7 @@ import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import { ContentMenu } from '../../reports/components/ContentMenu';
 import type { Post } from '../api/posts';
+import { authorName } from '../authorName';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { mediaUrl } from '../postImage';
 import { PostForm } from './PostForm';
@@ -25,8 +26,6 @@ interface Props {
 
 type Mode = 'view' | 'edit' | 'confirmDelete';
 
-/** Characters of the author id that tell apart two authors without a profile name. */
-const TAG_LENGTH = 6;
 /** Frame of a photo while it loads (TG-96). */
 const PHOTO_RATIO = 4 / 3;
 /** The photo never takes more than this height, whatever its proportion. */
@@ -48,10 +47,7 @@ export function PostItem({ eventId, post, own }: Props) {
   const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
 
   const meta = [
-    // Without a profile name: a generic name plus the end of the id (random in a UUIDv7),
-    // never the email, which is personal data.
-    post.author.name ??
-      t('posts.item.anonymous', { tag: post.author.id.replaceAll('-', '').slice(-TAG_LENGTH) }),
+    authorName(post.author, t),
     formatEventDateTime(post.created_at, i18n.language),
     post.edited_at ? t('posts.item.edited') : null,
   ];

@@ -984,6 +984,20 @@
     }
   },
   "stories": {
+    "row": {
+      "title": "Fotos de las últimas 24 h",
+      "add": "Añadir",
+      "addLabel": "Añadir una foto",
+      "loading": "Cargando las fotos",
+      "empty": "Todavía no hay fotos. ¡Comparte la primera!",
+      "retry": "Volver a intentarlo",
+      "retryHint": "Vuelve a cargar las fotos",
+      "sent": "Foto enviada. Se está revisando.",
+      "inReview": "En revisión",
+      "photo": "Foto de {{author}} del evento",
+      "photoInReview": "{{label}}, en revisión",
+      "photoUnseen": "{{label}}, sin ver"
+    },
     "timeLeft": {
       "hours_one": "Queda {{count}} h",
       "hours_other": "Quedan {{count}} h",

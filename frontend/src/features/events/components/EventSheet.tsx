@@ -32,6 +32,7 @@ import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 import { UserName } from '../../profile/components/UserName';
 import { EventPosts } from '../../posts/components/EventPosts';
+import { EventStories } from '../../stories/components/EventStories';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
 import {
@@ -297,6 +298,7 @@ function SheetBody({
               onPress={() => onShowDetails(event.id)}
             />
           )}
+          <EventStories eventId={event.id} />
           <EventPosts eventId={event.id} />
         </ScrollView>
       </View>

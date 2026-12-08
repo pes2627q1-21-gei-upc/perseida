@@ -984,6 +984,20 @@
     }
   },
   "stories": {
+    "row": {
+      "title": "Photos from the last 24 h",
+      "add": "Add",
+      "addLabel": "Add a photo",
+      "loading": "Loading the photos",
+      "empty": "No photos yet. Share the first one!",
+      "retry": "Try again",
+      "retryHint": "Loads the photos again",
+      "sent": "Photo sent. It is being reviewed.",
+      "inReview": "In review",
+      "photo": "Photo of the event by {{author}}",
+      "photoInReview": "{{label}}, in review",
+      "photoUnseen": "{{label}}, not seen"
+    },
     "timeLeft": {
       "hours_one": "{{count}} h left",
       "hours_other": "{{count}} h left",
