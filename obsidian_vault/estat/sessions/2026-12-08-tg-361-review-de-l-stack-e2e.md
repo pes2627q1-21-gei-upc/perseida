@@ -26,6 +26,17 @@ Atendre els canvis demanats a les quatre PR de l'stack de TG-361 i deixar-les se
 - Cap ADR nova: els canvis apliquen ADR-0016, ADR-0017 i ADR-0028.
 - No s'ha reescrit l'historial per reordenar commits antics; els canvis són commits nous i l'stack s'ha rebasat en cascada.
 
+## Segona ronda de la review
+
+- **#257:** tests unitaris de `TestLoginService` i d'`AuthService.login_test_identity` (ordre `get_status` → `set_role` → sessió; cap sessió si el rol falla; compte suspès, bloquejat o eliminat). Un mutant que treu la comprovació d'estat els fa fallar.
+- **#259:** el job `frontend` de la CI executa el test unitari de `frontend/.maestro/check_chat_history.py`. El títol ja no diu «en esborrany».
+- **#260:** READMEs del frontend en tres idiomes amb l'estat real de l'E2E; coherència de [[frontend]] i de la sessió [[2026-12-06-tg-361-e2e]]; lliçons de [[2026-12-06-tg-361-apk-release-bloqueja-http-local]] i [[2026-12-06-tg-361-seed-uuid-v4-trenca-la-llista-d-esdeveniments]] al dia; el criteri 5 (APK release signat amb la clau de debug) a [[proves-e2e]].
+- **Lliçons aplicades:** [[2026-12-06-tg-361-router-e2e-trenca-el-contracte-d-arquitectura]] passa a `llico: skill` (skill `backend-adaptador`) i [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]] a `llico: convencio` ([[testing#Entorn de les proves E2E (TG-361)]]).
+
 ## Pendent
 
 - [ ] Aprovació de les quatre PR per una persona que no sigui l'autora.
+
+## US de Taiga
+
+- TG-361 (E2E del panell d'administració i de l'app Android).

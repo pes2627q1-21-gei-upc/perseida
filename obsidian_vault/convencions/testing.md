@@ -108,9 +108,10 @@ La prohibició de reintents és per als tests, no per a les comprovacions de l'e
 
 - Una comprovació d'entorn que s'executa just després d'un reinici (p. ex. `adb root`, que reinicia `adbd`) reintenta amb un límit fix; un resultat que ha de ser un rebuig immediat (Internet bloquejat) continua sent d'un sol intent.
 - La recollida d'artefactes (`trap` de neteja, `logcat`, vídeos) es registra **abans** de qualsevol pas que pugui fallar.
+- Un problema de disposició o de dispositiu que no cedeix després d'un parell d'intents no es torna a «arreglar» a cegues: abans del tercer intent es **mesura** (coordenades reals per `logcat`, jerarquia de la UI) amb una build de diagnòstic.
 - Un workflow nou no es dona per estable amb un sol run verd: es repeteix (tres passades seguides sense canviar res) i es prova una fallada forçada per veure que puja els artefactes.
 
-Origen: [[2026-12-06-tg-361-comprovacio-d-aillament-de-l-emulador-amb-carrera]].
+Origen: [[2026-12-06-tg-361-comprovacio-d-aillament-de-l-emulador-amb-carrera]] i [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]].
 
 ### Seguretat estàtica i dependències (TG-362)
 

@@ -9,7 +9,7 @@ fase: ci-mutants
 capa: backend
 regressio: "backend/tests/architecture/test_layer_dependencies.py::test_auth_infrastructure_does_not_depend_on_users"
 commit: "4a62f507 (fix), 1a4ba55f (refactor de la review)"
-llico: cap
+llico: skill
 etiquetes: [error-testing, e2e, arquitectura]
 ---
 
@@ -38,4 +38,4 @@ El mateix test d'arquitectura, que ja era el que va detectar el problema: vermel
 
 ## Lliçó
 
-Cap canvi de skill. Abans de pujar codi backend nou, executar `pytest tests/architecture` complet, no només els tests de la peça.
+Abans de pujar codi backend nou, executar `pytest tests/architecture` complet, no només els tests de la peça. Aplicada a la skill `backend-adaptador` (secció «Tests» i checklist final).

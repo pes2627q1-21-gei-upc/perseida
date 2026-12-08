@@ -2,7 +2,7 @@
 
 **English** | [Català](README.ca.md) | [Español](README.es.md)
 
-E2E setup is being implemented in TG-361. See the [local E2E guide](../obsidian_vault/guies/proves-e2e.md) for the current commands and verification status.
+End-to-end tests (TG-361): Playwright for the admin panel on every PR (`e2e-admin` job, `pnpm e2e:admin`) and Maestro flows for Android in the `e2e-mobile` workflow. See the [local E2E guide](../obsidian_vault/guies/proves-e2e.md) for the commands.
 
 > 🚧 **Under construction.** The project is in its inception/first-sprint phase. Structure and commands below describe the **planned** state defined in the project documentation and may change.
 
@@ -229,7 +229,7 @@ pnpm test --coverage --ci         # Jest + coverage report
 - Priority on custom hooks and presentation logic (loading / error / empty states, form validation), main components (event cards, APOD screen, streak, report form, admin screens) and checking that every UI text has ca/es/en translation. The API client is mocked.
 - Form validation feedback must appear in < 100 ms without a network call.
 - New code of each PR: coverage ≥ 90 % and SonarQube Cloud Quality Gate. Purely visual components are excluded from coverage.
-- UI-dependent acceptance criteria are checked manually on the release branch before each sprint review. No automated end-to-end tests.
+- Critical flows are covered by automated end-to-end tests (TG-361): Playwright for the admin panel on every PR (`pnpm e2e:admin`) and Maestro for Android in the `e2e-mobile` workflow. The rest of the UI-dependent acceptance criteria are checked manually on the release branch before each sprint review.
 
 ## Conventions
 

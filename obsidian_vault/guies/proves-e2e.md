@@ -73,7 +73,7 @@ Dos detalls dels fluxos: l'Agenda té una llista curta amb filtres alts i la bar
 
 **Decisions que cal conèixer:**
 
-- Es compila **release**, no `assembleDebug` amb Metro: és el que s'ha provat i evita dependre d'un servidor de desenvolupament dins del run. La build E2E permet HTTP en clar només amb `EXPO_PUBLIC_E2E_BUILD=true`.
+- El criteri 5 de TG-361 parla d'«APK de debug»: es cobreix amb un APK **release signat amb la clau de debug**, que és el que genera `expo prebuild`, no un build `assembleDebug`. Es compila **release**, no `assembleDebug` amb Metro: és el que s'ha provat i evita dependre d'un servidor de desenvolupament dins del run. La build E2E permet HTTP en clar només amb `EXPO_PUBLIC_E2E_BUILD=true`.
 - La URL de l'API es fixa en compilar (`http://10.0.2.2:8000`).
 - Es reinstal·len a la build els mateixos components de l'SDK que en local (`android-37.0`, `build-tools 37.0.0`, NDK `27.1.12297006`, CMake `3.22.1`); la imatge del runner no els garanteix.
 - La concurrència cancela un run anterior de la mateixa branca.

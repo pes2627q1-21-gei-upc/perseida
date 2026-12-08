@@ -36,4 +36,4 @@ Amb `targetSdk` 36 Android bloqueja el trànsit HTTP en clar a les builds releas
 
 ## Lliçó
 
-Cap canvi de skill ni de convenció. El workflow esborrany de mòbil compilava `assembleDebug`, que ja ho permetia; cal tenir-ho present si es passa a release.
+Cap canvi de skill ni de convenció. Un APK release bloqueja HTTP en clar i l'API E2E és HTTP: el workflow `e2e-mobile` ja compila `assembleRelease` amb `EXPO_PUBLIC_E2E_BUILD=true`, que ho permet només en aquesta build (vegeu [[proves-e2e]]).

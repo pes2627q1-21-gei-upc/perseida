@@ -36,4 +36,4 @@ Els dos identificadors del seed passen a la versió 7 (`00000000-0000-7000-8000-
 
 ## Lliçó
 
-Cap canvi de skill ni de convenció: el fixture ha de complir el contracte de l'API, i ho garanteix ara el test. Una prova de lectura de l'endpoint amb les dades del seed s'afegirà amb la CI mòbil quan s'activi.
+Cap canvi de skill ni de convenció: el fixture ha de complir el contracte de l'API, i ho garanteix ara el test. Els fluxos Maestro d'esdeveniments, que llegeixen l'endpoint amb les dades del seed, s'executen ara al workflow `e2e-mobile`.

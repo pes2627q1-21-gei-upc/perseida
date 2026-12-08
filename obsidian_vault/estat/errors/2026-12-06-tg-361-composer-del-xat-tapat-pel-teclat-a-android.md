@@ -9,7 +9,7 @@ fase: prova-manual
 capa: frontend
 regressio: "frontend/src/shared/ui/useKeyboardInset.test.tsx; ChatRoomScreen.test.tsx i DirectConversationScreen.test.tsx (padding per l'inset del teclat)"
 commit: "1b3c7d6c (test), ad9196ae (fix chat), 1af632a6 (test), f9d60d70 (fix xat directe)"
-llico: cap
+llico: convencio
 etiquetes: [error-testing, e2e, android, xat]
 ---
 
@@ -44,4 +44,4 @@ Hook `useKeyboardInset` (`src/shared/ui`): a Android, `alçada de la finestra �
 
 ## Lliçó
 
-Cap canvi de skill. Quan un problema de disposició no cedeix després d'un parell d'intents, **mesurar** (coordenades reals per `logcat`) abans d'un tercer intent: amb una sola build de diagnòstic es va veure el desfasament de 200 dp que tres «arreglos» a cegues no havien vist.
+Quan un problema de disposició no cedeix després d'un parell d'intents, **mesurar** (coordenades reals per `logcat`) abans d'un tercer intent: amb una sola build de diagnòstic es va veure el desfasament de 200 dp que tres «arreglos» a cegues no havien vist. Aplicada a [[testing#Entorn de les proves E2E (TG-361)]].
