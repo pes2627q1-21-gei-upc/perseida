@@ -359,6 +359,8 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
   - sense connexió, la resposta queda triada i surt `offline.quizSaved` a la mateixa pantalla, amb les opcions i el botó desactivats;
   - quan la cua l'envia, el resultat entra a la cache;
   - amb `QUIZ_EXPIRED`, `QUIZ_ALREADY_ANSWERED` o `QUIZ_QUESTION_MISMATCH`, l'operació queda `failed` i el quiz es torna a carregar.
+- **Rebuig definitiu:** quan una operació queda `failed`, el motor invalida les consultes de l'executor, i el canvi optimista es desfà sense esperar que la persona la descarti (review de la PR #248, 08/12/2026).
+- **Publicacions amb foto:** no passen per la cua. És una excepció al criteri 2, confirmada per Raquel el 08/12/2026 (review de la PR #248).
 - **Executors:** cada feature té un `outbox.ts` amb `register*Executors()`, que es crida un sol cop des del layout `(app)`. `send` crida la mateixa API, i `invalidates` porta les claus que ja invalidaven els `onSuccess`. `onStale` posa `current` a la cache. En un `*.delete`, a més, invalida la llista, perquè el recurs hi torni. Si `current` no té `id`, invalida en lloc d'escriure a la cache.
 - **Quiz i pregunta nova:** l'estat «desat» només s'aplica a la pregunta que es va respondre. Si arriba una pregunta nova, es pot tornar a respondre.
 - **`currentUserKeys`:** viu al seu propi mòdul (`features/auth/currentUserKeys.ts`). Així, `sendOrQueue` no depèn del mòdul del hook, i els tests que el mockegen (p. ex. `EventSheet.subscription.test.tsx`, TG-666) continuen funcionant (decisió de l'agent).
