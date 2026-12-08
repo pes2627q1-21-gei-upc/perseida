@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { DeviceEventEmitter, Dimensions, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError } from '../../../shared/errors';
@@ -194,5 +195,37 @@ describe('TG-65 direct conversation safety and recovery', () => {
     await fireEvent.press(screen.getByRole('button', { name: /bloqueja/i }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(mockBlock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('DirectConversationScreen: Android keyboard', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('pads its bottom by what the keyboard covers of the window', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 411,
+      height: 918,
+      scale: 2.625,
+      fontScale: 1,
+    });
+    await renderScreen();
+    expect(screen.getByTestId('direct-conversation-keyboard')).toHaveStyle({ paddingBottom: 0 });
+
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardDidShow', {
+        endCoordinates: { height: 336, screenX: 0, screenY: 558, width: 411 },
+      });
+    });
+    expect(screen.getByTestId('direct-conversation-keyboard')).toHaveStyle({ paddingBottom: 360 });
+
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardDidHide', {
+        endCoordinates: { height: 0, screenX: 0, screenY: 918, width: 411 },
+      });
+    });
+    expect(screen.getByTestId('direct-conversation-keyboard')).toHaveStyle({ paddingBottom: 0 });
   });
 });

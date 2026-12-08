@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import {
   AccessibilityInfo,
   DeviceEventEmitter,
+  Dimensions,
   Platform,
   StyleSheet,
   TextInput,
@@ -584,5 +585,32 @@ describe('ChatRoomScreen: keyboard (TG-469)', () => {
     expect(screen.getByTestId('chat-composer')).toHaveStyle({
       paddingBottom: spacing.sm + SAFE_AREA.insets.bottom,
     });
+  });
+  it('lifts the composer by what the Android keyboard covers of the window', async () => {
+    // Edge to edge: the window is not resized, so the screen pads its own bottom (measured on a
+    // Pixel 10 Pro: window 918 dp, keyboard top at 558 dp).
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 411,
+      height: 918,
+      scale: 2.625,
+      fontScale: 1,
+    });
+    await renderScreen();
+    expect(screen.getByTestId('chat-room-keyboard')).toHaveStyle({ paddingBottom: 0 });
+
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardDidShow', {
+        endCoordinates: { height: 336, screenX: 0, screenY: 558, width: 411 },
+      });
+    });
+    expect(screen.getByTestId('chat-room-keyboard')).toHaveStyle({ paddingBottom: 360 });
+
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardDidHide', {
+        endCoordinates: { height: 0, screenX: 0, screenY: 918, width: 411 },
+      });
+    });
+    expect(screen.getByTestId('chat-room-keyboard')).toHaveStyle({ paddingBottom: 0 });
   });
 });

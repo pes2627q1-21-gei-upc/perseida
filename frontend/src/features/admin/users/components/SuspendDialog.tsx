@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { focusRingShadow, readingMaxWidth, useTheme } from '../../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton } from '../../../../shared/ui';
@@ -44,6 +44,37 @@ export function SuspendDialog({
   const [fieldError, setFieldError] = useState<ReasonError | null>(initialError);
   const [focused, setFocused] = useState(false);
   const trimmed = reason.trim();
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const dialog = document.querySelector('[data-testid="suspend-dialog"]');
+      if (!dialog) return;
+      const controls = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [role="button"]:not([aria-disabled="true"]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.tabIndex >= 0);
+      if (!controls.length) return;
+      const current = controls.indexOf(document.activeElement as HTMLElement);
+      if (
+        current === -1 ||
+        (event.shiftKey && current === 0) ||
+        (!event.shiftKey && current === controls.length - 1)
+      ) {
+        event.preventDefault();
+        (event.shiftKey ? controls[controls.length - 1] : controls[0]).focus();
+      }
+    };
+    window.addEventListener('keydown', trapFocus, true);
+    return () => window.removeEventListener('keydown', trapFocus, true);
+  }, [onCancel]);
 
   const goOn = () => {
     if (trimmed === '') return setFieldError('required');

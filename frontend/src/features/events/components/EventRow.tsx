@@ -77,6 +77,7 @@ export function EventRow({
   const besideStar = onToggleSubscription !== undefined;
   const details = onPress ? (
     <Pressable
+      testID={`event-row-${event.id}`}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={t('events.sheet.openHint')}

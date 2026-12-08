@@ -40,6 +40,10 @@ from app.infrastructure.direct_chat.broadcaster import DirectMessagePubSubBroadc
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
+from app.infrastructure.e2e.config import E2ESettings
+from app.infrastructure.e2e.dependencies import build_test_login_service
+from app.infrastructure.e2e.router import router as e2e_auth_router
+from app.infrastructure.e2e.transport import e2e_transport
 from app.infrastructure.events.admin_router import router as events_admin_router
 from app.infrastructure.events.config import EventsSettings
 from app.infrastructure.events.dependencies import build_event_service
@@ -81,6 +85,7 @@ from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
+from app.infrastructure.push.disabled_sender import DisabledPushSender
 from app.infrastructure.quiz.router import router as quiz_router
 from app.infrastructure.realtime.config import RealtimeSettings
 from app.infrastructure.realtime.router import router as realtime_router
@@ -115,7 +120,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     open_meteo_settings = OpenMeteoSettings()
     jpl_settings = JplSettings()
     scheduler_settings = get_scheduler_settings()
-    scheduler = get_job_scheduler() if scheduler_settings.scheduler_enabled else None
+    e2e_mode = E2ESettings().e2e_login_enabled
+    scheduler = (
+        get_job_scheduler()
+        if scheduler_settings.scheduler_enabled and not e2e_mode
+        else None
+    )
     timeout = redis_settings.redis_socket_timeout_seconds
     redis = Redis.from_url(
         redis_settings.redis_url,
@@ -135,7 +145,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.redis_subscriptions = subscriptions
         app.state.cache_default_ttl_seconds = redis_settings.cache_default_ttl_seconds
         app.state.realtime_config = RealtimeSettings().config()
-        async with httpx.AsyncClient(timeout=GOOGLE_HTTP_TIMEOUT_SECONDS) as client:
+        async with httpx.AsyncClient(
+            timeout=GOOGLE_HTTP_TIMEOUT_SECONDS, transport=e2e_transport(e2e_mode)
+        ) as client:
             engine = create_async_engine(settings.database_url)
             try:
                 session_factory = async_sessionmaker(
@@ -158,35 +170,49 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.auth_service = build_auth_service(
                     auth_settings, redis, client, UserAccountGateway(user_service)
                 )
+                if e2e_mode:
+                    app.state.test_login_service = build_test_login_service(
+                        app.state.auth_service, session_factory
+                    )
                 device_registry = SqlDeviceRegistry(session_factory)
                 device_service = DeviceService(device_registry)
                 # One sender per process: the Firebase app is created once.
                 push_service = PushService(
-                    device_registry, build_push_sender(PushSettings())
+                    device_registry,
+                    DisabledPushSender()
+                    if e2e_mode
+                    else build_push_sender(PushSettings()),
                 )
                 app.state.device_service = device_service
                 app.state.push_service = push_service
                 nasa_timeout = nasa_settings.nasa_timeout_seconds
                 async with (
                     httpx.AsyncClient(
+                        transport=e2e_transport(e2e_mode),
                         timeout=httpx.Timeout(
                             nasa_timeout,
                             connect=nasa_settings.nasa_connect_timeout_seconds,
-                        )
+                        ),
                     ) as nasa_http,
                     httpx.AsyncClient(
+                        transport=e2e_transport(e2e_mode),
                         timeout=httpx.Timeout(
                             events_settings.events_timeout_seconds,
                             connect=events_settings.events_connect_timeout_seconds,
-                        )
+                        ),
                     ) as events_http,
                     httpx.AsyncClient(
-                        timeout=spotwise_settings.spotwise_timeout_seconds
+                        transport=e2e_transport(e2e_mode),
+                        timeout=spotwise_settings.spotwise_timeout_seconds,
                     ) as spotwise_http,
                     httpx.AsyncClient(
-                        timeout=open_meteo_timeout(open_meteo_settings)
+                        transport=e2e_transport(e2e_mode),
+                        timeout=open_meteo_timeout(open_meteo_settings),
                     ) as open_meteo_http,
-                    httpx.AsyncClient(timeout=jpl_timeout(jpl_settings)) as jpl_http,
+                    httpx.AsyncClient(
+                        timeout=jpl_timeout(jpl_settings),
+                        transport=e2e_transport(e2e_mode),
+                    ) as jpl_http,
                 ):
                     # Spotwise without a token: its example answer (TG-352).
                     app.state.space_search = build_space_search(
@@ -215,6 +241,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         SkyfieldLunarSource(),
                         MeteorShowerCatalogSource(),
                     ]
+                    if e2e_mode:
+                        app.state.event_sources = []
                     # The same classes as the HTTP providers (ADR-0017). The admin
                     # endpoint needs it even when the scheduler is disabled.
                     event_repository = SqlEventRepository(session_factory)
@@ -302,6 +330,8 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(apod_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
+    if E2ESettings().e2e_login_enabled:
+        app.include_router(e2e_auth_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
     app.include_router(users_admin_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")

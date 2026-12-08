@@ -14,7 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type AppError, errorMessage } from '../../../shared/errors';
 import { type Theme, useTheme } from '../../../shared/theme';
-import { GlassPanel, QuietButton, SkyBackground, StatusPanel, TopBar } from '../../../shared/ui';
+import {
+  GlassPanel,
+  QuietButton,
+  SkyBackground,
+  StatusPanel,
+  TopBar,
+  useKeyboardInset,
+} from '../../../shared/ui';
 import { MessageComposer } from '../../chat/components/MessageComposer';
 import { MessageList } from '../../chat/components/MessageList';
 import { ActionSurface } from '../../chat/components/ActionSurface';
@@ -83,6 +90,7 @@ export function DirectConversationScreen({
   const [blockError, setBlockError] = useState<AppError | null>(null);
   const [barBottom, setBarBottom] = useState(0);
   const keyboardShown = useKeyboardShown();
+  const keyboardInset = useKeyboardInset();
   const arrival = useArrivalNotice(live.lastIncoming, otherUser.displayName);
   const typingNotice = typing.isTyping
     ? t('directChat.room.typing', { name: otherUser.displayName })
@@ -186,7 +194,8 @@ export function DirectConversationScreen({
         )}
       </View>
       <KeyboardAvoidingView
-        style={styles.fill}
+        testID="direct-conversation-keyboard"
+        style={[styles.fill, { paddingBottom: keyboardInset }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.fill}>{content}</View>
