@@ -12,6 +12,7 @@ runs them from ``mutants/`` without ``alembic.ini``) never connect nor migrate.
 
 import asyncio
 import re
+import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -98,6 +99,38 @@ async def redis(worker_id: str) -> AsyncIterator[Redis]:
     finally:
         await client.flushdb()
         await client.aclose()
+
+
+@pytest.fixture
+async def e2e_engine(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncEngine]:
+    """An independently created database, destroyed only if this fixture created it."""
+    from app.infrastructure.persistence.config import DatabaseSettings
+
+    settings = DatabaseSettings()
+    name = f"perseida_e2e_{uuid.uuid4().hex}"
+    admin = create_async_engine(settings.database_url, isolation_level="AUTOCOMMIT")
+    created = False
+    engine: AsyncEngine | None = None
+    try:
+        async with admin.connect() as conn:
+            quoted = conn.dialect.identifier_preparer.quote_identifier(name)
+            await conn.exec_driver_sql(f"CREATE DATABASE {quoted}")
+            created = True
+        with monkeypatch.context() as environment:
+            environment.setenv("POSTGRES_DB", name)
+            await asyncio.to_thread(_migrate)
+        engine = create_async_engine(
+            settings.model_copy(update={"postgres_db": name}).database_url
+        )
+        yield engine
+    finally:
+        if engine is not None:
+            await engine.dispose()
+        if created:
+            async with admin.connect() as conn:
+                quoted = conn.dialect.identifier_preparer.quote_identifier(name)
+                await conn.exec_driver_sql(f"DROP DATABASE {quoted}")
+        await admin.dispose()
 
 
 @pytest.fixture

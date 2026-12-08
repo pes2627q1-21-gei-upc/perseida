@@ -201,7 +201,7 @@ describe('EventSheet: follow the event (issue #666)', () => {
     await renderSheet(launch, { side: true });
 
     const alert = await screen.findByRole('alert');
-    expect(screen.getAllByTestId('blur-view')).toHaveLength(1);
+    expect(screen.getAllByTestId('glass-panel')).toHaveLength(1);
     // The first ancestor of the notice that grows is the column of the sheet, with the content.
     let node = alert.parent;
     while (node && !(Number(StyleSheet.flatten(node.props.style)?.flex) > 0)) node = node.parent;

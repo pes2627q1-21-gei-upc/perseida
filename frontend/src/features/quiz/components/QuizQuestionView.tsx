@@ -58,6 +58,7 @@ export function QuizQuestionView({
             {question.options.map((option, position) => (
               <QuizOption
                 key={position}
+                testID={`quiz-option-${position}`}
                 label={option}
                 selected={(savedOption ?? chosen) === position}
                 disabled={sending || saved}
@@ -71,6 +72,7 @@ export function QuizQuestionView({
       {error ? <QuizAlert message={error} /> : null}
 
       <GelButton
+        testID="quiz-submit"
         label={t('quiz.submit')}
         accessibilityHint={t('quiz.submitHint')}
         disabled={chosen === null || saved}

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { DeviceEventEmitter, Dimensions, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { setConnection, UPDATED_AT, updatedAtText } from '../../../../__mocks__/updatedAt';
@@ -210,5 +211,37 @@ describe('Direct conversation: updated on (TG-66 #793, PR 5b)', () => {
     await renderScreen();
 
     expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
+  });
+});
+
+describe('DirectConversationScreen: Android keyboard', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('pads its bottom by what the keyboard covers of the window', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 411,
+      height: 918,
+      scale: 2.625,
+      fontScale: 1,
+    });
+    await renderScreen();
+    expect(screen.getByTestId('direct-conversation-keyboard')).toHaveStyle({ paddingBottom: 0 });
+
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardDidShow', {
+        endCoordinates: { height: 336, screenX: 0, screenY: 558, width: 411 },
+      });
+    });
+    expect(screen.getByTestId('direct-conversation-keyboard')).toHaveStyle({ paddingBottom: 360 });
+
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardDidHide', {
+        endCoordinates: { height: 0, screenX: 0, screenY: 918, width: 411 },
+      });
+    });
+    expect(screen.getByTestId('direct-conversation-keyboard')).toHaveStyle({ paddingBottom: 0 });
   });
 });

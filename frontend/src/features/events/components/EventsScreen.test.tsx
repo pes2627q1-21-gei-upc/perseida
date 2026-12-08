@@ -172,6 +172,10 @@ afterEach(() => {
 });
 
 describe('Events tab: filterable list of events (TG-51)', () => {
+  it('TG-361 exposes the personal-events tab to E2E', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('events-tabs-mine')).toBeOnTheScreen();
+  });
   it('is the screen of the Events tab, no longer a «coming soon» screen', async () => {
     await renderScreen(EventsRoute);
 

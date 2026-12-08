@@ -211,7 +211,7 @@ function SheetBody({
   const follow = useFollow(event);
 
   return (
-    <GlassPanel fill={side}>
+    <GlassPanel fill={side} solid>
       <View style={[{ gap: spacing.md }, side && styles.fill]}>
         <View style={[styles.header, { gap: spacing.md }]}>
           <EventOrb category={event.category} active={active} />
@@ -326,7 +326,7 @@ function OutingSheetBody({
   const isMine = me.data?.id === outing.author.id;
 
   return (
-    <GlassPanel fill={side}>
+    <GlassPanel fill={side} solid>
       <View style={[{ gap: spacing.md }, side && styles.fill]}>
         <View style={[styles.header, { gap: spacing.md }]}>
           <View style={[styles.headerText, { gap: spacing.xs }]}>
