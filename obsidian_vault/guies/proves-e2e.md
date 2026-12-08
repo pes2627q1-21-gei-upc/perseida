@@ -54,6 +54,29 @@ La build requereix `EXPO_PUBLIC_E2E_BUILD=true`. Aquesta build nativa omet Fireb
 
 L'APK es va compilar a Docker (Linux) perquè a Windows CMake i ninja no suporten les rutes de més de 260 caràcters de les dependències natives, encara que `LongPathsEnabled` estigui actiu. Per a cada flux: `docker compose -f infra/docker-compose.e2e.yml run --rm --no-deps seed` i `maestro test frontend/.maestro/<flux>.yaml`. El tallafoc de l'emulador (regles de `PERSEIDA_E2E`, a `infra/scripts/e2e-mobile-run.sh`) s'ha aplicat i comprovat: l'API a `10.0.2.2:8000` respon i `1.1.1.1:443` és rebutjat.
 
+Les **proves de negatiu** (trencar un flux a propòsit i veure'l fallar) del panell estan fetes i documentades a [[2026-12-08-tg-361-review-de-l-stack-e2e#Proves de negatiu del panell]]; les de Maestro estan **pendents**.
+
+### Executar els fluxos en local
+
+Calen Docker Compose, Node 24, pnpm, JDK 17, l'SDK d'Android (plataforma 37, *build-tools* 37.0.0, NDK 27.1.12297006 i CMake 3.22.1), un emulador API 34 `google_apis` x86_64 i Maestro 2.12.1. És el mateix que fa el workflow; a Windows, compila l'APK en un entorn Linux (Docker o WSL) per les rutes llargues.
+
+1. **Compila l'APK release** (des de l'arrel):
+   ```bash
+   cd frontend && pnpm install --frozen-lockfile
+   export EXPO_PUBLIC_E2E_BUILD=true EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000
+   NODE_ENV=development pnpm exec expo prebuild --platform android --clean
+   cd android && NODE_ENV=development ./gradlew --no-daemon assembleRelease -x lint -PreactNativeArchitectures=x86_64
+   ```
+   L'APK queda a `frontend/android/app/build/outputs/apk/release/app-release.apk`.
+2. **Aixeca l'API aïllada** (des de l'arrel), abans de qualsevol seed:
+   ```bash
+   docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+   ```
+3. **Arrenca l'emulador** i espera que `adb devices` el mostri.
+4. **Tot seguit, com el workflow:** `bash infra/scripts/e2e-mobile-run.sh` (des de l'arrel; ajusta la pantalla, aplica i comprova el tallafoc, instal·la l'APK i executa els tres fluxos amb el seed de cada un). Amb un altre APK: `E2E_APK=<camí> bash infra/scripts/e2e-mobile-run.sh`.
+5. **Un sol flux a mà:** `adb install -r <apk>`, `docker compose -f infra/docker-compose.e2e.yml run --rm --no-deps seed` i `maestro test frontend/.maestro/<flux>.yaml`. Després de `chat`, `python3 frontend/.maestro/check_chat_history.py`.
+6. En acabar: `docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans`.
+
 Dos detalls dels fluxos: l'Agenda té una llista curta amb filtres alts i la barra de pestanyes tapa l'última fila, per això s'usen dos *swipes* explícits abans de tocar-la; després, per tornar a «Meves» cal fer *scroll* cap amunt fins a veure les pestanyes.
 
 ## Workflow de GitHub E2E mobile

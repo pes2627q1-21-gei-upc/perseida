@@ -8,7 +8,7 @@ font: "Primer flux Maestro `events` contra l'API E2E; traça de l'API al conteni
 fase: prova-manual
 capa: backend
 regressio: "backend/tests/unit/infrastructure/test_e2e_seed_guard.py::test_tg361_seed_ids_satisfy_the_api_uuid_v7_contract"
-commit: "064ea94e (test), b5c672a2 (fix)"
+commit: "7d955d3d (test), 4576a00f (fix)"
 llico: cap
 etiquetes: [error-testing, e2e, seed]
 ---

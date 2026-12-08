@@ -8,7 +8,7 @@ font: "Jest complet amb cobertura sobre la branca frontend-e2e"
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/jest.config.test.js::leaves the Playwright specs to Playwright"
-commit: "60f3a3ff (test), cab6013c (fix)"
+commit: "22fe1948 (test), 266cf598 (fix)"
 llico: cap
 etiquetes: [error-testing, e2e, jest]
 ---
@@ -36,4 +36,4 @@ Els specs de Playwright viuen sota `frontend/e2e/admin/` i Jest els troba pel pa
 
 ## Lliçó
 
-Cap canvi. Nota: `scripts/run-stryker-diff.test.mjs` també falla amb Jest **només a Windows** (el patró `<rootDir>/scripts/` no casa amb rutes amb `\`). Ja passava a `develop`, no és de TG-361 i la CI de Linux no el veu; no s'ha tocat.
+Cap canvi, perquè és un cas aïllat: el defecte és una configuració d'una sola vegada (`testPathIgnorePatterns` de Jest) i ja el cobreix el test de `jest.config.test.js`; no hi ha cap patró general de skill ni de convenció que extreure'n. Nota: `scripts/run-stryker-diff.test.mjs` també falla amb Jest **només a Windows** (el patró `<rootDir>/scripts/` no casa amb rutes amb `\`). Ja passava a `develop`, no és de TG-361 i la CI de Linux no el veu; no s'ha tocat.

@@ -33,6 +33,25 @@ Atendre els canvis demanats a les quatre PR de l'stack de TG-361 i deixar-les se
 - **#260:** READMEs del frontend en tres idiomes amb l'estat real de l'E2E; coherència de [[frontend]] i de la sessió [[2026-12-06-tg-361-e2e]]; lliçons de [[2026-12-06-tg-361-apk-release-bloqueja-http-local]] i [[2026-12-06-tg-361-seed-uuid-v4-trenca-la-llista-d-esdeveniments]] al dia; el criteri 5 (APK release signat amb la clau de debug) a [[proves-e2e]].
 - **Lliçons aplicades:** [[2026-12-06-tg-361-router-e2e-trenca-el-contracte-d-arquitectura]] passa a `llico: skill` (skill `backend-adaptador`) i [[2026-12-06-tg-361-composer-del-xat-tapat-pel-teclat-a-android]] a `llico: convencio` ([[testing#Entorn de les proves E2E (TG-361)]]).
 
+## Proves de negatiu del panell
+
+Criteri 7 de TG-361: trencar a propòsit un flux, veure que l'E2E falla i que torna a verd en restaurar-lo. Fet el 08/12 en local contra l'entorn Compose E2E i l'export web de cada versió, amb `pnpm e2e:admin -g <cas>` (cada canvi es va desfer amb `git checkout`):
+
+| Canvi | Cas de Playwright que falla | Resultat |
+|---|---|---|
+| Sense canvis (base) | `denied access`, `contains focus` i `renders translated panel text` (es i en) | 4 passats |
+| `AdminGate`: deixa passar tothom (`canAccessAdmin(user.role) ? …` → `true ? …`) | `a regular user is denied access` (`access.spec.ts`) | falla: no surt `no-access-live-region` |
+| `SuspendDialog`: treu la trampa de focus (el `Tab` no es gestiona) | `suspension dialog contains focus and returns it to its opener` | falla |
+| `locales/es.json`: «Bienvenida» → «Bienvenido» | `es › renders translated panel text` | falla (el cas `en` passa) |
+| Tot restaurat | els mateixos | 4 passats |
+
+**Maestro:** no s'han fet proves de negatiu dels fluxos. La fallada forçada del workflow (la del 06/12) només va provar la pujada d'artefactes. Queda **pendent**: trencar un pas de cada flux (`events`, `chat`, `quiz-apod`) i veure'l fallar i tornar a verd.
+
+## Segona ronda (nova review)
+
+- **#257:** tests del mode E2E al `lifespan`: no arrenca el planificador amb `SCHEDULER_ENABLED=true`, FCM passa a `DisabledPushSender` i **tots** els clients HTTP (Google i els cinc proveïdors) usen el transport bloquejat. Es van veure fallar treient cada condició de `main.py`.
+- **#260:** el criteri 7 (a dalt), l'abast real dels casos de Playwright a [[frontend]], els SHA de les notes d'error (reassignats als commits actuals), el motiu de `llico: cap` de la nota de Jest i les ordres per executar Maestro en local a [[proves-e2e]].
+
 ## Pendent
 
 - [ ] Aprovació de les quatre PR per una persona que no sigui l'autora.

@@ -8,7 +8,7 @@ font: "Segon intent del run de `E2E mobile` a la PR #259 (`The emulator cannot r
 fase: ci-mutants
 capa: infra
 regressio: "Runs de GitHub: l'intent 1 i el run amb el script corregit passen; el run de prova que falla a propòsit puja els artefactes"
-commit: "9b54a1e5 (reintents i logcat), 6215db1a (trap abans de la configuració)"
+commit: "1f8d9705 (reintents i logcat), 8b3fd6e0 (trap abans de la configuració)"
 llico: convencio
 etiquetes: [error-testing, e2e, ci, android]
 ---
