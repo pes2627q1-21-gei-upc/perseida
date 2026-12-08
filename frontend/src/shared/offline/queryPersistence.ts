@@ -7,7 +7,7 @@ import { dehydrate, hydrate, type QueryClient, type QueryKey } from '@tanstack/r
 import { isOfflineStoragePersistent, openOfflineDb } from './db';
 
 /** The queries that survive a restart: a prefix of the key is enough (TanStack partialMatchKey). */
-const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
+export const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
   ['events', 'active'],
   ['events', 'upcoming'],
   ['outings', 'list'],
