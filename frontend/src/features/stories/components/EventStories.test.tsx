@@ -6,6 +6,7 @@ import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { makeStory, STORY_EVENT_ID } from '../../../../__mocks__/stories';
+import i18n from '../../../shared/i18n';
 import { colors } from '../../../shared/theme/colors';
 import { focusRingShadow } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -221,8 +222,9 @@ describe('EventStories, the bubbles (TG-68 criterion 10)', () => {
       await renderStories();
 
       expect(await screen.findByText('En revisió')).toBeOnTheScreen();
+      // The ring comes a moment later, once what has been seen is read.
       expect(
-        screen.getByRole('button', { name: `${LAIA}, en revisió, sense veure` }),
+        await screen.findByRole('button', { name: `${LAIA}, en revisió, sense veure` }),
       ).toBeOnTheScreen();
       expect(screen.queryByText('Laia')).toBeNull();
     },
@@ -257,6 +259,30 @@ describe('EventStories, the photo in full (TG-68 criteria 5 and 10)', () => {
     await open(makeStory(1, { author: { id: ME.id, name: 'Laia' } }));
 
     expect(await screen.findByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+  });
+});
+
+describe('EventStories, deleting a photo that has just expired', () => {
+  it('keeps the photo open and says why, although the list no longer has it', async () => {
+    let gone = false;
+    mockApi((method) => {
+      if (method === 'DELETE') {
+        gone = true;
+        return problemResponse(404, 'STORY_NOT_FOUND');
+      }
+      const own = makeStory(1, { author: { id: ME.id, name: 'Laia' } });
+      return jsonResponse({ stories: gone ? [] : [own] });
+    });
+    await renderStories();
+    await fireEvent.press(await screen.findByRole('button', { name: new RegExp(LAIA) }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Esborra' }));
+    const buttons = screen.getAllByRole('button', { name: 'Esborra' });
+
+    await fireEvent.press(buttons[buttons.length - 1]!);
+
+    expect(await screen.findByText('Aquesta foto ja no està disponible.')).toBeOnTheScreen();
+    expect(await screen.findByText(EMPTY)).toBeOnTheScreen();
+    expect(screen.getByTestId('story-viewer')).toBeOnTheScreen();
   });
 });
 
@@ -322,6 +348,29 @@ describe('EventStories, adding a photo (TG-68 criterion 10)', () => {
     pick.mockResolvedValue({ kind: 'canceled' });
     await fireEvent.press(screen.getByRole('button', { name: ADD }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('reads on iOS why the photo could not be published', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    pick.mockResolvedValue({ kind: 'tooLarge' });
+    mockList();
+    await renderStories();
+    await screen.findByText(EMPTY);
+
+    await fireEvent.press(screen.getByRole('button', { name: ADD }));
+
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(i18n.t('errors.IMAGE_TOO_LARGE')));
+  });
+
+  it('reads on iOS that the photos could not be loaded', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockApi(() => problemResponse(404, 'EVENT_NOT_FOUND'));
+
+    await renderStories();
+
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(i18n.t('errors.EVENT_NOT_FOUND')));
   });
 
   it('says why the photo could not be published', async () => {

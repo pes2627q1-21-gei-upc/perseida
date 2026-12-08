@@ -1,5 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+} from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
 import { AccessibilityInfo, BackHandler, Linking, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,10 +18,12 @@ import {
   meteorShowerEvent,
   solarEvent,
 } from '../../../../__mocks__/events';
+import { makeStory } from '../../../../__mocks__/stories';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
 import { colors } from '../../../shared/theme/colors';
+import { storyKeys } from '../../stories/hooks/useStories';
 import { exportEventCalendar } from '../api/calendar';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
 import { formatEventDateTime } from '../formatEvent';
@@ -212,6 +222,35 @@ describe('EventSheet', () => {
     expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('on wide web screens leaves Escape to a dialog open over the panel (TG-68)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    let onKey: (event: { key: string }) => void = () => undefined;
+    let dialog: object | null = null;
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        activeElement: null,
+        addEventListener: (_type: string, listener: typeof onKey) => (onKey = listener),
+        removeEventListener: jest.fn(),
+        querySelector: (selector: string) => (selector === '[aria-modal="true"]' ? dialog : null),
+      },
+    });
+    const onClose = jest.fn();
+    await renderSheet(launch, onClose, true);
+
+    // The photo in full (or its confirmation) is open: Escape closes that, not the panel.
+    dialog = {};
+    onKey({ key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    dialog = null;
+    onKey({ key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await cleanup();
+    Reflect.deleteProperty(globalThis, 'document');
   });
 
   it('on wide screens the content fills the panel and scrolls, without a fixed maxHeight (TG-647)', async () => {
@@ -697,6 +736,9 @@ describe('EventSheet add to calendar (TG-76)', () => {
     // The star of the sheet asks for the subscriptions: without a session it would announce
     // INVALID_SESSION at any moment and mix with the announcements of the calendar (review #246).
     client.setQueryData(eventKeys.subscriptions(), []);
+    // The same for the 24-hour photos (TG-68): one, already loaded, so they announce nothing.
+    client.setQueryDefaults(storyKeys.all, { staleTime: Infinity });
+    client.setQueryData(storyKeys.list(event.id), [makeStory(1)]);
     const sheet = (shown: ClassifiedEvent) => (
       <QueryClientProvider client={client}>
         <SafeAreaProvider initialMetrics={SAFE_AREA}>

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { problemResponse } from '../../../../__mocks__/apod';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
@@ -81,6 +82,8 @@ describe('StoryViewer (TG-68 criterion 10)', () => {
     await renderViewer();
 
     const image = screen.getByLabelText(LAIA);
+    // Without this the screen readers of iOS and Android skip the image and its text.
+    expect(image.props.accessible).toBe(true);
     expect(image.props.source).toEqual({ uri: 'http://api.test/media/stories/photo-1.jpg' });
     expect(screen.getByRole('header', { name: 'Laia' })).toBeOnTheScreen();
     expect(screen.getByText('Queden 5 h')).toBeOnTheScreen();
@@ -142,16 +145,30 @@ describe('StoryViewer, deleting the own photo (TG-68 criterion 5)', () => {
     expect(calls).toEqual([`DELETE /api/stories/${makeStory(1).id}`]);
   });
 
-  it('is busy while deleting', async () => {
+  it('closes the dialog at once, and the button stays busy while deleting', async () => {
     mockDelete(() => pending.neverAnswered());
     await renderViewer({ own: true });
 
     await confirmDelete();
 
-    await waitFor(() => {
-      const buttons = screen.getAllByRole('button', { name: DELETE });
-      expect(buttons[buttons.length - 1]!.props.accessibilityState).toMatchObject({ busy: true });
-    });
+    // Two modals closing together can leave an iPhone deaf to touches.
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: DELETE }).props.accessibilityState).toMatchObject({
+        busy: true,
+      }),
+    );
+  });
+
+  it('reads the error out on iOS', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockDelete(() => problemResponse(503, 'MEDIA_UNAVAILABLE'));
+    await renderViewer({ own: true });
+
+    await confirmDelete();
+
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(i18n.t('errors.MEDIA_UNAVAILABLE')));
   });
 
   it('stays open and says why when it could not be deleted', async () => {
@@ -171,6 +188,8 @@ describe('StoryViewer, deleting the own photo (TG-68 criterion 5)', () => {
 
     await confirmDelete();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Aquesta foto ja no existeix.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Aquesta foto ja no està disponible.',
+    );
   });
 });
