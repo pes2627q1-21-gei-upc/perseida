@@ -168,6 +168,29 @@ describe('locales', () => {
     },
   );
 
+  // TG-76: texts of the «Add to calendar» button of the event sheet. The parity test only
+  // compares the languages with each other, so each new key is named here.
+  it.each(Object.entries(locales))(
+    '%s has the texts of the add to calendar button (TG-76)',
+    (_language, locale) => {
+      const keys = keysOf(locale);
+
+      for (const key of [
+        'events.calendar.add',
+        'events.calendar.preparing',
+        'events.calendar.retry',
+      ]) {
+        expect(keys).toContain(key);
+      }
+    },
+  );
+
+  it('says «Add to calendar» in the three languages (TG-76)', () => {
+    expect(ca.events.calendar.add).toBe('Afegeix al calendari');
+    expect(es.events.calendar.add).toBe('Añadir al calendario');
+    expect(en.events.calendar.add).toBe('Add to calendar');
+  });
+
   // TG-78 tasca 7 (criteris 13 i 14): texts per suspendre i reactivar comptes al panell.
   it.each(Object.entries(locales))(
     '%s has the texts of suspending and reactivating accounts (TG-78)',
@@ -204,4 +227,99 @@ describe('locales', () => {
       }
     },
   );
+
+  // TG-55: texts of the technical sheet of an event.
+  const prefixed = (prefix: string, names: string[]) => names.map((name) => `${prefix}.${name}`);
+  const detailsKeys = [
+    'events.sheet.details',
+    'events.details.title',
+    'events.details.loading',
+    'events.details.notAvailable',
+    'events.details.retry',
+    'events.details.retryHint',
+    'events.details.sectionData',
+    'events.details.apsis.perigee',
+    'events.details.apsis.apogee',
+    'events.details.radiantCoordinates',
+    'events.details.radiantCoordinatesSpoken',
+    'events.details.durationCaption',
+    'events.details.eclipse.unknown',
+    ...prefixed('events.details.fields', [
+      'status',
+      'rocket',
+      'provider',
+      'missionType',
+      'orbit',
+      'pad',
+      'illumination',
+      'distance',
+      'angularDiameter',
+      'apsis',
+      'eclipseType',
+      'umbralMagnitude',
+      'penumbralMagnitude',
+      'zhr',
+      'peak',
+      'period',
+      'radiant',
+      'velocity',
+      'populationIndex',
+      'obscuration',
+      'magnitude',
+      'maxTime',
+      'duration',
+    ]),
+    ...prefixed('events.details.units', ['km', 'arcmin', 'kmPerS', 'zhr']),
+    ...prefixed('events.details.unitsSpoken', ['km', 'arcmin', 'kmPerS', 'zhr']),
+    ...prefixed('events.details.eclipse.solar', ['total', 'annular', 'partial', 'hybrid']),
+    ...prefixed('events.details.eclipse.lunar', ['total', 'partial', 'penumbral']),
+    ...prefixed('events.details.local', [
+      'title',
+      'locating',
+      'loading',
+      'denied',
+      'ask',
+      'openSettings',
+      'unavailable',
+      'notVisible',
+    ]),
+  ];
+
+  it.each(Object.entries(locales))(
+    '%s has the texts of the technical sheet (TG-55)',
+    (_language, locale) => {
+      const keys = keysOf(locale);
+      const missing = detailsKeys.filter((key) => !keys.includes(key));
+
+      expect(missing).toEqual([]);
+    },
+  );
+
+  it.each(Object.entries(locales))(
+    '%s interpolates the radiant coordinates of the technical sheet (TG-55)',
+    (_language, locale) => {
+      const details = (locale as unknown as { events: { details?: Record<string, string> } }).events
+        .details;
+
+      for (const key of ['radiantCoordinates', 'radiantCoordinatesSpoken']) {
+        expect(details?.[key]).toContain('{{ra}}');
+        expect(details?.[key]).toContain('{{dec}}');
+      }
+    },
+  );
+
+  it.each([
+    ['ca', 'A prop del perigeu', "A prop de l'apogeu"],
+    ['es', 'Cerca del perigeo', 'Cerca del apogeo'],
+    ['en', 'Near perigee', 'Near apogee'],
+  ])('%s says the Moon is near its apsis, not at it (TG-55)', (language, perigee, apogee) => {
+    const details = (
+      locales[language as keyof typeof locales] as unknown as {
+        events: { details: { apsis: Record<string, string> } };
+      }
+    ).events.details.apsis;
+
+    expect(details.perigee).toBe(perigee);
+    expect(details.apogee).toBe(apogee);
+  });
 });

@@ -57,7 +57,7 @@ from tests.integration.chat.test_chat_api import (  # noqa: F401
 NOW = datetime(2026, 11, 17, 21, 0, tzinfo=UTC)
 OUTINGS = "/api/outings"
 ROOM_KEYS = {"id", "kind", "event_id", "outing_id", "created_at", "last_message"}
-MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at"}
+MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at", "hidden"}
 INSERT_OUTING_ROOM = text(
     "INSERT INTO chat_rooms (id, outing_id, created_at)"
     " VALUES (:id, :outing_id, :created_at)"

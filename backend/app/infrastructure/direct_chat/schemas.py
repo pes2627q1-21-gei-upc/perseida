@@ -1,8 +1,9 @@
 """Public direct-chat REST schemas."""
 
 import uuid
+from typing import Self
 
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
 class OpenDirectConversationRequest(BaseModel):
@@ -22,6 +23,21 @@ class DirectMessageResponse(BaseModel):
     sender_id: uuid.UUID
     text: str
     sent_at: AwareDatetime
+
+    hidden: bool = Field(
+        default=False,
+        description=(
+            "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; "
+            "l'app hi escriu «Missatge ocultat per moderació»."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _hide_the_text(self) -> Self:
+        # The text of a hidden message never leaves the server.
+        if self.hidden:
+            self.text = ""
+        return self
 
 
 class DirectHistoryResponse(BaseModel):

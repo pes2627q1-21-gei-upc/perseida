@@ -132,7 +132,7 @@ Textos aprovats per la persona responsable (TG-60, 09/11/2026). Contracte a `obs
 
 ## Codis de les publicacions d'esdeveniment (TG-628)
 
-Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_NOT_FOUND` i `INVALID_CURSOR` tenen clau i18n des d'aquesta US.
+Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_NOT_FOUND` i `INVALID_CURSOR` tenen clau i18n des d'aquesta US. Els de la imatge (`INVALID_IMAGE`, `IMAGE_TOO_LARGE` i `MEDIA_UNAVAILABLE`, TG-96) són una proposta pendent d'aprovació. `PayloadTooLargeError` (413) és una classe nova de la capa d'aplicació.
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
 |---|---|---|---|---|---|---|---|
@@ -142,6 +142,9 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `POST_TEXT_EMPTY` | 422 | `ValidationError` | No | Escriu alguna cosa abans de publicar. | Escribe algo antes de publicar. | Write something before posting. | domain/posts |
 | `POST_TEXT_TOO_LONG` | 422 | `ValidationError` | No | El text pot tenir com a màxim 1.000 caràcters. | El texto puede tener como máximo 1.000 caracteres. | The text can be at most 1,000 characters long. | domain/posts |
 | `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més resultats. Torna-ho a provar. | No se han podido cargar más resultados. Vuelve a intentarlo. | More results could not be loaded. Try again. | application/posts, application/outings (TG-644) |
+| `INVALID_IMAGE` | 422 | `ValidationError` | No | La imatge no és vàlida. Tria una foto JPEG, PNG o WebP. | La imagen no es válida. Elige una foto JPEG, PNG o WebP. | The image is not valid. Choose a JPEG, PNG or WebP photo. | infrastructure/images (`LocalImageStore`: format no admès, fitxer malmès o massa píxels; TG-96) |
+| `IMAGE_TOO_LARGE` | 413 | `PayloadTooLargeError` | No | La imatge pot ocupar com a màxim 5 MB. | La imagen puede ocupar como máximo 5 MB. | The image can be at most 5 MB. | application/posts (TG-96). Per sobre de 6 MB talla el proxy (`security-headers.conf`) amb el mateix 413 en problem+json i aquest `code` |
+| `MEDIA_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona. | No se ha podido guardar la imagen. Vuelve a intentarlo en un rato. | The image could not be saved. Please try again in a while. | infrastructure/images (el volum de media no es pot escriure o un fitxer no es pot esborrar; TG-96) |
 
 ## Codis de les escriptures sense connexió (TG-66)
 
@@ -226,6 +229,15 @@ Textos pendents d'aprovació a la review de la PR de TG-97. Clau i18n `errors.<C
 | `MINIGAME_NOT_STARTED` | 409 | `ConflictError` | No | La partida no ha començat. Torna a obrir el repte. | La partida no ha empezado. Vuelve a abrir el reto. | The game hasn't started. Open the challenge again. | domain/minigame (respostes sense demanar la ronda) |
 | `MINIGAME_ANSWERS_INVALID` | 422 | `ValidationError` | No | No s'han pogut enviar les respostes. Torna-ho a provar. | No se han podido enviar las respuestas. Inténtalo de nuevo. | The answers couldn't be sent. Please try again. | domain/minigame |
 
+## Codis de la moderació de continguts (TG-101)
+
+Els llança el client del servei `moderation`; cap endpoint no els retorna encara. Textos ca/es/en **pendents** (decisió de la persona responsable): sense clau i18n al frontend.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `MODERATION_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei no respon a temps, no s'hi pot connectar, respon un estat que no és 200, 400, 413 ni 422, o un cos inservible; TG-101) |
+| `MODERATION_REJECTED_INPUT` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei respon 400, 413 o 422, i també, sense cridar-lo, si el text no es pot codificar en UTF-8; TG-101) |
+
 ## Taula plantilla
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
@@ -252,6 +264,7 @@ Textos pendents d'aprovació a la review de la PR de TG-97. Clau i18n `errors.<C
 | Spotwise (espais) | Només dins del TTL de 5 min (per perfil i ubicació arrodonida a 3 decimals) es retorna la recomanació desada a Redis, sense cridar Spotwise. Un cop caducada no es serveix mai: no hi ha fallback amb dades caducades (decisió de la persona, TG-352) | `ExternalServiceError` `MEETING_POINTS_UNAVAILABLE` (503), mai un 500; no es desa res. També si ja s'han fet 60 crides a Spotwise en l'últim minut (límit de sortida per procés) (TG-352) |
 | Open-Meteo (núvols) | Previsió desada a Redis: 1 h fresca (com a molt fins a mitjanit UTC); si falla, l'última bona fins a 24 h, i no es torna a cridar en 15 min (TG-69, ADR-0037) | `ExternalServiceError` `WEATHER_UNAVAILABLE` (503), mai un 500; no es desa cap previsió (TG-69) |
 | Contaminació lumínica | No es consulta: classe de Bortle fixa per zona a `zones.json` (TG-69, ADR-0037) | — |
+| Servei `moderation` (intern) | Sense cache: cada avaluació crida el servei | `ExternalServiceError` `MODERATION_UNAVAILABLE` (503), mai un `allow` per defecte; sense reintents al client (TG-101) |
 | Altres (Kev-4B, FCM) | Pregunta a l'humà | Pregunta a l'humà |
 
 Les files de NASA i Google JWKS fixen el comportament acordat per aquests proveïdors; per als altres no n'hi ha cap d'acordat: no n'inventis de nous i pregunta a l'humà.

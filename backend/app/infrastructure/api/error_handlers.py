@@ -13,6 +13,7 @@ from app.application.shared.errors import (
     ApplicationError,
     ExternalServiceError,
     ForbiddenError,
+    PayloadTooLargeError,
     RateLimitedError,
     UnauthorizedError,
 )
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 STATUS_BY_ERROR: dict[type[Exception], int] = {
     RateLimitedError: HTTPStatus.TOO_MANY_REQUESTS,
+    PayloadTooLargeError: HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     NotFoundError: HTTPStatus.NOT_FOUND,
     ConflictError: HTTPStatus.CONFLICT,
     ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,

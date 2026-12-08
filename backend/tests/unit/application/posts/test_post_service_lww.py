@@ -13,7 +13,7 @@ from app.domain.posts.models import Post, PostAuthor
 from app.domain.shared.errors import NotFoundError, StaleWriteError
 from tests.factories.events import make_event
 from tests.fakes.events import FakeEventRepository
-from tests.fakes.posts import FakePostRepository, FakeRateLimiter
+from tests.fakes.posts import FakeImageStore, FakePostRepository, FakeRateLimiter
 
 EVENT = make_event(datetime(2026, 12, 4, 12, 0, tzinfo=UTC))
 ANNA = PostAuthor(id=uuid.uuid7(), name="Anna")
@@ -25,7 +25,10 @@ def _service(
 ) -> tuple[PostService, FakePostRepository]:
     repository = FakePostRepository(list(posts))
     service = PostService(
-        repository, FakeEventRepository([EVENT]), limiter or FakeRateLimiter()
+        repository,
+        FakeEventRepository([EVENT]),
+        limiter or FakeRateLimiter(),
+        FakeImageStore(),
     )
     return service, repository
 

@@ -28,12 +28,13 @@ class PostAuthor(BaseModel):
 
 
 class Post(BaseModel):
-    """A text publication created by a user under an astronomical event.
+    """A publication created by a user under an astronomical event.
 
-    ``updated_at`` is the time of the last write (the creation or the last edit),
-    the one last-write-wins compares (TG-66). ``client_id`` is the optional
-    idempotency key the client sent on creating it: a resend with the same key
-    returns this post instead of a new one.
+    ``image_path`` is where its optional image is stored, relative to the media
+    root (TG-96); editing a post never changes it. ``updated_at`` is the time of the
+    last write (the creation or the last edit), the one last-write-wins compares
+    (TG-66). ``client_id`` is the optional idempotency key the client sent on
+    creating it: a resend with the same key returns this post instead of a new one.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -46,6 +47,7 @@ class Post(BaseModel):
     edited_at: AwareDatetime | None = None
     updated_at: AwareDatetime
     client_id: uuid.UUID | None = None
+    image_path: str | None = None
 
     @field_validator("text")
     @classmethod
@@ -70,6 +72,7 @@ class Post(BaseModel):
         id: uuid.UUID | None = None,
         now: AwareDatetime | None = None,
         client_id: uuid.UUID | None = None,
+        image_path: str | None = None,
     ) -> Self:
         """Create a new post instance with generated UUIDv7 and UTC timestamp.
 
@@ -84,6 +87,7 @@ class Post(BaseModel):
             created_at=created_at,
             updated_at=created_at,
             client_id=client_id,
+            image_path=image_path,
         )
 
     def edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
@@ -99,6 +103,7 @@ class Post(BaseModel):
             edited_at=written_at,
             updated_at=written_at,
             client_id=self.client_id,
+            image_path=self.image_path,
         )
 
 
