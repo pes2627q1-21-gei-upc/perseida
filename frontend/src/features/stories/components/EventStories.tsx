@@ -14,6 +14,7 @@ import type { Story } from '../api/stories';
 import { useSeenStories } from '../hooks/useSeenStories';
 import { useCreateStory, useEventStories } from '../hooks/useStories';
 import { BUBBLE_SIZE, StoryBubble } from './StoryBubble';
+import { StoryViewer } from './StoryViewer';
 
 /**
  * The 24-hour photos of an event (TG-68, criterion 10): a row of bubbles, newest first, after
@@ -28,6 +29,9 @@ export function EventStories({ eventId }: { eventId: string }) {
   const me = useCurrentUser();
   const { seen, markSeen } = useSeenStories(me.data?.id);
   const [tooLarge, setTooLarge] = useState(false);
+  const [openId, setOpenId] = useState<string>();
+  // From the list, so a photo that is no longer there (deleted or expired) closes by itself.
+  const open = stories.data?.find((story) => story.id === openId);
 
   const empty = stories.data?.length === 0 ? t('stories.row.empty') : undefined;
   const sent = create.isSuccess ? t('stories.row.sent') : undefined;
@@ -59,7 +63,10 @@ export function EventStories({ eventId }: { eventId: string }) {
         accessibilityLabel={label}
         ring={unseen}
         ringTestID={`story-ring-${story.id}`}
-        onPress={() => void markSeen(story.id)}
+        onPress={() => {
+          setOpenId(story.id);
+          void markSeen(story.id);
+        }}
       >
         <Image
           testID={`story-image-${story.id}`}
@@ -134,6 +141,15 @@ export function EventStories({ eventId }: { eventId: string }) {
         <Text accessibilityRole="alert" style={[typography.body, { color: colors.state.danger }]}>
           {errorMessage(t, failure.code, failure.retryable)}
         </Text>
+      )}
+
+      {open && (
+        <StoryViewer
+          eventId={eventId}
+          story={open}
+          own={me.data?.id === open.author.id}
+          onClose={() => setOpenId(undefined)}
+        />
       )}
     </View>
   );

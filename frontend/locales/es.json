@@ -405,6 +405,7 @@
     }
   },
   "errors": {
+    "STORY_NOT_FOUND": "Esta foto ya no existe.",
     "ACCOUNT_DELETED": "Esta cuenta ha sido eliminada.",
     "ACCOUNT_SUSPENDED": "Tu cuenta está suspendida.",
     "APOD_UNAVAILABLE": "Ahora mismo no hemos podido cargar el APOD. Vuelve a intentarlo en un rato.",
@@ -984,6 +985,16 @@
     }
   },
   "stories": {
+    "viewer": {
+      "close": "Cerrar",
+      "closeLabel": "Cerrar la foto",
+      "inReview": "Se está revisando: solo la ves tú.",
+      "delete": "Borrar",
+      "deleteHint": "Pide confirmación antes de borrar la foto",
+      "cancel": "Cancelar",
+      "confirmTitle": "Borrar la foto",
+      "confirmDelete": "¿Quieres borrar esta foto? No se puede deshacer."
+    },
     "row": {
       "title": "Fotos de las últimas 24 h",
       "add": "Añadir",

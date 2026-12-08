@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { errorMessage } from '../../../shared/errors';
+import { readingMaxWidth, useTheme } from '../../../shared/theme';
+import { ConfirmDialog, QuietButton } from '../../../shared/ui';
+import { authorName } from '../../posts/authorName';
+import { mediaUrl } from '../../posts/postImage';
+import type { Story } from '../api/stories';
+import { formatTimeLeft } from '../formatTimeLeft';
+import { useDeleteStory } from '../hooks/useStories';
+
+interface Props {
+  eventId: string;
+  story: Story;
+  /** The photo is from the person of the session: it can be deleted. */
+  own: boolean;
+  onClose: () => void;
+}
+
+/**
+ * One 24-hour photo on the whole screen (TG-68, criterion 10): whose it is and how long it has
+ * left. Its author can delete it, after a confirmation (criterion 5).
+ */
+export function StoryViewer({ eventId, story, own, onClose }: Props) {
+  const { t } = useTranslation();
+  const { colors, spacing, typography } = useTheme();
+  const remove = useDeleteStory(eventId);
+  const [asking, setAsking] = useState(false);
+  // The time left is the one at the moment of opening.
+  const [openedAt] = useState(() => Date.now());
+  const author = authorName(story.author, t);
+
+  // Visual only, not mutated. A solid surface: the text keeps its contrast around any photo.
+  // Stryker disable all
+  const look = {
+    screen: [styles.screen, { backgroundColor: colors.surface.glassSolid }],
+    column: [styles.column, { maxWidth: readingMaxWidth, gap: spacing.md, padding: spacing.md }],
+    row: [styles.row, { gap: spacing.md }],
+    name: [typography.title, { color: colors.text.primary }],
+    time: [typography.caption, { color: colors.text.secondary }],
+    body: [typography.body, { color: colors.text.primary }],
+    error: [typography.body, { color: colors.state.danger }],
+  };
+  // Stryker restore all
+
+  const confirm = () =>
+    remove.mutate(story.id, { onSuccess: onClose, onSettled: () => setAsking(false) });
+
+  return (
+    <Modal testID="story-viewer" visible animationType="fade" onRequestClose={onClose}>
+      {/* The Modal isolates the screen behind: `accessibilityViewIsModal` here would hide the
+          confirmation, which is a sibling, from the screen reader. */}
+      <SafeAreaView style={look.screen}>
+        <View style={look.column}>
+          <View style={look.row}>
+            <View style={styles.grow}>
+              <Text accessibilityRole="header" style={look.name}>
+                {author}
+              </Text>
+              <Text style={look.time}>{formatTimeLeft(story.expires_at, openedAt, t)}</Text>
+            </View>
+            <QuietButton
+              label={t('stories.viewer.close')}
+              accessibilityLabel={t('stories.viewer.closeLabel')}
+              onPress={onClose}
+            />
+          </View>
+
+          <Image
+            source={{ uri: mediaUrl(story.image_url) }}
+            accessibilityLabel={t('stories.row.photo', { author })}
+            resizeMode="contain"
+            style={styles.photo}
+          />
+
+          {story.status !== 'approved' && (
+            <Text style={look.body}>{t('stories.viewer.inReview')}</Text>
+          )}
+
+          {remove.error && (
+            <Text accessibilityRole="alert" style={look.error}>
+              {errorMessage(t, remove.error.code, remove.error.retryable)}
+            </Text>
+          )}
+
+          {own && (
+            <QuietButton
+              label={t('stories.viewer.delete')}
+              accessibilityHint={t('stories.viewer.deleteHint')}
+              onPress={() => {
+                remove.reset();
+                setAsking(true);
+              }}
+            />
+          )}
+        </View>
+      </SafeAreaView>
+
+      <ConfirmDialog
+        visible={asking}
+        title={t('stories.viewer.confirmTitle')}
+        message={t('stories.viewer.confirmDelete')}
+        confirmLabel={t('stories.viewer.delete')}
+        cancelLabel={t('stories.viewer.cancel')}
+        busy={remove.isPending}
+        onConfirm={confirm}
+        onCancel={() => setAsking(false)}
+      />
+    </Modal>
+  );
+}
+
+// Visual styles, not mutated.
+// Stryker disable all
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  column: { flex: 1, width: '100%', alignSelf: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  grow: { flex: 1 },
+  photo: { flex: 1, width: '100%' },
+});

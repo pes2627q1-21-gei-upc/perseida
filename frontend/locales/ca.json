@@ -405,6 +405,7 @@
     }
   },
   "errors": {
+    "STORY_NOT_FOUND": "Aquesta foto ja no existeix.",
     "ACCOUNT_DELETED": "Aquest compte s'ha eliminat.",
     "ACCOUNT_SUSPENDED": "El teu compte està suspès.",
     "APOD_UNAVAILABLE": "Ara mateix no hem pogut carregar l'APOD. Torna-ho a provar d'aquí a una estona.",
@@ -984,6 +985,16 @@
     }
   },
   "stories": {
+    "viewer": {
+      "close": "Tanca",
+      "closeLabel": "Tanca la foto",
+      "inReview": "S’està revisant: només la veus tu.",
+      "delete": "Esborra",
+      "deleteHint": "Demana confirmació abans d’esborrar la foto",
+      "cancel": "Cancel·la",
+      "confirmTitle": "Esborrar la foto",
+      "confirmDelete": "Vols esborrar aquesta foto? No es pot desfer."
+    },
     "row": {
       "title": "Fotos de les últimes 24 h",
       "add": "Afegeix",

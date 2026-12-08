@@ -405,6 +405,7 @@
     }
   },
   "errors": {
+    "STORY_NOT_FOUND": "This photo no longer exists.",
     "ACCOUNT_DELETED": "This account has been deleted.",
     "ACCOUNT_SUSPENDED": "Your account is suspended.",
     "APOD_UNAVAILABLE": "We couldn't load the APOD right now. Please try again in a while.",
@@ -984,6 +985,16 @@
     }
   },
   "stories": {
+    "viewer": {
+      "close": "Close",
+      "closeLabel": "Close the photo",
+      "inReview": "It is being reviewed: only you can see it.",
+      "delete": "Delete",
+      "deleteHint": "Asks for confirmation before deleting the photo",
+      "cancel": "Cancel",
+      "confirmTitle": "Delete the photo",
+      "confirmDelete": "Delete this photo? This cannot be undone."
+    },
     "row": {
       "title": "Photos from the last 24 h",
       "add": "Add",
