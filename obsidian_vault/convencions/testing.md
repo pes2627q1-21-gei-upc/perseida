@@ -205,7 +205,7 @@ Els tests de temps prenen la mediana de diverses peticions consecutives.
 
 En local: per comprovar el llindar global del 80 %, `uv run pytest --cov-fail-under=80` (backend) i `pnpm test --coverage` (frontend; el llindar de `coverageThreshold` només s'activa amb `--coverage`); per comprovar mutation testing sobre el diff local: l'ordre unificada de Docker per a `mutmut` (backend) o `pnpm test:mutation` (frontend). O amb Docker Compose.
 
-A la CI, GitHub Actions executa els tests a cada PR cap a `develop` o `main` i a cada push a aquestes branques, amb filtres per ruta i memòria cau de dependències:
+A la CI, GitHub Actions executa els tests a cada PR cap a `develop`, `main` o una branca `feature/**` (les capes d'un stack de PR apilades, que apunten a la capa anterior; vegeu [[pr-apilades-amb-gh-stack]]) i a cada push a `develop` o `main`, amb filtres per ruta i memòria cau de dependències:
 
 | Job | Ordre de tests | Informe de cobertura (artefacte) |
 |---|---|---|
