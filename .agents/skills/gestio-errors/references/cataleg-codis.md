@@ -148,11 +148,11 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 
 ## Codis de les escriptures sense connexió (TG-66)
 
-Codi i textos ca/es/en aprovats per Raquel (04/12/2026, TG-66). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).
+Codi aprovat per Raquel (04/12/2026, TG-66) i textos ca/es/en, els dels locales, el 08/12/2026 (review de la PR #272: l'error també pot sortir amb connexió). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).
 
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
 |---|---|---|---|---|---|---|---|
-| `STALE_WRITE` | 409 | `StaleWriteError` (`ConflictError`, amb `current`) | No | Aquest contingut s'ha canviat en un altre lloc mentre no tenies connexió. Ara veus la versió més recent. | Este contenido se ha cambiado en otro lugar mientras no tenías conexión. Ahora ves la versión más reciente. | This content was changed elsewhere while you were offline. You're now seeing the latest version. | domain/shared (`last_write_wins`); el llancen els repositoris de posts i outings en un `PATCH` o `DELETE` amb `client_updated_at` més antic que l'`updated_at` desat |
+| `STALE_WRITE` | 409 | `StaleWriteError` (`ConflictError`, amb `current`) | No | Hi ha una versió més nova al servidor i s'ha conservat aquella. | Hay una versión más reciente en el servidor y se ha conservado esa. | The server has a newer version, and that one was kept. | domain/shared (`last_write_wins`); el llancen els repositoris de posts i outings en un `PATCH` o `DELETE` amb `client_updated_at` més antic que l'`updated_at` desat |
 
 ## Codis de les subscripcions a esdeveniments (TG-53)
 
