@@ -159,9 +159,9 @@ function holdAfterRead(
   const gate = new Promise<void>((resolve) => (release = resolve));
   const reached = new Promise<void>((resolve) => (arrive = resolve));
   const original = target[method].bind(target) as (
-    ...args: string[]
+    ...args: unknown[]
   ) => Promise<OutboxEntry | null>;
-  jest.spyOn(target, method).mockImplementationOnce(async (...args: string[]) => {
+  jest.spyOn(target, method).mockImplementationOnce(async (...args: unknown[]) => {
     const result = await original(...args);
     arrive();
     await gate;
