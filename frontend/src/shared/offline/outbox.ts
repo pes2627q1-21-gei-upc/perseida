@@ -121,7 +121,10 @@ export async function enqueue(
   if (create && kind.endsWith('.delete') && (await store.removeUntried(userId, create.id))) {
     await store.removeResource(userId, resourceKey!);
   } else if (create && !kind.endsWith('.delete')) {
-    entry = { ...create, payload: { ...create.payload, ...payload } };
+    // The time of the edit stays out: a create has no last-write-wins and the API refuses it.
+    const changes = { ...payload };
+    delete changes.client_updated_at;
+    entry = { ...create, payload: { ...create.payload, ...changes } };
     if (!(await store.merge(userId, create.id, entry.payload)))
       entry = await insert(userId, operation);
   } else {
@@ -150,8 +153,13 @@ function insert(userId: string, operation: OutboxOperation): Promise<OutboxEntry
 /** Sends the next pending operation; false when the drain has to stop. */
 async function sendNext(userId: string): Promise<boolean> {
   const next = await store.nextPending(userId);
-  const executor = next && executors.get(next.kind);
-  if (!next || !executor) return false;
+  if (!next) return false;
+  const executor = executors.get(next.kind);
+  if (!executor) {
+    // Nobody can send it (e.g. a kind of another version): failed, so it does not block the rest.
+    await fail(next, INTERNAL_ERROR, next.attempts);
+    return true;
+  }
   // Without connection it stays pending, with no attempt: the drain stops until the next one.
   if (executor.canSend?.() === false) return false;
   await store.save({ ...next, status: 'sending' });
@@ -186,10 +194,15 @@ async function deliver(
   // Removed first: a subscriber that reads the store when it hears of the send does not find it.
   await store.remove(userId, entry.id);
   emit({ type: 'sent', entry, ack });
+  refresh(entry, executor);
+  return true;
+}
+
+/** Reads again what the operation changed. */
+function refresh(entry: OutboxEntry, executor: OutboxExecutor): void {
   executor.invalidates(entry).forEach((queryKey) => {
     void queryClient.invalidateQueries({ queryKey });
   });
-  return true;
 }
 
 /** The operation is failed for good: it stays in the outbox with its code, and the subscribers know. */
@@ -224,6 +237,7 @@ async function recordFailure(
     }
     // The last attempt failed too: the operation is failed with the code of this error.
     await fail(entry, error.code, attempts);
+    refresh(entry, executor);
     return true;
   }
   if (isAppError(error) && error.code === STALE_WRITE) {
@@ -237,6 +251,8 @@ async function recordFailure(
     return true;
   }
   await fail(entry, isAppError(error) ? error.code : INTERNAL_ERROR, entry.attempts);
+  // Refused for good: the optimistic change on screen is undone.
+  refresh(entry, executor);
   return true;
 }
 

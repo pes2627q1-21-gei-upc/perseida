@@ -93,7 +93,7 @@ afterEach(() => {
 });
 
 describe('useChatSocket (TG-461, US TG-64)', () => {
-  // TG-792: the send is no longer an API of the hook: it goes through the outbox (ADR-0042).
+  // TG-792: the send is no longer an API of the hook: it goes through the outbox (ADR-0046).
   it('no exposa sendMessage: l’enviament passa per la cua de l’outbox', async () => {
     const { result } = await mountChatConnected();
 

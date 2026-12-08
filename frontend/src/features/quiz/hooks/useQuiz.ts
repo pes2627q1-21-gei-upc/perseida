@@ -86,7 +86,7 @@ export function useAnswerQuiz(lang: Language) {
     mutationFn: (answer) =>
       sendOrQueue(
         client,
-        { kind: 'quiz.answer', resourceKey: null, payload: { lang, ...answer } },
+        { kind: 'quiz.answer', resourceKey: answer.questionId, payload: { lang, ...answer } },
         () => answerQuizToday(lang, answer),
         false,
       ),

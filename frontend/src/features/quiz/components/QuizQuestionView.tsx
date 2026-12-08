@@ -21,6 +21,8 @@ interface Props {
   notice?: string;
   /** The answer is kept to send later (TG-66): the chosen option stays and nothing can be sent. */
   saved?: boolean;
+  /** The option of the saved answer, also when it was chosen before the screen opened. */
+  savedOption?: number | null;
 }
 
 /** The question of the day: statement, 4 options and the send button (TG-61). */
@@ -32,6 +34,7 @@ export function QuizQuestionView({
   error,
   notice,
   saved = false,
+  savedOption = null,
 }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
@@ -56,7 +59,7 @@ export function QuizQuestionView({
               <QuizOption
                 key={position}
                 label={option}
-                selected={chosen === position}
+                selected={(savedOption ?? chosen) === position}
                 disabled={sending || saved}
                 onPress={() => setChosen(position)}
               />
