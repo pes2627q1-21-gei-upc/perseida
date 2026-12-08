@@ -323,6 +323,60 @@ async def test_tg841_a_multipart_form_without_any_part_is_422_for_the_image() ->
     assert ports.images.saved == []
 
 
+_BOUNDARY = "tg841boundary"
+_TEXT_IMAGE_PART = (
+    f"--{_BOUNDARY}\r\n"
+    'Content-Disposition: form-data; name="image"\r\n'
+    "\r\n"
+    "not a file\r\n"
+).encode()
+_FILE_IMAGE_PART = (
+    (
+        f"--{_BOUNDARY}\r\n"
+        'Content-Disposition: form-data; name="image"; filename="lluna.jpg"\r\n'
+        "Content-Type: image/jpeg\r\n"
+        "\r\n"
+    ).encode()
+    + PHOTO
+    + b"\r\n"
+)
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        # Built by hand: httpx always puts the text fields before the files.
+        pytest.param([_TEXT_IMAGE_PART, _FILE_IMAGE_PART], id="text-then-file"),
+        pytest.param([_FILE_IMAGE_PART, _TEXT_IMAGE_PART], id="file-then-text"),
+    ],
+)
+async def test_tg841_an_image_part_sent_twice_is_422_like_posts(
+    parts: list[bytes],
+) -> None:
+    # Like posts (posts/router.py, _read_new_post): the same part twice is refused,
+    # whatever the order, instead of keeping one of them in silence.
+    ports = Ports()
+    body = b"".join(parts) + f"--{_BOUNDARY}--\r\n".encode()
+    async for client, auth in _client(ports):
+        response = await client.post(
+            STORIES_OF_EVENT,
+            content=body,
+            headers={
+                **auth,
+                "Content-Type": f"multipart/form-data; boundary={_BOUNDARY}",
+            },
+        )
+
+    _assert_problem(response, 422, "VALIDATION_ERROR")
+    assert response.json()["errors"] == [
+        {"field": "image", "message": "Part must appear only once", "type": "too_long"}
+    ]
+    assert ports.repo.stories == {}
+    assert ports.images.saved == []
+    assert ports.limiter.hits == []
+    assert ports.events.calls == []
+
+
 # --- GET: criteris 2, 4 i 7 --------------------------------------------------------
 
 
@@ -480,6 +534,18 @@ def test_tg841_the_documented_codes_name_each_error() -> None:
     assert RATE_LIMITED in create["429"]["description"]
     assert STORY_NOT_FOUND in delete["404"]["description"]
     assert FORBIDDEN in delete["403"]["description"]
+
+
+def test_tg841_the_400_of_a_form_with_too_many_parts_is_documented_like_posts() -> None:
+    # The router refuses a form with too many parts with a 400 (Starlette,
+    # max_files/max_fields), so the POST documents it, as the one of posts does.
+    paths = create_app().openapi()["paths"]
+    create = paths["/api/events/{event_id}/stories"]["post"]["responses"]
+    posts = paths["/api/events/{event_id}/posts"]["post"]["responses"]
+
+    assert "400" in create
+    assert set(create["400"]["content"]) == {PROBLEM_JSON}
+    assert create["400"]["content"] == posts["400"]["content"]
 
 
 def _resolve(spec: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
