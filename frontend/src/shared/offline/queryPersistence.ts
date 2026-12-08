@@ -10,7 +10,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 
-import { isOfflineStoragePersistent, openOfflineDb } from './db';
+import { isOfflineStoragePersistent, onOfflineWipe, openOfflineDb } from './db';
 
 /** The queries that survive a restart: a prefix of the key is enough (TanStack partialMatchKey). */
 export const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
@@ -41,37 +41,57 @@ export function isPersistedQuery(queryKey: QueryKey): boolean {
 }
 
 /** Writes the answer of one query of the whitelist to the database of the person. */
-function store(queryClient: QueryClient, userId: string, query: Query): void {
+function store(
+  queryClient: QueryClient,
+  userId: string,
+  query: Query,
+  isWiped: () => boolean,
+): void {
   if (!isPersistedQuery(query.queryKey)) return;
   const data = JSON.stringify(
     dehydrate(queryClient, { shouldDehydrateQuery: (q) => q.queryHash === query.queryHash }),
   );
   const updatedAt = new Date(query.state.dataUpdatedAt).toISOString();
   void openOfflineDb()
-    .then((db) =>
-      db.runAsync(
+    .then(async (db) => {
+      // Checked right before writing: nothing is written after the wipe of a logout.
+      if (isWiped()) return;
+      await db.runAsync(
         'INSERT OR REPLACE INTO query_cache (user_id, key, data, updated_at) VALUES (?, ?, ?, ?)',
         [userId, JSON.stringify(query.queryKey), data, updatedAt],
-      ),
-    )
+      );
+    })
     .catch(() => undefined);
 }
 
 /**
  * Writes every successful answer of the whitelist to the database of the person, starting with the
- * ones already loaded: `users.me` always is, as the person is only known once it answered. Returns
- * how to stop. Without persistent storage (web without cross-origin isolation) it does nothing.
+ * ones already loaded: `users.me` always is, as the person is only known once it answered. The rows
+ * of anybody else are removed first, and a wipe of the offline data ends the writes. Returns how to
+ * stop. Without persistent storage (web without cross-origin isolation) it does nothing.
  */
 export function persistQueries(queryClient: QueryClient, userId: string): () => void {
   if (!isOfflineStoragePersistent()) return () => undefined;
+  let wiped = false;
+  const isWiped = () => wiped;
+  const stopListening = onOfflineWipe(() => {
+    wiped = true;
+  });
+  void openOfflineDb()
+    .then((db) => db.runAsync('DELETE FROM query_cache WHERE user_id <> ?', [userId]))
+    .catch(() => undefined);
   const cache = queryClient.getQueryCache();
   for (const query of cache.getAll()) {
-    if (query.state.status === 'success') store(queryClient, userId, query);
+    if (query.state.status === 'success') store(queryClient, userId, query, isWiped);
   }
-  return cache.subscribe((event) => {
+  const unsubscribe = cache.subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return;
-    store(queryClient, userId, event.query);
+    store(queryClient, userId, event.query, isWiped);
   });
+  return () => {
+    unsubscribe();
+    stopListening();
+  };
 }
 
 /** Hydrates into the client the cached answers of the person, with the time they were stored. */
@@ -82,6 +102,9 @@ export async function restoreQueries(queryClient: QueryClient, userId: string): 
     'SELECT data FROM query_cache WHERE user_id = ?',
     [userId],
   );
+  // The session may have answered meanwhile with somebody else: then nothing is restored.
+  const me = queryClient.getQueryData<{ id?: string }>(['users', 'me']);
+  if (me && me.id !== userId) return;
   for (const row of rows) hydrate(queryClient, JSON.parse(row.data));
 }
 
