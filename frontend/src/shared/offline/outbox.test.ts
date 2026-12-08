@@ -933,6 +933,16 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
         ]);
       });
 
+      it('reads again what it had changed on screen, so a refused change is not shown as done (review de la PR #248)', async () => {
+        const { outbox, AppError, invalidateQueries } = loaded;
+        outbox.registerExecutor('post.update', recorder([errors(AppError).fatal()]).executor);
+        await outbox.enqueue('u1', { kind: 'post.update', resourceKey: 'p1', payload: {} });
+
+        await outbox.drain('u1');
+
+        expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['outings', 'p1'] });
+      });
+
       it('an error that is not an AppError fails with a generic code of the catalogue (TG-66, revisió 7)', async () => {
         const { outbox } = loaded;
         outbox.registerExecutor('post.create', recorder([new TypeError('boom')]).executor);
