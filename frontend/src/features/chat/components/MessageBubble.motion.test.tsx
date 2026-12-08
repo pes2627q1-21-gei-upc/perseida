@@ -105,6 +105,25 @@ describe('MessageBubble, motion (TG-469)', () => {
     mockScreenReader = true;
     await rerender(<MessageBubble item={sending} />);
 
-    expect(cancelAnimation).toHaveBeenCalled();
+    // One call is the cleanup of the pulse that was running, the other the stop itself.
+    expect(cancelAnimation).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops the pulse when the message goes away', async () => {
+    const { unmount } = await render(<MessageBubble item={sending} />);
+    jest.mocked(cancelAnimation).mockClear();
+
+    await unmount();
+
+    expect(cancelAnimation).toHaveBeenCalledTimes(1);
+  });
+
+  it('with a screen reader on from the start there is no pulse to stop twice', async () => {
+    mockScreenReader = true;
+
+    await render(<MessageBubble item={sending} />);
+
+    expect(withRepeat).not.toHaveBeenCalled();
+    expect(cancelAnimation).toHaveBeenCalledTimes(1);
   });
 });
