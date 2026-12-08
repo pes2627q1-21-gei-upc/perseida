@@ -84,6 +84,11 @@ function mockApi(
   return () => reads;
 }
 const emit = (frame: ServerFrame) => mockSocket.listeners.forEach((listener) => listener(frame));
+/**
+ * The first read, then the one of starting to listen with the socket open: the pub/sub keeps
+ * nothing, so a verdict sent before is only seen by reading again (TG-81, review of #274).
+ */
+const READS_ONCE_LISTENING = 2;
 
 beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -113,11 +118,11 @@ describe('tg81 EventPosts: the verdict on a post of the author arrives live (TG-
     const reads = mockApi(() => 'pending');
     await renderPosts();
     expect(await screen.findByText('Publicació 1')).toBeTruthy();
-    expect(reads()).toBe(1);
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING));
 
     await act(async () => emit(verdictOnPost()));
 
-    await waitFor(() => expect(reads()).toBe(2));
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING + 1));
   });
 
   it('tg81 event posts: a moderation.status of a chat message does not read the posts again', async () => {
@@ -125,19 +130,33 @@ describe('tg81 EventPosts: the verdict on a post of the author arrives live (TG-
     await renderPosts();
     expect(await screen.findByText('Publicació 1')).toBeTruthy();
     expect(mockSocket.listeners.size).toBe(1);
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING));
 
     await act(async () => emit(verdictOnPost('chat_message')));
 
-    expect(reads()).toBe(1);
+    expect(reads()).toBe(READS_ONCE_LISTENING);
   });
 
   it('tg81 event posts: the status of her post goes away once the verdict approves it', async () => {
-    mockApi((read) => (read === 1 ? 'pending' : 'approved'));
+    const reads = mockApi((read) => (read <= READS_ONCE_LISTENING ? 'pending' : 'approved'));
     await renderPosts();
     expect(await screen.findByText(PENDING, { includeHiddenElements: true })).toBeTruthy();
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING));
 
     await act(async () => emit(verdictOnPost()));
 
+    await waitFor(() =>
+      expect(screen.queryByText(PENDING, { includeHiddenElements: true })).toBeNull(),
+    );
+    expect(screen.getByText('Publicació 1')).toBeTruthy();
+  });
+
+  it('tg81 event posts: a verdict sent before it listened is not lost', async () => {
+    // Approved by the second read: the frame went out before the listener was there.
+    const reads = mockApi((read) => (read === 1 ? 'pending' : 'approved'));
+    await renderPosts();
+
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING));
     await waitFor(() =>
       expect(screen.queryByText(PENDING, { includeHiddenElements: true })).toBeNull(),
     );
@@ -189,16 +208,18 @@ describe('tg81 EventPosts: the connection only while a post of hers waits (TG-81
     await renderPosts();
     expect(await ownerKnown()).toBeTruthy();
     expect(mockSocket.listeners.size).toBe(1);
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING));
 
     await act(async () => emit(verdictOnPost()));
 
-    await waitFor(() => expect(reads()).toBe(2));
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING + 1));
   });
 
   it('tg81 event posts: once her post is approved the connection is let go', async () => {
-    mockApi((read) => (read === 1 ? 'pending' : 'approved'));
+    const reads = mockApi((read) => (read <= READS_ONCE_LISTENING ? 'pending' : 'approved'));
     await renderPosts();
     expect(await ownerKnown()).toBeTruthy();
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING));
     expect(mockSocket.listeners.size).toBe(1);
 
     await act(async () => emit(verdictOnPost()));

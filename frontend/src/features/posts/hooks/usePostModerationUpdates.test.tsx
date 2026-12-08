@@ -6,6 +6,7 @@ import type { ServerFrame } from '../../../shared/realtime';
 import { usePostModerationUpdates } from './usePostModerationUpdates';
 import { postKeys } from './usePosts';
 
+let mockStatus = 'open';
 const mockSocket = {
   listeners: new Set<(frame: ServerFrame) => void>(),
   // Stable, like the real one: the hooks re-subscribe whenever its identity changes.
@@ -16,7 +17,7 @@ const mockSocket = {
 };
 jest.mock('../../../shared/realtime', () => ({
   useSocket: () => ({
-    status: 'open',
+    status: mockStatus,
     error: null,
     reconnect: jest.fn(),
     send: jest.fn(),
@@ -42,17 +43,23 @@ const moderation = (contentType: string) => ({
   payload: { content_type: contentType, content_id: POST_ID, moderation_status: 'approved' },
 });
 
+// setQueryData leaves the posts read, as if a request had just answered.
+const readNow = (eventId: string) =>
+  client.setQueryData(postKeys.list(eventId), { pages: [], pageParams: [] });
+
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  client.setQueryData(postKeys.list(EVENT_ID), { pages: [], pageParams: [] });
-  client.setQueryData(postKeys.list(OTHER_EVENT_ID), { pages: [], pageParams: [] });
+  readNow(EVENT_ID);
+  readNow(OTHER_EVENT_ID);
   mockSocket.listeners.clear();
+  mockStatus = 'open';
 });
 afterEach(() => client.clear());
 
 describe('tg81 usePostModerationUpdates (TG-81): the author sees the verdict of her post', () => {
   it('tg81 moderation status: a moderation.status of a post reads the posts of the event again', async () => {
     await renderHook(() => usePostModerationUpdates(EVENT_ID), { wrapper });
+    readNow(EVENT_ID);
 
     await act(async () => emit(moderation('post')));
 
@@ -64,6 +71,7 @@ describe('tg81 usePostModerationUpdates (TG-81): the author sees the verdict of 
     'tg81 moderation status: a moderation.status of a %s leaves the posts as they were',
     async (contentType) => {
       await renderHook(() => usePostModerationUpdates(EVENT_ID), { wrapper });
+      readNow(EVENT_ID);
 
       await act(async () => emit(moderation(contentType)));
 
@@ -73,6 +81,7 @@ describe('tg81 usePostModerationUpdates (TG-81): the author sees the verdict of 
 
   it('tg81 moderation status: another frame with a post payload leaves the posts as they were', async () => {
     await renderHook(() => usePostModerationUpdates(EVENT_ID), { wrapper });
+    readNow(EVENT_ID);
 
     await act(async () => emit({ ...moderation('post'), type: 'dm.message' }));
 
@@ -86,5 +95,41 @@ describe('tg81 usePostModerationUpdates (TG-81): the author sees the verdict of 
     await unmount();
 
     expect(mockSocket.listeners.size).toBe(0);
+  });
+
+  // The pub/sub keeps nothing: a verdict sent before the listener was there, or while the socket
+  // was closed, is only seen by reading the posts again (TG-81, review of #274).
+  it('tg81 moderation status: starting to listen with the socket open reads the posts again', async () => {
+    await renderHook(() => usePostModerationUpdates(EVENT_ID), { wrapper });
+
+    expect(invalidated(EVENT_ID)).toBe(true);
+    expect(invalidated(OTHER_EVENT_ID)).toBe(false);
+  });
+
+  it('tg81 moderation status: the socket opening after the first read reads the posts again', async () => {
+    mockStatus = 'connecting';
+    const { rerender } = await renderHook(() => usePostModerationUpdates(EVENT_ID), { wrapper });
+    expect(invalidated(EVENT_ID)).toBe(false);
+
+    mockStatus = 'open';
+    await rerender({});
+
+    expect(invalidated(EVENT_ID)).toBe(true);
+  });
+
+  it('tg81 moderation status: reconnecting reads the posts again once', async () => {
+    const { rerender } = await renderHook(() => usePostModerationUpdates(EVENT_ID), { wrapper });
+    readNow(EVENT_ID);
+    mockStatus = 'reconnecting';
+    await rerender({});
+    expect(invalidated(EVENT_ID)).toBe(false);
+
+    mockStatus = 'open';
+    await rerender({});
+    expect(invalidated(EVENT_ID)).toBe(true);
+
+    readNow(EVENT_ID);
+    await rerender({});
+    expect(invalidated(EVENT_ID)).toBe(false);
   });
 });
