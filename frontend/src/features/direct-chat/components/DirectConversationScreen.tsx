@@ -88,6 +88,7 @@ export function DirectConversationScreen({
     ? t('directChat.room.typing', { name: otherUser.displayName })
     : undefined;
   useAnnounceOnIos(typingNotice);
+  useAnnounceOnIos(live.status === 'reconnecting' ? t('chat.room.reconnecting') : undefined);
   const statusTexts = {
     loadingLabel: t('directChat.room.loading'),
     retry: t('chat.retry'),
