@@ -1,0 +1,131 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+
+import { jsonResponse } from '../../../../__mocks__/apod';
+import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
+import type { ServerFrame } from '../../../shared/realtime';
+import { saveTokens } from '../../auth/tokenStorage';
+import { EventPosts } from './EventPosts';
+
+// SecureStore is native: an in-memory store stands in for the device keychain.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+// The private channel of the shared connection: the test sends the frames itself.
+const mockSocket = {
+  listeners: new Set<(frame: ServerFrame) => void>(),
+  // Stable, like the real one: the hooks re-subscribe whenever its identity changes.
+  subscribePrivate: (listener: (frame: ServerFrame) => void) => {
+    mockSocket.listeners.add(listener);
+    return () => mockSocket.listeners.delete(listener);
+  },
+};
+jest.mock('../../../shared/realtime', () => ({
+  useSocket: () => ({
+    status: 'open',
+    error: null,
+    reconnect: jest.fn(),
+    send: jest.fn(),
+    sendEphemeral: jest.fn(),
+    subscribe: jest.fn(() => () => undefined),
+    subscribePrivate: mockSocket.subscribePrivate,
+  }),
+}));
+
+/** Same id as the author of `makePost`: those posts are the ones of the session. */
+const ME = {
+  id: '01a1bd9a-0000-7000-8000-0000000000aa',
+  email: 'ana@example.com',
+  display_name: 'Ana',
+  avatar_url: null,
+  preferred_language: 'ca',
+  role: 'user',
+};
+const POSTS_PATH = `/api/events/${EVENT_ID}/posts`;
+const PENDING = "S'està avaluant";
+/** A bound on the reads of the posts, so a loop of refetches fails the test instead of hanging. */
+const MAX_READS = 5;
+
+let client: QueryClient;
+
+/** `/api/users/me` answers with ME; the posts, with the status of the current read. */
+function mockApi(statusOfRead: (read: number) => 'pending' | 'approved') {
+  let reads = 0;
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/users/me') return jsonResponse(ME);
+    if (pathname !== POSTS_PATH || reads >= MAX_READS) throw new Error(`unexpected ${pathname}`);
+    reads += 1;
+    return jsonResponse({
+      items: [makePost(1, { moderation_status: statusOfRead(reads) })],
+      next_cursor: null,
+    });
+  });
+  return () => reads;
+}
+const emit = (frame: ServerFrame) => mockSocket.listeners.forEach((listener) => listener(frame));
+
+beforeEach(async () => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  mockSocket.listeners.clear();
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+});
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
+
+async function renderPosts() {
+  return render(
+    <QueryClientProvider client={client}>
+      <EventPosts eventId={EVENT_ID} />
+    </QueryClientProvider>,
+  );
+}
+const verdictOnPost = (contentType = 'post'): ServerFrame => ({
+  type: 'moderation.status',
+  payload: { content_type: contentType, content_id: makePost(1).id, moderation_status: 'approved' },
+});
+
+describe('tg81 EventPosts: the verdict on a post of the author arrives live (TG-81)', () => {
+  it('tg81 event posts: a moderation.status of a post reads the posts of the event again', async () => {
+    const reads = mockApi(() => 'approved');
+    await renderPosts();
+    expect(await screen.findByText('Publicació 1')).toBeTruthy();
+    expect(reads()).toBe(1);
+
+    await act(async () => emit(verdictOnPost()));
+
+    await waitFor(() => expect(reads()).toBe(2));
+  });
+
+  it('tg81 event posts: a moderation.status of a chat message does not read the posts again', async () => {
+    const reads = mockApi(() => 'approved');
+    await renderPosts();
+    expect(await screen.findByText('Publicació 1')).toBeTruthy();
+    expect(mockSocket.listeners.size).toBe(1);
+
+    await act(async () => emit(verdictOnPost('chat_message')));
+
+    expect(reads()).toBe(1);
+  });
+
+  it('tg81 event posts: the status of her post goes away once the verdict approves it', async () => {
+    mockApi((read) => (read === 1 ? 'pending' : 'approved'));
+    await renderPosts();
+    expect(await screen.findByText(PENDING, { includeHiddenElements: true })).toBeTruthy();
+
+    await act(async () => emit(verdictOnPost()));
+
+    await waitFor(() =>
+      expect(screen.queryByText(PENDING, { includeHiddenElements: true })).toBeNull(),
+    );
+    expect(screen.getByText('Publicació 1')).toBeTruthy();
+  });
+});
