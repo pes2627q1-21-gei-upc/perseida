@@ -1014,6 +1014,13 @@
     "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now."
   },
+  "moderation": {
+    "status": {
+      "pending": "Being checked",
+      "in_review": "Under review"
+    },
+    "onlyYou": "Only you can see it until it is approved"
+  },
   "reports": {
     "dialog": {
       "cancel": "Cancel",

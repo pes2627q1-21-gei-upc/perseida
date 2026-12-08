@@ -1014,6 +1014,13 @@
     "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
   },
+  "moderation": {
+    "status": {
+      "pending": "S'està avaluant",
+      "in_review": "En revisió"
+    },
+    "onlyYou": "Només tu el veus fins que s'aprovi"
+  },
   "reports": {
     "dialog": {
       "cancel": "Cancel·la",

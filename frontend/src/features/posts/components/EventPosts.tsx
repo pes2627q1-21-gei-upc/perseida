@@ -5,6 +5,7 @@ import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
+import { usePostModerationUpdates } from '../hooks/usePostModerationUpdates';
 import { useCreatePost, useEventPosts } from '../hooks/usePosts';
 import { PostForm } from './PostForm';
 import { PostItem } from './PostItem';
@@ -20,6 +21,8 @@ export function EventPosts({ eventId }: { eventId: string }) {
   const posts = useEventPosts(eventId);
   const create = useCreatePost(eventId);
   const me = useCurrentUser();
+  // The verdict on a post of the author arrives live (TG-81).
+  usePostModerationUpdates(eventId);
 
   const items = posts.data?.pages.flatMap((page) => page.items) ?? [];
   const textStyle = [typography.body, { color: colors.text.primary }];

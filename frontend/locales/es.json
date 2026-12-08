@@ -1014,6 +1014,13 @@
     "title": "Notificaciones",
     "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
   },
+  "moderation": {
+    "status": {
+      "pending": "Se está evaluando",
+      "in_review": "En revisión"
+    },
+    "onlyYou": "Solo tú lo ves hasta que se apruebe"
+  },
   "reports": {
     "dialog": {
       "cancel": "Cancelar",

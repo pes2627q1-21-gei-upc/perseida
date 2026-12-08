@@ -33,6 +33,7 @@ import { UserName } from '../../profile/components/UserName';
 import type { ReportedContentType } from '../../reports/api/reports';
 import { ContentMenu } from '../../reports/components/ContentMenu';
 import { ActionSurface } from './ActionSurface';
+import { ModerationNote, moderationNoteLabel } from './ModerationNote';
 
 interface Props {
   item: MessageItem | PendingItem;
@@ -189,6 +190,9 @@ export function MessageBubble({
 
   const mine = item.kind === 'pending' || item.mine;
   const hidden = item.kind === 'message' && item.message.hidden;
+  // Only the author sees that her message is still being moderated (TG-81).
+  const moderation =
+    item.kind === 'message' && item.mine ? item.message.moderation_status : 'approved';
   // Only a message of someone else that the server already has can be reported: it has an id.
   // A message hidden by moderation was already reported and reviewed (TG-740).
   const reportableId =
@@ -228,6 +232,7 @@ export function MessageBubble({
     );
     const shown = hidden ? t('chat.message.hidden') : item.message.text;
     label = t('chat.message.label', { author: name, time, text: shown });
+    if (moderation !== 'approved') label += `. ${moderationNoteLabel(t, moderation)}`;
     author = item.showAuthor && !mine ? name : undefined;
   } else {
     label = t(sending ? 'chat.message.sendingLabel' : 'chat.message.pendingLabel', {
@@ -273,6 +278,7 @@ export function MessageBubble({
             <Text style={styles.statusText}>{t('chat.message.sending')}</Text>
           </View>
         )}
+        <ModerationNote status={moderation} color={surface.secondaryText} style={styles.status} />
       </Bubble>
       {reportableId && (
         <ContentMenu

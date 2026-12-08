@@ -25,6 +25,21 @@ const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest
 // Whether the Events tab is the screen on top (TG-671): false as if another screen had been
 // pushed over it, since the router is a mock here.
 let mockFocused = true;
+// The real-time connection stays out of these tests: the posts of the event listen to it (TG-81).
+const mockSocket = {
+  status: 'open',
+  error: null,
+  reconnect: jest.fn(),
+  send: jest.fn(),
+  sendEphemeral: jest.fn(),
+  subscribe: jest.fn(() => () => undefined),
+  subscribePrivate: jest.fn(() => () => undefined),
+};
+jest.mock('../../../shared/realtime', () => ({
+  ...jest.requireActual('../../../shared/realtime'),
+  useSocket: () => mockSocket,
+}));
+
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
 
 // Phone layout unless a test asks for a wide screen (TG-671).

@@ -9,6 +9,7 @@ import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import { ContentMenu } from '../../reports/components/ContentMenu';
 import type { Post } from '../api/posts';
+import { ModerationNote } from '../../chat/components/ModerationNote';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { mediaUrl } from '../postImage';
 import { PostForm } from './PostForm';
@@ -58,6 +59,11 @@ export function PostItem({ eventId, post, own }: Props) {
   const update = useUpdatePost(eventId);
   const remove = useDeletePost(eventId);
 
+  // The author sees her edit not published yet and its status; the others, the published text (TG-81).
+  const revision = own ? post.pending_revision : null;
+  const text = revision?.text ?? post.text;
+  const moderation = own ? (revision?.status ?? post.moderation_status) : 'approved';
+
   const photoUrl = mediaUrl(post.image_url);
   const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
 
@@ -103,12 +109,13 @@ export function PostItem({ eventId, post, own }: Props) {
             </Text>
           );
         })}
+        <ModerationNote status={moderation} color={colors.text.secondary} />
       </View>
 
       {mode === 'edit' ? (
         <PostForm
           mode="edit"
-          initialText={post.text}
+          initialText={text}
           onSubmit={async (text) => {
             await update.mutateAsync({ postId: post.id, text });
             setMode('view');
@@ -117,7 +124,7 @@ export function PostItem({ eventId, post, own }: Props) {
         />
       ) : (
         <Text selectable style={[typography.body, { color: colors.text.primary }]}>
-          {post.text}
+          {text}
         </Text>
       )}
 

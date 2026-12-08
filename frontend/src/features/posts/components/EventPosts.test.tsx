@@ -7,6 +7,21 @@ import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import { saveTokens } from '../../auth/tokenStorage';
 import { EventPosts } from './EventPosts';
 
+// The real-time connection stays out of these tests: the posts of the event listen to it (TG-81).
+const mockSocket = {
+  status: 'open',
+  error: null,
+  reconnect: jest.fn(),
+  send: jest.fn(),
+  sendEphemeral: jest.fn(),
+  subscribe: jest.fn(() => () => undefined),
+  subscribePrivate: jest.fn(() => () => undefined),
+};
+jest.mock('../../../shared/realtime', () => ({
+  ...jest.requireActual('../../../shared/realtime'),
+  useSocket: () => mockSocket,
+}));
+
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
