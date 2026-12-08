@@ -37,9 +37,12 @@ export const memoryOutboxStore: OutboxStore = {
     return entry ? { ...entry } : null;
   },
 
-  async nextPending(userId) {
+  async nextPending(userId, skipKinds = []) {
     const entry = entries.find(
-      (candidate) => candidate.userId === userId && candidate.status === 'pending',
+      (candidate) =>
+        candidate.userId === userId &&
+        candidate.status === 'pending' &&
+        !skipKinds.includes(candidate.kind),
     );
     return entry ? { ...entry } : null;
   },

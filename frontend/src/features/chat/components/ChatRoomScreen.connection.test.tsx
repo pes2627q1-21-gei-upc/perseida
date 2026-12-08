@@ -142,6 +142,16 @@ describe('ChatRoomScreen: connection lost for good (TG-469, US TG-64 criteri 15)
     expect(notice).not.toHaveProp('importantForAccessibility', 'no');
   });
 
+  // TG-66 criteri 8 (review de la PR #250): iOS ignores the live region.
+  it('reads out the reconnecting notice on iOS (WCAG 4.1.3)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderScreen();
+
+    await setLive({ status: 'reconnecting' });
+
+    expect(announce).toHaveBeenCalledWith('Reconnectant…');
+  });
+
   it('shows no connection notice in a room the person was taken out of', async () => {
     await renderScreen({ status: 'closed', revoked: true });
 

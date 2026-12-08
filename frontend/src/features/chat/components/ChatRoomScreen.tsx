@@ -128,6 +128,7 @@ function ReconnectingPill({ styles }: { styles: Styles }) {
   const { t } = useTranslation();
   const { colors, iconSizes } = useTheme();
   const fadeIn = useFadeIn();
+  useAnnounceOnIos(t('chat.room.reconnecting'));
 
   return (
     <Animated.View style={[styles.pill, fadeIn]}>

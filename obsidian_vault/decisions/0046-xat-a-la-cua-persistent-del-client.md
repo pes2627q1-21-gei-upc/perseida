@@ -32,10 +32,10 @@ El servidor ja deduplica els missatges pel `client_message_id`: el xat ho fa amb
 9. **Ordre d'esdeveniments:** en un enviament reeixit, primer s'esborra la fila i després s'emet `sent`. Cap subscriptor que rellegeix la BD veu la bombolla com a `sending` quan el missatge ja és a l'historial. Un subscriptor que llança no talla els altres (try/catch per subscriptor).
 10. **Un disparador nou drena la cua** quan el socket passa a `open` (`useOutboxSync`, via `subscribeToSocketState`).
 11. **L'estat `uncertain` desapareix de la UI.** Un error que pot haver desat el missatge es mostra com a `sending`. El botó de reintent manual desapareix.
-12. **El compositor no es desactiva sense connexió**, al xat de sala ni al directe. El missatge s'encua i es mostra com a «s'està enviant». Ara mateix, sense connexió, el text de reconnexió és un avís `polite` (WCAG 4.1.3) al `ConnectionNotice` i a l'avís del xat directe.
+12. **El compositor no es desactiva sense connexió**, al xat de sala ni al directe (al directe ho completa la capa 4b). El missatge s'encua i es mostra com a «s'està enviant». Ara mateix, sense connexió, el text de reconnexió és un avís `polite` (WCAG 4.1.3) al `ConnectionNotice` i a l'avís del xat directe.
 13. **`dm.typing` no canvia:** és efímer i mai s'encua (`sendEphemeral`).
 14. **`socketClient` no es substitueix.** La seva cua en memòria es conserva com a capa de transport, sense reintents per als enviaments de la cua. La persistència és del motor.
-15. **Ordre global FIFO.** Un missatge que reintenta atura també les escriptures de sortides i publicacions que hi ha darrere. La cua es reprèn quan torna la connexió.
+15. **Ordre FIFO, sense bloquejar la resta.** Un missatge que reintenta amb espera atura les escriptures que hi ha darrere mentre duren els intents. En canvi, si el socket no és `open` o un `SEND_UNCERTAIN` ha esgotat els intents, el motor salta aquell tipus d'operació (cap missatge posterior del mateix tipus surt, així que l'ordre dins de cada sala es manté) i continua amb la resta (review de la PR #249, 08/12/2026).
 
 ## Conseqüències
 
@@ -47,7 +47,7 @@ El servidor ja deduplica els missatges pel `client_message_id`: el xat ho fa amb
 
 ### Negatives (assumides)
 
-- **Ordre global:** un missatge de xat en reintent atura les escriptures d'altres features fins que s'esgoten els intents o es reprèn la connexió.
+- **Ordre global:** un missatge de xat en reintent amb espera atura les escriptures d'altres features fins que s'esgoten els intents.
 - **Web sense aïllament entre orígens** (Safari, sense COOP/COEP): el magatzem és en memòria i la cua no sobreviu a un reinici. Acceptat per la persona (05/12/2026) i documentat aquí; es tanca quan la web tingui SQLite.
 - **Timeout amb socket obert:** un ack perdut sense desconnexió deixa el missatge `sending` fins al següent `open`, foreground o online. No es força cap reconnexió.
 - **`PERMANENT_CODES` és una llista al client.** El servidor no indica la reintentabilitat per al client; es decidirà en una PR futura si cal.
@@ -57,6 +57,7 @@ El servidor ja deduplica els missatges pel `client_message_id`: el xat ho fa amb
 - **Mantenir només la cua en memòria de `socketClient`:** perd els missatges en tancar l'app. És el problema que la US resol.
 - **Una outbox pròpia del xat:** duplicaria el motor i els reintents de [[0011-client-offline-sqlite-last-write-wins]].
 - **Cua per canal (una per sala):** ordre per sala en lloc de global. És un canvi gran al motor; la persona va preferir l'ordre global.
+- **Retenir el socket mentre hi ha missatges a la cua:** lliga el motor al transport i manté una connexió oberta sense cap pantalla de xat.
 - **Permetre enviaments concurrents dins d'una sala:** trenca l'ordre dels missatges i obliga a canviar el contracte del motor.
 - **Reintents al socket i a la cua alhora:** fins a nou transmissions per missatge.
 

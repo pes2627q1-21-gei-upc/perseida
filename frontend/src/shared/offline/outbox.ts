@@ -41,7 +41,7 @@ export interface OutboxExecutor {
   maxAttempts?: number;
   /**
    * Whether the connection can send now (TG-792). When it cannot, the operation stays pending,
-   * without an attempt, and the drain stops until the next one.
+   * without an attempt, and the drain goes on with the other kinds.
    */
   canSend?(): boolean;
 }
@@ -150,9 +150,12 @@ function insert(userId: string, operation: OutboxOperation): Promise<OutboxEntry
   });
 }
 
-/** Sends the next pending operation; false when the drain has to stop. */
-async function sendNext(userId: string): Promise<boolean> {
-  const next = await store.nextPending(userId);
+/**
+ * Sends the next pending operation; false when the drain has to stop. A kind that has to wait goes
+ * to `waiting`: none of its operations is sent in this drain, so they keep their order.
+ */
+async function sendNext(userId: string, waiting: Set<string>): Promise<boolean> {
+  const next = await store.nextPending(userId, [...waiting]);
   if (!next) return false;
   const executor = executors.get(next.kind);
   if (!executor) {
@@ -160,8 +163,11 @@ async function sendNext(userId: string): Promise<boolean> {
     await fail(next, INTERNAL_ERROR, next.attempts);
     return true;
   }
-  // Without connection it stays pending, with no attempt: the drain stops until the next one.
-  if (executor.canSend?.() === false) return false;
+  // Without connection it stays pending, with no attempt, until the next drain.
+  if (executor.canSend?.() === false) {
+    waiting.add(next.kind);
+    return true;
+  }
   await store.save({ ...next, status: 'sending' });
   // Read again: an edit may have been merged into it, or a delete removed it, since it was read.
   const entry = await store.get(userId, next.id);
@@ -169,7 +175,7 @@ async function sendNext(userId: string): Promise<boolean> {
   emit();
   let carryOn: boolean | undefined;
   try {
-    carryOn = await deliver(userId, entry, executor);
+    carryOn = await deliver(userId, entry, executor, waiting);
   } finally {
     // An outcome that could not be recorded: the operation goes out again later, as tried.
     if (carryOn === undefined) {
@@ -184,12 +190,13 @@ async function deliver(
   userId: string,
   entry: OutboxEntry,
   executor: OutboxExecutor,
+  waiting: Set<string>,
 ): Promise<boolean> {
   let ack: unknown;
   try {
     ack = await executor.send(entry);
   } catch (error) {
-    return recordFailure(userId, entry, executor, error);
+    return recordFailure(userId, entry, executor, error, waiting);
   }
   // Removed first: a subscriber that reads the store when it hears of the send does not find it.
   await store.remove(userId, entry.id);
@@ -218,6 +225,7 @@ async function recordFailure(
   entry: OutboxEntry,
   executor: OutboxExecutor,
   error: unknown,
+  waiting: Set<string>,
 ): Promise<boolean> {
   if (isAppError(error) && error.retryable) {
     const attempts = entry.attempts + 1;
@@ -233,7 +241,8 @@ async function recordFailure(
     // Once the socket is back the row is sent again from 0 attempts (TG-792, D3, correcció 4).
     if (error.code === SEND_UNCERTAIN) {
       await store.save({ ...entry, status: 'pending', attempts: 0 });
-      return false;
+      waiting.add(entry.kind);
+      return true;
     }
     // The last attempt failed too: the operation is failed with the code of this error.
     await fail(entry, error.code, attempts);
@@ -276,7 +285,8 @@ async function run(userId: string, runGeneration: number): Promise<void> {
       // An operation left in sending by a session that ended goes out again (TG-792): no other
       // send of this person is in flight here, since only one drain runs at a time.
       await store.resetSending(next);
-      while (isCurrent() && (await sendNext(next)));
+      const waiting = new Set<string>();
+      while (isCurrent() && (await sendNext(next, waiting)));
       next = isCurrent() ? again : null;
     }
   } finally {
