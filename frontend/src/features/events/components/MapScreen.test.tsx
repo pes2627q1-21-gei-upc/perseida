@@ -25,21 +25,6 @@ const mockNavigation = { setParams: jest.fn() };
 // Whether the map is the screen on top (TG-352): a test sets it to false as if another screen
 // had been pushed over it, since the router is a mock here.
 let mockFocused = true;
-// The real-time connection stays out of these tests: the posts of the event listen to it (TG-81).
-const mockSocket = {
-  status: 'open',
-  error: null,
-  reconnect: jest.fn(),
-  send: jest.fn(),
-  sendEphemeral: jest.fn(),
-  subscribe: jest.fn(() => () => undefined),
-  subscribePrivate: jest.fn(() => () => undefined),
-};
-jest.mock('../../../shared/realtime', () => ({
-  ...jest.requireActual('../../../shared/realtime'),
-  useSocket: () => mockSocket,
-}));
-
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useNavigation: () => mockNavigation,

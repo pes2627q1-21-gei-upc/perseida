@@ -1,6 +1,7 @@
 import type { InfiniteData } from '@tanstack/react-query';
 
 import type { ChatHistory, ChatMessage } from './api/chat';
+import { isModerationStatus } from './moderationStatus';
 
 /** The cached history of a room: one page per request, page 0 the newest, newest first. */
 export type ChatHistoryData = InfiniteData<ChatHistory, string | undefined>;
@@ -58,6 +59,8 @@ export function withModerationStatus(
  * history as it was.
  */
 function withStatusOf(history: ChatHistoryData, message: ChatMessage): ChatHistoryData {
+  // The socket is not typed: a copy without a status the client knows changes nothing.
+  if (!isModerationStatus(message.moderation_status)) return history;
   const pages = history.pages.map((page) => {
     const messages = withModerationStatus(page.messages, message.id, message.moderation_status);
     return messages === page.messages ? page : { ...page, messages };

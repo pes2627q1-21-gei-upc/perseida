@@ -20,21 +20,6 @@ import * as tokenStorage from '../../auth/tokenStorage';
 // a Modal, so it must not cover the screen it opens, and coming back it must be there again with
 // the same event or outing. With the real router: only it moves the focus away from the map.
 
-// The real-time connection stays out of these tests: the posts of the event listen to it (TG-81).
-const mockSocket = {
-  status: 'open',
-  error: null,
-  reconnect: jest.fn(),
-  send: jest.fn(),
-  sendEphemeral: jest.fn(),
-  subscribe: jest.fn(() => () => undefined),
-  subscribePrivate: jest.fn(() => () => undefined),
-};
-jest.mock('../../../shared/realtime', () => ({
-  ...jest.requireActual('../../../shared/realtime'),
-  useSocket: () => mockSocket,
-}));
-
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();

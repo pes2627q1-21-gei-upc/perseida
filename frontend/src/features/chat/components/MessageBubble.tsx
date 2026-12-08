@@ -278,7 +278,12 @@ export function MessageBubble({
             <Text style={styles.statusText}>{t('chat.message.sending')}</Text>
           </View>
         )}
-        <ModerationNote status={moderation} color={surface.secondaryText} style={styles.status} />
+        <ModerationNote
+          status={moderation}
+          color={surface.secondaryText}
+          style={styles.status}
+          hiddenFromScreenReader
+        />
       </Bubble>
       {reportableId && (
         <ContentMenu

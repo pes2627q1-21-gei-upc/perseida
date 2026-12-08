@@ -23,21 +23,6 @@ import { EventSheet } from './EventSheet';
 // SecureStore is native: an empty in-memory store, so the posts of the sheet have no session.
 // The title of the event of an outing comes from the events of the map: here it is a given.
 let mockEventTitle: string | undefined;
-// The real-time connection stays out of these tests: the posts of the event listen to it (TG-81).
-const mockSocket = {
-  status: 'open',
-  error: null,
-  reconnect: jest.fn(),
-  send: jest.fn(),
-  sendEphemeral: jest.fn(),
-  subscribe: jest.fn(() => () => undefined),
-  subscribePrivate: jest.fn(() => () => undefined),
-};
-jest.mock('../../../shared/realtime', () => ({
-  ...jest.requireActual('../../../shared/realtime'),
-  useSocket: () => mockSocket,
-}));
-
 jest.mock('../../outings/hooks/useEventTitle', () => ({ useEventTitle: () => mockEventTitle }));
 
 let mockCurrentUserId: string | undefined;
