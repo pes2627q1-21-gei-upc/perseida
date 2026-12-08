@@ -146,6 +146,14 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `IMAGE_TOO_LARGE` | 413 | `PayloadTooLargeError` | No | La imatge pot ocupar com a màxim 5 MB. | La imagen puede ocupar como máximo 5 MB. | The image can be at most 5 MB. | application/posts (TG-96). Per sobre de 6 MB talla el proxy (`security-headers.conf`) amb el mateix 413 en problem+json i aquest `code` |
 | `MEDIA_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona. | No se ha podido guardar la imagen. Vuelve a intentarlo en un rato. | The image could not be saved. Please try again in a while. | infrastructure/images (el volum de media no es pot escriure o un fitxer no es pot esborrar; TG-96) |
 
+## Codis de les escriptures sense connexió (TG-66)
+
+Codi i textos ca/es/en aprovats per Raquel (04/12/2026, TG-66). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `STALE_WRITE` | 409 | `StaleWriteError` (`ConflictError`, amb `current`) | No | Aquest contingut s'ha canviat en un altre lloc mentre no tenies connexió. Ara veus la versió més recent. | Este contenido se ha cambiado en otro lugar mientras no tenías conexión. Ahora ves la versión más reciente. | This content was changed elsewhere while you were offline. You're now seeing the latest version. | domain/shared (`last_write_wins`); el llancen els repositoris de posts i outings en un `PATCH` o `DELETE` amb `client_updated_at` més antic que l'`updated_at` desat |
+
 ## Codis de les subscripcions a esdeveniments (TG-53)
 
 Textos aprovats per la persona responsable (TG-53, 17/11/2026). `EVENT_NOT_FOUND` és a la secció de TG-628 i també el llança `application/events` (subscripcions).

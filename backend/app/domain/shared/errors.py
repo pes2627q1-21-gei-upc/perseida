@@ -1,3 +1,6 @@
+from typing import Any
+
+
 class DomainError(Exception):
     """Base for business errors raised by the domain layer.
 
@@ -24,3 +27,14 @@ class ConflictError(DomainError):
 
 class ValidationError(DomainError):
     """A domain value failed validation."""
+
+
+class StaleWriteError(ConflictError):
+    """A write older than the stored state of the resource (last-write-wins).
+
+    ``current`` is the stored state, so the client can replace its stale copy.
+    """
+
+    def __init__(self, code: str, message: str | None = None, *, current: Any) -> None:
+        super().__init__(code, message)
+        self.current = current

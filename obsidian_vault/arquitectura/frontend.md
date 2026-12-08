@@ -314,6 +314,8 @@ Client de [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; la sala é
 
 SQLite local com a outbox i cache de lectura, sincronitzats més tard amb política **last-write-wins** ([[0011-client-offline-sqlite-last-write-wins]]).
 
+TG-66 (en curs, 5 PR apilades). La PR 1 deixa a punt el backend (`client_id` i `client_updated_at`, 409 `STALE_WRITE`, [[api#Escriptures sense connexió (TG-66)]]) i la web: `expo-sqlite` 58.0.18, `.wasm` com a asset de Metro i les capçaleres COOP/COEP al servidor de desenvolupament (`metro.config.js`) i a [[nginx-proxy-manager#Aïllament entre orígens per a expo-sqlite (TG-66)]]. El codi offline de l'app (`shared/offline`) arriba a les PR 2 a 5.
+
 ## Panell d'administració
 
 SPA amb React Native Web: gestió i suspensió d'usuaris, supervisió d'esdeveniments publicats, mètriques d'ús i cua de revisió d'informes. Accés per rol. El bundle estàtic el serveix [[nginx-proxy-manager]] ([[0009-nginx-proxy-manager-serveix-media-i-spa-admin]]).

@@ -3,8 +3,8 @@ titol: "Component: nginx-proxy-manager"
 tipus: component
 estat: vigent
 data: "2026-12-05"
-us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77", "TG-55", "TG-819"]
-font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026); TG-96 i ADR-0044 (client_max_body_size, 03/12/2026); issue TG-819 i ADR-0045 (configuració avançada desplegada pel CD, 05/12/2026)"
+us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77", "TG-55", "TG-819", "TG-66"]
+font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026); TG-96 i ADR-0044 (client_max_body_size, 03/12/2026); issue TG-819 i ADR-0045 (configuració avançada desplegada pel CD, 05/12/2026); TG-66, tasques #787 i #788 i decisions de Raquel (04/12/2026)"
 etiquetes: [component, nginx-proxy-manager, proxy, tls]
 ---
 
@@ -70,6 +70,21 @@ Pàgina principal, política de privacitat i condicions del servei que Google de
 
 > [!warning] IP real del client
 > NPM confia en `X-Real-IP` quan la petició arriba de `10/8`, `172.16/12` o `192.168/16`. El NAT de la UPC reescriu l'origen a una IP privada (vegeu el requadre anterior), així que amb `$remote_addr` com a clau un client podria enviar una `X-Real-IP` diferent a cada petició i saltar-se el límit. Per això la clau és `$realip_remote_addr`, l'adreça de la connexió, que no es pot falsejar (decisió de Raquel, 17/11/2026, TG-643). `test-rate-limit.sh` reprodueix la confiança d'NPM en `X-Real-IP` i ho comprova.
+
+## Aïllament entre orígens per a expo-sqlite (TG-66)
+
+A la web, `expo-sqlite` fa servir WASM i un worker amb `SharedArrayBuffer`, i això només funciona si la pàgina està aïllada (`crossOriginIsolated === true`). El bloc `location ^~ /admin/` de `static.conf` porta:
+
+- `Cross-Origin-Opener-Policy: same-origin` (ja hi era) i `Cross-Origin-Embedder-Policy: credentialless`. Es fa servir `credentialless` i no `require-corp` perquè les imatges de l'APOD, les tessel·les del mapa i els avatars de Google no envien CORP (decisió de Raquel, 04/12/2026).
+- A la CSP: `'wasm-unsafe-eval'` a `script-src` i `worker-src 'self' blob:`. Amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des d'un `blob:`. Sense `worker-src`, la base es queda penjada sense cap error a la consola. Continua sense permetre cap script inline ni de tercers.
+- `.wasm` es serveix com a `application/wasm`: el `mime.types` d'NPM 2.12.3 no el té.
+- L'iframe de YouTube de l'APOD porta l'atribut `credentialless`, perquè YouTube no envia COEP.
+- Safari no suporta `credentialless` i allà la pàgina no queda aïllada. L'app hi fa servir una cache en memòria i un avís (PR 2 de TG-66).
+- Metro envia les mateixes capçaleres en desenvolupament (`frontend/metro.config.js`).
+- El test és `infra/scripts/test-admin-headers.sh`, que fa servir nginx real a la CI.
+
+> [!warning] Després del desplegament
+> Torna a enganxar `static.conf` a «Advanced» i fes les comprovacions `curl -sI` del README d'`infra/`.
 
 ## Configuració
 
