@@ -36,11 +36,20 @@ describe('queryClient (TG-793)', () => {
     expect(queryClient.getQueryData(['apod', 'today'])).toEqual({ title: 'M31' });
   });
 
-  it('still drops an answer outside the whitelist', () => {
-    queryClient.setQueryData(['events', 'search', 'q'], []);
+  it('keeps the list of the Events tab, so it can be read without connection', () => {
+    const key = ['events', 'search', { categories: [], range: 30, near: null }];
+    queryClient.setQueryData(key, [{ id: 'e1' }]);
 
     jest.advanceTimersByTime(ONE_HOUR_MS);
 
-    expect(queryClient.getQueryData(['events', 'search', 'q'])).toBeUndefined();
+    expect(queryClient.getQueryData(key)).toEqual([{ id: 'e1' }]);
+  });
+
+  it('still drops an answer outside the whitelist', () => {
+    queryClient.setQueryData(['events', 'subscriptions'], []);
+
+    jest.advanceTimersByTime(ONE_HOUR_MS);
+
+    expect(queryClient.getQueryData(['events', 'subscriptions'])).toBeUndefined();
   });
 });

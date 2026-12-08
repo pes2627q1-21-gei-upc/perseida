@@ -75,6 +75,7 @@ describe('isPersistedQuery (TG-793, whitelist)', () => {
   it.each([
     [['events', 'active'], true],
     [['events', 'upcoming', 10], true],
+    [['events', 'search', { categories: [], range: 30, near: null }], true],
     [['outings', 'list', { page: 1 }], true],
     [['outings', 'detail', 'o1'], true],
     [['chat', 'messages', 'r1'], true],
@@ -84,7 +85,6 @@ describe('isPersistedQuery (TG-793, whitelist)', () => {
     [['profile', 'me'], true],
     [['achievements', 'me'], true],
     [['users', 'me'], true],
-    [['events', 'search', 'eclipsi'], false],
     [['events', 'subscriptions'], false],
     [['chat', 'rooms'], false],
     [['direct-chat', 'conversations'], false],
