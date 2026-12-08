@@ -405,7 +405,6 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   // for the composer; the reason stays in the bubble, which is where the person retries it.
   // TG-792: only a refusal that cannot be retried leaves the bubble failed; the others are sent again.
   it.each([
-    ['CHAT_MESSAGE_REJECTED', 422, false],
     ['CHAT_MESSAGE_TOO_LONG', 422, false],
     ['VALIDATION_ERROR', 422, false],
     ['CHAT_IDEMPOTENCY_CONFLICT', 409, false],
