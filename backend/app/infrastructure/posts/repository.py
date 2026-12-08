@@ -26,6 +26,7 @@ def _to_domain(row: PostRow, author_name: str | None) -> Post:
         # migration gave the stored posts, COALESCE(edited_at, created_at).
         updated_at=row.updated_at or row.edited_at or row.created_at,
         client_id=row.client_id,
+        image_path=row.image_path,
     )
 
 
@@ -79,6 +80,7 @@ class SqlPostRepository:
                 edited_at=post.edited_at,
                 updated_at=post.updated_at,
                 client_id=post.client_id,
+                image_path=post.image_path,
             )
             .on_conflict_do_nothing(index_elements=["user_id", "client_id"])
             .returning(col(PostRow.id))
@@ -94,7 +96,9 @@ class SqlPostRepository:
         return _to_domain(stored[0], stored[1])
 
     async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
-        stmt = _with_author_name().where(col(PostRow.id) == post_id)
+        stmt = _with_author_name().where(
+            col(PostRow.id) == post_id, col(PostRow.hidden_at).is_(None)
+        )
         async with self._session_factory() as session:
             result = await session.execute(stmt)
             record = result.first()
@@ -145,7 +149,10 @@ class SqlPostRepository:
         before: PostCursor | None = None,
         limit: int = 20,
     ) -> PostRepositoryPage:
-        stmt = _with_author_name().where(col(PostRow.event_id) == event_id)
+        # A hidden post (TG-740) leaves the list of its event.
+        stmt = _with_author_name().where(
+            col(PostRow.event_id) == event_id, col(PostRow.hidden_at).is_(None)
+        )
         if before is not None:
             # Row comparison: PostgreSQL uses it as an index condition on
             # ix_posts_event_id_created_at_id, so deep pages do not scan the rest.

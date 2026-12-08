@@ -13,7 +13,7 @@ describe('navigationConfig (TG-385 #388)', () => {
   it('defines 5 main tabs in the expected order', () => {
     expect(TAB_CONFIG.map((t) => t.name)).toEqual([
       'index',
-      'events',
+      'events/index',
       'chat',
       'gamification',
       'profile',
@@ -23,7 +23,7 @@ describe('navigationConfig (TG-385 #388)', () => {
   it('associates each tab with an i18n label key and phosphor icon', () => {
     expect(TAB_CONFIG).toEqual([
       expect.objectContaining({ name: 'index', titleKey: 'nav.home', icon: House }),
-      expect.objectContaining({ name: 'events', titleKey: 'nav.events', icon: Planet }),
+      expect.objectContaining({ name: 'events/index', titleKey: 'nav.events', icon: Planet }),
       expect.objectContaining({ name: 'chat', titleKey: 'nav.chat', icon: Chats }),
       expect.objectContaining({ name: 'gamification', titleKey: 'nav.gamification', icon: Trophy }),
       expect.objectContaining({ name: 'profile', titleKey: 'nav.profile', icon: User }),
@@ -33,7 +33,7 @@ describe('navigationConfig (TG-385 #388)', () => {
   it('gives a short visible label only to the tabs whose title does not fit under the icon (TG-469)', () => {
     expect(TAB_CONFIG.map((t) => [t.name, t.shortTitleKey])).toEqual([
       ['index', undefined],
-      ['events', 'nav.short.events'],
+      ['events/index', 'nav.short.events'],
       ['chat', undefined],
       ['gamification', 'nav.short.gamification'],
       ['profile', undefined],
@@ -57,7 +57,11 @@ describe('navigationConfig (TG-385 #388)', () => {
           existsSync(resolve(group, entry, '_layout.tsx')),
       )
       .map((entry) => entry.replace(/\.tsx$/, ''));
-    const declared: readonly string[] = [...TAB_CONFIG.map((t) => t.name), ...HIDDEN_ROUTES];
+    // The Agenda tab lives in events/ (index), next to the hidden events/[id]: not a route of its own.
+    const declared: readonly string[] = [
+      ...TAB_CONFIG.map((t) => t.name).filter((name) => !name.includes('/')),
+      ...HIDDEN_ROUTES,
+    ];
 
     expect([...routes].sort()).toEqual([...declared].sort());
   });
@@ -82,7 +86,9 @@ describe('navigationConfig (TG-385 #388)', () => {
         !existsSync(resolve(group, entry, '_layout.tsx')) &&
         readdirSync(resolve(group, entry)).length > 0,
     );
-    const nested = folders.flatMap(nestedRoutes);
+    // A tab inside such a folder (events/index) is not hidden.
+    const nestedTabs: string[] = TAB_CONFIG.map((t) => t.name).filter((name) => name.includes('/'));
+    const nested = folders.flatMap(nestedRoutes).filter((route) => !nestedTabs.includes(route));
 
     it.each([...HIDDEN_NESTED_ROUTES])('%s is a route file of the (app) group', (route) => {
       expect(existsSync(resolve(group, `${route}.tsx`))).toBe(true);
@@ -95,6 +101,15 @@ describe('navigationConfig (TG-385 #388)', () => {
 
     it('declares the zones of an event (TG-72)', () => {
       expect(HIDDEN_NESTED_ROUTES).toContain('zones/[eventId]');
+    });
+
+    it('declares the technical sheet of an event (TG-55), hidden from the tab bar', () => {
+      expect(HIDDEN_NESTED_ROUTES).toContain('events/[id]');
+    });
+
+    it('keeps the Agenda tab in events/index, a file of the (app) group', () => {
+      expect(nestedTabs).toEqual(['events/index']);
+      expect(existsSync(resolve(group, 'events/index.tsx'))).toBe(true);
     });
 
     it('declares the public profile of a user (TG-669), hidden from the tab bar', () => {

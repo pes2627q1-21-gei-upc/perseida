@@ -83,6 +83,16 @@ describe('RoomListItem (TG-469)', () => {
     expect(screen.getByText('Una usuària de Perseida: Bon vespre')).toBeOnTheScreen();
   });
 
+  it('TG-740 says the last message was hidden by moderation', async () => {
+    await renderItem({
+      entry: entry({
+        lastMessage: { authorName: 'Laia', text: '', sentAt: SENT_TODAY, hidden: true },
+      }),
+    });
+
+    expect(screen.getByText('Laia: Missatge ocultat per moderació')).toBeOnTheScreen();
+  });
+
   it('is one accessible element named «títol, autor: text, hora»', async () => {
     await renderItem({ entry: entry() });
 

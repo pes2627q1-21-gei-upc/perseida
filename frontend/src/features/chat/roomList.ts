@@ -19,7 +19,8 @@ export interface RoomListEntry {
   startsAt: string;
   category?: EventCategory;
   /** Absent while the room does not exist yet or nobody has written in it. */
-  lastMessage?: { authorName: string | null; text: string; sentAt: string };
+  /** `hidden`: moderation hid it, and its text is empty (TG-740). */
+  lastMessage?: { authorName: string | null; text: string; sentAt: string; hidden?: boolean };
 }
 
 /** What identifies a row in the list: an event and an outing may never share it. */
@@ -88,5 +89,10 @@ export function buildRoomList(
 }
 
 function lastMessage(last: NonNullable<ChatRoom['last_message']>) {
-  return { authorName: last.author.name, text: last.text, sentAt: last.sent_at };
+  return {
+    authorName: last.author.name,
+    text: last.text,
+    sentAt: last.sent_at,
+    ...(last.hidden && { hidden: true }),
+  };
 }

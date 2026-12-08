@@ -426,6 +426,126 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/events/{event_id}/calendar.ics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Exporta un esdeveniment al calendari
+     * @description Retorna l'esdeveniment com a fitxer iCalendar (`.ics`) perquè es pugui afegir al calendari del dispositiu. El fitxer es descarrega com a `perseida-<event_id>.ics`. Un esdeveniment que ja ha acabat també s'exporta. Endpoint públic, sense autenticació.
+     */
+    get: operations['get_event_calendar'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/events/{event_id}/details': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Fitxa tècnica i explicació d'un esdeveniment
+     * @description Retorna les dades tècniques de l'esdeveniment i una explicació física curada en l'idioma `lang` (`ca`, `es` o `en`; per defecte `en`). El format de `technical_data` depèn de `category`: llançament (coet, proveïdor, estat, missió, òrbita, plataforma), Lluna (il·luminació, distància, diàmetre aparent, apsis i, si n'hi ha, eclipsi), pluja de meteors (ZHR, màxim, període, radiant, velocitat, índex de població) o eclipsi solar (tipus i, si es demanen `lat` i `lon`, les circumstàncies en aquell lloc: magnitud, obscuració, durada en segons i instant del màxim). `lat` i `lon` només tenen efecte en els eclipsis solars i cal donar-los tots dos; un sol dels dos dona 422. Un valor que la font no dona surt com a `null`: cap clau no hi manca. Si una font de dades falla, la resposta és igualment 200 amb aquelles dades a `null`. Endpoint públic, sense autenticació.
+     *
+     *     Exemples de la forma de la resposta, un per categoria (dades fictícies, no la resposta a un esdeveniment concret):
+     *
+     *     ```json
+     *     [
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-8926ca81b8fe",
+     *         "category": "launch",
+     *         "technical_data": {
+     *           "rocket_name": "Falcon 9 Block 5",
+     *           "rocket_family": "Falcon",
+     *           "provider": "SpaceX",
+     *           "status": "Go for Launch",
+     *           "mission_type": "Communications",
+     *           "orbit": "Low Earth Orbit",
+     *           "pad_name": "Space Launch Complex 40"
+     *         },
+     *         "explanation": {
+     *           "title": "How a rocket reaches space",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-89276502d574",
+     *         "category": "lunar",
+     *         "technical_data": {
+     *           "illumination_pct": 99.9,
+     *           "distance_km": 363300.0,
+     *           "angular_diameter_arcmin": 32.9,
+     *           "apsis": null,
+     *           "waxing": true,
+     *           "eclipse_type": null,
+     *           "umbral_magnitude": null,
+     *           "penumbral_magnitude": null
+     *         },
+     *         "explanation": {
+     *           "title": "The Moon's fully lit face",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-8929dd7f497f",
+     *         "category": "meteor_shower",
+     *         "technical_data": {
+     *           "zhr": 15.0,
+     *           "peak": "2026-11-17",
+     *           "period": {
+     *             "start": "2026-11-06",
+     *             "end": "2026-11-30"
+     *           },
+     *           "radiant_constellation": "Leo",
+     *           "radiant_ra": 153.0,
+     *           "radiant_dec": 22.0,
+     *           "entry_velocity_km_s": 71.0,
+     *           "population_index": 2.5
+     *         },
+     *         "explanation": {
+     *           "title": "Comet dust burning up",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-892803b0d593",
+     *         "category": "solar",
+     *         "technical_data": {
+     *           "eclipse_type": "total",
+     *           "local": {
+     *             "magnitude": 1.03,
+     *             "obscuration": 1.0,
+     *             "duration": 108.5,
+     *             "max_time": "2026-08-12T18:30:11Z"
+     *           }
+     *         },
+     *         "explanation": {
+     *           "title": "Day turns into night",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       }
+     *     ]
+     *     ```
+     */
+    get: operations['get_event_details'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/events/{event_id}/push-test': {
     parameters: {
       query?: never;
@@ -681,7 +801,7 @@ export interface paths {
     put?: never;
     /**
      * Publica un text en un esdeveniment
-     * @description Crea una publicació de text de la usuària de la sessió.
+     * @description Crea una publicació de la usuària de la sessió. Amb `multipart/form-data` pot portar una imatge (`image`), que el servidor redimensiona a un costat màxim de 2048 px i torna a codificar sense metadades (TG-96); amb JSON, només text.
      */
     post: operations['create_event_post'];
     delete?: never;
@@ -702,7 +822,7 @@ export interface paths {
     post?: never;
     /**
      * Esborra una publicació pròpia
-     * @description Esborra la publicació. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins).
+     * @description Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
      */
     delete: operations['delete_post'];
     options?: never;
@@ -1224,6 +1344,21 @@ export interface components {
        */
       unlocked_at: string | null;
     };
+    /** ActivityPeriodResponse */
+    ActivityPeriodResponse: {
+      /**
+       * Start
+       * Format: date
+       * @description Primer dia d'activitat (ISO 8601, UTC)
+       */
+      start: string;
+      /**
+       * End
+       * Format: date
+       * @description Darrer dia d'activitat, inclòs (ISO 8601)
+       */
+      end: string;
+    };
     /** AdminUserListResponse */
     AdminUserListResponse: {
       /**
@@ -1530,6 +1665,12 @@ export interface components {
        * @description Instant d'enviament (el posa el servidor).
        */
       sent_at: string;
+      /**
+       * Hidden
+       * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
+       * @default false
+       */
+      hidden: boolean;
     };
     /** ChatRoomResponse */
     ChatRoomResponse: {
@@ -1629,6 +1770,11 @@ export interface components {
       other_avatar_url?: string | null;
       /** Last Message Preview */
       last_message_preview: string | null;
+      /**
+       * Last Message Hidden
+       * @default false
+       */
+      last_message_hidden: boolean;
       /** Last Message At */
       last_message_at: string | null;
       /** Last Message Sender Id */
@@ -1726,6 +1872,12 @@ export interface components {
        * Format: date-time
        */
       sent_at: string;
+      /**
+       * Hidden
+       * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
+       * @default false
+       */
+      hidden: boolean;
     };
     /**
      * EventCategory
@@ -1785,6 +1937,19 @@ export interface components {
        * @description Enllaç a la font (només https); null si no n'hi ha
        */
       source_url: string | null;
+    };
+    /** ExplanationResponse */
+    ExplanationResponse: {
+      /**
+       * Title
+       * @description Títol curt de l'explicació, en l'idioma `lang`
+       */
+      title: string;
+      /**
+       * Body
+       * @description Explicació en text pla (sense HTML ni Markdown), en `lang`
+       */
+      body: string;
     };
     /** FieldError */
     FieldError: {
@@ -1886,6 +2051,61 @@ export interface components {
      * @enum {string}
      */
     Language: 'ca' | 'es' | 'en';
+    /** LaunchDetailsResponse */
+    LaunchDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'launch';
+      technical_data: components['schemas']['LaunchTechnicalDataResponse'];
+    };
+    /** LaunchTechnicalDataResponse */
+    LaunchTechnicalDataResponse: {
+      /**
+       * Rocket Name
+       * @description Nom del coet (configuració)
+       */
+      rocket_name: string | null;
+      /**
+       * Rocket Family
+       * @description Família del coet
+       */
+      rocket_family: string | null;
+      /**
+       * Provider
+       * @description Proveïdor del llançament
+       */
+      provider: string | null;
+      /**
+       * Status
+       * @description Estat del llançament, segons la font
+       */
+      status: string | null;
+      /**
+       * Mission Type
+       * @description Tipus de missió
+       */
+      mission_type: string | null;
+      /**
+       * Orbit
+       * @description Òrbita de destí
+       */
+      orbit: string | null;
+      /**
+       * Pad Name
+       * @description Plataforma de llançament
+       */
+      pad_name: string | null;
+    };
     /**
      * LeadTime
      * @description How long before an event the notification is sent.
@@ -1905,6 +2125,66 @@ export interface components {
        * @description Token FCM d'aquest dispositiu. Si és de l'usuari de la sessió, també se'n dona de baixa. Un valor inutilitzable s'ignora: el logout no falla per això.
        */
       device_token?: string | null;
+    };
+    /** LunarDetailsResponse */
+    LunarDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'lunar';
+      technical_data: components['schemas']['LunarTechnicalDataResponse'];
+    };
+    /** LunarTechnicalDataResponse */
+    LunarTechnicalDataResponse: {
+      /**
+       * Illumination Pct
+       * @description Fracció il·luminada del disc, en % (0-100)
+       */
+      illumination_pct: number | null;
+      /**
+       * Distance Km
+       * @description Distància Terra-Lluna, en km
+       */
+      distance_km: number | null;
+      /**
+       * Angular Diameter Arcmin
+       * @description Diàmetre aparent, en minuts d'arc
+       */
+      angular_diameter_arcmin: number | null;
+      /**
+       * Apsis
+       * @description `perigee` o `apogee` si la Lluna hi és a prop; si no, null
+       */
+      apsis: ('perigee' | 'apogee') | null;
+      /**
+       * Waxing
+       * @description true si la Lluna creix (de nova a plena), false si minva (de plena a nova); null si no es pot calcular
+       */
+      waxing: boolean | null;
+      /**
+       * Eclipse Type
+       * @description Tipus d'eclipsi lunar (Total, Partial, Penumbral); null si no n'hi ha
+       */
+      eclipse_type: string | null;
+      /**
+       * Umbral Magnitude
+       * @description Magnitud umbral de l'eclipsi (sense unitat)
+       */
+      umbral_magnitude: number | null;
+      /**
+       * Penumbral Magnitude
+       * @description Magnitud penumbral de l'eclipsi (sense unitat)
+       */
+      penumbral_magnitude: number | null;
     };
     /** MarkDirectReadRequest */
     MarkDirectReadRequest: {
@@ -1970,6 +2250,63 @@ export interface components {
        * @description Si és obert ara; null si no se'n sap l'horari
        */
       open_now: boolean | null;
+    };
+    /** MeteorShowerDetailsResponse */
+    MeteorShowerDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'meteor_shower';
+      technical_data: components['schemas']['MeteorShowerTechnicalDataResponse'];
+    };
+    /** MeteorShowerTechnicalDataResponse */
+    MeteorShowerTechnicalDataResponse: {
+      /**
+       * Zhr
+       * @description Taxa horària zenital: meteors per hora amb cel fosc ideal
+       */
+      zhr: number | null;
+      /**
+       * Peak
+       * @description Dia del màxim (ISO 8601, UTC)
+       */
+      peak: string | null;
+      /** @description Dies en què la pluja és activa */
+      period: components['schemas']['ActivityPeriodResponse'] | null;
+      /**
+       * Radiant Constellation
+       * @description Constel·lació del radiant (abreviatura IAU)
+       */
+      radiant_constellation: string | null;
+      /**
+       * Radiant Ra
+       * @description Ascensió recta del radiant, en graus (0-360)
+       */
+      radiant_ra: number | null;
+      /**
+       * Radiant Dec
+       * @description Declinació del radiant, en graus (-90 a 90)
+       */
+      radiant_dec: number | null;
+      /**
+       * Entry Velocity Km S
+       * @description Velocitat d'entrada a l'atmosfera, en km/s
+       */
+      entry_velocity_km_s: number | null;
+      /**
+       * Population Index
+       * @description Índex de població r (sense unitat)
+       */
+      population_index: number | null;
     };
     /**
      * NotificationCategory
@@ -2302,19 +2639,6 @@ export interface components {
        */
       name: string | null;
     };
-    /** PostCreateRequest */
-    PostCreateRequest: {
-      /**
-       * Text
-       * @description Text pla de la publicació: d'1 a 1000 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
-       */
-      text: string;
-      /**
-       * Client Id
-       * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una publicació amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
-       */
-      client_id?: string | null;
-    };
     /** PostPageResponse */
     PostPageResponse: {
       /**
@@ -2352,6 +2676,11 @@ export interface components {
        * @description Última edició; `null` si no s'ha editat mai
        */
       edited_at: string | null;
+      /**
+       * Image Url
+       * @description Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96).
+       */
+      image_url: string | null;
     };
     /**
      * PostStaleWriteProblem
@@ -2786,6 +3115,56 @@ export interface components {
      * @enum {string}
      */
     SilenceLevel: 'silent' | 'murmur' | 'noisy';
+    /** SolarDetailsResponse */
+    SolarDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'solar';
+      technical_data: components['schemas']['SolarEclipseTechnicalDataResponse'];
+    };
+    /** SolarEclipseLocalResponse */
+    SolarEclipseLocalResponse: {
+      /**
+       * Magnitude
+       * @description Magnitud de l'eclipsi al lloc (sense unitat)
+       */
+      magnitude: number | null;
+      /**
+       * Obscuration
+       * @description Fracció del disc solar ocultada, de 0 a 1
+       */
+      obscuration: number | null;
+      /**
+       * Duration
+       * @description Durada de l'eclipsi al lloc, en segons
+       */
+      duration: number | null;
+      /**
+       * Max Time
+       * @description Instant del màxim al lloc (ISO 8601, UTC)
+       */
+      max_time: string | null;
+    };
+    /** SolarEclipseTechnicalDataResponse */
+    SolarEclipseTechnicalDataResponse: {
+      /**
+       * Eclipse Type
+       * @description Tipus d'eclipsi solar, deduït del títol de la font
+       */
+      eclipse_type: ('total' | 'annular' | 'partial' | 'hybrid') | null;
+      /** @description Circumstàncies al lloc `lat`/`lon`; null si no es demanen o la font no en dona */
+      local: components['schemas']['SolarEclipseLocalResponse'] | null;
+    };
     /**
      * SpaceType
      * @enum {string}
@@ -4231,6 +4610,146 @@ export interface operations {
       };
     };
   };
+  get_event_calendar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Fitxer iCalendar (RFC 5545) amb l'esdeveniment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example BEGIN:VCALENDAR
+           *     VERSION:2.0
+           *     PRODID:-//Perseida//Events//EN
+           *     BEGIN:VEVENT
+           *     UID:01a19288-a3f6-7576-a37b-89276502d574@perseida
+           *     DTSTART:20261213T000000Z
+           *     DTEND:20261214T000000Z
+           *     SUMMARY:Geminids
+           *     END:VEVENT
+           *     END:VCALENDAR
+           */
+          'text/calendar': string;
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre invàlid (code `VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (code `INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_event_details: {
+    parameters: {
+      query?: {
+        /** @description Idioma de l'explicació: `ca`, `es` o `en`. */
+        lang?: components['schemas']['Language'];
+        /** @description Latitud en graus (WGS 84); cal amb `lon`. Només per a eclipsis solars. */
+        lat?: number | null;
+        /** @description Longitud en graus (WGS 84); cal amb `lat`. Només per a eclipsis solars. */
+        lon?: number | null;
+      };
+      header?: never;
+      path: {
+        /** @description Identificador de l'esdeveniment (el camp `id` del llistat). */
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La fitxa de l'esdeveniment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            | components['schemas']['LaunchDetailsResponse']
+            | components['schemas']['LunarDetailsResponse']
+            | components['schemas']['MeteorShowerDetailsResponse']
+            | components['schemas']['SolarDetailsResponse'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (code `EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre invàlid (code `VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (code `INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
   push_test_event: {
     parameters: {
       query?: never;
@@ -5400,7 +5919,27 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PostCreateRequest'];
+        'multipart/form-data': {
+          /** @description Text pla de la publicació. */
+          text: string;
+          /**
+           * Format: binary
+           * @description Imatge opcional: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image?: string;
+        };
+        'application/json': {
+          /**
+           * Text
+           * @description Text pla de la publicació: d'1 a 1000 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
+           */
+          text: string;
+          /**
+           * Client Id
+           * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una publicació amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
+           */
+          client_id?: string | null;
+        };
       };
     };
     responses: {
@@ -5449,7 +5988,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */
+      /** @description La imatge passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5467,7 +6015,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -5553,7 +6101,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté. */
       503: {
         headers: {
           [name: string]: unknown;

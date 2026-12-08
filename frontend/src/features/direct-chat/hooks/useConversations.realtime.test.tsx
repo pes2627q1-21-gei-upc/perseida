@@ -31,6 +31,7 @@ const row = (id: string, unread_count: number) => ({
   last_message_preview: 'Hola',
   last_message_at: '2026-11-22T12:00:00Z',
   last_message_sender_id: '01900000-0000-7000-8000-000000000099',
+  last_message_hidden: false,
   unread_count,
   blocked_by_me: false,
   created_at: '2026-11-22T11:00:00Z',

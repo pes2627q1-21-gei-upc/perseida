@@ -7,6 +7,11 @@
     "end": "2026-01-12",
     "peak": "2026-01-03",
     "zhr": 80,
+    "radiant_constellation": "Boo",
+    "radiant_ra_deg": 230,
+    "radiant_dec_deg": 49,
+    "entry_velocity_km_s": 41,
+    "population_index": 2.1,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -17,6 +22,11 @@
     "end": "2026-04-30",
     "peak": "2026-04-22",
     "zhr": 18,
+    "radiant_constellation": "Her",
+    "radiant_ra_deg": 271,
+    "radiant_dec_deg": 34,
+    "entry_velocity_km_s": 49,
+    "population_index": 2.1,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -27,6 +37,11 @@
     "end": "2026-05-28",
     "peak": "2026-05-06",
     "zhr": 50,
+    "radiant_constellation": "Aqr",
+    "radiant_ra_deg": 338,
+    "radiant_dec_deg": -1,
+    "entry_velocity_km_s": 66,
+    "population_index": 2.4,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -37,6 +52,11 @@
     "end": "2026-08-23",
     "peak": "2026-07-31",
     "zhr": 25,
+    "radiant_constellation": "Aqr",
+    "radiant_ra_deg": 340,
+    "radiant_dec_deg": -16,
+    "entry_velocity_km_s": 41,
+    "population_index": 2.5,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -47,6 +67,11 @@
     "end": "2026-08-24",
     "peak": "2026-08-13",
     "zhr": 100,
+    "radiant_constellation": "Per",
+    "radiant_ra_deg": 48,
+    "radiant_dec_deg": 58,
+    "entry_velocity_km_s": 59,
+    "population_index": 2.2,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -57,6 +82,11 @@
     "end": "2026-11-07",
     "peak": "2026-10-21",
     "zhr": 20,
+    "radiant_constellation": "Ori",
+    "radiant_ra_deg": 95,
+    "radiant_dec_deg": 16,
+    "entry_velocity_km_s": 66,
+    "population_index": 2.5,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -67,6 +97,11 @@
     "end": "2026-11-30",
     "peak": "2026-11-17",
     "zhr": 15,
+    "radiant_constellation": "Leo",
+    "radiant_ra_deg": 152,
+    "radiant_dec_deg": 22,
+    "entry_velocity_km_s": 71,
+    "population_index": 2.5,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -77,6 +112,11 @@
     "end": "2026-12-20",
     "peak": "2026-12-14",
     "zhr": 150,
+    "radiant_constellation": "Gem",
+    "radiant_ra_deg": 112,
+    "radiant_dec_deg": 33,
+    "entry_velocity_km_s": 35,
+    "population_index": 2.6,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -87,6 +127,11 @@
     "end": "2026-12-26",
     "peak": "2026-12-22",
     "zhr": 10,
+    "radiant_constellation": "UMi",
+    "radiant_ra_deg": 217,
+    "radiant_dec_deg": 76,
+    "entry_velocity_km_s": 33,
+    "population_index": 2.8,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2026.pdf"
   },
   {
@@ -97,6 +142,11 @@
     "end": "2027-01-12",
     "peak": "2027-01-04",
     "zhr": 80,
+    "radiant_constellation": "Boo",
+    "radiant_ra_deg": 230,
+    "radiant_dec_deg": 49,
+    "entry_velocity_km_s": 41,
+    "population_index": 2.1,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -107,6 +157,11 @@
     "end": "2027-04-30",
     "peak": "2027-04-23",
     "zhr": 18,
+    "radiant_constellation": "Her",
+    "radiant_ra_deg": 271,
+    "radiant_dec_deg": 34,
+    "entry_velocity_km_s": 49,
+    "population_index": 2.1,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -117,6 +172,11 @@
     "end": "2027-05-28",
     "peak": "2027-05-06",
     "zhr": 50,
+    "radiant_constellation": "Aqr",
+    "radiant_ra_deg": 338,
+    "radiant_dec_deg": -1,
+    "entry_velocity_km_s": 66,
+    "population_index": 2.4,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -127,6 +187,11 @@
     "end": "2027-08-23",
     "peak": "2027-07-31",
     "zhr": 25,
+    "radiant_constellation": "Aqr",
+    "radiant_ra_deg": 340,
+    "radiant_dec_deg": -16,
+    "entry_velocity_km_s": 41,
+    "population_index": 2.5,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -137,6 +202,11 @@
     "end": "2027-08-24",
     "peak": "2027-08-13",
     "zhr": 110,
+    "radiant_constellation": "Per",
+    "radiant_ra_deg": 48,
+    "radiant_dec_deg": 58,
+    "entry_velocity_km_s": 59,
+    "population_index": 2.2,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -147,6 +217,11 @@
     "end": "2027-11-07",
     "peak": "2027-10-22",
     "zhr": 20,
+    "radiant_constellation": "Ori",
+    "radiant_ra_deg": 95,
+    "radiant_dec_deg": 16,
+    "entry_velocity_km_s": 66,
+    "population_index": 2.5,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -157,6 +232,11 @@
     "end": "2027-11-30",
     "peak": "2027-11-18",
     "zhr": 15,
+    "radiant_constellation": "Leo",
+    "radiant_ra_deg": 152,
+    "radiant_dec_deg": 22,
+    "entry_velocity_km_s": 71,
+    "population_index": 2.5,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -167,6 +247,11 @@
     "end": "2027-12-20",
     "peak": "2027-12-14",
     "zhr": 150,
+    "radiant_constellation": "Gem",
+    "radiant_ra_deg": 112,
+    "radiant_dec_deg": 33,
+    "entry_velocity_km_s": 35,
+    "population_index": 2.6,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   },
   {
@@ -177,6 +262,11 @@
     "end": "2027-12-26",
     "peak": "2027-12-23",
     "zhr": 10,
+    "radiant_constellation": "UMi",
+    "radiant_ra_deg": 217,
+    "radiant_dec_deg": 76,
+    "entry_velocity_km_s": 33,
+    "population_index": 2.8,
     "source_url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
   }
 ]

@@ -99,20 +99,25 @@ services:
       start_period: 5s
 
   moderation:
-    # Stub fins a #101 (servei Kev-4B)
-    image: nginx:1.27-alpine
+    # Imatge local (infra/moderation), no publicada a cap registre: no es descarrega mai.
+    image: perseida-moderation:latest
+    pull_policy: never
     container_name: perseida-moderation
     restart: unless-stopped
     profiles:
       - moderation
     networks:
       - internal
+    cpus: "1.0"
+    mem_limit: 2300m
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost/ || exit 1"]
+      # La imatge no porta wget ni curl. `urlopen` falla amb qualsevol error HTTP (p. ex. 503).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 3
-      start_period: 5s
+      # Marge per carregar els models; valor sense validar.
+      start_period: 180s
 
 networks:
   gateway:
