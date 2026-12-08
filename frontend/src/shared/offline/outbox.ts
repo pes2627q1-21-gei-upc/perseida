@@ -170,6 +170,13 @@ async function recordFailure(
     scheduleRetry(userId, attempts);
     return false;
   }
+  // The session has to be renewed first: the server did not apply it. It waits, with no attempt
+  // counted, for the next drain.
+  if (isAppError(error) && error.status === 401) {
+    await store.save({ ...entry, status: 'pending' });
+    again = null;
+    return false;
+  }
   if (isAppError(error) && error.code === STALE_WRITE) {
     await store.remove(userId, entry.id);
     try {
@@ -232,6 +239,8 @@ export async function retry(userId: string, id: number): Promise<void> {
 }
 
 export async function discard(userId: string, id: number): Promise<void> {
+  // One being sent may already be on the server: it cannot be taken back.
+  if ((await store.get(userId, id))?.status === 'sending') return;
   await store.remove(userId, id);
   emit();
 }
