@@ -1,0 +1,99 @@
+---
+titol: "TG-812: estat rebutjat, resolució de la revisió al domini i registre de revisió (1/5)"
+tipus: sessio
+estat: vigent
+data: "2026-12-08"
+us: ["TG-812"]
+font: "US TG-812, tasca #844; branca feature/TG-812-moderation-review-domain, apilada sobre feature/TG-81-moderation-docs (PR #275)"
+etiquetes: [sessio, moderacio, backend]
+---
+
+# Sessió 08/12/2026 · TG-812, domini i registre de revisió (1/5)
+
+## Objectiu
+
+Primera de les cinc tasques de TG-812 (revisió humana del contingut marcat per la moderació automàtica): només domini i persistència. Estat `rejected`, resolució d'una revisió al domini, la categoria del worker i el registre `moderation_review`. No hi ha endpoint ni UI: el codi queda provat però encara no connectat, i el connecta la 2/5.
+
+## Què s'ha fet
+
+Quatre cicles TDD, cada `test:` abans del seu `feat:` o `fix:`:
+
+- **A. Domini** (`fe47a2f5`, `15caa0c8`):
+  - `ModerationStatus.REJECTED` i `ReviewDecision` (`approve`, `reject`);
+  - `ModerationStatus.reviewed(decision)`: només `in_review` passa a `approved` o `rejected`; la resta dona `ConflictError` amb el codi `MODERATION_REVIEW_CONFLICT`;
+  - `Post.resolve_review(version, decision, now)`, també per a una revisió pendent d'una publicació aprovada;
+  - `Post.submit_edit` d'una publicació `rejected` dona `POST_REJECTED` (409), abans de validar el text;
+  - els dos codis al catàleg d'errors (ca/es/en) i l'OpenAPI regenerada.
+- **B. Worker** (`8a6120b1`, `2073de25`): el worker passa la categoria del text marcat en aplicar el veredicte (nul·la si no la dona el text); `ModeratedContent.apply` accepta `category`.
+- **C. Persistència** (`3cbfdeaf`, `e004a7ac`):
+  - migració `c5e8a1f3d927`: `rejected` als checks de `posts`, `chat_messages`, `direct_messages` i de la revisió de la publicació; taula `moderation_review`; backfill del contingut que ja era `in_review`; el downgrade torna `rejected` a `in_review`;
+  - `SqlModeratedContent.apply` obre la revisió en la mateixa transacció, només si la versió esperada coincideix i el contingut queda `in_review`;
+  - `PostRevisionResponse.status` admet `rejected`; OpenAPI regenerada.
+- **Aïllament** (`4950dceb`): `moderation_review` a `COUNTS` de `backend/tests/integration/isolation.py` i helper `reviewed_rows_removed()` a les fixtures que hi escriuen.
+- **D. Correccions de la review** (`8eac715d`, `f62dd044`):
+  - checks `ck_moderation_review_decision_pair` i `ck_moderation_review_version` a la migració `c5e8a1f3d927` i a `review_table.py`;
+  - `Post.awaiting_review` al domini, en lloc de la regla a la infraestructura;
+  - docstring del port i àlies unificats;
+  - 409 `POST_REJECTED` documentat a `PATCH /posts/{id}`, amb l'OpenAPI regenerada.
+- **Test de la review** (`a252e3dc`): el test de valors de `decision` ja no xoca també amb el check de parella decisió/data. Sense el check de valors, el test nou falla i el vell passava.
+- **Notes d'error** (`c262f75b`): les tres de [[#Errors]].
+
+## Decisions preses
+
+Les ha preses la persona responsable (DoR i pla de la tasca #844, i reviews):
+
+- **Rebuig:** definitiu; la publicació rebutjada no es pot editar, només esborrar; l'autora el veu com a rebutjat; sense apel·lació.
+- **Revisió rebutjada d'una publicació:** passa a `rejected`, només per a l'autora, fins que torna a editar.
+- **Dades:** taula genèrica `moderation_review`, una fila per versió que entra en revisió, sense FK al contingut (com `moderation_queue`); `category` sense límit de longitud; el backfill fa servir `posts.version` i `posts.created_at` (també per a la revisió), i versió 1 i `sent_at` per als missatges.
+- **Termini de revisió:** cap; es documenta com a límit conegut a la 5/5.
+- **H2:** es manté i es documenta a la 5/5.
+- **Missatges directes:** els moderadors llegeixen els DM marcats; `privacy.html` ho dirà a la 5/5.
+- **Errors:** `MODERATION_REVIEW_CONFLICT` a `domain/shared/moderation.py` i `POST_REJECTED` a `domain/posts/errors.py`, amb els textos ca/es/en aprovats.
+- **Aïllament:** `moderation_review` a `COUNTS` en un `test:` posterior al `feat:` del cicle C, perquè afegir-ho abans trencava tots els mòduls d'integració.
+- **Review:** cicle D dins aquesta tasca (checks, `Post.awaiting_review`, docstring i àlies, 409 documentat). Les revisions obsoletes (d'una versió antiga o de contingut esborrat) es filtren a la cua de la 2/5. `flagged_at` sense default s'anota a l'ADR de la 5/5.
+- **Mutants:** els 15 supervivents es documenten a la PR com a equivalents, perquè el contracte és el `code` de l'error i no el missatge.
+- **ADR:** una ADR nova a la 5/5; en aquesta tasca no es toquen ADR ni notes d'arquitectura.
+
+## Verificació
+
+DoD a `f62dd044` contra `feature/TG-81-moderation-docs`:
+
+- Suite sencera del backend amb `-n 4`: 5981 verds, cap fallada.
+- Cobertura global 99,54 %; `diff-cover` 100 % (80 línies).
+- `mutmut` sobre els fitxers de domini canviats: 87,90 % (109/124). Els 15 supervivents només canvien el missatge dels tres `ConflictError` nous. `mutmut` no genera mutants per a la `@property` `awaiting_review`, que només cobreix la cobertura.
+- Una sola head d'Alembic (`c5e8a1f3d927`); `mypy`, `ruff`, `ruff format --check` i `lint-imports` nets; `tsc` del frontend net.
+- Les bases de dades dels workers i `perseida` en `a3f1c9d2b845` en acabar.
+- Després, el test de la review (`a252e3dc`): `test_moderation_review_migration.py` amb `-n 2`, 65 verds.
+
+## Review
+
+`reviewer-arquitectura`, dues vegades (a `4950dceb` i després del cicle D): cap troballa crítica ni alta. Les mitjanes de la primera es van resoldre al cicle D. A la segona:
+
+- **Mitjana:** el test de valors de `decision` no aïllava el check; corregit a `a252e3dc`.
+- **Baixa:** `awaiting_review` repeteix la forma de `awaiting_verdict`; sense canvis.
+- **Baixa:** el test de comportament del 409 de `PATCH /posts/{id}` a una publicació `rejected` ja passava en vermell; és de caracterització (el vermell del cicle D era el de l'OpenAPI).
+
+## Errors
+
+- [[2026-12-08-tg-812-enum-nou-trencava-tests-openapi]]
+- [[2026-12-08-tg-812-revisions-sense-netejar-als-tests]]
+- [[2026-12-08-tg-812-integracio-sense-xdist-a-la-bd-principal]]
+
+La lliçó de l'últim (integració sempre amb `-n`) queda, de moment, només a la nota; vegeu [[testing#Ordre aleatori i paral·lelisme (TG-362)]].
+
+## Canvis al vault
+
+- Les tres notes d'error de [[#Errors]].
+- Aquesta sessió.
+
+## Pendent / següents passos
+
+- [ ] Obrir la PR (draft, base `feature/TG-81-moderation-docs`, posició 9 de la pila, sobre #275) i review d'una altra persona.
+- [ ] 2/5: API de la cua i resolució; la cua filtra per versió actual i `in_review`, i resoldre una revisió obsoleta dona `MODERATION_REVIEW_CONFLICT`.
+- [ ] 3/5–4/5: textos de `rejected` al client de l'autora, `ModerationNote` i `STATUSES` del frontend; cua del panell.
+- [ ] 5/5: ADR nova (H2, sense termini, `flagged_at` explícit sense default, revisions obsoletes), vault i `privacy.html`.
+- [ ] Producció no activa la moderació fins que acabi la US.
+
+## US de Taiga
+
+- TG-812
