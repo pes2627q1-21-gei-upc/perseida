@@ -84,8 +84,20 @@ export function openOfflineDb(): Promise<SQLiteDatabase> {
   return opening;
 }
 
-/** Deletes the offline data of every person (logout or INVALID_SESSION, criteri 7). */
-export async function wipeOfflineDb(): Promise<void> {
+let wiping: Promise<void> | null = null;
+
+/**
+ * Deletes the offline data of every person (logout or INVALID_SESSION, criteri 7). A wipe asked
+ * for while one runs is that same one: two transactions at once would both fail.
+ */
+export function wipeOfflineDb(): Promise<void> {
+  wiping ??= wipe().finally(() => {
+    wiping = null;
+  });
+  return wiping;
+}
+
+async function wipe(): Promise<void> {
   // Without persistence nothing was stored on the device.
   if (!isOfflineStoragePersistent()) return;
   wipePending = true;
