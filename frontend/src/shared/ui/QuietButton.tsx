@@ -4,6 +4,7 @@ import { Pressable, Text } from 'react-native';
 import { focusRingShadow, useTheme } from '../theme';
 
 interface Props {
+  testID?: string;
   label: string;
   onPress: () => void;
   /** Accessible name when the visible label needs context; it must start with the label (WCAG 2.5.3). */
@@ -24,6 +25,7 @@ interface Props {
  * Gel is for the main action of a screen and glass is for floating layers (principis.md).
  */
 export function QuietButton({
+  testID,
   label,
   onPress,
   accessibilityLabel,
@@ -40,6 +42,7 @@ export function QuietButton({
 
   return (
     <Pressable
+      testID={testID}
       ref={buttonRef}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}

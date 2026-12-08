@@ -5,7 +5,7 @@ name: CI
 # següents només s'executin quan toca.
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, 'feature/**']
   push:
     branches: [develop, main]
 
@@ -39,6 +39,8 @@ jobs:
             backend:
               - "backend/**"
               - "frontend/openapi/**"
+              - "infra/docker-compose.e2e.yml"
+              - "infra/e2e-nginx.conf"
               - ".github/workflows/ci.yml"
             frontend:
               - "frontend/**"
@@ -76,6 +78,11 @@ jobs:
               - "infra/scripts/test_moderation_compose.py"
               - "infra/scripts/measure_moderation.py"
               - "infra/scripts/test_measure_moderation.py"
+              - "infra/scripts/render_env.py"
+              - "infra/scripts/test_render_env.py"
+              - "infra/scripts/deploy.sh"
+              - "infra/scripts/test_deploy_backup.py"
+              - "infra/.env.example"
               - "infra/moderation/Dockerfile"
               - ".github/workflows/ci.yml"
       - name: Mostrar resultat de la detecció
@@ -122,6 +129,8 @@ jobs:
       # Veredicte de `measure_moderation.py` (TG-101): només la lògica, sense contenidors.
       - name: Veredicte de la mesura de moderació
         run: python3 infra/scripts/test_measure_moderation.py -v
+      - name: Protecció de la configuració i del desplegament de producció
+        run: python3 -m unittest infra.scripts.test_render_env infra.scripts.test_deploy_backup
 
   backend:
     needs: changes
@@ -243,6 +252,55 @@ jobs:
           path: backend/coverage.xml
           if-no-files-found: error
 
+  e2e-admin:
+    needs: changes
+    if: github.event_name == 'pull_request' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Instal·lar pnpm
+        uses: pnpm/action-setup@v6.1.0
+        with:
+          package_json_file: frontend/package.json
+      - name: Instal·lar Node
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Instal·lar dependències
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Instal·lar Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Aixecar l'entorn efímer
+        run: docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+      - name: Exportar el panell
+        working-directory: frontend
+        env:
+          EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:8000
+        run: pnpm exec expo export --platform web
+      - name: Servir el panell i executar Playwright
+        working-directory: frontend
+        run: |
+          python3 e2e/admin/serve-export.py &
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/admin/ > /dev/null
+          pnpm e2e:admin
+      - name: Pujar els artefactes de fallada
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: e2e-admin-failure
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: warn
+      - name: Retirar l'entorn efímer
+        if: always()
+        run: docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
+
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || github.event_name == 'push'
@@ -289,6 +347,9 @@ jobs:
           git diff --exit-code -- src/shared/api/schema.d.ts
       - name: Tests (jest amb cobertura)
         run: pnpm test --coverage --ci
+      # Comprovador de l'historial del xat del flux Maestro (TG-361): només la lògica, sense emulador.
+      - name: Comprovador de l'historial del xat (Maestro)
+        run: python3 -m unittest discover -s .maestro -p 'test_check_chat_history.py' -v
       - name: Tests dels scripts del frontend (node --test)
         run: node --test scripts/*.test.mjs
       # En una PR apilada (stacked PRs de GitHub) `github.base_ref` val el tronc de la pila (`develop`) i no la
@@ -400,7 +461,7 @@ jobs:
         run: bash infra/scripts/test-moderation-image.sh
 
   sonar:
-    needs: [changes, backend, frontend, moderation, moderation-image]
+    needs: [changes, backend, frontend, e2e-admin, moderation, moderation-image]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

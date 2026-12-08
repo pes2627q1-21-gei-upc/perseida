@@ -45,6 +45,7 @@ export function QuizQuestionView({ question, sending, onSubmit, topInset, error,
             {question.options.map((option, position) => (
               <QuizOption
                 key={position}
+                testID={`quiz-option-${position}`}
                 label={option}
                 selected={chosen === position}
                 disabled={sending}
@@ -58,6 +59,7 @@ export function QuizQuestionView({ question, sending, onSubmit, topInset, error,
       {error ? <QuizAlert message={error} /> : null}
 
       <GelButton
+        testID="quiz-submit"
         label={t('quiz.submit')}
         accessibilityHint={t('quiz.submitHint')}
         disabled={chosen === null}

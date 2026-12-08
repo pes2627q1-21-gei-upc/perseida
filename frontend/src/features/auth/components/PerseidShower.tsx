@@ -7,13 +7,13 @@ import Animated, {
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 
 import { useTheme } from '../../../shared/theme';
+import { useCalmMotion } from '../../../shared/ui/useCalmMotion';
 import { HILL_REFLECTION_SHARE, HILL_SHARE, LAKE_SHARE } from '../../../shared/ui/lakeLayout';
 
 const REFLECTION_OPACITY = 0.7;
@@ -332,7 +332,7 @@ interface SlotProps {
  * a place if the density allows it, flies a freshly rolled meteor, and starts over.
  */
 function ShowerSlot({ width, skyHeight, cropY, waterHeight, hillHeight, density }: SlotProps) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const progress = useSharedValue(reduceMotion ? FROZEN_FLIGHT : 0);
   const [spec, setSpec] = useState<MeteorSpec>(() => randomMeteor());
 
@@ -415,7 +415,7 @@ export function PerseidShower() {
   // differ by the status bar or the navigation bar on some phones).
   const [layout, setLayout] = useState<{ width: number; height: number } | null>(null);
   const { width, height } = layout ?? window;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const waterHeight = window.height * LAKE_SHARE;
   const hillHeight = window.height * HILL_SHARE;
   const skyHeight = height - waterHeight;

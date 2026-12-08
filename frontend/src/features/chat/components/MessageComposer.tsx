@@ -118,7 +118,11 @@ export function MessageComposer({
       <View style={styles.panel}>
         <View style={styles.highlight} pointerEvents="none" />
         {disabledReason !== undefined && (
-          <Text accessibilityLiveRegion="polite" style={styles.reason}>
+          <Text
+            testID="chat-disabled-reason"
+            accessibilityLiveRegion="polite"
+            style={styles.reason}
+          >
             {disabledReason}
           </Text>
         )}
@@ -129,6 +133,7 @@ export function MessageComposer({
         )}
         <View style={styles.row}>
           <TextInput
+            testID="chat-message-input"
             ref={field}
             accessibilityLabel={t('chat.composer.label')}
             placeholder={t('chat.composer.label')}
@@ -147,6 +152,7 @@ export function MessageComposer({
             style={[styles.field, focused && styles.fieldFocused]}
           />
           <GelIconButton
+            testID="chat-send"
             label={t('chat.composer.send')}
             // Stryker disable next-line StringLiteral: icon weight, visual only.
             icon={<PaperPlaneRight size={iconSizes.md} color={colors.gel.text} weight="fill" />}
