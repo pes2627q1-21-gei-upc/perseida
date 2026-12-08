@@ -33,6 +33,9 @@ COUNTS = {
     "minigame_plays": text("SELECT count(*) FROM minigame_plays"),
     # TG-81: the queue has no FK; a test that queues content must remove its rows.
     "moderation_queue": text("SELECT count(*) FROM moderation_queue"),
+    # TG-812: no FK to the content; a test that leaves content in review must
+    # remove its rows.
+    "moderation_review": text("SELECT count(*) FROM moderation_review"),
 }
 
 
