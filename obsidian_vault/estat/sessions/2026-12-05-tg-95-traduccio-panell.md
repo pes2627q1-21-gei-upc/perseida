@@ -41,6 +41,10 @@ Tancar la traducció del panell (US d'auditoria): selector d'idioma a la barra, 
 
 Fusionat `develop` a la branca de la PR #256: un sol conflicte, al frontmatter de [[frontend]] (llista `us` amb TG-95 i TG-76). `tsc` i els tests relacionats passen; `UserActions.test.tsx` va superar el temps límit un cop dins l'execució completa i passa tot sol.
 
+## Actualització 2026-12-08: criteri 9
+
+Comprovat a la web amb una API falsa local: 360 i 1366 px, quatre temes (forçats temporalment), text doblat i desplegable obert. Contrast calculat des dels tokens (sense el blur): text 9,47:1 com a mínim, idioma seleccionat 5,80:1, anell de focus 4,18:1. S'ha trobat i corregit [[2026-12-08-tg-95-sortir-tapa-desplegable]]. Queda el criteri 8 amb un lector de pantalla real.
+
 ## Pendent
 
 - Comprovació visual a la web per part de Raquel: barra a 360 px i en portàtil, quatre temes, text al 200 % i desplegable obert.
