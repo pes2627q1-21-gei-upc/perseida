@@ -90,6 +90,16 @@ describe('EventSheet', () => {
     expect(screen.getByText(formatEventDateTime(launchEvent.ends_at, i18n.language))).toBeTruthy();
   });
 
+  it('has the 24-hour photos of the event, before the posts (TG-68 criterion 10)', async () => {
+    await renderSheet(launch);
+
+    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual([
+      launch.title,
+      'Fotos de les últimes 24 h',
+      'Publicacions',
+    ]);
+  });
+
   it('ends with the community posts of the event (TG-628 criterion 7)', async () => {
     await renderSheet(launch);
 
@@ -631,6 +641,7 @@ describe('EventSheet with an outing (TG-646)', () => {
 
     expect(screen.queryByRole('button', { name: "Sortides d'aquest esdeveniment" })).toBeNull();
     expect(screen.queryByRole('header', { name: 'Publicacions' })).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Fotos de les últimes 24 h' })).toBeNull();
   });
 
   it('closes with its button and with the back gesture of the modal', async () => {

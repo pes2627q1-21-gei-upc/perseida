@@ -97,6 +97,8 @@ beforeEach(async () => {
     const url = urlOf(input);
     const method = methodOf(input, init);
     if (url.pathname === '/api/me/subscriptions') return api.mine();
+    // The sheet also asks for the 24-hour photos of the event (TG-68).
+    if (url.pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
     if (/^\/api\/events\/[^/]+\/subscription$/.test(url.pathname)) {
       if (method === 'PUT') return api.subscribe();
       if (method === 'DELETE') return api.unsubscribe();
