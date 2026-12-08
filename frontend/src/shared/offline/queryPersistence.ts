@@ -49,7 +49,11 @@ function store(
 ): void {
   if (!isPersistedQuery(query.queryKey)) return;
   const data = JSON.stringify(
-    dehydrate(queryClient, { shouldDehydrateQuery: (q) => q.queryHash === query.queryHash }),
+    dehydrate(queryClient, {
+      shouldDehydrateQuery: (q) => q.queryHash === query.queryHash,
+      // The paused mutations would go in by default: what waits to be sent lives in the outbox.
+      shouldDehydrateMutation: () => false,
+    }),
   );
   const updatedAt = new Date(query.state.dataUpdatedAt).toISOString();
   void openOfflineDb()
