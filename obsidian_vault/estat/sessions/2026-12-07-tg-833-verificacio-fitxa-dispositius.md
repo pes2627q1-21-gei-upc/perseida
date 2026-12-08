@@ -13,7 +13,7 @@ etiquetes: [sessio, accessibilitat, android, tg-833]
 ## Entorn
 
 - **Dispositiu:** Google Pixel 10 Pro, Android 17, 1080×2410, 420 dpi. Build de debug (app 0.3.0) amb Metro i backend locals, amb el login de prova E2E ([[proves-e2e]]).
-- **iOS:** sense dispositiu. **VoiceOver queda pendent** d'una persona amb iPhone; l'emulació al navegador no el substitueix.
+- **iOS:** sense dispositiu. **VoiceOver no s'ha provat**: només hi ha un dispositiu Android. TG-833 es tanca amb la verificació a Android; si fa molta falta, s'obre una issue a part només per a iOS/VoiceOver (l'emulació al navegador no el substitueix).
 
 ## Resultats a Android
 

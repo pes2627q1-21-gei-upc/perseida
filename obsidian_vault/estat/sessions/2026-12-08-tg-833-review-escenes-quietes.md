@@ -30,7 +30,7 @@ Atendre la review de la #264: el hook del lector de pantalla al web, el punt d'e
 
 ## Pendent / següents passos
 
-- [ ] Prova a iOS amb VoiceOver: TG-833 no es tanca amb aquesta PR.
+- [x] TG-833 es tanca a Taiga amb la verificació a Android. iOS/VoiceOver no s'ha provat (només hi ha un dispositiu Android); si fa molta falta, s'obre una issue a part només per a això.
 
 ## US de Taiga
 
