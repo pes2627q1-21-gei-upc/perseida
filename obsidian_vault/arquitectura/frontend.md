@@ -400,10 +400,11 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
 - **`PendingNotice`** (`features/offline/`, al layout `(app)`): franja que compta pendents i fallides i obre `/pending`. Mostra el toast `offline.conflict` quan arriba un `stale`. Els missatges de xat no hi compten: ja es veuen a la conversa.
 - **`/pending`** (`PendingScreen`, ruta amagada): estat, motiu, «Reintenta» (només fallides que no són conflicte) i «Descarta» amb confirmació. Una operació `sending` no té accions.
 - **`UpdatedAt`** (`shared/offline/`): «Actualitzat el…», només sense connexió, a APOD, perfil, assoliments, agenda, mapa, sortides, detall de sortida i els dos xats. Al mapa val la meitat més antiga (actius i propers).
+- **Refresc en reconnectar:** quan torna la connexió, `useOutboxSync` envia primer la cua i després invalida totes les consultes, també les encara fresques (review de la PR #272, 08/12/2026).
 - **Bàner sense emmagatzematge persistent:** `offline.bannerVolatile` no promet que es conservi res en tancar la pàgina.
 
 > [!warning] La cache de l'agenda creix amb els filtres
-> `events.search` desa una fila per combinació de filtres. Amb «A prop meu», la clau porta la posició del dispositiu. Les files no es poden fins al tancament de sessió, que les esborra. Decisió de la persona, 08/12/2026.
+> `events.search` desa una fila per combinació de filtres. Les files no es poden fins al tancament de sessió, que les esborra (decisió de la persona, 08/12/2026). Les cerques amb «A prop meu» no es desen, perquè la clau porta la posició del dispositiu (review de la PR #272, 08/12/2026).
 
 ## Panell d'administració
 

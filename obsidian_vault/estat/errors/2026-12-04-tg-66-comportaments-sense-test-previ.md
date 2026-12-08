@@ -8,7 +8,7 @@ font: "revisió de reviewer-arquitectura de la PR 2 de TG-66; decisió de Raquel
 fase: review
 capa: frontend
 regressio: "frontend/src/shared/offline/OfflineBanner.test.tsx, useConnectivity.test.tsx, db.test.ts; src/features/auth/hooks/useCurrentUser.test.tsx"
-commit: "c3158687, 530fbbe7, 4986a68c, a0ea0e90"
+commit: "405b09dd, f6508acc, 83dd8a57, 33dc905a"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -37,7 +37,7 @@ El subagent frontend hi va afegir aquest comportament mentre implementava el ver
 
 Raquel accepta els quatre comportaments amb el test posterior (04/12/2026). Els hashes de la taula són els de la branca original `feature/TG-66-2-base-outbox`.
 
-En partir la PR 2 (403 mutants) en la 2a i la 2b, s'ha reconstruït l'historial a partir de l'estat final del codi. Ara cada `test:` va abans del seu `feat:`: el bàner, `c3158687` → `df7feef8`; la connexió, `530fbbe7` → `5a7bf275` (2a); el buidatge de la memòria, `4986a68c` → `ed753fc9`; `useCurrentUser(enabled)`, `a0ea0e90` → `c3c592c6` (2b). Tot i això, aquests tests es van escriure després del codi. Cal anotar-ho a la descripció de les PR 2a i 2b.
+En partir la PR 2 (403 mutants) en la 2a i la 2b, s'ha reconstruït l'historial a partir de l'estat final del codi. Ara cada `test:` va abans del seu `feat:`: el bàner, `405b09dd` → `2f8cbb02`; la connexió, `f6508acc` → `57256a86` (2a); el buidatge de la memòria, `83dd8a57` → `b668a7d9`; `useCurrentUser(enabled)`, `33dc905a` → `4a6a1d72` (2b). Tot i això, aquests tests es van escriure després del codi. Cal anotar-ho a la descripció de les PR 2a i 2b.
 
 ## Test de regressió
 
