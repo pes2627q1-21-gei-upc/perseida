@@ -2,9 +2,9 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-05"
-us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66"]
-font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (imatges de les publicacions, 03/12/2026)"
+data: "2026-12-08"
+us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66", "TG-68"]
+font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (imatges de les publicacions, 03/12/2026); TG-68, tasques #836 a #841 i decisions de la persona responsable (07/12/2026), branca feature/TG-68-Publicacions-de-24-hores-backend"
 etiquetes: [arquitectura, domini, uml, model]
 ---
 
@@ -379,6 +379,37 @@ A l'app (`src/features/posts/`), la secció `EventPosts` va al final de la fitxa
 ### Last-write-wins de sortides i publicacions (TG-66)
 
 `effective_write_time(client_updated_at, now)` i `is_stale(write_time, stored)` són a `app/domain/shared/last_write_wins.py`, amb tests de propietats (hypothesis). L'error `StaleWriteError(code, *, current)` és a `app/domain/shared/errors.py` i és un `ConflictError` que porta l'estat actual. Els ports `PostRepository` i `OutingRepository` en fixen el contracte: `update`/`save` i `delete(id, *, at)` són condicionals a l'SQL. `find_by_client_id` i la creació amb `ON CONFLICT (autora, client_id) DO NOTHING` fan la creació idempotent. A les sortides, la regla «no començar en el passat» fa servir l'hora real del servidor, no `t`. Decisió: [[0011-client-offline-sqlite-last-write-wins#Concreció a TG-66 (04/12/2026)]]; endpoints a [[api#Escriptures sense connexió (TG-66)]].
+
+## Publicacions de 24 h (implementat al backend)
+
+Fotos efímeres sota un esdeveniment, sense text ni peu de foto, que caduquen 24 h després de publicar-se (TG-68). Entitat `EventStory` (amb el value object `StoryAuthor` i l'enum `StoryStatus`) a `app/domain/stories/models.py`; ports `StoryRepository`, `EventLookup`, `StoryImageStore` i `StoryCreateRateLimiter` a `app/domain/stories/ports.py`; cas d'ús `StoryService` a `app/application/stories/story_service.py`; taula `event_stories` a `app/infrastructure/stories/tables.py` (migració `d3d845ee2cb0`), repositori `SqlStoryRepository` i router `app/infrastructure/stories/router.py`. Convencions de la taula: [[0023-convencions-del-model-de-dades]].
+
+| Camp | Notes |
+|---|---|
+| `id` | `uuid` UUIDv7 (`uuidv7()`), clau primària |
+| `event_id` | FK a `astronomical_events.id` amb `ON DELETE CASCADE` |
+| `user_id` | l'autora; FK a `users.id` amb `ON DELETE CASCADE`, indexada. Al domini és `author: StoryAuthor(id, name)` |
+| `image_path` | `varchar(255)`: ruta dins del volum de media (`stories/<uuid>.jpg` o `.png`) |
+| `created_at`, `expires_at` | `timestamptz`; `expires_at = created_at + 24 h` (`STORY_LIFETIME`) |
+| `status` | `varchar` amb `CHECK` `pending`, `approved` o `in_review` |
+
+Índex `ix_event_stories_event_id_expires_at` (`event_id`, `expires_at`) per a la llista d'un esdeveniment.
+
+La purga (`expires_at <= now`, de tots els esdeveniments) no té índex propi i recorre la taula: és acceptable perquè la taula només guarda unes 24 h de publicacions (revisió d'arquitectura i decisió de la persona responsable, 08/12/2026). Si el volum creix, cal `ix_event_stories_expires_at`.
+
+Regles:
+
+- **Rellotge injectat:** el domini no consulta mai l'hora; `EventStory.create(now=...)`, `is_expired(now)` i `is_visible_to(viewer_id, now)` reben l'instant, i `StoryService` rep el rellotge (`now: Callable[[], datetime]`).
+- **Caducitat:** és caducada des de l'instant exacte `expires_at` (`now >= expires_at`). Una caducada no surt a cap resposta encara que la purga no s'hagi executat, i esborrar-la dona `STORY_NOT_FOUND` (404).
+- **Visibilitat:** una caducada no la veu ningú; si no, una `approved` la veu tothom amb sessió i una `pending` o `in_review` només l'autora. La consulta ho filtra en una sola sentència (`expires_at > now` i (`approved` o de qui mira)), de la més nova a la més antiga. La llista no es pagina, tot i que [[qualitat]] ho demana per a les llistes: està acotada a un esdeveniment i a 24 h, amb un màxim de 10 publicacions per minut i per usuària (decisió de la persona responsable, 08/12/2026). Si cal, es paginarà en una US nova.
+- **Moderació:** tota publicació neix `pending`. `StoryStatus` és provisional fins que [[moderation|la moderació de TG-81]] aporti un estat compartit; la integració amb la cua (TG-839) és pendent, de manera que avui només l'autora veu les seves publicacions.
+- **Imatge:** les mateixes regles que les publicacions (TG-96), compartides a `app/domain/shared/images.py` (5 MB, 2048 px, `INVALID_IMAGE`, `IMAGE_TOO_LARGE`). L'adaptador és el mateix `LocalImageStore` amb `folder="stories"`. Si la fila no es pot desar, la imatge s'esborra.
+- **Esborrar:** només l'autora (`FORBIDDEN`, 403); primer el fitxer i després la fila, de manera que si el fitxer no es pot esborrar (`MEDIA_UNAVAILABLE`, 503) la publicació es conserva. No hi ha edició.
+- **Límit de creació:** 10 per usuària cada 60 s (`STORIES_CREATE_RATE_LIMIT`, `STORIES_CREATE_RATE_LIMIT_WINDOW_SECONDS`), amb `RedisSendRateLimiter` (clau `ratelimit:stories:{user_id}`); si [[redis]] cau, deixa passar ([[0005-redis-nomes-com-a-cache-lazy]]).
+- **Purga:** la tasca `stories-purge` del planificador (cada `STORIES_PURGE_INTERVAL_SECONDS`, 900 per defecte) esborra fitxer i fila de totes les caducades, de qualsevol estat. Si un fitxer no es pot esborrar, la fila es queda per a la propera execució. Al log només hi va el nombre d'esborrades ([[0022-logging-json-global-amb-stdlib|ADR-0022]]).
+- **Aïllament:** `stories` no importa cap altra feature (contracte d'import-linter); l'existència de l'esdeveniment la demana amb el seu propi `EventLookup`.
+
+Endpoints a [[api#Publicacions de 24 h (TG-68)]].
 
 ## Zona d'observació (implementat al backend)
 
