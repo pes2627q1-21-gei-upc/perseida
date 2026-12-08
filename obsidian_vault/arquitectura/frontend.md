@@ -496,7 +496,7 @@ L'APK de release es compila amb `android-release.yml` i es publica a GitHub Rele
 
 ## Escenes quietes amb un lector de pantalla (TG-833)
 
-Decisió d'accessibilitat presa a la verificació de la fitxa tècnica en un Pixel 10 Pro: una animació infinita (el llac, els estels del login, el punt d'enviament del xat) manté l'arbre d'accessibilitat en moviment i **TalkBack perd el focus** (WCAG 2.2.2: es pot aturar el que es mou sol).
+Decisió d'accessibilitat presa a la verificació de la fitxa tècnica en un Pixel 10 Pro: una animació infinita (el llac, els estels del login, el punt d'enviament del xat, l'halo dels marcadors del mapa) manté l'arbre d'accessibilitat en moviment i **TalkBack perd el focus** (WCAG 2.2.2: es pot aturar el que es mou sol).
 
 - **Regla:** tota animació que no s'acaba mai s'atura quan hi ha *reduce motion* **o** un lector de pantalla actiu. S'obté amb el hook `useCalmMotion` (`shared/ui`), que uneix `useReducedMotion` i `useScreenReaderEnabled` (`AccessibilityInfo.isScreenReaderEnabled` i l'esdeveniment `screenReaderChanged`). Una animació d'entrada que s'acaba sola (`Reveal`) no hi entra.
 - **Acceptat:** una persona amb baixa visió que usa VoiceOver o TalkBack perd el moviment del llac. Es prefereix a una escena que fa perdre el focus.
