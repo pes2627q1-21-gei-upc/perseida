@@ -13,10 +13,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.application.auth.auth_service import AuthService, SessionDurations
+from app.application.auth.test_login_service import TestLoginService
 from app.infrastructure.auth.google_verifier import GoogleJwksVerifier
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.e2e.role_store import SqlTestRoleStore
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
 from app.main import create_app
@@ -44,6 +46,9 @@ async def client(
             RedisSessionStore(redis, RedisPubSub(redis)),
             UserAccountGateway(users),
             SessionDurations(access_seconds=900, refresh_seconds=2592000),
+        )
+        app.state.test_login_service = TestLoginService(
+            app.state.auth_service, SqlTestRoleStore(factory)
         )
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"

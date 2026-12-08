@@ -25,11 +25,9 @@ async def test_tg361_test_login_is_registered_only_when_enabled(
 ) -> None:
     monkeypatch.setenv("E2E_LOGIN_ENABLED", "true")
     app = create_app()
-    from app.infrastructure.auth.dependencies import get_auth_service
-    from app.infrastructure.e2e.dependencies import get_factory
+    from app.infrastructure.e2e.dependencies import get_test_login_service
 
-    app.dependency_overrides[get_auth_service] = lambda: None
-    app.dependency_overrides[get_factory] = lambda: None
+    app.dependency_overrides[get_test_login_service] = lambda: None
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
