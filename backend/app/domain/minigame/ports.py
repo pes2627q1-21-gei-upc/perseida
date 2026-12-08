@@ -78,3 +78,16 @@ class ChallengeAudience(Protocol):
     ) -> bool:
         """Whether both have a direct conversation and neither blocked the other."""
         ...
+
+
+class ChallengeAnnouncer(Protocol):
+    """Tells the two players about a challenge in their conversation (TG-97)."""
+
+    async def challenge_sent(self, challenge: Challenge) -> None:
+        """Post the challenge, from the challenger to the opponent."""
+        ...
+
+    async def result_ready(self, challenge: Challenge, sender_id: uuid.UUID) -> None:
+        """Post the result of a complete challenge, from ``sender_id`` (the player
+        who finished last) to the other one."""
+        ...

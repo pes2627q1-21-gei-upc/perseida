@@ -14,6 +14,7 @@ from app.domain.minigame.models import (
     Play,
 )
 from app.domain.minigame.ports import (
+    ChallengeAnnouncer,
     ChallengeAudience,
     ChallengeRepository,
     MinigameQuestionBank,
@@ -102,6 +103,7 @@ class MinigameService:
         audience: ChallengeAudience,
         activity_log: ActivityLog,
         *,
+        announcer: ChallengeAnnouncer,
         clock: Callable[[], datetime] = _utc_now,
         rng: random.Random | None = None,
         new_id: Callable[[], uuid.UUID] = uuid.uuid7,
@@ -110,6 +112,7 @@ class MinigameService:
         self._challenges = challenges
         self._audience = audience
         self._activity_log = activity_log
+        self._announcer = announcer
         self._clock = clock
         self._rng = rng or random.SystemRandom()
         self._new_id = new_id
@@ -140,6 +143,7 @@ class MinigameService:
         await self._activity_log.record(
             challenger_id, MINIGAME_CHALLENGE_SENT, stats.challenges_sent
         )
+        await self._announcer.challenge_sent(challenge)
         return self._view(challenge, challenger_id)
 
     async def get(self, user_id: uuid.UUID, challenge_id: uuid.UUID) -> ChallengeView:
@@ -222,6 +226,14 @@ class MinigameService:
         if result is not None and result.winner_id is not None:
             winner = await self._challenges.stats(result.winner_id)
             await self._activity_log.record(result.winner_id, MINIGAME_WON, winner.won)
+        if result is not None:
+            # The player who finished last posts it: the same one for both requests
+            # if they finish at once, so the message is not posted twice.
+            last = max(
+                current.plays,
+                key=lambda p: (p.finished_at or current.created_at, str(p.user_id)),
+            )
+            await self._announcer.result_ready(current, last.user_id)
         return PlayOutcome(
             challenge=current,
             play=play,
