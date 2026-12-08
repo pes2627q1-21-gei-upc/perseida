@@ -1,14 +1,19 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { withRepeat, withTiming } from 'react-native-reanimated';
+import { cancelAnimation, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { makeMessage } from '../../../../__mocks__/chat';
 import type { ChatMessage } from '../api/chat';
 import type { MessageItem, PendingItem } from '../chatItems';
 import { MessageBubble } from './MessageBubble';
 
+jest.mock('../../../shared/ui/useScreenReaderEnabled', () => ({
+  useScreenReaderEnabled: () => mockScreenReader,
+}));
+
 // The stand-in of Reanimated, with the animations as spies and reduced motion under control.
 let mockReduceMotion = false;
+let mockScreenReader = false;
 jest.mock('react-native-reanimated', () => {
   const standIn = jest.requireActual('../../../../__mocks__/react-native-reanimated');
   return {
@@ -17,6 +22,7 @@ jest.mock('react-native-reanimated', () => {
     useReducedMotion: () => mockReduceMotion,
     withTiming: jest.fn(standIn.withTiming),
     withRepeat: jest.fn(standIn.withRepeat),
+    cancelAnimation: jest.fn(),
   };
 });
 
@@ -42,6 +48,7 @@ function frameOpacity() {
 
 beforeEach(() => {
   mockReduceMotion = false;
+  mockScreenReader = false;
   jest.clearAllMocks();
 });
 
@@ -88,5 +95,16 @@ describe('MessageBubble, motion (TG-469)', () => {
     await render(<MessageBubble item={sending} />);
 
     expect(withRepeat).not.toHaveBeenCalled();
+  });
+
+  it('stops the pulse when a screen reader is switched on after the first render (WCAG 2.2.2)', async () => {
+    const { rerender } = await render(<MessageBubble item={sending} />);
+    expect(withRepeat).toHaveBeenCalledTimes(1);
+    jest.mocked(cancelAnimation).mockClear();
+
+    mockScreenReader = true;
+    await rerender(<MessageBubble item={sending} />);
+
+    expect(cancelAnimation).toHaveBeenCalled();
   });
 });

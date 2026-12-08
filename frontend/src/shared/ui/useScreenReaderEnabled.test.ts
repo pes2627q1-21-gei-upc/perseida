@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { useScreenReaderEnabled } from './useScreenReaderEnabled';
 
@@ -66,5 +66,27 @@ describe('useScreenReaderEnabled (TG-833)', () => {
 
     await act(async () => undefined);
     expect(result.current).toBe(false);
+  });
+
+  describe('on the web', () => {
+    const original = Platform.OS;
+    beforeEach(() => {
+      Platform.OS = 'web';
+    });
+    afterEach(() => {
+      Platform.OS = original;
+    });
+
+    // react-native-web answers `true` to isScreenReaderEnabled() always, so the scenes would
+    // stand still for everybody (the admin panel included); there only reduced motion counts.
+    it('is false even if react-native-web says there is a screen reader', async () => {
+      const ask = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+
+      const { result } = await renderHook(() => useScreenReaderEnabled());
+
+      await act(async () => undefined);
+      expect(result.current).toBe(false);
+      expect(ask).not.toHaveBeenCalled();
+    });
   });
 });
