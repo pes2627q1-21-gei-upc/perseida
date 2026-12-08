@@ -500,6 +500,7 @@ Decisió d'accessibilitat presa a la verificació de la fitxa tècnica en un Pix
 
 - **Regla:** tota animació que no s'acaba mai s'atura quan hi ha *reduce motion* **o** un lector de pantalla actiu. S'obté amb el hook `useCalmMotion` (`shared/ui`), que uneix `useReducedMotion` i `useScreenReaderEnabled` (`AccessibilityInfo.isScreenReaderEnabled` i l'esdeveniment `screenReaderChanged`). Una animació d'entrada que s'acaba sola (`Reveal`) no hi entra.
 - **Acceptat:** una persona amb baixa visió que usa VoiceOver o TalkBack perd el moviment del llac. Es prefereix a una escena que fa perdre el focus.
-- **Limitació coneguda:** el hook comença en `false` fins que el sistema respon, així que amb el lector actiu el bucle pot arrencar un instant abans d'aturar-se.
+- **Transició:** el hook comença en `false` fins que el sistema respon, així que amb el lector actiu el bucle pot arrencar un instant; en passar a `true` cada escena el cancel·la (`cancelAnimation`, opacitat a 1 al punt d'enviament).
+- **Web:** el hook torna sempre `false` (react-native-web respon `true` a `isScreenReaderEnabled()` per a tothom); allà només compta `prefers-reduced-motion`.
 - **Vidre opac a Android:** `expo-blur` no desenfoca a Android i el vidre translúcid (alfa 0,62) deixa veure el text de sota. `GlassPanel` accepta `solid`: a **Android** pinta `surface.glassSolid`; a iOS i al web es manté el vidre amb blur. L'usen `TopBar` i `EventSheet`, que suren sobre text que fa scroll. Android no té cap API de «redueix la transparència».
 

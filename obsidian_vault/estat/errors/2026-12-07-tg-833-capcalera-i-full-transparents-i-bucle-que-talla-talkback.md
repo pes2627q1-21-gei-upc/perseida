@@ -7,8 +7,8 @@ us: ["TG-833", "TG-55"]
 font: "Prova manual al Pixel 10 Pro (Android 17) amb TalkBack"
 fase: prova-manual
 capa: frontend
-regressio: "frontend/src/shared/ui/GlassPanel.test.tsx, TopBar.test.tsx, EventSheet.test.tsx i useScreenReaderEnabled.test.ts"
-commit: "62f989e7 (test), f72472cc (fix), f3d4bc3c (test), 08eab666 (fix)"
+regressio: "frontend/src/shared/ui/GlassPanel.test.tsx, TopBar.test.tsx, EventSheet.test.tsx, useScreenReaderEnabled.test.ts, Lake.test.tsx, PerseidShower.test.ts, useCalmMotion.test.ts i MessageBubble.motion.test.tsx"
+commit: "20a49e9b (test), b7b303b3 (fix), 51f0f555 (test), 417fbe83 (feat), 5a98aa41 (test), 82127819 (test), 44c2ee5a (fix), 09340de7 (test), 9ca3059d (fix)"
 llico: cap
 etiquetes: [error-testing, accessibilitat, android, talkback]
 ---
@@ -30,12 +30,13 @@ etiquetes: [error-testing, accessibilitat, android, talkback]
 
 ## Correcció
 
-- `GlassPanel` accepta `solid` (vidre opac `glassSolid`, sense blur); `TopBar` i `EventSheet` l'usen.
-- Nou hook `useScreenReaderEnabled`; `Lake` atura el bucle si hi ha lector de pantalla actiu.
+- `GlassPanel` accepta `solid`: a **Android** pinta el vidre opac `glassSolid`; a iOS i al web es manté el vidre amb blur. `TopBar` i `EventSheet` l'usen.
+- Nou hook `useScreenReaderEnabled` i `useCalmMotion` (reduce motion o lector). `Lake`, `PerseidShower` i el punt d'enviament del xat (`MessageBubble`) aturen el bucle amb lector actiu; `MessageBubble` i `PerseidShower` fan `cancelAnimation` si el lector s'activa després del primer render.
+- Al web el hook torna sempre `false`: react-native-web respon `true` a `isScreenReaderEnabled()` i les escenes quedarien quietes per a tothom; allà només compta `prefers-reduced-motion`.
 
 ## Test de regressió
 
-Els tests de superfície opaca i els cinc del hook. Es van veure fallar abans de cada correcció. La verificació visual al dispositiu confirma que ja no es transparenta.
+Els tests de superfície opaca, els del hook (inclòs `Platform.OS = 'web'`) i els de cada escena, inclosa la transició del lector de `false` a `true` al punt d'enviament. Es van veure fallar abans de cada correcció, tret del llac: el `feat:` del llac (417fbe83) va abans del seu test (5a98aa41), excepció acceptada i documentada a la PR i a la sessió. La verificació visual al dispositiu confirma que ja no es transparenta.
 
 ## Lliçó
 
