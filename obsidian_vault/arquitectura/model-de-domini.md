@@ -396,8 +396,8 @@ Publicacions de la comunitat sota un esdeveniment (TG-628), amb una imatge opcio
 | `event_id` | FK a `astronomical_events.id` amb `ON DELETE CASCADE` |
 | `user_id` | l'autora; FK a `users.id` amb `ON DELETE CASCADE`. Al domini és `author: PostAuthor(id, name)` |
 | `text` | `varchar(1000)`, `CHECK length(text) BETWEEN 1 AND 1000` |
-| `created_at`, `edited_at` | `timestamptz`; `edited_at` és `null` fins a la primera edició |
-| `updated_at` | `timestamptz` NOT NULL: l'última escriptura, per al last-write-wins (TG-66). En crear, és `created_at`; `Post.edit(text, at=t)` hi posa `t`, i també a `edited_at`. Per a les files que ja existien, la migració hi va posar `COALESCE(edited_at, created_at)` |
+| `created_at`, `edited_at` | `timestamptz`; `edited_at` és `null` fins que es publica un text editat (TG-81, vegeu la nota de sota) |
+| `updated_at` | `timestamptz` NOT NULL: l'última escriptura, per al last-write-wins (TG-66). En crear, és `created_at`; `Post.submit_edit(text, at=t)` hi posa `t` (TG-81: `edited_at` només es mou quan es publica el text editat). Per a les files que ja existien, la migració hi va posar `COALESCE(edited_at, created_at)` |
 | `client_id` | `uuid` o null: clau d'idempotència, `UNIQUE(user_id, client_id)` (TG-66) |
 | `image_path` | `varchar(255)`, nul·la: ruta de la imatge dins del volum de media (`posts/<uuid>.jpg` o `.png`; TG-96, migració `f1a96c3d2b40`). Al domini és `Post.image_path`; editar no la canvia |
 
@@ -418,10 +418,13 @@ Endpoints (privats, amb sessió; 401 `INVALID_SESSION` sense sessió vàlida):
 |---|---|---|
 | `POST /api/events/{event_id}/posts` | Crea una publicació: *multipart* (`text` i `image` opcional) o JSON (`{"text": "..."}`) | `201` publicació amb `image_url`; 404, 413, 422 |
 | `GET /api/events/{event_id}/posts?cursor=&limit=` | Llista les publicacions de l'esdeveniment | `200` `{"items": [...], "next_cursor": "..." \| null}`; 404, 422 |
-| `PATCH /api/posts/{post_id}` | Edita el text i desa `edited_at` | `200` publicació; 403, 404, 422 |
+| `PATCH /api/posts/{post_id}` | Edita el text, que s'avalua abans de publicar-lo (TG-81, vegeu la nota de sota) | `200` publicació; 403, 404, 422 |
 | `DELETE /api/posts/{post_id}` | Esborra la publicació | `204`; 403, 404 |
 
 Cada publicació: `{"id", "author": {"id", "name"}, "text", "created_at", "edited_at"}`; `author.name` pot ser `null`. El cos de les peticions rebutja camps desconeguts (`extra="forbid"`).
+
+> [!note] Canvi del criteri 3 de TG-628 (08/12/2026, TG-81 tasca 3/8)
+> El criteri deia que el `PATCH` «edita el text i desa `edited_at`». Amb la moderació, `edited_at` només es mou quan es publica un text editat. Una publicació mai aprovada canvia el text sense `edited_at`, perquè ningú més no n'havia vist l'anterior. Una d'aprovada el desa quan se n'aprova la revisió ([[#Estats de moderació del contingut (TG-81)]]). Per tant, l'etiqueta «editat» de l'app només surt quan els altres han vist un text anterior. Decisió de la persona responsable.
 
 A l'app (`src/features/posts/`), la secció `EventPosts` va al final de la fitxa de l'esdeveniment (vegeu [[frontend]]).
 
