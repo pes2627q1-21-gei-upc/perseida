@@ -187,8 +187,9 @@ function createStyles({ colors, radii, spacing, typography, touch }: Theme) {
       alignItems: 'flex-end',
       gap: spacing.xs,
     },
-    // In the flow of the row; it is the frame the floating list hangs from.
-    rootInline: { alignItems: 'flex-end' },
+    // In the flow of the row; it is the frame the floating list hangs from. Over its siblings:
+    // at 360 px the sign-out button wraps under it and would cover the open list.
+    rootInline: { alignItems: 'flex-end', zIndex: 1 },
     // Under the button, over the page; the list above the status texts.
     floatingList: { position: 'absolute', top: touch.min + spacing.xs, right: 0, zIndex: 2 },
     floatingStatuses: {
