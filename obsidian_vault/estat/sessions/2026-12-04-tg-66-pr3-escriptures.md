@@ -23,7 +23,7 @@ Tercera de les cinc PR apilades de TG-66, sobre `feature/TG-66-2b-outbox` (tasca
 - **Identificadors:** les creacions porten `client_id` i les edicions i els esborrats, `client_updated_at`.
 - **Executors:** cada feature té el seu `outbox.ts`, que es registra des del layout `(app)`.
 - **Toast global nou** (`shared/ui/Toast`), amb els textos `offline.saved` i `offline.quizSaved` en ca, es i en.
-- **TDD:** qa-tester ha escrit els tests en vermell i el subagent frontend els ha posat en verd. Un test va després del codi: `63f08170` (editar una sortida amb connexió envia `client_updated_at`), que el `feat` `a8f1dbf6` ja feia.
+- **TDD:** qa-tester ha escrit els tests en vermell i el subagent frontend els ha posat en verd. Un test va després del codi: `f9ef30e5` (editar una sortida amb connexió envia `client_updated_at`), que el `feat` `6aeb7515` ja feia.
 - **Revisió (`reviewer-arquitectura`), dues rondes:**
   - **Primera:** una troballa ALTA (una operació encuada amb connexió no s'enviava) i dues MITJANES (un esborrat obsolet no tornava a la llista; el quiz quedava bloquejat amb una pregunta nova). Totes corregides amb TDD: `e840287d`, `52a15c32`, `8944c226`, `71131413`, `f89784bb` i `f6e1adbc`.
   - **Segona:** aprovable. Hi havia dues troballes BAIXES, corregides a `a0364c24`.
