@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import {
   type Post,
@@ -23,19 +24,21 @@ function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
 
 /** Posts of an event, newest first, one page per cursor (TG-628 criterion 2). Online only. */
 export function useEventPosts(eventId: string) {
-  return useInfiniteQuery<
-    PostPage,
-    AppError,
-    { pages: PostPage[]; pageParams: (string | undefined)[] },
-    ReturnType<typeof postKeys.list>,
-    string | undefined
-  >({
-    queryKey: postKeys.list(eventId),
-    queryFn: ({ pageParam }) => listEventPosts(eventId, pageParam),
-    initialPageParam: undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useInfiniteQuery<
+      PostPage,
+      AppError,
+      { pages: PostPage[]; pageParams: (string | undefined)[] },
+      ReturnType<typeof postKeys.list>,
+      string | undefined
+    >({
+      queryKey: postKeys.list(eventId),
+      queryFn: ({ pageParam }) => listEventPosts(eventId, pageParam),
+      initialPageParam: undefined,
+      getNextPageParam: (last) => last.next_cursor ?? undefined,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** After a change the list of the event is fetched again: the server decides the order. */

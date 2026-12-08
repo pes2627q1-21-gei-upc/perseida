@@ -294,6 +294,15 @@ describe('wipeOfflineDb (TG-66 #789, criteri 7)', () => {
   });
 });
 
+describe('two wipes at the same time (TG-66, review de la PR #239)', () => {
+  it('both succeed: a logout and a 401 do not collide', async () => {
+    const { db } = load();
+    await db.openOfflineDb();
+
+    await expect(Promise.all([db.wipeOfflineDb(), db.wipeOfflineDb()])).resolves.toBeDefined();
+  });
+});
+
 describe('a wipe that fails (TG-66 criteri 7, review de la PR #239)', () => {
   const PENDING_KEY = 'perseida.offlineWipePending';
   const count = async (raw: SQLite.SQLiteDatabase, table: 'outbox' | 'query_cache') =>
