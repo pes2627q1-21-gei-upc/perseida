@@ -886,6 +886,7 @@
         "failed": "Couldn't be sent"
       },
       "kind": {
+        "unknown": "Change",
         "outing_create": "Create an outing",
         "outing_update": "Edit an outing",
         "outing_delete": "Delete an outing",

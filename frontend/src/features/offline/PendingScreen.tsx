@@ -73,7 +73,9 @@ export function PendingScreen() {
           </GlassPanel>
         )}
         {entries.map((entry) => {
-          const kind = t(`offline.pending.kind.${entry.kind.replace('.', '_')}`);
+          const kind = t(`offline.pending.kind.${entry.kind.replace('.', '_')}`, {
+            defaultValue: t('offline.pending.kind.unknown'),
+          });
           const detail = detailOf(entry);
           const name = detail ? `${kind}, ${detail}` : kind;
           const failed = entry.status === 'failed';

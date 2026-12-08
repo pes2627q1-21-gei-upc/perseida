@@ -886,6 +886,7 @@
         "failed": "No se ha podido enviar"
       },
       "kind": {
+        "unknown": "Cambio",
         "outing_create": "Crear una salida",
         "outing_update": "Editar una salida",
         "outing_delete": "Borrar una salida",

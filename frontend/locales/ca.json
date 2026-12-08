@@ -886,6 +886,7 @@
         "failed": "No s'ha pogut enviar"
       },
       "kind": {
+        "unknown": "Canvi",
         "outing_create": "Crear una sortida",
         "outing_update": "Editar una sortida",
         "outing_delete": "Esborrar una sortida",
