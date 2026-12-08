@@ -25,8 +25,13 @@ def problem_response(
     detail: str,
     errors: list[dict[str, str]] | None = None,
     headers: dict[str, str] | None = None,
+    extensions: dict[str, Any] | None = None,
 ) -> JSONResponse:
-    """Build an RFC 9457 problem+json response."""
+    """Build an RFC 9457 problem+json response.
+
+    ``extensions`` are extra members of the problem (RFC 9457 §3.2), already
+    serializable as JSON; they never replace a standard member.
+    """
     correlation_id = get_correlation_id(request) or str(uuid.uuid4())
     body: dict[str, Any] = {
         "type": "about:blank",
@@ -39,6 +44,8 @@ def problem_response(
     }
     if errors is not None:
         body["errors"] = errors
+    for name, value in (extensions or {}).items():
+        body.setdefault(name, value)
     response_headers = dict(headers or {})
     response_headers[CORRELATION_HEADER] = correlation_id
     return JSONResponse(

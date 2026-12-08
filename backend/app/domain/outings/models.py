@@ -81,6 +81,9 @@ class Outing(BaseModel):
 
     Not an astronomical event: it has its own table and never appears in
     ``/api/events``. ``event_id`` optionally links it to the event it is for.
+    ``updated_at`` is the time of the last write, the one last-write-wins
+    compares (TG-66); ``client_id`` is the optional idempotency key the client
+    sent on creating it.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -97,6 +100,7 @@ class Outing(BaseModel):
     event_id: uuid.UUID | None = None
     created_at: AwareDatetime
     updated_at: AwareDatetime
+    client_id: uuid.UUID | None = None
 
     @field_validator("title")
     @classmethod
@@ -149,6 +153,7 @@ class Outing(BaseModel):
         event_id: uuid.UUID | None,
         now: datetime,
         place: OutingPlace | None = None,
+        client_id: uuid.UUID | None = None,
     ) -> Outing:
         """Build a new outing of ``author_id``; it may not start before ``now``."""
         outing = cls(
@@ -163,11 +168,14 @@ class Outing(BaseModel):
             event_id=event_id,
             created_at=now,
             updated_at=now,
+            client_id=client_id,
         )
         outing._check_starts_from(now)
         return outing
 
-    def update(self, changes: OutingChanges, *, now: datetime) -> Outing:
+    def update(
+        self, changes: OutingChanges, *, now: datetime, at: datetime | None = None
+    ) -> Outing:
         """Return a copy with ``changes`` applied and validated again.
 
         Only the fields set in ``changes`` change; ``event_id=None`` unlinks the
@@ -175,6 +183,10 @@ class Outing(BaseModel):
         ``place`` clears the old one: its name would not match the coordinates.
         When the dates change, the start may not be before ``now``; when they
         do not, an outing that already started can still be edited.
+
+        ``now`` is the real time; ``at`` is the time of the write (last-write-wins,
+        TG-66), ``now`` if not given. Only ``at`` goes to ``updated_at``: a write
+        made offline still may not move the start to before the real time.
         """
         fields: dict[str, Any] = self.model_dump()
         fields.update(
@@ -184,7 +196,7 @@ class Outing(BaseModel):
             changes.model_fields_set
         ):
             fields["place"] = None
-        fields["updated_at"] = now
+        fields["updated_at"] = now if at is None else at
         updated = Outing.model_validate(fields)
         if changes.model_fields_set & {"starts_at", "ends_at"}:
             updated._check_starts_from(now)

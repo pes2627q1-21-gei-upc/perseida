@@ -3,9 +3,11 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Select, delete, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
+from app.domain.outings.errors import OUTING_NOT_FOUND
 from app.domain.outings.models import (
     Outing,
     OutingAuthor,
@@ -14,6 +16,8 @@ from app.domain.outings.models import (
     OutingPlace,
     OutingRepositoryPage,
 )
+from app.domain.shared.errors import NotFoundError, StaleWriteError
+from app.domain.shared.last_write_wins import STALE_WRITE
 from app.domain.shared.location import Location
 from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.users.tables import UserRow
@@ -39,6 +43,7 @@ def _to_details(row: OutingRow, author: UserRow) -> OutingDetails:
             event_id=row.event_id,
             created_at=row.created_at,
             updated_at=row.updated_at,
+            client_id=row.client_id,
         ),
         author=OutingAuthor(
             id=author.id,
@@ -74,6 +79,30 @@ def _with_author() -> Select[OutingRow, UserRow]:
     )
 
 
+def _by_client_id(
+    author_id: uuid.UUID, client_id: uuid.UUID
+) -> Select[OutingRow, UserRow]:
+    # Served by the unique (author_id, client_id).
+    return _with_author().where(
+        col(OutingRow.author_id) == author_id, col(OutingRow.client_id) == client_id
+    )
+
+
+async def _not_written(session: AsyncSession, outing_id: uuid.UUID) -> Exception:
+    """The error of a conditional write that touched no row: the outing is newer
+    (with its stored state and author) or it does not exist."""
+    found = (
+        await session.execute(_with_author().where(col(OutingRow.id) == outing_id))
+    ).one_or_none()
+    if found is None:
+        return NotFoundError(OUTING_NOT_FOUND, "Outing not found")
+    return StaleWriteError(
+        STALE_WRITE,
+        "The outing was changed after this write",
+        current=_to_details(*found),
+    )
+
+
 class SqlOutingRepository:
     """``OutingRepository`` on PostgreSQL; each call is its own transaction."""
 
@@ -90,14 +119,32 @@ class SqlOutingRepository:
 
     async def add(self, outing: Outing) -> None:
         async with self._session_factory() as session, session.begin():
-            session.add(OutingRow(id=outing.id, **_to_values(outing)))
+            session.add(
+                OutingRow(
+                    id=outing.id, client_id=outing.client_id, **_to_values(outing)
+                )
+            )
 
-    async def add_with_author_participant(self, outing: Outing) -> None:
+    async def add_with_author_participant(self, outing: Outing) -> Outing:
+        # The conflict target is explicit: only a repeated (author, client_id) is
+        # swallowed (a NULL client_id never conflicts); a repeated id still fails.
+        insert_outing = (
+            insert(OutingRow)
+            .values(id=outing.id, client_id=outing.client_id, **_to_values(outing))
+            .on_conflict_do_nothing(index_elements=["author_id", "client_id"])
+            .returning(col(OutingRow.id))
+        )
         async with self._session_factory() as session, session.begin():
-            session.add(OutingRow(id=outing.id, **_to_values(outing)))
-            # No ORM relationship links the two rows, so the outing is flushed
-            # first by hand: the participant row points to it.
-            await session.flush()
+            inserted = await session.scalar(insert_outing)
+            if inserted is None and outing.client_id is not None:
+                # Conflict: a resend or a concurrent create stored it first, with
+                # its participant; nothing more is stored.
+                stored = (
+                    await session.execute(
+                        _by_client_id(outing.author_id, outing.client_id)
+                    )
+                ).one()
+                return _to_details(*stored).outing
             session.add(
                 OutingParticipantRow(
                     outing_id=outing.id,
@@ -105,20 +152,46 @@ class SqlOutingRepository:
                     joined_at=outing.created_at,
                 )
             )
+        return outing
+
+    async def find_by_client_id(
+        self, author_id: uuid.UUID, client_id: uuid.UUID
+    ) -> OutingDetails | None:
+        async with self._session_factory() as session:
+            found = (
+                await session.execute(_by_client_id(author_id, client_id))
+            ).one_or_none()
+        return None if found is None else _to_details(*found)
 
     async def save(self, outing: Outing) -> None:
-        async with self._session_factory() as session, session.begin():
-            await session.execute(
-                update(OutingRow)
-                .where(col(OutingRow.id) == outing.id)
-                .values(**_to_values(outing))
+        # Last-write-wins inside the UPDATE (TG-66): a concurrent write waits for
+        # the row lock and then checks the condition against the new row.
+        statement = (
+            update(OutingRow)
+            .where(
+                col(OutingRow.id) == outing.id,
+                col(OutingRow.updated_at) <= outing.updated_at,
             )
+            .values(**_to_values(outing))
+            .returning(col(OutingRow.id))
+        )
+        async with self._session_factory() as session, session.begin():
+            if await session.scalar(statement) is None:
+                raise await _not_written(session, outing.id)
 
-    async def delete(self, outing_id: uuid.UUID) -> None:
+    async def delete(self, outing_id: uuid.UUID, *, at: datetime | None = None) -> None:
+        statement = delete(OutingRow).where(col(OutingRow.id) == outing_id)
+        if at is None:
+            async with self._session_factory() as session, session.begin():
+                await session.execute(statement)
+            return
+        # Last-write-wins inside the DELETE (TG-66).
+        conditional = statement.where(col(OutingRow.updated_at) <= at).returning(
+            col(OutingRow.id)
+        )
         async with self._session_factory() as session, session.begin():
-            await session.execute(
-                delete(OutingRow).where(col(OutingRow.id) == outing_id)
-            )
+            if await session.scalar(conditional) is None:
+                raise await _not_written(session, outing_id)
 
     async def list_upcoming(
         self,

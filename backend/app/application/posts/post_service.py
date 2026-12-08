@@ -2,7 +2,7 @@ import base64
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -21,7 +21,8 @@ from app.domain.posts.ports import (
     PostRepository,
     PostWriteRateLimiter,
 )
-from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
+from app.domain.shared.last_write_wins import STALE_WRITE, effective_write_time
 
 logger = logging.getLogger(__name__)
 
@@ -105,11 +106,15 @@ class PostService:
         author: PostAuthor,
         text: str,
         image: bytes | None = None,
+        *,
+        client_id: uuid.UUID | None = None,
     ) -> Post:
         """Create a new post for an event, with an optional image (TG-96).
 
         The image is stored only once the event and the text are known to be valid,
-        and removed again if the post cannot be saved.
+        and removed again if the post cannot be saved. A resend with a ``client_id``
+        the author already used returns the post created the first time (TG-66),
+        without storing another one.
         """
         if image is not None and len(image) > POST_IMAGE_MAX_BYTES:
             raise PayloadTooLargeError(
@@ -118,20 +123,26 @@ class PostService:
             )
         if not await self._events.exists(event_id):
             raise NotFoundError("EVENT_NOT_FOUND", f"Event {event_id} does not exist")
-        post = Post.create(event_id=event_id, author=author, text=text)
+        post = Post.create(
+            event_id=event_id, author=author, text=text, client_id=client_id
+        )
         if image is None:
             return await self._posts.create(post)
         path = await self._images.save(image)
         try:
-            return await self._posts.create(
+            stored = await self._posts.create(
                 post.model_copy(update={"image_path": path})
             )
         except Exception:
             await self._discard_image(path)
             raise
+        # A resend: the post of the first time keeps its own image (TG-66).
+        if stored.id != post.id:
+            await self._discard_image(path)
+        return stored
 
     async def _discard_image(self, path: str) -> None:
-        # The post was never saved, so nothing points to the file: one left behind only
+        # No post was saved with it, so nothing points to the file: one left behind only
         # takes space, and it is logged instead of hiding the original error.
         try:
             await self._images.delete(path)
@@ -165,25 +176,50 @@ class PostService:
         post_id: uuid.UUID,
         author_id: uuid.UUID,
         new_text: str,
+        *,
+        client_updated_at: datetime | None = None,
     ) -> Post:
-        """Update the text of an existing post. Only the author is allowed."""
+        """Update the text of an existing post. Only the author is allowed.
+
+        Last-write-wins (TG-66): the edit is stamped with ``client_updated_at``
+        (capped at now; now if not given) and is applied only if the stored post
+        is not newer.
+
+        Raises:
+            RateLimitedError: too many writes of the author.
+            NotFoundError: the post does not exist.
+            ForbiddenError: the post is not of ``author_id``.
+            StaleWriteError: the stored post is newer than the edit.
+        """
         await self._check_write_rate(author_id)
         post = await self._posts.get_by_id(post_id)
         if post is None:
             raise NotFoundError("POST_NOT_FOUND", f"Post {post_id} does not exist")
         if post.author.id != author_id:
             raise ForbiddenError("POST_FORBIDDEN", "Only the author can edit this post")
-        updated = post.edit(new_text)
+        updated = post.edit(
+            new_text,
+            at=effective_write_time(client_updated_at, datetime.now(UTC)),
+        )
         return await self._posts.update(updated)
 
     async def delete_post(
         self,
         post_id: uuid.UUID,
         author_id: uuid.UUID,
+        *,
+        client_updated_at: datetime | None = None,
     ) -> None:
         """Delete an existing post and its image. Only the author is allowed.
 
+        Last-write-wins (TG-66): the delete is applied only if the stored post is
+        not newer than ``client_updated_at`` (capped at now; now if not given).
+
         Raises:
+            RateLimitedError: too many writes of the author.
+            NotFoundError: the post does not exist.
+            ForbiddenError: the post is not of ``author_id``.
+            StaleWriteError: the stored post is newer than the delete.
             ExternalServiceError: ``MEDIA_UNAVAILABLE`` if the image cannot be removed;
                 the post is then kept.
         """
@@ -195,6 +231,13 @@ class PostService:
             raise ForbiddenError(
                 "POST_FORBIDDEN", "Only the author can delete this post"
             )
+        at = effective_write_time(client_updated_at, datetime.now(UTC))
+        # Checked before touching the file: a stale delete keeps the post and its
+        # image. The repository checks it again inside the DELETE.
+        if at < post.updated_at:
+            raise StaleWriteError(
+                STALE_WRITE, "The post was changed after this write", current=post
+            )
         # The file goes first: if it cannot be removed the post stays and the request
         # fails (MEDIA_UNAVAILABLE), so deleting it again retries both. The other way
         # round, a failed unlink would leave a public image with no row to find it.
@@ -202,4 +245,4 @@ class PostService:
         # works too.
         if post.image_path is not None:
             await self._images.delete(post.image_path)
-        await self._posts.delete(post_id)
+        await self._posts.delete(post_id, at=at)

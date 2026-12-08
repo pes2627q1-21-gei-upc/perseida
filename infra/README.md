@@ -518,6 +518,35 @@ The CD builds the panel and puts it in the `admin_dist` volume; nothing is done 
 
 Test: `bash infra/scripts/test-admin-dist.sh` (needs Docker; the CI runs it in the `proxy` job). It uses a test volume and never touches the production one.
 
+### Local database of the web app (expo-sqlite, TG-66)
+
+The app keeps a local SQLite database also on the web (React Native Web, the same bundle as the admin panel). `expo-sqlite` runs SQLite as WebAssembly in a worker and needs `SharedArrayBuffer`, so the page must be cross-origin isolated. The `location ^~ /admin/` block of `nginx-proxy-manager/static.conf` adds:
+
+- `Cross-Origin-Embedder-Policy: credentialless` (next to the `Cross-Origin-Opener-Policy: same-origin` it already had). `credentialless`, not `require-corp`: third-party images without `Cross-Origin-Resource-Policy` (APOD, map tiles, Google avatars) still load, only without cookies. Safari does not support `credentialless`: there the page is not isolated.
+- `'wasm-unsafe-eval'` in `script-src`: it lets the page compile WebAssembly; `eval()` stays blocked.
+- `worker-src 'self' blob:`: on an isolated page Expo starts the expo-sqlite worker from a `blob:` URL, which `script-src` does not allow; without it the database never opens and no error shows. It only covers workers.
+- A nested `location ~* \.wasm$` that serves `.wasm` files as `application/wasm`: the `mime.types` of the NPM image has no `wasm` and would send them as `application/octet-stream`. A `.wasm` that is not in the bundle is a 404.
+
+In development, `frontend/metro.config.js` sends the same two headers from the Metro server and bundles `.wasm` as an asset (Expo docs, expo-sqlite, *Web setup*).
+
+**After the first deploy that brings it**, paste the new `static.conf` into *Advanced* again (replace the old copy, do not add a second one) and check:
+
+```bash
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -i '^cross-origin'
+# Cross-Origin-Opener-Policy: same-origin
+# Cross-Origin-Embedder-Policy: credentialless
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "script-src [^;]*"
+# script-src 'self' 'wasm-unsafe-eval'
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "worker-src [^;]*"
+# worker-src 'self' blob:
+curl -sI "https://perseida.duckdns.org:40431/admin/assets/<path of the .wasm in the bundle>" | grep -i '^content-type'
+# Content-Type: application/wasm
+```
+
+The path of the `.wasm` is in the bundle (`find <bundle> -name '*.wasm'` after `expo export --platform web`). In the browser console of `/admin/`, `crossOriginIsolated` must be `true` (Chrome, Edge, Firefox).
+
+Test: `bash infra/scripts/test-admin-headers.sh` (needs Docker; the CI runs it in the `proxy` job). It serves a test bundle with `static.conf` and the `mime.types` of the NPM image.
+
 ### Volumes
 
 - `media_data` is shared: `api` writes user media to it, and NPM mounts it read-only at `/media`.

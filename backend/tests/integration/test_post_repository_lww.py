@@ -1,0 +1,349 @@
+"""SqlPostRepository against PostgreSQL for real (TG-66, tasca 787): the
+conditional UPDATE and DELETE of last-write-wins and the UNIQUE (author_id,
+client_id) of an idempotent create, also under a race.
+
+Real commits (the races need two sessions). Each test removes only its own users
+and events, and with them their posts (ON DELETE CASCADE).
+"""
+
+import asyncio
+import os
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from app.domain.posts.errors import POST_NOT_FOUND
+from app.domain.posts.models import Post, PostAuthor
+from app.domain.shared.errors import NotFoundError, StaleWriteError
+from app.domain.users.models import User
+from app.infrastructure.persistence.config import DatabaseSettings
+from app.infrastructure.posts.repository import SqlPostRepository
+from app.infrastructure.users.repository import SqlUserRepository
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+
+PREFIX = "post-lww"
+NOW = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+DELETE_OWN_ROWS = (
+    text("DELETE FROM astronomical_events WHERE external_id LIKE :prefix"),
+    text(
+        "DELETE FROM user_identities WHERE user_id IN"
+        " (SELECT id FROM users WHERE email LIKE :prefix)"
+    ),
+    text("DELETE FROM users WHERE email LIKE :prefix"),
+)
+COUNT_OF_CLIENT_ID = text("SELECT count(*) FROM posts WHERE client_id = :client_id")
+
+
+@pytest.fixture
+async def engine() -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(DatabaseSettings().database_url)
+    try:
+        yield engine
+    finally:
+        async with engine.begin() as connection:
+            for statement in DELETE_OWN_ROWS:
+                await connection.execute(statement, {"prefix": f"{PREFIX}-%"})
+        await engine.dispose()
+
+
+@pytest.fixture
+def sessions(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(engine, expire_on_commit=False)
+
+
+@pytest.fixture
+def repo(sessions: async_sessionmaker[AsyncSession]) -> SqlPostRepository:
+    return SqlPostRepository(sessions)
+
+
+async def _author(sessions: async_sessionmaker[AsyncSession]) -> PostAuthor:
+    unique = f"{PREFIX}-{uuid.uuid4().hex}"
+    user = await SqlUserRepository(sessions).add(
+        User.create(
+            google_sub=f"sub-{unique}",
+            email=f"{unique}@example.test",
+            display_name="Ada",
+        )
+    )
+    return PostAuthor(id=user.id, name=user.display_name)
+
+
+async def _event_id(engine: AsyncEngine) -> uuid.UUID:
+    async with engine.begin() as connection:
+        result = await connection.execute(
+            text(
+                "INSERT INTO astronomical_events"
+                " (source, external_id, title, summary, category, starts_at, ends_at)"
+                " VALUES ('catalog', :external_id, 'Perseides', 'Pluja',"
+                " 'meteor_shower', :starts_at, :ends_at) RETURNING id"
+            ),
+            {
+                "external_id": f"{PREFIX}-{uuid.uuid4().hex}",
+                "starts_at": NOW,
+                "ends_at": NOW + timedelta(days=3),
+            },
+        )
+        return uuid.UUID(str(result.scalar_one()))
+
+
+@pytest.fixture
+async def stored(
+    repo: SqlPostRepository,
+    engine: AsyncEngine,
+    sessions: async_sessionmaker[AsyncSession],
+) -> Post:
+    post = Post.create(
+        event_id=await _event_id(engine),
+        author=await _author(sessions),
+        text="Text original",
+        now=NOW,
+    )
+    return await repo.create(post)
+
+
+async def _count(engine: AsyncEngine, client_id: uuid.UUID) -> int:
+    async with engine.connect() as connection:
+        result = await connection.execute(COUNT_OF_CLIENT_ID, {"client_id": client_id})
+        return int(result.scalar_one())
+
+
+# --- updated_at -----------------------------------------------------------------
+
+
+async def test_tg66_a_created_post_is_read_back_with_its_updated_at(
+    repo: SqlPostRepository, stored: Post
+) -> None:
+    fetched = await repo.get_by_id(stored.id)
+
+    assert fetched is not None
+    assert fetched.updated_at == NOW
+
+
+# --- conditional UPDATE ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "delay", [timedelta(minutes=1), timedelta(0)], ids=["newer", "tie"]
+)
+async def test_tg66_an_update_not_older_than_the_stored_post_is_applied(
+    repo: SqlPostRepository, stored: Post, delay: timedelta
+) -> None:
+    await repo.update(stored.edit("Nou text", at=NOW + delay))
+
+    fetched = await repo.get_by_id(stored.id)
+    assert fetched is not None
+    assert fetched.text == "Nou text"
+    assert fetched.updated_at == NOW + delay
+    assert fetched.edited_at == NOW + delay
+
+
+async def test_tg66_an_update_older_than_the_stored_post_is_stale(
+    repo: SqlPostRepository, stored: Post
+) -> None:
+    await repo.update(stored.edit("Text nou", at=NOW + timedelta(minutes=5)))
+    current = await repo.get_by_id(stored.id)
+
+    with pytest.raises(StaleWriteError) as error:
+        await repo.update(stored.edit("Text antic", at=NOW + timedelta(minutes=1)))
+
+    assert error.value.code == "STALE_WRITE"
+    assert error.value.current == current
+    assert await repo.get_by_id(stored.id) == current
+
+
+async def test_tg66_an_update_of_a_missing_post_is_not_found(
+    repo: SqlPostRepository, stored: Post
+) -> None:
+    await repo.delete(stored.id, at=NOW)
+
+    with pytest.raises(NotFoundError) as error:
+        await repo.update(stored.edit("Massa tard", at=NOW + timedelta(minutes=1)))
+
+    assert error.value.code == POST_NOT_FOUND
+
+
+# --- conditional DELETE ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "delay", [timedelta(minutes=1), timedelta(0)], ids=["newer", "tie"]
+)
+async def test_tg66_a_delete_not_older_than_the_stored_post_removes_it(
+    repo: SqlPostRepository, stored: Post, delay: timedelta
+) -> None:
+    await repo.delete(stored.id, at=NOW + delay)
+
+    assert await repo.get_by_id(stored.id) is None
+
+
+async def test_tg66_a_delete_older_than_the_stored_post_is_stale(
+    repo: SqlPostRepository, stored: Post
+) -> None:
+    await repo.update(stored.edit("Editat després", at=NOW + timedelta(minutes=5)))
+    current = await repo.get_by_id(stored.id)
+
+    with pytest.raises(StaleWriteError) as error:
+        await repo.delete(stored.id, at=NOW + timedelta(minutes=1))
+
+    assert error.value.current == current
+    assert await repo.get_by_id(stored.id) == current
+
+
+async def test_tg66_a_delete_of_a_missing_post_is_not_found(
+    repo: SqlPostRepository,
+) -> None:
+    with pytest.raises(NotFoundError) as error:
+        await repo.delete(uuid.uuid7(), at=NOW)
+
+    assert error.value.code == POST_NOT_FOUND
+
+
+# --- races ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("newest_first", [True, False], ids=["newest", "oldest"])
+async def test_tg66_of_two_concurrent_updates_the_newest_wins(
+    repo: SqlPostRepository, stored: Post, newest_first: bool
+) -> None:
+    # La condició és dins l'UPDATE: sigui quin sigui l'ordre d'arribada, l'edició
+    # més nova queda desada i l'antiga, si arriba després, és STALE_WRITE.
+    newest = stored.edit("La més nova", at=NOW + timedelta(minutes=2))
+    oldest = stored.edit("La més antiga", at=NOW + timedelta(minutes=1))
+    writes = [newest, oldest] if newest_first else [oldest, newest]
+
+    results = await asyncio.gather(
+        *(repo.update(write) for write in writes), return_exceptions=True
+    )
+
+    assert all(isinstance(result, Post | StaleWriteError) for result in results), (
+        results
+    )
+    fetched = await repo.get_by_id(stored.id)
+    assert fetched is not None
+    assert fetched.text == "La més nova"
+    assert fetched.updated_at == NOW + timedelta(minutes=2)
+
+
+async def test_tg66_an_old_update_after_a_newer_one_is_stale(
+    repo: SqlPostRepository, stored: Post
+) -> None:
+    await repo.update(stored.edit("La més nova", at=NOW + timedelta(minutes=2)))
+
+    with pytest.raises(StaleWriteError):
+        await repo.update(stored.edit("La més antiga", at=NOW + timedelta(minutes=1)))
+
+    fetched = await repo.get_by_id(stored.id)
+    assert fetched is not None
+    assert fetched.text == "La més nova"
+
+
+# --- client_id ------------------------------------------------------------------
+
+
+async def test_tg66_two_concurrent_creates_with_the_same_client_id_store_one_post(
+    repo: SqlPostRepository,
+    engine: AsyncEngine,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    author = await _author(sessions)
+    event_id = await _event_id(engine)
+    client_id = uuid.uuid4()
+    one, two = (
+        Post.create(
+            event_id=event_id, author=author, text="Hola", now=NOW, client_id=client_id
+        )
+        for _ in range(2)
+    )
+
+    results = await asyncio.gather(repo.create(one), repo.create(two))
+
+    assert results[0].id == results[1].id
+    assert results[0].id in {one.id, two.id}
+    assert await _count(engine, client_id) == 1
+
+
+async def test_tg66_a_repeated_create_returns_the_stored_post(
+    repo: SqlPostRepository,
+    engine: AsyncEngine,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    author = await _author(sessions)
+    event_id = await _event_id(engine)
+    client_id = uuid.uuid4()
+    first = await repo.create(
+        Post.create(
+            event_id=event_id, author=author, text="Hola", now=NOW, client_id=client_id
+        )
+    )
+
+    again = await repo.create(
+        Post.create(
+            event_id=event_id, author=author, text="Hola", now=NOW, client_id=client_id
+        )
+    )
+
+    assert again.id == first.id
+    assert await _count(engine, client_id) == 1
+
+
+async def test_tg66_the_client_id_of_another_author_does_not_collide(
+    repo: SqlPostRepository,
+    engine: AsyncEngine,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    event_id = await _event_id(engine)
+    client_id = uuid.uuid4()
+
+    mine = await repo.create(
+        Post.create(
+            event_id=event_id,
+            author=await _author(sessions),
+            text="Hola",
+            now=NOW,
+            client_id=client_id,
+        )
+    )
+    theirs = await repo.create(
+        Post.create(
+            event_id=event_id,
+            author=await _author(sessions),
+            text="Hola",
+            now=NOW,
+            client_id=client_id,
+        )
+    )
+
+    assert mine.id != theirs.id
+    assert await _count(engine, client_id) == 2
+
+
+async def test_tg66_posts_without_client_id_never_collide(
+    repo: SqlPostRepository,
+    engine: AsyncEngine,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    author = await _author(sessions)
+    event_id = await _event_id(engine)
+
+    first = await repo.create(
+        Post.create(event_id=event_id, author=author, text="Hola", now=NOW)
+    )
+    second = await repo.create(
+        Post.create(event_id=event_id, author=author, text="Hola", now=NOW)
+    )
+
+    assert first.id != second.id
+    assert await repo.get_by_id(second.id) is not None

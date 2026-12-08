@@ -18,6 +18,12 @@ describe('ApodVideo (web)', () => {
     expect(frame.props.referrerPolicy).toBe('strict-origin-when-cross-origin');
   });
 
+  it('loads the frame credentialless so the cross-origin isolated page (COEP, TG-66) can embed it', async () => {
+    await render(<ApodVideo url={apodVideo.url} label={VIDEO_LABEL} onError={jest.fn()} />);
+
+    expect(screen.root!.props.credentialless).toBe('');
+  });
+
   it('reports a failed load so the screen can show its error text', async () => {
     const onError = jest.fn();
     await render(<ApodVideo url={apodVideo.url} label={VIDEO_LABEL} onError={onError} />);
