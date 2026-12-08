@@ -133,9 +133,12 @@ class PostAuthorResponse(BaseModel):
 
 class PostRevisionResponse(BaseModel):
     text: str = Field(..., description="Text nou, encara no publicat")
-    status: Literal["pending", "in_review"] = Field(
+    status: Literal["pending", "in_review", "rejected"] = Field(
         ...,
-        description="`pending` mentre s'avalua; `in_review` si la revisa una persona",
+        description=(
+            "`pending` mentre s'avalua; `in_review` si la revisa una persona; "
+            "`rejected` si una persona l'ha rebutjada (TG-812)"
+        ),
     )
 
 

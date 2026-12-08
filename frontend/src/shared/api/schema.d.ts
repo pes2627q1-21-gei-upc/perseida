@@ -2883,10 +2883,10 @@ export interface components {
       text: string;
       /**
        * Status
-       * @description `pending` mentre s'avalua; `in_review` si la revisa una persona
+       * @description `pending` mentre s'avalua; `in_review` si la revisa una persona; `rejected` si una persona l'ha rebutjada (TG-812)
        * @enum {string}
        */
-      status: 'pending' | 'in_review';
+      status: 'pending' | 'in_review' | 'rejected';
     };
     /**
      * PostStaleWriteProblem

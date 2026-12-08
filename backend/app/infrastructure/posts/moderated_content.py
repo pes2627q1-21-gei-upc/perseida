@@ -6,9 +6,21 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
-from app.domain.shared.moderation import Verdict
+from app.domain.posts.models import Post
+from app.domain.shared.moderation import ModerationStatus, Verdict
+from app.infrastructure.persistence.moderation_review import open_review_statement
 from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
 from app.infrastructure.posts.tables import PostRow
+
+_IN_REVIEW = ModerationStatus.IN_REVIEW
+
+
+def _in_review(post: Post) -> bool:
+    """Whether the post itself or its revision waits for a moderator."""
+    revision = post.pending_revision
+    if revision is not None:
+        return revision.status is _IN_REVIEW
+    return post.moderation_status is _IN_REVIEW
 
 
 class SqlModeratedPosts:
@@ -53,9 +65,8 @@ class SqlModeratedPosts:
             ).scalar_one_or_none()
             if row is None:
                 return
-            post = to_domain(row, author_name=None).apply_verdict(
-                item.version, verdict, now=now
-            )
+            before = to_domain(row, author_name=None)
+            post = before.apply_verdict(item.version, verdict, now=now)
             # The version condition repeats what the lock already guarantees
             # (decision of the review of task 3/8).
             await session.execute(
@@ -73,6 +84,9 @@ class SqlModeratedPosts:
                 )
                 .execution_options(synchronize_session=False)
             )
+            # Only a version that waited and now waits for a moderator.
+            if before.awaiting_verdict and _in_review(post):
+                await session.execute(open_review_statement(item, now, category))
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:
         async with self._session_factory() as session:

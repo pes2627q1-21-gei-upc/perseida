@@ -17,6 +17,7 @@ from sqlmodel import col
 
 from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
 from app.domain.shared.moderation import ModerationStatus, Verdict
+from app.infrastructure.persistence.moderation_review import open_review_statement
 
 # Messages are never edited: they are queued with version 1 (task 3/8).
 _MESSAGE_VERSION = 1
@@ -65,17 +66,20 @@ class SqlModeratedMessages:
         now: AwareDatetime,
         category: str | None = None,
     ) -> None:
-        status = ModerationStatus.PENDING.after(verdict).value
+        status = ModerationStatus.PENDING.after(verdict)
         content_id: uuid.UUID = item.content_id
         async with self._session_factory() as session, session.begin():
-            await session.execute(
+            resolved = await session.scalar(
                 update(self._table)
                 .where(
                     col(self._table.id) == content_id,
                     col(self._table.moderation_status) == _PENDING,
                 )
-                .values(moderation_status=status)
+                .values(moderation_status=status.value)
+                .returning(col(self._table.id))
             )
+            if resolved is not None and status is ModerationStatus.IN_REVIEW:
+                await session.execute(open_review_statement(item, now, category))
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:
         statement = select(col(self._author), col(self._table.moderation_status)).where(
