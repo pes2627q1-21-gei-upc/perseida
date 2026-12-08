@@ -1,8 +1,11 @@
 from datetime import UTC, datetime
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Depends
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.requests import HTTPConnection
 
 from app.application.stories.story_service import StoryService
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
@@ -17,6 +20,9 @@ def get_stories_settings() -> StoriesSettings:
     return StoriesSettings()
 
 
+StoriesSettingsDep = Annotated[StoriesSettings, Depends(get_stories_settings)]
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -28,7 +34,7 @@ def build_story_service(
 ) -> StoryService:
     """The story use cases over the lifespan resources (session factory, Redis).
 
-    Shared by the scheduler purge and, later, the HTTP provider (ADR-0017).
+    Shared by the scheduler purge and the HTTP provider (ADR-0017).
     """
     return StoryService(
         SqlStoryRepository(session_factory),
@@ -42,3 +48,13 @@ def build_story_service(
         LocalImageStore(settings.media_root, folder="stories"),
         now=_utc_now,
     )
+
+
+def get_story_service(
+    conn: HTTPConnection, settings: StoriesSettingsDep
+) -> StoryService:
+    state = conn.app.state
+    return build_story_service(state.session_factory, state.redis, settings)
+
+
+StoryServiceDep = Annotated[StoryService, Depends(get_story_service)]

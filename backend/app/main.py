@@ -95,6 +95,7 @@ from app.infrastructure.stories.dependencies import (
     build_story_service,
     get_stories_settings,
 )
+from app.infrastructure.stories.router import router as stories_router
 from app.infrastructure.streaks.router import router as streaks_router
 from app.infrastructure.supervision.router import router as supervision_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
@@ -327,6 +328,7 @@ def create_app() -> FastAPI:
     app.include_router(achievements_router, prefix="/api")
     app.include_router(outings_router, prefix="/api")
     app.include_router(posts_router, prefix="/api")
+    app.include_router(stories_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
     app.include_router(reports_admin_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
