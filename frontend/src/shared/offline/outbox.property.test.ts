@@ -131,6 +131,7 @@ async function run(commands: Command[], answers: Outcome[]): Promise<void> {
   firstId = lastId + 1;
 
   const sends: OutboxEntry[] = [];
+  const conflicts: number[] = [];
   const delivered = new Map<string, number>();
   let answer = 0;
   for (const action of ['create', 'update', 'delete'] as const) {
@@ -138,6 +139,7 @@ async function run(commands: Command[], answers: Outcome[]): Promise<void> {
       send: async (entry: OutboxEntry) => {
         sends.push(entry);
         const outcome = answers[answer++ % answers.length];
+        if (outcome === 'stale') conflicts.push(entry.id);
         if (outcome !== 'ok') throw failure(outcome);
         if (entry.idempotencyKey) {
           delivered.set(entry.idempotencyKey, (delivered.get(entry.idempotencyKey) ?? 0) + 1);
@@ -224,6 +226,7 @@ async function run(commands: Command[], answers: Outcome[]): Promise<void> {
     } else {
       const before = await allRows();
       const first = sends.length;
+      const firstConflict = conflicts.length;
       const failedBefore = new Set(
         before.filter((row) => row.status !== 'pending').map((row) => row.id),
       );
@@ -243,7 +246,14 @@ async function run(commands: Command[], answers: Outcome[]): Promise<void> {
       const other = (rows: Row[]) => rows.filter((row) => row.user_id !== cmd.user);
       expect(other(after)).toEqual(other(before));
 
-      // Removed by this drain: delivered, or answered with STALE_WRITE.
+      // PR 5b: a conflict is not removed, it stays failed with its code.
+      for (const id of conflicts.slice(firstConflict)) {
+        expect(after.find((row) => row.id === id)).toEqual(
+          expect.objectContaining({ status: 'failed', error_code: 'STALE_WRITE' }),
+        );
+      }
+
+      // Removed by this drain: delivered.
       succeeded[cmd.user].push(...ids.filter((id) => !after.some((row) => row.id === id)));
     }
   }

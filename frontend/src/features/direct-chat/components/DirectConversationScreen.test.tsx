@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { setConnection, UPDATED_AT, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { AppError } from '../../../shared/errors';
 import { DirectConversationScreen } from './DirectConversationScreen';
 
@@ -188,5 +189,20 @@ describe('TG-65 direct conversation safety and recovery', () => {
     await fireEvent.press(screen.getByRole('button', { name: /bloqueja/i }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(mockBlock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Direct conversation: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the history on screen was read', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), dataUpdatedAt: UPDATED_AT });
+    await setConnection(false);
+
+    await renderScreen();
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

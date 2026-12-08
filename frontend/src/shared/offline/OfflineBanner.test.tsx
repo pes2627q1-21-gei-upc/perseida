@@ -10,6 +10,7 @@ import ca from '../../../locales/ca.json';
 import en from '../../../locales/en.json';
 import es from '../../../locales/es.json';
 import i18n from '../i18n';
+import * as db from './db';
 import { OfflineBanner } from './OfflineBanner';
 
 type NetworkState = { isConnected?: boolean; isInternetReachable?: boolean };
@@ -142,6 +143,36 @@ describe('OfflineBanner on iOS (TG-66 #789, criteri 1)', () => {
 
     expect(screen.getByText(message())).toBeOnTheScreen();
     expect(announce).not.toHaveBeenCalled();
+    await unmount();
+  });
+});
+
+describe('OfflineBanner without persistent storage (TG-66 #794, PR 5b)', () => {
+  // The web without cross-origin isolation keeps the outbox in memory: the notice must not
+  // promise that what is done will be kept.
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('shows the text of the volatile storage', async () => {
+    jest.spyOn(db, 'isOfflineStoragePersistent').mockReturnValue(false);
+    network.setNetworkState(OFFLINE);
+
+    const { unmount } = await renderBanner();
+
+    expect(screen.getByText(i18n.t('offline.bannerVolatile'))).toBeOnTheScreen();
+    expect(screen.queryByText(message())).toBeNull();
+    await unmount();
+  });
+
+  it('keeps the usual text with persistent storage', async () => {
+    jest.spyOn(db, 'isOfflineStoragePersistent').mockReturnValue(true);
+    network.setNetworkState(OFFLINE);
+
+    const { unmount } = await renderBanner();
+
+    expect(screen.getByText(message())).toBeOnTheScreen();
+    expect(screen.queryByText(i18n.t('offline.bannerVolatile'))).toBeNull();
     await unmount();
   });
 });

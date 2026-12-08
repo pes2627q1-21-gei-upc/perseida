@@ -4,6 +4,7 @@ import { AccessibilityInfo, Image, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { apodImage, apodVideo, jsonResponse, problemResponse } from '../../../../__mocks__/apod';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import ApodScreen from '../../../app/(app)/apod';
 import i18n from '../../../shared/i18n';
 import { formatApodDate } from '../formatApodDate';
@@ -380,5 +381,23 @@ describe('keepInPlayer', () => {
 
     expect(keepInPlayer(request('intent://evil.example#Intent;end'), video)).toBe(false);
     expect(openURL).not.toHaveBeenCalled();
+  });
+});
+
+describe('APOD: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(apodImage));
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByText(apodImage.title);
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

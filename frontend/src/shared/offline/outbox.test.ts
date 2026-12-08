@@ -757,7 +757,9 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
 
         await expect(outbox.drain('u1')).resolves.toBeUndefined();
 
-        expect((await rows(loaded)).filter((row) => row.status === 'sending')).toEqual([]);
+        expect((await rows(loaded)).map((row) => [row.status, row.error_code])).toEqual([
+          ['failed', 'STALE_WRITE'],
+        ]);
       });
 
       it('the retry timer leaves no unhandled rejection when the store fails', async () => {
@@ -948,7 +950,7 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
     });
 
     describe('with a 409 STALE_WRITE', () => {
-      it('removes the operation, hands current to the executor, tells the subscribers and goes on', async () => {
+      it('keeps the operation failed, hands current to the executor, tells the subscribers and goes on', async () => {
         const { outbox, AppError } = loaded;
         const { sent, executor } = recorder([errors(AppError).stale()]);
         outbox.registerExecutor('outing.update', executor);
@@ -965,7 +967,10 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
         );
         expect(events).toContainEqual(expect.objectContaining({ type: 'stale', current: CURRENT }));
         expect(sent).toHaveLength(2);
-        expect(await rows(loaded)).toEqual([]);
+        // PR 5b: the conflict stays in the list until the person discards it.
+        expect(
+          (await rows(loaded)).map((row) => [row.resource_key, row.status, row.error_code]),
+        ).toEqual([['o1', 'failed', 'STALE_WRITE']]);
       });
     });
   });
@@ -1082,7 +1087,9 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
       await expect(outbox.drain('u1')).resolves.toBeUndefined();
 
       expect(events).toContainEqual(expect.objectContaining({ type: 'stale', current: CURRENT }));
-      expect(await rows(loaded)).toEqual([]);
+      expect((await rows(loaded)).map((row) => [row.status, row.error_code])).toEqual([
+        ['failed', 'STALE_WRITE'],
+      ]);
     });
   });
 
@@ -1669,6 +1676,114 @@ describe.each<Store>(['sqlite', 'memory'])(
           ['u2', 'sending'],
         ]);
       });
+    });
+  },
+);
+
+describe.each<Store>(['sqlite', 'memory'])(
+  'the outbox on %s: pending, failed and conflicts (TG-66 #794, PR 5b)',
+  (store) => {
+    beforeEach(() => {
+      loaded = loadStore(store);
+    });
+
+    async function insertThree() {
+      const contract = contractStoreOf(loaded);
+      const first = await contract.insert(
+        newEntry({ status: 'failed', errorCode: 'STALE_WRITE', payload: { n: 1 } }),
+      );
+      await contract.insert(newEntry({ userId: 'u2', payload: { n: 2 } }));
+      const second = await contract.insert(
+        newEntry({ kind: 'chat.message', status: 'sending', payload: { n: 3 } }),
+      );
+      const third = await contract.insert(newEntry({ resourceKey: null, payload: { n: 4 } }));
+      return [first, second, third];
+    }
+
+    // `sending` rows go back to pending when SQLite is opened, not on a later read.
+    it('list gives every operation of the person, the oldest first, and none of another', async () => {
+      const mine = await insertThree();
+
+      expect(await loaded.outbox.list('u1')).toEqual(mine);
+      expect((await loaded.outbox.list('u2')).map((entry) => entry.payload)).toEqual([{ n: 2 }]);
+      expect(await loaded.outbox.list('u3')).toEqual([]);
+    });
+
+    it('the store lists the operations of the person', async () => {
+      const mine = await insertThree();
+
+      expect(await contractStoreOf(loaded).list('u1')).toEqual(mine);
+    });
+
+    it('retry does nothing with a conflict (STALE_WRITE)', async () => {
+      const { outbox } = loaded;
+      const entry = await contractStoreOf(loaded).insert(
+        newEntry({ status: 'failed', errorCode: 'STALE_WRITE', attempts: 2 }),
+      );
+      const executor = executorWith(async () => undefined, { maxAttempts: 3 });
+      registerWith(outbox, 'post.create', executor);
+      const listener = jest.fn();
+      outbox.subscribe(listener);
+
+      await outbox.retry('u1', entry.id);
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(listener).not.toHaveBeenCalled();
+      expect((await rows(loaded)).map((row) => [row.status, row.error_code, row.attempts])).toEqual(
+        [['failed', 'STALE_WRITE', 2]],
+      );
+    });
+
+    it('discard invalidates the queries of the operation, to undo what was shown at once', async () => {
+      const { outbox, invalidateQueries } = loaded;
+      const { executor } = recorder();
+      outbox.registerExecutor('outing.update', executor);
+      const entry = await outbox.enqueue('u1', {
+        kind: 'outing.update',
+        resourceKey: 'o1',
+        payload: { title: 'x' },
+      });
+
+      await outbox.discard('u1', entry!.id);
+
+      expect(executor.invalidates).toHaveBeenCalledWith(
+        expect.objectContaining({ id: entry!.id, resourceKey: 'o1', payload: { title: 'x' } }),
+      );
+      expect(invalidateQueries.mock.calls).toEqual([[{ queryKey: ['outings', 'o1'] }]]);
+      expect(await rows(loaded)).toEqual([]);
+    });
+
+    it('discard without an executor only removes the operation', async () => {
+      const { outbox, invalidateQueries } = loaded;
+      const entry = await outbox.enqueue('u1', {
+        kind: 'demo.write',
+        resourceKey: 'd1',
+        payload: {},
+      });
+
+      await expect(outbox.discard('u1', entry!.id)).resolves.toBeUndefined();
+
+      expect(invalidateQueries).not.toHaveBeenCalled();
+      expect(await rows(loaded)).toEqual([]);
+    });
+
+    it('discard of a row that is not of the person does not fail nor invalidate', async () => {
+      const { outbox, invalidateQueries } = loaded;
+      const { executor } = recorder();
+      outbox.registerExecutor('outing.update', executor);
+      const entry = await outbox.enqueue('u1', {
+        kind: 'outing.update',
+        resourceKey: 'o1',
+        payload: {},
+      });
+
+      await expect(outbox.discard('u2', entry!.id)).resolves.toBeUndefined();
+      await expect(outbox.discard('u1', entry!.id + 100)).resolves.toBeUndefined();
+
+      expect(executor.invalidates).not.toHaveBeenCalled();
+      expect(invalidateQueries).not.toHaveBeenCalled();
+      expect(await rows(loaded)).toHaveLength(1);
     });
   },
 );

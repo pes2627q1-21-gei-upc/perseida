@@ -13,6 +13,7 @@ import { jsonResponse } from '../../../../__mocks__/apod';
 import { EVENT_ID, makeMessage, makeSubscribedEvent, PAU } from '../../../../__mocks__/chat';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { mockUserProfile } from '../../../../__mocks__/profile';
+import { setConnection, UPDATED_AT, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { AppError } from '../../../shared/errors';
 import { spacing } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -584,5 +585,19 @@ describe('ChatRoomScreen: keyboard (TG-469)', () => {
     expect(screen.getByTestId('chat-composer')).toHaveStyle({
       paddingBottom: spacing.sm + SAFE_AREA.insets.bottom,
     });
+  });
+});
+
+describe('Chat room: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the history on screen was read', async () => {
+    await setConnection(false);
+
+    await renderScreen({ dataUpdatedAt: UPDATED_AT } as Partial<RoomLive>);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

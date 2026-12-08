@@ -651,3 +651,13 @@ describe('useRoomLive: haptics (TG-469)', () => {
     expect(messageItems(result.current.items)[0]?.message.id).toBe(ACK.id);
   });
 });
+
+describe('useRoomLive: when the history was read (TG-66 #793, PR 5b)', () => {
+  it('gives the time of the history, for «updated on»', async () => {
+    const { result } = await mountRoom();
+
+    const readAt = client.getQueryState(chatKeys.messages(EVENT_ID))?.dataUpdatedAt;
+    expect(readAt).toBeGreaterThan(0);
+    expect(result.current.dataUpdatedAt).toBe(readAt);
+  });
+});
