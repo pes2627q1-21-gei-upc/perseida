@@ -45,3 +45,5 @@ Una execució local de Stryker restringida a les línies canviades d'aquests fit
 ## Lliçó
 
 Quan una PR afegeix lògica condicional (no només atributs), escriure els tests **abans** i mesurar els mutants del diff en local amb `--mutate` sobre aquestes línies abans de pujar-la. Una nota: amb `--mutate` repetit només s'aplica l'últim; cal passar la llista separada per comes.
+
+Aplicada a la skill `testing-mutation` (secció «Frontend en PR apilades»).
