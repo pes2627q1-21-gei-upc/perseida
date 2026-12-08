@@ -794,6 +794,7 @@ def test_tg81_t6_the_openapi_post_schema_has_the_state_and_the_revision() -> Non
     status = post["properties"]["moderation_status"]
     if "$ref" in status:
         status = components[status["$ref"].rsplit("/", 1)[-1]]
-    assert set(status["enum"]) == {"pending", "in_review", "approved"}
+    # TG-812 criteri 4: l'autora veu la seva publicacio rebutjada
+    assert set(status["enum"]) == {"pending", "in_review", "approved", "rejected"}
     options = post["properties"]["pending_revision"]["anyOf"]
     assert {"type": "null"} in options
