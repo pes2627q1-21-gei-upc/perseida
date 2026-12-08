@@ -6424,6 +6424,15 @@ export interface operations {
           'application/json': components['schemas']['StoryResponse'];
         };
       };
+      /** @description El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
       401: {
         headers: {

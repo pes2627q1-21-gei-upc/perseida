@@ -148,6 +148,9 @@ async def _read_image(request: Request) -> bytes:
         for name in form:
             if name != "image":
                 raise _invalid_field(name, "extra_forbidden", "Unknown form part")
+        # As in the posts: a repeated part is refused, never one of them dropped.
+        if len(form.getlist("image")) > 1:
+            raise _invalid_field("image", "too_long", "Part must appear only once")
         image = form.get("image")
         if image is None:
             raise _invalid_field("image", "missing", "Field required")
@@ -173,6 +176,10 @@ async def _read_image(request: Request) -> bytes:
     openapi_extra=_CREATE_BODY,
     responses={
         **_SESSION_ERRORS,
+        400: _problem(
+            "El cos no es pot llegir: codificació no vàlida, o un formulari amb més "
+            "d'un fitxer o amb camps de més."
+        ),
         404: _EVENT_NOT_FOUND,
         413: _problem(f"La imatge passa de {_MB} MB (`{IMAGE_TOO_LARGE}`)."),
         422: _problem(

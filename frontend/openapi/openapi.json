@@ -4066,6 +4066,16 @@
               }
             }
           },
+          "400": {
+            "description": "El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "L'esdeveniment no existeix (`EVENT_NOT_FOUND`).",
             "content": {
