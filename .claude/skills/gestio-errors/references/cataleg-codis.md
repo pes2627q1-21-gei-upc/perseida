@@ -254,6 +254,17 @@ Els llança el client del servei `moderation`; cap endpoint no els retorna encar
 5. Clau i18n al frontend + test de presència dels 3 idiomes.
 6. Fila a aquesta taula.
 
+## Codis dels seguiments (TG-62)
+
+Textos pendents d'aprovar per la persona responsable (cal preguntar-los abans de fusionar). `USER_NOT_FOUND` (404) és el de la secció del xat directe.
+
+| Code | Status | Classe / origen | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `CANNOT_FOLLOW_SELF` | 422 | `BusinessRuleViolation` | Sí | (pendent, preguntar) | (pendent) | (pendent) | domain/follows (`Follow.create`: seguir-se a un mateix; `POST /api/users/{user_id}/follow`; TG-62) |
+| `USER_NOT_FOLLOWABLE` | 422 | `BusinessRuleViolation` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/follows (`ensure_followable`: el compte a seguir és suspès o bandejat; TG-62) |
+| `FOLLOW_BLOCKED` | 422 | `BusinessRuleViolation` | No | (pendent, preguntar) | (pendent) | (pendent) | application/follows (algun dels dos usuaris bloqueja l'altre; el text no ha de revelar qui bloqueja; TG-62) |
+| `INVALID_FOLLOW_CURSOR` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | application/follows (cursor de `GET /api/users/{user_id}/followers` o `/following` que l'API no ha emès; TG-62) |
+
 ## Errors d'APIs externes (a decidir amb l'humà per cada proveïdor)
 
 | Proveïdor | Si cau, amb cache | Si cau, sense cache |
