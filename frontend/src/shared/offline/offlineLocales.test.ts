@@ -19,6 +19,7 @@ const KINDS = [
   'subscription_subscribe',
   'subscription_unsubscribe',
   'quiz_answer',
+  'follow_set',
 ];
 
 const KEYS = [
@@ -61,4 +62,15 @@ describe.each(LOCALES)('offline texts of PR 5b in %s (TG-66)', (_, locale) => {
       }
     },
   );
+});
+
+/** TG-62: the text of the follows in the queue, in each language. */
+describe('the pending follow (TG-62)', () => {
+  it.each([
+    ['ca', ca, 'Seguir o deixar de seguir'],
+    ['es', es, 'Seguir o dejar de seguir'],
+    ['en', en, 'Follow or unfollow'],
+  ] as const)('%s says «%s»', (_name, locale, text) => {
+    expect(read(locale, 'offline.pending.kind.follow_set')).toBe(text);
+  });
 });
