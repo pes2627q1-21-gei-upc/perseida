@@ -310,7 +310,12 @@ describe('FollowButton: the satellite (TG-62)', () => {
     await act(async () => {
       view.unmount();
     });
-    expect(clear.mock.calls.some(([id]) => Number(id) === Number(timer))).toBe(true);
+    const cleared = clear.mock.calls.some(([id]) => Number(id) === Number(timer));
+    // Put the real timers back: a spy left on the globals leaks into the next tests (Stryker's
+    // runner, which reuses the process, then loses `setTimeout` altogether).
+    set.mockRestore();
+    clear.mockRestore();
+    expect(cleared).toBe(true);
   });
 
   it('does not orbit when stopping to follow', async () => {
