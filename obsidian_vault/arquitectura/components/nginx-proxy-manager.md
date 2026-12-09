@@ -75,7 +75,7 @@ Pàgina principal, política de privacitat i condicions del servei que Google de
 
 A la web, `expo-sqlite` fa servir WASM i un worker amb `SharedArrayBuffer`, i això només funciona si la pàgina està aïllada (`crossOriginIsolated === true`). El bloc `location ^~ /admin/` de `static.conf` porta:
 
-- `Cross-Origin-Opener-Policy: same-origin` (ja hi era) i `Cross-Origin-Embedder-Policy: credentialless`. Es fa servir `credentialless` i no `require-corp` perquè les imatges de l'APOD, les tessel·les del mapa i els avatars de Google no envien CORP (decisió de Raquel, 04/12/2026).
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups` i `Cross-Origin-Embedder-Policy: credentialless`. COOP no és `same-origin` perquè la finestra emergent del login amb Google perdria `window.opener` i l'app no rebria el token; la ruta `location = /admin/oauth/callback`, on torna la finestra, no envia cap COOP (TG-849, [[2026-12-09-tg-849-coop-trenca-el-login-amb-google-a-la-web]]). Es fa servir `credentialless` i no `require-corp` perquè les imatges de l'APOD, les tessel·les del mapa i els avatars de Google no envien CORP (decisió de Raquel, 04/12/2026).
 - A la CSP: `'wasm-unsafe-eval'` a `script-src` i `worker-src 'self' blob:`. Amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des d'un `blob:`. Sense `worker-src`, la base es queda penjada sense cap error a la consola. Continua sense permetre cap script inline ni de tercers.
 - `.wasm` es serveix com a `application/wasm`: el `mime.types` d'NPM 2.12.3 no el té.
 - L'iframe de YouTube de l'APOD porta l'atribut `credentialless`, perquè YouTube no envia COEP.

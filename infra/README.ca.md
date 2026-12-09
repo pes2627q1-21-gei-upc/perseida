@@ -522,7 +522,8 @@ Test: `bash infra/scripts/test-admin-dist.sh` (cal Docker; la CI l'executa al jo
 
 L'app guarda una base de dades SQLite local també a la web (React Native Web, el mateix paquet que el panell d'administració). `expo-sqlite` executa SQLite com a WebAssembly en un worker i necessita `SharedArrayBuffer`, així que la pàgina ha d'estar aïllada entre orígens. El bloc `location ^~ /admin/` de `nginx-proxy-manager/static.conf` hi afegeix:
 
-- `Cross-Origin-Embedder-Policy: credentialless` (al costat del `Cross-Origin-Opener-Policy: same-origin` que ja hi era). `credentialless`, no `require-corp`: les imatges de tercers sense `Cross-Origin-Resource-Policy` (APOD, tessel·les del mapa, avatars de Google) es continuen carregant, només que sense galetes. Safari no suporta `credentialless`: allà la pàgina no queda aïllada.
+- `Cross-Origin-Embedder-Policy: credentialless` (al costat del `Cross-Origin-Opener-Policy: same-origin-allow-popups`). `credentialless`, no `require-corp`: les imatges de tercers sense `Cross-Origin-Resource-Policy` (APOD, tessel·les del mapa, avatars de Google) es continuen carregant, només que sense galetes. Safari no suporta `credentialless`: allà la pàgina no queda aïllada.
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups`, no `same-origin` (TG-849): amb `same-origin`, la finestra emergent del login amb Google perd `window.opener` en passar per accounts.google.com i l'app no rep el token. La ruta `location = /admin/oauth/callback`, on torna la finestra, no envia cap COOP (repeteix la resta de capçaleres, perquè un `add_header` en un `location` substitueix els heretats).
 - `'wasm-unsafe-eval'` a `script-src`: permet compilar WebAssembly; `eval()` continua bloquejat.
 - `worker-src 'self' blob:`: amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des d'un URL `blob:`, que `script-src` no permet; sense aquesta directiva la base no s'obre mai i no surt cap error. Només afecta els workers.
 - Un `location ~* \.wasm$` niat que serveix els `.wasm` com a `application/wasm`: el `mime.types` de la imatge de NPM no té `wasm` i els enviaria com a `application/octet-stream`. Un `.wasm` que no és al paquet dona 404.
@@ -533,7 +534,7 @@ En desenvolupament, `frontend/metro.config.js` envia les mateixes dues capçaler
 
 ```bash
 curl -sI https://perseida.duckdns.org:40431/admin/ | grep -i '^cross-origin'
-# Cross-Origin-Opener-Policy: same-origin
+# Cross-Origin-Opener-Policy: same-origin-allow-popups
 # Cross-Origin-Embedder-Policy: credentialless
 curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "script-src [^;]*"
 # script-src 'self' 'wasm-unsafe-eval'
