@@ -143,6 +143,23 @@ class SqlFollowRepository:
             async with self._session_factory() as session:
                 return list((await session.scalars(statement)).all())
 
+    async def is_following(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> bool:
+        statement = select(
+            select(col(FollowRow.id))
+            .join(UserRow, col(UserRow.id) == col(FollowRow.followed_id))
+            .where(
+                col(FollowRow.follower_id) == follower_id,
+                col(FollowRow.followed_id) == followed_id,
+                *_is_visible(),
+            )
+            .exists()
+        )
+        with database_errors():
+            async with self._session_factory() as session:
+                return bool(await session.scalar(statement))
+
     async def list_followers(
         self,
         user_id: uuid.UUID,

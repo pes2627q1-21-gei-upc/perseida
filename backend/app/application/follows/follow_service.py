@@ -139,10 +139,8 @@ class FollowService:
         """Return the counters of ``user_id`` and whether the session follows it."""
         actor = await self._get_active(google_sub)
         counts = await self._follows.counts(user_id)
-        followed = await self._follows.following_ids(actor.id)
-        return PublicFollowStats(
-            counts.followers, counts.following, user_id in followed
-        )
+        following = await self._follows.is_following(actor.id, user_id)
+        return PublicFollowStats(counts.followers, counts.following, following)
 
     async def _record_totals(
         self, follower_id: uuid.UUID, followed_id: uuid.UUID

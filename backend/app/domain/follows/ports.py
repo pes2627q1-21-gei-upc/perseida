@@ -53,6 +53,18 @@ class FollowRepository(Protocol):
         """
         ...
 
+    async def is_following(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> bool:
+        """Tell whether ``follower_id`` follows ``followed_id``.
+
+        A followed account that is deleted, suspended or banned does not count.
+
+        Raises:
+            ExternalServiceError: if the database is unavailable.
+        """
+        ...
+
     async def list_followers(
         self,
         user_id: uuid.UUID,
