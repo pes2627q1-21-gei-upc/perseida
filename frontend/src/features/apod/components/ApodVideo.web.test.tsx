@@ -88,7 +88,36 @@ describe('ApodVideo (web)', () => {
       expect(screen.root!.props.src).toBeUndefined();
       fireEvent.press(screen.getByText(OPEN_VIDEO));
 
-      expect(openURL).toHaveBeenCalledWith(apodVideo.url);
+      // The embed URL only works inside a frame (YouTube answers error 153 as a page): the link
+      // goes to the watch page of the same video (TG-832).
+      expect(openURL).toHaveBeenCalledWith('https://www.youtube.com/watch?v=abc123');
+    });
+
+    it('links to the watch page without the embed parameters', async () => {
+      stubIframes({ isolated: true, credentialless: false });
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      await render(
+        <ApodVideo
+          url="https://www.youtube.com/embed/aqz-KE-bpKQ?rel=0&autoplay=1"
+          label={VIDEO_LABEL}
+          onError={jest.fn()}
+        />,
+      );
+
+      fireEvent.press(screen.getByText(OPEN_VIDEO));
+
+      expect(openURL).toHaveBeenCalledWith('https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+    });
+
+    it('opens a YouTube URL that is not an embed as it is', async () => {
+      stubIframes({ isolated: true, credentialless: false });
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      const url = 'https://www.youtube.com/watch?v=abc123';
+      await render(<ApodVideo url={url} label={VIDEO_LABEL} onError={jest.fn()} />);
+
+      fireEvent.press(screen.getByText(OPEN_VIDEO));
+
+      expect(openURL).toHaveBeenCalledWith(url);
     });
 
     it('names the video in the accessible name of the link, starting with the visible text', async () => {
