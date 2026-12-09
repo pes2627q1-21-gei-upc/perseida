@@ -104,6 +104,90 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/users/me/following/ids': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Ids dels usuaris que segueixo
+     * @description Retorna tots els ids que segueix l'usuari de la sessió.
+     */
+    get: operations['list_my_following_ids'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/{user_id}/follow': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Segueix un usuari
+     * @description Idempotent: seguir qui ja se segueix també és un èxit.
+     */
+    post: operations['follow_user'];
+    /**
+     * Deixa de seguir un usuari
+     * @description Idempotent: no importa si no se seguia o si l'usuari ja no existeix.
+     */
+    delete: operations['unfollow_user'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/{user_id}/followers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Seguidors d'un usuari
+     * @description Pàgina per cursor, el seguiment més nou primer.
+     */
+    get: operations['list_followers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/{user_id}/following': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Usuaris que segueix un usuari
+     * @description Pàgina per cursor, el seguiment més nou primer.
+     */
+    get: operations['list_following'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/users/me': {
     parameters: {
       query?: never;
@@ -137,7 +221,7 @@ export interface paths {
     };
     /**
      * Perfil públic d'un usuari
-     * @description Retorna les dades públiques d'un usuari (sense correu, idioma ni rol). Requereix sessió.
+     * @description Retorna les dades públiques d'un usuari (sense correu, idioma ni rol), amb els seus seguidors i seguits i si la sessió el segueix. Requereix sessió.
      */
     get: operations['get_public_user'];
     put?: never;
@@ -1969,6 +2053,56 @@ export interface components {
        */
       type: string;
     };
+    /** FollowItemResponse */
+    FollowItemResponse: {
+      /**
+       * Id
+       * @description Identificador de l'usuari (UUID)
+       */
+      id: string;
+      /**
+       * Display Name
+       * @description Nom del perfil de Google
+       */
+      display_name: string | null;
+      /**
+       * Avatar Url
+       * @description Avatar del perfil de Google
+       */
+      avatar_url: string | null;
+      /**
+       * Followed At
+       * Format: date-time
+       * @description Quan es va seguir (UTC)
+       */
+      followed_at: string;
+      /**
+       * Is Following
+       * @description Si l'usuari de la sessió segueix aquest usuari
+       */
+      is_following: boolean;
+    };
+    /** FollowPageResponse */
+    FollowPageResponse: {
+      /**
+       * Items
+       * @description Usuaris de la pàgina
+       */
+      items: components['schemas']['FollowItemResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor de la pàgina següent; null a l'última
+       */
+      next_cursor: string | null;
+    };
+    /** FollowingIdsResponse */
+    FollowingIdsResponse: {
+      /**
+       * Ids
+       * @description Ids dels usuaris que segueix la sessió, el més nou primer
+       */
+      ids: string[];
+    };
     /** GoogleLoginRequest */
     GoogleLoginRequest: {
       /**
@@ -2800,6 +2934,21 @@ export interface components {
        * @description Data d'alta del compte (UTC)
        */
       created_at: string;
+      /**
+       * Followers Count
+       * @description Seguidors (només comptes actius)
+       */
+      followers_count: number;
+      /**
+       * Following Count
+       * @description Seguits (només comptes actius)
+       */
+      following_count: number;
+      /**
+       * Is Following
+       * @description Si l'usuari de la sessió segueix aquest usuari
+       */
+      is_following: boolean;
     };
     /** PushTestRequest */
     PushTestRequest: {
@@ -3659,6 +3808,322 @@ export interface operations {
         };
       };
       /** @description No es pot revocar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_my_following_ids: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Els ids, el seguiment més nou primer. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FollowingIdsResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  follow_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Seguit. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID (`VALIDATION_ERROR`), un mateix (`CANNOT_FOLLOW_SELF`), un compte suspès o expulsat (`USER_NOT_FOLLOWABLE`) o un bloqueig (`FOLLOW_BLOCKED`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  unfollow_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ja no se segueix. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_followers: {
+    parameters: {
+      query?: {
+        /** @description Usuaris per pàgina (1-100). */
+        limit?: number;
+        /** @description `next_cursor` de la pàgina anterior; sense ell, la primera. */
+        cursor?: string | null;
+      };
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de seguidors. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FollowPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_FOLLOW_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-100 (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_following: {
+    parameters: {
+      query?: {
+        /** @description Usuaris per pàgina (1-100). */
+        limit?: number;
+        /** @description `next_cursor` de la pàgina anterior; sense ell, la primera. */
+        cursor?: string | null;
+      };
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina d'usuaris seguits. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FollowPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_FOLLOW_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-100 (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
       503: {
         headers: {
           [name: string]: unknown;
