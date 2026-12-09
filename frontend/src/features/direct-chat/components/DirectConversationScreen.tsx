@@ -97,7 +97,10 @@ export function DirectConversationScreen({
     ? t('directChat.room.typing', { name: otherUser.displayName })
     : undefined;
   useAnnounceOnIos(typingNotice);
-  useAnnounceOnIos(live.status === 'reconnecting' ? t('chat.room.reconnecting') : undefined);
+  let connectionNotice: string | undefined;
+  if (live.status === 'reconnecting') connectionNotice = t('chat.room.reconnecting');
+  else if (live.status === 'closed') connectionNotice = t('chat.room.connection.closed');
+  useAnnounceOnIos(connectionNotice);
   const statusTexts = {
     loadingLabel: t('directChat.room.loading'),
     retry: t('chat.retry'),
@@ -175,6 +178,10 @@ export function DirectConversationScreen({
         </ActionSurface>
         {live.status === 'closed' && (
           <ActionSurface>
+            {/* A polite live region: what is queued does not go out until it reconnects (WCAG 4.1.3). */}
+            <Text accessibilityLiveRegion="polite" style={styles.text}>
+              {t('chat.room.connection.closed')}
+            </Text>
             <QuietButton label={t('chat.room.reconnect')} onPress={live.reconnect} />
           </ActionSurface>
         )}
