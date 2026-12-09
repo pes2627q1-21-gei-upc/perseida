@@ -37,6 +37,8 @@ export interface OutboxStore {
   merge(userId: string, id: number, payload: Record<string, unknown>): Promise<boolean>;
   /** Removes a create only if it is still pending and never tried. */
   removeUntried(userId: string, id: number): Promise<boolean>;
+  /** Removes the operations of the kind over the resource that are pending and never tried. */
+  removeUntriedOfKind(userId: string, resourceKey: string, kind: string): Promise<void>;
   remove(userId: string, id: number): Promise<void>;
   /** Removes every operation over the resource. */
   removeResource(userId: string, resourceKey: string): Promise<void>;
@@ -151,6 +153,15 @@ export const sqliteOutboxStore: OutboxStore = {
       [userId, id],
     );
     return changes > 0;
+  },
+
+  async removeUntriedOfKind(userId, resourceKey, kind) {
+    const db = await openOfflineDb();
+    await db.runAsync(
+      `DELETE FROM outbox WHERE user_id = ? AND resource_key = ? AND kind = ?
+         AND status = 'pending' AND attempts = 0`,
+      [userId, resourceKey, kind],
+    );
   },
 
   async remove(userId, id) {

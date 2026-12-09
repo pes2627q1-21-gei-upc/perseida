@@ -26,6 +26,11 @@ export interface OutboxOperation {
   resourceKey: string | null;
   payload: Record<string, unknown>;
   idempotencyKey?: string | null;
+  /**
+   * «The last one wins» (TG-62): the rows of the same kind and resource that were never tried are
+   * replaced by this one. The ones already tried or on their way are kept and this goes behind.
+   */
+  supersede?: boolean;
 }
 
 export interface OutboxExecutor {
@@ -113,6 +118,9 @@ export async function enqueue(
   operation: OutboxOperation,
 ): Promise<OutboxEntry | null> {
   const { kind, resourceKey, payload } = operation;
+  if (operation.supersede && resourceKey !== null) {
+    await store.removeUntriedOfKind(userId, resourceKey, kind);
+  }
   const create =
     resourceKey !== null && !kind.endsWith('.create')
       ? await store.untriedCreate(userId, resourceKey)
