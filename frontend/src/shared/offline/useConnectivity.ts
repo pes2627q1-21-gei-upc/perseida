@@ -7,6 +7,8 @@ import {
 } from 'expo-network';
 import { useEffect } from 'react';
 
+import { logOfflineError } from './logOfflineError';
+
 export type Connectivity = 'online' | 'offline';
 
 // While the state is still unknown it counts as online, so no false notice shows.
@@ -22,7 +24,9 @@ function connectOnlineManager(): void {
   onlineManagerConnected = true;
   onlineManager.setEventListener((setOnline) => {
     const update = (state: NetworkState) => setOnline(toConnectivity(state) === 'online');
-    void getNetworkStateAsync().then(update);
+    getNetworkStateAsync()
+      .then(update)
+      .catch((error: unknown) => logOfflineError('NETWORK_STATE_READ_FAILED', error));
     const subscription = addNetworkStateListener(update);
     return () => subscription.remove();
   });
