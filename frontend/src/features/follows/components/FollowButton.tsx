@@ -23,6 +23,7 @@ interface Props {
   user: FollowTarget;
 }
 
+// Stryker disable all: decorative geometry and animation of the satellite, nothing observable.
 /** A small satellite that goes once around the icon (so-i-moviment.md): decorative and short. */
 function Orbit({ size, color }: { size: number; color: string }) {
   const turn = useSharedValue(0);
@@ -41,6 +42,7 @@ function Orbit({ size, color }: { size: number; color: string }) {
     </Animated.View>
   );
 }
+// Stryker restore all
 
 /**
  * The «Segueix» button of a user (TG-62). Not following it is the gel action; following it is a
@@ -70,6 +72,7 @@ export function FollowButton({ user }: Props) {
   const size = theme.iconSizes.sm;
 
   const follow = () => {
+    // Stryker disable next-line ConditionalExpression: defensive guard; GelButton ignores taps while busy.
     if (!known) return;
     toggle();
     void hapticSuccess();
@@ -84,11 +87,13 @@ export function FollowButton({ user }: Props) {
 
   const Icon = isFollowing ? UserCheck : UserPlus;
   const icon = (
+    // Stryker disable next-line ArrayDeclaration,ObjectLiteral: icon size, visual only.
     <View style={[styles.icon, { width: size, height: size }]}>
       {celebrating && !calm && <Orbit size={size} color={theme.colors.brand} />}
       {celebrating && calm && (
         <View
           testID="follow-done"
+          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: ring style, visual only.
           style={[styles.ring, { borderColor: theme.colors.brand, borderRadius: theme.radii.pill }]}
         />
       )}
@@ -101,6 +106,7 @@ export function FollowButton({ user }: Props) {
   );
 
   return (
+    // Stryker disable next-line ArrayDeclaration,ObjectLiteral: gap, visual only.
     <View style={[styles.root, { gap: theme.spacing.sm }]}>
       {isFollowing ? (
         <QuietButton
@@ -123,8 +129,10 @@ export function FollowButton({ user }: Props) {
       {isPending && (
         <View accessibilityLiveRegion="polite">
           <Text
+            // Stryker disable next-line ArrayDeclaration: caption style, visual only.
             style={[
               theme.typography.caption,
+              // Stryker disable next-line ObjectLiteral,StringLiteral: text alignment, visual only.
               { color: theme.colors.text.primary, textAlign: 'center' },
             ]}
           >

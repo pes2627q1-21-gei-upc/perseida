@@ -101,6 +101,7 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
                 testID="public-profile-avatar"
                 uri={user.avatar_url}
                 name={user.display_name ?? ''}
+                // Stryker disable next-line ArithmeticOperator: avatar size, visual only.
                 size={touch.min * 1.5}
               />
               <Text accessibilityRole="header" style={styles.name}>
