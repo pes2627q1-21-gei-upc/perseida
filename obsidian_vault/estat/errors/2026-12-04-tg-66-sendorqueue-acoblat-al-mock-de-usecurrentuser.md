@@ -8,7 +8,7 @@ font: "jest de src/features/events a la PR 3 de TG-66, després del rebase sobre
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/src/features/events/components/EventSheet.subscription.test.tsx"
-commit: "848918fc"
+commit: "daea3161"
 llico: cap
 etiquetes: [error-testing]
 ---

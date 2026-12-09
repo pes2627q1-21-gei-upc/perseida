@@ -8,7 +8,7 @@ font: "informe de qa-tester en escriure els tests en vermell de la PR 3 (tasca #
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/src/shared/ui/Toast.test.tsx, src/features/navigation/__tests__/toastLayout.test.tsx"
-commit: "f24082fb, 60b29e6c"
+commit: "5e0d39f4, 3b6954cc"
 llico: cap
 etiquetes: [error-testing]
 ---
