@@ -392,10 +392,10 @@ Després de cada `apply`, el worker avisa l'autora de l'estat del seu contingut 
 
 - **Port** `ModerationStatusNotifier.resolved(item)` (`app/domain/moderation/ports.py`). El worker el crida abans de `complete`.
 - ***Best effort*:** si l'avís falla, el worker ho registra (tipus de contingut, id i classe d'error, sense contingut) i completa l'element igualment.
-- **Adaptador** `PubSubModerationStatusNotifier` (`app/infrastructure/moderation/status_notifier.py`). Llegeix l'autora i l'estat del contingut i publica la trama a `direct-user:<autora>` ([[chat#Xat directe (TG-65, en curs)]]). Comparteix el `RedisPubSub` amb `ChatApprovalListener` (`dependencies.py`).
+- **Adaptador** `PubSubModerationStatusNotifier` (`app/infrastructure/moderation/status_notifier.py`). Demana l'autora i l'estat del contingut al port `ModeratedContent.outcome(item)` i publica la trama a `direct-user:<autora>` ([[chat#Xat directe (TG-65, en curs)]]). Es compon a `app/main.py` amb el mateix `ModeratedContent` que fa servir el worker i `build_moderation_worker` el rep per paràmetre (`notifier=`), com `listener=` (`ChatApprovalListener`).
   - Envia l'**estat efectiu**: el de la revisió pendent d'una publicació, si en té; si no, el del contingut.
-  - No envia res si el contingut ja no hi és, si torna a ser `pending` o si el veredicte és d'una versió anterior de la publicació (el mateix criteri de versió que `SqlModeratedContent.load`). Els missatges sempre són de la versió 1.
-  - Llegeix les taules del xat, del directe i de les publicacions, com ja fa `SqlModeratedContent` (precedent acceptat).
+  - No envia res si el contingut ja no hi és, si torna a ser `pending` o si el veredicte és d'una versió anterior de la publicació (el mateix criteri de versió que `load`, a `SqlModeratedPosts.outcome`). Els missatges sempre són de la versió 1.
+  - No coneix cap taula (ADR-0016): cada mòdul resol `outcome` al seu adaptador (`SqlModeratedPosts`, i `chat/` i `direct_chat/` amb `SqlModeratedMessages`, que rep la columna de l'autora: `author_id` o `sender_id`) i `ModeratedContentByKind` el despatxa per tipus. El contracte d'`import-linter` «la infrastructura de moderació no importa el xat, el directe ni les publicacions» ho vigila.
 - **Sense persistència:** si l'autora no està connectada, no rep res i veu l'estat en recarregar (el REST ja el porta).
 - El worker ara també publica a Redis pels missatges directes i les publicacions; abans només ho feia pels missatges del xat d'esdeveniment i de sortida aprovats.
 

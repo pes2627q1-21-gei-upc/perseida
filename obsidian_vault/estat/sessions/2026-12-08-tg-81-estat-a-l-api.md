@@ -59,9 +59,14 @@ Decisions de l'agent principal, de les quals se n'ha informat: `useChatSocket` n
 - **Mitjana:** al frontend, el missatge optimista queda `pending` en memòria. `addLive` es queda la primera còpia, el `socketClient` descarta `moderation.status` i no es fa servir `ack.moderation_status`. Avui no es veu, perquè les etiquetes són de la 7/8. Decisió de la persona: a l'abast de la 7/8 ([[api#Estat de moderació a l'API (TG-81, tasca 6/8)]]).
 - **Baixa:** l'adaptador no comparava la versió de la publicació. Corregit al cicle D ([[2026-12-08-tg-81-veredicte-de-versio-vella]]).
 - **Baixa:** l'avís s'espera abans de `complete` sense timeout propi. Risc documentat per decisió de la persona: el client Redis del worker ja té un `socket_timeout` de 2 s ([[moderation#Avís del veredicte a l'autora (TG-81, tasca 6/8)]]).
-- **Baixa:** l'adaptador llegeix les taules del xat, del directe i de les publicacions. Acceptat amb el mateix precedent que `SqlModeratedContent`: una consulta per clau primària, sense N+1.
+- **Baixa:** l'adaptador llegeix les taules del xat, del directe i de les publicacions. Acceptat llavors amb el precedent de `SqlModeratedContent`; la segona review (`oorbea`, 09/12, límit de capa d'ADR-0016) ho va revertir: ara el notifier demana l'autora i l'estat al port `ModeratedContent.outcome` i cada mòdul el resol al seu adaptador (vegeu «Segona review» a sota).
 - **Baixa:** un client que envia `moderation.status` rep `VALIDATION_ERROR` en lloc d'`UNKNOWN_FRAME_TYPE`. És el mateix tractament que `dm.message`, documentat a [[0030-protocol-websocket-i-revocacio-per-pub-sub]] i [[api]].
 - **Baixa:** la prova d'extrem a extrem per WebSocket només cobreix `chat_message`; el directe i les publicacions es proven a l'adaptador amb `FakePubSub`. Acceptat: el canal i el camí són els mateixos per als tres.
+
+### Segona review (09/12/2026)
+
+- **Mitjana, límit de capa (`oorbea`):** `status_notifier.py` importava les taules i el mapatge del xat, del directe i de les publicacions. Decisió: ampliar el port `ModeratedContent` amb `outcome(item) -> ContentOutcome | None` (autora i estat efectiu) en lloc d'un port nou, perquè els mateixos adaptadors per mòdul que ja carreguen i apliquen el veredicte (capa 4/8) també el resolen, i es compon tot a `main.py`. Cicle TDD: `test:` en vermell (el notifier no té cap altra via que el port) i `refactor:`. El criteri de versió de la publicació (cicle D) es manté a `SqlModeratedPosts.outcome`.
+- Al rebasar sobre la 5/8: el notifier es passa al worker per paràmetre (`notifier=`), com el `listener=` de la 5/8, perquè `build_moderation_worker` ja no coneix Redis.
 
 ## Errors
 
@@ -77,7 +82,7 @@ Incidències d'entorn, sense nota:
 
 - [[api]]: secció «Estat de moderació a l'API (TG-81, tasca 6/8)», `PATCH` de publicacions, ack de `dm.send` i pendents de la 7/8.
 - [[chat]]: ack i camps del missatge; `direct-user` és el canal privat de la persona.
-- [[moderation]]: secció «Avís del veredicte a l'autora (TG-81, tasca 6/8)» amb riscos, i estat.
+- [[moderation]]: secció «Avís del veredicte a l'autora (TG-81, tasca 6/8)» amb riscos, i estat; l'adaptador demana l'autora al port `ModeratedContent.outcome` (segona review).
 - [[model-de-domini]]: fora l'avís «fins a la 6/8» del `PATCH`, amb el comportament actual.
 - [[0030-protocol-websocket-i-revocacio-per-pub-sub]]: nota del tipus de trama nou.
 
