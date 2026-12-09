@@ -8,6 +8,7 @@ import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
 import i18n from '../../../shared/i18n';
 import { colors, touch, typography } from '../../../shared/theme';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 const dia = colors.dia;
 
@@ -55,6 +56,8 @@ function renderLayout({ bottom = 0 } = {}) {
     >
       <AppLayout />
     </SafeAreaProvider>,
+    // The account cannot be read, so its language does not replace the one of the test.
+    { wrapper: currentUserProviders(null).wrapper },
   );
 }
 

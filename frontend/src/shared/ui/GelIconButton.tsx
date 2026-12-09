@@ -7,6 +7,7 @@ import { useTheme } from '../theme';
 const DISABLED_OPACITY = 0.6;
 
 interface Props {
+  testID?: string;
   /** What the button does; the icon is decorative. */
   label: string;
   /** Icon of size iconSizes.md in gel.text, e.g. a paper plane to send. */
@@ -27,6 +28,7 @@ interface Props {
  * 3:1 on the body (tokens.md); pressed, the body darkens and the gloss goes, with no change of size.
  */
 export function GelIconButton({
+  testID,
   label,
   icon,
   onPress,
@@ -41,6 +43,7 @@ export function GelIconButton({
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}

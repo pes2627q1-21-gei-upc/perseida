@@ -17,6 +17,19 @@ import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
 import { useRoomLive } from './useRoomLive';
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
+// TG-792: the send goes through the outbox, whose executor calls the socket client. The socket
+// is faked here: `mockSocket.send` answers with the ack the server would send.
+import { wipeOfflineDb } from '../../../shared/offline/db';
+jest.mock('../../../shared/realtime/socketClient', () => ({
+  ...jest.requireActual('../../../shared/realtime/socketClient'),
+  send: async (frame: { type: string }) => ({
+    type: frame.type,
+    payload: await mockSocket.send(frame),
+  }),
+  getSocketState: () => ({ status: mockSocket.status, error: null }),
+  subscribeToSocketState: () => () => undefined,
+}));
+
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
   return {
@@ -41,7 +54,7 @@ jest.mock('expo-haptics', () => ({
 const mockSocket = {
   status: 'open' as SocketStatus,
   reconnect: jest.fn(),
-  sendMessage: jest.fn<Promise<SentChatMessage>, [string, string?]>(),
+  send: jest.fn<Promise<SentChatMessage>, [unknown]>(),
   handlers: undefined as ChatSocketHandlers | undefined,
   joinAttempts: [] as (number | undefined)[],
 };
@@ -52,7 +65,6 @@ jest.mock('./useChatSocket', () => ({
     return {
       status: mockSocket.status,
       error: null,
-      sendMessage: mockSocket.sendMessage,
       reconnect: mockSocket.reconnect,
     };
   },
@@ -94,14 +106,14 @@ const joinError = (code: string, status: number, retryable: boolean) =>
   new AppError({ kind: 'http', code, status, retryable });
 
 beforeEach(async () => {
+  // TG-792: the outbox starts empty.
+  await wipeOfflineDb();
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity } } });
   client.setQueryData(currentUserKeys.me(), mockUserProfile);
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockSocket.status = 'open';
   mockSocket.reconnect.mockReset();
-  mockSocket.sendMessage
-    .mockReset()
-    .mockResolvedValue({ id: 'm-1', sent_at: '2026-11-18T21:05:00Z' });
+  mockSocket.send.mockReset().mockResolvedValue({ id: 'm-1', sent_at: '2026-11-18T21:05:00Z' });
   mockSocket.handlers = undefined;
   mockSocket.joinAttempts = [];
   calls = [];
@@ -122,6 +134,11 @@ afterEach(() => {
   client.clear();
   jest.restoreAllMocks();
 });
+
+/** TG-792: the chat executors, registered outside React as the app does at start. */
+function registerChatOutbox() {
+  jest.requireActual<{ registerChatExecutors: () => void }>('../outbox').registerChatExecutors();
+}
 
 describe('useRoomLive: joining the live room fails (TG-469, US TG-64 criteri 15)', () => {
   it.each([
@@ -246,7 +263,8 @@ describe('useRoomLive: joining the live room again (TG-469, review of PR D)', ()
   });
 
   it('a send refused because the room was not joined (NOT_SUBSCRIBED) joins it again', async () => {
-    mockSocket.sendMessage.mockRejectedValue(notSubscribed());
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(notSubscribed());
     const { result } = await mountRoom();
 
     await act(async () => {
@@ -263,7 +281,8 @@ describe('useRoomLive: joining the live room again (TG-469, review of PR D)', ()
   });
 
   it('joins again by itself only once, until a message goes through', async () => {
-    mockSocket.sendMessage.mockRejectedValue(notSubscribed());
+    registerChatOutbox();
+    mockSocket.send.mockRejectedValue(notSubscribed());
     const { result } = await mountRoom();
     await act(async () => {
       await result.current.send('Hola');
@@ -276,7 +295,7 @@ describe('useRoomLive: joining the live room again (TG-469, review of PR D)', ()
     await settle();
     expect(attempts()).toEqual([0, 1]);
 
-    mockSocket.sendMessage.mockResolvedValueOnce({ id: 'm-2', sent_at: '2026-11-18T21:06:00Z' });
+    mockSocket.send.mockResolvedValueOnce({ id: 'm-2', sent_at: '2026-11-18T21:06:00Z' });
     await act(async () => {
       await result.current.send('Ara sí');
     });
@@ -291,6 +310,7 @@ describe('useRoomLive: joining the live room again (TG-469, review of PR D)', ()
 
 describe('useRoomLive: who is signed in (TG-469, review of PR D)', () => {
   it('is loading, and sends nothing, until it knows who is signed in', async () => {
+    registerChatOutbox();
     client.removeQueries({ queryKey: currentUserKeys.me() });
     const me = deferredResponse();
     answers['GET /api/users/me'] = () => me.response;
@@ -303,7 +323,7 @@ describe('useRoomLive: who is signed in (TG-469, review of PR D)', () => {
 
     expect(result.current.isLoading).toBe(true);
     expect(result.current.items.some((item) => item.kind === 'pending')).toBe(false);
-    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+    expect(mockSocket.send).not.toHaveBeenCalled();
 
     await unmount();
     me.answer(jsonResponse(mockUserProfile));

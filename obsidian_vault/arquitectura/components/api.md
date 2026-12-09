@@ -2,9 +2,9 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-12-04"
-us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026)"
+data: "2026-12-05"
+us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -178,12 +178,14 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 
 | Endpoint | Què fa |
 |---|---|
-| `POST /api/events/{event_id}/posts` | Crea una publicació de text de l'usuària de la sessió. 201, 404 `EVENT_NOT_FOUND`, 422 `POST_TEXT_EMPTY` o `POST_TEXT_TOO_LONG` |
+| `POST /api/events/{event_id}/posts` | Crea una publicació de l'usuària de la sessió: `multipart/form-data` (`text` i `image` opcional, TG-96) o JSON (`{text}`, el que envien les versions de l'app ja instal·lades). 201 amb `image_url`, 404 `EVENT_NOT_FOUND`, 413 `IMAGE_TOO_LARGE`, 422 `POST_TEXT_EMPTY`, `POST_TEXT_TOO_LONG`, `INVALID_IMAGE` o `VALIDATION_ERROR` (també una part de més al formulari), 503 `MEDIA_UNAVAILABLE` |
 | `GET /api/events/{event_id}/posts` | Llista paginada per cursor, de la més nova a la més antiga. 404 `EVENT_NOT_FOUND`, 422 `INVALID_CURSOR` |
 | `PATCH /api/posts/{post_id}` | Edita el text (només l'autora). 403 `POST_FORBIDDEN`, 404 `POST_NOT_FOUND`, 422, 429 `RATE_LIMITED` |
-| `DELETE /api/posts/{post_id}` | Esborra (només l'autora). 204, 403, 404, 422 si l'identificador no és vàlid, 429 `RATE_LIMITED` |
+| `DELETE /api/posts/{post_id}` | Esborra (només l'autora) la publicació i la seva imatge. 204, 403, 404, 422 si l'identificador no és vàlid, 429 `RATE_LIMITED`, 503 `MEDIA_UNAVAILABLE` si la imatge no es pot esborrar (la publicació es manté) |
 
 Tots demanen sessió (`CurrentSessionDep`) i tots els errors són `application/problem+json`. Els dos de `/api/events/{event_id}/posts` també poden rebre el 429 `RATE_LIMITED` del proxy (el bloc `/api/events/` de `rate-limit.conf`); `PATCH` i `DELETE` de `/api/posts/` tenen un límit per usuària a l'API (TG-645): 10 edicions o esborrats per finestra fixa de 60 s, amb un sol comptador per a tots dos (`POSTS_WRITE_RATE_LIMIT`, `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). `PostService` el comprova abans de buscar la publicació, amb el port `PostWriteRateLimiter` i el `RedisSendRateLimiter` del xat (clau `ratelimit:posts:{user_id}`), i respon 429 `RATE_LIMITED`. No va al proxy perquè el NAT de la UPC amaga la IP del client i un límit per IP hi seria global (TG-643). Si [[redis]] no respon, deixa passar la petició i en registra un avís ([[0005-redis-nomes-com-a-cache-lazy]]). `RateLimitedError` i el codi `RATE_LIMITED` són a `app.application.shared` perquè els comparteixen el xat i les publicacions. Regles, taula i cursor a [[model-de-domini#Publicacions d'esdeveniment (implementat)]].
+
+**Imatges de les publicacions (TG-96, [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]):** totes les respostes de publicacions porten `image_url`: `/media/posts/<uuid>.jpg` o `.png`, relativa al mateix domini, o `null`. La serveix [[nginx-proxy-manager]] des del volum `media_data`, que l'API munta a `/app/media` (`MEDIA_ROOT`, per defecte `media`). El router llegeix el cos a mà (`_read_new_post`): *multipart* si el `Content-Type` ho diu, si no JSON amb els mateixos errors de validació que abans. L'OpenAPI descriu els dos tipus de cos amb `openapi_extra`. Del formulari només es llegeixen 5 MB + 1 byte de la imatge. El proxy talla els cossos de més de 6 MB amb 413.
 
 ## Fitxa d'un esdeveniment (TG-55)
 
@@ -196,6 +198,21 @@ Tots demanen sessió (`CurrentSessionDep`) i tots els errors són `application/p
 - **Límit de peticions:** té els 600 per minut compartits d'`/api/events` ([[nginx-proxy-manager#Límit de peticions (TG-351)]]) i el client USNO aplica 30 crides sortints per minut amb ràfega de 5 al procés del backend. El límit de quota no depèn de l'IP ni de la query; una resposta de cache no consumeix quota.
 - **Privadesa:** la query (`lat`, `lon`) no surt al log d'accés d'uvicorn (filtre `StripEventsQueryFilter` a `app/infrastructure/logging.py`); els logs d'Nginx d'`/api/events` i del handler intern de 429 són desactivats perquè registraven la URI completa. Els avisos de fallada i de cache ometen coordenades i claus.
 - **Connexions del `lifespan`:** el calculador lunar, l'adaptador de l'USNO local (amb Redis) i el catàleg d'explicacions són uns únics per procés (`app.state.lunar_calculator`, `solar_eclipse_local` i `explanations`).
+
+## Escriptures sense connexió (TG-66)
+
+Contracte de la cua offline de l'app ([[0011-client-offline-sqlite-last-write-wins|ADR-0011]]):
+
+| Endpoint | Camp nou (opcional) | Efecte |
+|---|---|---|
+| `POST /api/outings`, `POST /api/events/{event_id}/posts` | `client_id` (UUID) al cos (a les publicacions, també com a camp del formulari *multipart*) | Si es reenvia, retorna el recurs ja creat amb el mateix 201; no se'n crea cap altre |
+| `PATCH /api/outings/{id}`, `PATCH /api/posts/{post_id}` | `client_updated_at` (data amb zona) al cos | Last-write-wins |
+| `DELETE /api/outings/{id}`, `DELETE /api/posts/{post_id}` | `client_updated_at` com a paràmetre de consulta (sense zona, 422) | Last-write-wins |
+
+- **Last-write-wins:** `t = min(client_updated_at, ara)`. Si l'`updated_at` desat és posterior a `t`, la resposta és **409 `STALE_WRITE`** (`StaleWriteError`) amb l'extensió `current`, que és el recurs amb l'esquema del GET (`PostStaleWriteProblem` i `OutingStaleWriteProblem` a l'OpenAPI). Si `t` és igual, l'escriptura s'aplica. La condició va a l'SQL, i dues escriptures simultànies acaben amb la més nova guanyant (s'ha provat amb `asyncio.gather`, lliçó de TG-80). Les comprovacions de 404, 403 i 429 es fan abans.
+- **Cossos separats** a les publicacions: `PostCreateRequest` porta `client_id` i `PostUpdateRequest` porta `client_updated_at`. Cada un rebutja el camp de l'altre (422).
+- Els textos ca/es/en de `STALE_WRITE` són al catàleg de la skill `gestio-errors`.
+- **Risc acceptat en esborrar una publicació amb foto:** el servei comprova el conflicte, esborra el fitxer i després fa el `DELETE` condicional. Si un `PATCH` de la mateixa autora entra entremig, la resposta és `STALE_WRITE` i la publicació es queda sense foto. L'ordre es manté perquè, al revés, un error en esborrar el fitxer deixaria una imatge pública sense cap fila (review de la PR #238, 08/12/2026).
 
 ## Subscripcions a esdeveniments (TG-53)
 

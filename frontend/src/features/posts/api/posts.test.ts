@@ -1,4 +1,4 @@
-import { EVENT_ID } from '../../../../__mocks__/posts';
+import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import { saveTokens } from '../../auth/tokenStorage';
 import { createPost, listEventPosts, updatePost } from './posts';
 
@@ -39,5 +39,81 @@ describe('posts API', () => {
       status: 200,
       retryable: false,
     });
+  });
+});
+
+describe('createPost with an image (TG-96)', () => {
+  function created() {
+    return new Response(JSON.stringify(makePost(1, { image_url: '/media/posts/a.jpg' })), {
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  function sentRequest(fetchSpy: jest.SpyInstance): Request {
+    return fetchSpy.mock.calls[0][0] as Request;
+  }
+
+  it('TG-96 sends the text and the photo picked on the web as a multipart form', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(created());
+    const file = new Blob(['jpeg'], { type: 'image/jpeg' });
+
+    const post = await createPost(EVENT_ID, 'Saturn', {
+      uri: 'blob:photo',
+      name: 'saturn.jpg',
+      type: 'image/jpeg',
+      file,
+    });
+
+    const request = sentRequest(fetchSpy);
+    expect(request.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/);
+    // React Native types FormData without `get`; the request is the web (undici) one.
+    const form = (await request.formData()) as unknown as { get(name: string): unknown };
+    expect(form.get('text')).toBe('Saturn');
+    expect(form.get('image')).toBeInstanceOf(Blob);
+    expect(post.image_url).toBe('/media/posts/a.jpg');
+  });
+
+  it('TG-66 (review PR #248) sends the client_id in the multipart form, so a retry creates it once', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(created());
+
+    await createPost(
+      EVENT_ID,
+      'Saturn',
+      { uri: 'blob:photo', name: 'saturn.jpg', type: 'image/jpeg', file: new Blob(['jpeg']) },
+      'client-1',
+    );
+
+    const form = (await sentRequest(fetchSpy).formData()) as unknown as {
+      get(name: string): unknown;
+    };
+    expect(form.get('client_id')).toBe('client-1');
+  });
+
+  it('TG-96 on a phone sends the photo as the file part React Native uploads by its uri', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(created());
+    const append = jest.spyOn(FormData.prototype, 'append');
+
+    await createPost(EVENT_ID, 'Saturn', {
+      uri: 'file:///photo.jpg',
+      name: 'photo.jpg',
+      type: 'image/jpeg',
+    });
+
+    expect(append).toHaveBeenCalledWith('text', 'Saturn');
+    expect(append).toHaveBeenCalledWith('image', {
+      uri: 'file:///photo.jpg',
+      name: 'photo.jpg',
+      type: 'image/jpeg',
+    });
+  });
+
+  it('TG-96 without a photo still sends the text as JSON', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(created());
+
+    await createPost(EVENT_ID, 'Saturn');
+
+    const request = sentRequest(fetchSpy);
+    expect(request.headers.get('content-type')).toBe('application/json');
+    expect(await request.json()).toEqual({ text: 'Saturn' });
   });
 });

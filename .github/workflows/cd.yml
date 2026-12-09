@@ -31,7 +31,7 @@ permissions: {}
 env:
   ENV_TEMPLATE: infra/.env.example
   ENV_EXCLUDE: API_IMAGE_TAG NPM_ADMIN_PORT PORT
-  ENV_OPTIONAL: BACKUP_DIR SPOTWISE_URL
+  ENV_OPTIONAL: BACKUP_DIR SPOTWISE_URL E2E_LOGIN_ENABLED
   # Han d'existir però no van al `.env`: són per a la connexió SSH.
   ENV_EXTRA_REQUIRED: SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
   # Només poden ser secrets (mai variables): una variable es veuria sense
@@ -209,10 +209,12 @@ jobs:
           '
 
       # `http_top.conf` el munta el Compose a nginx-proxy-manager (límit de peticions, TG-351).
-      - name: Copiar el Compose, la zona del proxy i el script de desplegament
+      # Les quatre confs de la configuració avançada del proxy host (issue #819) les instal·la
+      # `install-npm-advanced.sh` després de la recàrrega.
+      - name: Copiar el Compose, la configuració del proxy i el script de desplegament
         shell: bash
         run: |
-          scp -q infra/docker-compose.yml infra/scripts/deploy.sh infra/scripts/backup-db.sh infra/scripts/install-http-top.sh virtech:/opt/perseida/
+          scp -q infra/docker-compose.yml infra/scripts/deploy.sh infra/scripts/backup-db.sh infra/scripts/install-http-top.sh infra/scripts/install-npm-advanced.sh virtech:/opt/perseida/
           # NPM fa `chown` a root d'`http_top.conf` en arrencar: `scp` no el pot sobreescriure i
           # `install-http-top.sh` l'escriu amb un contenidor d'un sol ús de la imatge d'NPM si cal,
           # estigui el proxy en marxa o no (hotfix 0.2.2).
@@ -221,6 +223,7 @@ jobs:
           # Pàgines públiques que el Compose munta a NPM a /public (TG-343).
           ssh virtech 'mkdir -p /opt/perseida/nginx-proxy-manager/public'
           scp -q infra/nginx-proxy-manager/public/*.html virtech:/opt/perseida/nginx-proxy-manager/public/
+          scp -q infra/nginx-proxy-manager/security-headers.conf infra/nginx-proxy-manager/static.conf             infra/nginx-proxy-manager/websocket.conf infra/nginx-proxy-manager/rate-limit.conf             virtech:/opt/perseida/nginx-proxy-manager/
           ssh virtech 'chmod 755 /opt/perseida/deploy.sh /opt/perseida/backup-db.sh'
 
       # El servidor baixa la imatge de GHCR (paquet privat) amb el token efímer
@@ -257,6 +260,16 @@ jobs:
             docker compose exec -T reverse-proxy nginx -t
             exit 1'
 
+      # Configuració avançada del proxy host (issue #819): capçaleres, estàtics, WebSocket i límit
+      # de peticions a `/data/nginx/custom/server_proxy.conf`, en lloc de la pestanya Advanced.
+      # Va després de la recàrrega: NPM ja corre i `http_top.conf` (la zona i els `map` que
+      # `rate-limit.conf` necessita) ja és actiu. Si nginx la rebutja (per exemple, perquè la
+      # pestanya Advanced encara té els mateixos `location`), el script torna a posar l'anterior,
+      # no recarrega i el pas falla amb el motiu: el proxy continua servint el que tenia.
+      - name: Instal·lar la configuració avançada del proxy host
+        shell: bash
+        run: ssh virtech 'cd /opt/perseida && sh install-npm-advanced.sh nginx-proxy-manager'
+
       # El panell (TG-77): es copia al volum `perseida_admin_dist`, que NPM serveix a /admin/.
       # Va després de `deploy.sh` (el volum ja existeix) i de la recàrrega del proxy: si la
       # publicació falla, la configuració de TG-351 ja s'ha aplicat. No atura l'API ni el proxy:
@@ -274,9 +287,8 @@ jobs:
           ssh virtech 'cd /opt/perseida && sh install-admin-dist.sh' < admin-dist.tar.gz
 
       # Smoke test de la porta pública (TG-670): la petició passa per l'NAT i per NPM, com la d'un
-      # client. La pestanya Advanced de NPM no la desplega el CD i es pega a mà: si hi ha un
-      # `rate-limit.conf` antic, `GET /api/events` respon 301 sense el port i la llista de l'app no
-      # carrega, tot i que l'API estigui sana. Només avisa (el pas falla en vermell): un rollback
+      # client. Si el proxy servís un `rate-limit.conf` antic, `GET /api/events` respondria 301
+      # sense el port i la llista de l'app no carregaria, tot i que l'API estigués sana. Només avisa (el pas falla en vermell): un rollback
       # de la imatge no arregla una configuració del proxy. No segueix redireccions a propòsit.
       - name: Comprovar GET /api/events per la porta pública
         shell: bash
@@ -291,7 +303,7 @@ jobs:
             [ "$code" = 200 ] && { echo "GET /api/events -> 200"; exit 0; }
             sleep 3
           done
-          echo "::error::GET $url respon $code ${out#* } en lloc de 200. Si és un 301, la pestanya Advanced d'NPM té un rate-limit.conf antic: torna a enganxar-lo (infra/README.md, «Proxy host»)." >&2
+          echo "::error::GET $url respon $code ${out#* } en lloc de 200. Si és un 301, el proxy serveix un rate-limit.conf antic: mira el pas «Instal·lar la configuració avançada del proxy host» i que la pestanya Advanced d'NPM sigui buida (infra/README.md, «Proxy host»)." >&2
           exit 1
 
       - name: Tancar la sessió de GHCR al servidor

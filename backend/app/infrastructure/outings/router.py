@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Query, Request, Response, status
+from pydantic import AwareDatetime
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
 from app.application.outings.outing_service import INVALID_CURSOR, OutingService
@@ -23,14 +24,22 @@ from app.domain.outings.errors import (
     OUTING_TITLE_TOO_LONG,
 )
 from app.domain.outings.models import OutingChanges, OutingDetails, OutingPlace
+from app.domain.shared.errors import StaleWriteError
 from app.domain.shared.location import Location
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
+from app.infrastructure.api.stale_write import (
+    CLIENT_UPDATED_AT_DESCRIPTION,
+    STALE_WRITE_DESCRIPTION,
+    stale_write_problem,
+    with_current,
+)
 from app.infrastructure.auth.dependencies import CurrentSessionDep
 from app.infrastructure.outings.dependencies import OutingServiceDep
 from app.infrastructure.outings.schemas import (
     OutingCreate,
     OutingPageResponse,
     OutingResponse,
+    OutingStaleWriteProblem,
     OutingUpdate,
 )
 from app.infrastructure.users.dependencies import UserServiceDep
@@ -70,6 +79,9 @@ _NOT_AUTHOR = _problem(
 )
 
 _MALFORMED_ID = _problem("Identificador mal format (`VALIDATION_ERROR`).")
+_STALE_WRITE = stale_write_problem(
+    STALE_WRITE_DESCRIPTION, "OutingStaleWriteProblem", OutingStaleWriteProblem
+)
 
 OutingId = Annotated[uuid.UUID, Path(description="Identificador de la sortida")]
 
@@ -82,6 +94,19 @@ async def _participates(
     )
 
 
+async def _stale(
+    error: StaleWriteError, service: OutingService, user_id: uuid.UUID
+) -> StaleWriteError:
+    """The conflict with the stored outing as ``GET /api/outings/{id}`` shows it."""
+    current: OutingDetails = error.current
+    return with_current(
+        error,
+        OutingResponse.of(
+            current, is_participant=await _participates(service, user_id, current)
+        ),
+    )
+
+
 @router.post(
     "",
     operation_id="create_outing",
@@ -91,7 +116,8 @@ async def _participates(
     description=(
         "Crea una sortida de la usuària de la sessió. L'esdeveniment relacionat "
         "és opcional; si se'n dona un, ha d'existir. La capçalera `Location` "
-        "porta la URL de la sortida creada."
+        "porta la URL de la sortida creada. Un reenviament amb el mateix "
+        "`client_id` retorna la sortida ja creada."
     ),
     response_description="La sortida creada, amb l'autora.",
     responses={**_SESSION, 400: _UNREADABLE, 422: _INVALID},
@@ -118,6 +144,7 @@ async def create_outing(
             if payload.place
             else None
         ),
+        client_id=payload.client_id,
     )
     response.headers["Location"] = str(
         request.app.url_path_for("get_outing", outing_id=str(details.outing.id))
@@ -224,7 +251,9 @@ async def get_outing(
     description=(
         "Només l'autora. Canvien només els camps enviats; `event_id: null` treu "
         "l'esdeveniment. Si canvien `starts_at` o `ends_at`, l'inici no pot ser en "
-        "el passat; si no, es pot editar una sortida que ja ha començat."
+        "el passat; si no, es pot editar una sortida que ja ha començat. Amb "
+        "`client_updated_at`, només s'aplica si la sortida no s'ha canviat "
+        "després (last-write-wins)."
     ),
     response_description="La sortida editada.",
     responses={
@@ -232,6 +261,7 @@ async def get_outing(
         400: _UNREADABLE,
         403: _NOT_AUTHOR,
         404: _NOT_FOUND,
+        409: _STALE_WRITE,
         422: _INVALID,
     },
 )
@@ -243,8 +273,15 @@ async def update_outing(
     service: OutingServiceDep,
 ) -> OutingResponse:
     user = await users.get_profile(session.sub)
-    changes = OutingChanges.model_validate(payload.model_dump(exclude_unset=True))
-    details = await service.update(user.id, outing_id, changes)
+    changes = OutingChanges.model_validate(
+        payload.model_dump(exclude_unset=True, exclude={"client_updated_at"})
+    )
+    try:
+        details = await service.update(
+            user.id, outing_id, changes, client_updated_at=payload.client_updated_at
+        )
+    except StaleWriteError as error:
+        raise await _stale(error, service, user.id) from None
     return OutingResponse.of(
         details, is_participant=await _participates(service, user.id, details)
     )
@@ -255,13 +292,20 @@ async def update_outing(
     operation_id="delete_outing",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Esborra una sortida",
-    description="Només l'autora.",
+    description=(
+        "Només l'autora. Amb `client_updated_at`, només s'esborra si la sortida no "
+        "s'ha canviat després (last-write-wins)."
+    ),
     response_description="La sortida s'ha esborrat.",
     responses={
         **_SESSION,
         403: _NOT_AUTHOR,
         404: _NOT_FOUND,
-        422: _problem("Identificador mal format (`VALIDATION_ERROR`)."),
+        409: _STALE_WRITE,
+        422: _problem(
+            "Identificador mal format o `client_updated_at` invàlid "
+            "(`VALIDATION_ERROR`)."
+        ),
     },
 )
 async def delete_outing(
@@ -269,9 +313,15 @@ async def delete_outing(
     session: CurrentSessionDep,
     users: UserServiceDep,
     service: OutingServiceDep,
+    client_updated_at: Annotated[
+        AwareDatetime | None, Query(description=CLIENT_UPDATED_AT_DESCRIPTION)
+    ] = None,
 ) -> None:
     user = await users.get_profile(session.sub)
-    await service.delete(user.id, outing_id)
+    try:
+        await service.delete(user.id, outing_id, client_updated_at=client_updated_at)
+    except StaleWriteError as error:
+        raise await _stale(error, service, user.id) from None
 
 
 @router.put(

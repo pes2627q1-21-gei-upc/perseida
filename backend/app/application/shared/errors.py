@@ -32,5 +32,9 @@ class RateLimitedError(ApplicationError):
         self.retry_after = retry_after
 
 
+class PayloadTooLargeError(ApplicationError):
+    """What the caller sent is larger than allowed (an uploaded file, TG-96)."""
+
+
 class ExternalServiceError(ApplicationError):
     """An external dependency failed and no cached data could be served."""

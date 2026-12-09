@@ -47,6 +47,17 @@ describe('useCurrentUser', () => {
     expect(currentUserKeys.me()).toEqual(['users', 'me']);
   });
 
+  it('TG-66: makes no request while it is not enabled (the session is not ready yet)', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(ME));
+
+    const { result } = await renderHook(() => useCurrentUser(false), { wrapper });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(result.current.data).toBeUndefined();
+  });
+
   it('reads the profile of the session with its token', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(ME));
 

@@ -6,13 +6,15 @@ import { LOGOUT_NOTICE } from '../hooks/useLogout';
 import * as googleAuthHook from '../hooks/useGoogleAuth';
 import { HILL_REFLECTION_SHARE, HILL_SHARE, LAKE_SHARE } from '../../../shared/ui/lakeLayout';
 import { LIMITS, PerseidShower, REDUCED_MOTION_COUNT, SLOT_COUNT } from './PerseidShower';
-import { authErrorMessage } from '../strings';
+import { authErrorMessage, toAuthErrorMessage } from '../strings';
 import i18n from '../../../shared/i18n';
 import { AppError, networkError } from '../../../shared/errors';
 import * as googleSignInModule from '../api/googleSignIn';
 import * as currentUserModule from '../api/getCurrentUser';
 import * as refreshTokenModule from '../api/refreshToken';
 import * as tokenStorage from '../tokenStorage';
+import * as offlineDb from '../../../shared/offline/db';
+import * as e2eSignIn from '../api/e2eSignIn';
 import LoginScreen from '../../../app/login';
 
 // Texts of the sign-in UI in Catalan, the language of the tests (jest.setup.js), US #93.
@@ -206,6 +208,30 @@ describe('Login screen', () => {
     expect(googleSignInModule.signInWithGoogle).toHaveBeenCalledWith('id-token-valid');
     expect(saveSpy).toHaveBeenCalledWith({ accessToken: 'acc-1', refreshToken: 'ref-1' });
     expect(mockReplace).toHaveBeenCalledWith('/(app)');
+  });
+
+  it('TG-66 Criteri 7: wipes the offline data of whoever was before saving the new session', async () => {
+    jest.spyOn(googleSignInModule, 'signInWithGoogle').mockResolvedValueOnce({
+      access_token: 'acc-1',
+      refresh_token: 'ref-1',
+      token_type: 'bearer' as const,
+      expires_in: 900,
+    });
+    const calls: string[] = [];
+    jest.spyOn(offlineDb, 'wipeOfflineDb').mockImplementation(async () => void calls.push('wipe'));
+    jest.spyOn(tokenStorage, 'saveTokens').mockImplementation(async () => void calls.push('save'));
+    jest.spyOn(googleAuthHook, 'useGoogleAuth').mockImplementation((opts) => ({
+      signIn: jest.fn(async () => {
+        await opts?.onSuccess?.('id-token-valid');
+        return { type: 'success' as const, idToken: 'id-token-valid' };
+      }),
+      isAuthenticating: false,
+    }));
+
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: TEXT.continueWithGoogle }));
+
+    await waitFor(() => expect(calls).toEqual(['wipe', 'save']));
   });
 
   describe('on the web, where the panel lives (TG-77 criteri 2)', () => {
@@ -1068,5 +1094,83 @@ describe('Login screen in the language of the app (US #93)', () => {
         'You have been signed out on this device, but the server could not confirm it.',
       ),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('E2E build login', () => {
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_E2E_BUILD;
+  });
+
+  it('does not expose test login in an ordinary Android build', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderScreen();
+    expect(screen.queryByTestId('e2e-login')).toBeNull();
+  });
+
+  it('does not expose test login on the web even when the flag is set', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    await renderScreen();
+    expect(screen.queryByTestId('e2e-login')).toBeNull();
+  });
+
+  it('signs in and opens the app in an explicitly enabled Android build', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    const signIn = jest.spyOn(e2eSignIn, 'signInForE2E').mockResolvedValue();
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('e2e-login'));
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(app)'));
+  });
+
+  it('TG-361 labels the test login button and does not start busy', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    await renderScreen();
+    const button = screen.getByTestId('e2e-login');
+    expect(screen.getByText(i18n.t('auth.testLogin'))).toBeOnTheScreen();
+    expect(screen.getByText('Inicia la sessió de prova')).toBeOnTheScreen();
+    expect(button.props.accessibilityState).toEqual(expect.objectContaining({ busy: false }));
+  });
+
+  it('TG-361 keeps the test login busy while it signs in and frees it afterwards', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    let finish: () => void = () => undefined;
+    jest.spyOn(e2eSignIn, 'signInForE2E').mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('e2e-login'));
+    expect(screen.getByTestId('e2e-login').props.accessibilityState.busy).toBe(true);
+    expect(mockReplace).not.toHaveBeenCalled();
+    await act(async () => finish());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(app)'));
+    expect(screen.getByTestId('e2e-login').props.accessibilityState.busy).toBe(false);
+  });
+
+  it('TG-361 shows the error and frees the button when the test login fails', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    jest.spyOn(e2eSignIn, 'signInForE2E').mockRejectedValue(networkError());
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('e2e-login'));
+    expect(await screen.findByText(toAuthErrorMessage(networkError()))).toBeOnTheScreen();
+    expect(screen.getByTestId('e2e-login').props.accessibilityState.busy).toBe(false);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('TG-361 shows the generic error when the test login fails with an unknown error', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+    jest.spyOn(e2eSignIn, 'signInForE2E').mockRejectedValue(new Error('boom'));
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('e2e-login'));
+    expect(await screen.findByText(authErrorMessage('INTERNAL_ERROR', true))).toBeOnTheScreen();
+    expect(screen.getByTestId('e2e-login').props.accessibilityState.busy).toBe(false);
   });
 });

@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type AppError, errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, SkyBackground, StatusPanel } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
@@ -117,6 +118,7 @@ export function ConversationsScreen({ onOpen }: { onOpen: (id: string) => void }
             </Text>
           )}
         </View>
+        <UpdatedAt at={conversations.dataUpdatedAt} />
         <GlassPanel>
           <View style={styles.form}>
             <Text style={styles.text}>{t('directChat.list.userId')}</Text>

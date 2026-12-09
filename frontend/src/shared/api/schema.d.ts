@@ -725,7 +725,7 @@ export interface paths {
     put?: never;
     /**
      * Crea una sortida d'observació
-     * @description Crea una sortida de la usuària de la sessió. L'esdeveniment relacionat és opcional; si se'n dona un, ha d'existir. La capçalera `Location` porta la URL de la sortida creada.
+     * @description Crea una sortida de la usuària de la sessió. L'esdeveniment relacionat és opcional; si se'n dona un, ha d'existir. La capçalera `Location` porta la URL de la sortida creada. Un reenviament amb el mateix `client_id` retorna la sortida ja creada.
      */
     post: operations['create_outing'];
     delete?: never;
@@ -750,14 +750,14 @@ export interface paths {
     post?: never;
     /**
      * Esborra una sortida
-     * @description Només l'autora.
+     * @description Només l'autora. Amb `client_updated_at`, només s'esborra si la sortida no s'ha canviat després (last-write-wins).
      */
     delete: operations['delete_outing'];
     options?: never;
     head?: never;
     /**
      * Edita una sortida
-     * @description Només l'autora. Canvien només els camps enviats; `event_id: null` treu l'esdeveniment. Si canvien `starts_at` o `ends_at`, l'inici no pot ser en el passat; si no, es pot editar una sortida que ja ha començat.
+     * @description Només l'autora. Canvien només els camps enviats; `event_id: null` treu l'esdeveniment. Si canvien `starts_at` o `ends_at`, l'inici no pot ser en el passat; si no, es pot editar una sortida que ja ha començat. Amb `client_updated_at`, només s'aplica si la sortida no s'ha canviat després (last-write-wins).
      */
     patch: operations['update_outing'];
     trace?: never;
@@ -801,7 +801,7 @@ export interface paths {
     put?: never;
     /**
      * Publica un text en un esdeveniment
-     * @description Crea una publicació de text de la usuària de la sessió.
+     * @description Crea una publicació de la usuària de la sessió. Amb `multipart/form-data` pot portar una imatge (`image`), que el servidor redimensiona a un costat màxim de 2048 px i torna a codificar sense metadades (TG-96); amb JSON, només text.
      */
     post: operations['create_event_post'];
     delete?: never;
@@ -822,14 +822,14 @@ export interface paths {
     post?: never;
     /**
      * Esborra una publicació pròpia
-     * @description Esborra la publicació. Només ho pot fer l'autora.
+     * @description Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
      */
     delete: operations['delete_post'];
     options?: never;
     head?: never;
     /**
      * Edita una publicació pròpia
-     * @description Substitueix el text i desa `edited_at`. Només ho pot fer l'autora.
+     * @description Substitueix el text i desa `edited_at`. Només ho pot fer l'autora. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).
      */
     patch: operations['update_post'];
     trace?: never;
@@ -2456,6 +2456,11 @@ export interface components {
        * @description Esdeveniment astronòmic relacionat; null si no n'hi ha
        */
       event_id?: string | null;
+      /**
+       * Client Id
+       * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una sortida amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
+       */
+      client_id?: string | null;
     };
     /** OutingPageResponse */
     OutingPageResponse: {
@@ -2550,6 +2555,48 @@ export interface components {
       is_participant: boolean;
     };
     /**
+     * OutingStaleWriteProblem
+     * @description The 409 ``STALE_WRITE`` of an outing, with the outing as it is now.
+     */
+    OutingStaleWriteProblem: {
+      /**
+       * Type
+       * @example about:blank
+       */
+      type: string;
+      /**
+       * Title
+       * @description Frase HTTP estàndard de l'estat
+       */
+      title: string;
+      /** Status */
+      status: number;
+      /**
+       * Detail
+       * @description Missatge tècnic, mai per a l'usuari
+       */
+      detail: string;
+      /**
+       * Instance
+       * @description Ruta de la petició
+       */
+      instance: string;
+      /**
+       * Code
+       * @description Codi d'error estable que tradueix el frontend
+       */
+      code: string;
+      /** Correlation Id */
+      correlation_id: string;
+      /**
+       * Errors
+       * @description Només en errors de validació; en la resta, la clau no hi és
+       */
+      errors?: components['schemas']['FieldError'][];
+      /** @description La sortida tal com és ara */
+      current: components['schemas']['OutingResponse'];
+    };
+    /**
      * OutingUpdate
      * @description Only the fields sent change. ``event_id: null`` unlinks the event and
      *     ``place: null`` clears the place; the other fields may be left out but never be
@@ -2587,6 +2634,11 @@ export interface components {
        * @description Esdeveniment astronòmic relacionat; null si no n'hi ha
        */
       event_id?: string | null;
+      /**
+       * Client Updated At
+       * @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara.
+       */
+      client_updated_at?: string | null;
     };
     /**
      * Platform
@@ -2650,14 +2702,66 @@ export interface components {
        * @description Última edició; `null` si no s'ha editat mai
        */
       edited_at: string | null;
+      /**
+       * Image Url
+       * @description Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96).
+       */
+      image_url: string | null;
     };
-    /** PostTextRequest */
-    PostTextRequest: {
+    /**
+     * PostStaleWriteProblem
+     * @description The 409 ``STALE_WRITE`` of a post, with the post as it is now.
+     */
+    PostStaleWriteProblem: {
+      /**
+       * Type
+       * @example about:blank
+       */
+      type: string;
+      /**
+       * Title
+       * @description Frase HTTP estàndard de l'estat
+       */
+      title: string;
+      /** Status */
+      status: number;
+      /**
+       * Detail
+       * @description Missatge tècnic, mai per a l'usuari
+       */
+      detail: string;
+      /**
+       * Instance
+       * @description Ruta de la petició
+       */
+      instance: string;
+      /**
+       * Code
+       * @description Codi d'error estable que tradueix el frontend
+       */
+      code: string;
+      /** Correlation Id */
+      correlation_id: string;
+      /**
+       * Errors
+       * @description Només en errors de validació; en la resta, la clau no hi és
+       */
+      errors?: components['schemas']['FieldError'][];
+      /** @description La publicació tal com és ara */
+      current: components['schemas']['PostResponse'];
+    };
+    /** PostUpdateRequest */
+    PostUpdateRequest: {
       /**
        * Text
        * @description Text pla de la publicació: d'1 a 1000 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
        */
       text: string;
+      /**
+       * Client Updated At
+       * @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara.
+       */
+      client_updated_at?: string | null;
     };
     /**
      * ProblemDetails
@@ -5435,7 +5539,10 @@ export interface operations {
   };
   delete_outing: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara. */
+        client_updated_at?: string | null;
+      };
       header?: never;
       path: {
         /** @description Identificador de la sortida */
@@ -5479,7 +5586,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['OutingStaleWriteProblem'];
+        };
+      };
+      /** @description Identificador mal format o `client_updated_at` invàlid (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5558,6 +5674,15 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['OutingStaleWriteProblem'];
         };
       };
       /** @description Dades no vàlides: `VALIDATION_ERROR` (format) o `OUTING_TITLE_EMPTY`, `OUTING_TITLE_TOO_LONG`, `OUTING_DESCRIPTION_TOO_LONG`, `OUTING_PLACE_INVALID`, `OUTING_ENDS_BEFORE_START`, `OUTING_STARTS_IN_PAST` o `OUTING_EVENT_NOT_FOUND`. */
@@ -5820,7 +5945,32 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PostTextRequest'];
+        'multipart/form-data': {
+          /** @description Text pla de la publicació. */
+          text: string;
+          /**
+           * Format: uuid
+           * @description Clau d'idempotència, com al cos JSON.
+           */
+          client_id?: string;
+          /**
+           * Format: binary
+           * @description Imatge opcional: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image?: string;
+        };
+        'application/json': {
+          /**
+           * Text
+           * @description Text pla de la publicació: d'1 a 1000 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
+           */
+          text: string;
+          /**
+           * Client Id
+           * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una publicació amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
+           */
+          client_id?: string | null;
+        };
       };
     };
     responses: {
@@ -5869,7 +6019,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */
+      /** @description La imatge passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5887,7 +6046,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -5900,7 +6059,10 @@ export interface operations {
   };
   delete_post: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara. */
+        client_updated_at?: string | null;
+      };
       header?: never;
       path: {
         post_id: string;
@@ -5943,7 +6105,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Identificador de publicació invàlid (`VALIDATION_ERROR`). */
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['PostStaleWriteProblem'];
+        };
+      };
+      /** @description Identificador de publicació o `client_updated_at` invàlids (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5961,7 +6132,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté. */
       503: {
         headers: {
           [name: string]: unknown;
@@ -5983,7 +6154,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PostTextRequest'];
+        'application/json': components['schemas']['PostUpdateRequest'];
       };
     };
     responses: {
@@ -6030,6 +6201,15 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['PostStaleWriteProblem'];
         };
       };
       /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */

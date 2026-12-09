@@ -4,6 +4,7 @@ import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, mockUserProfile, problemResponse } from '../../../../__mocks__/profile';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import i18n from '../../../shared/i18n';
 import { spacing } from '../../../shared/theme';
 import * as tokenStorage from '../../auth/tokenStorage';
@@ -385,5 +386,23 @@ describe('ProfileScreen (TG-385 #517)', () => {
       expect(screen.getByText('Àlex García')).toBeOnTheScreen();
     });
     expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('Profile: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
+    const clock = freezeUpdatedAt();
+    await renderProfile();
+    await screen.findByText('Àlex García');
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

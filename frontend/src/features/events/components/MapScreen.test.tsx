@@ -7,6 +7,7 @@ import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
 import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import MapScreen from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
@@ -849,5 +850,22 @@ describe('Events map screen with outings (TG-646)', () => {
     const text = i18n.t('errors.INVALID_SESSION');
     expect(await screen.findAllByText(text)).toHaveLength(2);
     expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+});
+
+describe('Events map: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await waitForMapHtml((html) => html.includes(launchEvent.title));
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

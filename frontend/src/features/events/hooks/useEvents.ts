@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import type { Coords, Language } from '../api/getEventDetails';
 import {
@@ -39,22 +40,26 @@ export function retryOnceIfTransient(failureCount: number, error: AppError): boo
 
 /** Events that overlap today. Online only. */
 export function useActiveEvents() {
-  return useQuery<AstronomicalEvent[], AppError>({
-    queryKey: eventKeys.active(),
-    queryFn: getActiveEvents,
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<AstronomicalEvent[], AppError>({
+      queryKey: eventKeys.active(),
+      queryFn: getActiveEvents,
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** Events that start within the next `days` days. Online only. */
 export function useUpcomingEvents(days: number) {
-  return useQuery<AstronomicalEvent[], AppError>({
-    queryKey: eventKeys.upcoming(days),
-    queryFn: () => getUpcomingEvents(days),
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<AstronomicalEvent[], AppError>({
+      queryKey: eventKeys.upcoming(days),
+      queryFn: () => getUpcomingEvents(days),
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** Active and upcoming events of the map, classified once both requests have succeeded. */
@@ -79,6 +84,8 @@ export function useMapEvents() {
 
   return {
     data,
+    // The older of the two: the map is as fresh as its stalest half.
+    dataUpdatedAt: Math.min(active.dataUpdatedAt, upcoming.dataUpdatedAt),
     isLoading: active.isLoading || upcoming.isLoading,
     isError: active.isError || upcoming.isError,
     // True while a retry is under way, also after an error.

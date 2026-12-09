@@ -304,6 +304,7 @@
   "apod": {
     "loadingLabel": "Carregant l'APOD",
     "mediaError": "No s'ha pogut carregar la imatge o el vídeo.",
+    "openVideo": "Obre el vídeo en una pestanya nova",
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar l'APOD",
     "title": "Imatge del dia",
@@ -311,6 +312,7 @@
   },
   "auth": {
     "continueWithGoogle": "Continua amb Google",
+    "testLogin": "Inicia la sessió de prova",
     "logout": "Tanca la sessió",
     "logoutHint": "Tanca la sessió d'aquest dispositiu i torna a la pantalla d'inici de sessió",
     "logoutNotConfirmed": "S'ha tancat la sessió en aquest dispositiu, però no s'ha pogut confirmar al servidor.",
@@ -339,7 +341,6 @@
       "sendingLabel": "{{author}}: {{text}}. Enviant",
       "sending": "Enviant",
       "failed": "No s'ha pogut enviar el missatge.",
-      "uncertain": "És possible que el missatge ja s'hagi enviat. Si el reintentes, no es duplicarà.",
       "retry": "Reintenta",
       "discard": "Descarta",
       "hidden": "Missatge ocultat per moderació"
@@ -443,6 +444,7 @@
     "POST_NOT_FOUND": "Aquesta publicació ja no existeix.",
     "POST_TEXT_EMPTY": "Escriu alguna cosa abans de publicar.",
     "POST_TEXT_TOO_LONG": "El text pot tenir com a màxim 1.000 caràcters.",
+    "PUSH_UNAVAILABLE": "No es poden enviar les notificacions ara mateix. Torna-ho a provar d'aquí a una estona.",
     "QUIZ_ALREADY_ANSWERED": "Ja has respost la pregunta d'avui.",
     "QUIZ_EXPIRED": "Aquesta pregunta ja no es pot respondre: ha canviat el dia.",
     "QUIZ_QUESTION_MISMATCH": "Aquesta ja no és la pregunta d'avui.",
@@ -495,7 +497,11 @@
     "MINIGAME_CHALLENGE_EXPIRED": "Aquest repte ha caducat.",
     "MINIGAME_ALREADY_PLAYED": "Ja has jugat aquest repte.",
     "MINIGAME_NOT_STARTED": "La partida no ha començat. Torna a obrir el repte.",
-    "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar."
+    "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar.",
+    "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
+    "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
+    "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
+    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella."
   },
   "events": {
     "category": {
@@ -599,7 +605,10 @@
       "retryHint": "Torna a carregar la fitxa tècnica",
       "notAvailable": "no disponible",
       "sectionData": "Dades tècniques",
-      "phase": { "waxing": "Lluna creixent", "waning": "Lluna minvant" },
+      "phase": {
+        "waxing": "Lluna creixent",
+        "waning": "Lluna minvant"
+      },
       "fields": {
         "status": "Estat",
         "rocket": "Coet",
@@ -810,7 +819,10 @@
       "hint": "Comparteix observacions i consells amb la comunitat.",
       "label": "La teva publicació",
       "publish": "Publica",
-      "save": "Desa"
+      "save": "Desa",
+      "addPhoto": "Afegeix una foto",
+      "removePhoto": "Treu la foto",
+      "photoPreview": "Foto que s’afegirà a la publicació"
     },
     "item": {
       "anonymous": "Usuari/a #{{tag}}",
@@ -819,7 +831,8 @@
       "deleteHint": "Demana confirmació abans d'esborrar la publicació",
       "edit": "Edita",
       "editHint": "Edita el text de la teva publicació",
-      "edited": "editada"
+      "edited": "editada",
+      "photo": "Foto de la publicació de {{author}}"
     },
     "list": {
       "empty": "Encara no hi ha publicacions. Comparteix la primera!",
@@ -850,6 +863,44 @@
     "submit": "Envia la resposta",
     "submitHint": "Envia l'opció triada",
     "title": "Pregunta del dia"
+  },
+  "offline": {
+    "banner": "Sense connexió. El que facis es desarà i s'enviarà quan tornis a tenir xarxa.",
+    "saved": "Desat. S'enviarà quan tornis a tenir connexió.",
+    "quizSaved": "Resposta desada. Veuràs el resultat quan tinguis connexió.",
+    "bannerVolatile": "Sense connexió. El que facis s'enviarà quan tornis a tenir xarxa, però es perdrà si tanques o recarregues la pàgina.",
+    "updatedAt": "Actualitzat el {{date}}",
+    "conflict": "Un canvi no s'ha aplicat: n'hi havia un de més nou.",
+    "pending": {
+      "title": "Pendents d'enviar",
+      "empty": "No hi ha res pendent d'enviar.",
+      "retry": "Reintenta",
+      "discard": "Descarta",
+      "keep": "Conserva",
+      "discardTitle": "Vols descartar aquest canvi?",
+      "discardMessage": "No s'enviarà i no el podràs recuperar.",
+      "noticePending_one": "{{count}} canvi pendent d'enviar",
+      "noticePending_other": "{{count}} canvis pendents d'enviar",
+      "noticeFailed_one": "{{count}} canvi no s'ha pogut enviar",
+      "noticeFailed_other": "{{count}} canvis no s'han pogut enviar",
+      "status": {
+        "pending": "Pendent d'enviar",
+        "sending": "Enviant…",
+        "failed": "No s'ha pogut enviar"
+      },
+      "kind": {
+        "unknown": "Canvi",
+        "outing_create": "Crear una sortida",
+        "outing_update": "Editar una sortida",
+        "outing_delete": "Esborrar una sortida",
+        "post_create": "Crear una publicació",
+        "post_update": "Editar una publicació",
+        "post_delete": "Esborrar una publicació",
+        "subscription_subscribe": "Seguir un esdeveniment",
+        "subscription_unsubscribe": "Deixar de seguir un esdeveniment",
+        "quiz_answer": "Respondre el quiz"
+      }
+    }
   },
   "notifications": {
     "categories": {

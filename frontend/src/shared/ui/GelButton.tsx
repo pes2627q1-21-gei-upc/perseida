@@ -8,6 +8,7 @@ import { useTheme } from '../theme';
 const HIGHLIGHT_HEIGHT = '46%';
 
 interface Props {
+  testID?: string;
   label: string;
   onPress: () => void;
   accessibilityHint?: string;
@@ -21,6 +22,7 @@ interface Props {
 
 /** Main action button with the "gel" material. Simple version: no sound or animation yet. */
 export function GelButton({
+  testID,
   label,
   onPress,
   accessibilityHint,
@@ -34,6 +36,7 @@ export function GelButton({
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}

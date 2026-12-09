@@ -1,14 +1,27 @@
 import uuid
+from datetime import datetime
 from typing import Protocol
 
 from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
 
 
 class PostRepository(Protocol):
-    """Storage and retrieval port for event community posts."""
+    """Storage and retrieval port for event community posts.
+
+    Last-write-wins (TG-66): ``update`` and ``delete`` are conditional writes. The
+    condition ``stored updated_at <= write time`` is checked by the storage in the
+    same statement that writes (``UPDATE/DELETE ... WHERE id = :id AND updated_at
+    <= :t``), never by reading first and writing after: two writes that race must
+    not both win (lesson of TG-80).
+    """
 
     async def create(self, post: Post) -> Post:
-        """Persist a new post."""
+        """Persist a new post and return the stored one.
+
+        If ``post.client_id`` is set and the author already stored a post with it,
+        nothing is stored and that post is returned: the unique (author, client_id)
+        guarantees it also when two creates race.
+        """
         ...
 
     async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
@@ -16,11 +29,27 @@ class PostRepository(Protocol):
         ...
 
     async def update(self, post: Post) -> Post:
-        """Update an existing post."""
+        """Store the text, ``edited_at`` and ``updated_at`` of an existing post,
+        only if the stored ``updated_at`` is not newer than ``post.updated_at``.
+
+        Raises:
+            StaleWriteError: the stored post is newer (``STALE_WRITE``); its
+                ``current`` is the stored post.
+            NotFoundError: the post does not exist (``POST_NOT_FOUND``).
+        """
         ...
 
-    async def delete(self, post_id: uuid.UUID) -> None:
-        """Delete a post by its identifier."""
+    async def delete(self, post_id: uuid.UUID, *, at: datetime | None = None) -> None:
+        """Delete a post, only if its stored ``updated_at`` is not newer than ``at``.
+
+        Without ``at`` the delete is unconditional and nothing happens if the post
+        does not exist.
+
+        Raises:
+            StaleWriteError: with ``at``, the stored post is newer (``STALE_WRITE``);
+                its ``current`` is the stored post.
+            NotFoundError: with ``at``, the post does not exist (``POST_NOT_FOUND``).
+        """
         ...
 
     async def list_by_event(
@@ -55,5 +84,27 @@ class PostWriteRateLimiter(Protocol):
 
         Raises:
             ExternalServiceError: if the counter is not available.
+        """
+        ...
+
+
+class PostImageStore(Protocol):
+    """Where the images of the posts are kept (TG-96)."""
+
+    async def save(self, data: bytes) -> str:
+        """Check, shrink and re-encode an uploaded image, and keep it.
+
+        Returns the path of the stored file, relative to the media root.
+
+        Raises:
+            ValidationError: ``INVALID_IMAGE`` if it is not a whole JPEG, PNG or WebP.
+        """
+        ...
+
+    async def delete(self, path: str) -> None:
+        """Remove a stored image; one that is already gone is not an error.
+
+        Raises:
+            ExternalServiceError: if the file cannot be removed.
         """
         ...
