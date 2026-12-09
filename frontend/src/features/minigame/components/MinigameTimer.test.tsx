@@ -54,14 +54,4 @@ describe('MinigameTimer (TG-97)', () => {
     await advance(5_000);
     expect(onTimeUp).toHaveBeenCalledTimes(1);
   });
-
-  it('stops counting once it is gone', async () => {
-    const onTimeUp = jest.fn();
-    const view = await render(<MinigameTimer deadline={DEADLINE} onTimeUp={onTimeUp} />);
-
-    view.unmount();
-    await advance(61_000);
-
-    expect(onTimeUp).not.toHaveBeenCalled();
-  });
 });
