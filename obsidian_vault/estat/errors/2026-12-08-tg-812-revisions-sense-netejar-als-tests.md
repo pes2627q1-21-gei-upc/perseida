@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-08"
 us: ["TG-812"]
-font: "TG-812, tasca 1/5 (#844); branca feature/TG-812-moderation-review-domain, després del verd del cicle C (e004a7ac)"
+font: "TG-812, tasca 1/5 (#844); branca feature/TG-812-moderation-review-domain, després del verd del cicle C (80bc5441)"
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/integration/isolation.py (control _preexisting_data_is_kept, que ara compta moderation_review)"
-commit: "4950dceb"
+commit: "0385643f"
 llico: cap
 etiquetes: [error-testing, moderacio, aillament]
 ---
@@ -20,7 +20,7 @@ etiquetes: [error-testing, moderacio, aillament]
 
 ## Símptoma
 
-Després del verd del cicle C (commit `e004a7ac`), en afegir `moderation_review` a `COUNTS` de `backend/tests/integration/isolation.py`, el control d'aïllament `_preexisting_data_is_kept` fallava en acabar:
+Després del verd del cicle C (commit `80bc5441`), en afegir `moderation_review` a `COUNTS` de `backend/tests/integration/isolation.py`, el control d'aïllament `_preexisting_data_is_kept` fallava en acabar:
 
 - `tests/integration/moderation/test_moderated_content.py` (3 i 5 files de més);
 - `tests/integration/moderation/test_moderation_worker_e2e.py` (2 files de més).
@@ -29,11 +29,11 @@ Per arrossegament també fallava `test_quiz_api.py` quan li tocava el mateix wor
 
 ## Causa
 
-El cicle C fa que `SqlModeratedContent.apply` escrigui a `moderation_review` quan el contingut queda `in_review`. Aquesta taula no té FK al contingut (com `moderation_queue`), així que esborrar el contingut no n'esborra les files. Les fixtures `env` dels dos mòduls de TG-81 netejaven `moderation_queue` amb `queued_rows_removed`, però res netejava `moderation_review`.
+El cicle C fa que l'`apply` dels adaptadors de contingut (`SqlModeratedPosts` i `SqlModeratedMessages`) escrigui a `moderation_review` quan el contingut queda `in_review`. Aquesta taula no té FK al contingut (com `moderation_queue`), així que esborrar el contingut no n'esborra les files. Les fixtures `env` dels dos mòduls de TG-81 netejaven `moderation_queue` amb `queued_rows_removed`, però res netejava `moderation_review`.
 
 ## Correcció
 
-Helper nou `reviewed_rows_removed()` a `backend/tests/integration/moderation_queue_cleanup.py`, amb el mateix patró que `queued_rows_removed` (amb `to_regclass`), i usat a les fixtures `env` de `test_moderated_content.py` i `test_moderation_worker_e2e.py` (commit `4950dceb`).
+Helper nou `reviewed_rows_removed()` a `backend/tests/integration/moderation_queue_cleanup.py`, amb el mateix patró que `queued_rows_removed` (amb `to_regclass`), i usat a les fixtures `env` de `test_moderated_content.py` i `test_moderation_worker_e2e.py` (commit `0385643f`).
 
 ## Test de regressió
 

@@ -8,7 +8,7 @@ font: "TG-812, tasca 1/5 (#844); branca feature/TG-812-moderation-review-domain,
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/integration/chat/test_chat_api.py (test_tg81_t6_the_openapi_message_schema_requires_the_moderation_status) i backend/tests/integration/direct_chat/test_direct_api_rest.py (test_tg81_t6_the_openapi_schemas_of_the_direct_chat_have_the_state)"
-commit: "3cbfdeaf"
+commit: "8538a545"
 llico: cap
 etiquetes: [error-testing, moderacio, openapi]
 ---
@@ -20,7 +20,7 @@ etiquetes: [error-testing, moderacio, openapi]
 
 ## Símptoma
 
-Des del commit `15caa0c8` (el `feat:` del cicle A, domini) fallaven dos tests d'integració:
+Des del commit `a969c8a0` (el `feat:` del cicle A, domini) fallaven dos tests d'integració:
 
 - `backend/tests/integration/chat/test_chat_api.py::test_tg81_t6_the_openapi_message_schema_requires_the_moderation_status`;
 - `backend/tests/integration/direct_chat/test_direct_api_rest.py::test_tg81_t6_the_openapi_schemas_of_the_direct_chat_have_the_state`.
@@ -33,7 +33,7 @@ El cicle A va afegir `ModerationStatus.REJECTED`. Aquests dos tests repeteixen a
 
 ## Correcció
 
-`rejected` afegit als dos conjunts d'estats esperats dins del commit `test:` del cicle C (`3cbfdeaf`), amb l'aprovació de la persona responsable.
+`rejected` afegit als dos conjunts d'estats esperats dins del commit `test:` del cicle C (`8538a545`), amb l'aprovació de la persona responsable.
 
 ## Test de regressió
 

@@ -18,25 +18,27 @@ Primera de les cinc tasques de TG-812 (revisió humana del contingut marcat per 
 
 Quatre cicles TDD, cada `test:` abans del seu `feat:` o `fix:`:
 
-- **A. Domini** (`fe47a2f5`, `15caa0c8`):
+- **A. Domini** (`d7ecf60e`, `a969c8a0`):
   - `ModerationStatus.REJECTED` i `ReviewDecision` (`approve`, `reject`);
   - `ModerationStatus.reviewed(decision)`: només `in_review` passa a `approved` o `rejected`; la resta dona `ConflictError` amb el codi `MODERATION_REVIEW_CONFLICT`;
   - `Post.resolve_review(version, decision, now)`, també per a una revisió pendent d'una publicació aprovada;
   - `Post.submit_edit` d'una publicació `rejected` dona `POST_REJECTED` (409), abans de validar el text;
   - els dos codis al catàleg d'errors (ca/es/en) i l'OpenAPI regenerada.
-- **B. Worker** (`8a6120b1`, `2073de25`): el worker passa la categoria del text marcat en aplicar el veredicte (nul·la si no la dona el text); `ModeratedContent.apply` accepta `category`.
-- **C. Persistència** (`3cbfdeaf`, `e004a7ac`):
+- **B. Worker** (`959cdfe8`, `e4f02148`): el worker passa la categoria del text marcat en aplicar el veredicte (nul·la si no la dona el text); `ModeratedContent.apply` accepta `category`.
+- **C. Persistència** (`8538a545`, `80bc5441`):
   - migració `c5e8a1f3d927`: `rejected` als checks de `posts`, `chat_messages`, `direct_messages` i de la revisió de la publicació; taula `moderation_review`; backfill del contingut que ja era `in_review`; el downgrade torna `rejected` a `in_review`;
-  - `SqlModeratedContent.apply` obre la revisió en la mateixa transacció, només si la versió esperada coincideix i el contingut queda `in_review`;
+  - l'`apply` dels adaptadors de contingut (`SqlModeratedPosts` i `SqlModeratedMessages`) obre la revisió en la mateixa transacció, només si la versió esperada coincideix i el contingut queda `in_review`;
   - `PostRevisionResponse.status` admet `rejected`; OpenAPI regenerada.
-- **Aïllament** (`4950dceb`): `moderation_review` a `COUNTS` de `backend/tests/integration/isolation.py` i helper `reviewed_rows_removed()` a les fixtures que hi escriuen.
-- **D. Correccions de la review** (`8eac715d`, `f62dd044`):
-  - checks `ck_moderation_review_decision_pair` i `ck_moderation_review_version` a la migració `c5e8a1f3d927` i a `review_table.py`;
+- **Aïllament** (`0385643f`): `moderation_review` a `COUNTS` de `backend/tests/integration/isolation.py` i helper `reviewed_rows_removed()` a les fixtures que hi escriuen.
+- **D. Correccions de la review** (`dc09e092`, `b9f645cd`):
+  - checks `ck_moderation_review_decision_pair` i `ck_moderation_review_version` a la migració `c5e8a1f3d927` i a `infrastructure/persistence/moderation_review.py`;
   - `Post.awaiting_review` al domini, en lloc de la regla a la infraestructura;
   - docstring del port i àlies unificats;
   - 409 `POST_REJECTED` documentat a `PATCH /posts/{id}`, amb l'OpenAPI regenerada.
-- **Test de la review** (`a252e3dc`): el test de valors de `decision` ja no xoca també amb el check de parella decisió/data. Sense el check de valors, el test nou falla i el vell passava.
-- **Notes d'error** (`c262f75b`): les tres de [[#Errors]].
+- **Test de la review** (`a6f6f243`): el test de valors de `decision` ja no xoca també amb el check de parella decisió/data. Sense el check de valors, el test nou falla i el vell passava.
+- **Notes d'error** (`ad909db2`): les tres de [[#Errors]].
+
+El 10/12/2026 la branca es va rebasar sobre la pila rebasada de TG-81 (base `6de46de6`): la taula de revisió va passar a `infrastructure/persistence/moderation_review.py`, el 409 de `PATCH /api/posts/{id}` documenta `STALE_WRITE` i `POST_REJECTED`, i els SHA d'aquesta nota són els rebasats.
 
 ## Decisions preses
 
@@ -56,20 +58,20 @@ Les ha preses la persona responsable (DoR i pla de la tasca #844, i reviews):
 
 ## Verificació
 
-DoD a `f62dd044` contra `feature/TG-81-moderation-docs`:
+DoD a `b9f645cd` contra `feature/TG-81-moderation-docs`:
 
 - Suite sencera del backend amb `-n 4`: 5981 verds, cap fallada.
 - Cobertura global 99,54 %; `diff-cover` 100 % (80 línies).
 - `mutmut` sobre els fitxers de domini canviats: 87,90 % (109/124). Els 15 supervivents només canvien el missatge dels tres `ConflictError` nous. `mutmut` no genera mutants per a la `@property` `awaiting_review`, que només cobreix la cobertura.
 - Una sola head d'Alembic (`c5e8a1f3d927`); `mypy`, `ruff`, `ruff format --check` i `lint-imports` nets; `tsc` del frontend net.
 - Les bases de dades dels workers i `perseida` en `a3f1c9d2b845` en acabar.
-- Després, el test de la review (`a252e3dc`): `test_moderation_review_migration.py` amb `-n 2`, 65 verds.
+- Després, el test de la review (`a6f6f243`): `test_moderation_review_migration.py` amb `-n 2`, 65 verds.
 
 ## Review
 
-`reviewer-arquitectura`, dues vegades (a `4950dceb` i després del cicle D): cap troballa crítica ni alta. Les mitjanes de la primera es van resoldre al cicle D. A la segona:
+`reviewer-arquitectura`, dues vegades (a `0385643f` i després del cicle D): cap troballa crítica ni alta. Les mitjanes de la primera es van resoldre al cicle D. A la segona:
 
-- **Mitjana:** el test de valors de `decision` no aïllava el check; corregit a `a252e3dc`.
+- **Mitjana:** el test de valors de `decision` no aïllava el check; corregit a `a6f6f243`.
 - **Baixa:** `awaiting_review` repeteix la forma de `awaiting_verdict`; sense canvis.
 - **Baixa:** el test de comportament del 409 de `PATCH /posts/{id}` a una publicació `rejected` ja passava en vermell; és de caracterització (el vermell del cicle D era el de l'OpenAPI).
 

@@ -1,4 +1,4 @@
-"""SqlModeratedContent leaves what it sends to review for a moderator (TG-812, cycle C).
+"""SqlModeratedPosts and SqlModeratedMessages open reviews (TG-812, cycle C).
 
 When ``apply`` leaves a version ``in_review`` (a flagged post, chat message, direct
 message or revision of a post), it writes in the same transaction one row of
