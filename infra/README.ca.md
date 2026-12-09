@@ -526,6 +526,7 @@ L'app guarda una base de dades SQLite local també a la web (React Native Web, e
 - `'wasm-unsafe-eval'` a `script-src`: permet compilar WebAssembly; `eval()` continua bloquejat.
 - `worker-src 'self' blob:`: amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des d'un URL `blob:`, que `script-src` no permet; sense aquesta directiva la base no s'obre mai i no surt cap error. Només afecta els workers.
 - Un `location ~* \.wasm$` niat que serveix els `.wasm` com a `application/wasm`: el `mime.types` de la imatge de NPM no té `wasm` i els enviaria com a `application/octet-stream`. Un `.wasm` que no és al paquet dona 404.
+- `frame-src https://www.youtube.com`: l'únic host de vídeo de la pàgina de l'APOD (TG-832). `apod.nasa.gov` no s'hi permet: redirigeix a `science.nasa.gov`, que envia `X-Frame-Options: SAMEORIGIN` i no es pot emmarcar. Firefox no té iframes `credentialless`, així que en aquesta pàgina aïllada no pot mostrar el reproductor de YouTube: l'app mostra un enllaç que obre el vídeo en una pestanya nova (`ApodVideo.web.tsx`).
 
 En desenvolupament, `frontend/metro.config.js` envia les mateixes dues capçaleres des del servidor de Metro i empaqueta els `.wasm` com a asset (documentació d'Expo, expo-sqlite, *Web setup*).
 

@@ -304,6 +304,7 @@
   "apod": {
     "loadingLabel": "Carregant l'APOD",
     "mediaError": "No s'ha pogut carregar la imatge o el vídeo.",
+    "openVideo": "Obre el vídeo en una pestanya nova",
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar l'APOD",
     "title": "Imatge del dia",

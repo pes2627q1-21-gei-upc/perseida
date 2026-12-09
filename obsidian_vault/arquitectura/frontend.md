@@ -2,7 +2,7 @@
 titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-06"
+data: "2026-12-09"
 us: ["TG-95", "TG-76", "TG-78", "TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75", "TG-665", "TG-666", "TG-55", "TG-361"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026); Taiga: TG-78, tasques #690 a #692, #820 i #821 i frontend/src/features/admin/users (03/12/2026); Taiga: TG-75, recordatoris d'esdeveniments (PR #209 i #210 i reviews, 02-03/12/2026); TG-55 i ADR-0043 (04/12/2026); Taiga: TG-95, tasques #834 i #835 i decisions de Raquel (05/12/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
@@ -28,7 +28,7 @@ App i panell d'administració de Perseida amb **React Native + Expo** i TypeScri
 | Auth | Google OAuth2 + PKCE; tokens a `expo-secure-store` |
 | Animació i icones | `react-native-reanimated` (+ `react-native-worklets`), `react-native-svg`, `phosphor-react-native` |
 | Push | Firebase Cloud Messaging |
-| Vídeo incrustat | Mòbil: `react-native-webview` (`ApodVideo.tsx`). Web: `<iframe>` amb *sandbox* (`ApodVideo.web.tsx`); només es emmarquen `www.youtube.com` i `apod.nasa.gov` (llista a `ApodVideo.web.tsx`, alineada amb `frame-src` del CSP) |
+| Vídeo incrustat | Mòbil: `react-native-webview` (`ApodVideo.tsx`). Web: `<iframe>` amb *sandbox* (`ApodVideo.web.tsx`); només s'emmarca `www.youtube.com` (llista a `ApodVideo.web.tsx`, alineada amb `frame-src` del CSP; `apod.nasa.gov` redirigeix a una pàgina que no es pot emmarcar, TG-832). Si la pàgina és aïllada i el navegador no té iframes `credentialless` (Firefox), en lloc de l'iframe hi ha un enllaç al vídeo |
 | Tipus d'API | Generats de l'esquema OpenAPI del backend (`openapi-typescript`) |
 | Admin web | React Native Web (bundle estàtic servit per nginx-proxy-manager) |
 | Dependències | `pnpm` |
