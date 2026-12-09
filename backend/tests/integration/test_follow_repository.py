@@ -14,6 +14,7 @@ import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic.config import Config
@@ -744,3 +745,96 @@ async def test_tg62_c3_the_keyset_order_is_served_by_an_index_without_a_sort(
 
     assert "Index" in plan, plan
     assert "Sort" not in plan, plan
+
+
+# --- is_following (criterion 3: the viewer relation of the public profile) --------
+
+
+async def test_tg62_c3_is_following_tells_whether_the_follower_follows_the_followed(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    ada, grace = await _user(sessions, engine), await _user(sessions, engine)
+    assert await follows.is_following(ada.id, grace.id) is False
+
+    await follows.follow(_follow(ada, grace))
+
+    assert await follows.is_following(ada.id, grace.id) is True
+
+
+async def test_tg62_c3_is_following_is_directional(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    ada, grace = await _user(sessions, engine), await _user(sessions, engine)
+
+    await follows.follow(_follow(ada, grace))
+
+    assert await follows.is_following(grace.id, ada.id) is False
+
+
+async def test_tg62_c3_is_following_is_false_after_unfollowing(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    ada, grace = await _user(sessions, engine), await _user(sessions, engine)
+    await follows.follow(_follow(ada, grace))
+
+    await follows.unfollow(ada.id, grace.id)
+
+    assert await follows.is_following(ada.id, grace.id) is False
+
+
+@pytest.mark.parametrize(
+    ("status", "deleted"),
+    [
+        pytest.param(AccountStatus.SUSPENDED, False, id="suspended"),
+        pytest.param(AccountStatus.BANNED, False, id="banned"),
+        pytest.param(AccountStatus.ACTIVE, True, id="deleted"),
+    ],
+)
+async def test_tg62_c3_is_following_is_false_when_the_followed_is_not_active(
+    status: AccountStatus,
+    deleted: bool,
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    # Same rule as following_ids: the row exists but the account is gone for the app.
+    ada = await _user(sessions, engine)
+    other = await _user(sessions, engine, status=status, deleted=deleted)
+    await follows.follow(_follow(ada, other))
+
+    assert await follows.is_following(ada.id, other.id) is False
+
+
+async def test_tg62_c3_is_following_an_unknown_user_is_false(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    ada = await _user(sessions, engine)
+
+    assert await follows.is_following(ada.id, uuid.uuid7()) is False
+
+
+@pytest.mark.parametrize("followed", [True, False])
+async def test_tg62_c3_is_following_takes_a_single_statement(
+    followed: bool,
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+    captured_sql: list[tuple[str, Any]],
+) -> None:
+    ada, grace = await _user(sessions, engine), await _user(sessions, engine)
+    if followed:
+        await follows.follow(_follow(ada, grace))
+    captured_sql.clear()
+
+    result = await follows.is_following(ada.id, grace.id)
+
+    assert result is followed
+    assert len(captured_sql) == 1
