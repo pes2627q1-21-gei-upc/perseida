@@ -1,14 +1,15 @@
 import { onlineManager } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
+import { queryClient } from '../api/queryClient';
 import { getSocketState, subscribeToSocketState } from '../realtime/socketClient';
 import { logOfflineError } from './logOfflineError';
 import { drain } from './outbox';
 import { useConnectivity } from './useConnectivity';
 
-function drainLogged(userId: string): void {
-  drain(userId).catch((error: unknown) => logOfflineError('OUTBOX_DRAIN_FAILED', error));
+function drainLogged(userId: string): Promise<void> {
+  return drain(userId).catch((error: unknown) => logOfflineError('OUTBOX_DRAIN_FAILED', error));
 }
 
 /**
@@ -19,8 +20,20 @@ function drainLogged(userId: string): void {
 export function useOutboxSync(userId: string | undefined): void {
   const connectivity = useConnectivity();
 
+  // Whether the connection dropped and everything is still to be read again.
+  const wasOffline = useRef(false);
+
   useEffect(() => {
-    if (userId && connectivity === 'online') drainLogged(userId);
+    if (connectivity === 'offline') {
+      wasOffline.current = true;
+      return;
+    }
+    const sent = userId ? drainLogged(userId) : Promise.resolve();
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    // Back online everything is read again, also what is still fresh (criteri 6). After the
+    // queue, so the changes waiting in it are not shown as undone meanwhile.
+    void sent.then(() => queryClient.invalidateQueries());
   }, [userId, connectivity]);
 
   useEffect(() => {

@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 
 import { logOfflineError } from './logOfflineError';
 import { clearMemoryOutbox } from './memoryOutboxStore';
+import { clearOfflineOwner } from './offlineOwner';
 import { clearWipePending, isWipePending, markWipePending } from './wipeMarker';
 
 const DB_NAME = 'perseida-offline.db';
@@ -114,6 +115,10 @@ export function wipeOfflineDb(): Promise<void> {
 
 async function wipe(): Promise<void> {
   wipeListeners.forEach((listener) => listener());
+  // The owner goes first: if the wipe is cut short, the next sign-in finds no owner and wipes.
+  await clearOfflineOwner().catch((error: unknown) =>
+    logOfflineError('OFFLINE_OWNER_CLEAR_FAILED', error),
+  );
   if (!isOfflineStoragePersistent()) {
     clearMemoryOutbox();
     return;

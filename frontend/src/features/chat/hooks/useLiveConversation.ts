@@ -314,6 +314,7 @@ export function useLiveConversation({
     send,
     retry,
     discard,
+    dataUpdatedAt: history.dataUpdatedAt,
     hasMore: hasNextPage,
     isFetchingMore: isFetchingNextPage,
     loadOlder,

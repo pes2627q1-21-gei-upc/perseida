@@ -18,6 +18,7 @@ import {
   TAB_CONFIG,
 } from '../../features/navigation/navigationConfig';
 import { useReminderNavigation } from '../../features/notifications/hooks/useReminderNavigation';
+import { PendingNotice } from '../../features/offline/PendingNotice';
 import { registerOutingExecutors } from '../../features/outings/outbox';
 import { registerPostExecutors } from '../../features/posts/outbox';
 import { registerQuizExecutors } from '../../features/quiz/outbox';
@@ -91,82 +92,84 @@ export default function AppLayout() {
 
   return (
     <OfflineBanner>
-      <NotificationsNotice status={notificationsStatus}>
-        <Tabs
-          // Back returns to the screen a sub-route was opened from, not to the first tab (TG-352).
-          backBehavior="history"
-          screenOptions={{
-            headerShown: false,
-            tabBarActiveTintColor: theme.colors.brand,
-            tabBarInactiveTintColor: theme.colors.text.secondary,
-            // Labels always below the icon: beside it, a phone in landscape cuts «Gamificació».
-            tabBarLabelPosition: 'below-icon',
-            tabBarStyle: {
-              ...TAB_BAR_FRAME,
-              // The default 49 dp cuts the caption label: room for a 48 dp target plus its label.
-              height: tabBarHeight(insets.bottom),
-              backgroundColor: reduceTransparency
-                ? theme.colors.surface.glassSolid
-                : theme.colors.surface.glass,
-              borderTopColor: theme.colors.surface.glassBorder,
-              ...(inChatRoom && { display: 'none' }),
-            },
-            tabBarBackground: () =>
-              !reduceTransparency ? (
-                <BlurView
-                  intensity={theme.blur.glassLight}
-                  tint={theme.name === 'dia' ? 'light' : 'dark'}
-                  style={StyleSheet.absoluteFill}
+      <PendingNotice userId={currentUser.data?.id}>
+        <NotificationsNotice status={notificationsStatus}>
+          <Tabs
+            // Back returns to the screen a sub-route was opened from, not to the first tab (TG-352).
+            backBehavior="history"
+            screenOptions={{
+              headerShown: false,
+              tabBarActiveTintColor: theme.colors.brand,
+              tabBarInactiveTintColor: theme.colors.text.secondary,
+              // Labels always below the icon: beside it, a phone in landscape cuts «Gamificació».
+              tabBarLabelPosition: 'below-icon',
+              tabBarStyle: {
+                ...TAB_BAR_FRAME,
+                // The default 49 dp cuts the caption label: room for a 48 dp target plus its label.
+                height: tabBarHeight(insets.bottom),
+                backgroundColor: reduceTransparency
+                  ? theme.colors.surface.glassSolid
+                  : theme.colors.surface.glass,
+                borderTopColor: theme.colors.surface.glassBorder,
+                ...(inChatRoom && { display: 'none' }),
+              },
+              tabBarBackground: () =>
+                !reduceTransparency ? (
+                  <BlurView
+                    intensity={theme.blur.glassLight}
+                    tint={theme.name === 'dia' ? 'light' : 'dark'}
+                    style={StyleSheet.absoluteFill}
+                  />
+                ) : null,
+              // WCAG 2.5.8: 48 dp touch target, also when the bar turns compact in landscape (32 dp).
+              tabBarItemStyle: { minHeight: theme.touch.min },
+              tabBarLabelStyle: theme.typography.caption,
+            }}
+          >
+            {TAB_CONFIG.map((item) => {
+              const IconComponent = item.icon;
+              return (
+                <Tabs.Screen
+                  key={item.name}
+                  name={item.name}
+                  options={{
+                    title: t(item.titleKey),
+                    // The bar shows the short label where the title does not fit. The accessible name
+                    // starts with the visible text and adds the full one (WCAG 2.5.3 Label in Name);
+                    // when both read the same it is not repeated.
+                    tabBarLabel: t(item.shortTitleKey ?? item.titleKey),
+                    tabBarAccessibilityLabel: accessibleName(
+                      t(item.titleKey),
+                      item.shortTitleKey && t(item.shortTitleKey),
+                    ),
+                    tabBarButtonTestID: item.testID,
+                    tabBarIcon: ({ color, focused, size }) => (
+                      <IconComponent
+                        size={size ?? 24}
+                        color={typeof color === 'string' ? color : theme.colors.brand}
+                        weight={focused ? 'fill' : 'regular'}
+                      />
+                    ),
+                  }}
                 />
-              ) : null,
-            // WCAG 2.5.8: 48 dp touch target, also when the bar turns compact in landscape (32 dp).
-            tabBarItemStyle: { minHeight: theme.touch.min },
-            tabBarLabelStyle: theme.typography.caption,
-          }}
-        >
-          {TAB_CONFIG.map((item) => {
-            const IconComponent = item.icon;
-            return (
+              );
+            })}
+
+            {[...HIDDEN_ROUTES, ...HIDDEN_NESTED_ROUTES].map((route) => (
               <Tabs.Screen
-                key={item.name}
-                name={item.name}
+                key={route}
+                name={route}
                 options={{
-                  title: t(item.titleKey),
-                  // The bar shows the short label where the title does not fit. The accessible name
-                  // starts with the visible text and adds the full one (WCAG 2.5.3 Label in Name);
-                  // when both read the same it is not repeated.
-                  tabBarLabel: t(item.shortTitleKey ?? item.titleKey),
-                  tabBarAccessibilityLabel: accessibleName(
-                    t(item.titleKey),
-                    item.shortTitleKey && t(item.shortTitleKey),
-                  ),
-                  tabBarButtonTestID: item.testID,
-                  tabBarIcon: ({ color, focused, size }) => (
-                    <IconComponent
-                      size={size ?? 24}
-                      color={typeof color === 'string' ? color : theme.colors.brand}
-                      weight={focused ? 'fill' : 'regular'}
-                    />
-                  ),
+                  tabBarButton: () => null,
+                  // The item wrapper keeps a flex: 1 slot even with no button: drop it too.
+                  tabBarItemStyle: { display: 'none' },
+                  tabBarStyle: { display: 'none' },
                 }}
               />
-            );
-          })}
-
-          {[...HIDDEN_ROUTES, ...HIDDEN_NESTED_ROUTES].map((route) => (
-            <Tabs.Screen
-              key={route}
-              name={route}
-              options={{
-                tabBarButton: () => null,
-                // The item wrapper keeps a flex: 1 slot even with no button: drop it too.
-                tabBarItemStyle: { display: 'none' },
-                tabBarStyle: { display: 'none' },
-              }}
-            />
-          ))}
-        </Tabs>
-      </NotificationsNotice>
+            ))}
+          </Tabs>
+        </NotificationsNotice>
+      </PendingNotice>
       <ToastHost />
     </OfflineBanner>
   );

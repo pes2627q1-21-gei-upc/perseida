@@ -14,6 +14,7 @@ import { jsonResponse } from '../../../../__mocks__/apod';
 import { EVENT_ID, makeMessage, makeSubscribedEvent, PAU } from '../../../../__mocks__/chat';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { mockUserProfile } from '../../../../__mocks__/profile';
+import { setConnection, UPDATED_AT, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { AppError } from '../../../shared/errors';
 import { spacing } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -280,6 +281,17 @@ describe('ChatRoomScreen: connection (TG-469, US TG-64 criteri 15)', () => {
     await renderScreen({ status: 'reconnecting' });
 
     expect(screen.getByText('Reconnectant…')).toBeOnTheScreen();
+  });
+
+  // WCAG 4.1.3 (review de la PR #250): a closed connection says, as a live region, that what is
+  // queued will not go out until the person reconnects.
+  it('says in a polite live region that there is no connection when it is closed', async () => {
+    await renderScreen({ status: 'closed' });
+
+    expect(screen.getByText('No hi ha connexió amb el xat.')).toHaveProp(
+      'accessibilityLiveRegion',
+      'polite',
+    );
   });
 
   it('shows no connection notice while the connection works', async () => {
@@ -612,5 +624,19 @@ describe('ChatRoomScreen: keyboard (TG-469)', () => {
       });
     });
     expect(screen.getByTestId('chat-room-keyboard')).toHaveStyle({ paddingBottom: 0 });
+  });
+});
+
+describe('Chat room: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the history on screen was read', async () => {
+    await setConnection(false);
+
+    await renderScreen({ dataUpdatedAt: UPDATED_AT } as Partial<RoomLive>);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

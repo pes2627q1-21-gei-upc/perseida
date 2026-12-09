@@ -499,7 +499,8 @@
     "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar.",
     "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
     "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
-    "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona."
+    "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
+    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella."
   },
   "events": {
     "category": {
@@ -603,7 +604,10 @@
       "retryHint": "Torna a carregar la fitxa tècnica",
       "notAvailable": "no disponible",
       "sectionData": "Dades tècniques",
-      "phase": { "waxing": "Lluna creixent", "waning": "Lluna minvant" },
+      "phase": {
+        "waxing": "Lluna creixent",
+        "waning": "Lluna minvant"
+      },
       "fields": {
         "status": "Estat",
         "rocket": "Coet",
@@ -862,7 +866,40 @@
   "offline": {
     "banner": "Sense connexió. El que facis es desarà i s'enviarà quan tornis a tenir xarxa.",
     "saved": "Desat. S'enviarà quan tornis a tenir connexió.",
-    "quizSaved": "Resposta desada. Veuràs el resultat quan tinguis connexió."
+    "quizSaved": "Resposta desada. Veuràs el resultat quan tinguis connexió.",
+    "bannerVolatile": "Sense connexió. El que facis s'enviarà quan tornis a tenir xarxa, però es perdrà si tanques o recarregues la pàgina.",
+    "updatedAt": "Actualitzat el {{date}}",
+    "conflict": "Un canvi no s'ha aplicat: n'hi havia un de més nou.",
+    "pending": {
+      "title": "Pendents d'enviar",
+      "empty": "No hi ha res pendent d'enviar.",
+      "retry": "Reintenta",
+      "discard": "Descarta",
+      "keep": "Conserva",
+      "discardTitle": "Vols descartar aquest canvi?",
+      "discardMessage": "No s'enviarà i no el podràs recuperar.",
+      "noticePending_one": "{{count}} canvi pendent d'enviar",
+      "noticePending_other": "{{count}} canvis pendents d'enviar",
+      "noticeFailed_one": "{{count}} canvi no s'ha pogut enviar",
+      "noticeFailed_other": "{{count}} canvis no s'han pogut enviar",
+      "status": {
+        "pending": "Pendent d'enviar",
+        "sending": "Enviant…",
+        "failed": "No s'ha pogut enviar"
+      },
+      "kind": {
+        "unknown": "Canvi",
+        "outing_create": "Crear una sortida",
+        "outing_update": "Editar una sortida",
+        "outing_delete": "Esborrar una sortida",
+        "post_create": "Crear una publicació",
+        "post_update": "Editar una publicació",
+        "post_delete": "Esborrar una publicació",
+        "subscription_subscribe": "Seguir un esdeveniment",
+        "subscription_unsubscribe": "Deixar de seguir un esdeveniment",
+        "quiz_answer": "Respondre el quiz"
+      }
+    }
   },
   "notifications": {
     "categories": {

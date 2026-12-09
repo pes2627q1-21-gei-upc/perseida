@@ -5,6 +5,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { queryClient } from '../api/queryClient';
 import { drain } from './outbox';
 import { useOutboxSync } from './useOutboxSync';
 
@@ -208,5 +209,36 @@ describe('useOutboxSync drains when the socket opens (TG-792, PR 4, H10)', () =>
     await setSocketStatus('open');
 
     expect(mockedDrain).not.toHaveBeenCalled();
+  });
+});
+
+describe('refresh on reconnection (TG-66 criteri 6, review de la PR #272)', () => {
+  it('reads everything again once the connection is back, after sending the queue', async () => {
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    let finish!: () => void;
+    await renderHook(() => useOutboxSync('u1'));
+    await setNetwork(OFFLINE);
+    mockedDrain.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    await setNetwork(ONLINE);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await act(async () => finish());
+    expect(invalidate).toHaveBeenCalledWith();
+    mockedDrain.mockImplementation(async () => undefined);
+  });
+
+  it('does not read again while the connection does not change', async () => {
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+
+    await renderHook(() => useOutboxSync('u1'));
+    await setNetwork(OFFLINE);
+
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { DeviceEventEmitter, Dimensions, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { setConnection, UPDATED_AT, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { AppError } from '../../../shared/errors';
 import { DirectConversationScreen } from './DirectConversationScreen';
 
@@ -175,6 +176,23 @@ describe('TG-65 direct conversation safety and recovery', () => {
     expect(screen.queryByText('Reconnectant…')).toBeNull();
   });
 
+  // WCAG 4.1.3 (review de la PR #250): a closed connection says, as a live region, that what is
+  // queued will not go out until the person reconnects.
+  it('says in a polite live region that there is no connection when it is closed', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), status: 'closed' });
+    await renderScreen();
+    expect(screen.getByText('No hi ha connexió amb el xat.')).toHaveProp(
+      'accessibilityLiveRegion',
+      'polite',
+    );
+  });
+
+  it('shows no closed-connection text while the connection is open', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), status: 'open' });
+    await renderScreen();
+    expect(screen.queryByText('No hi ha connexió amb el xat.')).toBeNull();
+  });
+
   it('offers reconnection when the live session is closed', async () => {
     const reconnect = jest.fn();
     mockLive.mockReturnValue({ ...mockLive(), status: 'closed', reconnect });
@@ -195,6 +213,21 @@ describe('TG-65 direct conversation safety and recovery', () => {
     await fireEvent.press(screen.getByRole('button', { name: /bloqueja/i }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(mockBlock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Direct conversation: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the history on screen was read', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), dataUpdatedAt: UPDATED_AT });
+    await setConnection(false);
+
+    await renderScreen();
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });
 

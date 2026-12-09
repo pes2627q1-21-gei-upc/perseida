@@ -75,6 +75,12 @@ describe('isPersistedQuery (TG-793, whitelist)', () => {
   it.each([
     [['events', 'active'], true],
     [['events', 'upcoming', 10], true],
+    [['events', 'search', { categories: [], range: 30, near: null }], true],
+    // With the position of the device in the key it is not stored (review de la PR #272).
+    [
+      ['events', 'search', { categories: [], range: 30, near: { latitude: 1, longitude: 2 } }],
+      false,
+    ],
     [['outings', 'list', { page: 1 }], true],
     [['outings', 'detail', 'o1'], true],
     [['chat', 'messages', 'r1'], true],
@@ -84,7 +90,6 @@ describe('isPersistedQuery (TG-793, whitelist)', () => {
     [['profile', 'me'], true],
     [['achievements', 'me'], true],
     [['users', 'me'], true],
-    [['events', 'search', 'eclipsi'], false],
     // The lists are the way to the history without connection (review de la PR #271).
     [['events', 'subscriptions'], true],
     [['chat', 'rooms'], true],

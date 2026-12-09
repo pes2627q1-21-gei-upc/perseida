@@ -12,6 +12,7 @@ type RqModule = typeof import('@tanstack/react-query');
 const PERSISTED: ReadonlyArray<readonly unknown[]> = [
   ['events', 'active'],
   ['events', 'upcoming', 10],
+  ['events', 'search', { categories: [], range: 30, near: null }],
   ['outings', 'list', {}],
   ['outings', 'detail', 'o1'],
   ['chat', 'messages', 'r1'],
@@ -27,7 +28,6 @@ const PERSISTED: ReadonlyArray<readonly unknown[]> = [
 ];
 
 const NOT_PERSISTED: ReadonlyArray<readonly unknown[]> = [
-  ['events', 'search', 'eclipsi'],
   ['profile', 'public', 'u2'],
   ['admin', 'users'],
   ['admin-users', 'list'],

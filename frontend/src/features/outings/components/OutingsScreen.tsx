@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { useTheme } from '../../../shared/theme';
 import { GelButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
@@ -74,6 +75,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
               />
             )}
           </View>
+          <UpdatedAt at={outings.dataUpdatedAt} />
           {rows && (
             <View
               style={[

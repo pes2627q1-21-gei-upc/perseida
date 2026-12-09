@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { type Theme, touch, useTheme } from '../../../shared/theme';
 import { GlassPanel, StatusPanel } from '../../../shared/ui';
 import type { Achievement } from '../api/getMyAchievements';
@@ -18,7 +19,7 @@ import { AchievementTrophy } from './AchievementTrophy';
 export function AchievementsSection() {
   const { t } = useTranslation();
   const styles = createStyles(useTheme());
-  const { data, isLoading, isError, error, refetch } = useMyAchievements();
+  const { data, dataUpdatedAt, isLoading, isError, error, refetch } = useMyAchievements();
   const [selected, setSelected] = useState<Achievement | null>(null);
   const texts = {
     loadingLabel: t('achievements.loading'),
@@ -59,6 +60,7 @@ export function AchievementsSection() {
       <Text accessibilityRole="header" style={styles.title}>
         {t('achievements.gallery.title')}
       </Text>
+      {data && <UpdatedAt at={dataUpdatedAt} />}
       {content}
       <AchievementDialog achievement={selected} onClose={() => setSelected(null)} />
     </View>

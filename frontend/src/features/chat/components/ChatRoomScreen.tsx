@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import type { SocketStatus } from '../../../shared/realtime';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import {
@@ -143,6 +144,25 @@ function ReconnectingPill({ styles }: { styles: Styles }) {
   );
 }
 
+/**
+ * The connection is closed: what is queued does not go out until the person reconnects. The text is
+ * a polite live region (and is announced on iOS), so a screen reader does not only find a button
+ * (WCAG 4.1.3).
+ */
+function ClosedNotice({ styles, children }: { styles: Styles; children: ReactNode }) {
+  const { t } = useTranslation();
+  useAnnounceOnIos(t('chat.room.connection.closed'));
+
+  return (
+    <View style={styles.buttonPill}>
+      <Text accessibilityLiveRegion="polite" style={styles.closedText}>
+        {t('chat.room.connection.closed')}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 /** The connection states that show a notice (a pill, or the button to reconnect). */
 function hasConnectionNotice(status: SocketStatus) {
   return status === 'reconnecting' || status === 'closed';
@@ -172,7 +192,7 @@ function ConnectionNotice({
   if (status === 'reconnecting') notice = <ReconnectingPill styles={styles} />;
   else if (status === 'closed')
     notice = (
-      <View style={styles.buttonPill}>
+      <ClosedNotice styles={styles}>
         <QuietButton
           label={t('chat.room.reconnect')}
           onPress={onReconnect}
@@ -182,7 +202,7 @@ function ConnectionNotice({
             </Decoration>
           }
         />
-      </View>
+      </ClosedNotice>
     );
   else return null;
 
@@ -372,6 +392,7 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
         style={[styles.fill, { paddingBottom: keyboardInset }]}
       >
         <View style={styles.fill}>{body}</View>
+        {canWrite && <UpdatedAt at={live.dataUpdatedAt} />}
         {canWrite && (
           <MessageComposer
             onSend={live.send}
@@ -419,6 +440,12 @@ function createStyles({ colors, radii, spacing, typography }: Theme, reduceTrans
     pillText: { ...typography.caption, color: colors.text.primary },
     // The quiet button draws the rim; the pill under it gives the text its contrast.
     buttonPill: { borderRadius: radii.pill, backgroundColor: pillSurface },
+    closedText: {
+      ...typography.caption,
+      color: colors.text.primary,
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.xs,
+    },
     // Read by TalkBack as a live region, never seen: one pixel, clipped. Not transparent nor off
     // the screen, which TalkBack could take for not shown and skip.
     offscreen: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden' },
