@@ -33,6 +33,8 @@ POST_RESPONSE_FIELDS = {
     "created_at",
     "edited_at",
     "image_url",
+    "votes_count",
+    "voted_by_me",
 }
 
 

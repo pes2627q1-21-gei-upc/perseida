@@ -35,6 +35,7 @@ from app.infrastructure.posts.dependencies import (
     get_photo_vote_service,
     get_post_service,
 )
+from app.infrastructure.posts.photo_votes_router import router as votes_router
 from app.infrastructure.posts.router import router
 from app.infrastructure.users.dependencies import get_user_service
 from app.main import create_app
@@ -96,6 +97,7 @@ async def _client(
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
+    app.include_router(votes_router, prefix="/api")
     register_error_handlers(app)
     app.dependency_overrides[get_auth_service] = lambda: auth
     app.dependency_overrides[get_user_service] = lambda: UserService(
@@ -277,6 +279,8 @@ async def test_list_posts_returns_the_contract_fields() -> None:
             "created_at": "2026-11-17T10:00:00Z",
             "edited_at": None,
             "image_url": None,
+            "votes_count": 0,
+            "voted_by_me": False,
         }
     ]
 

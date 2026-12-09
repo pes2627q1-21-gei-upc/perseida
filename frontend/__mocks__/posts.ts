@@ -10,6 +10,9 @@ export function makePost(n: number, overrides: Record<string, unknown> = {}) {
     created_at: '2026-11-17T10:00:00Z',
     edited_at: null,
     image_url: null,
+    // Vote for the best photo (TG-67).
+    votes_count: 0,
+    voted_by_me: false,
     ...overrides,
   };
 }

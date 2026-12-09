@@ -97,12 +97,13 @@ async def _event_id(factory: async_sessionmaker[AsyncSession]) -> uuid.UUID:
         ]
     )
     async with factory() as session:
-        return (
+        event_id = (
             await session.execute(
                 text("SELECT id FROM astronomical_events WHERE external_id = :e"),
                 {"e": external_id},
             )
         ).scalar_one()
+    return uuid.UUID(str(event_id))
 
 
 async def _photo(
