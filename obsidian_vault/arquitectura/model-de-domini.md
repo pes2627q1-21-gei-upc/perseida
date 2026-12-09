@@ -482,9 +482,19 @@ Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `noti
 Decisió de TG-669 (`GET /api/users/{user_id}`, `UserService.get_public_profile`):
 
 - **Visibilitat:** un usuari inexistent o esborrat (`deleted_at`) dona 404 `USER_NOT_FOUND`; un usuari suspès o banejat **es veu** (200), com qualsevol altre.
-- **Camps exposats:** només `id`, `display_name`, `avatar_url` i `created_at`; mai correu, idioma ni rol.
+- **Camps exposats:** `id`, `display_name`, `avatar_url` i `created_at`, i des de TG-62 `followers_count`, `following_count` i `is_following`; mai correu, idioma ni rol.
 - **Qui consulta:** cal sessió i el compte de qui fa la crida ha de ser utilitzable (403 `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`, com a `/api/users/me`).
 - `USER_NOT_FOUND` viu a `app/application/shared/error_codes.py`, compartit amb el xat directe i amb `users` (cap feature importa l'altra).
+
+## Seguiments (implementat)
+
+Decisions de TG-62 ([[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent]]):
+
+- **Taula `follows`:** `id` (UUIDv7), `follower_id`, `followed_id` i `created_at`. `UNIQUE (follower_id, followed_id)`, `CHECK (follower_id <> followed_id)`, FK amb `ON DELETE CASCADE` i índex a `followed_id`.
+- **Regles de domini** (`app/domain/follows`): `Follow.create` rebutja seguir-se un mateix (`CANNOT_FOLLOW_SELF`); `ensure_followable` rebutja comptes suspesos o banejats (`USER_NOT_FOLLOWABLE`) i dona `USER_NOT_FOUND` per als esborrats. `FollowOutcome` és `CREATED`, `EXISTING` o `BLOCKED`.
+- **Bloqueig:** seguir amb un bloqueig en qualsevol sentit dona `FOLLOW_BLOCKED`; `SqlUserBlockRepository.block` esborra els seguiments dels dos sentits en la mateixa transacció.
+- **Lectures:** els comptadors i les llistes (per cursor) deixen fora els comptes esborrats, suspesos i banejats. El perfil públic afegeix `followers_count`, `following_count` i `is_following`.
+- **Fites:** un seguiment nou registra `following` i `followers` amb el total acumulat.
 
 ## Minijoc amb reptes (implementat al backend)
 

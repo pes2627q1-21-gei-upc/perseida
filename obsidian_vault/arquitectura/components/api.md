@@ -239,6 +239,20 @@ Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`). Només subscripto
 
 Variables opcionals: `CHAT_RATE_LIMIT_MESSAGES`, `CHAT_RATE_LIMIT_WINDOW_SECONDS` i `CHAT_MESSAGE_MAX_LENGTH` (vegeu [[chat]]).
 
+## Seguiment d'usuaris (TG-62)
+
+Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`); el seguidor és sempre el de la sessió. Decisions a [[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent]] i model a [[model-de-domini#Seguiments (implementat)]].
+
+| Endpoint | Descripció |
+|---|---|
+| `POST /api/users/{user_id}/follow` | Segueix l'usuari. 204, idempotent. 404 `USER_NOT_FOUND`, 422 `CANNOT_FOLLOW_SELF`, `USER_NOT_FOLLOWABLE` (compte suspès o banejat) o `FOLLOW_BLOCKED` (bloqueig en qualsevol sentit) |
+| `DELETE /api/users/{user_id}/follow` | Deixa de seguir. 204, idempotent i sempre permès |
+| `GET /api/users/{user_id}/followers` | Seguidors, per cursor (`limit` 1..100, per defecte 20). 422 `INVALID_FOLLOW_CURSOR` |
+| `GET /api/users/{user_id}/following` | Seguits, per cursor, igual que l'anterior |
+| `GET /api/users/me/following/ids` | Ids dels usuaris que segueixo, per a l'estat del botó i la cache offline. Declarat abans de `/{user_id}` |
+
+`GET /api/users/{user_id}` torna a més `followers_count`, `following_count` i `is_following`. Cap dels quatre errors és reintentable.
+
 ## Xat directe (TG-65)
 
 Els endpoints del xat directe (TG-65) són privats i requereixen sessió. Errors RFC 9457 amb `code`.
