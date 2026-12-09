@@ -1292,3 +1292,115 @@ describe('the outbox in memory (TG-66)', () => {
     expect(sqlite.openDatabaseAsync).not.toHaveBeenCalled();
   });
 });
+
+describe.each<Store>(['sqlite', 'memory'])(
+  'the outbox on %s and the session that ends (TG-66, review de la PR #240)',
+  (store) => {
+    beforeEach(() => {
+      loaded = loadStore(store);
+    });
+
+    const op = { kind: 'outing.update', resourceKey: 'o1', payload: { title: 'Perseides' } };
+
+    it('does not send what the drain of a retry timer finds after a wipe (criteri 7)', async () => {
+      const { outbox, db, AppError } = loaded;
+      const { executor, sent } = recorder([errors(AppError).retryable()]);
+      outbox.registerExecutor('outing.update', executor);
+      await outbox.enqueue('u1', op);
+      await outbox.drain('u1');
+      expect(sent).toHaveLength(1);
+
+      await db.wipeOfflineDb();
+      await outbox.enqueue('u1', { ...op, resourceKey: 'o2' });
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+      expect(sent).toHaveLength(1);
+    });
+
+    it('does not go on with a drain asked for by another person when a wipe comes in between', async () => {
+      const { outbox, db } = loaded;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const sent: string[] = [];
+      outbox.registerExecutor('outing.update', {
+        send: async (entry) => {
+          sent.push(entry.userId);
+          if (entry.userId === 'u1') await gate;
+        },
+        invalidates: () => [],
+      });
+      await outbox.enqueue('u1', op);
+      const first = outbox.drain('u1');
+      await jest.advanceTimersByTimeAsync(0);
+      void outbox.drain('u2');
+
+      await db.wipeOfflineDb();
+      await outbox.enqueue('u2', op);
+      release();
+      await first;
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(sent).toEqual(['u1']);
+    });
+
+    it('lets a new drain run after the wipe', async () => {
+      const { outbox, db } = loaded;
+      const { executor, sent } = recorder();
+      outbox.registerExecutor('outing.update', executor);
+      await db.wipeOfflineDb();
+      await outbox.enqueue('u2', op);
+
+      await outbox.drain('u2');
+
+      expect(sent.map((entry) => entry.userId)).toEqual(['u2']);
+    });
+  },
+);
+
+describe.each<Store>(['sqlite', 'memory'])(
+  'the outbox on %s when the delivery cannot be recorded or the drain fails (TG-66, review de la PR #240)',
+  (store) => {
+    beforeEach(() => {
+      loaded = loadStore(store);
+    });
+
+    it('puts back to pending, as tried and with its idempotency key, an operation sent whose removal failed', async () => {
+      const { outbox } = loaded;
+      const { executor, sent } = recorder();
+      outbox.registerExecutor('post.create', executor);
+      await outbox.enqueue('u1', {
+        kind: 'post.create',
+        resourceKey: 'p1',
+        payload: { body: 'hola' },
+        idempotencyKey: 'client-1',
+      });
+      jest.spyOn(storeOf(loaded), 'remove').mockRejectedValueOnce(new Error('disk full'));
+
+      await expect(outbox.drain('u1')).rejects.toThrow('disk full');
+      expect(await rows(loaded)).toEqual([
+        expect.objectContaining({ status: 'pending', attempts: 1, idempotency_key: 'client-1' }),
+      ]);
+      await outbox.drain('u1');
+
+      // The same key goes out again: the server answers the repeated one with the first result.
+      expect(sent.map((entry) => entry.idempotencyKey)).toEqual(['client-1', 'client-1']);
+    });
+
+    it('logs, with a stable code, the drain of a retry that fails', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const { outbox, AppError } = loaded;
+      outbox.registerExecutor('outing.update', recorder([errors(AppError).retryable()]).executor);
+      await outbox.enqueue('u1', {
+        kind: 'outing.update',
+        resourceKey: 'o1',
+        payload: { title: 'Perseides' },
+      });
+      await outbox.drain('u1');
+      jest.spyOn(storeOf(loaded), 'nextPending').mockRejectedValueOnce(new Error('disk full'));
+
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+      expect(warn).toHaveBeenCalledWith('[offline] OUTBOX_DRAIN_FAILED', 'disk full');
+    });
+  },
+);
