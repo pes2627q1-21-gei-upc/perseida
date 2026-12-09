@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { saveTokens } from '../../auth/tokenStorage';
 import { OutingDetailScreen } from './OutingDetailScreen';
 
@@ -249,5 +250,22 @@ describe('OutingDetailScreen, report (TG-80 criteris 1 i 3)', () => {
 
     expect(await screen.findByRole('header', { name: myOuting.title })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+  });
+});
+
+describe('Outing detail: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByRole('header', { name: myOuting.title });
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

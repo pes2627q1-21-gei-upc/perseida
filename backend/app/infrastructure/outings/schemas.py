@@ -20,6 +20,8 @@ from app.domain.outings.models import (
     TITLE_MAX_LENGTH,
     OutingDetails,
 )
+from app.infrastructure.api.schemas import ProblemDetails
+from app.infrastructure.api.stale_write import CLIENT_UPDATED_AT_DESCRIPTION
 from app.infrastructure.events.schemas import EventLocation, UtcDatetime
 
 # Validated as UUIDv7, published as the standard ``uuid`` format (as EventId).
@@ -37,6 +39,12 @@ _DESCRIPTION = f"Descripció, de 0 a {DESCRIPTION_MAX_LENGTH} caràcters"
 _STARTS_AT = "Inici (ISO 8601 amb zona horària); no pot ser en el passat"
 _ENDS_AT = "Fi (ISO 8601 amb zona horària); no pot ser anterior a l'inici"
 _EVENT_ID = "Esdeveniment astronòmic relacionat; null si no n'hi ha"
+_CLIENT_ID = (
+    "Clau d'idempotència que genera el client. Si l'autora ja ha creat una sortida "
+    "amb aquesta clau, es retorna aquella tal com es va crear la primera vegada "
+    "(201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea "
+    "cap altra."
+)
 _PLACE = (
     "Local recomanat triat com a lloc de trobada (nom i adreça); null si el lloc "
     "s'ha triat d'una altra manera. Si es canvia `location` sense `place`, "
@@ -72,6 +80,7 @@ class OutingCreate(BaseModel):
     location: EventLocation = Field(..., description="Lloc de trobada")
     place: OutingPlaceBody | None = Field(None, description=_PLACE)
     event_id: SentEventId | None = Field(None, description=_EVENT_ID)
+    client_id: uuid.UUID | None = Field(None, description=_CLIENT_ID)
 
 
 # Fields of a PATCH that may be left out but never be null (only ``event_id`` may).
@@ -102,6 +111,9 @@ class OutingUpdate(BaseModel):
     location: EventLocation | None = Field(None, description="Lloc de trobada")
     place: OutingPlaceBody | None = Field(None, description=_PLACE)
     event_id: SentEventId | None = Field(None, description=_EVENT_ID)
+    client_updated_at: AwareDatetime | None = Field(
+        None, description=CLIENT_UPDATED_AT_DESCRIPTION
+    )
 
     @model_validator(mode="after")
     def _only_event_id_may_be_null(self) -> Self:
@@ -144,10 +156,16 @@ class OutingResponse(BaseModel):
     @classmethod
     def of(cls, details: OutingDetails, *, is_participant: bool) -> OutingResponse:
         outing = details.outing
-        fields: dict[str, Any] = outing.model_dump(exclude={"author_id"})
+        fields: dict[str, Any] = outing.model_dump(exclude={"author_id", "client_id"})
         fields["author"] = details.author.model_dump()
         fields["is_participant"] = is_participant
         return cls.model_validate(fields)
+
+
+class OutingStaleWriteProblem(ProblemDetails):
+    """The 409 ``STALE_WRITE`` of an outing, with the outing as it is now."""
+
+    current: OutingResponse = Field(..., description="La sortida tal com és ara")
 
 
 class OutingPageResponse(BaseModel):

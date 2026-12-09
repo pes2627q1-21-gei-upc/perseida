@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel } from '../../../shared/ui';
 import type { Apod } from '../api/getApodToday';
@@ -10,12 +11,14 @@ import { ApodMedia } from './ApodMedia';
 
 interface Props {
   apod: Apod;
+  /** When it was read, to say how old it is offline. */
+  updatedAt: number;
   /** Room the floating top bar covers, so the content starts under it. */
   topInset: number;
 }
 
 /** Content of the APOD screen (TG-118), with the media from TG-119. */
-export function ApodView({ apod, topInset }: Props) {
+export function ApodView({ apod, updatedAt, topInset }: Props) {
   const { i18n } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
@@ -30,6 +33,7 @@ export function ApodView({ apod, topInset }: Props) {
       }}
     >
       <View style={[styles.column, { maxWidth: readingMaxWidth, gap: spacing.md }]}>
+        <UpdatedAt at={updatedAt} />
         {/* A new APOD remounts the media, so a previous load failure or aspect ratio does not stick. */}
         <ApodMedia key={apod.url} apod={apod} />
 

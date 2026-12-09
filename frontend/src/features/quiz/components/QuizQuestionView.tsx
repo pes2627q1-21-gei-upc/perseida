@@ -19,10 +19,23 @@ interface Props {
   error?: string;
   /** Shown when the question changed while it was open (criterion 6). */
   notice?: string;
+  /** The answer is kept to send later (TG-66): the chosen option stays and nothing can be sent. */
+  saved?: boolean;
+  /** The option of the saved answer, also when it was chosen before the screen opened. */
+  savedOption?: number | null;
 }
 
 /** The question of the day: statement, 4 options and the send button (TG-61). */
-export function QuizQuestionView({ question, sending, onSubmit, topInset, error, notice }: Props) {
+export function QuizQuestionView({
+  question,
+  sending,
+  onSubmit,
+  topInset,
+  error,
+  notice,
+  saved = false,
+  savedOption = null,
+}: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const [chosen, setChosen] = useState<number | null>(null);
@@ -45,9 +58,10 @@ export function QuizQuestionView({ question, sending, onSubmit, topInset, error,
             {question.options.map((option, position) => (
               <QuizOption
                 key={position}
+                testID={`quiz-option-${position}`}
                 label={option}
-                selected={chosen === position}
-                disabled={sending}
+                selected={(savedOption ?? chosen) === position}
+                disabled={sending || saved}
                 onPress={() => setChosen(position)}
               />
             ))}
@@ -58,9 +72,10 @@ export function QuizQuestionView({ question, sending, onSubmit, topInset, error,
       {error ? <QuizAlert message={error} /> : null}
 
       <GelButton
+        testID="quiz-submit"
         label={t('quiz.submit')}
         accessibilityHint={t('quiz.submitHint')}
-        disabled={chosen === null}
+        disabled={chosen === null || saved}
         busy={sending}
         onPress={() => {
           if (chosen !== null) onSubmit(chosen);

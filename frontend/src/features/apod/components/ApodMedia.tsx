@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, type ImageLoadEvent, StyleSheet, Text, View } from 'react-native';
+import { Image, type ImageLoadEvent, Platform, StyleSheet, Text, View } from 'react-native';
 
+import e2eImage from '../../../../assets/icon.png';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { useTheme } from '../../../shared/theme';
 import type { Apod } from '../api/getApodToday';
@@ -23,6 +24,11 @@ export function ApodMedia({ apod }: Props) {
   const [failed, setFailed] = useState(false);
   // The URL comes from the API: it is only loaded if it is plain https.
   const mediaUrl = safeHttpsUrl(apod.url);
+  const isE2EImage =
+    Platform.OS !== 'web' &&
+    process.env.EXPO_PUBLIC_E2E_BUILD === 'true' &&
+    apod.media_type === 'image' &&
+    mediaUrl === 'https://127.0.0.1/e2e-apod.jpg';
 
   const frame = {
     width: '100%',
@@ -77,7 +83,7 @@ export function ApodMedia({ apod }: Props) {
     }
     // react-native-web does not fill `source` in the load event: ask for the size instead.
     // If it fails the frame keeps the placeholder; the image itself did load.
-    Image.getSize(mediaUrl, applySize, () => {});
+    if (!isE2EImage) Image.getSize(mediaUrl, applySize, () => {});
   };
 
   return (
@@ -85,7 +91,7 @@ export function ApodMedia({ apod }: Props) {
       testID="apod-image"
       accessible
       accessibilityRole="image"
-      source={{ uri: mediaUrl }}
+      source={isE2EImage ? e2eImage : { uri: mediaUrl }}
       accessibilityLabel={apod.title}
       resizeMode="contain"
       onLoad={onLoad}

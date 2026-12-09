@@ -304,6 +304,7 @@
   "apod": {
     "loadingLabel": "Loading the APOD",
     "mediaError": "The image or video couldn't be loaded.",
+    "openVideo": "Open the video in a new tab",
     "retry": "Try again",
     "retryHint": "Reload the APOD",
     "title": "Picture of the day",
@@ -311,6 +312,7 @@
   },
   "auth": {
     "continueWithGoogle": "Continue with Google",
+    "testLogin": "Sign in with a test account",
     "logout": "Sign out",
     "logoutHint": "Signs out of this device and goes back to the sign-in screen",
     "logoutNotConfirmed": "You have been signed out on this device, but the server could not confirm it.",
@@ -339,7 +341,6 @@
       "sendingLabel": "{{author}}: {{text}}. Sending",
       "sending": "Sending",
       "failed": "The message could not be sent.",
-      "uncertain": "The message may have been sent already. If you retry, it won't be duplicated.",
       "retry": "Retry",
       "discard": "Discard",
       "hidden": "Message hidden by moderation"
@@ -443,6 +444,7 @@
     "POST_NOT_FOUND": "This post no longer exists.",
     "POST_TEXT_EMPTY": "Write something before posting.",
     "POST_TEXT_TOO_LONG": "The text can be at most 1,000 characters long.",
+    "PUSH_UNAVAILABLE": "Notifications can't be sent right now. Please try again in a while.",
     "QUIZ_ALREADY_ANSWERED": "You have already answered today's question.",
     "QUIZ_EXPIRED": "This question can no longer be answered: the day has changed.",
     "QUIZ_QUESTION_MISMATCH": "This is no longer today's question.",
@@ -495,7 +497,11 @@
     "MINIGAME_CHALLENGE_EXPIRED": "This challenge has expired.",
     "MINIGAME_ALREADY_PLAYED": "You've already played this challenge.",
     "MINIGAME_NOT_STARTED": "The game hasn't started. Open the challenge again.",
-    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again."
+    "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again.",
+    "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
+    "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
+    "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while.",
+    "STALE_WRITE": "The server has a newer version, and that one was kept."
   },
   "events": {
     "category": {
@@ -813,7 +819,10 @@
       "hint": "Share observations and tips with the community.",
       "label": "Your post",
       "publish": "Post",
-      "save": "Save"
+      "save": "Save",
+      "addPhoto": "Add a photo",
+      "removePhoto": "Remove the photo",
+      "photoPreview": "Photo to be added to the post"
     },
     "item": {
       "anonymous": "User #{{tag}}",
@@ -822,7 +831,8 @@
       "deleteHint": "Asks for confirmation before deleting the post",
       "edit": "Edit",
       "editHint": "Edits the text of your post",
-      "edited": "edited"
+      "edited": "edited",
+      "photo": "Photo of the post by {{author}}"
     },
     "list": {
       "empty": "No posts yet. Share the first one!",
@@ -853,6 +863,44 @@
     "submit": "Send answer",
     "submitHint": "Sends the chosen option",
     "title": "Question of the day"
+  },
+  "offline": {
+    "banner": "You're offline. What you do is saved and sent when you're back online.",
+    "saved": "Saved. It will be sent when you're back online.",
+    "quizSaved": "Answer saved. You'll see the result when you're back online.",
+    "bannerVolatile": "You're offline. What you do is sent when you're back online, but it's lost if you close or reload the page.",
+    "updatedAt": "Updated on {{date}}",
+    "conflict": "A change wasn't applied: there was a newer one.",
+    "pending": {
+      "title": "Waiting to be sent",
+      "empty": "Nothing is waiting to be sent.",
+      "retry": "Retry",
+      "discard": "Discard",
+      "keep": "Keep",
+      "discardTitle": "Discard this change?",
+      "discardMessage": "It won't be sent and you can't get it back.",
+      "noticePending_one": "{{count}} change waiting to be sent",
+      "noticePending_other": "{{count}} changes waiting to be sent",
+      "noticeFailed_one": "{{count}} change couldn't be sent",
+      "noticeFailed_other": "{{count}} changes couldn't be sent",
+      "status": {
+        "pending": "Waiting to be sent",
+        "sending": "Sending…",
+        "failed": "Couldn't be sent"
+      },
+      "kind": {
+        "unknown": "Change",
+        "outing_create": "Create an outing",
+        "outing_update": "Edit an outing",
+        "outing_delete": "Delete an outing",
+        "post_create": "Create a post",
+        "post_update": "Edit a post",
+        "post_delete": "Delete a post",
+        "subscription_subscribe": "Follow an event",
+        "subscription_unsubscribe": "Unfollow an event",
+        "quiz_answer": "Answer the quiz"
+      }
+    }
   },
   "notifications": {
     "categories": {

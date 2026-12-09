@@ -266,6 +266,57 @@ async def test_an_author_without_display_name_is_read_without_name(
     assert [p.author.name for p in page.posts if p.id == post.id] == [None]
 
 
+async def test_tg96_the_path_of_the_image_is_stored_and_read_back(
+    post_repo: SqlPostRepository,
+    user_repo: SqlUserRepository,
+    event_repo: SqlEventRepository,
+) -> None:
+    user = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Pau")
+    event = await _create_test_event(event_repo)
+    author = PostAuthor(id=user.id, name="Pau")
+    with_image = await post_repo.create(
+        Post.create(
+            event_id=event.id, author=author, text="Saturn", image_path="posts/s.jpg"
+        )
+    )
+    without = await post_repo.create(
+        Post.create(event_id=event.id, author=author, text="Núvols")
+    )
+
+    fetched = await post_repo.get_by_id(with_image.id)
+    page = await post_repo.list_by_event(event.id)
+
+    assert fetched is not None
+    assert fetched.image_path == "posts/s.jpg"
+    assert {p.id: p.image_path for p in page.posts} == {
+        with_image.id: "posts/s.jpg",
+        without.id: None,
+    }
+
+
+async def test_tg96_editing_the_text_keeps_the_image(
+    post_repo: SqlPostRepository,
+    user_repo: SqlUserRepository,
+    event_repo: SqlEventRepository,
+) -> None:
+    user = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Pau")
+    event = await _create_test_event(event_repo)
+    post = await post_repo.create(
+        Post.create(
+            event_id=event.id,
+            author=PostAuthor(id=user.id, name="Pau"),
+            text="Saturn",
+            image_path="posts/s.jpg",
+        )
+    )
+
+    await post_repo.update(post.edit("Saturn i els anells"))
+
+    fetched = await post_repo.get_by_id(post.id)
+    assert fetched is not None
+    assert fetched.image_path == "posts/s.jpg"
+
+
 # --- hidden by moderation: TG-740 criteri 3 ------------------------------------
 
 

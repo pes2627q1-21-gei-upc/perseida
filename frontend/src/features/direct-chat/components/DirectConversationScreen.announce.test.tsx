@@ -149,3 +149,13 @@ it('does not announce history loaded or paged after mount', async () => {
   await rerender(screenElement());
   expect(announce).not.toHaveBeenCalled();
 });
+
+// TG-66 criteri 8 (review de la PR #250): iOS ignores the live region.
+it('reads out the reconnecting notice on iOS (WCAG 4.1.3)', async () => {
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const { rerender } = await render(screenElement());
+  mockLive.mockReturnValue({ ...mockLive(), status: 'reconnecting' });
+  await rerender(screenElement());
+  expect(announce).toHaveBeenCalledWith('Reconnectant…');
+});

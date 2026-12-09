@@ -13,6 +13,7 @@ from app.application.shared.errors import (
     ApplicationError,
     ExternalServiceError,
     ForbiddenError,
+    PayloadTooLargeError,
     RateLimitedError,
     UnauthorizedError,
 )
@@ -21,6 +22,7 @@ from app.domain.shared.errors import (
     ConflictError,
     DomainError,
     NotFoundError,
+    StaleWriteError,
     ValidationError,
 )
 from app.infrastructure.api.correlation import get_correlation_id
@@ -30,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 STATUS_BY_ERROR: dict[type[Exception], int] = {
     RateLimitedError: HTTPStatus.TOO_MANY_REQUESTS,
+    PayloadTooLargeError: HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     NotFoundError: HTTPStatus.NOT_FOUND,
     ConflictError: HTTPStatus.CONFLICT,
     ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
@@ -123,7 +126,14 @@ async def _handle_domain_or_application_error(
     headers = None
     if isinstance(exc, RateLimitedError) and exc.retry_after is not None:
         headers = {"Retry-After": str(exc.retry_after)}
-    return problem_response(request, status, exc.code, exc.message, headers=headers)
+    extensions = None
+    # The router puts in ``current`` the stored resource already serialized with
+    # its response schema (TG-66); a domain object is never sent as it is.
+    if isinstance(exc, StaleWriteError) and isinstance(exc.current, dict):
+        extensions = {"current": exc.current}
+    return problem_response(
+        request, status, exc.code, exc.message, headers=headers, extensions=extensions
+    )
 
 
 async def _handle_validation_error(request: Request, exc: Exception) -> Response:

@@ -2,7 +2,7 @@ import type { Icon } from 'phosphor-react-native';
 import { Chats, House, Planet, Trophy, User } from 'phosphor-react-native';
 
 export type TabRouteName = 'index' | 'events/index' | 'chat' | 'gamification' | 'profile';
-export type HiddenRouteName = 'map' | 'apod' | 'quiz' | 'notification-preferences';
+export type HiddenRouteName = 'map' | 'apod' | 'quiz' | 'notification-preferences' | 'pending';
 export type HiddenNestedRouteName =
   | 'meeting-points/[eventId]'
   | 'outings/index'
@@ -66,6 +66,7 @@ export const HIDDEN_ROUTES: readonly HiddenRouteName[] = [
   'apod',
   'quiz',
   'notification-preferences',
+  'pending',
 ] as const;
 
 /**

@@ -29,3 +29,7 @@ PUBSUB_UNAVAILABLE = "PUBSUB_UNAVAILABLE"
 # timeout, quota or credentials). Without push configured nothing is raised: the
 # disabled sender returns TRANSIENT_ERROR per token.
 PUSH_UNAVAILABLE = "PUSH_UNAVAILABLE"
+
+# ExternalServiceError (503): the media volume cannot be written or a file cannot be
+# removed (TG-96). The image of a post is not kept.
+MEDIA_UNAVAILABLE = "MEDIA_UNAVAILABLE"

@@ -7,6 +7,7 @@ import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppError, errorMessage } from '../../../shared/errors';
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
@@ -24,7 +25,7 @@ export function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
-  const { data, isLoading, isError, error, refetch } = useUserProfile();
+  const { data, dataUpdatedAt, isLoading, isError, error, refetch } = useUserProfile();
   const [photoFailed, setPhotoFailed] = useState(false);
   // Only plain https avatars reach <Image> (ADR-0024); anything else shows the initials.
   const photo = photoFailed ? null : safeHttpsUrl(data?.avatar_url);
@@ -70,6 +71,7 @@ export function ProfileScreen() {
           <Text accessibilityRole="header" style={styles.screenTitle}>
             {t('profile.title')}
           </Text>
+          {data && <UpdatedAt at={dataUpdatedAt} />}
 
           {isLoading && (
             <GlassPanel>

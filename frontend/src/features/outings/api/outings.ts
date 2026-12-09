@@ -1,6 +1,7 @@
 import { api } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/schema';
 import { AppError } from '../../../shared/errors';
+import { withSession } from '../../auth/api/authorized';
 import { authHeaders } from '../../auth/authHeaders';
 
 export type Outing = components['schemas']['OutingResponse'];
@@ -41,24 +42,26 @@ export async function getOuting(id: string): Promise<Outing> {
   return data;
 }
 
+// The writes renew an expired session: they may leave the outbox long after the last read.
 export async function createOuting(draft: OutingDraft): Promise<Outing> {
-  const { data, response } = await api.POST('/api/outings', {
-    body: draft,
-    headers: await authHeaders(),
+  return withSession(async (headers) => {
+    const { data, response } = await api.POST('/api/outings', { body: draft, headers });
+    if (!data) throw invalidResponse(response.status);
+    return data;
   });
-  if (!data) throw invalidResponse(response.status);
-  return data;
 }
 
 /** Only the fields given change; `event_id: null` unlinks the event. */
 export async function updateOuting(id: string, changes: OutingChanges): Promise<Outing> {
-  const { data, response } = await api.PATCH('/api/outings/{outing_id}', {
-    params: { path: { outing_id: id } },
-    body: changes,
-    headers: await authHeaders(),
+  return withSession(async (headers) => {
+    const { data, response } = await api.PATCH('/api/outings/{outing_id}', {
+      params: { path: { outing_id: id } },
+      body: changes,
+      headers,
+    });
+    if (!data) throw invalidResponse(response.status);
+    return data;
   });
-  if (!data) throw invalidResponse(response.status);
-  return data;
 }
 
 /** Like the rest: the error middleware of the client throws an AppError on a problem+json.
@@ -78,9 +81,12 @@ export async function leaveOuting(id: string): Promise<void> {
   });
 }
 
-export async function deleteOuting(id: string): Promise<void> {
-  await api.DELETE('/api/outings/{outing_id}', {
-    params: { path: { outing_id: id } },
-    headers: await authHeaders(),
-  });
+/** With `clientUpdatedAt`, only if the outing did not change after it (last-write-wins, TG-66). */
+export async function deleteOuting(id: string, clientUpdatedAt?: string): Promise<void> {
+  await withSession((headers) =>
+    api.DELETE('/api/outings/{outing_id}', {
+      params: { path: { outing_id: id }, query: { client_updated_at: clientUpdatedAt } },
+      headers,
+    }),
+  );
 }

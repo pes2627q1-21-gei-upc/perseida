@@ -109,3 +109,16 @@ class AccountGateway(Protocol):
                 account linked to another Google ``sub``.
         """
         ...
+
+
+class TestRoleStore(Protocol):
+    """Role of the opt-in E2E identity; only wired when the E2E mode is enabled."""
+
+    async def set_role(self, subject: str, email: str, role: str) -> None:
+        """Give ``role`` to the account linked to ``subject`` with ``email``.
+
+        Raises:
+            ConflictError: code EMAIL_ALREADY_REGISTERED if no account linked to
+                ``subject`` has ``email``.
+        """
+        ...
