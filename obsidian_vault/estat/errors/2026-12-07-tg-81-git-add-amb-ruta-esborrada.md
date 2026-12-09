@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-07"
 us: ["TG-81"]
-font: "TG-81 (#709); branca feature/TG-81-moderation-enqueue, verd del cicle C (commit esmenat abans de pujar-lo; l'esmenat és 90b8c87b)"
+font: "TG-81 (#709); branca feature/TG-81-moderation-enqueue, verd del cicle C (commit esmenat abans de pujar-lo; l'esmenat és 2943cfc4)"
 fase: prova-manual
 capa: backend
 regressio: ""
-commit: "90b8c87b"
+commit: "2943cfc4"
 llico: cap
 etiquetes: [error-testing, moderacio, git]
 ---
@@ -28,7 +28,7 @@ L'ordre `git add` que l'agent va donar a la persona incloïa `moderator.py`, que
 
 ## Correcció
 
-`git add` dels 6 fitxers i `git commit --amend --no-edit`; la branca no estava pujada. El commit ara és `90b8c87b`, amb 7 fitxers.
+`git add` dels 6 fitxers i `git commit --amend --no-edit`; la branca no estava pujada. El commit ara és `2943cfc4`, amb 7 fitxers.
 
 ## Test de regressió
 

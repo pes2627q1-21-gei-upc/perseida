@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-07"
 us: ["TG-81"]
-font: "TG-81 (#710); branca feature/TG-81-moderation-worker, vermells de la review (abb8b49f a 8cae9d05)"
+font: "TG-81 (#710); branca feature/TG-81-moderation-worker, vermells de la review (3c9bf181 a f9ef811b)"
 fase: roig-inesperat
 capa: backend
 regressio: "els tests dels vermells de la review"
-commit: "abb8b49f"
+commit: "3c9bf181"
 llico: skill
 etiquetes: [error-testing, moderacio]
 ---
@@ -32,7 +32,7 @@ El subagent va corregir l'aserció abans de lliurar els patches; els commits `te
 
 ## Test de regressió
 
-Els mateixos tests, que passen amb el verd (`18dfc749` a `e6443b76`).
+Els mateixos tests, que passen amb el verd (`ef076437` a `acae3a1d`).
 
 ## Lliçó
 

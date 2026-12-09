@@ -8,7 +8,7 @@ font: "TG-81 (#710); branca feature/TG-81-moderation-worker, review de la 4/8 (r
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/moderation/test_moderation_worker.py (errors inesperats i límit de 10)"
-commit: "18b5f0e8"
+commit: "c39793a0"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---
@@ -28,7 +28,7 @@ El worker només ajornava els errors del servei (`ExternalServiceError` de l'ava
 
 ## Correcció
 
-Un error inesperat després de `claim_next` fa `fail` amb `retry_delay`; al 10è intent (`UNEXPECTED_FAILURE_LIMIT`), `apply(flagged)` i `complete` (revisió humana). Si aquest `apply` falla, `fail` amb l'espera màxima i error al log. Mai s'aprova. Vermell `abb8b49f`, verd `18b5f0e8`.
+Un error inesperat després de `claim_next` fa `fail` amb `retry_delay`; al 10è intent (`UNEXPECTED_FAILURE_LIMIT`), `apply(flagged)` i `complete` (revisió humana). Si aquest `apply` falla, `fail` amb l'espera màxima i error al log. Mai s'aprova. Vermell `3c9bf181`, verd `c39793a0`.
 
 ## Test de regressió
 

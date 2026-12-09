@@ -8,7 +8,7 @@ font: "TG-81 (#712); branca feature/TG-81-moderation-api, validació del verd de
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/integration/chat/test_moderation_status_ws.py (test_tg81_status_the_author_hears_the_verdict_and_the_other_does_not)"
-commit: "086e45c2"
+commit: "e834542c"
 llico: cap
 etiquetes: [error-testing, moderacio, websocket]
 ---

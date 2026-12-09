@@ -8,7 +8,7 @@ font: "TG-81 (#708 i #709); PR #255 en conflicte amb develop després de fusiona
 fase: prova-manual
 capa: backend
 regressio: "backend/tests/integration/test_alembic.py::test_alembic_has_single_head i backend/tests/integration/test_moderation_state_migration.py::test_tg81_c8_the_revision_is_the_single_head_and_follows_the_previous_head"
-commit: "a5c71727, f614ac76"
+commit: "457d1386, 869bdd71"
 llico: skill
 etiquetes: [error-testing, migracions, git, gh-stack]
 ---
@@ -34,8 +34,8 @@ Ja havia passat a TG-78 ([[2026-12-03-tg-78-dos-heads-d-alembic]]) i dues vegade
 
 ## Correcció
 
-- 2/8: `6e43872e` (`test:`; `PREVIOUS_HEAD = "f1a96c3d2b40"` i `image_path` a les columnes anteriors a la migració) i `a5c71727` (`fix:`; `down_revision = "f1a96c3d2b40"`).
-- 3/8: `47acfbfb` (els dos tests d'imatge de TG-96 editen amb `submit_edit`, perquè la 3/8 esborra `Post.edit()`) i `f614ac76` (la fixture rep `images`).
+- 2/8: `fbf034de` (`test:`; `PREVIOUS_HEAD = "f1a96c3d2b40"` i `image_path` a les columnes anteriors a la migració) i `457d1386` (`fix:`; `down_revision = "f1a96c3d2b40"`).
+- 3/8: `56f8de48` (els dos tests d'imatge de TG-96 editen amb `submit_edit`, perquè la 3/8 esborra `Post.edit()`) i `869bdd71` (la fixture rep `images`).
 
 Verificació per capa: 2/8, 5428 tests; 3/8, 5454 tests, `diff-cover` 100 % i `mutmut` 100 %.
 

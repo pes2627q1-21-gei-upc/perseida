@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-08"
 us: ["TG-81"]
-font: "TG-81 (#713); branca feature/TG-81-moderation-frontend, reproducció del vermell del cicle 3 (2b6e3073)"
+font: "TG-81 (#713); branca feature/TG-81-moderation-frontend, reproducció del vermell del cicle 3 (51d5d380)"
 fase: prova-manual
 capa: frontend
 regressio: "No aplica: error d'entorn, no del codi."
-commit: "cdf32fc8"
+commit: "e0097a58"
 llico: cap
 etiquetes: [error-testing, moderacio, entorn, pnpm, worktree]
 ---

@@ -8,7 +8,7 @@ font: "TG-81 (#711); branca feature/TG-81-moderation-broadcast, verd mínim del 
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/integration/direct_chat/test_direct_ws.py"
-commit: "f7d19e33"
+commit: "14abdcf9"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---

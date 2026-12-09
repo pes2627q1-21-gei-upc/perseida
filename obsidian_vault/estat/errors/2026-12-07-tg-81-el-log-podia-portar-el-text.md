@@ -8,7 +8,7 @@ font: "TG-81 (#710); branca feature/TG-81-moderation-worker, review de la 4/8 (r
 fase: review
 capa: backend
 regressio: "backend/tests/unit/application/moderation/test_moderation_worker.py; backend/tests/integration/test_scheduler_lifecycle.py"
-commit: "595975b8"
+commit: "cd7baeae"
 llico: cap
 etiquetes: [error-testing, moderacio, seguretat]
 ---
@@ -28,7 +28,7 @@ El worker registrava la traça i el missatge de l'excepció, i l'engine global e
 
 ## Correcció
 
-El worker registra només el tipus d'excepció, el tipus de contingut, l'id i els intents (`18b5f0e8`); l'engine de `main.py` es crea amb `hide_parameters=True` (`595975b8`). Vermells `abb8b49f` i `bedb2af9`.
+El worker registra només el tipus d'excepció, el tipus de contingut, l'id i els intents (`c39793a0`); l'engine de `main.py` es crea amb `hide_parameters=True` (`cd7baeae`). Vermells `3c9bf181` i `f61ff988`.
 
 ## Test de regressió
 

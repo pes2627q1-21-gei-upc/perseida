@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-07"
 us: ["TG-81"]
-font: "TG-81 (#710); branca feature/TG-81-moderation-worker, vermell del cicle B (64b79913)"
+font: "TG-81 (#710); branca feature/TG-81-moderation-worker, vermell del cicle B (0d12bf68)"
 fase: ci-mutants
 capa: backend
 regressio: "backend/tests/fakes/moderation.py (FakeModerationQueue, claim_limit)"
-commit: "64b79913"
+commit: "0d12bf68"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---

@@ -8,7 +8,7 @@ font: "TG-81 (#710); branca feature/TG-81-moderation-worker, cicle B"
 fase: prova-manual
 capa: backend
 regressio: ""
-commit: "14c5fc4b"
+commit: "5d941d5e"
 llico: cap
 etiquetes: [error-testing, moderacio, git]
 ---
@@ -28,7 +28,7 @@ Les ordres dels dos commits (`test:` de les imatges i `feat:`) es van donar a la
 
 ## Correcció
 
-La branca no estava pujada: `git reset --soft HEAD~1` i dos commits en ordre, `21286c4f` (`test:`) i `14c5fc4b` (`feat:`).
+La branca no estava pujada: `git reset --soft HEAD~1` i dos commits en ordre, `2d484c3b` (`test:`) i `5d941d5e` (`feat:`).
 
 ## Test de regressió
 

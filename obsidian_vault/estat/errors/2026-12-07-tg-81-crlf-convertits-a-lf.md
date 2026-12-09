@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-07"
 us: ["TG-81"]
-font: "TG-81 (#710); branca feature/TG-81-moderation-worker, vermell del cicle D (40cf4b32)"
+font: "TG-81 (#710); branca feature/TG-81-moderation-worker, vermell del cicle D (5325052a)"
 fase: roig-inesperat
 capa: backend
 regressio: "comprovació amb `git diff --stat`"
-commit: "40cf4b32"
+commit: "5325052a"
 llico: convencio
 etiquetes: [error-testing, moderacio, git]
 ---
