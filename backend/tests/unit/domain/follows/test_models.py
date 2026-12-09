@@ -187,3 +187,9 @@ def test_tg62_c3_the_read_models_hold_what_the_api_needs() -> None:
     assert page.items == [item]
     assert page.next_cursor == cursor
     assert FollowPage(items=[]).next_cursor is None
+
+
+def test_tg62_c3_a_cursor_with_a_naive_datetime_is_rejected() -> None:
+    # A naive position would be compared with timestamptz in the keyset query.
+    with pytest.raises(ValueError, match="aware"):
+        FollowCursor(at=datetime(2026, 12, 9, 12, 0), id=FOLLOWER)  # noqa: DTZ001
