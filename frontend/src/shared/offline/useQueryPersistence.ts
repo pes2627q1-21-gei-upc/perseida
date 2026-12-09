@@ -18,8 +18,12 @@ import {
 export function useQueryPersistence(isReady: boolean, userId: string | undefined): void {
   const queryClient = useQueryClient();
   const restoreStarted = useRef(false);
-  /** The person whose cache was restored at a cold start, until the session confirms who it is. */
-  const restoredFor = useRef<string | null>(null);
+  /**
+   * The person whose data the query cache holds: the one restored at a cold start (which also
+   * hydrates `users.me`, so the first id seen may be that one and not the confirmed one) and then
+   * the one being persisted.
+   */
+  const cacheOwner = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isReady || userId !== undefined || restoreStarted.current) return;
@@ -28,7 +32,7 @@ export function useQueryPersistence(isReady: boolean, userId: string | undefined
       .then(async (cachedId) => {
         if (!cachedId) return;
         await restoreQueries(queryClient, cachedId);
-        restoredFor.current = cachedId;
+        cacheOwner.current = cachedId;
       })
       .catch(() => undefined);
   }, [isReady, userId, queryClient]);
@@ -36,9 +40,10 @@ export function useQueryPersistence(isReady: boolean, userId: string | undefined
   useEffect(() => {
     if (!isReady || userId === undefined) return;
     // A session that ended without wiping (no clearSession) leaves the cache of another person:
-    // it is evicted before persistQueries would store it as the data of this one (criteri 7).
-    if (restoredFor.current !== null && restoredFor.current !== userId) evictRestored(queryClient);
-    restoredFor.current = null;
+    // it is evicted before persistQueries would store it as the data of this one (criteri 7), also
+    // when the id of the restored person was seen first and the confirmed one comes later.
+    if (cacheOwner.current !== null && cacheOwner.current !== userId) evictRestored(queryClient);
+    cacheOwner.current = userId;
     return persistQueries(queryClient, userId);
   }, [isReady, userId, queryClient]);
 }
