@@ -154,9 +154,9 @@ const rateLimited = () =>
   new AppError({ kind: 'http', code: 'RATE_LIMITED', status: 429, retryable: true });
 const sendUncertain = () =>
   new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true });
-/** A moderation refusal: it cannot be retried, so the outbox leaves the bubble failed (TG-792). */
+/** A refusal the server will not change: it cannot be retried, so the outbox leaves the bubble failed (TG-792). */
 const refused = () =>
-  new AppError({ kind: 'http', code: 'CHAT_MESSAGE_REJECTED', status: 422, retryable: false });
+  new AppError({ kind: 'http', code: 'CHAT_MESSAGE_TOO_LONG', status: 422, retryable: false });
 
 beforeEach(async () => {
   // TG-792: the outbox starts empty.
@@ -559,7 +559,7 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
     const { result } = await mountRoom();
     await startSending(result.current.send, 'Hola');
     expect(result.current.items[0]).toMatchObject({
-      error: { code: 'CHAT_MESSAGE_REJECTED' },
+      error: { code: 'CHAT_MESSAGE_TOO_LONG' },
     });
 
     await act(async () => {

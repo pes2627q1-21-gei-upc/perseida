@@ -141,7 +141,7 @@ describe('useRoomLive: several messages on their way (TG-469, US TG-64 criteri 1
     const second = deferred<SentChatMessage>();
     const refusal = new AppError({
       kind: 'http',
-      code: 'CHAT_MESSAGE_REJECTED',
+      code: 'CHAT_MESSAGE_TOO_LONG',
       status: 422,
       retryable: false,
     });
