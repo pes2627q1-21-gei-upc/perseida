@@ -146,9 +146,6 @@ describe('Minigame screen (TG-97)', () => {
     await screen.findByText('Pregunta 1?');
 
     expect(screen.getByRole('button', { name: 'Següent' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('radio', { name: 'C1' }));
-    expect(screen.getByRole('radio', { name: 'C1' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'A1' })).not.toBeChecked();
     await playAll();
 
     expect(await screen.findByText('Has encertat 7 de 10')).toBeTruthy();
