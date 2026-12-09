@@ -9,6 +9,7 @@ import { breakpoints, type Theme, touch, useTheme } from '../../../shared/theme'
 import { GelButton, GlassPanel, SkyBackground, StatusPanel, TopBar } from '../../../shared/ui';
 import { initialOf } from '../../direct-chat/conversationRow';
 import { useOpenConversation } from '../../direct-chat/hooks/useDirectChat';
+import { FollowButton } from '../../follows/components/FollowButton';
 import { usePublicUser } from '../hooks/usePublicUser';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { memberSinceDate } from '../memberSince';
@@ -65,6 +66,13 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
   const memberSince = user ? memberSinceDate(user.created_at, i18n.language) : '';
   // `me.data` is required on purpose: until it is known whose profile this is, the button stays
   // hidden, so it is never offered on my own profile for a moment (nor if my session fails).
+  const counts =
+    user && typeof user.followers_count === 'number' && typeof user.following_count === 'number'
+      ? [
+          t('follows.counts.followers', { count: user.followers_count }),
+          t('follows.counts.following', { count: user.following_count }),
+        ]
+      : null;
   const canMessage = user !== undefined && me.data !== undefined && me.data.id !== user.id;
 
   let content;
@@ -113,10 +121,21 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
                   {t('profile.memberSince', { date: memberSince })}
                 </Text>
               ) : null}
+              {counts && (
+                // One single element for a screen reader: «3 seguidors, 2 seguits».
+                <View accessible accessibilityLabel={counts.join(', ')} style={styles.counts}>
+                  {counts.map((text) => (
+                    <Text key={text} style={styles.count}>
+                      {text}
+                    </Text>
+                  ))}
+                </View>
+              )}
             </View>
           </GlassPanel>
           {canMessage && (
             <View style={styles.action}>
+              <FollowButton user={{ id: userId, displayName: name }} />
               <GelButton
                 label={t('profile.public.sendMessage')}
                 accessibilityHint={t('profile.public.sendMessageHint', { name })}
@@ -176,6 +195,8 @@ function createStyles({ colors, radii, spacing, typography }: Theme) {
     initial: { ...typography.title, color: colors.brand },
     name: { ...typography.title, color: colors.text.primary, textAlign: 'center' },
     memberSince: { ...typography.caption, color: colors.text.secondary, textAlign: 'center' },
+    counts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
+    count: { ...typography.bodyStrong, color: colors.text.primary },
     action: { ...centered, gap: spacing.sm },
     errorText: { ...typography.body, color: colors.text.primary, textAlign: 'center' },
   });
