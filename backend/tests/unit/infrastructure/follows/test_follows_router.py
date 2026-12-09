@@ -10,13 +10,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from app.application.follows.follow_service import FollowService
-from app.infrastructure.follows.dependencies import get_follow_service
-from app.infrastructure.follows.router import router
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
 from app.application.auth.auth_service import AuthService, SessionDurations
+from app.application.follows.follow_service import FollowService
 from app.application.shared.errors import ExternalServiceError
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
@@ -24,6 +22,8 @@ from app.domain.follows.models import Follow
 from app.domain.users.models import User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
+from app.infrastructure.follows.dependencies import get_follow_service
+from app.infrastructure.follows.router import router
 from app.infrastructure.users.dependencies import get_user_service
 from app.main import create_app
 from tests.fakes.activity_log import FakeActivityLog

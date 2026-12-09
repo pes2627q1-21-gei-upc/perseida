@@ -4,8 +4,6 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
-from app.application.follows.follow_service import FollowService
-from app.infrastructure.follows.dependencies import get_follow_service
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
@@ -15,12 +13,14 @@ from app.application.auth.errors import (
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
 )
+from app.application.follows.follow_service import FollowService
 from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
 from app.domain.users.models import AccountStatus, User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
+from app.infrastructure.follows.dependencies import get_follow_service
 from app.infrastructure.users.dependencies import get_user_service
 from app.infrastructure.users.router import router
 from app.main import create_app
