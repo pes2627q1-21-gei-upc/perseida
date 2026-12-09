@@ -5,10 +5,16 @@ import { touch } from '../../../shared/theme';
 import { UserName } from '../components/UserName';
 
 const mockPush = jest.fn();
+const mockOpenUserCard = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+// TG-62: the name opens the quick card of the user, which has its own tests.
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
 
 beforeEach(async () => {
   mockPush.mockClear();
+  mockOpenUserCard.mockClear();
   await i18n.changeLanguage('ca');
 });
 
@@ -21,13 +27,22 @@ describe('UserName (TG-669 criterion 1)', () => {
     expect(screen.getByText('Marta Vidal')).toBeOnTheScreen();
   });
 
-  it('opens the public profile of that user when pressed', async () => {
+  it('opens the quick card of that user when pressed, instead of going to the profile (TG-62)', async () => {
     await render(<UserName userId="u-1" name="Marta Vidal" />);
 
     await fireEvent.press(screen.getByRole('link', { name: 'Marta Vidal' }));
 
-    expect(mockPush).toHaveBeenCalledTimes(1);
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/users/[id]', params: { id: 'u-1' } });
+    expect(mockOpenUserCard).toHaveBeenCalledTimes(1);
+    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: 'u-1', name: 'Marta Vidal' });
+    // The profile is one more press away, in «Veure perfil» of the card.
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing until it is pressed', async () => {
+    await render(<UserName userId="u-1" name="Marta Vidal" />);
+
+    expect(mockOpenUserCard).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('is underlined, so the link is not told apart by colour alone (WCAG 1.4.1)', async () => {
@@ -73,6 +88,15 @@ describe('UserName (TG-669 criterion 1)', () => {
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.getByText('Tu')).toBeOnTheScreen();
     expect(screen.getByText('Tu')).not.toHaveStyle({ textDecorationLine: 'underline' });
+  });
+
+  it('is not pressable without a user id: it has no card to open (TG-62)', async () => {
+    await render(<UserName name="Tu" />);
+
+    await fireEvent.press(screen.getByText('Tu'));
+
+    expect(mockOpenUserCard).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('passes its test id to the link', async () => {
