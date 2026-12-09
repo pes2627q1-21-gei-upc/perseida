@@ -17,14 +17,6 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from app.domain.follows.models import (
-    Follow,
-    FollowCounts,
-    FollowCursor,
-    FollowOutcome,
-)
-from app.domain.follows.ports import FollowRepository
-from app.infrastructure.follows.repository import SqlFollowRepository
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -35,8 +27,16 @@ from sqlalchemy.ext.asyncio import (
 
 from alembic import command
 from app.domain.direct_chat.models import UserBlock
+from app.domain.follows.models import (
+    Follow,
+    FollowCounts,
+    FollowCursor,
+    FollowOutcome,
+)
+from app.domain.follows.ports import FollowRepository
 from app.domain.users.models import AccountStatus, User
 from app.infrastructure.direct_chat.repository import SqlUserBlockRepository
+from app.infrastructure.follows.repository import SqlFollowRepository
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.repository import SqlUserRepository
 from tests.integration.isolation import row_counts

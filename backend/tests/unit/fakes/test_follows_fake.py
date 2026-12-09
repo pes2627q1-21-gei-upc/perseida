@@ -9,7 +9,6 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from app.domain.follows.models import Follow, FollowCursor, FollowOutcome
-
 from app.domain.users.models import AccountStatus, User
 from tests.fakes.follows import InMemoryFollowRepository
 

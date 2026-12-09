@@ -9,6 +9,10 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from pydantic import ValidationError as PydanticValidationError
+
 from app.domain.follows.errors import (
     CANNOT_FOLLOW_SELF,
     FOLLOW_BLOCKED,
@@ -23,10 +27,6 @@ from app.domain.follows.models import (
     FollowPage,
     ensure_followable,
 )
-from hypothesis import given
-from hypothesis import strategies as st
-from pydantic import ValidationError as PydanticValidationError
-
 from app.domain.shared.errors import BusinessRuleViolation, NotFoundError
 from app.domain.users.models import AccountStatus, User
 

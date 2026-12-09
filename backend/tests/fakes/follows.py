@@ -9,7 +9,6 @@ from app.domain.follows.models import (
     FollowOutcome,
     FollowPage,
 )
-
 from app.domain.users.models import AccountStatus, User
 
 
