@@ -12,7 +12,6 @@ from app.domain.follows.errors import (
     USER_NOT_FOUND,
 )
 from app.domain.shared.errors import BusinessRuleViolation, NotFoundError
-from app.domain.users.models import AccountStatus, User
 
 
 class Follow(BaseModel):
@@ -56,16 +55,19 @@ class FollowOutcome(StrEnum):
     BLOCKED = "blocked"
 
 
-def ensure_followable(user: User) -> None:
-    """Check that ``user`` can be followed.
+def ensure_followable(*, is_deleted: bool, is_active: bool) -> None:
+    """Check that an account can be followed.
+
+    The follows do not know the users: whoever follows maps the account (deleted,
+    active = neither suspended nor banned) to these two flags.
 
     Raises:
         NotFoundError: USER_NOT_FOUND if the account was deleted (wins over status).
-        BusinessRuleViolation: USER_NOT_FOLLOWABLE if suspended or banned.
+        BusinessRuleViolation: USER_NOT_FOLLOWABLE if it is not active.
     """
-    if user.is_deleted:
+    if is_deleted:
         raise NotFoundError(USER_NOT_FOUND, "The user does not exist")
-    if user.status is not AccountStatus.ACTIVE:
+    if not is_active:
         raise BusinessRuleViolation(USER_NOT_FOLLOWABLE, "The user cannot be followed")
 
 
@@ -83,6 +85,10 @@ class FollowCursor:
 
     at: datetime
     id: uuid.UUID
+
+    def __post_init__(self) -> None:
+        if self.at.tzinfo is None or self.at.utcoffset() is None:
+            raise ValueError("The cursor time must be aware (have a time zone)")
 
 
 @dataclass(frozen=True, slots=True)
