@@ -8,6 +8,7 @@ from pydantic import AwareDatetime
 
 from app.domain.moderation.models import (
     ContentKind,
+    ContentOutcome,
     ImageEvaluation,
     ModerationTarget,
     QueueItem,
@@ -116,9 +117,14 @@ class FakeModeratedContent:
         self.applied_at: list[datetime] = []
         self.load_error: BaseException | None = None
         self.apply_error: BaseException | None = None
+        # TG-81 (#712): author and effective status of the content, by (kind, id)
+        self.outcomes: dict[tuple[ContentKind, uuid.UUID], ContentOutcome] = {}
 
     def wait(self, item: QueueItem, target: ModerationTarget) -> None:
         self.pending[(item.kind, item.content_id, item.version)] = target
+
+    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+        return self.outcomes.get((item.kind, item.content_id))
 
     async def load(self, item: QueueItem) -> ModerationTarget | None:
         self.loaded.append(item.id)

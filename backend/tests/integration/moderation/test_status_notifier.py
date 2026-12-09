@@ -25,7 +25,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 
-from app.domain.moderation.models import ContentKind
+from app.domain.moderation.models import ContentKind, ContentOutcome
 from app.domain.moderation.ports import ModerationStatusNotifier
 from app.domain.realtime.models import Frame, FrameType, direct_user_channel
 from app.domain.shared.moderation import ModerationStatus
@@ -67,7 +67,7 @@ AUTHOR_OF = {
 
 def _notifier(env: Env, pubsub: FakePubSub) -> ModerationStatusNotifier:
     notifier: ModerationStatusNotifier = status_notifier.PubSubModerationStatusNotifier(
-        env.sessions, pubsub
+        env.content(), pubsub
     )
     return notifier
 
@@ -253,3 +253,47 @@ async def test_tg81_status_a_pending_message_is_told_to_nobody(
     await _notifier(env, pubsub).resolved(_item(kind, message_id))
 
     assert pubsub.published == []
+
+
+# --- ModeratedContent.outcome: how each module finds the author and the status ----
+
+
+@pytest.mark.parametrize("status", [PENDING, APPROVED, IN_REVIEW])
+@pytest.mark.parametrize("kind", MESSAGES)
+async def test_tg81_t6_outcome_of_a_message_is_its_author_and_status(
+    kind: ContentKind, status: ModerationStatus, env: Env
+) -> None:
+    message_id, author = await _message(env, kind, status)
+
+    outcome = await env.content().outcome(_item(kind, message_id))
+
+    assert outcome == ContentOutcome(author_id=author, status=status)
+
+
+@pytest.mark.parametrize("status", [PENDING, APPROVED, IN_REVIEW])
+async def test_tg81_t6_outcome_of_a_post_is_its_author_and_status(
+    status: ModerationStatus, env: Env
+) -> None:
+    post = await _post(env, moderation_status=status)
+
+    outcome = await env.content().outcome(_item(POST, post.id))
+
+    assert outcome == ContentOutcome(author_id=post.author.id, status=status)
+
+
+async def test_tg81_t6_outcome_of_a_post_with_a_revision_is_that_of_the_revision(
+    env: Env,
+) -> None:
+    # the post stays approved; what was resolved is its edit
+    post = await _with_revision(env, IN_REVIEW)
+
+    outcome = await env.content().outcome(_item(POST, post.id, 2))
+
+    assert outcome == ContentOutcome(author_id=post.author.id, status=IN_REVIEW)
+
+
+@pytest.mark.parametrize("kind", [POST, CHAT, DIRECT])
+async def test_tg81_t6_outcome_of_a_content_that_does_not_exist_is_none(
+    kind: ContentKind, env: Env
+) -> None:
+    assert await env.content().outcome(_item(kind, uuid.uuid7())) is None

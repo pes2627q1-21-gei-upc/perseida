@@ -9,8 +9,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.domain.moderation.models import ContentKind, ModerationTarget, QueueItem
-from app.domain.shared.moderation import Verdict
+from app.domain.moderation.models import (
+    ContentKind,
+    ContentOutcome,
+    ModerationTarget,
+    QueueItem,
+)
+from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
 
 NOW = datetime(2026, 12, 9, 18, 0, tzinfo=UTC)
@@ -19,6 +24,7 @@ NOW = datetime(2026, 12, 9, 18, 0, tzinfo=UTC)
 class RecordingContent:
     def __init__(self, text: str) -> None:
         self.text = text
+        self.author = uuid.uuid4()
         self.applied: list[tuple[QueueItem, Verdict]] = []
 
     async def load(self, item: QueueItem) -> ModerationTarget | None:
@@ -26,6 +32,9 @@ class RecordingContent:
 
     async def apply(self, item: QueueItem, verdict: Verdict, *, now: datetime) -> None:
         self.applied.append((item, verdict))
+
+    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+        return ContentOutcome(author_id=self.author, status=ModerationStatus.APPROVED)
 
 
 def _item(kind: ContentKind) -> QueueItem:
@@ -70,3 +79,17 @@ def test_tg81_a_kind_without_adapter_fails_when_built_not_when_a_post_arrives() 
 
     with pytest.raises(ValueError, match="direct_message|chat_message"):
         ModeratedContentByKind(adapters)
+
+
+@pytest.mark.parametrize("kind", list(ContentKind))
+async def test_tg81_t6_outcome_goes_to_the_adapter_of_the_kind(
+    kind: ContentKind,
+) -> None:
+    # TG-81 (#712): who wrote the content and its effective status, by kind
+    content, adapters = _by_kind()
+
+    outcome = await content.outcome(_item(kind))
+
+    assert outcome == ContentOutcome(
+        author_id=adapters[kind].author, status=ModerationStatus.APPROVED
+    )
