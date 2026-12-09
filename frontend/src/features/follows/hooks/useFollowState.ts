@@ -89,14 +89,16 @@ export function useFollowState(user: FollowTarget) {
         () => (following ? followUser(target.id) : unfollowUser(target.id)),
       ),
     onMutate: async (change) => {
-      const keys = [followKeys.mine(), publicUserKeys.one(change.user.id)];
-      // A read in flight would overwrite the change when it arrives, and cancelling it goes back to
-      // the data it started from: so it is cancelled first. Without one, nothing is awaited and the
-      // change is in the cache before a second tap in the same tick reads it.
-      if (keys.some((queryKey) => client.isFetching({ queryKey }) > 0)) {
-        await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
-      }
+      // First, before any await: a second tap in the same tick reads the change from the cache.
       apply(client, change);
+      // A read in flight would overwrite the change when it arrives. Cancelling it goes back to the
+      // state it had when last written (the change, as setQueryData is what wrote it), not to the one
+      // the read started from.
+      await Promise.all(
+        [followKeys.mine(), publicUserKeys.one(change.user.id)].map((queryKey) =>
+          client.cancelQueries({ queryKey }),
+        ),
+      );
     },
     // Undo only this change, on the data as it is now: another one may still be in flight.
     onError: (error, { user: target, following }) => {
