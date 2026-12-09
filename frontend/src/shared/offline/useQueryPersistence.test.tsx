@@ -180,4 +180,25 @@ describe('restored data of another person (TG-66 criteri 7, review de la PR #271
     expect(mockedEvictRestored).not.toHaveBeenCalled();
     expect(mockedPersistQueries).toHaveBeenCalledWith(queryClient, 'u1');
   });
+
+  // Review de la PR #271: restoring also hydrates users.me, so the id of the restored person shows up
+  // first (undefined -> u1) and only then the one the server confirms (u1 -> u2).
+  it('evicts what was restored when the hydrated person is not the one the server confirms', async () => {
+    mockedFindCachedUserId.mockResolvedValue('u1');
+    const { rerender } = await renderHook(
+      ({ id }: { id: string | undefined }) => useQueryPersistence(true, id),
+      { wrapper: wrapperFor(queryClient), initialProps: { id: undefined } },
+    );
+    await waitFor(() => expect(mockedRestoreQueries).toHaveBeenCalledWith(queryClient, 'u1'));
+    await rerender({ id: 'u1' });
+    expect(mockedEvictRestored).not.toHaveBeenCalled();
+
+    await rerender({ id: 'u2' });
+
+    expect(mockedEvictRestored).toHaveBeenCalledTimes(1);
+    expect(mockedEvictRestored.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedPersistQueries.mock.invocationCallOrder[1]!,
+    );
+    expect(mockedPersistQueries).toHaveBeenLastCalledWith(queryClient, 'u2');
+  });
 });
