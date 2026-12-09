@@ -8,7 +8,10 @@ one reads. The SQL repository has the same scenarios against PostgreSQL in
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from app.domain.follows.models import Follow, FollowCursor, FollowOutcome
+from app.domain.shared.errors import NotFoundError
 from app.domain.users.models import AccountStatus, User
 from tests.fakes.follows import InMemoryFollowRepository
 
@@ -130,3 +133,18 @@ async def test_tg62_c3_paging_with_a_cursor_visits_every_row_once() -> None:
             break
 
     assert seen == [other.id for other in reversed(others)]
+
+
+@pytest.mark.parametrize("unknown", ["follower", "followed"])
+async def test_tg62_c2_following_with_an_unknown_user_is_not_found(
+    unknown: str,
+) -> None:
+    # Same as the FK of the SQL repository: USER_NOT_FOUND, nothing stored.
+    ada, grace = _user("ada"), _user("grace")
+    repo = InMemoryFollowRepository([grace] if unknown == "follower" else [ada])
+
+    with pytest.raises(NotFoundError) as error:
+        await repo.follow(_follow(ada, grace))
+
+    assert error.value.code == "USER_NOT_FOUND"
+    assert repo.follows == {}

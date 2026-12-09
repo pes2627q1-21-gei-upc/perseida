@@ -34,6 +34,7 @@ from app.domain.follows.models import (
     FollowOutcome,
 )
 from app.domain.follows.ports import FollowRepository
+from app.domain.shared.errors import NotFoundError
 from app.domain.users.models import AccountStatus, User
 from app.infrastructure.direct_chat.repository import SqlUserBlockRepository
 from app.infrastructure.follows.repository import SqlFollowRepository
@@ -674,3 +675,29 @@ async def test_tg62_c3_paging_the_following_list_visits_every_user_once(
             break
 
     assert seen == [user.id for user in reversed(users)]
+
+
+# --- review of PR 1: unknown users and the limit ----------------------------------
+
+
+@pytest.mark.parametrize("unknown", ["follower", "followed"])
+async def test_tg62_c2_following_with_an_unknown_user_is_user_not_found(
+    unknown: str,
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    # The FK violation becomes USER_NOT_FOUND, not a 500 (gestio-errors).
+    ada = await _user(sessions, engine)
+    ghost = User.create(
+        google_sub="sub-follow-repo-ghost",
+        email=f"{PREFIX}-ghost@example.test",
+        display_name="Ghost",
+    )
+    follow = _follow(ada, ghost) if unknown == "followed" else _follow(ghost, ada)
+
+    with pytest.raises(NotFoundError) as error:
+        await follows.follow(follow)
+
+    assert error.value.code == "USER_NOT_FOUND"
+    assert await _count(engine, ada, ghost) == 0
