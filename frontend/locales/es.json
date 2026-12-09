@@ -844,6 +844,16 @@
       "retry": "Reintentar",
       "retryHint": "Vuelve a cargar las publicaciones",
       "title": "Publicaciones"
+    },
+    "vote": {
+      "label": "Vota",
+      "count_one": "{{count}} voto",
+      "count_other": "{{count}} votos"
+    },
+    "best": {
+      "title": "Mejor foto",
+      "caption_one": "De {{author}} · {{count}} voto",
+      "caption_other": "De {{author}} · {{count}} votos"
     }
   },
   "quiz": {

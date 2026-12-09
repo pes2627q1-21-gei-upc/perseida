@@ -844,6 +844,16 @@
       "retry": "Try again",
       "retryHint": "Loads the posts again",
       "title": "Posts"
+    },
+    "vote": {
+      "label": "Vote",
+      "count_one": "{{count}} vote",
+      "count_other": "{{count}} votes"
+    },
+    "best": {
+      "title": "Best photo",
+      "caption_one": "By {{author}} · {{count}} vote",
+      "caption_other": "By {{author}} · {{count}} votes"
     }
   },
   "quiz": {
