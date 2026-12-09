@@ -31,7 +31,7 @@ Les ha pres la persona responsable (detall a [[model-de-domini#Worker de la cua 
 - El worker fa servir `ContentEvaluator` (TG-101) i s'esborra `MessageModerator`. Ports `ModeratedContent` i `StoredImages` a `domain/moderation`.
 - `SqlModeratedContent`: `FOR UPDATE` i `UPDATE … WHERE version` (totes dues a propòsit); missatges amb `WHERE moderation_status = 'pending'`.
 - Review: error inesperat → `fail` amb `retry_delay` i, al 10è, revisió humana; logs sense contingut; `hide_parameters`; `now` injectat; ruta acotada; `posts/mapping.py`.
-- Risc acceptat sense arreglar: l'edició de l'usuari (`SqlPostRepository.update`) pot trepitjar un veredicte (sempre fail-closed).
+- Risc: l'edició de l'usuari (`SqlPostRepository.update`) pot trepitjar un veredicte (sempre fail-closed). La carrera de dues edicions de la mateixa versió, descoberta a la review, **s'ha corregit** (vegeu sota).
 
 L'agent principal ha decidit, i n'ha informat, que un `ExternalServiceError` de `load`, `apply` o `complete` compta com a error inesperat (errors de BD intermitents durant uns 20 min envien l'element a revisió) i que no cal test de symlink (`resolve()` el cobreix). Nota breu a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]].
 
@@ -49,7 +49,7 @@ L'agent principal ha decidit, i n'ha informat, que un `ExternalServiceError` de 
 - [ ] 7/8: frontend i tests que encara fan servir `CHAT_MESSAGE_REJECTED`.
 - [ ] 8/8: esmena formal de les ADR 0030 i 0033 i ADR del worker.
 - [ ] Cua de revisió humana abans d'encendre `MODERATION_ENABLED` a producció.
-- [ ] Rebase sobre `develop` (review de la PR #268): l'`UPDATE` condicional de TG-66 ha de comprovar també la versió llegida (`STALE_WRITE`), amb `test:` en vermell i `fix:` a la 4/8. Dues edicions concurrents poden fer aprovar un text no avaluat ([[model-de-domini#Worker de la cua (TG-81, tasca 4/8)]]).
+- [x] Rebase sobre `develop` i carrera de dues edicions de la mateixa versió (reviews de la PR #268): `SqlPostRepository.update(post, *, expected_version)` fa un compare-and-swap de la versió llegida dins l'`UPDATE` condicional i la segona edició rep `STALE_WRITE`; `test:` en vermell i `fix:` després. El `FOR UPDATE` i el `WHERE version` de `SqlModeratedContent` es mantenen. Aquest risc ja no impedeix encendre `MODERATION_ENABLED` (queda la cua de revisió humana) ([[model-de-domini#Worker de la cua (TG-81, tasca 4/8)]]).
 
 ## US de Taiga
 
