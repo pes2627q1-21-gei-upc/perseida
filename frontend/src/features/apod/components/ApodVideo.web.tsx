@@ -78,7 +78,8 @@ export function ApodVideo({ url, label, onError }: Props) {
       loading="lazy"
       // The page is cross-origin isolated (COEP credentialless, TG-66) and YouTube does not
       // send COEP: a credentialless frame is the only way the browser lets it load.
-      {...{ credentialless: '' }}
+      // React DOM drops a boolean attribute whose value is falsy, and '' is falsy: it has to be true.
+      {...{ credentialless: true }}
       onError={onError}
       style={{ width: '100%', height: '100%', border: 0 }}
     />
