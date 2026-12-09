@@ -18,7 +18,7 @@ from app.domain.posts.models import (
 from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE
 from app.domain.shared.moderation import ModerationStatus
-from app.infrastructure.moderation.queue_repository import enqueue_statement
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.posts.tables import PostRow
 from app.infrastructure.users.tables import UserRow
 

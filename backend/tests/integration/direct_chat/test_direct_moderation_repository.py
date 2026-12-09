@@ -29,7 +29,7 @@ from app.domain.direct_chat.ports import (
 from app.domain.moderation.models import ContentKind
 from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.direct_chat import repository as direct_repository
-from app.infrastructure.moderation.queue_repository import enqueue_statement
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from tests.integration.direct_chat.test_direct_chat_repository import (  # noqa: F401
     NOW,
     _message,

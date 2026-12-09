@@ -2,24 +2,14 @@ import uuid
 
 from pydantic import AwareDatetime
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.moderation.models import ContentKind, QueueItem
-from app.infrastructure.moderation.queue_table import ModerationQueueRow
-
-
-def enqueue_statement(kind: ContentKind, content_id: uuid.UUID, version: int) -> Insert:
-    """Idempotent insert of a content version into the queue. The content
-    repositories run it in the transaction that saves the content (TG-81)."""
-    return (
-        insert(ModerationQueueRow)
-        .values(content_type=kind.value, content_id=content_id, version=version)
-        .on_conflict_do_nothing(
-            index_elements=["content_type", "content_id", "version"]
-        )
-    )
+from app.infrastructure.persistence.moderation_queue import (
+    ModerationQueueRow,
+    enqueue_statement,
+)
 
 
 class SqlModerationQueue:

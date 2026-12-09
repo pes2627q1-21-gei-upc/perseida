@@ -23,7 +23,7 @@ from app.domain.moderation.models import ContentKind
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat import repository as chat_repository
-from app.infrastructure.moderation.queue_repository import enqueue_statement
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from tests.integration.chat.test_chat_repository import (  # noqa: F401
     NOW,
     _event,

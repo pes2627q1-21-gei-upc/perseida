@@ -30,9 +30,9 @@ from app.infrastructure.direct_chat.tables import (
     UserBlockRow,
 )
 from app.infrastructure.follows.tables import FollowRow
-from app.infrastructure.moderation.queue_repository import enqueue_statement
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.persistence.locks import lock_pair
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.users.tables import UserRow
 
 

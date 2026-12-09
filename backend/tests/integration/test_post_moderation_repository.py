@@ -20,8 +20,10 @@ from app.domain.moderation.models import ContentKind
 from app.domain.posts.models import Post, PostAuthor, PostRevision
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.infrastructure.events.repository import SqlEventRepository
-from app.infrastructure.moderation.queue_repository import enqueue_statement
-from app.infrastructure.moderation.queue_table import ModerationQueueRow
+from app.infrastructure.persistence.moderation_queue import (
+    ModerationQueueRow,
+    enqueue_statement,
+)
 from app.infrastructure.posts import repository as post_repository
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository

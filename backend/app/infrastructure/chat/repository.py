@@ -27,9 +27,9 @@ from app.infrastructure.events.tables import (
     AstronomicalEventRow,
     EventSubscriptionRow,
 )
-from app.infrastructure.moderation.queue_repository import enqueue_statement
 from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.persistence.errors import database_errors
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.users.tables import UserRow
 
 _ROOM_FOREIGN_KEY = "fk_chat_messages_room_id_chat_rooms"
