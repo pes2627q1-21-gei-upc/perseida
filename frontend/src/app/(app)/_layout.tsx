@@ -11,6 +11,7 @@ import { useSessionGuard } from '../../features/auth/hooks/useSessionGuard';
 import { registerChatExecutors } from '../../features/chat/outbox';
 import { registerDirectChatExecutors } from '../../features/direct-chat/outbox';
 import { registerSubscriptionExecutors } from '../../features/events/outbox';
+import { registerFollowExecutors } from '../../features/follows/outbox';
 import { useStartupLanguage } from '../../features/language';
 import {
   HIDDEN_NESTED_ROUTES,
@@ -39,6 +40,7 @@ registerSubscriptionExecutors();
 registerQuizExecutors();
 registerChatExecutors();
 registerDirectChatExecutors();
+registerFollowExecutors();
 
 // Floating glass bar over the scene: purely visual, left out of mutation testing on purpose
 // (convencions/testing.md, «Mutation testing»). Screens keep clear of it with useTabBarInset.
