@@ -837,10 +837,6 @@
     }
   },
   "profile": {
-    "followers": {
-      "desc": "Cuántas personas siguen tus observaciones y a cuántas sigues tú.",
-      "title": "Seguidores"
-    },
     "language": {
       "ca": "Català",
       "en": "English",
