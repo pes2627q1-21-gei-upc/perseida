@@ -23,6 +23,9 @@ from app.domain.stories.ports import (
 
 logger = logging.getLogger(__name__)
 
+# Expired stories the purge loads and removes at a time, so memory stays bounded.
+PURGE_BATCH_SIZE = 500
+
 
 class StoryService:
     """Application use cases of the 24-hour event stories (TG-68).
@@ -37,12 +40,14 @@ class StoryService:
         limiter: StoryCreateRateLimiter,
         images: StoryImageStore,
         now: Callable[[], datetime],
+        purge_batch_size: int = PURGE_BATCH_SIZE,
     ) -> None:
         self._stories = stories
         self._events = events
         self._limiter = limiter
         self._images = images
         self._now = now
+        self._purge_batch_size = purge_batch_size
 
     async def _ensure_event(self, event_id: uuid.UUID) -> None:
         if not await self._events.exists(event_id):
@@ -118,8 +123,24 @@ class StoryService:
         await self._images.delete(story.image_path)
         await self._stories.delete(story_id)
 
+    async def _purge_story(self, story: EventStory) -> bool:
+        try:
+            await self._images.delete(story.image_path)
+        except ExternalServiceError as error:
+            # No exc_info: the chained OSError would carry the image path.
+            logger.warning(
+                "Could not delete the image of an expired story (%s); "
+                "it is kept until the next purge",
+                error.code,
+            )
+            return False
+        await self._stories.delete(story.id)
+        return True
+
     async def purge_expired(self) -> int:
         """Delete every expired story, whatever its status, and its image (TG-840).
+
+        It works in batches of ``purge_batch_size`` so memory stays bounded.
 
         A story whose image cannot be removed is kept, so the next run retries it.
         The logs carry only counts and error codes: no ids, paths nor names.
@@ -128,18 +149,16 @@ class StoryService:
             How many stories were deleted.
         """
         purged = 0
-        for story in await self._stories.list_expired(self._now()):
-            try:
-                await self._images.delete(story.image_path)
-            except ExternalServiceError as error:
-                # No exc_info: the chained OSError would carry the image path.
-                logger.warning(
-                    "Could not delete the image of an expired story (%s); "
-                    "it is kept until the next purge",
-                    error.code,
-                )
-                continue
-            await self._stories.delete(story.id)
-            purged += 1
+        now = self._now()
+        after: uuid.UUID | None = None
+        while True:
+            batch = await self._stories.list_expired(now, self._purge_batch_size, after)
+            for story in batch:
+                if await self._purge_story(story):
+                    purged += 1
+            # The cursor moves past the stuck ones too, so they cannot loop forever.
+            if len(batch) < self._purge_batch_size:
+                break
+            after = batch[-1].id
         logger.info("Purged %d expired stories", purged)
         return purged
