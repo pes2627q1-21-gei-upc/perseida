@@ -19,7 +19,7 @@ Consumir la cua `moderation_queue`: un sol worker, d'un en un i per ordre d'arri
 - Quatre cicles TDD (`test:` abans de `feat:`): domini (`retry_delay`, `ModerationTarget`, fora `MessageModerator`), worker d'aplicació (`ModerationWorker`, ports `ModeratedContent` i `StoredImages`, `LocalImageStore.read`), adaptadors de `ModeratedContent` i cablejat (`MODERATION_ENABLED`, `build_moderation_worker`, tasca al `lifespan`, `.env.example`).
 - El worker modera també la imatge de les publicacions (TG-96): primer el text i, si és `allow`, la imatge.
 - Review (`reviewer-arquitectura`) i correccions amb TDD: errors inesperats amb límit de 10 intents i revisió humana, logs sense contingut ni traça, `hide_parameters=True`, ajustos llegits al principi del `lifespan`, `now` injectat a `apply`, ruta d'imatge acotada a l'arrel de mèdia i mapatge fila ↔ `Post` en un mòdul públic (`posts/mapping.py`, refactor).
-- **Excepció de TDD** (review de la PR #268): `5b467267` és un `test:` que ja passava en verd. El comportament (un `ExternalServiceError` de `load`, `apply` o `complete` compta per al límit) ja l'havia introduït `b2466ac9`, i no hi ha cap `fix:` després. El test es manté com a cobertura del cas.
+- **Excepció de TDD** (review de la PR #268): `2091353c` és un `test:` que ja passava en verd. El comportament (un `ExternalServiceError` de `load`, `apply` o `complete` compta per al límit) ja l'havia introduït `18b5f0e8`, i no hi ha cap `fix:` després. El test es manté com a cobertura del cas.
 - Verificació local: suite completa (5602 tests i 66 subtests), cobertura global 99 %, `diff-cover` 100 % i mutmut 87,5 % (un supervivent equivalent a `retry_delay`). Cua a 0 a les 13 BD de test.
 
 ## Decisions preses

@@ -8,7 +8,7 @@ font: "TG-81 (#711); branca feature/TG-81-moderation-broadcast, validació del v
 fase: prova-manual
 capa: backend
 regressio: "cap (procés de validació, no codi)"
-commit: "pendent"
+commit: "b43cef41"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---

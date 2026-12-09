@@ -8,7 +8,7 @@ font: "TG-81 (#711); branca feature/TG-81-moderation-broadcast, vermell del cicl
 fase: review
 capa: backend
 regressio: "backend/tests/integration/chat/test_chat_repository.py i backend/tests/integration/direct_chat/test_direct_chat_repository.py (test_tg81_t5_*)"
-commit: "87990aab"
+commit: "52514dc2"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---
