@@ -5,6 +5,7 @@ cannot be followed (USER_NOT_FOLLOWABLE), a deleted account does not exist
 (USER_NOT_FOUND).
 """
 
+import inspect
 import uuid
 from datetime import UTC, datetime
 
@@ -13,6 +14,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError as PydanticValidationError
 
+from app.domain.follows import models as follows_models
 from app.domain.follows.errors import (
     CANNOT_FOLLOW_SELF,
     FOLLOW_BLOCKED,
@@ -28,19 +30,10 @@ from app.domain.follows.models import (
     ensure_followable,
 )
 from app.domain.shared.errors import BusinessRuleViolation, NotFoundError
-from app.domain.users.models import AccountStatus, User
 
 FOLLOWER = uuid.uuid7()
 FOLLOWED = uuid.uuid7()
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
-
-
-def _user(
-    *, status: AccountStatus = AccountStatus.ACTIVE, deleted: bool = False
-) -> User:
-    return User.create(
-        google_sub="sub-follows", email="ada@example.test", display_name="Ada"
-    ).model_copy(update={"status": status, "deleted_at": NOW if deleted else None})
 
 
 def test_tg62_c2_error_codes_are_stable() -> None:
@@ -131,52 +124,51 @@ def test_property_create_follows_only_between_two_different_users(
 
 
 def test_tg62_c2_an_active_account_can_be_followed() -> None:
-    ensure_followable(_user())
+    ensure_followable(is_deleted=False, is_active=True)
 
 
-@pytest.mark.parametrize("status", [AccountStatus.SUSPENDED, AccountStatus.BANNED])
-def test_tg62_c2_a_suspended_or_banned_account_cannot_be_followed(
-    status: AccountStatus,
-) -> None:
+def test_tg62_c2_a_suspended_or_banned_account_cannot_be_followed() -> None:
+    # is_active is False for both: the follows domain does not know the statuses.
     with pytest.raises(BusinessRuleViolation) as error:
-        ensure_followable(_user(status=status))
+        ensure_followable(is_deleted=False, is_active=False)
 
     assert error.value.code == USER_NOT_FOLLOWABLE
 
 
 def test_tg62_c2_a_deleted_account_does_not_exist() -> None:
     with pytest.raises(NotFoundError) as error:
-        ensure_followable(_user(deleted=True))
+        ensure_followable(is_deleted=True, is_active=True)
 
     assert error.value.code == "USER_NOT_FOUND"
 
 
-@pytest.mark.parametrize("status", [AccountStatus.SUSPENDED, AccountStatus.BANNED])
-def test_tg62_c2_deleted_wins_over_suspended_or_banned(
-    status: AccountStatus,
-) -> None:
+def test_tg62_c2_deleted_wins_over_not_active() -> None:
     # Same precedence as User.account_status: a deleted account is a 404.
     with pytest.raises(NotFoundError) as error:
-        ensure_followable(_user(status=status, deleted=True))
+        ensure_followable(is_deleted=True, is_active=False)
 
     assert error.value.code == "USER_NOT_FOUND"
 
 
 def test_tg62_c2_a_deleted_account_error_message_is_stable() -> None:
     with pytest.raises(NotFoundError) as error:
-        ensure_followable(_user(deleted=True))
+        ensure_followable(is_deleted=True, is_active=True)
 
     assert error.value.message == "The user does not exist"
 
 
-@pytest.mark.parametrize("status", [AccountStatus.SUSPENDED, AccountStatus.BANNED])
-def test_tg62_c2_a_not_followable_account_error_message_is_stable(
-    status: AccountStatus,
-) -> None:
+def test_tg62_c2_a_not_followable_account_error_message_is_stable() -> None:
     with pytest.raises(BusinessRuleViolation) as error:
-        ensure_followable(_user(status=status))
+        ensure_followable(is_deleted=False, is_active=False)
 
     assert error.value.message == "The user cannot be followed"
+
+
+def test_tg62_c2_the_follows_domain_does_not_import_the_users_domain() -> None:
+    # Features do not import each other (backend-hexagonal.md); the service maps.
+    source = inspect.getsource(follows_models)
+
+    assert "app.domain.users" not in source
 
 
 def test_tg62_c3_the_read_models_hold_what_the_api_needs() -> None:
