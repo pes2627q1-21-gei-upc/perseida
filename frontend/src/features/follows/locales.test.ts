@@ -2,6 +2,7 @@
 import ca from '../../../locales/ca.json';
 import en from '../../../locales/en.json';
 import es from '../../../locales/es.json';
+import i18n from '../../shared/i18n';
 
 const APPROVED: Record<string, { ca: string; es: string; en: string }> = {
   CANNOT_FOLLOW_SELF: {
@@ -35,4 +36,105 @@ describe('follow error texts (TG-62, approved catalogue)', () => {
     expect(errors(es)[code]).toBe(APPROVED[code]?.es);
     expect(errors(en)[code]).toBe(APPROVED[code]?.en);
   });
+});
+
+// TG-62 (PR 4a): the texts of the follow button and of the counters of the public profile.
+type Tree = { [key: string]: string | Tree };
+const follows = (file: unknown) => (file as { follows?: Tree }).follows ?? {};
+
+function leaves(tree: Tree, prefix = ''): Record<string, string> {
+  return Object.entries(tree).reduce<Record<string, string>>(
+    (all, [key, value]) =>
+      typeof value === 'string'
+        ? { ...all, [`${prefix}${key}`]: value }
+        : { ...all, ...leaves(value, `${prefix}${key}.`) },
+    {},
+  );
+}
+const placeholders = (text: string) =>
+  [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map((m) => m[1]).sort();
+
+const REQUIRED = [
+  'follow.label',
+  'follow.a11y',
+  'unfollow.label',
+  'unfollow.a11y',
+  'unfollow.confirmTitle',
+  'unfollow.confirmMessage',
+  'announce.followed',
+  'announce.unfollowed',
+  'pending',
+  'counts.followers_one',
+  'counts.followers_other',
+  'counts.following_one',
+  'counts.following_other',
+];
+
+describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
+  const texts = { ca: leaves(follows(ca)), es: leaves(follows(es)), en: leaves(follows(en)) };
+
+  it.each(REQUIRED)('%s exists in ca, es and en, not empty', (key) => {
+    for (const language of ['ca', 'es', 'en'] as const) {
+      expect(texts[language][key]?.trim()).toBeTruthy();
+    }
+  });
+
+  it('has the same keys in the three languages', () => {
+    expect(Object.keys(texts.es).sort()).toEqual(Object.keys(texts.ca).sort());
+    expect(Object.keys(texts.en).sort()).toEqual(Object.keys(texts.ca).sort());
+  });
+
+  it('keeps the same {{placeholders}} in every language', () => {
+    for (const key of Object.keys(texts.ca)) {
+      expect(placeholders(texts.es[key] ?? '')).toEqual(placeholders(texts.ca[key]!));
+      expect(placeholders(texts.en[key] ?? '')).toEqual(placeholders(texts.ca[key]!));
+    }
+  });
+
+  it.each([
+    'follow.a11y',
+    'unfollow.a11y',
+    'unfollow.confirmTitle',
+    'announce.followed',
+    'announce.unfollowed',
+  ])('%s says the name of the user', (key) => {
+    expect(texts.ca[key]).toContain('{{name}}');
+  });
+
+  it('has the Catalan texts of the contract', () => {
+    expect(texts.ca).toMatchObject({
+      'follow.label': 'Segueix',
+      'follow.a11y': 'Segueix {{name}}',
+      'unfollow.label': 'Deixa de seguir',
+      'unfollow.a11y': 'Deixa de seguir {{name}}',
+      'unfollow.confirmTitle': 'Deixar de seguir {{name}}?',
+      'unfollow.confirmMessage': 'Podràs tornar-lo a seguir quan vulguis.',
+      'announce.followed': 'Ara segueixes {{name}}',
+      'announce.unfollowed': 'Has deixat de seguir {{name}}',
+      pending: "S'enviarà quan hi hagi connexió",
+    });
+  });
+});
+
+describe('follows.counts plurals (TG-62 PR 4a)', () => {
+  it.each([
+    ['ca', 'followers', 1, '1 seguidor'],
+    ['ca', 'followers', 2, '2 seguidors'],
+    ['ca', 'following', 1, '1 seguit'],
+    ['ca', 'following', 2, '2 seguits'],
+    ['es', 'followers', 1, '1 seguidor'],
+    ['es', 'followers', 2, '2 seguidores'],
+    ['es', 'following', 1, '1 seguido'],
+    ['es', 'following', 2, '2 seguidos'],
+    ['en', 'followers', 1, '1 follower'],
+    ['en', 'followers', 2, '2 followers'],
+    ['en', 'following', 1, '1 following'],
+    ['en', 'following', 2, '2 following'],
+  ])('%s %s with %i is «%s»', async (language, kind, count, expected) => {
+    await i18n.changeLanguage(language);
+
+    expect(i18n.t(`follows.counts.${kind}`, { count })).toBe(expected);
+  });
+
+  afterAll(() => i18n.changeLanguage('ca'));
 });
