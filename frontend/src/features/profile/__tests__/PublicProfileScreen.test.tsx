@@ -266,15 +266,17 @@ describe('PublicProfileScreen: layout that follows the device', () => {
 
   it('leaves room under the content for the home indicator', async () => {
     await render(
-      <SafeAreaProvider
-        initialMetrics={{ ...SAFE_AREA, insets: { ...SAFE_AREA.insets, bottom: 34 } }}
-      >
-        <PublicProfileScreen
-          userId={mockPublicUser.id}
-          onBack={onBack}
-          onOpenConversation={onOpenConversation}
-        />
-      </SafeAreaProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <SafeAreaProvider
+          initialMetrics={{ ...SAFE_AREA, insets: { ...SAFE_AREA.insets, bottom: 34 } }}
+        >
+          <PublicProfileScreen
+            userId={mockPublicUser.id}
+            onBack={onBack}
+            onOpenConversation={onOpenConversation}
+          />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
     );
 
     const avatar = screen.getByTestId('public-profile-avatar', { includeHiddenElements: true });
