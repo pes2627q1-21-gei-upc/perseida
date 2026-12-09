@@ -599,7 +599,10 @@
       "retryHint": "Torna a carregar la fitxa tècnica",
       "notAvailable": "no disponible",
       "sectionData": "Dades tècniques",
-      "phase": { "waxing": "Lluna creixent", "waning": "Lluna minvant" },
+      "phase": {
+        "waxing": "Lluna creixent",
+        "waning": "Lluna minvant"
+      },
       "fields": {
         "status": "Estat",
         "rocket": "Coet",
@@ -974,6 +977,58 @@
       "longitude": "Longitud",
       "useCoordinates": "Tria aquestes coordenades",
       "invalidCoordinates": "La latitud ha d'estar entre −90 i 90, i la longitud entre −180 i 180."
+    }
+  },
+  "minigame": {
+    "title": "Repte d'astronomia",
+    "loadingLabel": "Carregant el repte",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar el repte",
+    "opponentFallback": "l'altra persona",
+    "challenge": "Repta",
+    "challengeHint": "Repta {{name}} a 10 preguntes d'astronomia",
+    "intro": {
+      "rules": "10 preguntes d'astronomia. Qui n'encerti més, guanya.",
+      "timeLimit": "Tens 1 minut per respondre-les totes.",
+      "noLimit": "Jugaràs sense compte enrere.",
+      "expires": "Pots jugar fins al {{date}}.",
+      "untimed": "Juga sense límit de temps",
+      "untimedHint": "La partida no tindrà compte enrere. Al resultat es veurà que has jugat sense límit.",
+      "start": "Comença"
+    },
+    "round": {
+      "progress": "Pregunta {{current}} de {{total}}",
+      "optionsLabel": "Opcions de resposta",
+      "next": "Següent",
+      "finish": "Envia les respostes",
+      "resend": "Torna a enviar",
+      "untimed": "Sense límit de temps",
+      "timeLeft_one": "Queda {{count}} segon",
+      "timeLeft_other": "Queden {{count}} segons"
+    },
+    "outcome": {
+      "score": "Has encertat {{score}} de {{total}}",
+      "timedOut": "Les respostes han arribat fora de temps i la partida compta 0 (n'havies encertat {{right}}).",
+      "record": "Nou rècord personal!",
+      "best": "El teu rècord: {{score}} de {{total}}",
+      "waiting": "Quan {{name}} jugui, veuràs el resultat aquí i al xat.",
+      "waitingScore": "Has fet {{score}} de {{total}}. Quan {{name}} jugui, veuràs el resultat aquí i al xat."
+    },
+    "result": {
+      "won": "Has guanyat!",
+      "lost": "Ha guanyat {{name}}",
+      "draw": "Empat!",
+      "scores": "Tu {{mine}} de {{total}} · {{name}} {{other}} de {{total}}",
+      "otherUntimed": "{{name}} ha jugat sense límit de temps."
+    },
+    "expired": "Aquest repte ha caducat abans que hi juguéssiu tots dos.",
+    "backToChat": "Torna al xat",
+    "card": {
+      "challengeMine": "Has reptat {{name}} al minijoc d'astronomia.",
+      "challengeTheirs": "{{name}} t'ha reptat al minijoc d'astronomia.",
+      "result": "Ja hi ha resultat del repte amb {{name}}.",
+      "open": "Obre el repte",
+      "seeResult": "Mira el resultat"
     }
   }
 }

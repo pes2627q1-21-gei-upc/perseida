@@ -599,7 +599,10 @@
       "retryHint": "Reload the technical sheet",
       "notAvailable": "not available",
       "sectionData": "Technical data",
-      "phase": { "waxing": "Waxing Moon", "waning": "Waning Moon" },
+      "phase": {
+        "waxing": "Waxing Moon",
+        "waning": "Waning Moon"
+      },
       "fields": {
         "status": "Status",
         "rocket": "Rocket",
@@ -974,6 +977,58 @@
       "longitude": "Longitude",
       "useCoordinates": "Choose these coordinates",
       "invalidCoordinates": "Latitude must be between −90 and 90, and longitude between −180 and 180."
+    }
+  },
+  "minigame": {
+    "title": "Astronomy challenge",
+    "loadingLabel": "Loading the challenge",
+    "retry": "Try again",
+    "retryHint": "Load the challenge again",
+    "opponentFallback": "the other person",
+    "challenge": "Challenge",
+    "challengeHint": "Challenge {{name}} to 10 astronomy questions",
+    "intro": {
+      "rules": "10 astronomy questions. Whoever gets more right wins.",
+      "timeLimit": "You have 1 minute to answer them all.",
+      "noLimit": "You'll play without a countdown.",
+      "expires": "You can play until {{date}}.",
+      "untimed": "Play without a time limit",
+      "untimedHint": "The game won't have a countdown. The result will show you played without a limit.",
+      "start": "Start"
+    },
+    "round": {
+      "progress": "Question {{current}} of {{total}}",
+      "optionsLabel": "Answer options",
+      "next": "Next",
+      "finish": "Send answers",
+      "resend": "Send again",
+      "untimed": "No time limit",
+      "timeLeft_one": "{{count}} second left",
+      "timeLeft_other": "{{count}} seconds left"
+    },
+    "outcome": {
+      "score": "You got {{score}} of {{total}} right",
+      "timedOut": "Your answers arrived too late and the game counts as 0 (you had {{right}} right).",
+      "record": "New personal best!",
+      "best": "Your best: {{score}} of {{total}}",
+      "waiting": "When {{name}} plays, you'll see the result here and in the chat.",
+      "waitingScore": "You scored {{score}} of {{total}}. When {{name}} plays, you'll see the result here and in the chat."
+    },
+    "result": {
+      "won": "You won!",
+      "lost": "{{name}} won",
+      "draw": "It's a draw!",
+      "scores": "You {{mine}} of {{total}} · {{name}} {{other}} of {{total}}",
+      "otherUntimed": "{{name}} played without a time limit."
+    },
+    "expired": "This challenge expired before you both played.",
+    "backToChat": "Back to chat",
+    "card": {
+      "challengeMine": "You challenged {{name}} to the astronomy minigame.",
+      "challengeTheirs": "{{name}} challenged you to the astronomy minigame.",
+      "result": "The challenge with {{name}} has a result.",
+      "open": "Open challenge",
+      "seeResult": "See result"
     }
   }
 }
