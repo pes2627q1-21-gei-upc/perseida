@@ -434,3 +434,21 @@ describe('useFollowState reads again after an online change (TG-62, PR 3)', () =
     expect(stateOf(achievementKeys.mine())?.isInvalidated).toBe(false);
   });
 });
+
+describe('useFollowState with two taps in the same tick (TG-62, regression guard)', () => {
+  it('the second starts from the optimistic state of the first, and the last intent wins', async () => {
+    seed();
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    // No repaint between them: the hook must read the cache, not the last render.
+    await act(async () => {
+      result.current.toggle();
+      result.current.toggle();
+    });
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(writes()).toEqual(['POST ' + MARTA.id, 'DELETE ' + MARTA.id]);
+    expect(result.current.isFollowing).toBe(false);
+    expect(followed.has(MARTA.id)).toBe(false);
+  });
+});
