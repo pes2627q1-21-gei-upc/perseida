@@ -78,6 +78,11 @@ POSTS_OPERATIONS = (
     "POST /api/events/{event_id}/posts",
     "GET /api/events/{event_id}/posts",
     "PATCH /api/posts/{post_id}",
+    # A valid vote still answers 404 (post or event not stored) or 422 (own photo,
+    # without photo, of another event): the schema cannot say so (TG-67).
+    "PUT /api/events/{event_id}/photo-vote",
+    "DELETE /api/events/{event_id}/photo-vote",
+    "GET /api/events/{event_id}/best-photo",
 )
 # A valid report body still answers 404 (the content does not exist) or 409 / 422
 # (already reported, own content); the fuzzed session is a plain user, so the queue
