@@ -73,9 +73,7 @@ export function StoryBubble({
           <LinearGradient colors={colors.map.gloss} style={styles.gloss} pointerEvents="none" />
         </View>
       </View>
-      <Text numberOfLines={1} style={look.caption}>
-        {caption}
-      </Text>
+      <Text style={look.caption}>{caption}</Text>
     </Pressable>
   );
 }
