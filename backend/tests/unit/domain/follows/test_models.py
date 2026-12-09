@@ -159,6 +159,23 @@ def test_tg62_c2_deleted_wins_over_suspended_or_banned(
     assert error.value.code == "USER_NOT_FOUND"
 
 
+def test_tg62_c2_a_deleted_account_error_message_is_stable() -> None:
+    with pytest.raises(NotFoundError) as error:
+        ensure_followable(_user(deleted=True))
+
+    assert error.value.message == "The user does not exist"
+
+
+@pytest.mark.parametrize("status", [AccountStatus.SUSPENDED, AccountStatus.BANNED])
+def test_tg62_c2_a_not_followable_account_error_message_is_stable(
+    status: AccountStatus,
+) -> None:
+    with pytest.raises(BusinessRuleViolation) as error:
+        ensure_followable(_user(status=status))
+
+    assert error.value.message == "The user cannot be followed"
+
+
 def test_tg62_c3_the_read_models_hold_what_the_api_needs() -> None:
     cursor = FollowCursor(at=NOW, id=FOLLOWER)
     item = FollowListItem(
