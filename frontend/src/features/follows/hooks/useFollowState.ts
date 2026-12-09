@@ -6,6 +6,7 @@ import { patchQueryData } from '../../../shared/api/patchQueryData';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { listByResource, subscribe } from '../../../shared/offline/outbox';
 import { showToast } from '../../../shared/ui/Toast';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { sendOrQueue } from '../../offline/sendOrQueue';
 import type { PublicUser } from '../../profile/api/getPublicUser';
@@ -105,9 +106,14 @@ export function useFollowState(user: FollowTarget) {
     },
     // Only when the last change ends: a read in between would undo the ones still in flight. Kept in
     // the outbox (null), a read would bring the server as it was and undo the change.
-    onSettled: async (result) => {
+    onSettled: async (result, _error, { user: target }) => {
       if (result === null || client.isMutating({ mutationKey: toggleKey() }) !== 1) return;
-      await client.invalidateQueries({ queryKey: followKeys.mine() });
+      // The follow changes the profile of the other user and may unlock achievements.
+      await Promise.all([
+        client.invalidateQueries({ queryKey: followKeys.mine() }),
+        client.invalidateQueries({ queryKey: publicUserKeys.one(target.id) }),
+        client.invalidateQueries({ queryKey: achievementKeys.mine() }),
+      ]);
     },
   });
 
