@@ -97,6 +97,9 @@ describe('isPersistedQuery (TG-793, whitelist)', () => {
     [['chat', 'rooms'], true],
     [['direct-chat', 'conversations'], true],
     [['profile', 'public', 'u2'], false],
+    // The lists of followers and followed are never kept: they are not a history to read offline.
+    [['follows', 'list', 'followers', 'u2'], false],
+    [['follows', 'list', 'following', 'u2'], false],
     [['admin', 'users'], false],
     [['admin-users', 'list'], false],
     [['outings', 'delete', 'o1'], false],
