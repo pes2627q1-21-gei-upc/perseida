@@ -46,6 +46,11 @@ describe('navigationConfig (TG-385 #388)', () => {
     expect(HIDDEN_ROUTES).toContain('notification-preferences'); // TG-74
   });
 
+  it('hides the screen of the pending operations from the tab bar (TG-66 #794)', () => {
+    expect(HIDDEN_ROUTES).toContain('pending');
+    expect(existsSync(resolve('src/app/(app)/pending.tsx'))).toBe(true);
+  });
+
   it('declares every route of the (app) group as a tab or as a hidden route', () => {
     // A route left out of both would show up as an extra, untranslated tab (TG-61 added /quiz).
     // A route is a file, or a folder with its own layout (chat/, TG-469).

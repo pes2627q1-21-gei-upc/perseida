@@ -70,16 +70,16 @@ describe('MessageBubble, a refused message (TG-469, US TG-64 criteri 16)', () =>
     expect(onDiscard).toHaveBeenCalledWith('client-1');
   });
 
-  it('does not offer to discard a message that may have arrived (uncertain)', async () => {
+  // TG-792: a message that may have been stored is sending, not uncertain: nothing to discard.
+  it('does not offer to discard a message that is still sending', async () => {
     await render(
       <MessageBubble
-        item={pending({ status: 'uncertain' })}
+        item={pending({ status: 'sending' })}
         onRetry={jest.fn()}
         onDiscard={jest.fn()}
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Reintenta' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Descarta' })).toBeNull();
   });
 

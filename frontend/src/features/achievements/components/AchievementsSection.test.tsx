@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { achievement, mockAchievements } from '../../../../__mocks__/achievements';
 import { deferredResponse } from '../../../../__mocks__/pendingResponses';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/profile';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import i18n from '../../../shared/i18n';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { AchievementsSection } from './AchievementsSection';
@@ -184,5 +185,23 @@ describe('AchievementsSection (TG-59 #580)', () => {
     });
     expect(screen.getByRole('header', { name: 'Your badges' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'First light' })).toBeOnTheScreen();
+  });
+});
+
+describe('Achievements: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    answerWith(mockAchievements);
+    const clock = freezeUpdatedAt();
+    await renderSection();
+    await screen.findByText('Primera llum');
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

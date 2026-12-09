@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type AppError, errorMessage } from '../../../shared/errors';
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { type Theme, useTheme } from '../../../shared/theme';
 import {
   GlassPanel,
@@ -96,17 +97,15 @@ export function DirectConversationScreen({
     ? t('directChat.room.typing', { name: otherUser.displayName })
     : undefined;
   useAnnounceOnIos(typingNotice);
+  let connectionNotice: string | undefined;
+  if (live.status === 'reconnecting') connectionNotice = t('chat.room.reconnecting');
+  else if (live.status === 'closed') connectionNotice = t('chat.room.connection.closed');
+  useAnnounceOnIos(connectionNotice);
   const statusTexts = {
     loadingLabel: t('directChat.room.loading'),
     retry: t('chat.retry'),
     retryHint: t('chat.room.retryHint'),
   };
-  const disabledReasons = {
-    connecting: t('chat.room.connection.connecting'),
-    reconnecting: t('chat.room.connection.reconnecting'),
-    closed: t('chat.room.connection.closed'),
-  } as const;
-
   async function changeBlock() {
     setBlockError(null);
     try {
@@ -179,8 +178,20 @@ export function DirectConversationScreen({
         </ActionSurface>
         {live.status === 'closed' && (
           <ActionSurface>
+            {/* A polite live region: what is queued does not go out until it reconnects (WCAG 4.1.3). */}
+            <Text accessibilityLiveRegion="polite" style={styles.text}>
+              {t('chat.room.connection.closed')}
+            </Text>
             <QuietButton label={t('chat.room.reconnect')} onPress={live.reconnect} />
           </ActionSurface>
+        )}
+        {live.status === 'reconnecting' && (
+          // A polite live region: the reconnection is announced without taking focus (WCAG 4.1.3).
+          <GlassPanel>
+            <Text accessibilityLiveRegion="polite" style={styles.text}>
+              {t('chat.room.reconnecting')}
+            </Text>
+          </GlassPanel>
         )}
         {blockError && (
           <GlassPanel>
@@ -196,6 +207,7 @@ export function DirectConversationScreen({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.fill}>{content}</View>
+        <UpdatedAt at={live.dataUpdatedAt} />
         {typing.isTyping && (
           <GlassPanel>
             <Text accessibilityLiveRegion="polite" style={styles.text}>
@@ -208,7 +220,6 @@ export function DirectConversationScreen({
             onSend={live.send}
             onTyping={typing.setTyping}
             busy={live.isLoading}
-            disabledReason={live.status === 'open' ? undefined : disabledReasons[live.status]}
             bottomInset={keyboardShown ? 0 : insets.bottom}
           />
         )}

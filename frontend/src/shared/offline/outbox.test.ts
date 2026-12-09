@@ -8,6 +8,7 @@ import type * as SQLite from 'expo-sqlite';
 import caLocale from '../../../locales/ca.json';
 import type { AppError as AppErrorClass, AppErrorInit } from '../errors/AppError';
 import type { OutboxEntry, OutboxEvent, OutboxExecutor } from './outbox';
+import type { NewOutboxEntry, OutboxStore } from './outboxStore';
 
 type OutboxModule = typeof import('./outbox');
 type DbModule = typeof import('./db');
@@ -158,9 +159,9 @@ function holdAfterRead(
   const gate = new Promise<void>((resolve) => (release = resolve));
   const reached = new Promise<void>((resolve) => (arrive = resolve));
   const original = target[method].bind(target) as (
-    ...args: string[]
+    ...args: unknown[]
   ) => Promise<OutboxEntry | null>;
-  jest.spyOn(target, method).mockImplementationOnce(async (...args: string[]) => {
+  jest.spyOn(target, method).mockImplementationOnce(async (...args: unknown[]) => {
     const result = await original(...args);
     arrive();
     await gate;
@@ -770,7 +771,9 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
 
         await expect(outbox.drain('u1')).resolves.toBeUndefined();
 
-        expect((await rows(loaded)).filter((row) => row.status === 'sending')).toEqual([]);
+        expect((await rows(loaded)).map((row) => [row.status, row.error_code])).toEqual([
+          ['failed', 'STALE_WRITE'],
+        ]);
       });
 
       it('the retry timer leaves no unhandled rejection when the store fails', async () => {
@@ -970,7 +973,7 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
     });
 
     describe('with a 409 STALE_WRITE', () => {
-      it('removes the operation, hands current to the executor, tells the subscribers and goes on', async () => {
+      it('keeps the operation failed, hands current to the executor, tells the subscribers and goes on', async () => {
         const { outbox, AppError } = loaded;
         const { sent, executor } = recorder([errors(AppError).stale()]);
         outbox.registerExecutor('outing.update', executor);
@@ -987,7 +990,10 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
         );
         expect(events).toContainEqual(expect.objectContaining({ type: 'stale', current: CURRENT }));
         expect(sent).toHaveLength(2);
-        expect(await rows(loaded)).toEqual([]);
+        // PR 5b: the conflict stays in the list until the person discards it.
+        expect(
+          (await rows(loaded)).map((row) => [row.resource_key, row.status, row.error_code]),
+        ).toEqual([['o1', 'failed', 'STALE_WRITE']]);
       });
     });
   });
@@ -1104,7 +1110,9 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
       await expect(outbox.drain('u1')).resolves.toBeUndefined();
 
       expect(events).toContainEqual(expect.objectContaining({ type: 'stale', current: CURRENT }));
-      expect(await rows(loaded)).toEqual([]);
+      expect((await rows(loaded)).map((row) => [row.status, row.error_code])).toEqual([
+        ['failed', 'STALE_WRITE'],
+      ]);
     });
   });
 
@@ -1122,6 +1130,25 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
 
       expect(sent).toEqual([]);
       expect(await rows(loaded)).toEqual([]);
+    });
+
+    it('abandons the drain in progress (TG-792): after a wipe, the next drain is not kept waiting for a send that never answers', async () => {
+      const { outbox, db } = loaded;
+      const stuck = executorWith(() => new Promise<void>(() => undefined));
+      registerWith(outbox, 'post.create', stuck);
+      await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p1', payload: {} });
+      void outbox.drain('u1');
+      await jest.advanceTimersByTimeAsync(10);
+      expect(stuck.send).toHaveBeenCalledTimes(1);
+
+      await db.wipeOfflineDb();
+      const next = executorWith(async () => undefined);
+      registerWith(outbox, 'post.create', next);
+      await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p2', payload: {} });
+      void outbox.drain('u1');
+      await jest.advanceTimersByTimeAsync(10);
+
+      expect(next.send).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1244,6 +1271,15 @@ describe.each<Store>(['sqlite', 'memory'])('the outbox on %s (TG-66)', (store) =
       await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p2', payload: {} });
       expect(listener).not.toHaveBeenCalled();
     });
+
+    // TG-792 (correcció 9): the unsubscribe function returns nothing, like the other subscribers.
+    it('the function that unsubscribes returns nothing (void)', () => {
+      const { outbox } = loaded;
+
+      const unsubscribe = outbox.subscribe(() => undefined);
+
+      expect(unsubscribe()).toBeUndefined();
+    });
   });
 });
 
@@ -1302,6 +1338,584 @@ describe('the outbox in memory (TG-66)', () => {
     expect(sqlite.openDatabaseAsync).not.toHaveBeenCalled();
   });
 });
+
+function executorWith(
+  send: (entry: OutboxEntry) => Promise<unknown>,
+  limits: Pick<OutboxExecutor, 'maxAttempts' | 'canSend'> = {},
+): OutboxExecutor & { send: jest.Mock } {
+  return { send: jest.fn(send), invalidates: () => [], ...limits };
+}
+
+function registerWith(outbox: OutboxModule, kind: string, executor: OutboxExecutor): void {
+  outbox.registerExecutor(kind, executor);
+}
+
+function contractStoreOf(current: Loaded): OutboxStore {
+  return storeOf(current);
+}
+
+function newEntry(overrides: Partial<NewOutboxEntry> = {}): NewOutboxEntry {
+  return {
+    userId: 'u1',
+    kind: 'post.create',
+    resourceKey: 'p1',
+    payload: {},
+    idempotencyKey: null,
+    clientUpdatedAt: NOW.toISOString(),
+    status: 'pending',
+    errorCode: null,
+    attempts: 0,
+    createdAt: NOW.toISOString(),
+    ...overrides,
+  };
+}
+
+describe.each<Store>(['sqlite', 'memory'])(
+  'the outbox on %s: the contract of the chat (TG-792, PR 4)',
+  (store) => {
+    beforeEach(() => {
+      loaded = loadStore(store);
+    });
+
+    describe('the idempotency key of a chat message (TG-792, D1)', () => {
+      it('stores the client_message_id as the key the server deduplicates with', async () => {
+        const { outbox } = loaded;
+
+        const entry = await outbox.enqueue('u1', {
+          kind: 'chat.message',
+          resourceKey: 'chat:event:e1',
+          payload: { target: 'chat:event:e1', text: 'Hola', client_message_id: 'cid-1' },
+          idempotencyKey: 'cid-1',
+        });
+
+        expect(entry?.idempotencyKey).toBe('cid-1');
+        expect((await rows(loaded)).map((row) => row.idempotency_key)).toEqual(['cid-1']);
+      });
+    });
+
+    describe('the events of a send (E1, E2)', () => {
+      // TG-792 (D4): the entry is removed before the subscribers hear of the send, so a subscriber
+      // that reads the store again never sees the bubble as sending once the message is in history.
+      it('removes the entry, and only then tells the subscribers with the ack when a send succeeds', async () => {
+        const { outbox } = loaded;
+        const ack = { id: 'srv-1', sent_at: '2026-12-04T21:31:00Z' };
+        registerWith(
+          outbox,
+          'post.create',
+          executorWith(async () => ack),
+        );
+        const events: OutboxEvent[] = [];
+        const rowsWhenSent: Promise<Row[]>[] = [];
+        outbox.subscribe((event) => {
+          events.push(event);
+          if (event.type === 'sent') rowsWhenSent.push(rows(loaded));
+        });
+        await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p1', payload: { n: 1 } });
+
+        await outbox.drain('u1');
+
+        expect(await Promise.all(rowsWhenSent)).toEqual([[]]);
+        expect(events).toContainEqual({
+          type: 'sent',
+          entry: expect.objectContaining({
+            kind: 'post.create',
+            resourceKey: 'p1',
+            payload: { n: 1 },
+          }),
+          ack,
+        });
+        expect(await rows(loaded)).toEqual([]);
+      });
+
+      // TG-792 (correcció 6): a subscriber that throws does not stop the others, nor the removal of
+      // the entry that already went out, nor the drain.
+      it('a subscriber that throws does not stop the others from hearing of a send, nor the removal of the entry', async () => {
+        const { outbox } = loaded;
+        const ack = { id: 'srv-1', sent_at: '2026-12-04T21:31:00Z' };
+        registerWith(
+          outbox,
+          'post.create',
+          executorWith(async () => ack),
+        );
+        const seen: OutboxEvent[] = [];
+        outbox.subscribe(() => {
+          throw new Error('a broken subscriber');
+        });
+        outbox.subscribe((event) => seen.push(event));
+        await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p1', payload: { n: 1 } });
+
+        await outbox.drain('u1');
+
+        expect(seen).toContainEqual(expect.objectContaining({ type: 'sent', ack }));
+        expect(await rows(loaded)).toEqual([]);
+      });
+
+      it('tells the subscribers when an operation becomes failed, with its error code', async () => {
+        const { outbox, AppError } = loaded;
+        registerWith(
+          outbox,
+          'post.create',
+          executorWith(async () => {
+            throw new AppError({
+              kind: 'http',
+              code: 'OUTING_NOT_FOUND',
+              status: 404,
+              retryable: false,
+            });
+          }),
+        );
+        const events: OutboxEvent[] = [];
+        outbox.subscribe((event) => events.push(event));
+        await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p1', payload: {} });
+
+        await outbox.drain('u1');
+
+        expect(events).toContainEqual({
+          type: 'failed',
+          entry: expect.objectContaining({ status: 'failed', errorCode: 'OUTING_NOT_FOUND' }),
+        });
+      });
+    });
+
+    describe('maxAttempts (E3, E4)', () => {
+      it('with maxAttempts 3, stays pending after the second retryable failure and is failed with the code of the third', async () => {
+        const { outbox, AppError } = loaded;
+        const failures = [
+          new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
+          new AppError({ kind: 'http', code: 'RATE_LIMITED', status: 429, retryable: true }),
+          new AppError({ kind: 'http', code: 'PUBSUB_UNAVAILABLE', status: 503, retryable: true }),
+        ];
+        let calls = 0;
+        const executor = executorWith(
+          async () => {
+            throw failures[calls++];
+          },
+          { maxAttempts: 3 },
+        );
+        registerWith(outbox, 'post.create', executor);
+        await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p1', payload: {} });
+
+        await outbox.drain('u1');
+        // The second attempt comes between half a second and a second after the first.
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(executor.send).toHaveBeenCalledTimes(2);
+        expect((await rows(loaded)).map((row) => [row.status, row.attempts])).toEqual([
+          ['pending', 2],
+        ]);
+
+        // The third one comes between one and two seconds after the second.
+        await jest.advanceTimersByTimeAsync(4000);
+        expect(executor.send).toHaveBeenCalledTimes(3);
+        expect(await rows(loaded)).toEqual([
+          expect.objectContaining({ status: 'failed', error_code: 'PUBSUB_UNAVAILABLE' }),
+        ]);
+      });
+
+      // TG-792 (D3): the server may have stored a message whose answer was lost, so an unknown
+      // outcome is not a failure: when its attempts run out it waits pending, with no more attempts,
+      // and the next drain (the socket back open) sends it again with the same key.
+      // TG-792 (D3, correcció 4): once the socket is back, a row whose SEND_UNCERTAIN ran out gets
+      // its attempts from 0 again: the next failures are retried as in any new send.
+      it('a SEND_UNCERTAIN row sent again on the next drain gets all its attempts back', async () => {
+        const { outbox, AppError } = loaded;
+        let calls = 0;
+        const executor = executorWith(
+          async () => {
+            calls += 1;
+            if (calls <= 3) {
+              throw new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true });
+            }
+            throw new AppError({
+              kind: 'http',
+              code: 'RATE_LIMITED',
+              status: 429,
+              retryable: true,
+            });
+          },
+          { maxAttempts: 3 },
+        );
+        registerWith(outbox, 'chat.message', executor);
+        await outbox.enqueue('u1', {
+          kind: 'chat.message',
+          resourceKey: 'chat:event:e1',
+          payload: { target: 'chat:event:e1', text: 'Hola' },
+          idempotencyKey: 'cid-1',
+        });
+
+        await outbox.drain('u1');
+        await jest.advanceTimersByTimeAsync(10_000);
+        expect(executor.send).toHaveBeenCalledTimes(3);
+
+        await outbox.drain('u1');
+        await jest.advanceTimersByTimeAsync(10_000);
+
+        // The second cycle has its three attempts: the 429 is retried twice more, then failed.
+        expect(executor.send).toHaveBeenCalledTimes(6);
+        expect(await rows(loaded)).toEqual([
+          expect.objectContaining({ status: 'failed', error_code: 'RATE_LIMITED' }),
+        ]);
+      });
+
+      it('a SEND_UNCERTAIN that exhausts maxAttempts stays pending, and the next drain sends it with the same key', async () => {
+        const { outbox, AppError } = loaded;
+        const executor = executorWith(
+          async () => {
+            throw new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true });
+          },
+          { maxAttempts: 3 },
+        );
+        registerWith(outbox, 'chat.message', executor);
+        await outbox.enqueue('u1', {
+          kind: 'chat.message',
+          resourceKey: 'chat:event:e1',
+          payload: { target: 'chat:event:e1', text: 'Hola' },
+          idempotencyKey: 'cid-1',
+        });
+
+        await outbox.drain('u1');
+        await jest.advanceTimersByTimeAsync(10_000);
+        expect(executor.send).toHaveBeenCalledTimes(3);
+        expect(await rows(loaded)).toEqual([
+          expect.objectContaining({ status: 'pending', error_code: null }),
+        ]);
+
+        // Nothing sends it by itself: the outbox waits for the socket to be back.
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(executor.send).toHaveBeenCalledTimes(3);
+
+        executor.send.mockResolvedValueOnce({ id: 'srv-1' });
+        await outbox.drain('u1');
+        expect(executor.send).toHaveBeenCalledTimes(4);
+        expect(executor.send.mock.calls[3]?.[0]).toMatchObject({ idempotencyKey: 'cid-1' });
+        expect(await rows(loaded)).toEqual([]);
+      });
+
+      it('without maxAttempts, a retryable error never marks the entry failed, however many times it fails', async () => {
+        const { outbox, AppError } = loaded;
+        const executor = executorWith(async () => {
+          throw new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true });
+        });
+        registerWith(outbox, 'post.create', executor);
+        const events: OutboxEvent[] = [];
+        outbox.subscribe((event) => events.push(event));
+        await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p1', payload: {} });
+
+        await outbox.drain('u1');
+        await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+        const [row] = await rows(loaded);
+        expect(executor.send.mock.calls.length).toBeGreaterThanOrEqual(4);
+        expect(row).toEqual(expect.objectContaining({ status: 'pending' }));
+        expect(row.attempts).toBe(executor.send.mock.calls.length);
+        expect(events).not.toContainEqual(expect.objectContaining({ type: 'failed' }));
+      });
+    });
+
+    describe('canSend (E5)', () => {
+      it('with canSend false the entry stays pending, uses no attempt and is not sent; the next drain with canSend true sends it', async () => {
+        const { outbox } = loaded;
+        let online = false;
+        const executor = executorWith(async () => undefined, { canSend: () => online });
+        registerWith(outbox, 'post.create', executor);
+        await outbox.enqueue('u1', { kind: 'post.create', resourceKey: 'p1', payload: { n: 1 } });
+
+        await outbox.drain('u1');
+
+        expect(executor.send).not.toHaveBeenCalled();
+        expect((await rows(loaded)).map((row) => [row.status, row.attempts])).toEqual([
+          ['pending', 0],
+        ]);
+
+        online = true;
+        await outbox.drain('u1');
+
+        expect(executor.send).toHaveBeenCalledTimes(1);
+        expect(await rows(loaded)).toEqual([]);
+      });
+    });
+
+    // TG-66 criteri 3 (review de la PR #249): a chat message that cannot go out now does not hold
+    // back the rest of the outbox, and the order among the messages is kept.
+    describe('an operation that has to wait does not stop the other kinds', () => {
+      const message = (n: number) => ({
+        kind: 'chat.message',
+        resourceKey: 'chat:event:e1',
+        payload: { n },
+      });
+      const answer = { kind: 'quiz.answer', resourceKey: 'q1', payload: {} };
+
+      it('sends the later operations while a message cannot be sent, and keeps the messages', async () => {
+        const { outbox } = loaded;
+        const chat = executorWith(async () => undefined, { canSend: () => false });
+        const quiz = executorWith(async () => undefined);
+        registerWith(outbox, 'chat.message', chat);
+        registerWith(outbox, 'quiz.answer', quiz);
+        await outbox.enqueue('u1', message(1));
+        await outbox.enqueue('u1', message(2));
+        await outbox.enqueue('u1', answer);
+
+        await outbox.drain('u1');
+
+        expect(quiz.send).toHaveBeenCalledTimes(1);
+        expect(chat.send).not.toHaveBeenCalled();
+        expect((await rows(loaded)).map((row) => [row.kind, row.status, row.attempts])).toEqual([
+          ['chat.message', 'pending', 0],
+          ['chat.message', 'pending', 0],
+        ]);
+      });
+
+      it('sends the later operations after an uncertain send, but no later message before it', async () => {
+        const { outbox, AppError } = loaded;
+        const chat = executorWith(
+          async () => {
+            throw new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true });
+          },
+          { maxAttempts: 1 },
+        );
+        const quiz = executorWith(async () => undefined);
+        registerWith(outbox, 'chat.message', chat);
+        registerWith(outbox, 'quiz.answer', quiz);
+        await outbox.enqueue('u1', message(1));
+        await outbox.enqueue('u1', message(2));
+        await outbox.enqueue('u1', answer);
+
+        await outbox.drain('u1');
+
+        expect(quiz.send).toHaveBeenCalledTimes(1);
+        expect(chat.send).toHaveBeenCalledTimes(1);
+        expect((await rows(loaded)).map((row) => [row.kind, row.status])).toEqual([
+          ['chat.message', 'pending'],
+          ['chat.message', 'pending'],
+        ]);
+      });
+    });
+
+    describe('an entry left sending by a session that ended (E6)', () => {
+      it('is sent by the next drain', async () => {
+        const { outbox } = loaded;
+        const entry = await contractStoreOf(loaded).insert(
+          newEntry({ status: 'sending', payload: { n: 1 } }),
+        );
+        const executor = executorWith(async () => undefined);
+        registerWith(outbox, 'post.create', executor);
+
+        await outbox.drain('u1');
+
+        expect(executor.send).toHaveBeenCalledWith(
+          expect.objectContaining({ id: entry.id, payload: { n: 1 } }),
+        );
+        expect(await rows(loaded)).toEqual([]);
+      });
+    });
+
+    describe('retry (E7)', () => {
+      it('with maxAttempts, the retry of a failed entry starts its attempts again from 0', async () => {
+        const { outbox, AppError } = loaded;
+        const entry = await contractStoreOf(loaded).insert(
+          newEntry({ status: 'failed', errorCode: 'OUTING_NOT_FOUND', attempts: 3 }),
+        );
+        // A non-retryable answer: the entry is failed again at once, and its attempts show the reset.
+        registerWith(
+          outbox,
+          'post.create',
+          executorWith(
+            async () => {
+              throw new AppError({
+                kind: 'http',
+                code: 'OUTING_NOT_FOUND',
+                status: 404,
+                retryable: false,
+              });
+            },
+            { maxAttempts: 3 },
+          ),
+        );
+
+        await outbox.retry('u1', entry.id);
+
+        expect(await rows(loaded)).toEqual([
+          expect.objectContaining({
+            status: 'failed',
+            attempts: 0,
+            error_code: 'OUTING_NOT_FOUND',
+          }),
+        ]);
+      });
+
+      it('without maxAttempts, keeps the attempts of the entry', async () => {
+        const { outbox, AppError } = loaded;
+        const entry = await contractStoreOf(loaded).insert(
+          newEntry({ status: 'failed', errorCode: 'OUTING_NOT_FOUND', attempts: 2 }),
+        );
+        registerWith(
+          outbox,
+          'post.create',
+          executorWith(async () => {
+            throw new AppError({
+              kind: 'http',
+              code: 'OUTING_NOT_FOUND',
+              status: 404,
+              retryable: false,
+            });
+          }),
+        );
+
+        await outbox.retry('u1', entry.id);
+
+        expect((await rows(loaded)).map((row) => [row.status, row.attempts])).toEqual([
+          ['failed', 2],
+        ]);
+      });
+    });
+
+    describe('listByResource (E8)', () => {
+      it('lists the operations of the person over the resource and the kind, in FIFO order', async () => {
+        const contract = contractStoreOf(loaded);
+        const first = await contract.insert(
+          newEntry({ kind: 'chat.message', resourceKey: 'chat:event:e1', idempotencyKey: 'c-1' }),
+        );
+        await contract.insert(newEntry({ kind: 'chat.message', resourceKey: 'chat:event:e2' }));
+        await contract.insert(newEntry({ kind: 'dm.message', resourceKey: 'chat:event:e1' }));
+        await contract.insert(
+          newEntry({ userId: 'u2', kind: 'chat.message', resourceKey: 'chat:event:e1' }),
+        );
+        const second = await contract.insert(
+          newEntry({ kind: 'chat.message', resourceKey: 'chat:event:e1', idempotencyKey: 'c-2' }),
+        );
+
+        const listed = await contract.listByResource('u1', 'chat:event:e1', 'chat.message');
+
+        expect(listed).toEqual([
+          expect.objectContaining({ id: first.id, idempotencyKey: 'c-1', status: 'pending' }),
+          expect.objectContaining({ id: second.id, idempotencyKey: 'c-2', status: 'pending' }),
+        ]);
+      });
+    });
+
+    describe('resetSending (E9)', () => {
+      it('puts back to pending only the sending entries of the person', async () => {
+        const contract = contractStoreOf(loaded);
+        await contract.insert(newEntry({ status: 'sending' }));
+        await contract.insert(newEntry({ userId: 'u2', status: 'sending' }));
+
+        await contract.resetSending('u1');
+
+        expect((await rows(loaded)).map((row) => [row.user_id, row.status])).toEqual([
+          ['u1', 'pending'],
+          ['u2', 'sending'],
+        ]);
+      });
+    });
+  },
+);
+
+describe.each<Store>(['sqlite', 'memory'])(
+  'the outbox on %s: pending, failed and conflicts (TG-66 #794, PR 5b)',
+  (store) => {
+    beforeEach(() => {
+      loaded = loadStore(store);
+    });
+
+    async function insertThree() {
+      const contract = contractStoreOf(loaded);
+      const first = await contract.insert(
+        newEntry({ status: 'failed', errorCode: 'STALE_WRITE', payload: { n: 1 } }),
+      );
+      await contract.insert(newEntry({ userId: 'u2', payload: { n: 2 } }));
+      const second = await contract.insert(
+        newEntry({ kind: 'chat.message', status: 'sending', payload: { n: 3 } }),
+      );
+      const third = await contract.insert(newEntry({ resourceKey: null, payload: { n: 4 } }));
+      return [first, second, third];
+    }
+
+    // `sending` rows go back to pending when SQLite is opened, not on a later read.
+    it('list gives every operation of the person, the oldest first, and none of another', async () => {
+      const mine = await insertThree();
+
+      expect(await loaded.outbox.list('u1')).toEqual(mine);
+      expect((await loaded.outbox.list('u2')).map((entry) => entry.payload)).toEqual([{ n: 2 }]);
+      expect(await loaded.outbox.list('u3')).toEqual([]);
+    });
+
+    it('the store lists the operations of the person', async () => {
+      const mine = await insertThree();
+
+      expect(await contractStoreOf(loaded).list('u1')).toEqual(mine);
+    });
+
+    it('retry does nothing with a conflict (STALE_WRITE)', async () => {
+      const { outbox } = loaded;
+      const entry = await contractStoreOf(loaded).insert(
+        newEntry({ status: 'failed', errorCode: 'STALE_WRITE', attempts: 2 }),
+      );
+      const executor = executorWith(async () => undefined, { maxAttempts: 3 });
+      registerWith(outbox, 'post.create', executor);
+      const listener = jest.fn();
+      outbox.subscribe(listener);
+
+      await outbox.retry('u1', entry.id);
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(listener).not.toHaveBeenCalled();
+      expect((await rows(loaded)).map((row) => [row.status, row.error_code, row.attempts])).toEqual(
+        [['failed', 'STALE_WRITE', 2]],
+      );
+    });
+
+    it('discard invalidates the queries of the operation, to undo what was shown at once', async () => {
+      const { outbox, invalidateQueries } = loaded;
+      const { executor } = recorder();
+      outbox.registerExecutor('outing.update', executor);
+      const entry = await outbox.enqueue('u1', {
+        kind: 'outing.update',
+        resourceKey: 'o1',
+        payload: { title: 'x' },
+      });
+
+      await outbox.discard('u1', entry!.id);
+
+      expect(executor.invalidates).toHaveBeenCalledWith(
+        expect.objectContaining({ id: entry!.id, resourceKey: 'o1', payload: { title: 'x' } }),
+      );
+      expect(invalidateQueries.mock.calls).toEqual([[{ queryKey: ['outings', 'o1'] }]]);
+      expect(await rows(loaded)).toEqual([]);
+    });
+
+    it('discard without an executor only removes the operation', async () => {
+      const { outbox, invalidateQueries } = loaded;
+      const entry = await outbox.enqueue('u1', {
+        kind: 'demo.write',
+        resourceKey: 'd1',
+        payload: {},
+      });
+
+      await expect(outbox.discard('u1', entry!.id)).resolves.toBeUndefined();
+
+      expect(invalidateQueries).not.toHaveBeenCalled();
+      expect(await rows(loaded)).toEqual([]);
+    });
+
+    it('discard of a row that is not of the person does not fail nor invalidate', async () => {
+      const { outbox, invalidateQueries } = loaded;
+      const { executor } = recorder();
+      outbox.registerExecutor('outing.update', executor);
+      const entry = await outbox.enqueue('u1', {
+        kind: 'outing.update',
+        resourceKey: 'o1',
+        payload: {},
+      });
+
+      await expect(outbox.discard('u2', entry!.id)).resolves.toBeUndefined();
+      await expect(outbox.discard('u1', entry!.id + 100)).resolves.toBeUndefined();
+
+      expect(executor.invalidates).not.toHaveBeenCalled();
+      expect(invalidateQueries).not.toHaveBeenCalled();
+      expect(await rows(loaded)).toHaveLength(1);
+    });
+  },
+);
 
 describe.each<Store>(['sqlite', 'memory'])(
   'the outbox on %s and the session that ends (TG-66, review de la PR #240)',
@@ -1411,6 +2025,49 @@ describe.each<Store>(['sqlite', 'memory'])(
       await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
 
       expect(warn).toHaveBeenCalledWith('[offline] OUTBOX_DRAIN_FAILED', 'disk full');
+    });
+  },
+);
+
+describe.each<Store>(['sqlite', 'memory'])(
+  'the outbox on %s: what waits of a kind (TG-66, review de la PR #249)',
+  (store) => {
+    beforeEach(() => {
+      loaded = loadStore(store);
+    });
+
+    it('lists the pending and sending operations of the kinds, of the person, the oldest first', async () => {
+      const { outbox } = loaded;
+      const first = await outbox.enqueue('u1', {
+        kind: 'chat.message',
+        resourceKey: 'r1',
+        payload: {},
+      });
+      await outbox.enqueue('u1', { kind: 'outing.update', resourceKey: 'o1', payload: {} });
+      await outbox.enqueue('u2', { kind: 'chat.message', resourceKey: 'r2', payload: {} });
+      const second = await outbox.enqueue('u1', {
+        kind: 'dm.message',
+        resourceKey: 'c1',
+        payload: {},
+      });
+      const failed = await outbox.enqueue('u1', {
+        kind: 'chat.message',
+        resourceKey: 'r3',
+        payload: {},
+      });
+      await storeOf(loaded).save({ ...second!, status: 'sending' });
+      await storeOf(loaded).save({ ...failed!, status: 'failed', errorCode: 'X' });
+
+      const waiting = await outbox.listWaiting('u1', ['chat.message', 'dm.message']);
+
+      expect(waiting.map((entry) => entry.id)).toEqual([first!.id, second!.id]);
+    });
+
+    it('lists nothing when no kind is asked for', async () => {
+      const { outbox } = loaded;
+      await outbox.enqueue('u1', { kind: 'chat.message', resourceKey: 'r1', payload: {} });
+
+      expect(await outbox.listWaiting('u1', [])).toEqual([]);
     });
   },
 );

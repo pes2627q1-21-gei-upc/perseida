@@ -15,11 +15,11 @@ export default function ApodScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const [barBottom, setBarBottom] = useState(0);
-  const { data, error, isFetching, refetch } = useApodToday();
+  const { data, dataUpdatedAt, error, isFetching, refetch } = useApodToday();
 
   let content;
   if (data) {
-    content = <ApodView apod={data} topInset={barBottom} />;
+    content = <ApodView apod={data} updatedAt={dataUpdatedAt} topInset={barBottom} />;
   } else if (error && !isFetching) {
     const onRetry = error.retryable ? () => void refetch() : undefined;
     content = <ApodStatus state="error" code={error.code} onRetry={onRetry} />;

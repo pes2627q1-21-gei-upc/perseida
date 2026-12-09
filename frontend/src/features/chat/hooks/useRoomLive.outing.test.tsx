@@ -35,7 +35,7 @@ jest.mock('./useChatSocket', () => ({
   useChatSocket: (room: string, handlers: ChatSocketHandlers) => {
     mockSocket.rooms.push(room);
     mockSocket.handlers = handlers;
-    return { status: 'open', error: null, sendMessage: jest.fn(), reconnect: jest.fn() };
+    return { status: 'open', error: null, reconnect: jest.fn() };
   },
 }));
 

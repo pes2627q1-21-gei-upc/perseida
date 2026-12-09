@@ -35,7 +35,7 @@ El subagent frontend hi va afegir aquest comportament mentre implementava el ver
 
 ## Correcció
 
-Raquel accepta els quatre comportaments amb el test posterior (04/12/2026). Els hashes de la taula són els de la branca original `feature/TG-66-2-base-outbox`.
+Raquel accepta els quatre comportaments amb el test posterior (04/12/2026). Els hashes de la taula són els de la branca original `feature/TG-66-2-base-outbox`, que no s'ha pujat al remot.
 
 En partir la PR 2 (403 mutants) en la 2a i la 2b, s'ha reconstruït l'historial a partir de l'estat final del codi. Ara cada `test:` va abans del seu `feat:`: el bàner, `405b09dd` → `2f8cbb02`; la connexió, `f6508acc` → `57256a86` (2a); el buidatge de la memòria, `83dd8a57` → `b668a7d9`; `useCurrentUser(enabled)`, `33dc905a` → `4a6a1d72` (2b). Tot i això, aquests tests es van escriure després del codi. Cal anotar-ho a la descripció de les PR 2a i 2b.
 

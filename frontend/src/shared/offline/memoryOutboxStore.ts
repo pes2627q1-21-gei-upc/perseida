@@ -37,9 +37,12 @@ export const memoryOutboxStore: OutboxStore = {
     return entry ? { ...entry } : null;
   },
 
-  async nextPending(userId) {
+  async nextPending(userId, skipKinds = []) {
     const entry = entries.find(
-      (candidate) => candidate.userId === userId && candidate.status === 'pending',
+      (candidate) =>
+        candidate.userId === userId &&
+        candidate.status === 'pending' &&
+        !skipKinds.includes(candidate.kind),
     );
     return entry ? { ...entry } : null;
   },
@@ -73,6 +76,37 @@ export const memoryOutboxStore: OutboxStore = {
     entries = entries.filter(
       (entry) => !(entry.userId === userId && entry.resourceKey === resourceKey),
     );
+  },
+
+  async listWaiting(userId, kinds) {
+    return entries
+      .filter(
+        (entry) =>
+          entry.userId === userId && entry.status !== 'failed' && kinds.includes(entry.kind),
+      )
+      .map((entry) => ({ ...entry, payload: { ...entry.payload } }));
+  },
+
+  async listByResource(userId, resourceKey, kind) {
+    // The entries are kept in the order they were stored: the oldest first, as SQLite lists them.
+    return entries
+      .filter(
+        (entry) =>
+          entry.userId === userId && entry.resourceKey === resourceKey && entry.kind === kind,
+      )
+      .map((entry) => ({ ...entry, payload: { ...entry.payload } }));
+  },
+
+  async list(userId) {
+    return entries
+      .filter((entry) => entry.userId === userId)
+      .map((entry) => ({ ...entry, payload: { ...entry.payload } }));
+  },
+
+  async resetSending(userId) {
+    entries.forEach((entry) => {
+      if (entry.userId === userId && entry.status === 'sending') entry.status = 'pending';
+    });
   },
 };
 

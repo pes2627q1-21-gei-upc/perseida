@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { errorMessage, isAppError } from '../../../shared/errors';
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { useTheme } from '../../../shared/theme';
 import { ConfirmDialog } from '../../../shared/ui';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
@@ -90,6 +91,7 @@ export function OutingDetailScreen({ id }: { id: string }) {
           {outing.data && (
             <ScrollColumn topInset={topInset}>
               <View style={{ gap: spacing.md }}>
+                <UpdatedAt at={outing.dataUpdatedAt} />
                 <OutingDetail
                   outing={outing.data}
                   isAuthor={isAuthor}

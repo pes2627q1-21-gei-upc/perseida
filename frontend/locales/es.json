@@ -341,7 +341,6 @@
       "sendingLabel": "{{author}}: {{text}}. Enviando",
       "sending": "Enviando",
       "failed": "No se ha podido enviar el mensaje.",
-      "uncertain": "Es posible que el mensaje ya se haya enviado. Si lo reintentas, no se duplicará.",
       "retry": "Reintentar",
       "discard": "Descartar",
       "hidden": "Mensaje ocultado por moderación"
@@ -501,7 +500,8 @@
     "MINIGAME_ANSWERS_INVALID": "No se han podido enviar las respuestas. Inténtalo de nuevo.",
     "INVALID_IMAGE": "La imagen no es válida. Elige una foto JPEG, PNG o WebP.",
     "IMAGE_TOO_LARGE": "La imagen puede ocupar como máximo 5 MB.",
-    "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato."
+    "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato.",
+    "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa."
   },
   "events": {
     "category": {
@@ -605,7 +605,10 @@
       "retryHint": "Vuelve a cargar la ficha técnica",
       "notAvailable": "no disponible",
       "sectionData": "Datos técnicos",
-      "phase": { "waxing": "Luna creciente", "waning": "Luna menguante" },
+      "phase": {
+        "waxing": "Luna creciente",
+        "waning": "Luna menguante"
+      },
       "fields": {
         "status": "Estado",
         "rocket": "Cohete",
@@ -864,7 +867,40 @@
   "offline": {
     "banner": "Sin conexión. Lo que hagas se guardará y se enviará cuando vuelvas a tener red.",
     "saved": "Guardado. Se enviará cuando vuelvas a tener conexión.",
-    "quizSaved": "Respuesta guardada. Verás el resultado cuando tengas conexión."
+    "quizSaved": "Respuesta guardada. Verás el resultado cuando tengas conexión.",
+    "bannerVolatile": "Sin conexión. Lo que hagas se enviará cuando vuelvas a tener red, pero se perderá si cierras o recargas la página.",
+    "updatedAt": "Actualizado el {{date}}",
+    "conflict": "Un cambio no se ha aplicado: había uno más reciente.",
+    "pending": {
+      "title": "Pendientes de enviar",
+      "empty": "No hay nada pendiente de enviar.",
+      "retry": "Reintentar",
+      "discard": "Descartar",
+      "keep": "Conservar",
+      "discardTitle": "¿Quieres descartar este cambio?",
+      "discardMessage": "No se enviará y no podrás recuperarlo.",
+      "noticePending_one": "{{count}} cambio pendiente de enviar",
+      "noticePending_other": "{{count}} cambios pendientes de enviar",
+      "noticeFailed_one": "{{count}} cambio no se ha podido enviar",
+      "noticeFailed_other": "{{count}} cambios no se han podido enviar",
+      "status": {
+        "pending": "Pendiente de enviar",
+        "sending": "Enviando…",
+        "failed": "No se ha podido enviar"
+      },
+      "kind": {
+        "unknown": "Cambio",
+        "outing_create": "Crear una salida",
+        "outing_update": "Editar una salida",
+        "outing_delete": "Borrar una salida",
+        "post_create": "Crear una publicación",
+        "post_update": "Editar una publicación",
+        "post_delete": "Borrar una publicación",
+        "subscription_subscribe": "Seguir un evento",
+        "subscription_unsubscribe": "Dejar de seguir un evento",
+        "quiz_answer": "Responder el quiz"
+      }
+    }
   },
   "notifications": {
     "categories": {

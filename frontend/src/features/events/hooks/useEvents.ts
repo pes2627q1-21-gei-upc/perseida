@@ -84,6 +84,8 @@ export function useMapEvents() {
 
   return {
     data,
+    // The older of the two: the map is as fresh as its stalest half.
+    dataUpdatedAt: Math.min(active.dataUpdatedAt, upcoming.dataUpdatedAt),
     isLoading: active.isLoading || upcoming.isLoading,
     isError: active.isError || upcoming.isError,
     // True while a retry is under way, also after an error.

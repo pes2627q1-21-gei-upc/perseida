@@ -25,8 +25,8 @@ Tercera de les cinc PR apilades de TG-66, sobre `feature/TG-66-2b-outbox` (tasca
 - **Toast global nou** (`shared/ui/Toast`), amb els textos `offline.saved` i `offline.quizSaved` en ca, es i en.
 - **TDD:** qa-tester ha escrit els tests en vermell i el subagent frontend els ha posat en verd. Un test va després del codi: `f9ef30e5` (editar una sortida amb connexió envia `client_updated_at`), que el `feat` `6aeb7515` ja feia.
 - **Revisió (`reviewer-arquitectura`), dues rondes:**
-  - **Primera:** una troballa ALTA (una operació encuada amb connexió no s'enviava) i dues MITJANES (un esborrat obsolet no tornava a la llista; el quiz quedava bloquejat amb una pregunta nova). Totes corregides amb TDD: `e840287d`, `52a15c32`, `8944c226`, `71131413`, `f89784bb` i `f6e1adbc`.
-  - **Segona:** aprovable. Hi havia dues troballes BAIXES, corregides a `a0364c24`.
+  - **Primera:** una troballa ALTA (una operació encuada amb connexió no s'enviava) i dues MITJANES (un esborrat obsolet no tornava a la llista; el quiz quedava bloquejat amb una pregunta nova). Totes corregides amb TDD: `103da77e`, `b60ec480`, `723a6579`, `8aad3b47`, `d5f6dfe3` i `3e575dff`.
+  - **Segona:** aprovable. Hi havia dues troballes BAIXES, corregides a `85b62d5e`.
 - **Verificació:**
   - jest, per lots i amb `--maxWorkers=2`: sortides 386, publicacions 94, esdeveniments 448, quiz 59, offline + auth 281, i toast, i18n i navegació 129;
   - typecheck i eslint: OK;

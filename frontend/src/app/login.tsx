@@ -16,7 +16,9 @@ import { isAccountBlocked } from '../features/auth/accountBlocked';
 import { LOGOUT_NOTICE } from '../features/auth/hooks/useLogout';
 import { isAppError } from '../shared/errors';
 import { authErrorMessage, toAuthErrorMessage } from '../features/auth/strings';
+import { prepareOfflineForSignIn } from '../features/auth/session';
 import { getTokens, saveTokens } from '../features/auth/tokenStorage';
+import { queryClient } from '../shared/api/queryClient';
 import { useTheme } from '../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../shared/ui';
 
@@ -62,6 +64,10 @@ export default function LoginScreen() {
   const { signIn, isAuthenticating } = useGoogleAuth({
     onSuccess: async (idToken) => {
       const tokens = await signInWithGoogle(idToken);
+      // A session may have ended without wiping (tokens lost): the same person keeps the queue not
+      // yet sent, whoever else signs in finds nothing of the person before (TG-66, criteri 7).
+      await prepareOfflineForSignIn(tokens.access_token);
+      queryClient.clear();
       await saveTokens({
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
