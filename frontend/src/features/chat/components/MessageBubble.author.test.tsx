@@ -7,6 +7,10 @@ import { MessageBubble } from './MessageBubble';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+const mockOpenUserCard = jest.fn();
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
 
 const SENT_AT = '2026-11-17T10:00:00Z';
 
@@ -15,15 +19,19 @@ function item(overrides: Partial<MessageItem> = {}): MessageItem {
   return { kind: 'message', key: message.id, message, mine: false, showAuthor: true, ...overrides };
 }
 
-beforeEach(() => mockPush.mockClear());
+beforeEach(() => {
+  mockPush.mockClear();
+  mockOpenUserCard.mockClear();
+});
 
 describe('MessageBubble: the author is a link to their profile (TG-669 criterion 1)', () => {
-  it('links the name of the author to their public profile', async () => {
+  it('opens the quick card of the author from their name (TG-62)', async () => {
     await render(<MessageBubble item={item()} />);
 
     await fireEvent.press(screen.getByRole('link', { name: 'Pau' }));
 
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/users/[id]', params: { id: PAU.id } });
+    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: PAU.id, name: 'Pau' });
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('keeps the link out of the bubble, which stays one element read as «author, time: text»', async () => {

@@ -31,6 +31,10 @@ jest.mock('../../auth/hooks/useCurrentUser', () => ({
 }));
 const mockPush = jest.fn();
 jest.mock('../api/calendar');
+const mockOpenUserCard = jest.fn();
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 jest.mock('expo-secure-store', () => ({
@@ -552,18 +556,20 @@ describe('EventSheet with an outing (TG-646)', () => {
     mockEventTitle = undefined;
     mockCurrentUserId = undefined;
     mockPush.mockClear();
+    mockOpenUserCard.mockClear();
   });
 
-  it('links the name of the organiser to their public profile (TG-669)', async () => {
+  it('opens the quick card of the organiser from their name (TG-62)', async () => {
     mockCurrentUserId = 'someone-else';
     await renderOuting(myOuting);
 
     await fireEvent.press(screen.getByRole('link', { name: myOuting.author.display_name }));
 
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/users/[id]',
-      params: { id: myOuting.author.id },
+    expect(mockOpenUserCard).toHaveBeenCalledWith({
+      id: myOuting.author.id,
+      name: myOuting.author.display_name,
     });
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('does not link the name when the organiser is me (TG-669)', async () => {

@@ -5,7 +5,11 @@ import i18n from '../../../shared/i18n';
 import { DirectConversationScreen } from './DirectConversationScreen';
 
 const mockPush = jest.fn();
+const mockOpenUserCard = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
 jest.mock('../hooks/useDirectConversation', () => ({
   useDirectConversation: () => ({
     items: [],
@@ -35,10 +39,11 @@ const OTHER = '01900000-0000-7000-8000-000000000002';
 describe('DirectConversationScreen: the title opens the profile (TG-669 criterion 1)', () => {
   beforeEach(async () => {
     mockPush.mockClear();
+    mockOpenUserCard.mockClear();
     await i18n.changeLanguage('ca');
   });
 
-  it('is a link to the public profile of the other user', async () => {
+  it('is a link that opens the quick card of the other user (TG-62)', async () => {
     await render(
       <SafeAreaProvider
         initialMetrics={{
@@ -59,6 +64,7 @@ describe('DirectConversationScreen: the title opens the profile (TG-669 criterio
     expect(link.props.accessibilityHint).toBe('Obre el perfil de Laia');
     await fireEvent.press(link);
 
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/users/[id]', params: { id: OTHER } });
+    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: OTHER, name: 'Laia' });
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

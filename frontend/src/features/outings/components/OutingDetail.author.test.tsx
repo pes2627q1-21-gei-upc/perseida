@@ -8,6 +8,10 @@ import { OutingDetail } from './OutingDetail';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+const mockOpenUserCard = jest.fn();
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
 jest.mock('../../events/hooks/useEvents', () => ({ useMapEvents: () => ({ data: { all: [] } }) }));
 
 async function renderDetail(outing: Outing, isAuthor: boolean) {
@@ -16,18 +20,19 @@ async function renderDetail(outing: Outing, isAuthor: boolean) {
   );
 }
 
-beforeEach(() => mockPush.mockClear());
+beforeEach(() => {
+  mockPush.mockClear();
+  mockOpenUserCard.mockClear();
+});
 
 describe('OutingDetail: the organiser is a link to their profile (TG-669 criterion 1)', () => {
-  it('links the name of the organiser to their public profile', async () => {
+  it('opens the quick card of the organiser from their name (TG-62)', async () => {
     await renderDetail(myOuting, false);
 
     await fireEvent.press(screen.getByRole('link', { name: 'Raquel' }));
 
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/users/[id]',
-      params: { id: myOuting.author.id },
-    });
+    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: myOuting.author.id, name: 'Raquel' });
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('links an organiser with no name under the generic one', async () => {
