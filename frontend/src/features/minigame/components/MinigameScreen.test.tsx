@@ -146,6 +146,9 @@ describe('Minigame screen (TG-97)', () => {
     await screen.findByText('Pregunta 1?');
 
     expect(screen.getByRole('button', { name: 'Següent' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'C1' }));
+    expect(screen.getByRole('radio', { name: 'C1' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'A1' })).not.toBeChecked();
     await playAll();
 
     expect(await screen.findByText('Has encertat 7 de 10')).toBeTruthy();
@@ -193,7 +196,18 @@ describe('Minigame screen (TG-97)', () => {
     expect(screen.getByLabelText(/Queden \d+ segons/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'B1' }));
     await act(async () => {
-      jest.advanceTimersByTime(61_000);
+      jest.advanceTimersByTime(50_000);
+    });
+    // Minutes and seconds, and a notice only at the marks (10 s), not every second.
+    expect(screen.getByText('0:10')).toBeTruthy();
+    expect(screen.getByRole('alert', { name: 'Queden 10 segons' })).toBeTruthy();
+    await act(async () => {
+      jest.advanceTimersByTime(1_000);
+    });
+    expect(screen.getByText('0:09')).toBeTruthy();
+    expect(screen.queryByRole('alert', { name: /Queden/ })).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
     });
 
     await waitFor(async () =>
@@ -248,6 +262,70 @@ describe('Minigame screen (TG-97)', () => {
     expect(await screen.findByText('Has guanyat!')).toBeTruthy();
     expect(screen.getByText('Tu 7 de 10 · Laia 5 de 10')).toBeTruthy();
     expect(screen.getByText('Laia ha jugat sense límit de temps.')).toBeTruthy();
+  });
+
+  it('says who won when the other got more right', async () => {
+    const lost = { ...complete, result: { ...complete.result, winner_id: complete.challenger_id } };
+    mockApi({ challenge: [() => jsonResponse(lost)] });
+    await renderScreen();
+
+    expect(await screen.findByText('Ha guanyat Laia')).toBeTruthy();
+  });
+
+  it('says it is a draw when nobody won', async () => {
+    const draw = {
+      ...complete,
+      result: { ...complete.result, challenger_score: 7, winner_id: null },
+    };
+    mockApi({ challenge: [() => jsonResponse(draw)] });
+    await renderScreen();
+
+    expect(await screen.findByText('Empat!')).toBeTruthy();
+    expect(screen.getByText('Tu 7 de 10 · Laia 7 de 10')).toBeTruthy();
+  });
+
+  it('tells how many were right when the answers arrived too late, without a record', async () => {
+    mockApi({
+      challenge: [() => jsonResponse(toPlay), () => jsonResponse(waiting)],
+      round: [() => jsonResponse(round(null))],
+      answers: [
+        () =>
+          jsonResponse({
+            ...outcome,
+            score: 0,
+            timed_out: true,
+            best_score: null,
+            record_beaten: false,
+          }),
+      ],
+    });
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Comença' }));
+    await screen.findByText('Pregunta 1?');
+    await playAll();
+
+    expect(
+      await screen.findByText(
+        "Les respostes han arribat fora de temps i la partida compta 0 (n'havies encertat 7).",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/El teu rècord/)).toBeNull();
+  });
+
+  it('asks again once after a transient error and then lets the person retry', async () => {
+    const spy = mockApi({
+      challenge: [
+        () => problemResponse(503, 'DATABASE_UNAVAILABLE'),
+        () => problemResponse(503, 'DATABASE_UNAVAILABLE'),
+        () => jsonResponse(toPlay),
+      ],
+    });
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByRole('button', { name: 'Comença' })).toBeTruthy();
+    expect(spy).toHaveBeenCalledTimes(3);
   });
 
   it('says when the challenge expired', async () => {
