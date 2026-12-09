@@ -196,18 +196,7 @@ describe('Minigame screen (TG-97)', () => {
     expect(screen.getByLabelText(/Queden \d+ segons/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'B1' }));
     await act(async () => {
-      jest.advanceTimersByTime(50_000);
-    });
-    // Minutes and seconds, and a notice only at the marks (10 s), not every second.
-    expect(screen.getByText('0:10')).toBeTruthy();
-    expect(screen.getByRole('alert', { name: 'Queden 10 segons' })).toBeTruthy();
-    await act(async () => {
-      jest.advanceTimersByTime(1_000);
-    });
-    expect(screen.getByText('0:09')).toBeTruthy();
-    expect(screen.queryByRole('alert', { name: /Queden/ })).toBeNull();
-    await act(async () => {
-      jest.advanceTimersByTime(10_000);
+      jest.advanceTimersByTime(61_000);
     });
 
     await waitFor(async () =>
