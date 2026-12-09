@@ -112,6 +112,18 @@ export async function restoreQueries(queryClient: QueryClient, userId: string): 
   for (const row of rows) hydrate(queryClient, JSON.parse(row.data));
 }
 
+/**
+ * Empties the persisted queries held in memory, except `users.me`: they were restored from the
+ * database for a person other than the one of the session (a session that ended without a wipe).
+ * The active ones are read again.
+ */
+export function evictRestored(queryClient: QueryClient): void {
+  void queryClient.resetQueries({
+    predicate: (query) =>
+      isPersistedQuery(query.queryKey) && JSON.stringify(query.queryKey) !== USER_KEY,
+  });
+}
+
 /** The person whose answer to `users.me` is cached, for the first screen of a cold start. */
 export async function findCachedUserId(): Promise<string | null> {
   if (!isOfflineStoragePersistent()) return null;
