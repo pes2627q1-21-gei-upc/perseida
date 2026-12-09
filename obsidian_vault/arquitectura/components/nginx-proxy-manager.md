@@ -2,7 +2,7 @@
 titol: "Component: nginx-proxy-manager"
 tipus: component
 estat: vigent
-data: "2026-12-05"
+data: "2026-12-09"
 us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77", "TG-55", "TG-819", "TG-66"]
 font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026); TG-96 i ADR-0044 (client_max_body_size, 03/12/2026); issue TG-819 i ADR-0045 (configuració avançada desplegada pel CD, 05/12/2026); TG-66, tasques #787 i #788 i decisions de Raquel (04/12/2026)"
 etiquetes: [component, nginx-proxy-manager, proxy, tls]
@@ -80,6 +80,7 @@ A la web, `expo-sqlite` fa servir WASM i un worker amb `SharedArrayBuffer`, i ai
 - `.wasm` es serveix com a `application/wasm`: el `mime.types` d'NPM 2.12.3 no el té.
 - L'iframe de YouTube de l'APOD porta l'atribut `credentialless`, perquè YouTube no envia COEP.
 - Safari no suporta `credentialless` i allà la pàgina no queda aïllada. L'app hi fa servir una cache en memòria i un avís (PR 2 de TG-66).
+- `frame-src` només porta `https://www.youtube.com` (TG-832): `apod.nasa.gov` redirigeix a `science.nasa.gov`, que envia `X-Frame-Options: SAMEORIGIN`, i no es pot emmarcar. Firefox no té iframes `credentialless`: a la pàgina aïllada no pot mostrar el reproductor de YouTube i l'app hi posa un enllaç que obre el vídeo en una pestanya nova.
 - Metro envia les mateixes capçaleres en desenvolupament (`frontend/metro.config.js`).
 - El test és `infra/scripts/test-admin-headers.sh`, que fa servir nginx real a la CI.
 
