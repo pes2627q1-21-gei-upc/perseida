@@ -118,7 +118,7 @@ describe('useQueuedChatSocket (TG-66, review de la PR #249)', () => {
     const { unmount } = await renderHook(() => useQueuedChatSocket('u1'));
     await waitFor(() => expect(retainSocket).toHaveBeenCalledTimes(1));
 
-    unmount();
+    await unmount();
 
     expect(releaseSocket).toHaveBeenCalledTimes(1);
     expect(leaveRoom).toHaveBeenCalledTimes(1);

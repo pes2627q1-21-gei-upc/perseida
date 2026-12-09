@@ -33,9 +33,10 @@ El servidor ja deduplica els missatges pel `client_message_id`: el xat ho fa amb
 10. **Un disparador nou drena la cua** quan el socket passa a `open` (`useOutboxSync`, via `subscribeToSocketState`).
 11. **L'estat `uncertain` desapareix de la UI.** Un error que pot haver desat el missatge es mostra com a `sending`. El botó de reintent manual desapareix.
 12. **El compositor no es desactiva sense connexió**, al xat de sala ni al directe (al directe ho completa la capa 4b). El missatge s'encua i es mostra com a «s'està enviant». Ara mateix, sense connexió, el text de reconnexió és un avís `polite` (WCAG 4.1.3) al `ConnectionNotice` i a l'avís del xat directe.
-13. **`dm.typing` no canvia:** és efímer i mai s'encua (`sendEphemeral`).
-14. **`socketClient` no es substitueix.** La seva cua en memòria es conserva com a capa de transport, sense reintents per als enviaments de la cua. La persistència és del motor.
-15. **Ordre FIFO, sense bloquejar la resta.** Un missatge que reintenta amb espera atura les escriptures que hi ha darrere mentre duren els intents. En canvi, si el socket no és `open` o un `SEND_UNCERTAIN` ha esgotat els intents, el motor salta aquell tipus d'operació (cap missatge posterior del mateix tipus surt, així que l'ordre dins de cada sala es manté) i continua amb la resta (review de la PR #249, 08/12/2026).
+13. **El socket es reté mentre hi ha missatges de xat a la cua** (`useQueuedChatSocket`, a `(app)/_layout.tsx`; review de la PR #249, 09/12/2026). Si hi ha una fila `chat.message` o `dm.message` pendent i hi ha connexió, es fa `retainSocket` i, per als de sala, `subscribe(room)` (el servidor només accepta un missatge d'una sala on s'ha entrat). S'allibera quan la cua en queda buida. Així el missatge surt en recuperar la connexió o en obrir l'app sense entrar a cap xat (criteri 3). El disparador de la decisió 10 el drena quan el socket passa a `open`.
+14. **`dm.typing` no canvia:** és efímer i mai s'encua (`sendEphemeral`).
+15. **`socketClient` no es substitueix.** La seva cua en memòria es conserva com a capa de transport, sense reintents per als enviaments de la cua. La persistència és del motor.
+16. **Ordre FIFO, sense bloquejar la resta.** Un missatge que reintenta amb espera atura les escriptures que hi ha darrere mentre duren els intents. En canvi, si el socket no és `open` o un `SEND_UNCERTAIN` ha esgotat els intents, el motor salta aquell tipus d'operació (cap missatge posterior del mateix tipus surt, així que l'ordre dins de cada sala es manté) i continua amb la resta (review de la PR #249, 08/12/2026).
 
 ## Conseqüències
 
