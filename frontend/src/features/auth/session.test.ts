@@ -87,4 +87,33 @@ describe('clearSession helper (#232)', () => {
     expect(await getTokens()).toBeNull();
     expect(queryClient.getQueryData(['test-query'])).toBeUndefined();
   });
+
+  it('TG-66 Criteri 7 (review PR #239): a wipe that never resolves never blocks the logout', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.mocked(wipeOfflineDb).mockReturnValueOnce(new Promise<void>(() => undefined));
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      const done = clearSession();
+      await jest.advanceTimersByTimeAsync(10_000);
+      await expect(done).resolves.toBeUndefined();
+
+      expect(await getTokens()).toBeNull();
+      expect(queryClient.getQueryData(['test-query'])).toBeUndefined();
+      expect(warn).toHaveBeenCalledWith('[offline] OFFLINE_WIPE_TIMEOUT', expect.any(String));
+      warn.mockRestore();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('TG-66 Criteri 7 (review PR #239): a wipe that fails leaves a trace with a stable code', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    jest.mocked(wipeOfflineDb).mockRejectedValueOnce(new Error('sqlite unavailable'));
+
+    await clearSession();
+
+    expect(warn).toHaveBeenCalledWith('[offline] OFFLINE_WIPE_FAILED', 'sqlite unavailable');
+    warn.mockRestore();
+  });
 });

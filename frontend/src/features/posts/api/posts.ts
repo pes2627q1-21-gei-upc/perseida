@@ -36,9 +36,10 @@ export interface PostImage {
  * The multipart form of a post with a photo. On the web the picker gives a File; on a phone
  * React Native uploads a `{ uri, name, type }` part by reading the file at `uri`.
  */
-function imageForm(text: string, image: PostImage): FormData {
+function imageForm(text: string, image: PostImage, clientId?: string): FormData {
   const form = new FormData();
   form.append('text', text);
+  if (clientId) form.append('client_id', clientId);
   const part = image.file ?? { uri: image.uri, name: image.name, type: image.type };
   form.append('image', part as Blob);
   return form;
@@ -59,7 +60,7 @@ export async function createPost(
       params: { path: { event_id: eventId } },
       // openapi-fetch sends a FormData as it is and lets fetch set the multipart boundary.
       body: image
-        ? (imageForm(text, image) as unknown as { text: string })
+        ? (imageForm(text, image, clientId) as unknown as { text: string })
         : { text, client_id: clientId },
       headers,
     });
