@@ -159,3 +159,40 @@ async def test_tg62_c3_a_limit_below_one_is_a_value_error(limit: int) -> None:
         await repo.list_followers(ada.id, ada.id, None, limit)
     with pytest.raises(ValueError, match="limit"):
         await repo.list_following(ada.id, ada.id, None, limit)
+
+
+async def test_tg62_c3_is_following_is_directional_and_follows_the_unfollow() -> None:
+    ada, grace = _user("ada"), _user("grace")
+    repo = InMemoryFollowRepository([ada, grace])
+    assert await repo.is_following(ada.id, grace.id) is False
+
+    await repo.follow(_follow(ada, grace))
+
+    assert await repo.is_following(ada.id, grace.id) is True
+    assert await repo.is_following(grace.id, ada.id) is False
+    await repo.unfollow(ada.id, grace.id)
+    assert await repo.is_following(ada.id, grace.id) is False
+
+
+async def test_tg62_c3_is_following_is_false_for_a_deleted_suspended_or_banned() -> (
+    None
+):
+    ada = _user("ada")
+    others = [
+        _user("gone", deleted=True),
+        _user("suspended", status=AccountStatus.SUSPENDED),
+        _user("banned", status=AccountStatus.BANNED),
+    ]
+    repo = InMemoryFollowRepository([ada, *others])
+    for other in others:
+        await repo.follow(_follow(ada, other))
+
+    for other in others:
+        assert await repo.is_following(ada.id, other.id) is False
+
+
+async def test_tg62_c3_is_following_an_unknown_user_is_false() -> None:
+    ada = _user("ada")
+    repo = InMemoryFollowRepository([ada])
+
+    assert await repo.is_following(ada.id, uuid.uuid7()) is False
