@@ -31,6 +31,7 @@ jest.mock('../../posts/postImage', () => ({
 const pick = jest.mocked(pickPostImage);
 const PHOTO = { uri: 'file:///moon.jpg', name: 'moon.jpg', type: 'image/jpeg' };
 const ADD = 'Afegeix una foto';
+const ADD_CAPTION = 'Afegeix';
 const SENT = 'Foto enviada. S’està revisant.';
 const EMPTY = 'Encara no hi ha fotos. Comparteix la primera!';
 const LAIA = 'Foto de Laia de l’esdeveniment';
@@ -153,6 +154,17 @@ describe('EventStories, states (TG-68 criterion 10)', () => {
 });
 
 describe('EventStories, the bubbles (TG-68 criterion 10)', () => {
+  it('lets every caption wrap instead of cutting it with larger text (WCAG 1.4.4)', async () => {
+    mockList(makeStory(1), makeStory(2, { author: { id: ME.id, name: null } }));
+
+    await renderStories();
+
+    await screen.findByRole('button', { name: `${LAIA}, sense veure` });
+    for (const caption of ['Laia', 'Usuari/a #0000aa', ADD_CAPTION]) {
+      expect(screen.getByText(caption).props.numberOfLines).toBeUndefined();
+    }
+  });
+
   it('shows each photo with its author and an alternative text', async () => {
     mockList(makeStory(1), makeStory(2, { author: { id: ME.id, name: null } }));
 
