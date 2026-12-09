@@ -101,6 +101,8 @@ async def client(
     async with httpx.AsyncClient() as google:
         app: FastAPI = create_app()
         app.state.user_service = users
+        # The public profile reads the follow counters (TG-62).
+        app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         # The logout may unregister a push device (TG-73).
         app.state.device_service = DeviceService(
             SqlDeviceRegistry(async_sessionmaker(engine, expire_on_commit=False))
@@ -617,6 +619,9 @@ async def test_public_profile_returns_only_public_fields_of_another_user(
         "id": other_id,
         "display_name": "Ana",
         "avatar_url": "https://example.com/ana.png",
+        "followers_count": 0,
+        "following_count": 0,
+        "is_following": False,
     }
 
 
