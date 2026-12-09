@@ -5,12 +5,14 @@ from contextlib import asynccontextmanager, suppress
 import httpx
 from fastapi import FastAPI
 from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.application.devices.device_service import DeviceService, PushService
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
+from app.domain.moderation.models import ContentKind
+from app.domain.moderation.ports import ModeratedContent
 from app.infrastructure.achievements.router import router as achievements_router
 from app.infrastructure.api.correlation import CorrelationIdMiddleware
 from app.infrastructure.api.cors import add_cors
@@ -32,12 +34,14 @@ from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_cache import RedisCache
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
+from app.infrastructure.chat.moderated_content import chat_moderated_content
 from app.infrastructure.chat.router import router as chat_router
 from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.devices.router import admin_router as devices_admin_router
 from app.infrastructure.devices.router import router as devices_router
 from app.infrastructure.direct_chat.broadcaster import DirectMessagePubSubBroadcaster
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
+from app.infrastructure.direct_chat.moderated_content import direct_moderated_content
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.e2e.config import E2ESettings
@@ -71,6 +75,7 @@ from app.infrastructure.minigame.bank import JsonMinigameQuestionBank
 from app.infrastructure.minigame.router import router as minigame_router
 from app.infrastructure.moderation.client import build_moderation_http
 from app.infrastructure.moderation.config import ModerationSettings
+from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
 from app.infrastructure.moderation.dependencies import build_moderation_worker
 from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
 from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
@@ -87,6 +92,7 @@ from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.config import PostsSettings
+from app.infrastructure.posts.moderated_content import SqlModeratedPosts
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
@@ -112,6 +118,20 @@ from app.infrastructure.users.dependencies import (
 from app.infrastructure.users.router import router as users_router
 
 GOOGLE_HTTP_TIMEOUT_SECONDS = 5.0
+
+
+def build_moderated_content(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> ModeratedContent:
+    """The content the moderation worker evaluates, one adapter per kind. Composed
+    here, the only place that knows the content modules (ADR-0016)."""
+    return ModeratedContentByKind(
+        {
+            ContentKind.POST: SqlModeratedPosts(session_factory),
+            ContentKind.CHAT_MESSAGE: chat_moderated_content(session_factory),
+            ContentKind.DIRECT_MESSAGE: direct_moderated_content(session_factory),
+        }
+    )
 
 
 @asynccontextmanager
@@ -293,6 +313,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         session_factory,
                         moderation_http,
                         posts_settings.media_root,
+                        content=build_moderated_content(session_factory),
                     )
                     moderation_task = asyncio.create_task(moderation_worker.run())
                     try:
