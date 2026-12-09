@@ -7,6 +7,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import { logOfflineError } from './logOfflineError';
+import { clearMemoryOutbox } from './memoryOutboxStore';
 import { clearWipePending, isWipePending, markWipePending } from './wipeMarker';
 
 const DB_NAME = 'perseida-offline.db';
@@ -87,6 +88,17 @@ export function openOfflineDb(): Promise<SQLiteDatabase> {
   return opening;
 }
 
+type WipeListener = () => void;
+const wipeListeners = new Set<WipeListener>();
+
+/** Tells the listener when the offline data is wiped: the outbox abandons what it was sending (TG-792). */
+export function onOfflineWipe(listener: WipeListener): () => void {
+  wipeListeners.add(listener);
+  return () => {
+    wipeListeners.delete(listener);
+  };
+}
+
 let wiping: Promise<void> | null = null;
 
 /**
@@ -101,8 +113,11 @@ export function wipeOfflineDb(): Promise<void> {
 }
 
 async function wipe(): Promise<void> {
-  // Without persistence nothing was stored on the device.
-  if (!isOfflineStoragePersistent()) return;
+  wipeListeners.forEach((listener) => listener());
+  if (!isOfflineStoragePersistent()) {
+    clearMemoryOutbox();
+    return;
+  }
   wipePending = true;
   await markWipePending().catch((error: unknown) =>
     logOfflineError('OFFLINE_WIPE_MARK_FAILED', error),

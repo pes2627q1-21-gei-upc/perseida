@@ -6,6 +6,7 @@ import { Text } from 'react-native';
 import AppLayout from '../../../app/(app)/_layout';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // Found trying the app on a phone (TG-352): going back from a sub-route always went home instead
 // of to the screen it was opened from. The screens have their own tests: stubs here.
@@ -46,7 +47,7 @@ async function renderApp(initialUrl: string, first: string) {
       '(app)/outings/[id]/edit': stub('edit-outing-route'),
       login: stub('login-route'),
     },
-    { initialUrl },
+    { initialUrl, wrapper: currentUserProviders().wrapper },
   );
   await screen.findByText(first);
   return app;

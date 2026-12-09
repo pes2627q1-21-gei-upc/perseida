@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NotificationsNotice } from '../../features/auth/components/NotificationsNotice';
+import { useCurrentUser } from '../../features/auth/hooks/useCurrentUser';
 import { useDeviceRegistration } from '../../features/auth/hooks/useDeviceRegistration';
 import { useSessionGuard } from '../../features/auth/hooks/useSessionGuard';
 import { useStartupLanguage } from '../../features/language';
@@ -15,6 +16,7 @@ import {
 } from '../../features/navigation/navigationConfig';
 import { useReminderNavigation } from '../../features/notifications/hooks/useReminderNavigation';
 import { OfflineBanner } from '../../shared/offline/OfflineBanner';
+import { useOutboxSync } from '../../shared/offline/useOutboxSync';
 import { useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
 
@@ -59,6 +61,9 @@ export default function AppLayout() {
   const notificationsStatus = useDeviceRegistration(isReady);
   // Reminders (TG-75): where a tap leads waits for the session (how they look is in the root layout).
   useReminderNavigation(isReady);
+  // The outbox (TG-66) is drained only once the session is ready and the person is known.
+  const currentUser = useCurrentUser(isReady);
+  useOutboxSync(isReady ? currentUser.data?.id : undefined);
 
   if (!isReady) {
     return null;
