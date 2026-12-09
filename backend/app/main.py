@@ -82,6 +82,7 @@ from app.infrastructure.observation_zones.router import (
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
+from app.infrastructure.posts.photo_votes_router import router as photo_votes_router
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
@@ -346,6 +347,7 @@ def create_app() -> FastAPI:
     app.include_router(achievements_router, prefix="/api")
     app.include_router(outings_router, prefix="/api")
     app.include_router(posts_router, prefix="/api")
+    app.include_router(photo_votes_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
     app.include_router(reports_admin_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")

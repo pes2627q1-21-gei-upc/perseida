@@ -146,6 +146,16 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `IMAGE_TOO_LARGE` | 413 | `PayloadTooLargeError` | No | La imatge pot ocupar com a màxim 5 MB. | La imagen puede ocupar como máximo 5 MB. | The image can be at most 5 MB. | application/posts (TG-96). Per sobre de 6 MB talla el proxy (`security-headers.conf`) amb el mateix 413 en problem+json i aquest `code` |
 | `MEDIA_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona. | No se ha podido guardar la imagen. Vuelve a intentarlo en un rato. | The image could not be saved. Please try again in a while. | infrastructure/images (el volum de media no es pot escriure o un fitxer no es pot esborrar; TG-96) |
 
+## Codis del vot de la millor foto (TG-67)
+
+Proposta pendent d'aprovació a la review. `EVENT_NOT_FOUND` i `POST_NOT_FOUND` són els de les publicacions.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `PHOTO_VOTE_OWN_POST` | 422 | `BusinessRuleViolation` | No | No pots votar la teva pròpia foto. | No puedes votar tu propia foto. | You can't vote for your own photo. | domain/posts |
+| `PHOTO_VOTE_NO_IMAGE` | 422 | `BusinessRuleViolation` | No | Aquesta publicació no té foto. | Esta publicación no tiene foto. | This post has no photo. | domain/posts |
+| `PHOTO_VOTE_WRONG_EVENT` | 422 | `BusinessRuleViolation` | No | Aquesta foto és d'un altre esdeveniment. | Esta foto es de otro evento. | This photo is from another event. | domain/posts |
+
 ## Codis de les escriptures sense connexió (TG-66)
 
 Codi aprovat per Raquel (04/12/2026, TG-66) i textos ca/es/en, els dels locales, el 08/12/2026 (review de la PR #272: l'error també pot sortir amb connexió). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).

@@ -3885,7 +3885,7 @@
           "posts"
         ],
         "summary": "Esborra una publicació pròpia",
-        "description": "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.",
+        "description": "Esborra la publicació, la seva imatge i els seus vots. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.",
         "operationId": "delete_post",
         "security": [
           {
@@ -3989,6 +3989,277 @@
           },
           "429": {
             "description": "Massa edicions o esborrats (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/photo-vote": {
+      "put": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Vota la millor foto d'un esdeveniment",
+        "description": "Desa el vot de la usuària de la sessió. Té un vot per esdeveniment: si ja n'havia votat una altra, el vot s'hi mou. Tornar a votar la mateixa foto no canvia res.",
+        "operationId": "vote_event_photo",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoVoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Vot desat."
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "L'esdeveniment no existeix (`EVENT_NOT_FOUND`), o la publicació no existeix o està oculta (`POST_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La publicació és d'un altre esdeveniment (`PHOTO_VOTE_WRONG_EVENT`), no té foto (`PHOTO_VOTE_NO_IMAGE`) o és de la usuària (`PHOTO_VOTE_OWN_POST`), o el cos és mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Retira el vot de la millor foto",
+        "description": "Treu el vot de la usuària en l'esdeveniment; si no en tenia, no fa res.",
+        "operationId": "withdraw_event_photo_vote",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Vot retirat."
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "L'esdeveniment no existeix (`EVENT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/best-photo": {
+      "get": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Millor foto d'un esdeveniment",
+        "description": "La foto amb més vots; si n'hi ha diverses empatades, la més antiga. Les publicacions ocultes per moderació no compten.",
+        "operationId": "get_event_best_photo",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La millor foto, o `null`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BestPhotoResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "L'esdeveniment no existeix (`EVENT_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador mal format (`VALIDATION_ERROR`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7120,6 +7391,26 @@
         ],
         "title": "AsteroidDetailResponse"
       },
+      "BestPhotoResponse": {
+        "properties": {
+          "post": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La publicació amb la foto més votada (la més antiga si hi ha empat), amb els seus vots; `null` si cap foto no té vots."
+          }
+        },
+        "type": "object",
+        "required": [
+          "post"
+        ],
+        "title": "BestPhotoResponse"
+      },
       "ChallengeRequest": {
         "properties": {
           "opponent_id": {
@@ -9217,6 +9508,22 @@
         "title": "OutingUpdate",
         "description": "Only the fields sent change. ``event_id: null`` unlinks the event and\n``place: null`` clears the place; the other fields may be left out but never be\nnull."
       },
+      "PhotoVoteRequest": {
+        "properties": {
+          "post_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Post Id",
+            "description": "Publicació amb foto que es vota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "post_id"
+        ],
+        "title": "PhotoVoteRequest"
+      },
       "Platform": {
         "type": "string",
         "enum": [
@@ -9338,6 +9645,17 @@
             ],
             "title": "Image Url",
             "description": "Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
+          },
+          "votes_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Votes Count",
+            "description": "Vots per a la millor foto de l'esdeveniment (TG-67); 0 sense foto"
+          },
+          "voted_by_me": {
+            "type": "boolean",
+            "title": "Voted By Me",
+            "description": "La usuària de la sessió ha votat aquesta foto (TG-67)"
           }
         },
         "type": "object",
@@ -9347,7 +9665,9 @@
           "text",
           "created_at",
           "edited_at",
-          "image_url"
+          "image_url",
+          "votes_count",
+          "voted_by_me"
         ],
         "title": "PostResponse"
       },

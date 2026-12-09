@@ -501,7 +501,10 @@
     "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
     "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
     "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
-    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella."
+    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella.",
+    "PHOTO_VOTE_OWN_POST": "No pots votar la teva pròpia foto.",
+    "PHOTO_VOTE_NO_IMAGE": "Aquesta publicació no té foto.",
+    "PHOTO_VOTE_WRONG_EVENT": "Aquesta foto és d'un altre esdeveniment."
   },
   "events": {
     "category": {
