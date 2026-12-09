@@ -11,6 +11,7 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { mockUserProfile } from '../../../../__mocks__/profile';
 import i18n from '../../../shared/i18n';
 import { useCalmMotion } from '../../../shared/ui/useCalmMotion';
+import { getCurrentUser } from '../../auth/api/getCurrentUser';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { profileKeys } from '../../profile/hooks/useUserProfile';
 import { hapticSuccess } from '../haptics';
@@ -31,16 +32,19 @@ jest.mock('../hooks/useFollowState', () => ({
     return mockState;
   },
 }));
+jest.mock('../../auth/api/getCurrentUser', () => ({ getCurrentUser: jest.fn() }));
 jest.mock('../haptics', () => ({ hapticSuccess: jest.fn() }));
 jest.mock('../../../shared/ui/useCalmMotion', () => ({ useCalmMotion: jest.fn() }));
 
 const MARTA = { id: '01a19288-a3f6-7576-a37b-8926ca81b9aa', displayName: 'Marta Vidal' };
 
-async function renderButton(user = MARTA) {
+async function renderButton(user = MARTA, { sessionKnown = true } = {}) {
   const client = new QueryClient();
   // The session user, in whichever hook the button reads it from.
-  client.setQueryData(currentUserKeys.me(), mockUserProfile);
-  client.setQueryData(profileKeys.me(), mockUserProfile);
+  if (sessionKnown) {
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    client.setQueryData(profileKeys.me(), mockUserProfile);
+  }
   return render(
     <QueryClientProvider client={client}>
       <FollowButton user={user} />
@@ -92,6 +96,14 @@ describe('FollowButton: who and when (TG-62)', () => {
     await fireEvent.press(button);
     expect(mockState.toggle).not.toHaveBeenCalled();
     expect(screen.queryByText('Deixa de seguir')).toBeNull();
+  });
+});
+
+describe('FollowButton: the session user (TG-62)', () => {
+  it('only reads who is signed in; it never asks the server by itself', async () => {
+    await renderButton(MARTA, { sessionKnown: false });
+
+    expect(getCurrentUser).not.toHaveBeenCalled();
   });
 });
 
@@ -167,6 +179,17 @@ describe('FollowButton: followed (TG-62)', () => {
 
     expect(mockState.toggle).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith('Has deixat de seguir Marta Vidal');
+  });
+
+  it('closes the dialog once it is confirmed', async () => {
+    await renderButton();
+    await fireEvent.press(unfollowButton());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Deixa de seguir' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Podràs tornar-lo a seguir quan vulguis.')).toBeNull(),
+    );
   });
 
   it('does nothing on «Cancel·la»: no change, no haptic, no announcement, dialog closed', async () => {
@@ -248,6 +271,46 @@ describe('FollowButton: the satellite (TG-62)', () => {
     expect(screen.queryByTestId('follow-orbit', { includeHiddenElements: true })).toBeNull();
     expect(mockState.toggle).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith('Ara segueixes Marta Vidal');
+  });
+
+  it('shows a still ring instead, for a moment, with reduced motion', async () => {
+    jest.mocked(useCalmMotion).mockReturnValue(true);
+    await renderButton();
+    expect(screen.queryByTestId('follow-done', { includeHiddenElements: true })).toBeNull();
+
+    await fireEvent.press(followButton());
+    expect(screen.getByTestId('follow-done', { includeHiddenElements: true })).toBeTruthy();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(screen.queryByTestId('follow-done', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('does not show the still ring when the satellite is the one that moves', async () => {
+    await renderButton();
+
+    await fireEvent.press(followButton());
+
+    expect(screen.queryByTestId('follow-done', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('starts the countdown only when a follow is celebrated, and drops it if the button goes away', async () => {
+    const set = jest.spyOn(globalThis, 'setTimeout');
+    const clear = jest.spyOn(globalThis, 'clearTimeout');
+    const countdowns = () => set.mock.calls.filter(([, ms]) => ms === 600).length;
+    const view = await renderButton();
+    expect(countdowns()).toBe(0);
+
+    await fireEvent.press(followButton());
+    expect(countdowns()).toBe(1);
+    const index = set.mock.calls.findIndex(([, ms]) => ms === 600);
+    const timer = set.mock.results[index]?.value;
+
+    await act(async () => {
+      view.unmount();
+    });
+    expect(clear.mock.calls.some(([id]) => Number(id) === Number(timer))).toBe(true);
   });
 
   it('does not orbit when stopping to follow', async () => {
