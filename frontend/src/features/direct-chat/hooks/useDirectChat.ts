@@ -7,6 +7,8 @@ import { useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
 import type { ChatHistory } from '../../chat/api/chat';
 import type { ChatHistoryData } from '../../chat/chatCache';
+import { followKeys } from '../../follows/hooks/followKeys';
+import { publicUserKeys } from '../../profile/hooks/usePublicUser';
 import {
   blockUser,
   type ConversationOverview,
@@ -125,7 +127,13 @@ export function useBlockUser() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: blockUser,
-    onSuccess: () => client.invalidateQueries({ queryKey: directChatKeys.conversations }),
+    // Blocking also deletes the follows between the two (TG-62): the server changed them.
+    onSuccess: (_result, userId) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: directChatKeys.conversations }),
+        client.invalidateQueries({ queryKey: followKeys.mine() }),
+        client.invalidateQueries({ queryKey: publicUserKeys.one(userId) }),
+      ]),
   });
 }
 
