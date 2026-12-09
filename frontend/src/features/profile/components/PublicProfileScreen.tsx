@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppError, errorMessage } from '../../../shared/errors';
-import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { breakpoints, type Theme, touch, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, SkyBackground, StatusPanel, TopBar } from '../../../shared/ui';
-import { initialOf } from '../../direct-chat/conversationRow';
+import {
+  Avatar,
+  GelButton,
+  GlassPanel,
+  SkyBackground,
+  StatusPanel,
+  TopBar,
+} from '../../../shared/ui';
 import { useOpenConversation } from '../../direct-chat/hooks/useDirectChat';
 import { FollowButton } from '../../follows/components/FollowButton';
 import { usePublicUser } from '../hooks/usePublicUser';
@@ -35,7 +40,6 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
   const me = useUserProfile();
   const open = useOpenConversation();
   const [barBottom, setBarBottom] = useState(0);
-  const [photoFailed, setPhotoFailed] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
 
   const texts = {
@@ -60,8 +64,6 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
 
   const user = profile.data;
   const name = user?.display_name ?? t('profile.public.unknownUser');
-  // Only plain https avatars reach <Image> (ADR-0024); anything else shows the initial.
-  const photo = photoFailed ? null : safeHttpsUrl(user?.avatar_url);
   // Stryker disable next-line StringLiteral: only read once `user` exists, so the fallback never shows.
   const memberSince = user ? memberSinceDate(user.created_at, i18n.language) : '';
   // `me.data` is required on purpose: until it is known whose profile this is, the button stays
@@ -95,24 +97,12 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
         <View style={styles.container}>
           <GlassPanel>
             <View style={styles.identity}>
-              <View
+              <Avatar
                 testID="public-profile-avatar"
-                // Decorative: the name below already identifies the user (WCAG 1.1.1).
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={styles.avatar}
-              >
-                {photo ? (
-                  <Image
-                    testID="public-profile-avatar-image"
-                    source={{ uri: photo }}
-                    onError={() => setPhotoFailed(true)}
-                    style={styles.avatarImage}
-                  />
-                ) : (
-                  <Text style={styles.initial}>{initialOf(user.display_name ?? '')}</Text>
-                )}
-              </View>
+                uri={user.avatar_url}
+                name={user.display_name ?? ''}
+                size={touch.min * 1.5}
+              />
               <Text accessibilityRole="header" style={styles.name}>
                 {name}
               </Text>
@@ -174,25 +164,12 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
 // Purely visual styles, all from theme tokens. They are left out of mutation testing on
 // purpose (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
-function createStyles({ colors, radii, spacing, typography }: Theme) {
+function createStyles({ colors, spacing, typography }: Theme) {
   const centered = { alignItems: 'center', justifyContent: 'center' } as const;
   return StyleSheet.create({
     scroll: { alignItems: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.md },
     container: { width: '100%', maxWidth: breakpoints.phone, gap: spacing.md },
     identity: { ...centered, gap: spacing.sm, paddingVertical: spacing.sm },
-    avatar: {
-      ...centered,
-      width: touch.min * 1.5,
-      height: touch.min * 1.5,
-      borderRadius: radii.pill,
-      borderWidth: 2,
-      borderColor: colors.surface.glassBorder,
-      backgroundColor: colors.surface.glassSolid,
-      overflow: 'hidden',
-      marginBottom: spacing.xs,
-    },
-    avatarImage: { width: '100%', height: '100%' },
-    initial: { ...typography.title, color: colors.brand },
     name: { ...typography.title, color: colors.text.primary, textAlign: 'center' },
     memberSince: { ...typography.caption, color: colors.text.secondary, textAlign: 'center' },
     counts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
