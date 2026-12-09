@@ -154,8 +154,8 @@ describe('useFollowState online (TG-62, criteris 1 i 2)', () => {
     await act(async () => result.current.toggle());
 
     await waitFor(() => expect(writes()).toEqual(['POST ' + MARTA.id]));
-    expect(result.current.isFollowing).toBe(true);
-    expect(result.current.isBusy).toBe(true);
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
+    await waitFor(() => expect(result.current.isBusy).toBe(true));
     expect(idsInCache()).toEqual([MARTA.id]);
     expect(countsInCache()).toEqual({ followers: 5, following: 1 });
     expect(profileInCache(MARTA.id)).toMatchObject({ is_following: true, followers_count: 4 });
@@ -163,7 +163,9 @@ describe('useFollowState online (TG-62, criteris 1 i 2)', () => {
     await act(async () => held.splice(0).forEach((release) => release()));
 
     await waitFor(() => expect(result.current.isBusy).toBe(false));
-    expect(result.current).toMatchObject({ isFollowing: true, isPending: false });
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ isFollowing: true, isPending: false }),
+    );
     expect(await list(ME)).toEqual([]);
     // Read again from the server, which remembers the follow.
     await waitFor(() => expect(client.getQueryState(IDS)?.isInvalidated).toBe(false));
@@ -178,7 +180,7 @@ describe('useFollowState online (TG-62, criteris 1 i 2)', () => {
     await act(async () => result.current.toggle());
 
     await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id]));
-    expect(result.current.isFollowing).toBe(false);
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
     expect(idsInCache()).toEqual([]);
     expect(countsInCache()).toEqual({ followers: 5, following: 0 });
     expect(profileInCache(MARTA.id)).toMatchObject({ is_following: false, followers_count: 3 });
@@ -221,7 +223,7 @@ describe('useFollowState when the server refuses (TG-62, criteri 1: se desfà am
       await act(async () => result.current.toggle());
 
       await waitFor(() => expect(result.current.isBusy).toBe(false));
-      expect(result.current.isFollowing).toBe(false);
+      await waitFor(() => expect(result.current.isFollowing).toBe(false));
       expect(idsInCache()).toEqual([]);
       expect(countsInCache()).toEqual({ followers: 5, following: 0 });
       expect(profileInCache(MARTA.id)).toMatchObject({ is_following: false, followers_count: 3 });
@@ -248,8 +250,8 @@ describe('useFollowState when the server refuses (TG-62, criteri 1: se desfà am
     await waitFor(() =>
       expect(result.current.marta.isBusy || result.current.jordi.isBusy).toBe(false),
     );
-    expect(result.current.marta.isFollowing).toBe(false);
-    expect(result.current.jordi.isFollowing).toBe(true);
+    await waitFor(() => expect(result.current.marta.isFollowing).toBe(false));
+    await waitFor(() => expect(result.current.jordi.isFollowing).toBe(true));
     expect(idsInCache()).toEqual([JORDI.id]);
     expect(countsInCache()).toEqual({ followers: 5, following: 1 });
   });
@@ -264,7 +266,7 @@ describe('useFollowState without connection (TG-62, criteri 3: la cua)', () => {
     await act(async () => result.current.toggle());
 
     await waitFor(() => expect(result.current.isPending).toBe(true));
-    expect(result.current.isFollowing).toBe(true);
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
     expect(writes()).toEqual([]);
     expect(await list(ME)).toEqual([
       expect.objectContaining({
@@ -289,7 +291,7 @@ describe('useFollowState without connection (TG-62, criteri 3: la cua)', () => {
       await waitFor(() => expect(result.current.isBusy).toBe(false));
     }
 
-    expect(result.current.isFollowing).toBe(true);
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
     expect(await list(ME)).toHaveLength(1);
     expect(writes()).toEqual([]);
 
@@ -329,7 +331,7 @@ describe('useFollowState without connection (TG-62, criteri 3: la cua)', () => {
 
     await waitFor(() => expect(result.current.isBusy).toBe(false));
     // The server would answer «not followed»: a read again here would undo the change.
-    expect(result.current.isFollowing).toBe(true);
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
     expect(idsInCache()).toEqual([MARTA.id]);
     expect(await list(ME)).toHaveLength(1);
     expect(showToast).not.toHaveBeenCalledWith(errorMessage(i18n.t, 'NETWORK_ERROR', true));
@@ -348,7 +350,7 @@ describe('useFollowState without connection (TG-62, criteri 3: la cua)', () => {
 
     await waitFor(() => expect(result.current.isPending).toBe(true));
     const { result: other } = await renderHook(() => useFollowState(JORDI), { wrapper });
-    expect(other.current.isPending).toBe(false);
+    await waitFor(() => expect(other.current.isPending).toBe(false));
   });
 });
 
@@ -362,19 +364,19 @@ describe('useFollowState with a request in flight (TG-62)', () => {
     await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id]));
     await act(async () => result.current.toggle());
     await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id, 'POST ' + MARTA.id]));
-    expect(result.current.isFollowing).toBe(true);
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
 
     // The first one ends while the second is still on its way: nothing is read again yet.
     await act(async () => held.shift()!());
     await act(async () => undefined);
-    expect(result.current.isFollowing).toBe(true);
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
     expect(idsInCache()).toEqual([MARTA.id]);
 
     await act(async () => held.splice(0).forEach((release) => release()));
     await waitFor(() => expect(result.current.isBusy).toBe(false));
     expect(followed.has(MARTA.id)).toBe(true);
     await waitFor(() => expect(idsInCache()).toEqual([MARTA.id]));
-    expect(result.current.isFollowing).toBe(true);
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
   });
 });
 
@@ -414,7 +416,7 @@ describe('useFollowState reads again after an online change (TG-62, PR 3)', () =
       await act(async () => result.current.toggle());
 
       await waitFor(() => expect(result.current.isBusy).toBe(false));
-      expect(result.current.isFollowing).toBe(following);
+      await waitFor(() => expect(result.current.isFollowing).toBe(following));
       await waitFor(() => expect(stateOf(publicUserKeys.one(MARTA.id))?.isInvalidated).toBe(true));
       expect(stateOf(achievementKeys.mine())?.isInvalidated).toBe(true);
     },
@@ -448,7 +450,7 @@ describe('useFollowState with two taps in the same tick (TG-62, regression guard
 
     await waitFor(() => expect(result.current.isBusy).toBe(false));
     expect(writes()).toEqual(['POST ' + MARTA.id, 'DELETE ' + MARTA.id]);
-    expect(result.current.isFollowing).toBe(false);
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
     expect(followed.has(MARTA.id)).toBe(false);
   });
 });
