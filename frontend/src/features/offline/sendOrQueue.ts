@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 
 import { isAppError } from '../../shared/errors';
 import i18n from '../../shared/i18n';
+import { logOfflineError } from '../../shared/offline/logOfflineError';
 import { drain, enqueue, type OutboxOperation } from '../../shared/offline/outbox';
 import { showToast } from '../../shared/ui/Toast';
 import type { CurrentUser } from '../auth/api/getCurrentUser';
@@ -39,7 +40,7 @@ export async function sendOrQueue<T>(
     if (userId === undefined || !isAppError(error) || error.kind !== 'network') throw error;
     const queued = await queue(userId);
     // Its failures stay in the outbox, with the status of each entry.
-    drain(userId).catch(() => undefined);
+    drain(userId).catch((error: unknown) => logOfflineError('OUTBOX_DRAIN_FAILED', error));
     return queued;
   }
 }
