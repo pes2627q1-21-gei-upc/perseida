@@ -84,9 +84,9 @@ export function useCreatePost(eventId: string) {
     // Also offline: then it goes to the outbox instead of waiting paused.
     networkMode: 'always',
     mutationFn: ({ text, image }) => {
-      // A photo is not kept in the outbox, which stores JSON: it is sent now or it fails.
-      if (image) return createPost(eventId, text, image);
       const clientId = newClientId();
+      // A photo is not kept in the outbox, which stores JSON: it is sent now or it fails.
+      if (image) return createPost(eventId, text, image, clientId);
       return sendOrQueue(
         client,
         {

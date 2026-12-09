@@ -7,6 +7,7 @@ import { queryClient } from '../api/queryClient';
 import { isAppError } from '../errors';
 import { jitter } from '../utils/backoff';
 import { isOfflineStoragePersistent, onOfflineWipe } from './db';
+import { logOfflineError } from './logOfflineError';
 import { memoryOutboxStore } from './memoryOutboxStore';
 import { type OutboxEntry, type OutboxStore, sqliteOutboxStore } from './outboxStore';
 
@@ -278,7 +279,9 @@ function scheduleRetry(userId: string, attempts: number): void {
   const base = Math.min(FIRST_RETRY_MS * 2 ** (attempts - 1), MAX_RETRY_MS);
   // Offline it waits: coming back online drains the outbox (useOutboxSync).
   retryTimer = setTimeout(() => {
-    if (onlineManager.isOnline()) drain(userId).catch(() => undefined);
+    if (onlineManager.isOnline()) {
+      drain(userId).catch((error: unknown) => logOfflineError('OUTBOX_DRAIN_FAILED', error));
+    }
   }, jitter(base));
 }
 
