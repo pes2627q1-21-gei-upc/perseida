@@ -42,6 +42,7 @@ from app.infrastructure.moderation.config import ModerationSettings
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
+from app.main import build_moderated_content
 from tests.factories.events import make_event
 from tests.integration.moderation_queue_cleanup import queued_rows_removed
 from tests.integration.test_post_repository import (  # noqa: F401
@@ -100,7 +101,11 @@ class Env:
             moderation_url=BASE_URL, moderation_enabled=enabled
         )
         return moderation_dependencies.build_moderation_worker(
-            settings, self.sessions, self.http, self.media_root
+            settings,
+            self.sessions,
+            self.http,
+            self.media_root,
+            content=build_moderated_content(self.sessions),
         )
 
     async def post(self, image_path: str | None = None) -> uuid.UUID:

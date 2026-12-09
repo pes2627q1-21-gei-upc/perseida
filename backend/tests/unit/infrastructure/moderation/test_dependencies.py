@@ -14,10 +14,24 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.application.moderation.worker import ModerationWorker
+from app.domain.moderation.ports import ModeratedContent
 from app.infrastructure.moderation import dependencies as moderation_dependencies
 from app.infrastructure.moderation.config import ModerationSettings
 
 BASE_URL = "http://moderation.test:8000"
+
+
+class NoContent:
+    """The worker is not run: the content adapter is only handed over."""
+
+    async def load(self, item: object) -> None:
+        return None
+
+    async def apply(self, item: object, verdict: object, *, now: object) -> None:
+        return None
+
+
+CONTENT: ModeratedContent = NoContent()  # type: ignore[assignment]
 
 
 @pytest.fixture
@@ -57,7 +71,7 @@ async def test_tg81_enabled_builds_a_worker(
 ) -> None:
     # TG-81 MODERATION_ENABLED: what the built worker does is checked end to end.
     worker = moderation_dependencies.build_moderation_worker(
-        _settings(enabled=True), sessions, http, tmp_path
+        _settings(enabled=True), sessions, http, tmp_path, content=CONTENT
     )
 
     assert isinstance(worker, ModerationWorker)
@@ -73,7 +87,7 @@ async def test_tg81_disabled_builds_a_worker_without_service_and_says_so(
     caplog.set_level(logging.INFO)
 
     worker = moderation_dependencies.build_moderation_worker(
-        _settings(enabled=False), sessions, http, tmp_path
+        _settings(enabled=False), sessions, http, tmp_path, content=CONTENT
     )
 
     assert isinstance(worker, ModerationWorker)

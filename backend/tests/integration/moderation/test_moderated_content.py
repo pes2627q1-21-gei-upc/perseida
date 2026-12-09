@@ -1,4 +1,4 @@
-"""SqlModeratedContent, the content tables seen from the moderation worker (TG-81, 4/8).
+"""The moderated content as the worker sees it: posts, chat and direct messages (4/8).
 
 Criteria 4, 5, 7 and 14 of the US: ``load`` gives the worker the text (and the image of
 a new post) of a version that still waits for a verdict, and ``apply`` writes the
@@ -39,10 +39,10 @@ from app.infrastructure.direct_chat.repository import (
     SqlDirectMessageRepository,
 )
 from app.infrastructure.events.tables import AstronomicalEventRow
-from app.infrastructure.moderation import content_repository
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
+from app.main import build_moderated_content
 from tests.factories.events import make_event
 from tests.integration.moderation_queue_cleanup import queued_rows_removed
 from tests.integration.test_post_repository import (  # noqa: F401
@@ -136,10 +136,7 @@ class Env:
         self.posts = SqlPostRepository(self.sessions)
 
     def content(self) -> ModeratedContent:
-        adapter: ModeratedContent = content_repository.SqlModeratedContent(
-            self.sessions
-        )
-        return adapter
+        return build_moderated_content(self.sessions)
 
     async def execute(self, statement: Any, **params: object) -> None:
         async with self.engine.begin() as connection:
