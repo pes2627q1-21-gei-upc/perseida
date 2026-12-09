@@ -47,22 +47,31 @@ describe('metro.config.js (expo-sqlite on the web)', () => {
     expect(metroConfig.resolver.sourceExts).toContain('css');
   });
 
-  it('sends COOP same-origin and COEP credentialless from the dev server', async () => {
+  async function serve(url: string): Promise<FakeResponse> {
     const enhance = metroConfig.server.enhanceMiddleware;
     expect(typeof enhance).toBe('function');
 
     const res = fakeResponse();
-    const req: Request = { url: '/', originalUrl: '/', method: 'GET', headers: {} };
+    const req: Request = { url, originalUrl: url, method: 'GET', headers: {} };
     // Metro's own middleware: it must still receive the request, after the headers are set.
-    const served = new Promise<FakeResponse>((resolve, reject) => {
+    return new Promise<FakeResponse>((resolve, reject) => {
       const metroMiddleware: Middleware = (_req, response) => resolve(response);
       enhance!(metroMiddleware, fakeMetroServer())(req, res, (error) =>
         reject(error ?? new Error('Metro did not get the request')),
       );
     });
+  }
 
-    const response = await served;
-    expect(response.headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
+  it('sends COOP same-origin-allow-popups and COEP credentialless from the dev server', async () => {
+    // allow-popups (not same-origin): the Google sign-in popup keeps its link to the opener.
+    const response = await serve('/');
+    expect(response.headers['Cross-Origin-Opener-Policy']).toBe('same-origin-allow-popups');
+    expect(response.headers['Cross-Origin-Embedder-Policy']).toBe('credentialless');
+  });
+
+  it('sends no COOP on /oauth/callback, so the popup can reach window.opener (TG-849)', async () => {
+    const response = await serve('/oauth/callback');
+    expect(response.headers['Cross-Origin-Opener-Policy']).toBeUndefined();
     expect(response.headers['Cross-Origin-Embedder-Policy']).toBe('credentialless');
   });
 });
