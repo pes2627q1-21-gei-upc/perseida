@@ -11,7 +11,7 @@ import uuid
 from typing import Any
 
 from pydantic import AwareDatetime
-from sqlalchemy import select, update
+from sqlalchemy import Select, false, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
@@ -21,7 +21,13 @@ from app.domain.moderation.models import (
     ModerationTarget,
     QueueItem,
 )
-from app.domain.shared.moderation import ModerationStatus, Verdict
+from app.domain.shared.errors import ConflictError
+from app.domain.shared.moderation import (
+    MODERATION_REVIEW_CONFLICT,
+    ModerationStatus,
+    ReviewDecision,
+    Verdict,
+)
 from app.infrastructure.persistence.moderation_review import open_review_statement
 
 # Messages are never edited: they are queued with version 1 (task 3/8).
@@ -95,3 +101,46 @@ class SqlModeratedMessages:
         if found is None:
             return None
         return ContentOutcome(author_id=found[0], status=ModerationStatus(found[1]))
+
+
+class SqlReviewedMessages:
+    """Implements ``ReviewableContent`` over the messages of one table (TG-812)."""
+
+    def __init__(self, table: MessageTable, author: Any) -> None:
+        self._table = table
+        self._author = author
+
+    def in_review(self) -> Select[*tuple[Any, ...]]:
+        return select(
+            col(self._table.id).label("content_id"),
+            literal(_MESSAGE_VERSION).label("version"),
+            col(self._table.text).label("content_text"),
+            col(self._author).label("author_id"),
+            false().label("is_edit"),
+        ).where(col(self._table.moderation_status) == ModerationStatus.IN_REVIEW.value)
+
+    async def decide(
+        self,
+        session: AsyncSession,
+        content_id: uuid.UUID,
+        version: int,
+        decision: ReviewDecision,
+        *,
+        now: AwareDatetime,
+    ) -> ModerationStatus:
+        current = await session.scalar(
+            select(col(self._table.moderation_status))
+            .where(col(self._table.id) == content_id)
+            .with_for_update()
+        )
+        if current is None or version != _MESSAGE_VERSION:
+            raise ConflictError(
+                MODERATION_REVIEW_CONFLICT, "The reviewed message does not exist"
+            )
+        status = ModerationStatus(current).reviewed(decision)
+        await session.execute(
+            update(self._table)
+            .where(col(self._table.id) == content_id)
+            .values(moderation_status=status.value)
+        )
+        return status

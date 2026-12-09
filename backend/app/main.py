@@ -36,7 +36,10 @@ from app.infrastructure.cache.redis_cache import RedisCache
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.chat.approval_listener import ChatApprovalListener
-from app.infrastructure.chat.moderated_content import chat_moderated_content
+from app.infrastructure.chat.moderated_content import (
+    chat_moderated_content,
+    chat_reviewable_content,
+)
 from app.infrastructure.chat.repository import SqlChatRepository
 from app.infrastructure.chat.router import router as chat_router
 from app.infrastructure.devices.repository import SqlDeviceRegistry
@@ -44,7 +47,10 @@ from app.infrastructure.devices.router import admin_router as devices_admin_rout
 from app.infrastructure.devices.router import router as devices_router
 from app.infrastructure.direct_chat.broadcaster import DirectMessagePubSubBroadcaster
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
-from app.infrastructure.direct_chat.moderated_content import direct_moderated_content
+from app.infrastructure.direct_chat.moderated_content import (
+    direct_moderated_content,
+    direct_reviewable_content,
+)
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.e2e.config import E2ESettings
@@ -80,6 +86,7 @@ from app.infrastructure.moderation.client import build_moderation_http
 from app.infrastructure.moderation.config import ModerationSettings
 from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
 from app.infrastructure.moderation.dependencies import build_moderation_worker
+from app.infrastructure.moderation.review_repository import SqlModerationReviews
 from app.infrastructure.moderation.status_notifier import (
     PubSubModerationStatusNotifier,
 )
@@ -98,7 +105,10 @@ from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.config import PostsSettings
-from app.infrastructure.posts.moderated_content import SqlModeratedPosts
+from app.infrastructure.posts.moderated_content import (
+    ReviewablePosts,
+    SqlModeratedPosts,
+)
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
@@ -144,6 +154,21 @@ def build_moderated_content(
             ContentKind.CHAT_MESSAGE: chat_moderated_content(session_factory),
             ContentKind.DIRECT_MESSAGE: direct_moderated_content(session_factory),
         }
+    )
+
+
+def build_moderation_reviews(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> SqlModerationReviews:
+    """The queue of reviews of the moderators (TG-812), composed here for the same
+    reason as the content (ADR-0016)."""
+    return SqlModerationReviews(
+        session_factory,
+        {
+            ContentKind.POST: ReviewablePosts(),
+            ContentKind.CHAT_MESSAGE: chat_reviewable_content(),
+            ContentKind.DIRECT_MESSAGE: direct_reviewable_content(),
+        },
     )
 
 
