@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
 import {
@@ -38,19 +39,21 @@ function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
 
 /** The future outings of the filter, one page per cursor (TG-644). Online only. */
 export function useOutings(filter: OutingFilter) {
-  return useInfiniteQuery<
-    OutingPage,
-    AppError,
-    { pages: OutingPage[]; pageParams: (string | undefined)[] },
-    ReturnType<typeof outingKeys.list>,
-    string | undefined
-  >({
-    queryKey: outingKeys.list(filter),
-    queryFn: ({ pageParam }) => listOutings(filter, pageParam),
-    initialPageParam: undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useInfiniteQuery<
+      OutingPage,
+      AppError,
+      { pages: OutingPage[]; pageParams: (string | undefined)[] },
+      ReturnType<typeof outingKeys.list>,
+      string | undefined
+    >({
+      queryKey: outingKeys.list(filter),
+      queryFn: ({ pageParam }) => listOutings(filter, pageParam),
+      initialPageParam: undefined,
+      getNextPageParam: (last) => last.next_cursor ?? undefined,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** Chains the next pages until there are none (the map shows every outing). A failed page stops the chain. */
@@ -79,12 +82,14 @@ export function useOutingsById(ids: string[]): Outing[] {
 
 /** `enabled` is false when the id is not the one of an outing (e.g. the room of an event). */
 export function useOuting(id: string, enabled = true) {
-  return useQuery<Outing, AppError>({
-    queryKey: outingKeys.detail(id),
-    queryFn: () => getOuting(id),
-    enabled,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<Outing, AppError>({
+      queryKey: outingKeys.detail(id),
+      queryFn: () => getOuting(id),
+      enabled,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** After any change, every list and detail is stale: they are read again when shown. */

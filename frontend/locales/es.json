@@ -859,6 +859,9 @@
     "submitHint": "Envía la opción elegida",
     "title": "Pregunta del día"
   },
+  "offline": {
+    "banner": "Sin conexión. Lo que hagas se guardará y se enviará cuando vuelvas a tener red."
+  },
   "notifications": {
     "categories": {
       "lunar": "Lunar",
