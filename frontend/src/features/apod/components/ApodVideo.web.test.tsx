@@ -39,7 +39,8 @@ describe('ApodVideo (web)', () => {
   it('loads the frame credentialless so the cross-origin isolated page (COEP, TG-66) can embed it', async () => {
     await render(<ApodVideo url={apodVideo.url} label={VIDEO_LABEL} onError={jest.fn()} />);
 
-    expect(screen.root!.props.credentialless).toBe('');
+    // React DOM treats `credentialless` as a boolean attribute: an empty string would drop it (TG-832).
+    expect(screen.root!.props.credentialless).toBe(true);
   });
 
   it('reports a failed load so the screen can show its error text', async () => {
