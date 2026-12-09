@@ -148,13 +148,31 @@ describe('TG-65 direct conversation safety and recovery', () => {
     expect(screen.queryByLabelText('Escriu un missatge')).toBeNull();
   });
 
-  it('prevents sending while reconnecting and reports why', async () => {
+  // TG-792 (D2): the composer queues the message without connection; it shows as sending and goes
+  // out when the connection is back.
+  it.each(['connecting', 'reconnecting', 'closed'] as const)(
+    'lets the person queue a message while %s (TG-792, D2)',
+    async (status) => {
+      mockLive.mockReturnValue({ ...mockLive(), status });
+      await renderScreen();
+      await fireEvent.changeText(screen.getByLabelText('Escriu un missatge'), 'Hola');
+      expect(screen.getByRole('button', { name: /envia/i })).toBeEnabled();
+      await fireEvent.press(screen.getByRole('button', { name: /envia/i }));
+      expect(mockSend).toHaveBeenCalledWith('Hola');
+    },
+  );
+
+  // TG-792 (WCAG 4.1.3): the reconnection is announced politely, as in the room of an event.
+  it('announces the reconnection politely while reconnecting', async () => {
     mockLive.mockReturnValue({ ...mockLive(), status: 'reconnecting' });
     await renderScreen();
-    await fireEvent.changeText(screen.getByLabelText('Escriu un missatge'), 'Hola');
-    expect(screen.getByRole('button', { name: /envia/i })).toBeDisabled();
-    expect(screen.getByText(/perdut.*connexi/i)).toBeOnTheScreen();
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(screen.getByText('Reconnectant…')).toHaveProp('accessibilityLiveRegion', 'polite');
+  });
+
+  it('shows no reconnection notice once the connection is back (review de la PR #250)', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), status: 'open' });
+    await renderScreen();
+    expect(screen.queryByText('Reconnectant…')).toBeNull();
   });
 
   it('offers reconnection when the live session is closed', async () => {

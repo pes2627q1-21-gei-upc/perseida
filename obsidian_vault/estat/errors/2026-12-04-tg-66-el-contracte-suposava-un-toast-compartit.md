@@ -28,7 +28,7 @@ L'agent principal va escriure el pla suposant que hi havia un component comparti
 
 ## Correcció
 
-Raquel va triar un toast global nou a `shared/ui` (`showToast` i `ToastHost`): vidre a baix, 4 s, `CloudCheck` i regió viva. Primer va el test (`f24082fb`) i després el codi (`60b29e6c`).
+Raquel va triar un toast global nou a `shared/ui` (`showToast` i `ToastHost`): vidre a baix, 4 s, `CloudCheck` i regió viva. Primer va el test (`5e0d39f4`) i després el codi (`3b6954cc`).
 
 ## Test de regressió
 
