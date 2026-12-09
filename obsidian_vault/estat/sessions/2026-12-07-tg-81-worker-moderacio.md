@@ -16,7 +16,7 @@ Consumir la cua `moderation_queue`: un sol worker, d'un en un i per ordre d'arri
 
 ## Què s'ha fet
 
-- Quatre cicles TDD (`test:` abans de `feat:`): domini (`retry_delay`, `ModerationTarget`, fora `MessageModerator`), worker d'aplicació (`ModerationWorker`, ports `ModeratedContent` i `StoredImages`, `LocalImageStore.read`), adaptador `SqlModeratedContent` i cablejat (`MODERATION_ENABLED`, `build_moderation_worker`, tasca al `lifespan`, `.env.example`).
+- Quatre cicles TDD (`test:` abans de `feat:`): domini (`retry_delay`, `ModerationTarget`, fora `MessageModerator`), worker d'aplicació (`ModerationWorker`, ports `ModeratedContent` i `StoredImages`, `LocalImageStore.read`), adaptadors de `ModeratedContent` i cablejat (`MODERATION_ENABLED`, `build_moderation_worker`, tasca al `lifespan`, `.env.example`).
 - El worker modera també la imatge de les publicacions (TG-96): primer el text i, si és `allow`, la imatge.
 - Review (`reviewer-arquitectura`) i correccions amb TDD: errors inesperats amb límit de 10 intents i revisió humana, logs sense contingut ni traça, `hide_parameters=True`, ajustos llegits al principi del `lifespan`, `now` injectat a `apply`, ruta d'imatge acotada a l'arrel de mèdia i mapatge fila ↔ `Post` en un mòdul públic (`posts/mapping.py`, refactor).
 - **Excepció de TDD** (review de la PR #268): `5b467267` és un `test:` que ja passava en verd. El comportament (un `ExternalServiceError` de `load`, `apply` o `complete` compta per al límit) ja l'havia introduït `b2466ac9`, i no hi ha cap `fix:` després. El test es manté com a cobertura del cas.
@@ -29,7 +29,8 @@ Les ha pres la persona responsable (detall a [[model-de-domini#Worker de la cua 
 - `MODERATION_ENABLED` (`false` per defecte): apagat, el worker aprova sense cridar el servei (producció fins que hi hagi la cua de revisió humana); encès, avalua i és fail-closed.
 - Servei no disponible: reintents il·limitats, 5 s × 2^intents fins a 5 min. Qualsevol `ValidationError` de l'avaluador o fitxer d'imatge absent: revisió humana.
 - El worker fa servir `ContentEvaluator` (TG-101) i s'esborra `MessageModerator`. Ports `ModeratedContent` i `StoredImages` a `domain/moderation`.
-- `SqlModeratedContent`: `FOR UPDATE` i `UPDATE … WHERE version` (totes dues a propòsit); missatges amb `WHERE moderation_status = 'pending'`.
+- Segona review: els adaptadors de `ModeratedContent` són a cada mòdul (`SqlModeratedPosts`, `SqlModeratedMessages` per al xat i el directe), compostos per tipus a `app.main` (`ModeratedContentByKind`); contracte `import-linter` «la infrastructura de moderació no importa el xat, el directe ni les publicacions».
+- `SqlModeratedPosts`: `FOR UPDATE` i `UPDATE … WHERE version` (totes dues a propòsit); missatges amb `WHERE moderation_status = 'pending'`.
 - Review: error inesperat → `fail` amb `retry_delay` i, al 10è, revisió humana; logs sense contingut; `hide_parameters`; `now` injectat; ruta acotada; `posts/mapping.py`.
 - Risc: l'edició de l'usuari (`SqlPostRepository.update`) pot trepitjar un veredicte (sempre fail-closed). La carrera de dues edicions de la mateixa versió, descoberta a la review, **s'ha corregit** (vegeu sota).
 
