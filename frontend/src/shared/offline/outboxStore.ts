@@ -180,6 +180,9 @@ export const sqliteOutboxStore: OutboxStore = {
     const rows = await db.getAllAsync<Row>('SELECT * FROM outbox WHERE user_id = ? ORDER BY id', [
       userId,
     ]);
+    return rows.map(toEntry);
+  },
+
   async listWaiting(userId, kinds) {
     if (kinds.length === 0) return [];
     const db = await openOfflineDb();
