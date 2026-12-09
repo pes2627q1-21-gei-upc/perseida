@@ -157,7 +157,7 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
     expect(screen.queryByTestId('confirm-dialog')).toBeNull();
   });
 
-  it.each(['sending', 'failed', 'uncertain'] as const)(
+  it.each(['sending', 'failed'] as const)(
     'offers nothing on a message %s: it has no id on the server yet',
     async (status) => {
       const item = pendingItem(status);
@@ -172,7 +172,7 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
     },
   );
 
-  it.each(['failed', 'uncertain'] as const)(
+  it.each(['failed'] as const)(
     'a message %s keeps only its own buttons, so the menu does not overlap them',
     async (status) => {
       await renderBubble(pendingItem(status));
@@ -236,15 +236,12 @@ describe('MessageBubble, only a reportable message is pressable (TG-80 criteri 3
     expect(bubble(item).props.accessibilityActions).toBeUndefined();
   });
 
-  it.each(['sending', 'failed', 'uncertain'] as const)(
-    'is a plain view on a message %s',
-    async (status) => {
-      const item = pendingItem(status);
-      await renderBubble(item);
+  it.each(['sending', 'failed'] as const)('is a plain view on a message %s', async (status) => {
+    const item = pendingItem(status);
+    await renderBubble(item);
 
-      expect(isPressable(item)).toBe(false);
-      expect(bubble(item).props.onLongPress).toBeUndefined();
-      expect(bubble(item).props.accessibilityActions).toBeUndefined();
-    },
-  );
+    expect(isPressable(item)).toBe(false);
+    expect(bubble(item).props.onLongPress).toBeUndefined();
+    expect(bubble(item).props.accessibilityActions).toBeUndefined();
+  });
 });

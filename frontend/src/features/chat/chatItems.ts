@@ -8,13 +8,13 @@ export interface SendFailure {
 }
 
 /**
- * A message the person wrote that the server has not confirmed yet: being sent, refused or lost
- * on the way (`uncertain`: it may have arrived). `clientMessageId` makes a retry idempotent.
+ * A message the person wrote that the server has not confirmed yet: being sent or refused.
+ * `clientMessageId` makes a retry idempotent.
  */
 export interface OutgoingMessage {
   clientMessageId: string;
   text: string;
-  status: 'sending' | 'failed' | 'uncertain';
+  status: 'sending' | 'failed';
   /** Why it was refused (`failed`). */
   error?: SendFailure;
 }

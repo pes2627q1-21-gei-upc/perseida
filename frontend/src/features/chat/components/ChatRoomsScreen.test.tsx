@@ -1,3 +1,4 @@
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
@@ -629,5 +630,22 @@ describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
 
     expect(await screen.findByText('Xat de la sortida')).toBeOnTheScreen();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('ChatRoomsScreen: updated on (TG-66, review de la PR #272)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the rooms on screen were read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByText('Leonids');
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

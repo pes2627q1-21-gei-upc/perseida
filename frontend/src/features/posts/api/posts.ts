@@ -1,6 +1,7 @@
 import { api } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/schema';
 import { AppError } from '../../../shared/errors';
+import { withSession } from '../../auth/api/authorized';
 import { authHeaders } from '../../auth/authHeaders';
 
 export type Post = components['schemas']['PostResponse'];
@@ -35,39 +36,62 @@ export interface PostImage {
  * The multipart form of a post with a photo. On the web the picker gives a File; on a phone
  * React Native uploads a `{ uri, name, type }` part by reading the file at `uri`.
  */
-function imageForm(text: string, image: PostImage): FormData {
+function imageForm(text: string, image: PostImage, clientId?: string): FormData {
   const form = new FormData();
   form.append('text', text);
+  if (clientId) form.append('client_id', clientId);
   const part = image.file ?? { uri: image.uri, name: image.name, type: image.type };
   form.append('image', part as Blob);
   return form;
 }
 
-/** Creates a post; with a photo it goes as a multipart form, without one as JSON. */
-export async function createPost(eventId: string, text: string, image?: PostImage): Promise<Post> {
-  const { data, response } = await api.POST('/api/events/{event_id}/posts', {
-    params: { path: { event_id: eventId } },
-    // openapi-fetch sends a FormData as it is and lets fetch set the multipart boundary.
-    body: image ? (imageForm(text, image) as unknown as { text: string }) : { text },
-    headers: await authHeaders(),
+/**
+ * Creates a post; with a photo it goes as a multipart form, without one as JSON. The client_id
+ * makes a create sent twice (a retry) create it only once (TG-66).
+ */
+export async function createPost(
+  eventId: string,
+  text: string,
+  image?: PostImage,
+  clientId?: string,
+): Promise<Post> {
+  return withSession(async (headers) => {
+    const { data, response } = await api.POST('/api/events/{event_id}/posts', {
+      params: { path: { event_id: eventId } },
+      // openapi-fetch sends a FormData as it is and lets fetch set the multipart boundary.
+      body: image
+        ? (imageForm(text, image, clientId) as unknown as { text: string })
+        : { text, client_id: clientId },
+      headers,
+    });
+    if (!data) throw invalidResponse(response.status);
+    return data;
   });
-  if (!data) throw invalidResponse(response.status);
-  return data;
 }
 
-export async function updatePost(postId: string, text: string): Promise<Post> {
-  const { data, response } = await api.PATCH('/api/posts/{post_id}', {
-    params: { path: { post_id: postId } },
-    body: { text },
-    headers: await authHeaders(),
+/** Only if the post did not change after `clientUpdatedAt` (last-write-wins, TG-66). */
+export async function updatePost(
+  postId: string,
+  text: string,
+  clientUpdatedAt?: string,
+): Promise<Post> {
+  return withSession(async (headers) => {
+    const { data, response } = await api.PATCH('/api/posts/{post_id}', {
+      params: { path: { post_id: postId } },
+      body: { text, client_updated_at: clientUpdatedAt },
+      headers,
+    });
+    if (!data) throw invalidResponse(response.status);
+    return data;
   });
-  if (!data) throw invalidResponse(response.status);
-  return data;
 }
 
-export async function deletePost(postId: string): Promise<void> {
-  await api.DELETE('/api/posts/{post_id}', {
-    params: { path: { post_id: postId } },
-    headers: await authHeaders(),
-  });
+/** Only if the post did not change after `clientUpdatedAt` (last-write-wins, TG-66). */
+export async function deletePost(postId: string, clientUpdatedAt?: string): Promise<void> {
+  await withSession((headers) =>
+    api.DELETE('/api/posts/{post_id}', {
+      params: { path: { post_id: postId }, query: { client_updated_at: clientUpdatedAt } },
+      headers,
+    }),
+  );
 }

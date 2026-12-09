@@ -1,0 +1,37 @@
+appId: app.perseida
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: e2e-login
+    timeout: 30000
+- tapOn:
+    id: e2e-login
+- extendedWaitUntil:
+    visible:
+      id: home-screen
+    timeout: 30000
+- tapOn:
+    id: home-quiz
+- extendedWaitUntil:
+    visible:
+      id: quiz-option-0
+    timeout: 30000
+- tapOn:
+    id: quiz-option-0
+- tapOn:
+    id: quiz-submit
+- extendedWaitUntil:
+    notVisible:
+      id: quiz-option-0
+    timeout: 30000
+- assertVisible:
+    id: quiz-page
+- back
+- tapOn:
+    id: home-apod
+- extendedWaitUntil:
+    visible:
+      id: apod-image
+    timeout: 30000

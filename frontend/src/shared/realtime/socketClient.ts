@@ -21,6 +21,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { config } from '../config';
 import { AppError, isAppError, networkError, problemToAppError } from '../errors';
+import { jitter } from '../utils/backoff';
 
 /** The session the connection authenticates with; the auth feature provides it. */
 export interface SocketAuth {
@@ -55,6 +56,15 @@ export type OutgoingFrame =
   | { type: 'dm.send'; payload: Record<string, unknown> };
 
 export type FrameHandler = (frame: ServerFrame) => void;
+
+/** Options of one send(): TG-792, the outbox that calls it keeps its own retries. */
+export interface SendOptions {
+  /**
+   * Attempts this request gets on the socket (3 by default). With 1 the socket does not retry it:
+   * a timeout or a retryable error settles at once, and the caller decides what comes next.
+   */
+  attempts?: number;
+}
 
 const CLOSE_NORMAL = 1000;
 const CLOSE_UNAUTHORIZED = 4401;
@@ -106,6 +116,8 @@ interface Outgoing {
   frame: OutgoingFrame;
   /** Times it went out; 0 while it has never left the client. */
   attempts: number;
+  /** How many times it may go out in total (SendOptions.attempts). */
+  maxAttempts: number;
   /** The ack timeout of the attempt in flight, or the wait before the next one. */
   timer?: ReturnType<typeof setTimeout>;
   /** Whether `timer` is the wait before the next attempt (not the ack timeout of one in flight). */
@@ -330,11 +342,6 @@ function scheduleRetry(): void {
   retryTimer = setTimeout(connect, jitter(base));
 }
 
-/** Between half the base and the base, so clients do not all come back at once. */
-function jitter(base: number): number {
-  return base / 2 + (base / 2) * Math.random();
-}
-
 function stop(error: AppError): void {
   setState({ status: 'closed', error });
   rejectOutbox();
@@ -379,7 +386,7 @@ function transmit(entry: Outgoing): void {
 function attemptFailed(entry: Outgoing, error: AppError | null): void {
   if (error && entry.waitingToRetry) return; // Already waiting for the next attempt.
   clearTimeout(entry.timer);
-  if (entry.attempts >= MAX_SEND_ATTEMPTS) {
+  if (entry.attempts >= entry.maxAttempts) {
     settle(entry, ({ reject }) => reject(error ?? sendUncertain()));
   } else if (error) {
     entry.waitingToRetry = true;
@@ -395,7 +402,7 @@ function suspendOutbox(): void {
     clearTimeout(entry.timer);
     entry.waitingToRetry = false;
     // Only an attempt in flight can be the last one, so there is nothing left to send again.
-    if (entry.attempts >= MAX_SEND_ATTEMPTS) {
+    if (entry.attempts >= entry.maxAttempts) {
       settle(entry, ({ reject }) => reject(sendUncertain()));
     }
   });
@@ -494,16 +501,17 @@ export function sendEphemeral(frame: {
 }
 
 /**
- * Sends `frame` and resolves with the server's ack. Until the connection is authenticated the
- * request waits in memory. It rejects with the AppError of a non-retryable `error` frame, with the
+ * Sends `frame` and resolves with the server's ack (`options.attempts` tells how many times it may
+ * go out, TG-792). Until the connection is authenticated the request waits in memory. It rejects with the AppError of a non-retryable `error` frame, with the
  * last retryable one after MAX_SEND_ATTEMPTS, with SEND_UNCERTAIN when the last attempt got no
  * answer, and with NETWORK_ERROR / SEND_UNCERTAIN (never sent / already sent) when the connection
  * ends for good. A `closed` connection rejects with NETWORK_ERROR at once.
  */
-export function send(frame: OutgoingFrame): Promise<ServerFrame> {
+export function send(frame: OutgoingFrame, options?: SendOptions): Promise<ServerFrame> {
   if (state.status === 'closed' || outbox.size >= OUTBOX_MAX) return Promise.reject(networkError());
   return new Promise((resolve, reject) => {
-    const entry: Outgoing = { id: nextId(), frame, attempts: 0, resolve, reject };
+    const maxAttempts = options?.attempts ?? MAX_SEND_ATTEMPTS;
+    const entry: Outgoing = { id: nextId(), frame, attempts: 0, maxAttempts, resolve, reject };
     outbox.set(entry.id, entry);
     if (authenticated) transmit(entry);
   });

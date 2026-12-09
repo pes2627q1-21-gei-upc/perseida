@@ -3,7 +3,6 @@ import 'leaflet/dist/leaflet.css';
 import { divIcon } from 'leaflet';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReducedMotion } from 'react-native-reanimated';
 import {
   AttributionControl,
   MapContainer,
@@ -14,6 +13,7 @@ import {
 } from 'react-leaflet';
 
 import { useTheme } from '../../../shared/theme';
+import { useCalmMotion } from '../../../shared/ui/useCalmMotion';
 import { MARKER_SIZE, markerCss, markerIconHtml, markerPalette } from './markerIcon';
 import {
   BASE_MAP_ATTRIBUTION,
@@ -91,7 +91,7 @@ function orbIcon(marker: MapMarker) {
 export function EventMap({ markers, label, onSelect }: EventMapProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const palette = useMemo(() => markerPalette(colors), [colors]);
   const css = useMemo(() => markerCss(palette, { reduceMotion }), [palette, reduceMotion]);
   useOrbStyles(css);

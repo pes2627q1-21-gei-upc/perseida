@@ -1,8 +1,10 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { withRepeat } from 'react-native-reanimated';
 
 import { makeMessage } from '../../../../__mocks__/chat';
 import { colors } from '../../../shared/theme';
+import { useScreenReaderEnabled } from '../../../shared/ui/useScreenReaderEnabled';
 import type { ChatMessage } from '../api/chat';
 import type { MessageItem, PendingItem } from '../chatItems';
 import { MessageBubble } from './MessageBubble';
@@ -15,6 +17,13 @@ function pendingItem(status: PendingItem['status']): PendingItem {
   return { kind: 'pending', key: 'client-1', clientMessageId: 'client-1', text: 'Hola', status };
 }
 // The gradients and the icons as plain views that say what they are, so the test can read them.
+jest.mock('../../../shared/ui/useScreenReaderEnabled', () => ({
+  useScreenReaderEnabled: jest.fn(() => false),
+}));
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('../../../../__mocks__/react-native-reanimated');
+  return { __esModule: true, ...actual, withRepeat: jest.fn(actual.withRepeat) };
+});
 jest.mock('expo-linear-gradient', () => {
   const { createElement } = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -90,20 +99,20 @@ describe('MessageBubble, state signs (TG-469)', () => {
     });
   });
 
-  it.each([
-    ['failed', 'WarningCircle', 'Warning'],
-    ['uncertain', 'Warning', 'WarningCircle'],
-  ] as const)('%s: its own icon, hidden from the screen reader', async (status, shown, other) => {
-    await render(<MessageBubble item={pendingItem(status)} onRetry={jest.fn()} />);
+  it.each([['failed', 'WarningCircle', 'Warning']] as const)(
+    '%s: its own icon, hidden from the screen reader',
+    async (status, shown, other) => {
+      await render(<MessageBubble item={pendingItem(status)} onRetry={jest.fn()} />);
 
-    expect(icons(shown)).toHaveLength(1);
-    expect(icons(other)).toHaveLength(0);
-    const icon = screen.getByTestId('chat-message-problem-icon', { includeHiddenElements: true });
-    expect(icon.props).toMatchObject({
-      accessibilityElementsHidden: true,
-      importantForAccessibility: 'no-hide-descendants',
-    });
-  });
+      expect(icons(shown)).toHaveLength(1);
+      expect(icons(other)).toHaveLength(0);
+      const icon = screen.getByTestId('chat-message-problem-icon', { includeHiddenElements: true });
+      expect(icon.props).toMatchObject({
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants',
+      });
+    },
+  );
 
   it('the reason it did not go is a polite live region (Android reads it by itself)', async () => {
     await render(<MessageBubble item={pendingItem('failed')} onRetry={jest.fn()} />);
@@ -111,5 +120,21 @@ describe('MessageBubble, state signs (TG-469)', () => {
     expect(
       screen.getByText("No s'ha pogut enviar el missatge.").props.accessibilityLiveRegion,
     ).toBe('polite');
+  });
+});
+
+describe('MessageBubble, sending pulse (TG-833)', () => {
+  beforeEach(() => jest.mocked(withRepeat).mockClear());
+
+  it('pulses while the message is on its way', async () => {
+    jest.mocked(useScreenReaderEnabled).mockReturnValue(false);
+    await render(<MessageBubble item={pendingItem('sending')} />);
+    expect(withRepeat).toHaveBeenCalled();
+  });
+
+  it('does not pulse while a screen reader is on: a loop that never stops makes it lose the focus', async () => {
+    jest.mocked(useScreenReaderEnabled).mockReturnValue(true);
+    await render(<MessageBubble item={pendingItem('sending')} />);
+    expect(withRepeat).not.toHaveBeenCalled();
   });
 });

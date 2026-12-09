@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from 'react';
 import { useSessionGuard } from '../../auth/hooks/useSessionGuard';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { clearTokens } from '../../auth/tokenStorage';
+import { useStartupLanguage } from '../../language';
 import { canAccessAdmin } from '../canAccessAdmin';
 import { NoAccessScreen } from './NoAccessScreen';
 
@@ -27,6 +28,8 @@ function RoleGate({ children }: { children: ReactNode }) {
  */
 export function AdminGate({ children }: { children: ReactNode }) {
   const isReady = useSessionGuard();
+  // The language saved on the device, then the account's, as in the app (TG-95 criteri 3).
+  useStartupLanguage(isReady);
   // The profile is only asked for once the session is confirmed (and renewed).
   return isReady ? <RoleGate>{children}</RoleGate> : null;
 }

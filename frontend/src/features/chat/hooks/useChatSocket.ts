@@ -1,5 +1,4 @@
-import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { components } from '../../../shared/api/schema';
 import type { AppError } from '../../../shared/errors';
@@ -33,7 +32,7 @@ const SEEN_IDS_LIMIT = 200;
  * by itself).
  */
 export function useChatSocket(room: string, handlers: ChatSocketHandlers, joinAttempt = 0) {
-  const { status, error, subscribe, send, reconnect } = useSocket(socketAuth);
+  const { status, error, subscribe, reconnect } = useSocket(socketAuth);
 
   // The latest handlers, without leaving and joining the room again on every render.
   const handlersRef = useRef(handlers);
@@ -47,8 +46,8 @@ export function useChatSocket(room: string, handlers: ChatSocketHandlers, joinAt
     return subscribe(room, (frame) => {
       const current = handlersRef.current;
       if (frame.id) {
-        // Answers to the joins of this room (the answers of sendMessage settle its promise
-        // instead): a failed join or a join that is active.
+        // Answers to the joins of this room (the answers of a send are the outbox executor's, TG-792):
+        // a failed join or a join that is active.
         if (frame.type === 'error') current.onError?.(errorOfFrame(frame));
         else if (frame.type === 'subscribe') current.onJoined?.();
         return;
@@ -68,23 +67,5 @@ export function useChatSocket(room: string, handlers: ChatSocketHandlers, joinAt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room, subscribe, joinAttempt]);
 
-  /**
-   * Sends a message and resolves with the server's ack. After a SEND_UNCERTAIN the server may have
-   * stored it: the UI's manual retry must pass the SAME `clientMessageId` so the server does not
-   * duplicate the message.
-   */
-  const sendMessage = useCallback(
-    async (text: string, clientMessageId = Crypto.randomUUID()): Promise<SentChatMessage> => {
-      const ack = await send({
-        type: 'message',
-        room,
-        payload: { text, client_message_id: clientMessageId },
-      });
-      const { id, sent_at } = ack.payload as SentChatMessage;
-      return { id, sent_at };
-    },
-    [room, send],
-  );
-
-  return { status, error, sendMessage, reconnect };
+  return { status, error, reconnect };
 }

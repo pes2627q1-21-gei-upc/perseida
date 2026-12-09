@@ -8,7 +8,7 @@ font: "CI de la PR #239 (run 47378523208, job frontend, pas Lint), 04/12/2026"
 fase: ci-mutants
 capa: frontend
 regressio: "pnpm lint (prettier/prettier) al job frontend de la CI"
-commit: "d23a881f"
+commit: "8e570965"
 llico: cap
 etiquetes: [error-testing]
 ---
@@ -28,7 +28,7 @@ La còpia de treball d'aquesta màquina té CRLF, però l'índex del repo és LF
 
 ## Correcció
 
-El fitxer s'ha normalitzat a LF amb un fixup del commit del test (ara `d23a881f`). Després s'ha fet un rebase de tota la pila sobre `develop` (04/12/2026). Abans de cada commit, s'ha comprovat que cap fitxer del diff no tingui `\r` a l'índex (`git ls-files --eol`).
+El fitxer s'ha normalitzat a LF amb un fixup del commit del test (ara `8e570965`). Després s'ha fet un rebase de tota la pila sobre `develop` (04/12/2026). Abans de cada commit, s'ha comprovat que cap fitxer del diff no tingui `\r` a l'índex (`git ls-files --eol`).
 
 ## Test de regressió
 

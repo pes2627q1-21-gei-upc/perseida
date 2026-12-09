@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import {
   type Coords,
@@ -26,17 +27,19 @@ export function useEventDetails(id: string | undefined, coords?: Coords | null) 
   // The app only runs in a supported language (see `shared/i18n`).
   const lang = i18n.language as Language;
   const position = roundCoords(coords);
-  return useQuery<EventDetails, AppError>({
-    queryKey: eventKeys.detail(id ?? '', lang, position),
-    queryFn: () =>
-      getEventDetails({
-        event_id: id ?? '',
-        lang,
-        lat: position?.latitude,
-        lon: position?.longitude,
-      }),
-    enabled: Boolean(id),
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<EventDetails, AppError>({
+      queryKey: eventKeys.detail(id ?? '', lang, position),
+      queryFn: () =>
+        getEventDetails({
+          event_id: id ?? '',
+          lang,
+          lat: position?.latitude,
+          lon: position?.longitude,
+        }),
+      enabled: Boolean(id),
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }

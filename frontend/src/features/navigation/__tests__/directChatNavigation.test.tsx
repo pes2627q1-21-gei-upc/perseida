@@ -9,6 +9,7 @@ import DirectConversationRoute from '../../../app/(app)/chat/direct/[conversatio
 import DirectListRoute from '../../../app/(app)/chat/direct/index';
 import * as refreshToken from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 jest.mock('../../direct-chat/components/ConversationsScreen', () => {
   const { Text: MockText } = jest.requireActual('react-native');
@@ -74,7 +75,7 @@ async function renderApp(initialUrl: string) {
       '(app)/apod': stub('apod'),
       login: stub('login'),
     },
-    { initialUrl },
+    { initialUrl, wrapper: currentUserProviders().wrapper },
   );
 }
 afterEach(() => jest.restoreAllMocks());

@@ -1,3 +1,4 @@
+import { setConnection, UPDATED_AT, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -230,5 +231,20 @@ describe('TG-65 conversation inbox validation and recovery', () => {
     await fireEvent.press(screen.getByRole('button', { name: /inicia conversa/i }));
     await waitFor(() => expect(mockOpened).toHaveBeenCalledWith(CONVERSATION));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('ConversationsScreen: updated on (TG-66, review de la PR #272)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the conversations on screen were read', async () => {
+    mockList.mockReturnValue({ ...mockList(), dataUpdatedAt: UPDATED_AT });
+    await renderScreen();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

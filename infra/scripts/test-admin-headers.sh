@@ -134,9 +134,11 @@ worker_src="$(printf '%s' "$csp" | grep -o "worker-src [^;]*")" || fail "la CSP 
 [ "$worker_src" = "worker-src 'self' blob:" ] \
   || fail "worker-src de /admin/ és «$worker_src» (s'esperava «worker-src 'self' blob:»)"
 for directive in "default-src 'self'" "connect-src 'self'" "object-src 'none'" "frame-ancestors 'none'" \
-  "frame-src https://www.youtube.com https://apod.nasa.gov"; do
+  "frame-src https://www.youtube.com;"; do
   printf '%s' "$csp" | grep -qF "$directive" || fail "la CSP de /admin/ ha perdut «$directive»"
 done
+# apod.nasa.gov redirects to science.nasa.gov, which sends X-Frame-Options SAMEORIGIN (TG-832).
+printf '%s' "$csp" | grep -q "nasa.gov" && fail "la CSP de /admin/ encara permet emmarcar nasa.gov"
 for header in 'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy: no-referrer' \
   'strict-transport-security: ' 'cache-control: no-cache'; do
   has_header index "$header" || fail "/admin/ ha perdut «$header»"

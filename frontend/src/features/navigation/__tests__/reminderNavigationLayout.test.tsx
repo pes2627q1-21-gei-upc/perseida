@@ -7,6 +7,7 @@ import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { useReminderNavigation } from '../../notifications/hooks/useReminderNavigation';
 import { useReminderPresentation } from '../../notifications/reminderPresentation';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // TG-75 (task TG-776): a reminder tap must not navigate before the session guard is ready.
 jest.mock('../../notifications/hooks/useReminderNavigation', () => ({
@@ -60,7 +61,7 @@ describe('(app) layout and the reminder navigation (TG-75)', () => {
         '(app)/apod': stub('apod-route'),
         login: stub('login-route'),
       },
-      { initialUrl: '/' },
+      { initialUrl: '/', wrapper: currentUserProviders().wrapper },
     );
     await screen.findByText('home-route');
 
