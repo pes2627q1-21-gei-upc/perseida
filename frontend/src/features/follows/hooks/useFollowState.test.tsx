@@ -1,0 +1,397 @@
+/**
+ * TG-62 (PR 3): follow and unfollow with the optimistic change, the outbox and the undo. The API is
+ * simulated at the `fetch` level by a server that REMEMBERS who is followed (TG-666): when a
+ * mutation asks again for a query, it gets what the earlier requests left, not a fixed answer.
+ * The engine is the real one, on the SQLite of Node; the client is the one of the app because the
+ * engine reads again what it sent through it.
+ */
+import { onlineManager } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+
+import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
+import { mockPublicUser, mockUserProfile } from '../../../../__mocks__/profile';
+import { queryClient as client } from '../../../shared/api/queryClient';
+import { errorMessage } from '../../../shared/errors';
+import i18n from '../../../shared/i18n';
+import { wipeOfflineDb } from '../../../shared/offline/db';
+import { drain, list } from '../../../shared/offline/outbox';
+import { showToast } from '../../../shared/ui/Toast';
+import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
+import { saveTokens } from '../../auth/tokenStorage';
+import { publicUserKeys } from '../../profile/hooks/usePublicUser';
+import type { PublicUser } from '../../profile/api/getPublicUser';
+import { registerFollowExecutors } from '../outbox';
+import { useFollowState } from './useFollowState';
+
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+jest.mock('../../../shared/ui/Toast', () => ({
+  ...jest.requireActual('../../../shared/ui/Toast'),
+  showToast: jest.fn(),
+}));
+
+const ME = mockUserProfile.id;
+const MARTA = { id: mockPublicUser.id, displayName: 'Marta Vidal' };
+const JORDI = { id: '01a19288-a3f6-7576-a37b-8926ca81b9bb', displayName: 'Jordi Puig' };
+const IDS = ['follows', 'me', 'ids'];
+const COUNTS = ['follows', 'me', 'counts'];
+
+// The simulated server: who the session follows, and the writes held until the test lets them go.
+let followed: Set<string>;
+let holdWrites: boolean;
+let held: (() => void)[];
+let failWrite: ((method: string, userId: string) => Response | Error | undefined) | undefined;
+let fetchSpy: jest.SpyInstance;
+
+function profileOf(id: string): PublicUser {
+  return {
+    ...mockPublicUser,
+    id,
+    followers_count: 3 + (followed.has(id) ? 1 : 0),
+    following_count: id === ME ? followed.size : 2,
+    is_following: followed.has(id),
+  };
+}
+
+function installServer() {
+  fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const request = input as Request;
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/users/me/following/ids') return jsonResponse({ ids: [...followed] });
+    const match = /^\/api\/users\/([^/]+)(\/follow)?$/.exec(pathname);
+    if (match?.[2]) {
+      const userId = match[1]!;
+      const failure = failWrite?.(request.method, userId);
+      if (failure instanceof Error) throw failure;
+      if (failure) return failure;
+      // It takes effect on arrival; the answer may be held.
+      if (request.method === 'POST') followed.add(userId);
+      else followed.delete(userId);
+      if (holdWrites) await new Promise<void>((resolve) => held.push(resolve));
+      return new Response(null, { status: 204 });
+    }
+    if (match) return jsonResponse(profileOf(match[1]!));
+    throw new Error(`unexpected request ${request.method} ${pathname}`);
+  });
+}
+
+const writes = () =>
+  fetchSpy.mock.calls
+    .map(([input]) => input as Request)
+    .filter((request) => request.method !== 'GET')
+    .map((request) => `${request.method} ${new URL(request.url).pathname.split('/')[3]}`);
+
+const idsInCache = () => client.getQueryData<string[]>(IDS);
+const countsInCache = () => client.getQueryData<{ followers: number; following: number }>(COUNTS);
+const profileInCache = (id: string) => client.getQueryData<PublicUser>(publicUserKeys.one(id));
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+function seed(initial: string[] = []) {
+  followed = new Set(initial);
+  client.setQueryData(currentUserKeys.me(), mockUserProfile);
+  client.setQueryData(IDS, initial);
+  client.setQueryData(COUNTS, { followers: 5, following: initial.length });
+  client.setQueryData(publicUserKeys.one(MARTA.id), profileOf(MARTA.id));
+}
+
+beforeEach(async () => {
+  holdWrites = false;
+  held = [];
+  failWrite = undefined;
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+  installServer();
+  registerFollowExecutors();
+});
+
+afterEach(async () => {
+  onlineManager.setOnline(true);
+  await wipeOfflineDb();
+  client.clear();
+  jest.clearAllMocks();
+  jest.restoreAllMocks();
+});
+
+describe('useFollowState online (TG-62, criteris 1 i 2)', () => {
+  it('starts not following, and following when the id is among the followed ones', async () => {
+    seed([JORDI.id]);
+
+    const { result: marta } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    const { result: jordi } = await renderHook(() => useFollowState(JORDI), { wrapper });
+
+    expect(marta.current).toMatchObject({ isFollowing: false, isPending: false, isBusy: false });
+    expect(jordi.current.isFollowing).toBe(true);
+  });
+
+  it('is undefined while the followed ones are not known', async () => {
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    followed = new Set();
+    holdWrites = false;
+    fetchSpy.mockImplementation(() => new Promise<Response>(() => undefined));
+
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    expect(result.current.isFollowing).toBeUndefined();
+  });
+
+  it('follows: the ids, the own counters and the public profile change at once, and then the server is read again', async () => {
+    seed();
+    holdWrites = true;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(writes()).toEqual(['POST ' + MARTA.id]));
+    expect(result.current.isFollowing).toBe(true);
+    expect(result.current.isBusy).toBe(true);
+    expect(idsInCache()).toEqual([MARTA.id]);
+    expect(countsInCache()).toEqual({ followers: 5, following: 1 });
+    expect(profileInCache(MARTA.id)).toMatchObject({ is_following: true, followers_count: 4 });
+
+    await act(async () => held.splice(0).forEach((release) => release()));
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(result.current).toMatchObject({ isFollowing: true, isPending: false });
+    expect(await list(ME)).toEqual([]);
+    // Read again from the server, which remembers the follow.
+    await waitFor(() => expect(client.getQueryState(IDS)?.isInvalidated).toBe(false));
+    expect(idsInCache()).toEqual([MARTA.id]);
+  });
+
+  it('unfollows: it takes the id out, one less followed and one less follower', async () => {
+    seed([MARTA.id]);
+    holdWrites = true;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id]));
+    expect(result.current.isFollowing).toBe(false);
+    expect(idsInCache()).toEqual([]);
+    expect(countsInCache()).toEqual({ followers: 5, following: 0 });
+    expect(profileInCache(MARTA.id)).toMatchObject({ is_following: false, followers_count: 3 });
+    await act(async () => held.splice(0).forEach((release) => release()));
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+  });
+
+  it('does not invent the public profile of a user that is not in the cache', async () => {
+    seed();
+    const { result } = await renderHook(() => useFollowState(JORDI), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(client.getQueryData(publicUserKeys.one(JORDI.id))).toBeUndefined();
+  });
+
+  it('queues nothing when the API answers', async () => {
+    seed();
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(await list(ME)).toEqual([]);
+  });
+});
+
+describe('useFollowState when the server refuses (TG-62, criteri 1: se desfà amb un missatge clar)', () => {
+  it.each([
+    [422, 'CANNOT_FOLLOW_SELF'],
+    [404, 'USER_NOT_FOUND'],
+  ])(
+    'a %i (%s) undoes the change everywhere and shows the message of the code',
+    async (status, code) => {
+      seed();
+      failWrite = () => problemResponse(status, code);
+      const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+      await act(async () => result.current.toggle());
+
+      await waitFor(() => expect(result.current.isBusy).toBe(false));
+      expect(result.current.isFollowing).toBe(false);
+      expect(idsInCache()).toEqual([]);
+      expect(countsInCache()).toEqual({ followers: 5, following: 0 });
+      expect(profileInCache(MARTA.id)).toMatchObject({ is_following: false, followers_count: 3 });
+      expect(showToast).toHaveBeenCalledTimes(1);
+      expect(showToast).toHaveBeenCalledWith(errorMessage(i18n.t, code, false));
+      expect(await list(ME)).toEqual([]);
+    },
+  );
+
+  it('undoes only the toggle that failed, not another one done meanwhile', async () => {
+    seed();
+    failWrite = (_method, userId) =>
+      userId === MARTA.id ? problemResponse(404, 'USER_NOT_FOUND') : undefined;
+    const { result } = await renderHook(
+      () => ({ marta: useFollowState(MARTA), jordi: useFollowState(JORDI) }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      result.current.marta.toggle();
+      result.current.jordi.toggle();
+    });
+
+    await waitFor(() =>
+      expect(result.current.marta.isBusy || result.current.jordi.isBusy).toBe(false),
+    );
+    expect(result.current.marta.isFollowing).toBe(false);
+    expect(result.current.jordi.isFollowing).toBe(true);
+    expect(idsInCache()).toEqual([JORDI.id]);
+    expect(countsInCache()).toEqual({ followers: 5, following: 1 });
+  });
+});
+
+describe('useFollowState without connection (TG-62, criteri 3: la cua)', () => {
+  it('queues a follow.set, keeps the optimistic change and says it is pending', async () => {
+    seed();
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    expect(result.current.isFollowing).toBe(true);
+    expect(writes()).toEqual([]);
+    expect(await list(ME)).toEqual([
+      expect.objectContaining({
+        kind: 'follow.set',
+        resourceKey: `user:${MARTA.id}`,
+        status: 'pending',
+        payload: { user_id: MARTA.id, following: true, display_name: 'Marta Vidal' },
+      }),
+    ]);
+    expect(idsInCache()).toEqual([MARTA.id]);
+    expect(countsInCache()).toEqual({ followers: 5, following: 1 });
+    expect(profileInCache(MARTA.id)).toMatchObject({ is_following: true, followers_count: 4 });
+  });
+
+  it('five taps leave one row, and when the connection is back the server ends as the last tap', async () => {
+    seed();
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    for (let tap = 0; tap < 5; tap += 1) {
+      await act(async () => result.current.toggle());
+      await waitFor(() => expect(result.current.isBusy).toBe(false));
+    }
+
+    expect(result.current.isFollowing).toBe(true);
+    expect(await list(ME)).toHaveLength(1);
+    expect(writes()).toEqual([]);
+
+    onlineManager.setOnline(true);
+    await act(async () => drain(ME));
+
+    expect(writes()).toEqual(['POST ' + MARTA.id]);
+    expect(followed.has(MARTA.id)).toBe(true);
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
+    expect(await list(ME)).toEqual([]);
+  });
+
+  it('an even number of taps ends not following, and the server is not left following', async () => {
+    seed();
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    for (let tap = 0; tap < 4; tap += 1) {
+      await act(async () => result.current.toggle());
+      await waitFor(() => expect(result.current.isBusy).toBe(false));
+    }
+    onlineManager.setOnline(true);
+    await act(async () => drain(ME));
+
+    expect(followed.has(MARTA.id)).toBe(false);
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
+    expect(writes()).toEqual(['DELETE ' + MARTA.id]);
+  });
+
+  it('a network failure with connection also queues it and does not undo the change', async () => {
+    seed();
+    failWrite = () => new TypeError('Network request failed');
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    // The server would answer «not followed»: a read again here would undo the change.
+    expect(result.current.isFollowing).toBe(true);
+    expect(idsInCache()).toEqual([MARTA.id]);
+    expect(await list(ME)).toHaveLength(1);
+    expect(showToast).not.toHaveBeenCalledWith(errorMessage(i18n.t, 'NETWORK_ERROR', true));
+  });
+
+  it('is pending after a restart: the row was already in the outbox', async () => {
+    seed();
+    const { enqueue } = await import('../../../shared/offline/outbox');
+    await enqueue(ME, {
+      kind: 'follow.set',
+      resourceKey: `user:${MARTA.id}`,
+      payload: { user_id: MARTA.id, following: true },
+      supersede: true,
+    });
+
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    const { result: other } = await renderHook(() => useFollowState(JORDI), { wrapper });
+    expect(other.current.isPending).toBe(false);
+  });
+});
+
+describe('useFollowState with a request in flight (TG-62)', () => {
+  it('following while an unfollow is on its way sends both in order and ends following', async () => {
+    seed([MARTA.id]);
+    holdWrites = true;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+    await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id]));
+    await act(async () => result.current.toggle());
+    await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id, 'POST ' + MARTA.id]));
+    expect(result.current.isFollowing).toBe(true);
+
+    // The first one ends while the second is still on its way: nothing is read again yet.
+    await act(async () => held.shift()!());
+    await act(async () => undefined);
+    expect(result.current.isFollowing).toBe(true);
+    expect(idsInCache()).toEqual([MARTA.id]);
+
+    await act(async () => held.splice(0).forEach((release) => release()));
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(followed.has(MARTA.id)).toBe(true);
+    await waitFor(() => expect(idsInCache()).toEqual([MARTA.id]));
+    expect(result.current.isFollowing).toBe(true);
+  });
+});
+
+describe('useFollowState with the own user (TG-62)', () => {
+  it('has no state and toggle does nothing', async () => {
+    seed();
+    const { result } = await renderHook(() => useFollowState({ id: ME, displayName: 'Àlex' }), {
+      wrapper,
+    });
+
+    await act(async () => result.current.toggle());
+
+    expect(result.current.isFollowing).toBeUndefined();
+    expect(result.current.isBusy).toBe(false);
+    expect(writes()).toEqual([]);
+    expect(await list(ME)).toEqual([]);
+    expect(idsInCache()).toEqual([]);
+    expect(countsInCache()).toEqual({ followers: 5, following: 0 });
+  });
+});
