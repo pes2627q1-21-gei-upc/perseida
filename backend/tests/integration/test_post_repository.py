@@ -159,7 +159,7 @@ async def test_update_post(
     )
 
     updated = post.submit_edit("Versió corregida")
-    await post_repo.update(updated)
+    await post_repo.update(updated, expected_version=post.version)
 
     fetched = await post_repo.get_by_id(post.id)
     assert fetched is not None
@@ -315,7 +315,9 @@ async def test_tg96_editing_the_text_keeps_the_image(
         )
     )
 
-    await post_repo.update(post.submit_edit("Saturn i els anells"))
+    await post_repo.update(
+        post.submit_edit("Saturn i els anells"), expected_version=post.version
+    )
 
     fetched = await post_repo.get_by_id(post.id)
     assert fetched is not None

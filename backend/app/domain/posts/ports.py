@@ -28,13 +28,18 @@ class PostRepository(Protocol):
         """Find a post by its identifier."""
         ...
 
-    async def update(self, post: Post) -> Post:
-        """Store the text, ``edited_at`` and ``updated_at`` of an existing post,
-        only if the stored ``updated_at`` is not newer than ``post.updated_at``.
+    async def update(self, post: Post, *, expected_version: int) -> Post:
+        """Store the edit of an existing post, only if the stored version is
+        ``expected_version`` (the one the edit was made from) and the stored
+        ``updated_at`` is not newer than ``post.updated_at``.
+
+        The version alone does not identify a text: two edits made from the same
+        version both become the next one, so the second must not be saved or the
+        moderation worker could approve a text it never evaluated (TG-81).
 
         Raises:
-            StaleWriteError: the stored post is newer (``STALE_WRITE``); its
-                ``current`` is the stored post.
+            StaleWriteError: the stored post has another version or is newer
+                (``STALE_WRITE``); its ``current`` is the stored post.
             NotFoundError: the post does not exist (``POST_NOT_FOUND``).
         """
         ...

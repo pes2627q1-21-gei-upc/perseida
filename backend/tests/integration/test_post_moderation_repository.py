@@ -198,7 +198,9 @@ async def test_tg81_c14_update_after_an_edit_replaces_the_revision_in_review(
     )
     await post_repo.create(post)
 
-    await post_repo.update(post.submit_edit("Text corregit"))
+    await post_repo.update(
+        post.submit_edit("Text corregit"), expected_version=post.version
+    )
 
     assert await _stored(session_factory, post) == (
         "approved",
@@ -227,7 +229,9 @@ async def test_tg81_c8_update_after_an_edit_of_a_never_approved_post(
     post = await _post(user_repo, event_repo, moderation_status=status, version=2)
     await post_repo.create(post)
 
-    await post_repo.update(post.submit_edit("Text corregit"))
+    await post_repo.update(
+        post.submit_edit("Text corregit"), expected_version=post.version
+    )
 
     assert await _stored(session_factory, post) == ("pending", 3, None, None)
     fetched = await post_repo.get_by_id(post.id)
@@ -246,7 +250,7 @@ async def test_tg81_c14_update_writes_a_new_pending_revision_and_version(
     await post_repo.create(post)
     edited = post.submit_edit("Text nou pendent")
 
-    await post_repo.update(edited)
+    await post_repo.update(edited, expected_version=post.version)
 
     assert await _stored(session_factory, post) == (
         "approved",
@@ -271,9 +275,11 @@ async def test_tg81_c14_update_with_a_flagged_revision_stores_it_in_review(
     post = await _post(user_repo, event_repo, moderation_status=APPROVED)
     await post_repo.create(post)
     submitted = post.submit_edit("Text nou pendent")
-    await post_repo.update(submitted)
+    await post_repo.update(submitted, expected_version=post.version)
 
-    await post_repo.update(submitted.apply_verdict(2, Verdict.FLAGGED))
+    await post_repo.update(
+        submitted.apply_verdict(2, Verdict.FLAGGED), expected_version=submitted.version
+    )
 
     fetched = await post_repo.get_by_id(post.id)
     assert fetched is not None
@@ -291,9 +297,11 @@ async def test_tg81_c14_update_with_an_allowed_revision_publishes_it_and_clears_
     post = await _post(user_repo, event_repo, moderation_status=APPROVED)
     await post_repo.create(post)
     submitted = post.submit_edit("Text nou pendent")
-    await post_repo.update(submitted)
+    await post_repo.update(submitted, expected_version=post.version)
 
-    await post_repo.update(submitted.apply_verdict(2, Verdict.ALLOW))
+    await post_repo.update(
+        submitted.apply_verdict(2, Verdict.ALLOW), expected_version=submitted.version
+    )
 
     assert await _stored(session_factory, post) == ("approved", 2, None, None)
     fetched = await post_repo.get_by_id(post.id)
@@ -310,7 +318,9 @@ async def test_tg81_c8_update_stores_the_verdict_of_a_pending_post(
     post = await _post(user_repo, event_repo)
     await post_repo.create(post)
 
-    await post_repo.update(post.apply_verdict(1, Verdict.ALLOW))
+    await post_repo.update(
+        post.apply_verdict(1, Verdict.ALLOW), expected_version=post.version
+    )
 
     fetched = await post_repo.get_by_id(post.id)
     assert fetched is not None
@@ -343,7 +353,7 @@ async def test_tg81_cua_an_edit_with_a_pending_revision_queues_the_new_version(
     await post_repo.create(post)
     edited = post.submit_edit("Text nou pendent")
 
-    await post_repo.update(edited)
+    await post_repo.update(edited, expected_version=post.version)
 
     assert await _queued(session_factory, post) == [("post", post.id, 4)]
 
@@ -357,7 +367,9 @@ async def test_tg81_cua_an_edit_of_a_never_approved_post_queues_each_version(
     post = await _post(user_repo, event_repo)
     await post_repo.create(post)
 
-    await post_repo.update(post.submit_edit("Text corregit"))
+    await post_repo.update(
+        post.submit_edit("Text corregit"), expected_version=post.version
+    )
 
     assert await _queued(session_factory, post) == [
         ("post", post.id, 1),
@@ -383,7 +395,7 @@ async def test_tg81_cua_going_back_to_the_approved_text_queues_nothing(
     back = post.submit_edit("Primera observació!")
     assert back.awaiting_verdict is False
 
-    await post_repo.update(back)
+    await post_repo.update(back, expected_version=post.version)
 
     assert await _queued(session_factory, post) == []
     assert await _stored(session_factory, post) == ("approved", 5, None, None)
@@ -400,7 +412,9 @@ async def test_tg81_cua_saving_a_verdict_queues_nothing_new(
     post = await _post(user_repo, event_repo)
     await post_repo.create(post)
 
-    await post_repo.update(post.apply_verdict(1, verdict))
+    await post_repo.update(
+        post.apply_verdict(1, verdict), expected_version=post.version
+    )
 
     assert await _queued(session_factory, post) == [("post", post.id, 1)]
 
@@ -455,7 +469,9 @@ async def test_tg81_cua_a_failed_queue_insert_rolls_the_edit_back(
     monkeypatch.setattr(post_repository, "enqueue_statement", _invalid_enqueue)
 
     with pytest.raises(IntegrityError) as exc_info:
-        await post_repo.update(post.submit_edit("Text nou pendent"))
+        await post_repo.update(
+            post.submit_edit("Text nou pendent"), expected_version=post.version
+        )
 
     assert QUEUE_VERSION_CHECK in str(exc_info.value.orig)
     assert await _stored(session_factory, post) == ("approved", 3, None, None)

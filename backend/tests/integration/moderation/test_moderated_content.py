@@ -361,7 +361,9 @@ async def test_tg81_c7_load_of_a_version_edited_after_it_was_queued_is_none(
 ) -> None:
     # TG-81 criteri 7
     post = await _post(env)
-    await env.posts.update(post.submit_edit("Text corregit"))
+    await env.posts.update(
+        post.submit_edit("Text corregit"), expected_version=post.version
+    )
 
     content = env.content()
 
@@ -507,7 +509,9 @@ async def test_tg81_c7_apply_of_a_version_edited_after_load_changes_nothing(
     content = env.content()
     item = _item(POST, post.id, post.version)
     assert await content.load(item) is not None
-    await env.posts.update(post.submit_edit("Text editat després"))
+    await env.posts.update(
+        post.submit_edit("Text editat després"), expected_version=post.version
+    )
     edited = await env.post_row(post.id)
     assert edited["version"] == post.version + 1
 

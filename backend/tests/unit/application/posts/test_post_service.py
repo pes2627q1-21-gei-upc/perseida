@@ -198,9 +198,9 @@ class RecordingPostRepository(FakePostRepository):
         super().__init__()
         self.updated: list[Post] = []
 
-    async def update(self, post: Post) -> Post:
+    async def update(self, post: Post, *, expected_version: int) -> Post:
         self.updated.append(post)
-        return await super().update(post)
+        return await super().update(post, expected_version=expected_version)
 
 
 @pytest.fixture
@@ -701,23 +701,12 @@ async def test_tg96_editing_a_post_keeps_its_image(
 # --- Edicions concurrents de la mateixa versió (TG-81 4/8, carrera) ---
 
 
-class VersionedPostRepository(FakePostRepository):
-    """Stores like the SQL repository: an edit only applies if the stored version is
-    the one the edit was made from (compare-and-swap)."""
-
-    async def update(self, post: Post, *, expected_version: int) -> Post:  # type: ignore[override]
-        stored = self._stored(post.id)
-        if stored.version != expected_version:
-            raise StaleWriteError("STALE_WRITE", current=stored)
-        return await super().update(post)
-
-
 async def test_tg81_c6_an_edit_is_saved_against_the_version_the_service_read(
     event_repo: FakeEventRepoWithSingleEvent,
     limiter: FakeRateLimiter,
     images: FakeImageStore,
 ) -> None:
-    repo = VersionedPostRepository()
+    repo = FakePostRepository()
     post = await repo.create(_approved(version=3))
     service = PostService(repo, event_repo, limiter, images)
 
@@ -735,7 +724,7 @@ async def test_tg81_c6_a_second_edit_read_from_the_same_version_is_stale(
     images: FakeImageStore,
 ) -> None:
     # Two requests of the author read version 3 before either writes.
-    repo = VersionedPostRepository()
+    repo = FakePostRepository()
     post = await repo.create(_approved(version=3))
     service = PostService(repo, event_repo, limiter, images)
     first = await service.update_post(
@@ -751,5 +740,4 @@ async def test_tg81_c6_a_second_edit_read_from_the_same_version_is_stale(
             post_id=post.id, author_id=AUTHOR_ID, new_text="Text B"
         )
 
-    repo.get_by_id = FakePostRepository.get_by_id.__get__(repo)  # type: ignore[method-assign]
-    assert await repo.get_by_id(post.id) == first
+    assert repo.posts[post.id] == first

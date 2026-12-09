@@ -112,14 +112,18 @@ class SqlPostRepository:
             row, display_name = record
             return to_domain(row, display_name)
 
-    async def update(self, post: Post) -> Post:
-        # Last-write-wins inside the UPDATE (TG-66): a concurrent write waits for
-        # the row lock and then checks the condition against the new row.
+    async def update(self, post: Post, *, expected_version: int) -> Post:
+        # Last-write-wins (TG-66) and compare-and-swap on the version the edit was
+        # made from (TG-81), both inside the UPDATE: a concurrent write waits for
+        # the row lock and then checks the conditions against the new row. Without
+        # the version, two edits of version v would both write v + 1 and the queue
+        # would keep one item for two texts.
         statement = (
             update(PostRow)
             .where(
                 col(PostRow.id) == post.id,
                 col(PostRow.updated_at) <= post.updated_at,
+                col(PostRow.version) == expected_version,
             )
             .values(
                 text=post.text,

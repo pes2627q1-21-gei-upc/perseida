@@ -13,7 +13,8 @@ class FakePostRepository:
 
     Like the SQL one (TG-66): ``create`` with a ``client_id`` the author already
     used returns the stored post; ``update`` and ``delete`` only apply if the
-    stored ``updated_at`` is not newer than the write time, and otherwise raise
+    stored ``updated_at`` is not newer than the write time (and, for ``update``, the
+    stored version is the one the edit was made from), and otherwise raise
     ``StaleWriteError`` with the stored post (``NotFoundError`` if it is gone).
     """
 
@@ -45,9 +46,9 @@ class FakePostRepository:
     async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
         return self.posts.get(post_id)
 
-    async def update(self, post: Post) -> Post:
+    async def update(self, post: Post, *, expected_version: int) -> Post:
         stored = self._stored(post.id)
-        if post.updated_at < stored.updated_at:
+        if post.updated_at < stored.updated_at or stored.version != expected_version:
             raise StaleWriteError("STALE_WRITE", current=stored)
         self.posts[post.id] = post
         return post

@@ -144,7 +144,9 @@ async def test_tg66_a_created_post_is_read_back_with_its_updated_at(
 async def test_tg66_an_update_not_older_than_the_stored_post_is_applied(
     repo: SqlPostRepository, stored: Post, delay: timedelta
 ) -> None:
-    await repo.update(stored.submit_edit("Nou text", at=NOW + delay))
+    await repo.update(
+        stored.submit_edit("Nou text", at=NOW + delay), expected_version=stored.version
+    )
 
     fetched = await repo.get_by_id(stored.id)
     assert fetched is not None
@@ -157,12 +159,18 @@ async def test_tg66_an_update_not_older_than_the_stored_post_is_applied(
 async def test_tg66_an_update_older_than_the_stored_post_is_stale(
     repo: SqlPostRepository, stored: Post
 ) -> None:
-    await repo.update(stored.submit_edit("Text nou", at=NOW + timedelta(minutes=5)))
+    await repo.update(
+        stored.submit_edit("Text nou", at=NOW + timedelta(minutes=5)),
+        expected_version=stored.version,
+    )
     current = await repo.get_by_id(stored.id)
+    assert current is not None
 
+    # Made from the stored version: only its write time is stale (TG-66).
     with pytest.raises(StaleWriteError) as error:
         await repo.update(
-            stored.submit_edit("Text antic", at=NOW + timedelta(minutes=1))
+            current.submit_edit("Text antic", at=NOW + timedelta(minutes=1)),
+            expected_version=current.version,
         )
 
     assert error.value.code == "STALE_WRITE"
@@ -177,7 +185,8 @@ async def test_tg66_an_update_of_a_missing_post_is_not_found(
 
     with pytest.raises(NotFoundError) as error:
         await repo.update(
-            stored.submit_edit("Massa tard", at=NOW + timedelta(minutes=1))
+            stored.submit_edit("Massa tard", at=NOW + timedelta(minutes=1)),
+            expected_version=stored.version,
         )
 
     assert error.value.code == POST_NOT_FOUND
@@ -201,7 +210,8 @@ async def test_tg66_a_delete_older_than_the_stored_post_is_stale(
     repo: SqlPostRepository, stored: Post
 ) -> None:
     await repo.update(
-        stored.submit_edit("Editat després", at=NOW + timedelta(minutes=5))
+        stored.submit_edit("Editat després", at=NOW + timedelta(minutes=5)),
+        expected_version=stored.version,
     )
     current = await repo.get_by_id(stored.id)
 
@@ -225,36 +235,46 @@ async def test_tg66_a_delete_of_a_missing_post_is_not_found(
 
 
 @pytest.mark.parametrize("newest_first", [True, False], ids=["newest", "oldest"])
-async def test_tg66_of_two_concurrent_updates_the_newest_wins(
+async def test_tg66_of_two_concurrent_updates_from_one_version_only_one_is_saved(
     repo: SqlPostRepository, stored: Post, newest_first: bool
 ) -> None:
-    # La condició és dins l'UPDATE: sigui quin sigui l'ordre d'arribada, l'edició
-    # més nova queda desada i l'antiga, si arriba després, és STALE_WRITE.
+    # Both conditions are inside the UPDATE: whatever the order of arrival, the
+    # second one finds the row the first left and is STALE_WRITE. Since TG-81 the
+    # newest write does not win over an older one made from the same version: the
+    # version it was made from is no longer the stored one (the queue and the
+    # worker work per version).
     newest = stored.submit_edit("La més nova", at=NOW + timedelta(minutes=2))
     oldest = stored.submit_edit("La més antiga", at=NOW + timedelta(minutes=1))
     writes = [newest, oldest] if newest_first else [oldest, newest]
 
     results = await asyncio.gather(
-        *(repo.update(write) for write in writes), return_exceptions=True
+        *(repo.update(write, expected_version=stored.version) for write in writes),
+        return_exceptions=True,
     )
 
-    assert all(isinstance(result, Post | StaleWriteError) for result in results), (
-        results
-    )
+    saved = [result for result in results if isinstance(result, Post)]
+    assert len(saved) == 1, results
+    assert sum(isinstance(result, StaleWriteError) for result in results) == 1
     fetched = await repo.get_by_id(stored.id)
     assert fetched is not None
-    assert fetched.text == "La més nova"
-    assert fetched.updated_at == NOW + timedelta(minutes=2)
+    assert fetched.text == saved[0].text
+    assert fetched.updated_at == saved[0].updated_at
 
 
 async def test_tg66_an_old_update_after_a_newer_one_is_stale(
     repo: SqlPostRepository, stored: Post
 ) -> None:
-    await repo.update(stored.submit_edit("La més nova", at=NOW + timedelta(minutes=2)))
+    await repo.update(
+        stored.submit_edit("La més nova", at=NOW + timedelta(minutes=2)),
+        expected_version=stored.version,
+    )
+    current = await repo.get_by_id(stored.id)
+    assert current is not None
 
     with pytest.raises(StaleWriteError):
         await repo.update(
-            stored.submit_edit("La més antiga", at=NOW + timedelta(minutes=1))
+            current.submit_edit("La més antiga", at=NOW + timedelta(minutes=1)),
+            expected_version=current.version,
         )
 
     fetched = await repo.get_by_id(stored.id)
