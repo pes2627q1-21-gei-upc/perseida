@@ -12,11 +12,9 @@ const browser = globalThis as { crossOriginIsolated?: boolean; HTMLIFrameElement
 /** Jest has no DOM: stands in for the browser's iframe class, with or without `credentialless`. */
 function stubIframes({ isolated, credentialless }: { isolated: boolean; credentialless: boolean }) {
   browser.crossOriginIsolated = isolated;
-  browser.HTMLIFrameElement = credentialless
-    ? class {
-        credentialless = false;
-      }
-    : class {};
+  class Frame {}
+  if (credentialless) Object.defineProperty(Frame.prototype, 'credentialless', { value: '' });
+  browser.HTMLIFrameElement = Frame;
 }
 
 afterEach(() => {
