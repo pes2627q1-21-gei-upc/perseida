@@ -18,6 +18,7 @@ import i18n from '../../../shared/i18n';
 import { wipeOfflineDb } from '../../../shared/offline/db';
 import { drain, enqueue, list } from '../../../shared/offline/outbox';
 import { showToast } from '../../../shared/ui/Toast';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
 import { publicUserKeys } from '../../profile/hooks/usePublicUser';
@@ -392,5 +393,44 @@ describe('useFollowState with the own user (TG-62)', () => {
     expect(await list(ME)).toEqual([]);
     expect(idsInCache()).toEqual([]);
     expect(countsInCache()).toEqual({ followers: 5, following: 0 });
+  });
+});
+
+describe('useFollowState reads again after an online change (TG-62, PR 3)', () => {
+  const stateOf = (key: readonly unknown[]) => client.getQueryState(key);
+
+  it.each([
+    ['follow', [] as string[], true],
+    ['unfollow', [MARTA.id], false],
+  ])(
+    'after an online %s it invalidates the follows, the public profile and the achievements',
+    async (_name, initial, following) => {
+      seed(initial);
+      client.setQueryData(achievementKeys.mine(), []);
+      const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+      expect(stateOf(publicUserKeys.one(MARTA.id))?.isInvalidated).toBe(false);
+      expect(stateOf(achievementKeys.mine())?.isInvalidated).toBe(false);
+
+      await act(async () => result.current.toggle());
+
+      await waitFor(() => expect(result.current.isBusy).toBe(false));
+      expect(result.current.isFollowing).toBe(following);
+      await waitFor(() => expect(stateOf(publicUserKeys.one(MARTA.id))?.isInvalidated).toBe(true));
+      expect(stateOf(achievementKeys.mine())?.isInvalidated).toBe(true);
+    },
+  );
+
+  it('does not invalidate them when the change is queued: the engine does it when it drains', async () => {
+    seed();
+    client.setQueryData(achievementKeys.mine(), []);
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    await act(async () => undefined);
+    expect(stateOf(publicUserKeys.one(MARTA.id))?.isInvalidated).toBe(false);
+    expect(stateOf(achievementKeys.mine())?.isInvalidated).toBe(false);
   });
 });
