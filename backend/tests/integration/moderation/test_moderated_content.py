@@ -10,6 +10,7 @@ the same transaction; the fixture removes the queued rows and its own users, eve
 rooms, conversations and messages, so the database is left as it was found.
 """
 
+import asyncio
 import os
 import uuid
 from collections.abc import AsyncIterator
@@ -29,6 +30,7 @@ from app.domain.direct_chat.models import DirectMessage
 from app.domain.moderation.models import ContentKind, ModerationTarget, QueueItem
 from app.domain.moderation.ports import ModeratedContent
 from app.domain.posts.models import Post, PostAuthor, PostRevision
+from app.domain.shared.errors import StaleWriteError
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.domain.users.models import User
 from app.infrastructure.chat.repository import SqlChatRepository
@@ -660,3 +662,83 @@ async def test_tg81_c14_apply_leaves_the_queue_to_the_worker(
     await env.content().apply(_item(kind, content_id), ALLOW, now=APPLIED_AT)
 
     assert await env.queued(content_id) == [(kind.value, 1)]
+
+
+# --- Race: two edits made from the same persisted version -------------------
+#
+# The version does not identify a text if two edits read the same one: both would
+# write ``v + 1``, the queue (unique per content, kind and version) would keep only
+# the first item and the worker would publish the second text without evaluating it
+# (ADR-0041: never approved by default). The write is a compare-and-swap on the
+# version that was read, so the second edit of a version is stale.
+
+
+async def test_tg81_c6_a_second_edit_from_the_same_version_is_stale_and_changes_nothing(
+    env: Env,
+) -> None:
+    # TG-81 criteri 6: the second edit has the newer write time, so last-write-wins
+    # alone would accept it; only the version it was made from rejects it.
+    post = await _post(env, moderation_status=APPROVED)
+    first = post.submit_edit("Text A", at=post.updated_at + timedelta(minutes=1))
+    second = post.submit_edit("Text B", at=post.updated_at + timedelta(minutes=2))
+    await env.posts.update(first, expected_version=post.version)
+
+    with pytest.raises(StaleWriteError):
+        await env.posts.update(second, expected_version=post.version)
+
+    stored = await env.post_row(post.id)
+    assert (stored["version"], stored["pending_revision_text"]) == (2, "Text A")
+    assert await env.queued(post.id) == [(POST.value, 2)]
+
+
+@pytest.mark.parametrize(
+    "older_first", [True, False], ids=["older_first", "newer_first"]
+)
+async def test_tg81_c6_of_two_concurrent_edits_from_the_same_version_only_one_is_saved(
+    older_first: bool, env: Env
+) -> None:
+    # TG-81 criteri 6: real concurrency; the row lock serialises the two UPDATEs and
+    # the loser checks the version against the row the winner left. If the newer
+    # edit arrives first, last-write-wins alone already rejects the older one.
+    post = await _post(env, moderation_status=APPROVED)
+    edits = [
+        post.submit_edit("Text A", at=post.updated_at + timedelta(minutes=1)),
+        post.submit_edit("Text B", at=post.updated_at + timedelta(minutes=2)),
+    ]
+    if not older_first:
+        edits.reverse()
+
+    results = await asyncio.gather(
+        *(env.posts.update(edit, expected_version=post.version) for edit in edits),
+        return_exceptions=True,
+    )
+
+    assert sum(isinstance(result, Post) for result in results) == 1, results
+    assert sum(isinstance(result, StaleWriteError) for result in results) == 1, results
+    stored = await env.post_row(post.id)
+    winner = next(result for result in results if isinstance(result, Post))
+    assert stored["pending_revision_text"] == winner.pending_revision.text  # type: ignore[union-attr]
+    assert await env.queued(post.id) == [(POST.value, 2)]
+
+
+async def test_tg81_c6_the_worker_publishes_the_text_it_evaluated_not_a_later_edit(
+    env: Env,
+) -> None:
+    # TG-81 criteris 6 i 7: the scenario of the review. The worker loads text A;
+    # the second edit from the same version (B) must not reach the row, so the
+    # verdict of A is applied to A.
+    post = await _post(env, moderation_status=APPROVED)
+    first = post.submit_edit("Text A", at=post.updated_at + timedelta(minutes=1))
+    second = post.submit_edit("Text B", at=post.updated_at + timedelta(minutes=2))
+    await env.posts.update(first, expected_version=post.version)
+    content = env.content()
+    item = _item(POST, post.id, first.version)
+    assert await content.load(item) == ModerationTarget(text="Text A")
+
+    with pytest.raises(StaleWriteError):
+        await env.posts.update(second, expected_version=post.version)
+    await content.apply(item, ALLOW, now=APPLIED_AT)
+
+    stored = await env.post_row(post.id)
+    assert stored["text"] == "Text A"
+    assert stored["pending_revision_text"] is None
