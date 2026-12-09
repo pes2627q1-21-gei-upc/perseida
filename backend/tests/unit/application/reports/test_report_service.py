@@ -216,7 +216,9 @@ async def test_tg741_create_report_keeps_the_image_path_of_the_content(
             )
         }
     )
-    service = ReportService(repo, content, FakeReportRateLimiter(), retry_after_seconds=60)
+    service = ReportService(
+        repo, content, FakeReportRateLimiter(), retry_after_seconds=60
+    )
 
     report = await service.create_report(
         REPORTER_ID, ReportedContentType.post, CONTENT_ID, ReportReason.spam

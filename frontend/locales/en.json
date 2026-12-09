@@ -118,6 +118,7 @@
     "reports": {
       "detailsLabel": "Reporter's comment: {{details}}",
       "empty": "No reports match these filters.",
+      "image": "Image of the reported post",
       "list": {
         "label": "List of reports"
       },

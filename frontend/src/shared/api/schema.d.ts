@@ -3031,6 +3031,11 @@ export interface components {
        * @description Còpia del text denunciat (fins a 500 caràcters) en el moment de la denúncia: es manté encara que l'autora l'editi o l'esborri. Text pla; el client no l'ha de renderitzar com a HTML.
        */
       content_excerpt: string;
+      /**
+       * Content Image Url
+       * @description Adreça de la imatge de la publicació denunciada (`/media/posts/...`) en el moment de la denúncia; `null` si no en té. Si l'autora esborra la publicació, el fitxer s'esborra i l'adreça deixa de servir res.
+       */
+      content_image_url: string | null;
       /** @description Estat de revisió */
       status: components['schemas']['ReportStatus'];
       /**

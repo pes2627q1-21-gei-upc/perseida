@@ -81,9 +81,7 @@ async def test_a_post_with_an_image_is_found_with_the_path_of_its_image(
     # TG-741: the moderator sees the image that was reported
     author = await insert_user(connection)
     reporter = await insert_user(connection)
-    post_id = await insert_post(
-        connection, author, "Foto", image_path="posts/abc.jpg"
-    )
+    post_id = await insert_post(connection, author, "Foto", image_path="posts/abc.jpg")
 
     found = await content.find(ReportedContentType.post, post_id, reporter)
 

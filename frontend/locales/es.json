@@ -118,6 +118,7 @@
     "reports": {
       "detailsLabel": "Comentario de quien denuncia: {{details}}",
       "empty": "No hay denuncias con estos filtros.",
+      "image": "Imagen de la publicación denunciada",
       "list": {
         "label": "Lista de denuncias"
       },

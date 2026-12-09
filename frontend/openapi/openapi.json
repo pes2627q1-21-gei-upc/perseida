@@ -9941,6 +9941,18 @@
             "title": "Content Excerpt",
             "description": "Còpia del text denunciat (fins a 500 caràcters) en el moment de la denúncia: es manté encara que l'autora l'editi o l'esborri. Text pla; el client no l'ha de renderitzar com a HTML."
           },
+          "content_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Image Url",
+            "description": "Adreça de la imatge de la publicació denunciada (`/media/posts/...`) en el moment de la denúncia; `null` si no en té. Si l'autora esborra la publicació, el fitxer s'esborra i l'adreça deixa de servir res."
+          },
           "status": {
             "$ref": "#/components/schemas/ReportStatus",
             "description": "Estat de revisió"
@@ -9960,6 +9972,7 @@
           "reason",
           "details",
           "content_excerpt",
+          "content_image_url",
           "status",
           "created_at"
         ],
