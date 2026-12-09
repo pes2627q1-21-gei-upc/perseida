@@ -90,6 +90,13 @@ describe('ApodVideo (web)', () => {
       expect(openURL).toHaveBeenCalledWith(apodVideo.url);
     });
 
+    it('names the video in the accessible name of the link, starting with the visible text', async () => {
+      stubIframes({ isolated: true, credentialless: false });
+      await render(<ApodVideo url={apodVideo.url} label={VIDEO_LABEL} onError={jest.fn()} />);
+
+      expect(screen.getByLabelText(`${OPEN_VIDEO}: ${VIDEO_LABEL}`)).toBeTruthy();
+    });
+
     it('keeps the screen alive when the link cannot be opened', async () => {
       stubIframes({ isolated: true, credentialless: false });
       jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('blocked'));
