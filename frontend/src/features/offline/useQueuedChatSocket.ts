@@ -39,7 +39,7 @@ export function useQueuedChatSocket(userId: string | undefined): void {
             .filter(({ kind }) => kind === 'chat.message')
             .map(({ payload }) => payload.target)
             .filter((target): target is string => typeof target === 'string');
-          setRead({ any: entries.length > 0, rooms: [...new Set(rooms)].sort() });
+          setRead({ any: entries.length > 0, rooms: [...new Set(rooms)].sort((a, b) => a.localeCompare(b)) });
         })
         .catch(() => undefined);
     };
