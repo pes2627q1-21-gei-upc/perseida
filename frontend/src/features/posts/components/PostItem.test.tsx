@@ -263,6 +263,23 @@ describe('PostItem, the photo of a post (TG-96)', () => {
     expect(ratio()).toBe(16 / 9);
   });
 
+  it('TG-96 on the web takes the proportion from the loaded image, which has no source', async () => {
+    // react-native-web passes the DOM load event: the size is in target.naturalWidth/Height.
+    await renderItem(makePost(1, { image_url: '/media/posts/a.jpg' }), false);
+    const photo = () => screen.getByLabelText('Foto de la publicació de Ana');
+    const ratio = () => StyleSheet.flatten(photo().props.style).aspectRatio;
+
+    await fireEvent(photo(), 'load', {
+      nativeEvent: { target: { naturalWidth: 0, naturalHeight: 0 } },
+    });
+    expect(ratio()).toBe(4 / 3);
+
+    await fireEvent(photo(), 'load', {
+      nativeEvent: { target: { naturalWidth: 2048, naturalHeight: 1365 } },
+    });
+    expect(ratio()).toBe(2048 / 1365);
+  });
+
   it('TG-96 a post without photo shows none', async () => {
     await renderItem(makePost(1), false);
 
