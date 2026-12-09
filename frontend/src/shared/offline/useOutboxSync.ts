@@ -4,8 +4,13 @@ import { AppState } from 'react-native';
 
 import { queryClient } from '../api/queryClient';
 import { getSocketState, subscribeToSocketState } from '../realtime/socketClient';
+import { logOfflineError } from './logOfflineError';
 import { drain } from './outbox';
 import { useConnectivity } from './useConnectivity';
+
+function drainLogged(userId: string): Promise<void> {
+  return drain(userId).catch((error: unknown) => logOfflineError('OUTBOX_DRAIN_FAILED', error));
+}
 
 /**
  * Drains the outbox of the person (TG-66, criteri 3): on start, when the connection comes back
@@ -23,7 +28,7 @@ export function useOutboxSync(userId: string | undefined): void {
       wasOffline.current = true;
       return;
     }
-    const sent = (userId ? drain(userId) : Promise.resolve()).catch(() => undefined);
+    const sent = userId ? drainLogged(userId) : Promise.resolve();
     if (!wasOffline.current) return;
     wasOffline.current = false;
     // Back online everything is read again, also what is still fresh (criteri 6). After the
@@ -34,7 +39,7 @@ export function useOutboxSync(userId: string | undefined): void {
   useEffect(() => {
     if (!userId) return;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && onlineManager.isOnline()) drain(userId).catch(() => undefined);
+      if (state === 'active' && onlineManager.isOnline()) drainLogged(userId);
     });
     return () => subscription.remove();
   }, [userId]);
@@ -45,7 +50,7 @@ export function useOutboxSync(userId: string | undefined): void {
     let wasOpen = getSocketState().status === 'open';
     return subscribeToSocketState(() => {
       const isOpen = getSocketState().status === 'open';
-      if (isOpen && !wasOpen) drain(userId).catch(() => undefined);
+      if (isOpen && !wasOpen) drainLogged(userId);
       wasOpen = isOpen;
     });
   }, [userId]);

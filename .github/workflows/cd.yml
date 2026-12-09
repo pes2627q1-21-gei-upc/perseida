@@ -31,7 +31,7 @@ permissions: {}
 env:
   ENV_TEMPLATE: infra/.env.example
   ENV_EXCLUDE: API_IMAGE_TAG NPM_ADMIN_PORT PORT
-  ENV_OPTIONAL: BACKUP_DIR SPOTWISE_URL
+  ENV_OPTIONAL: BACKUP_DIR SPOTWISE_URL E2E_LOGIN_ENABLED
   # Han d'existir però no van al `.env`: són per a la connexió SSH.
   ENV_EXTRA_REQUIRED: SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
   # Només poden ser secrets (mai variables): una variable es veuria sense

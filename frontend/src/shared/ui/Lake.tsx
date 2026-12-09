@@ -7,7 +7,6 @@ import Animated, {
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -47,6 +46,7 @@ import {
   type Tuft,
   type Wave,
 } from './lakeLayout';
+import { useCalmMotion } from './useCalmMotion';
 
 /**
  * The lake of the "Cel viu" scene (cel-viu.md). It is drawn in two layers so that things can
@@ -64,7 +64,7 @@ const alpha = (hex: string, value: number) =>
 
 /** 0 → 1 loop (back and forth when `reverse`); frozen at `still` with reduced motion. */
 function useLoop(periodMs: number, delayMs: number, reverse: boolean, still: number) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const progress = useSharedValue(still);
 
   useEffect(() => {

@@ -311,6 +311,7 @@
   },
   "auth": {
     "continueWithGoogle": "Continúa con Google",
+    "testLogin": "Inicia la sesión de prueba",
     "logout": "Cierra la sesión",
     "logoutHint": "Cierra la sesión de este dispositivo y vuelve a la pantalla de inicio de sesión",
     "logoutNotConfirmed": "Se ha cerrado la sesión en este dispositivo, pero no se ha podido confirmar en el servidor.",

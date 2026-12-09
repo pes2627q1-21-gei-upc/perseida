@@ -30,6 +30,7 @@ import {
   SkyBackground,
   StatusPanel,
   TopBar,
+  useKeyboardInset,
   useReduceTransparency,
 } from '../../../shared/ui';
 import { arrivedKeys, type ChatListItem } from '../chatItems';
@@ -251,6 +252,7 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
   const subscriptions = useMySubscriptions();
   const outing = useOuting(roomId, outingId !== undefined);
   const keyboardShown = useKeyboardShown();
+  const keyboardInset = useKeyboardInset();
   const composerField = useRef<ComponentRef<typeof TextInput>>(null);
   const arrival = useArrivalNotice(live.items);
   const [barBottom, setBarBottom] = useState(0);
@@ -368,7 +370,7 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
       <KeyboardAvoidingView
         testID="chat-room-keyboard"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.fill}
+        style={[styles.fill, { paddingBottom: keyboardInset }]}
       >
         <View style={styles.fill}>{body}</View>
         {canWrite && <UpdatedAt at={live.dataUpdatedAt} />}

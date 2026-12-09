@@ -8,15 +8,22 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { findCachedUserId, persistQueries, restoreQueries } from './queryPersistence';
+import {
+  evictRestored,
+  findCachedUserId,
+  persistQueries,
+  restoreQueries,
+} from './queryPersistence';
 import { useQueryPersistence } from './useQueryPersistence';
 
 jest.mock('./queryPersistence', () => ({
+  evictRestored: jest.fn(),
   findCachedUserId: jest.fn(),
   restoreQueries: jest.fn(),
   persistQueries: jest.fn(),
 }));
 
+const mockedEvictRestored = evictRestored as jest.MockedFunction<typeof evictRestored>;
 const mockedFindCachedUserId = findCachedUserId as jest.MockedFunction<typeof findCachedUserId>;
 const mockedRestoreQueries = restoreQueries as jest.MockedFunction<typeof restoreQueries>;
 const mockedPersistQueries = persistQueries as jest.MockedFunction<typeof persistQueries>;
@@ -31,6 +38,7 @@ function wrapperFor(client: QueryClient) {
 
 beforeEach(() => {
   queryClient = new QueryClient();
+  mockedEvictRestored.mockReset();
   mockedFindCachedUserId.mockReset();
   mockedRestoreQueries.mockReset();
   mockedPersistQueries.mockReset();
@@ -138,6 +146,38 @@ describe('useQueryPersistence (TG-793)', () => {
     await rerender({ id: 'u1' });
 
     expect(mockedPersistQueries).toHaveBeenCalledTimes(1);
+    expect(mockedPersistQueries).toHaveBeenCalledWith(queryClient, 'u1');
+  });
+});
+
+describe('restored data of another person (TG-66 criteri 7, review de la PR #271)', () => {
+  it('evicts what was restored, before persisting, when users.me answers with somebody else', async () => {
+    mockedFindCachedUserId.mockResolvedValue('u1');
+    const { rerender } = await renderHook(
+      ({ id }: { id: string | undefined }) => useQueryPersistence(true, id),
+      { wrapper: wrapperFor(queryClient), initialProps: { id: undefined } },
+    );
+    await waitFor(() => expect(mockedRestoreQueries).toHaveBeenCalledWith(queryClient, 'u1'));
+
+    await rerender({ id: 'u2' });
+
+    expect(mockedEvictRestored).toHaveBeenCalledWith(queryClient);
+    expect(mockedEvictRestored.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedPersistQueries.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('keeps what was restored when users.me answers with the same person', async () => {
+    mockedFindCachedUserId.mockResolvedValue('u1');
+    const { rerender } = await renderHook(
+      ({ id }: { id: string | undefined }) => useQueryPersistence(true, id),
+      { wrapper: wrapperFor(queryClient), initialProps: { id: undefined } },
+    );
+    await waitFor(() => expect(mockedRestoreQueries).toHaveBeenCalledWith(queryClient, 'u1'));
+
+    await rerender({ id: 'u1' });
+
+    expect(mockedEvictRestored).not.toHaveBeenCalled();
     expect(mockedPersistQueries).toHaveBeenCalledWith(queryClient, 'u1');
   });
 });

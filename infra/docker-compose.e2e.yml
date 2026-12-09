@@ -1,0 +1,92 @@
+# TG-361: entorn efímer; no l'utilitzeu amb dades persistents.
+name: perseida-e2e
+
+x-e2e-environment: &e2e-environment
+  APP_ENV: e2e
+  E2E_LOGIN_ENABLED: "true"
+  POSTGRES_DB: perseida_e2e
+  POSTGRES_USER: perseida_e2e
+  POSTGRES_PASSWORD: e2e-only-password
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  REDIS_HOST: cache
+  REDIS_PORT: "6379"
+  REDIS_DB: "15"
+  SCHEDULER_ENABLED: "false"
+  CORS_ALLOWED_ORIGINS: http://127.0.0.1:8080
+  GOOGLE_CLIENT_IDS: e2e-only.apps.googleusercontent.com
+  JWT_SECRET: e2e-only-signing-key-not-for-production-1234
+  NASA_API_KEY: e2e-only
+  SPOTWISE_API_TOKEN: ""
+  FCM_CREDENTIALS_JSON: ""
+
+services:
+  db:
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_DB: perseida_e2e
+      POSTGRES_USER: perseida_e2e
+      POSTGRES_PASSWORD: e2e-only-password
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U perseida_e2e -d perseida_e2e"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [isolated]
+
+  cache:
+    image: redis:8-alpine
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [isolated]
+
+  seed:
+    image: perseida-e2e-api:local
+    build:
+      context: ../backend
+    environment: *e2e-environment
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["alembic upgrade head && python -m app.infrastructure.e2e.seed"]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    networks: [isolated]
+
+  api:
+    image: perseida-e2e-api:local
+    pull_policy: never
+    environment: *e2e-environment
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [isolated]
+
+  gateway:
+    image: nginx:1.28.0-alpine
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./e2e-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [isolated, gateway]
+
+networks:
+  isolated:
+    internal: true
+  gateway: {}

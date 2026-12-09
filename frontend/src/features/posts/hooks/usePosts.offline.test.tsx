@@ -121,6 +121,22 @@ describe('useCreatePost without connection (TG-66)', () => {
     expect(sent()).toHaveLength(0);
   });
 
+  it('online, a post with a photo goes with a client_id too (review de la PR #248)', async () => {
+    answer = () => jsonResponse(makePost(3), 201);
+    const { result } = await renderHook(() => useCreatePost(EVENT_ID), { wrapper });
+    const file = new Blob(['jpeg'], { type: 'image/jpeg' });
+    const image = { uri: 'blob:saturn', name: 'saturn.jpg', type: 'image/jpeg', file };
+
+    await act(async () => {
+      await result.current.mutateAsync({ text: 'Saturn', image });
+    });
+
+    const [request] = sent().filter((r) => r.method === 'POST');
+    const form = (await request!.formData()) as unknown as { get(name: string): unknown };
+    expect(form.get('client_id')).toEqual(expect.stringMatching(UUID));
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it('offline, a post with a photo is not queued: it fails so the form keeps it', async () => {
     onlineManager.setOnline(false);
     failForTheNetwork();

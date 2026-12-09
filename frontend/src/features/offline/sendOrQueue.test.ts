@@ -54,6 +54,19 @@ describe('sendOrQueue (TG-66)', () => {
     expect(showToast).toHaveBeenCalledTimes(1);
   });
 
+  it('logs, with a stable code, a drain that fails after queueing (review de la PR #248)', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    jest.mocked(drain).mockRejectedValueOnce(new Error('disk full'));
+
+    await sendOrQueue(client, operation, async () => {
+      throw networkError();
+    });
+    await new Promise<void>((resolve) => setImmediate(() => resolve()));
+
+    expect(warn).toHaveBeenCalledWith('[offline] OUTBOX_DRAIN_FAILED', 'disk full');
+    warn.mockRestore();
+  });
+
   it('without connection queues it without calling the API', async () => {
     onlineManager.setOnline(false);
     const send = jest.fn(async () => 'sent');
