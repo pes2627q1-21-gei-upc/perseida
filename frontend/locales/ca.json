@@ -699,6 +699,11 @@
       "followed": "Ara segueixes {{name}}",
       "unfollowed": "Has deixat de seguir {{name}}"
     },
+    "card": {
+      "close": "Tanca",
+      "title": "Targeta de {{name}}",
+      "viewProfile": "Veure perfil"
+    },
     "counts": {
       "followers_one": "{{count}} seguidor",
       "followers_other": "{{count}} seguidors",

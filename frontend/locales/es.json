@@ -699,6 +699,11 @@
       "followed": "Ahora sigues a {{name}}",
       "unfollowed": "Has dejado de seguir a {{name}}"
     },
+    "card": {
+      "close": "Cerrar",
+      "title": "Tarjeta de {{name}}",
+      "viewProfile": "Ver perfil"
+    },
     "counts": {
       "followers_one": "{{count}} seguidor",
       "followers_other": "{{count}} seguidores",
