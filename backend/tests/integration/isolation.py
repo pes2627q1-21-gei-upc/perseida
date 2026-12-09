@@ -36,6 +36,14 @@ COUNTS = {
     # TG-812: no FK to the content; a test that leaves content in review must
     # remove its rows.
     "moderation_review": text("SELECT count(*) FROM moderation_review"),
+    # TG-812: the content a moderator decides, the outbox of an approved direct
+    # message and the blocks that stop its delivery.
+    "astronomical_events": text("SELECT count(*) FROM astronomical_events"),
+    "posts": text("SELECT count(*) FROM posts"),
+    "direct_conversations": text("SELECT count(*) FROM direct_conversations"),
+    "direct_messages": text("SELECT count(*) FROM direct_messages"),
+    "direct_message_outbox": text("SELECT count(*) FROM direct_message_outbox"),
+    "user_blocks": text("SELECT count(*) FROM user_blocks"),
 }
 
 
