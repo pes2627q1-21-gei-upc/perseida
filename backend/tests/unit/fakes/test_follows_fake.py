@@ -148,3 +148,14 @@ async def test_tg62_c2_following_with_an_unknown_user_is_not_found(
 
     assert error.value.code == "USER_NOT_FOUND"
     assert repo.follows == {}
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+async def test_tg62_c3_a_limit_below_one_is_a_value_error(limit: int) -> None:
+    ada = _user("ada")
+    repo = InMemoryFollowRepository([ada])
+
+    with pytest.raises(ValueError, match="limit"):
+        await repo.list_followers(ada.id, ada.id, None, limit)
+    with pytest.raises(ValueError, match="limit"):
+        await repo.list_following(ada.id, ada.id, None, limit)

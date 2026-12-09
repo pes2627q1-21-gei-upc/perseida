@@ -701,3 +701,18 @@ async def test_tg62_c2_following_with_an_unknown_user_is_user_not_found(
 
     assert error.value.code == "USER_NOT_FOUND"
     assert await _count(engine, ada, ghost) == 0
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+async def test_tg62_c3_a_limit_below_one_is_a_value_error(
+    limit: int,
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    ada = await _user(sessions, engine)
+
+    with pytest.raises(ValueError, match="limit"):
+        await follows.list_followers(ada.id, ada.id, None, limit)
+    with pytest.raises(ValueError, match="limit"):
+        await follows.list_following(ada.id, ada.id, None, limit)
