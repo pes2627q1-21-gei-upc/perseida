@@ -7,8 +7,11 @@ import {
 } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
+import { sendOrQueue } from '../../offline/sendOrQueue';
 import type { AstronomicalEvent } from '../api/getEvents';
 import { listMySubscriptions, subscribe, unsubscribe } from '../api/subscriptions';
 import { byStartThenId } from '../classifyEvents';
@@ -16,12 +19,14 @@ import { eventKeys, FIVE_MINUTES_MS, retryOnceIfTransient } from './useEvents';
 
 /** Events the user of the session follows (TG-53), ordered by start like the API. */
 export function useMySubscriptions() {
-  return useQuery<AstronomicalEvent[], AppError>({
-    queryKey: eventKeys.subscriptions(),
-    queryFn: listMySubscriptions,
-    staleTime: FIVE_MINUTES_MS,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<AstronomicalEvent[], AppError>({
+      queryKey: eventKeys.subscriptions(),
+      queryFn: listMySubscriptions,
+      staleTime: FIVE_MINUTES_MS,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 export interface SubscriptionToggle {
@@ -32,33 +37,46 @@ export interface SubscriptionToggle {
 
 /**
  * Follows or stops following an event. The subscriptions change at once (optimistic), go back
- * as they were if the API fails, and are asked again when it ends.
+ * as they were if the API fails, and are asked again when it ends. Without connection, or when the
+ * call fails for the network, the toggle goes to the outbox and resolves null (TG-66): the change
+ * stays.
  */
 export function useToggleSubscription() {
   const client = useQueryClient();
   const key = eventKeys.subscriptions();
   const mutationKey = toggleKey();
 
-  return useMutation<void, AppError, SubscriptionToggle>({
+  return useMutation<void | null, AppError, SubscriptionToggle>({
     mutationKey,
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
     mutationFn: ({ event, subscribed }) =>
-      subscribed ? subscribe(event.id) : unsubscribe(event.id),
+      sendOrQueue(
+        client,
+        {
+          kind: subscribed ? 'subscription.subscribe' : 'subscription.unsubscribe',
+          resourceKey: event.id,
+          payload: { event_id: event.id },
+        },
+        () => (subscribed ? subscribe(event.id) : unsubscribe(event.id)),
+      ),
     onMutate: async ({ event, subscribed }) => {
       await client.cancelQueries({ queryKey: key });
-      client.setQueryData<AstronomicalEvent[]>(key, (current) =>
+      patchQueryData<AstronomicalEvent[]>(client, key, (current) =>
         toggled(current, event, subscribed),
       );
     },
     // Undo only this toggle, on the list as it is now: another one may still be in flight.
     onError: (_error, { event, subscribed }) => {
-      client.setQueryData<AstronomicalEvent[]>(key, (current) =>
+      patchQueryData<AstronomicalEvent[]>(client, key, (current) =>
         toggled(current, event, !subscribed),
       );
     },
     // Only when the last toggle ends: a refetch in between would undo the ones still in flight.
     // The rooms of the chat are the ones of the followed events.
-    onSettled: async () => {
-      if (client.isMutating({ mutationKey }) !== 1) return;
+    // Kept in the outbox (null), a refetch would bring the server as it was and undo the change.
+    onSettled: async (result) => {
+      if (result === null || client.isMutating({ mutationKey }) !== 1) return;
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: chatKeys.rooms }),

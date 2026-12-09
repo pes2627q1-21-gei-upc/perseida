@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import type { SocketStatus } from '../../../shared/realtime';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import {
@@ -29,6 +30,7 @@ import {
   SkyBackground,
   StatusPanel,
   TopBar,
+  useKeyboardInset,
   useReduceTransparency,
 } from '../../../shared/ui';
 import { arrivedKeys, type ChatListItem } from '../chatItems';
@@ -127,16 +129,37 @@ function ReconnectingPill({ styles }: { styles: Styles }) {
   const { t } = useTranslation();
   const { colors, iconSizes } = useTheme();
   const fadeIn = useFadeIn();
+  useAnnounceOnIos(t('chat.room.reconnecting'));
 
   return (
     <Animated.View style={[styles.pill, fadeIn]}>
       <Decoration>
         <ArrowsClockwise size={iconSizes.sm} color={colors.text.secondary} />
       </Decoration>
-      <Text accessible={false} importantForAccessibility="no" style={styles.pillText}>
+      {/* A polite live region: the reconnection is announced without taking focus (WCAG 4.1.3). */}
+      <Text accessibilityLiveRegion="polite" style={styles.pillText}>
         {t('chat.room.reconnecting')}
       </Text>
     </Animated.View>
+  );
+}
+
+/**
+ * The connection is closed: what is queued does not go out until the person reconnects. The text is
+ * a polite live region (and is announced on iOS), so a screen reader does not only find a button
+ * (WCAG 4.1.3).
+ */
+function ClosedNotice({ styles, children }: { styles: Styles; children: ReactNode }) {
+  const { t } = useTranslation();
+  useAnnounceOnIos(t('chat.room.connection.closed'));
+
+  return (
+    <View style={styles.buttonPill}>
+      <Text accessibilityLiveRegion="polite" style={styles.closedText}>
+        {t('chat.room.connection.closed')}
+      </Text>
+      {children}
+    </View>
   );
 }
 
@@ -169,7 +192,7 @@ function ConnectionNotice({
   if (status === 'reconnecting') notice = <ReconnectingPill styles={styles} />;
   else if (status === 'closed')
     notice = (
-      <View style={styles.buttonPill}>
+      <ClosedNotice styles={styles}>
         <QuietButton
           label={t('chat.room.reconnect')}
           onPress={onReconnect}
@@ -179,7 +202,7 @@ function ConnectionNotice({
             </Decoration>
           }
         />
-      </View>
+      </ClosedNotice>
     );
   else return null;
 
@@ -248,6 +271,7 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
   const subscriptions = useMySubscriptions();
   const outing = useOuting(roomId, outingId !== undefined);
   const keyboardShown = useKeyboardShown();
+  const keyboardInset = useKeyboardInset();
   const composerField = useRef<ComponentRef<typeof TextInput>>(null);
   const arrival = useArrivalNotice(live.items);
   const [barBottom, setBarBottom] = useState(0);
@@ -277,11 +301,8 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
     else router.replace('/chat');
   }
 
-  const disabledReasons: Partial<Record<SocketStatus, string>> = {
-    connecting: t('chat.room.connection.connecting'),
-    reconnecting: t('chat.room.connection.reconnecting'),
-    closed: t('chat.room.connection.closed'),
-  };
+  // The composer stays enabled without connection (TG-792, D2): the message is queued in the
+  // outbox, shows as sending and goes out when the connection is back.
   const statusTexts = {
     loadingLabel: t('chat.room.loading'),
     retry: t('chat.retry'),
@@ -368,14 +389,14 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
       <KeyboardAvoidingView
         testID="chat-room-keyboard"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.fill}
+        style={[styles.fill, { paddingBottom: keyboardInset }]}
       >
         <View style={styles.fill}>{body}</View>
+        {canWrite && <UpdatedAt at={live.dataUpdatedAt} />}
         {canWrite && (
           <MessageComposer
             onSend={live.send}
             busy={live.isLoading}
-            disabledReason={disabledReasons[live.status]}
             bottomInset={keyboardShown ? 0 : insets.bottom}
             fieldRef={composerField}
           />
@@ -419,6 +440,12 @@ function createStyles({ colors, radii, spacing, typography }: Theme, reduceTrans
     pillText: { ...typography.caption, color: colors.text.primary },
     // The quiet button draws the rim; the pill under it gives the text its contrast.
     buttonPill: { borderRadius: radii.pill, backgroundColor: pillSurface },
+    closedText: {
+      ...typography.caption,
+      color: colors.text.primary,
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.xs,
+    },
     // Read by TalkBack as a live region, never seen: one pixel, clipped. Not transparent nor off
     // the screen, which TalkBack could take for not shown and skip.
     offscreen: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden' },

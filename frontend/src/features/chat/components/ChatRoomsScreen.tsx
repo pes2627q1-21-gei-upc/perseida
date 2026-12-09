@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '../../../shared/ui';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
@@ -191,6 +192,10 @@ export function ChatRoomsScreen() {
               />
             </View>
           )}
+          {/* The older of the two reads: the list is made of both. */}
+          <UpdatedAt
+            at={entries ? Math.min(subscriptions.dataUpdatedAt, rooms.dataUpdatedAt) : 0}
+          />
         </View>
         {body}
       </View>

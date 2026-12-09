@@ -30,8 +30,14 @@ class StoryRepository(Protocol):
         """Delete a story by its identifier."""
         ...
 
-    async def list_expired(self, now: datetime) -> list[EventStory]:
-        """Return every story expired at ``now``, whatever its status (purge)."""
+    async def list_expired(
+        self, now: datetime, limit: int, after: uuid.UUID | None = None
+    ) -> list[EventStory]:
+        """Return up to ``limit`` stories expired at ``now``, whatever their status.
+
+        Ordered by identifier; ``after`` continues from the identifier of the last
+        one of the previous batch (purge, in batches).
+        """
         ...
 
 

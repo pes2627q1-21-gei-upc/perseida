@@ -104,11 +104,13 @@ def test_tg68_the_story_belongs_to_an_event_and_a_user_and_both_cascade() -> Non
     ]
 
 
-def test_tg68_the_indexes_are_on_event_and_expiry_and_on_the_user() -> None:
+def test_tg68_the_indexes_serve_the_event_list_the_purge_and_the_user() -> None:
     command.upgrade(_alembic_config(), "head")
 
+    # The index on expires_at alone serves the purge (it has no event).
     assert asyncio.run(_fetch(INDEX_COLUMNS)) == [
         (["event_id", "expires_at"],),
+        (["expires_at"],),
         (["user_id"],),
     ]
 
@@ -153,4 +155,4 @@ def test_tg68_the_migration_undoes_and_redoes_the_table() -> None:
 
     assert asyncio.run(_fetch(EXISTS)) == [(TABLE,)]
     assert len(asyncio.run(_fetch(CHECKS))) == 1
-    assert len(asyncio.run(_fetch(INDEX_COLUMNS))) == 2
+    assert len(asyncio.run(_fetch(INDEX_COLUMNS))) == 3

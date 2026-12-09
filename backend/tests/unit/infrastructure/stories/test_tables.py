@@ -82,12 +82,12 @@ def test_tg68_the_status_check_lists_the_three_states() -> None:
         assert status in checks[0]
 
 
-def test_tg68_user_id_and_event_with_expiry_are_indexed() -> None:
+def test_tg68_event_with_expiry_expiry_alone_and_user_id_are_indexed() -> None:
     indexed = sorted(
         [column.name for column in index.columns] for index in TABLE.indexes
     )
 
-    assert indexed == [["event_id", "expires_at"], ["user_id"]]
+    assert indexed == [["event_id", "expires_at"], ["expires_at"], ["user_id"]]
 
 
 def test_tg68_a_row_keeps_the_values_it_is_given() -> None:

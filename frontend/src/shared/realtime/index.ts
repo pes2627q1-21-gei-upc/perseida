@@ -4,6 +4,7 @@ export type { UseSocketResult } from './useSocket';
 export type {
   FrameHandler,
   OutgoingFrame,
+  SendOptions,
   ServerFrame,
   SocketAuth,
   SocketState,

@@ -32,7 +32,7 @@ Totes de la persona responsable:
 - `StoryStatus` és un enum propi de `stories`, provisional fins al `ModerationStatus` compartit de TG-81.
 - Límit de creació de 10 publicacions cada 60 s per usuària. L'esborrat no té límit.
 - Tot el backend va en una sola PR, i el `GET` respon `{"stories": [...]}`.
-- La llista no es pagina i la purga no té índex propi: les dues coses estan justificades a [[model-de-domini#Publicacions de 24 h (implementat al backend)]].
+- La llista no es pagina. La purga va per lots i té índex propi sobre `expires_at` (review de la PR #276, migració `a7c41e9b3d52`); la justificació de la resta és a [[model-de-domini#Publicacions de 24 h (implementat al backend)]].
 - Els ajudants copiats del router de `posts` esperen l'informe de Sonar: només s'extreuen si la duplicació passa del 3 %.
 - Textos de `STORY_NOT_FOUND`: «Aquesta foto ja no està disponible.» (i les traduccions al catàleg).
 

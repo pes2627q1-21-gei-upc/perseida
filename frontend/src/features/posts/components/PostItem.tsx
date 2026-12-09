@@ -32,6 +32,20 @@ const PHOTO_RATIO = 4 / 3;
 const PHOTO_MAX_HEIGHT = 320;
 
 /**
+ * The proportion of a loaded photo, or null if its size is not known. On phones the size comes
+ * in `source`; react-native-web passes the load event of the DOM instead, with no `source`, and
+ * the size is that of the image element (`target.naturalWidth/Height`).
+ */
+function loadedRatio(nativeEvent: {
+  source?: { width: number; height: number };
+  target?: { naturalWidth?: number; naturalHeight?: number };
+}): number | null {
+  const width = nativeEvent.source?.width ?? nativeEvent.target?.naturalWidth ?? 0;
+  const height = nativeEvent.source?.height ?? nativeEvent.target?.naturalHeight ?? 0;
+  return width > 0 && height > 0 ? width / height : null;
+}
+
+/**
  * One post of an event: author, date and text. The text is always plain text, never markup
  * nor a link (ADR-0024). Own posts are edited in place and deleted after a confirmation in
  * place too, which works the same on phones and on the web.
@@ -109,8 +123,9 @@ export function PostItem({ eventId, post, own }: Props) {
           accessibilityLabel={t('posts.item.photo', { author: meta[0] })}
           resizeMode="contain"
           // Until it loads, a 4:3 frame; then the proportion of the photo itself.
-          onLoad={({ nativeEvent: { source } }) => {
-            if (source.width > 0 && source.height > 0) setPhotoRatio(source.width / source.height);
+          onLoad={({ nativeEvent }) => {
+            const ratio = loadedRatio(nativeEvent);
+            if (ratio !== null) setPhotoRatio(ratio);
           }}
           style={[styles.photo, { aspectRatio: photoRatio, borderRadius: radii.md }]}
         />

@@ -1,5 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { Platform } from 'react-native';
 
 import ca from '../../../locales/ca.json';
 import en from '../../../locales/en.json';
@@ -23,5 +24,15 @@ void i18n.use(initReactI18next).init({
   initAsync: false,
   interpolation: { escapeValue: false },
 });
+
+// On the web the page says its language, so screen readers read it with the right voice (WCAG
+// 3.1.1); it follows every change of language. Native apps have no document.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const setPageLanguage = (language: string) => {
+    document.documentElement.lang = language;
+  };
+  setPageLanguage(i18n.language);
+  i18n.on('languageChanged', setPageLanguage);
+}
 
 export default i18n;

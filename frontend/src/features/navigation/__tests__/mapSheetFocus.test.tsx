@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { jsonResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
 import { otherOuting, outingPage } from '../../../../__mocks__/outings';
+import { mockUserProfile } from '../../../../__mocks__/profile';
 import AppLayout from '../../../app/(app)/_layout';
 import MapRoute from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
@@ -89,6 +90,8 @@ beforeEach(() => {
     if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
     if (pathname === '/api/events/upcoming') return jsonResponse([launchEvent, lunarEvent]);
     if (pathname === '/api/outings') return jsonResponse(outingPage([otherOuting]));
+    // The (app) layout reads the signed-in person (TG-66).
+    if (pathname === '/api/users/me') return jsonResponse(mockUserProfile);
     throw new Error(`unexpected request to ${pathname}`);
   });
 });

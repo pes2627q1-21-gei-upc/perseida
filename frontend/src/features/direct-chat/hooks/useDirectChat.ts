@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import { useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
@@ -16,12 +17,9 @@ import {
   unblockUser,
 } from '../api/directChat';
 import { asChatHistory } from '../directMessages';
+import { directChatKeys } from '../keys';
 
-export const directChatKeys = {
-  all: ['direct-chat'] as const,
-  conversations: ['direct-chat', 'conversations'] as const,
-  messages: (id: string) => ['direct-chat', 'messages', id] as const,
-};
+export { directChatKeys };
 
 function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
   return failureCount < 1 && error.retryable;
@@ -46,11 +44,13 @@ export function useConversations() {
     }
     previousStatus.current = status;
   }, [client, status]);
-  return useQuery<ConversationOverview[], AppError>({
-    queryKey: directChatKeys.conversations,
-    queryFn: listConversations,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useQuery<ConversationOverview[], AppError>({
+      queryKey: directChatKeys.conversations,
+      queryFn: listConversations,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 /** Who is who in a conversation, so that the history can name the other participant. */
@@ -85,21 +85,24 @@ export function useDirectMessages(conversationId: string, participants?: DirectP
           },
     [meId, otherName],
   );
-  return useInfiniteQuery<
-    ChatHistory,
-    AppError,
-    ChatHistoryData,
-    ReturnType<typeof directChatKeys.messages>,
-    string | undefined
-  >({
-    queryKey: directChatKeys.messages(conversationId),
-    queryFn: async ({ pageParam }) => asChatHistory(await fetchMessages(conversationId, pageParam)),
-    initialPageParam: undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    select,
-    enabled: !!conversationId,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useInfiniteQuery<
+      ChatHistory,
+      AppError,
+      ChatHistoryData,
+      ReturnType<typeof directChatKeys.messages>,
+      string | undefined
+    >({
+      queryKey: directChatKeys.messages(conversationId),
+      queryFn: async ({ pageParam }) =>
+        asChatHistory(await fetchMessages(conversationId, pageParam)),
+      initialPageParam: undefined,
+      getNextPageParam: (last) => last.next_cursor ?? undefined,
+      select,
+      enabled: !!conversationId,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 export function useOpenConversation() {

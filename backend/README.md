@@ -597,3 +597,25 @@ The service checks participation, blocking, text, idempotency, rate limit and mo
 ## Team
 
 Manel Alaminos · Simona Duelt · Alex Garcia · Oriol Orbea · Javier Pascual · Raquel Rubio
+
+## E2E backend fixtures (TG-361)
+
+Use a disposable PostgreSQL/PostGIS database and Redis instance. Set `APP_ENV=e2e`,
+`E2E_LOGIN_ENABLED=true`, `POSTGRES_DB=perseida_e2e` and `REDIS_DB=15`; the
+PostgreSQL host must be `db` or loopback, and the Redis host `cache` or loopback.
+Configure the remaining database, Redis, JWT, Google client and NASA settings as
+usual, using synthetic test-only values. Apply migrations with `alembic upgrade
+head`, then run `python -m app.infrastructure.e2e.seed` before starting the API.
+
+**The seed resets mutable database tables and flushes Redis database 15.** Never
+point it at data you need to keep; hostname checks cannot prove a service is
+disposable. Rerun it between tests only while other tests are stopped. The seed
+uses a stable event and room ID, with the event starting tomorrow at 12:00 UTC;
+the date changes with the UTC day so it remains visible. The test login is
+absent by default and app startup rejects it in production. In E2E mode event
+refresh, scheduled jobs, external HTTP from the application's lifespan clients,
+and FCM are disabled. Keep the environment network-isolated as well.
+
+The seeded APOD image URL points at loopback to prevent external requests; there
+is currently no local HTTPS image server, so the image itself will not render.
+The APOD text remains available. This fixture does not verify image rendering.

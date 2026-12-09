@@ -2,6 +2,8 @@
 
 **English** | [Català](README.ca.md) | [Español](README.es.md)
 
+End-to-end tests (TG-361): Playwright for the admin panel on every PR (`e2e-admin` job, `pnpm e2e:admin`) and Maestro flows for Android in the `e2e-mobile` workflow. See the [local E2E guide](../obsidian_vault/guies/proves-e2e.md) for the commands.
+
 > 🚧 **Under construction.** The project is in its inception/first-sprint phase. Structure and commands below describe the **planned** state defined in the project documentation and may change.
 
 Mobile app and admin panel of **Perseida**, a multiplatform app for astronomy outreach, exploration and tracking of astronomical events, built as a PES project (UPC-FIB). Built with **React Native + Expo** and TypeScript. It is designed for Android and iOS; for now only the **Android** version (APK) is deployed.
@@ -201,6 +203,11 @@ The app speaks Catalan (`ca`), Spanish (`es`) and English (`en`). It starts in t
 2. Add it to `SUPPORTED_LANGUAGES` (`src/shared/i18n/detectLanguage.ts`) and to `resources` (`src/shared/i18n/index.ts`).
 3. Add it to `locales` in `src/shared/i18n/locales.test.ts`.
 
+**Admin panel** (TG-95): the language dropdown is in the top bar and works like the one in the profile; the web page `lang` follows the active language.
+
+- *Add a text:* a key `admin.<section>.*` in the three files and `t()`. `src/features/admin/adminTexts.test.ts` fails if a panel file (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) writes a visible text directly as a JSX text or a text prop (literals inside expressions are left to the review), or if an `admin.*` key is no longer used.
+- *Add a section:* its entry in `PANEL_SECTIONS` (`src/features/admin/panelSections.ts`), its `admin.<section>.*` texts and a case in `src/features/admin/adminLanguage.test.tsx` that changes the language with the screen open. If it adds `/api/admin` endpoints, regenerate `openapi/openapi.json`: `src/shared/i18n/adminErrors.test.ts` fails if any of their error codes has no `errors.<CODE>` text.
+
 ## Continuous integration
 
 The [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) workflow runs the `frontend` job on every pull request to `develop` or `main` and on every push to `develop` or `main`. In a PR it only runs if `frontend/**` or the workflow itself changed; otherwise the job shows as *skipped* and does not block the PR. A new push to the same PR cancels the previous run.
@@ -227,7 +234,7 @@ pnpm test --coverage --ci         # Jest + coverage report
 - Priority on custom hooks and presentation logic (loading / error / empty states, form validation), main components (event cards, APOD screen, streak, report form, admin screens) and checking that every UI text has ca/es/en translation. The API client is mocked.
 - Form validation feedback must appear in < 100 ms without a network call.
 - New code of each PR: coverage ≥ 90 % and SonarQube Cloud Quality Gate. Purely visual components are excluded from coverage.
-- UI-dependent acceptance criteria are checked manually on the release branch before each sprint review. No automated end-to-end tests.
+- Critical flows are covered by automated end-to-end tests (TG-361): Playwright for the admin panel on every PR (`pnpm e2e:admin`) and Maestro for Android in the `e2e-mobile` workflow. The rest of the UI-dependent acceptance criteria are checked manually on the release branch before each sprint review.
 
 ## Conventions
 

@@ -23,6 +23,7 @@ import type { Outing } from '../../features/outings/api/outings';
 import { describeOuting } from '../../features/outings/formatOuting';
 import { useLoadAllPages, useOutings } from '../../features/outings/hooks/useOutings';
 import { errorMessage } from '../../shared/errors';
+import { UpdatedAt } from '../../shared/offline/UpdatedAt';
 import { SkyBackground } from '../../shared/ui';
 
 const NO_EVENTS: ClassifiedEvent[] = [];
@@ -46,7 +47,7 @@ export default function MapScreen() {
   const focused = useIsFocused();
   const [filter, setFilter] = useState<EventFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { data, error: eventsError, isFetching, refetch } = useMapEvents();
+  const { data, dataUpdatedAt, error: eventsError, isFetching, refetch } = useMapEvents();
   const outingsQuery = useOutings(ALL_OUTINGS);
   useLoadAllPages(outingsQuery);
   const wide = useIsWide();
@@ -145,6 +146,7 @@ export default function MapScreen() {
             </View>
             {status}
           </View>
+          <UpdatedAt at={onlyOutings ? outingsQuery.dataUpdatedAt : data ? dataUpdatedAt : 0} />
           <MapControls filter={filter} onFilterChange={setFilter} outingsWarning={outingsWarning} />
         </View>
         {wide && (

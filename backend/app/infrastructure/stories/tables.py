@@ -26,6 +26,8 @@ class StoryRow(SQLModel, table=True):
         ),
         # The stories of an event still alive at a given instant (list_visible).
         Index("ix_event_stories_event_id_expires_at", "event_id", "expires_at"),
+        # The expired stories of every event (purge_expired), which has no event.
+        Index("ix_event_stories_expires_at", "expires_at"),
     )
 
     id: uuid.UUID = Field(

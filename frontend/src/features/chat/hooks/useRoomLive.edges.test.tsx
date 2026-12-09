@@ -13,6 +13,19 @@ import type { SentChatMessage } from './useChatSocket';
 import { useRoomLive } from './useRoomLive';
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
+// TG-792: the send goes through the outbox, whose executor calls the socket client. The socket
+// is faked here: `mockSocket.send` answers with the ack the server would send.
+import { wipeOfflineDb } from '../../../shared/offline/db';
+jest.mock('../../../shared/realtime/socketClient', () => ({
+  ...jest.requireActual('../../../shared/realtime/socketClient'),
+  send: async (frame: { type: string; payload: { text: string; client_message_id: string } }) => ({
+    type: frame.type,
+    payload: await mockSendMessage(frame.payload.text, frame.payload.client_message_id),
+  }),
+  getSocketState: () => ({ status: 'open', error: null }),
+  subscribeToSocketState: () => () => undefined,
+}));
+
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
   return {
@@ -42,7 +55,6 @@ jest.mock('./useChatSocket', () => ({
   useChatSocket: () => ({
     status: 'open',
     error: null,
-    sendMessage: mockSendMessage,
     reconnect: jest.fn(),
   }),
 }));
@@ -91,6 +103,8 @@ function deferred<T>() {
 }
 
 beforeEach(async () => {
+  // TG-792: the outbox starts empty.
+  await wipeOfflineDb();
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity } } });
   client.setQueryData(currentUserKeys.me(), mockUserProfile);
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
@@ -115,31 +129,43 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+/** TG-792: the chat executors, registered outside React as the app does at start. */
+function registerChatOutbox() {
+  jest.requireActual<{ registerChatExecutors: () => void }>('../outbox').registerChatExecutors();
+}
+
 describe('useRoomLive: several messages on their way (TG-469, US TG-64 criteri 16)', () => {
   it('a refused message leaves the others that are still on their way as they were', async () => {
-    const first = deferred<SentChatMessage>();
+    registerChatOutbox();
+    const second = deferred<SentChatMessage>();
     const refusal = new AppError({
       kind: 'http',
-      code: 'RATE_LIMITED',
-      status: 429,
-      retryable: true,
+      code: 'CHAT_MESSAGE_REJECTED',
+      status: 422,
+      retryable: false,
     });
-    mockSendMessage.mockReturnValueOnce(first.promise).mockRejectedValueOnce(refusal);
+    mockSendMessage.mockRejectedValueOnce(refusal).mockReturnValueOnce(second.promise);
     const { result } = await mountRoom();
 
     await act(async () => {
-      void result.current.send('Primer');
+      result.current.send('Primer').catch(() => undefined);
       result.current.send('Segon').catch(() => undefined);
     });
     await settle();
 
+    // The refusal of the first one does not hold the drain: the second one goes out with its id.
+    expect(mockSendMessage.mock.calls).toEqual([
+      ['Primer', 'uuid-1'],
+      ['Segon', 'uuid-2'],
+    ]);
     expect(pendingOf(result.current.items)).toEqual([
-      ['uuid-2', 'failed'],
-      ['uuid-1', 'sending'],
+      ['uuid-2', 'sending'],
+      ['uuid-1', 'failed'],
     ]);
   });
 
   it('retrying a message that is no longer pending sends nothing', async () => {
+    registerChatOutbox();
     const { result } = await mountRoom();
 
     await act(async () => {
@@ -214,6 +240,7 @@ describe('useRoomLive: two scroll ends in a row (TG-469)', () => {
 // with an unknown author is gone.
 describe('useRoomLive: before the room is ready (TG-469)', () => {
   it('a message confirmed before the room opens arrives with the history, once', async () => {
+    registerChatOutbox();
     const room = deferred<Response>();
     answers[`PUT ${ROOM_PATH}`] = () => room.promise;
     const stored = makeMessage(7, { id: ACK.id, author: { id: mockUserProfile.id, name: 'Jo' } });

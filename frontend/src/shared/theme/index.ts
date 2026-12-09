@@ -11,5 +11,6 @@ export {
   spacing,
   touch,
 } from './layout';
+export { tabBarHeight } from './tabBar';
 export { fontFamilies, typography } from './typography';
 export { buildTheme, type Theme, useTheme } from './useTheme';

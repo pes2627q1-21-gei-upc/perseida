@@ -80,9 +80,16 @@ class SqlStoryRepository:
         async with self._session_factory() as session, session.begin():
             await session.execute(delete(StoryRow).where(col(StoryRow.id) == story_id))
 
-    async def list_expired(self, now: datetime) -> list[EventStory]:
+    async def list_expired(
+        self, now: datetime, limit: int, after: uuid.UUID | None = None
+    ) -> list[EventStory]:
+        # Keyset pagination by id (uuidv7): a story the purge cannot remove does
+        # not come back in the next batch, and ix_event_stories_expires_at serves
+        # the filter.
         stmt = _with_author().where(col(StoryRow.expires_at) <= now)
-        return await self._fetch(stmt)
+        if after is not None:
+            stmt = stmt.where(col(StoryRow.id) > after)
+        return await self._fetch(stmt.order_by(col(StoryRow.id)).limit(limit))
 
     async def _fetch(self, stmt: Select[StoryRow, str | None]) -> list[EventStory]:
         async with self._session_factory() as session:

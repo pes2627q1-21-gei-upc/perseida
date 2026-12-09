@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, solarEvent } from '../../../../__mocks__/events';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
 import { buildTheme, touch } from '../../../shared/theme';
@@ -171,6 +172,10 @@ afterEach(() => {
 });
 
 describe('Events tab: filterable list of events (TG-51)', () => {
+  it('TG-361 exposes the personal-events tab to E2E', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('events-tabs-mine')).toBeOnTheScreen();
+  });
   it('is the screen of the Events tab, no longer a «coming soon» screen', async () => {
     await renderScreen(EventsRoute);
 
@@ -1214,5 +1219,41 @@ describe('Events tab: layout with the summary (TG-671)', () => {
 
     const holder = screen.getByTestId('event-sheet-side').parent!;
     expect(StyleSheet.flatten(holder.props.style)).toMatchObject({ paddingBottom: 60 });
+  });
+});
+
+describe('My events: updated on (TG-66, review de la PR #272)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the followed events were read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: i18n.t('events.tabs.mine') }));
+    await waitFor(() => expect(Date.now).toHaveBeenCalled());
+    await act(async () => undefined);
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
+  });
+});
+
+describe('Events list: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

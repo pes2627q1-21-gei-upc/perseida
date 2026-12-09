@@ -395,7 +395,7 @@ Fotos efímeres sota un esdeveniment, sense text ni peu de foto, que caduquen 24
 
 Índex `ix_event_stories_event_id_expires_at` (`event_id`, `expires_at`) per a la llista d'un esdeveniment.
 
-La purga (`expires_at <= now`, de tots els esdeveniments) no té índex propi i recorre la taula: és acceptable perquè la taula només guarda unes 24 h de publicacions (revisió d'arquitectura i decisió de la persona responsable, 08/12/2026). Si el volum creix, cal `ix_event_stories_expires_at`.
+La purga (`expires_at <= now`, de tots els esdeveniments) no té esdeveniment, de manera que l'índex compost no li serveix: té `ix_event_stories_expires_at` (migració `a7c41e9b3d52`, afegida arran de la review de la PR #276) i carrega les caducades per lots amb paginació per clau (`id`, uuidv7).
 
 Regles:
 
@@ -406,7 +406,7 @@ Regles:
 - **Imatge:** les mateixes regles que les publicacions (TG-96), compartides a `app/domain/shared/images.py` (5 MB, 2048 px, `INVALID_IMAGE`, `IMAGE_TOO_LARGE`). L'adaptador és el mateix `LocalImageStore` amb `folder="stories"`. Si la fila no es pot desar, la imatge s'esborra.
 - **Esborrar:** només l'autora (`FORBIDDEN`, 403); primer el fitxer i després la fila, de manera que si el fitxer no es pot esborrar (`MEDIA_UNAVAILABLE`, 503) la publicació es conserva. No hi ha edició.
 - **Límit de creació:** 10 per usuària cada 60 s (`STORIES_CREATE_RATE_LIMIT`, `STORIES_CREATE_RATE_LIMIT_WINDOW_SECONDS`), amb `RedisSendRateLimiter` (clau `ratelimit:stories:{user_id}`); si [[redis]] cau, deixa passar ([[0005-redis-nomes-com-a-cache-lazy]]).
-- **Purga:** la tasca `stories-purge` del planificador (cada `STORIES_PURGE_INTERVAL_SECONDS`, 900 per defecte) esborra fitxer i fila de totes les caducades, de qualsevol estat. Si un fitxer no es pot esborrar, la fila es queda per a la propera execució. Al log només hi va el nombre d'esborrades ([[0022-logging-json-global-amb-stdlib|ADR-0022]]).
+- **Purga:** la tasca `stories-purge` del planificador (cada `STORIES_PURGE_INTERVAL_SECONDS`, 900 per defecte) esborra fitxer i fila de totes les caducades, de qualsevol estat. Les carrega per lots de 500 (`PURGE_BATCH_SIZE`) per no ocupar memòria sense límit, i el cursor per `id` passa de llarg de les que no es poden esborrar, de manera que no entren en un bucle. Si un fitxer no es pot esborrar, la fila es queda per a la propera execució. Al log només hi va el nombre d'esborrades ([[0022-logging-json-global-amb-stdlib|ADR-0022]]).
 - **Aïllament:** `stories` no importa cap altra feature (contracte d'import-linter); l'existència de l'esdeveniment la demana amb el seu propi `EventLookup`.
 
 Endpoints a [[api#Publicacions de 24 h (TG-68)]]. L'app és a [[frontend#Publicacions de 24 h (TG-68)]].

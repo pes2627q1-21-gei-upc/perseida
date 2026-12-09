@@ -427,7 +427,7 @@ async def test_tg68_list_expired_returns_every_expired_story_and_no_alive_one(
             _story(ev, author, created_at=NOW - timedelta(hours=23))
         )
 
-    result = await story_repo.list_expired(NOW)
+    result = await story_repo.list_expired(NOW, 100)
 
     assert {s.id for s in result} == {s.id for s in expired}
     assert {s.id: s for s in result} == {s.id: s for s in expired}
@@ -443,10 +443,36 @@ async def test_tg68_list_expired_includes_a_story_at_its_exact_expiry(
     story = await story_repo.create(_story(event_id, author))
 
     assert (
-        await story_repo.list_expired(story.expires_at - timedelta(microseconds=1))
+        await story_repo.list_expired(story.expires_at - timedelta(microseconds=1), 100)
         == []
     )
-    assert [s.id for s in await story_repo.list_expired(story.expires_at)] == [story.id]
+    assert [s.id for s in await story_repo.list_expired(story.expires_at, 100)] == [
+        story.id
+    ]
+
+
+async def test_tg68_list_expired_returns_at_most_limit_by_id_and_pages_after_one(
+    story_repo: SqlStoryRepository,
+    user_repo: SqlUserRepository,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    author = await _user(user_repo, "Nil")
+    event_id = await _event(session_factory)
+    created = [
+        await story_repo.create(
+            _story(event_id, author, created_at=NOW - timedelta(hours=25 + n))
+        )
+        for n in range(5)
+    ]
+    ids = sorted(s.id for s in created)
+
+    first = await story_repo.list_expired(NOW, 2)
+    second = await story_repo.list_expired(NOW, 2, after=first[-1].id)
+    last = await story_repo.list_expired(NOW, 2, after=second[-1].id)
+
+    assert [s.id for s in first] == ids[:2]
+    assert [s.id for s in second] == ids[2:4]
+    assert [s.id for s in last] == ids[4:]
 
 
 # --- cascades ------------------------------------------------------------------

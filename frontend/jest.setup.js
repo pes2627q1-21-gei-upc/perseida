@@ -29,3 +29,16 @@ timeoutManager.setTimeoutProvider({
 jest.mock('react-native-reanimated/mock', () =>
   jest.requireActual('./__mocks__/react-native-reanimated'),
 );
+
+// expo-sqlite and expo-network are native: their simulations in __mocks__ (TG-66). Mocked
+// explicitly so the code and `jest.requireMock` share the same instance (and its state).
+jest.mock('expo-sqlite');
+jest.mock('expo-network');
+
+// expo-crypto is native: its randomUUID is the one of Node, so the client ids of the outbox
+// (TG-66) are real UUIDs v4. The rest of the module is the real one.
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  randomUUID: () => require('crypto').randomUUID(),
+}));
