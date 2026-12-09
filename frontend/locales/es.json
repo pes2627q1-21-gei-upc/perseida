@@ -715,6 +715,30 @@
       "a11y": "Seguir a {{name}}",
       "label": "Seguir"
     },
+    "list": {
+      "empty": {
+        "followers": "Todavía no hay seguidores",
+        "following": "Este usuario todavía no sigue a nadie"
+      },
+      "emptyOwn": {
+        "followers": "Todavía no tienes seguidores",
+        "following": "Todavía no sigues a nadie"
+      },
+      "label": "Lista de usuarios",
+      "loading": "Cargando la lista...",
+      "loadingMore": "Cargando más usuarios",
+      "offline": "Las listas de seguidores y seguidos necesitan conexión.",
+      "retryHint": "Vuelve a cargar la lista de usuarios",
+      "tabs": {
+        "followers": "Seguidores",
+        "following": "Seguidos"
+      },
+      "tabsLabel": "Listas de seguidores y seguidos",
+      "title": {
+        "followers": "Seguidores",
+        "following": "Seguidos"
+      }
+    },
     "pending": "Se enviará cuando haya conexión",
     "retry": "Inténtalo de nuevo",
     "unavailable": "No se ha podido saber a quién sigues: el botón está desactivado hasta que se cargue.",

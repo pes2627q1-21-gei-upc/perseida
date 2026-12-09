@@ -715,6 +715,30 @@
       "a11y": "Follow {{name}}",
       "label": "Follow"
     },
+    "list": {
+      "empty": {
+        "followers": "No followers yet",
+        "following": "Not following anyone yet"
+      },
+      "emptyOwn": {
+        "followers": "You have no followers yet",
+        "following": "You're not following anyone yet"
+      },
+      "label": "List of users",
+      "loading": "Loading the list...",
+      "loadingMore": "Loading more users",
+      "offline": "The followers and following lists need a connection.",
+      "retryHint": "Load the list of users again",
+      "tabs": {
+        "followers": "Followers",
+        "following": "Following"
+      },
+      "tabsLabel": "Followers and following lists",
+      "title": {
+        "followers": "Followers",
+        "following": "Following"
+      }
+    },
     "pending": "It will be sent when you're back online",
     "retry": "Try again",
     "unavailable": "We could not load who you follow: the button is off until it loads.",
