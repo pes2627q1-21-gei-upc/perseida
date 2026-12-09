@@ -454,3 +454,85 @@ describe('useFollowState with two taps in the same tick (TG-62, regression guard
     expect(followed.has(MARTA.id)).toBe(false);
   });
 });
+
+describe('useFollowState with a read in flight (TG-62, regression guard)', () => {
+  // A read of the ids and of the public profile that started before the tap, and that the test
+  // lets arrive (with the state the server had before the change) when it wants.
+  function startReads(oldIds: string[], oldProfile: PublicUser) {
+    let arrive!: () => void;
+    const arrival = new Promise<void>((resolve) => (arrive = resolve));
+    const reads = [
+      client
+        .fetchQuery({ queryKey: IDS, queryFn: () => arrival.then(() => oldIds), staleTime: 0 })
+        .catch(() => undefined),
+      client
+        .fetchQuery({
+          queryKey: publicUserKeys.one(MARTA.id),
+          queryFn: () => arrival.then(() => oldProfile),
+          staleTime: 0,
+        })
+        .catch(() => undefined),
+    ];
+    return { arrive, settled: () => Promise.all(reads) };
+  }
+  const fetchStatusOf = (key: readonly unknown[]) => client.getQueryState(key)?.fetchStatus;
+  const statusOf = (key: readonly unknown[]) => client.getQueryState(key)?.status;
+
+  it('the tap keeps the change, cancels the read without an error, and the old answer does not undo it', async () => {
+    seed();
+    // The write is held, so the read that the end of the change starts does not hide the cancelled one.
+    holdWrites = true;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    const reads = startReads([], profileOf(MARTA.id));
+    await waitFor(() => expect(fetchStatusOf(IDS)).toBe('fetching'));
+    await waitFor(() => expect(fetchStatusOf(publicUserKeys.one(MARTA.id))).toBe('fetching'));
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
+    expect(idsInCache()).toEqual([MARTA.id]);
+    expect(profileInCache(MARTA.id)).toMatchObject({ is_following: true, followers_count: 4 });
+    // Cancelled: no longer in flight, and not left in error.
+    await waitFor(() => expect(fetchStatusOf(IDS)).not.toBe('fetching'));
+    expect(fetchStatusOf(IDS)).toBe('idle');
+    expect(statusOf(IDS)).toBe('success');
+    await waitFor(() => expect(fetchStatusOf(publicUserKeys.one(MARTA.id))).toBe('idle'));
+    expect(statusOf(publicUserKeys.one(MARTA.id))).toBe('success');
+
+    // The old read arrives late: it must not bring the old state back.
+    await act(async () => {
+      reads.arrive();
+      await reads.settled();
+    });
+    expect(idsInCache()).toEqual([MARTA.id]);
+    expect(profileInCache(MARTA.id)).toMatchObject({ is_following: true, followers_count: 4 });
+    await act(async () => held.splice(0).forEach((release) => release()));
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(idsInCache()).toEqual([MARTA.id]);
+    expect(profileInCache(MARTA.id)).toMatchObject({ is_following: true, followers_count: 4 });
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
+  });
+
+  it('two taps in the same tick with the read in flight start from the optimistic state, and the last wins', async () => {
+    seed();
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    const reads = startReads([], profileOf(MARTA.id));
+    await waitFor(() => expect(fetchStatusOf(IDS)).toBe('fetching'));
+
+    await act(async () => {
+      result.current.toggle();
+      result.current.toggle();
+    });
+    await act(async () => {
+      reads.arrive();
+      await reads.settled();
+    });
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(writes()).toEqual(['POST ' + MARTA.id, 'DELETE ' + MARTA.id]);
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
+    expect(idsInCache()).toEqual([]);
+    expect(profileInCache(MARTA.id)).toMatchObject({ is_following: false, followers_count: 3 });
+    expect(followed.has(MARTA.id)).toBe(false);
+  });
+});
