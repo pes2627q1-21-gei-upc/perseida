@@ -66,7 +66,10 @@ def test_tg62_c2_create_keeps_the_direction_and_sets_id_and_time() -> None:
 
 
 def test_tg62_c2_create_generates_a_new_id_each_time() -> None:
-    assert Follow.create(FOLLOWER, FOLLOWED).id != Follow.create(FOLLOWER, FOLLOWED).id
+    first = Follow.create(FOLLOWER, FOLLOWED)
+    second = Follow.create(FOLLOWER, FOLLOWED)
+
+    assert first.id != second.id
 
 
 def test_tg62_c2_create_is_directional() -> None:
