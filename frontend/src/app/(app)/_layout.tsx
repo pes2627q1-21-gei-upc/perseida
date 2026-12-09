@@ -24,6 +24,7 @@ import { registerQuizExecutors } from '../../features/quiz/outbox';
 import { OfflineBanner } from '../../shared/offline/OfflineBanner';
 import { useOutboxSync } from '../../shared/offline/useOutboxSync';
 import { useQueryPersistence } from '../../shared/offline/useQueryPersistence';
+import { useQueuedChatSocket } from '../../features/offline/useQueuedChatSocket';
 import { tabBarHeight, useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
 import { ToastHost } from '../../shared/ui/Toast';
@@ -81,6 +82,8 @@ export default function AppLayout() {
   const currentUser = useCurrentUser(isReady);
   useQueryPersistence(isReady, currentUser.data?.id);
   useOutboxSync(isReady ? currentUser.data?.id : undefined);
+  // A chat message written without connection keeps the socket open until it is sent.
+  useQueuedChatSocket(isReady ? currentUser.data?.id : undefined);
 
   if (!isReady) {
     return null;
