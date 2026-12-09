@@ -2028,3 +2028,46 @@ describe.each<Store>(['sqlite', 'memory'])(
     });
   },
 );
+
+describe.each<Store>(['sqlite', 'memory'])(
+  'the outbox on %s: what waits of a kind (TG-66, review de la PR #249)',
+  (store) => {
+    beforeEach(() => {
+      loaded = loadStore(store);
+    });
+
+    it('lists the pending and sending operations of the kinds, of the person, the oldest first', async () => {
+      const { outbox } = loaded;
+      const first = await outbox.enqueue('u1', {
+        kind: 'chat.message',
+        resourceKey: 'r1',
+        payload: {},
+      });
+      await outbox.enqueue('u1', { kind: 'outing.update', resourceKey: 'o1', payload: {} });
+      await outbox.enqueue('u2', { kind: 'chat.message', resourceKey: 'r2', payload: {} });
+      const second = await outbox.enqueue('u1', {
+        kind: 'dm.message',
+        resourceKey: 'c1',
+        payload: {},
+      });
+      const failed = await outbox.enqueue('u1', {
+        kind: 'chat.message',
+        resourceKey: 'r3',
+        payload: {},
+      });
+      await storeOf(loaded).save({ ...second!, status: 'sending' });
+      await storeOf(loaded).save({ ...failed!, status: 'failed', errorCode: 'X' });
+
+      const waiting = await outbox.listWaiting('u1', ['chat.message', 'dm.message']);
+
+      expect(waiting.map((entry) => entry.id)).toEqual([first!.id, second!.id]);
+    });
+
+    it('lists nothing when no kind is asked for', async () => {
+      const { outbox } = loaded;
+      await outbox.enqueue('u1', { kind: 'chat.message', resourceKey: 'r1', payload: {} });
+
+      expect(await outbox.listWaiting('u1', [])).toEqual([]);
+    });
+  },
+);

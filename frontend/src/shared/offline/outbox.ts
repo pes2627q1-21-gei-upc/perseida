@@ -358,6 +358,11 @@ export function list(userId: string): Promise<OutboxEntry[]> {
   return store.list(userId);
 }
 
+/** The pending and sending operations of the person of the kinds, the oldest first. */
+export function listWaiting(userId: string, kinds: string[]): Promise<OutboxEntry[]> {
+  return store.listWaiting(userId, kinds);
+}
+
 /** The operations of the person over the resource and of the kind, the oldest first (TG-792). */
 export function listByResource(
   userId: string,

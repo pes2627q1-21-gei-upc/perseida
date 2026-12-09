@@ -78,6 +78,15 @@ export const memoryOutboxStore: OutboxStore = {
     );
   },
 
+  async listWaiting(userId, kinds) {
+    return entries
+      .filter(
+        (entry) =>
+          entry.userId === userId && entry.status !== 'failed' && kinds.includes(entry.kind),
+      )
+      .map((entry) => ({ ...entry, payload: { ...entry.payload } }));
+  },
+
   async listByResource(userId, resourceKey, kind) {
     // The entries are kept in the order they were stored: the oldest first, as SQLite lists them.
     return entries

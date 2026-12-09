@@ -44,6 +44,8 @@ export interface OutboxStore {
   listByResource(userId: string, resourceKey: string, kind: string): Promise<OutboxEntry[]>;
   /** Every operation of the person, the oldest first (TG-66). */
   list(userId: string): Promise<OutboxEntry[]>;
+  /** The pending and sending operations of the person of the kinds, the oldest first. */
+  listWaiting(userId: string, kinds: string[]): Promise<OutboxEntry[]>;
   /** Puts back to pending the operations of the person left in sending (TG-792). */
   resetSending(userId: string): Promise<void>;
 }
@@ -178,6 +180,14 @@ export const sqliteOutboxStore: OutboxStore = {
     const rows = await db.getAllAsync<Row>('SELECT * FROM outbox WHERE user_id = ? ORDER BY id', [
       userId,
     ]);
+  async listWaiting(userId, kinds) {
+    if (kinds.length === 0) return [];
+    const db = await openOfflineDb();
+    const marks = kinds.map(() => '?').join(', ');
+    const rows = await db.getAllAsync<Row>(
+      `SELECT * FROM outbox WHERE user_id = ? AND status IN ('pending', 'sending') AND kind IN (${marks}) ORDER BY id`,
+      [userId, ...kinds],
+    );
     return rows.map(toEntry);
   },
 
