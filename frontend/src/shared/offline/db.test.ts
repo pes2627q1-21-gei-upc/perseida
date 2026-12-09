@@ -393,6 +393,36 @@ describe('a wipe that fails (TG-66 criteri 7, review de la PR #239)', () => {
   });
 });
 
+describe('the errors swallowed on purpose leave a trace (TG-66, review de la PR #239)', () => {
+  const keychain = () =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('expo-secure-store') as { setItemAsync: jest.Mock; deleteItemAsync: jest.Mock };
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => warn.mockRestore());
+
+  it('logs the marker that could not be written, as the wipe goes on', async () => {
+    const { db } = load();
+    keychain().setItemAsync.mockRejectedValueOnce(new Error('keychain locked'));
+
+    await db.wipeOfflineDb();
+
+    expect(warn).toHaveBeenCalledWith('[offline] OFFLINE_WIPE_MARK_FAILED', 'keychain locked');
+  });
+
+  it('logs the marker that could not be cleared after a wipe that worked', async () => {
+    const { db } = load();
+    keychain().deleteItemAsync.mockRejectedValueOnce(new Error('keychain locked'));
+
+    await db.wipeOfflineDb();
+
+    expect(warn).toHaveBeenCalledWith('[offline] OFFLINE_WIPE_CLEAR_FAILED', 'keychain locked');
+  });
+});
+
 describe('isOfflineStoragePersistent (TG-66 #789)', () => {
   it.each([
     ['ios', undefined, true],

@@ -6,6 +6,7 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
+import { logOfflineError } from './logOfflineError';
 import { clearMemoryOutbox } from './memoryOutboxStore';
 import { clearWipePending, isWipePending, markWipePending } from './wipeMarker';
 
@@ -65,7 +66,9 @@ async function open(): Promise<SQLiteDatabase> {
   if (wipePending || (await isWipePending())) {
     await deleteAll(db);
     wipePending = false;
-    await clearWipePending().catch(() => undefined);
+    await clearWipePending().catch((error: unknown) =>
+      logOfflineError('OFFLINE_WIPE_CLEAR_FAILED', error),
+    );
   }
   // A send cut short when the app closed never got its answer: it goes out again, as tried (it
   // may have reached the server, so nothing merges into it).
@@ -85,6 +88,17 @@ export function openOfflineDb(): Promise<SQLiteDatabase> {
   return opening;
 }
 
+type WipeListener = () => void;
+const wipeListeners = new Set<WipeListener>();
+
+/** Tells the listener when the offline data is wiped: the outbox abandons what it was sending (TG-792). */
+export function onOfflineWipe(listener: WipeListener): () => void {
+  wipeListeners.add(listener);
+  return () => {
+    wipeListeners.delete(listener);
+  };
+}
+
 let wiping: Promise<void> | null = null;
 
 /**
@@ -99,12 +113,15 @@ export function wipeOfflineDb(): Promise<void> {
 }
 
 async function wipe(): Promise<void> {
+  wipeListeners.forEach((listener) => listener());
   if (!isOfflineStoragePersistent()) {
     clearMemoryOutbox();
     return;
   }
   wipePending = true;
-  await markWipePending().catch(() => undefined);
+  await markWipePending().catch((error: unknown) =>
+    logOfflineError('OFFLINE_WIPE_MARK_FAILED', error),
+  );
   try {
     await deleteAll(await openOfflineDb());
   } catch (error) {
@@ -113,5 +130,7 @@ async function wipe(): Promise<void> {
     throw error;
   }
   wipePending = false;
-  await clearWipePending().catch(() => undefined);
+  await clearWipePending().catch((error: unknown) =>
+    logOfflineError('OFFLINE_WIPE_CLEAR_FAILED', error),
+  );
 }

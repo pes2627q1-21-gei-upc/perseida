@@ -138,4 +138,18 @@ describe('useOutboxSync (TG-66 #790, criteri 3)', () => {
       mockedDrain.mockResolvedValue(undefined);
     }
   });
+
+  it('logs, with a stable code, a drain that fails (TG-66, review de la PR #240)', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockedDrain.mockRejectedValue(new Error('disk full'));
+    try {
+      await renderHook(() => useOutboxSync('u1'));
+      await setAppState('active');
+      await new Promise<void>((resolve) => setImmediate(() => resolve()));
+
+      expect(warn).toHaveBeenCalledWith('[offline] OUTBOX_DRAIN_FAILED', 'disk full');
+    } finally {
+      mockedDrain.mockResolvedValue(undefined);
+    }
+  });
 });

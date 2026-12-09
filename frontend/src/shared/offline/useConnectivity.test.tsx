@@ -99,3 +99,21 @@ describe('TanStack Query onlineManager (TG-66 #789)', () => {
     expect(onlineManager.setEventListener).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the first reading of the network fails (TG-66, review de la PR #239)', () => {
+  it('leaves a trace and no unhandled rejection', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const expoNetwork = jest.requireMock('expo-network') as { getNetworkStateAsync: jest.Mock };
+    // The listener the hook gave the onlineManager, run again as TanStack does on its own.
+    await renderHook(() => useConnectivity());
+    const connect = jest.mocked(onlineManager.setEventListener).mock.calls[0][0];
+    expoNetwork.getNetworkStateAsync.mockRejectedValueOnce(new Error('network unavailable'));
+
+    const unsubscribe = connect(jest.fn());
+    await act(async () => {});
+
+    expect(warn).toHaveBeenCalledWith('[offline] NETWORK_STATE_READ_FAILED', 'network unavailable');
+    unsubscribe?.();
+    warn.mockRestore();
+  });
+});
