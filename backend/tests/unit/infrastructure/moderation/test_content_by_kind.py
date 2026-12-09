@@ -8,10 +8,10 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
-from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
 
 from app.domain.moderation.models import ContentKind, ModerationTarget, QueueItem
 from app.domain.shared.moderation import Verdict
+from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
 
 NOW = datetime(2026, 12, 9, 18, 0, tzinfo=UTC)
 
@@ -41,7 +41,7 @@ def _item(kind: ContentKind) -> QueueItem:
 
 def _by_kind() -> tuple[ModeratedContentByKind, dict[ContentKind, RecordingContent]]:
     adapters = {kind: RecordingContent(kind.value) for kind in ContentKind}
-    return ModeratedContentByKind(dict(adapters)), adapters  # type: ignore[arg-type]
+    return ModeratedContentByKind(dict(adapters)), adapters
 
 
 @pytest.mark.parametrize("kind", list(ContentKind))
@@ -69,4 +69,4 @@ def test_tg81_a_kind_without_adapter_fails_when_built_not_when_a_post_arrives() 
     adapters = {ContentKind.POST: RecordingContent("post")}
 
     with pytest.raises(ValueError, match="direct_message|chat_message"):
-        ModeratedContentByKind(adapters)  # type: ignore[arg-type]
+        ModeratedContentByKind(adapters)

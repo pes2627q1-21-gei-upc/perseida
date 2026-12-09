@@ -31,7 +31,7 @@ class NoContent:
         return None
 
 
-CONTENT: ModeratedContent = NoContent()  # type: ignore[assignment]
+CONTENT: ModeratedContent = NoContent()
 
 
 @pytest.fixture
