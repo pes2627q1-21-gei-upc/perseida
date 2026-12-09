@@ -1,9 +1,29 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 
 import { apodVideo } from '../../../../__mocks__/apod';
 import { ApodVideo } from './ApodVideo.web';
 
 const VIDEO_LABEL = "Vídeo de l'APOD";
+const OPEN_VIDEO = 'Obre el vídeo en una pestanya nova';
+
+const browser = globalThis as { crossOriginIsolated?: boolean; HTMLIFrameElement?: unknown };
+
+/** Jest has no DOM: stands in for the browser's iframe class, with or without `credentialless`. */
+function stubIframes({ isolated, credentialless }: { isolated: boolean; credentialless: boolean }) {
+  browser.crossOriginIsolated = isolated;
+  browser.HTMLIFrameElement = credentialless
+    ? class {
+        credentialless = false;
+      }
+    : class {};
+}
+
+afterEach(() => {
+  delete browser.crossOriginIsolated;
+  delete browser.HTMLIFrameElement;
+  jest.restoreAllMocks();
+});
 
 describe('ApodVideo (web)', () => {
   it('frames the video in a sandboxed iframe that is labelled for screen readers', async () => {
@@ -44,5 +64,51 @@ describe('ApodVideo (web)', () => {
 
     expect(screen.root).toBeUndefined();
     expect(onError).toHaveBeenCalled();
+  });
+
+  it('does not frame apod.nasa.gov: it redirects to a page that refuses to be framed (TG-832)', async () => {
+    const onError = jest.fn();
+    await render(
+      <ApodVideo
+        url="https://apod.nasa.gov/apod/image/2412/video.mp4"
+        label={VIDEO_LABEL}
+        onError={onError}
+      />,
+    );
+
+    expect(screen.root).toBeUndefined();
+    expect(onError).toHaveBeenCalled();
+  });
+
+  describe('isolated page in a browser without credentialless frames (Firefox, TG-832)', () => {
+    it('offers a link to the video instead of a frame that would stay blocked', async () => {
+      stubIframes({ isolated: true, credentialless: false });
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      await render(<ApodVideo url={apodVideo.url} label={VIDEO_LABEL} onError={jest.fn()} />);
+
+      expect(screen.root!.props.src).toBeUndefined();
+      fireEvent.press(screen.getByText(OPEN_VIDEO));
+
+      expect(openURL).toHaveBeenCalledWith(apodVideo.url);
+    });
+
+    it('keeps the screen alive when the link cannot be opened', async () => {
+      stubIframes({ isolated: true, credentialless: false });
+      jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('blocked'));
+      await render(<ApodVideo url={apodVideo.url} label={VIDEO_LABEL} onError={jest.fn()} />);
+
+      expect(() => fireEvent.press(screen.getByText(OPEN_VIDEO))).not.toThrow();
+    });
+
+    it.each([
+      ['Chromium: the frame is credentialless', { isolated: true, credentialless: true }],
+      ['Safari: the page is not isolated', { isolated: false, credentialless: false }],
+    ])('still frames the video in %s', async (_name, support) => {
+      stubIframes(support);
+      await render(<ApodVideo url={apodVideo.url} label={VIDEO_LABEL} onError={jest.fn()} />);
+
+      expect(screen.root!.props.src).toBe(apodVideo.url);
+      expect(screen.queryByText(OPEN_VIDEO)).toBeNull();
+    });
   });
 });
