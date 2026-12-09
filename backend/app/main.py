@@ -240,7 +240,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         timeout=jpl_timeout(jpl_settings),
                         transport=e2e_transport(e2e_mode),
                     ) as jpl_http,
-                    build_moderation_http() as moderation_http,
+                    build_moderation_http(e2e_transport(e2e_mode)) as moderation_http,
                 ):
                     # Spotwise without a token: its example answer (TG-352).
                     app.state.space_search = build_space_search(

@@ -50,10 +50,15 @@ class _ImageAnswer(BaseModel):
     score: float = Field(strict=True)
 
 
-def build_moderation_http() -> httpx.AsyncClient:
+def build_moderation_http(
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.AsyncClient:
     """Client for the internal service: the content must not go through the
-    proxies of the environment nor follow a redirect elsewhere."""
-    return httpx.AsyncClient(trust_env=False, follow_redirects=False)
+    proxies of the environment nor follow a redirect elsewhere. ``transport`` is
+    the one of the E2E mode (TG-361), which blocks every external call."""
+    return httpx.AsyncClient(
+        trust_env=False, follow_redirects=False, transport=transport
+    )
 
 
 class HttpContentEvaluator:
