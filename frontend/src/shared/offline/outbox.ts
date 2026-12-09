@@ -6,7 +6,8 @@ import { onlineManager, type QueryKey } from '@tanstack/react-query';
 import { queryClient } from '../api/queryClient';
 import { isAppError } from '../errors';
 import { jitter } from '../utils/backoff';
-import { isOfflineStoragePersistent } from './db';
+import { isOfflineStoragePersistent, onOfflineWipe } from './db';
+import { logOfflineError } from './logOfflineError';
 import { memoryOutboxStore } from './memoryOutboxStore';
 import { type OutboxEntry, type OutboxStore, sqliteOutboxStore } from './outboxStore';
 
@@ -46,6 +47,21 @@ let running: Promise<void> | null = null;
 /** The person of a drain asked for while one runs: it runs again when it ends. */
 let again: string | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
+/** Bumped when a drain is abandoned: a run that started before does not touch the outbox again. */
+let generation = 0;
+
+/**
+ * Abandons the drain in progress, if any (TG-792): a wipe of the offline data (logout) empties the
+ * outbox, so what it was sending is not sent on, and a retry it had planned is cancelled.
+ */
+function abandon(): void {
+  generation += 1;
+  running = null;
+  again = null;
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+}
+onOfflineWipe(abandon);
 
 function emit(event: OutboxEvent = { type: 'changed' }): void {
   listeners.forEach((listener) => listener(event));
@@ -198,21 +214,24 @@ function scheduleRetry(userId: string, attempts: number): void {
   const base = Math.min(FIRST_RETRY_MS * 2 ** (attempts - 1), MAX_RETRY_MS);
   // Offline it waits: coming back online drains the outbox (useOutboxSync).
   retryTimer = setTimeout(() => {
-    if (onlineManager.isOnline()) drain(userId).catch(() => undefined);
+    if (onlineManager.isOnline()) {
+      drain(userId).catch((error: unknown) => logOfflineError('OUTBOX_DRAIN_FAILED', error));
+    }
   }, jitter(base));
 }
 
-async function run(userId: string): Promise<void> {
+async function run(userId: string, runGeneration: number): Promise<void> {
+  const isCurrent = () => runGeneration === generation;
   let next: string | null = userId;
   try {
-    while (next) {
+    while (next && isCurrent()) {
       again = null;
-      while (await sendNext(next));
-      next = again;
+      while (isCurrent() && (await sendNext(next)));
+      next = isCurrent() ? again : null;
     }
   } finally {
     // Here, and not in a .finally of the promise: a drain asked for in between would be lost.
-    running = null;
+    if (isCurrent()) running = null;
   }
 }
 
@@ -225,7 +244,7 @@ export function drain(userId: string): Promise<void> {
     again = userId;
     return running;
   }
-  running = run(userId);
+  running = run(userId, generation);
   return running;
 }
 

@@ -88,6 +88,17 @@ export function openOfflineDb(): Promise<SQLiteDatabase> {
   return opening;
 }
 
+type WipeListener = () => void;
+const wipeListeners = new Set<WipeListener>();
+
+/** Tells the listener when the offline data is wiped: the outbox abandons what it was sending (TG-792). */
+export function onOfflineWipe(listener: WipeListener): () => void {
+  wipeListeners.add(listener);
+  return () => {
+    wipeListeners.delete(listener);
+  };
+}
+
 let wiping: Promise<void> | null = null;
 
 /**
@@ -102,6 +113,7 @@ export function wipeOfflineDb(): Promise<void> {
 }
 
 async function wipe(): Promise<void> {
+  wipeListeners.forEach((listener) => listener());
   if (!isOfflineStoragePersistent()) {
     clearMemoryOutbox();
     return;
