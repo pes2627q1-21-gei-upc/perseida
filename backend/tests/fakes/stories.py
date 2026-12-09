@@ -27,6 +27,7 @@ class FakeStoryRepository:
         self.journal = journal if journal is not None else []
         self.create_error: Exception | None = None
         self.list_visible_calls: list[tuple[uuid.UUID, uuid.UUID, datetime]] = []
+        self.list_expired_calls: list[tuple[datetime, int, uuid.UUID | None]] = []
 
     async def create(self, story: EventStory) -> EventStory:
         self.journal.append(f"story.create:{story.id}")
@@ -53,8 +54,16 @@ class FakeStoryRepository:
         self.journal.append(f"story.delete:{story_id}")
         self.stories.pop(story_id, None)
 
-    async def list_expired(self, now: datetime) -> list[EventStory]:
-        return [s for s in self.stories.values() if s.is_expired(now)]
+    async def list_expired(
+        self, now: datetime, limit: int, after: uuid.UUID | None = None
+    ) -> list[EventStory]:
+        self.list_expired_calls.append((now, limit, after))
+        expired = [
+            s
+            for s in self.stories.values()
+            if s.is_expired(now) and (after is None or s.id > after)
+        ]
+        return sorted(expired, key=lambda s: s.id)[:limit]
 
 
 class FakeEventLookup:

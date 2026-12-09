@@ -558,6 +558,72 @@ async def test_tg840_purge_keeps_a_story_whose_image_cannot_be_removed(
     assert len(_warnings(caplog)) == 1
 
 
+async def test_tg68_purge_works_in_batches_until_nothing_is_left(
+    stories: FakeStoryRepository,
+    events: FakeEventLookup,
+    limiter: FakeStoryRateLimiter,
+    images: FakeStoryImageStore,
+) -> None:
+    expired = [_stored(created_at=NOW - STORY_LIFETIME) for _ in range(5)]
+    stories.stories = {s.id: s for s in expired}
+    service = StoryService(
+        stories, events, limiter, images, now=lambda: NOW, purge_batch_size=2
+    )
+
+    purged = await service.purge_expired()
+
+    assert purged == 5
+    assert stories.stories == {}
+    assert [limit for _, limit, _ in stories.list_expired_calls] == [2, 2, 2]
+    ids = sorted(s.id for s in expired)
+    assert [after for _, _, after in stories.list_expired_calls] == [
+        None,
+        ids[1],
+        ids[3],
+    ]
+
+
+async def test_tg68_purge_does_not_ask_again_after_a_short_batch(
+    stories: FakeStoryRepository,
+    events: FakeEventLookup,
+    limiter: FakeStoryRateLimiter,
+    images: FakeStoryImageStore,
+) -> None:
+    story = _stored(created_at=NOW - STORY_LIFETIME)
+    stories.stories = {story.id: story}
+    service = StoryService(
+        stories, events, limiter, images, now=lambda: NOW, purge_batch_size=2
+    )
+
+    await service.purge_expired()
+
+    assert len(stories.list_expired_calls) == 1
+
+
+async def test_tg68_purge_stuck_stories_do_not_block_the_next_batches(
+    stories: FakeStoryRepository,
+    events: FakeEventLookup,
+    limiter: FakeStoryRateLimiter,
+    journal: list[str],
+) -> None:
+    # The first ones by id cannot lose their image; with batches of 1 the purge
+    # must still reach the rest, and must end (no endless retry of the stuck ones).
+    stuck = [_stored(created_at=NOW - STORY_LIFETIME) for _ in range(2)]
+    others = [_stored(created_at=NOW - STORY_LIFETIME) for _ in range(2)]
+    stories.stories = {s.id: s for s in [*stuck, *others]}
+    images = FakeStoryImageStore(
+        fails_delete_for={s.image_path for s in stuck}, journal=journal
+    )
+    service = StoryService(
+        stories, events, limiter, images, now=lambda: NOW, purge_batch_size=1
+    )
+
+    purged = await service.purge_expired()
+
+    assert purged == 2
+    assert set(stories.stories) == {s.id for s in stuck}
+
+
 async def test_tg840_purge_logs_how_many_stories_it_removed(
     service: StoryService,
     stories: FakeStoryRepository,
