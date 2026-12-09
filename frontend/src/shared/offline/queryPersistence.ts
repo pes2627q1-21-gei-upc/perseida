@@ -26,6 +26,7 @@ export const PERSISTED_PREFIXES: ReadonlyArray<readonly unknown[]> = [
   ['profile', 'me'],
   ['achievements', 'me'],
   ['users', 'me'],
+  ['follows', 'me'],
   ['events', 'subscriptions'],
   ['chat', 'rooms'],
   ['direct-chat', 'conversations'],
