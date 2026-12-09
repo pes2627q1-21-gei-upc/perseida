@@ -144,6 +144,8 @@ Codi a `src/features/posts/`; API a [[model-de-domini#Publicacions d'esdevenimen
 - **Pantalla:** `EventPosts` va al final del scroll de la fitxa (`EventSheet`), tant al full inferior del mòbil com al panell lateral. Té els estats de càrrega, buit i error (amb reintent només si l'error és transitori) i «Carrega'n més» per a la pàgina següent. `PostItem` mostra l'autora, la data, «editada» i el text, sempre com a text pla.
 - **Edició i esborrat al lloc:** editar substitueix el text pel formulari dins de la mateixa publicació. Esborrar demana confirmació també dins la publicació, i no amb `Alert.alert`, que React Native Web ignora (decisió de la persona responsable, 17/11/2026). Com que el botó que tenia el focus desapareix, en editar el focus va al camp de text (`autoFocus`) i la pregunta de confirmació és una alerta (WCAG 2.4.3 i 4.1.3).
 
+
+- **Vot de la millor foto (TG-67):** a les publicacions amb foto d'una altra persona, un `GelChip` «Vota» (casella marcada si el vot és meu) i el recompte («1 vot», «2 vots»); a les meves, només el recompte. `useVotePhoto` canvia la llista en memòria cau a l'instant (`withVote`: un vot per esdeveniment) i la desfà si l'API falla, amb el missatge de l'error; després torna a llegir la llista i la millor foto. Només amb connexió. `BestPhoto` mostra a dalt la foto més votada amb l'autora i els vots, i no mostra res si cap foto no en té.
 ## Sortides d'observació (TG-629)
 
 Rutes `/(app)/outings` (les meves) i `/(app)/outings?eventId=` (les d'un esdeveniment), `/outings/new`, `/outings/{id}` i `/outings/{id}/edit`; els fitxers de `src/app` són prims i la feina és a `src/features/outings/`. Contracte a [[api#Sortides d'observació (TG-629)]] i model a [[model-de-domini#Sortida d'observació (implementat)]].
