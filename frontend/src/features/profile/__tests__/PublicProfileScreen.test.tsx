@@ -471,6 +471,24 @@ describe('PublicProfileScreen: follow counters (TG-62, PR 4a)', () => {
     expect(screen.queryByText(/seguit/, { includeHiddenElements: true })).toBeNull();
   });
 
+  it.each([
+    ['followers', { followers_count: undefined, following_count: 2 }],
+    ['followed', { followers_count: 3, following_count: undefined }],
+  ])('leaves the row out when only the %s counter is unknown', async (_which, counters) => {
+    mockPublic = { ...mockPublic, data: { ...mockPublicUser, ...counters } };
+
+    await renderScreen();
+
+    expect(screen.queryByText(/seguidor/, { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText(/seguit/, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('reads both counters with a comma between them for the screen reader', async () => {
+    await renderScreen();
+
+    expect(readAs('3 seguidors')?.props.accessibilityLabel).toBe('3 seguidors, 2 seguits');
+  });
+
   it('leaves the row out when the query fails', async () => {
     mockPublic = {
       data: undefined,
