@@ -3,7 +3,7 @@ conditional UPDATE and DELETE of last-write-wins and the UNIQUE (author_id,
 client_id) of an idempotent create, also under a race.
 
 Real commits (the races need two sessions). Each test removes only its own users
-and events, and with them their posts (ON DELETE CASCADE).
+and events, and with them their posts (ON DELETE CASCADE), and the queue rows of TG-81.
 """
 
 import asyncio
@@ -28,6 +28,7 @@ from app.domain.users.models import User
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
+from tests.integration.moderation_queue_cleanup import queued_rows_removed
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
@@ -51,7 +52,9 @@ COUNT_OF_CLIENT_ID = text("SELECT count(*) FROM posts WHERE client_id = :client_
 async def engine() -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(DatabaseSettings().database_url)
     try:
-        yield engine
+        # Saving a post queues it (TG-81); the queue has no FK, so its rows go by hand.
+        async with queued_rows_removed("post"):
+            yield engine
     finally:
         async with engine.begin() as connection:
             for statement in DELETE_OWN_ROWS:
