@@ -716,3 +716,31 @@ async def test_tg62_c3_a_limit_below_one_is_a_value_error(
         await follows.list_followers(ada.id, ada.id, None, limit)
     with pytest.raises(ValueError, match="limit"):
         await follows.list_following(ada.id, ada.id, None, limit)
+
+
+# --- keyset queries use the composite indexes -------------------------------------
+
+KEYSET_PLAN = (
+    "EXPLAIN SELECT id, created_at FROM follows WHERE {column} = :owner"
+    " ORDER BY created_at DESC, id DESC LIMIT 3"
+)
+
+
+@pytest.mark.parametrize("column", ["followed_id", "follower_id"])
+async def test_tg62_c3_the_keyset_order_is_served_by_an_index_without_a_sort(
+    column: str, engine: AsyncEngine
+) -> None:
+    # Not only that the index exists: the planner uses it for the page order.
+    async with engine.connect() as connection:
+        await connection.execute(text("SET enable_seqscan = off"))
+        plan = "\n".join(
+            (
+                await connection.scalars(
+                    text(KEYSET_PLAN.format(column=column)),
+                    {"owner": uuid.uuid4()},
+                )
+            ).all()
+        )
+
+    assert "Index" in plan, plan
+    assert "Sort" not in plan, plan

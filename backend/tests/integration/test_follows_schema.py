@@ -2,7 +2,7 @@
 
 Criterion 2 (rules, at the database): one row per ordered pair, nobody follows
 themselves, both keys cascade, ``id`` and ``created_at`` have defaults and the
-followers of a user can be found by an index.
+both lists of a user can be paged by composite indexes.
 
 Real commits. Each test cleans only its own users, so the database is left as
 it was found.
@@ -187,4 +187,7 @@ async def test_tg62_c3_followers_of_a_user_are_found_through_an_index(
             )
         ).all()
 
-    assert any("(followed_id)" in definition for definition in definitions)
+    # Keyset order of each list: owner, then newest first, then id.
+    for owner in ("followed_id", "follower_id"):
+        expected = f"({owner}, created_at DESC, id DESC)"
+        assert any(expected in definition for definition in definitions), expected
