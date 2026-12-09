@@ -22,6 +22,25 @@ describe('direct messages as chat messages (TG-740)', () => {
     });
   });
 
+  it('TG-97 marks a minigame message with its kind and challenge, for the card', () => {
+    const challenge = {
+      ...message,
+      hidden: false,
+      kind: 'minigame_challenge' as const,
+      minigame_challenge_id: 'ch1',
+    };
+    const result = { ...challenge, kind: 'minigame_result' as const };
+
+    expect(asChatMessage(challenge).minigame).toEqual({ kind: 'challenge', challengeId: 'ch1' });
+    expect(asChatMessage(result).minigame).toEqual({ kind: 'result', challengeId: 'ch1' });
+  });
+
+  it('TG-97 leaves a text message without a minigame mark', () => {
+    expect(asChatMessage({ ...message, minigame_challenge_id: null })).not.toHaveProperty(
+      'minigame',
+    );
+  });
+
   it('TG-740 reads a live message as never hidden', () => {
     const frame = { id: 'm2', conversation_id: 'c1', sender_id: 'u1', text: 'hola', sent_at: '' };
 
