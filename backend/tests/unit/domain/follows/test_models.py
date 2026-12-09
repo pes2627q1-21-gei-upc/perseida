@@ -111,7 +111,7 @@ def test_tg62_c2_a_follow_is_immutable() -> None:
     follow = Follow.create(FOLLOWER, FOLLOWED)
 
     with pytest.raises(PydanticValidationError):
-        follow.followed_id = FOLLOWER  # type: ignore[misc]
+        follow.__setattr__("followed_id", FOLLOWER)
 
 
 @given(st.uuids(), st.uuids())

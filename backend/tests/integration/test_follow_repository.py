@@ -325,7 +325,7 @@ async def test_tg62_c2_a_block_of_another_pair_does_not_block_the_follow(
     sessions: async_sessionmaker[AsyncSession],
     engine: AsyncEngine,
 ) -> None:
-    ada, grace, linus = (await _user(sessions, engine) for _ in range(3))
+    ada, grace, linus = [await _user(sessions, engine) for _ in range(3)]
     await SqlUserBlockRepository(sessions).block(UserBlock.create(ada.id, linus.id))
 
     assert await follows.follow(_follow(ada, grace)) is FollowOutcome.CREATED
@@ -368,7 +368,7 @@ async def test_tg62_c3_counts_have_both_directions_apart(
     sessions: async_sessionmaker[AsyncSession],
     engine: AsyncEngine,
 ) -> None:
-    ada, grace, linus = (await _user(sessions, engine) for _ in range(3))
+    ada, grace, linus = [await _user(sessions, engine) for _ in range(3)]
     await follows.follow(_follow(grace, ada))
     await follows.follow(_follow(linus, ada))
     await follows.follow(_follow(ada, grace))
@@ -459,7 +459,7 @@ async def test_tg62_c3_following_list_has_the_followed_users_not_the_followers(
     sessions: async_sessionmaker[AsyncSession],
     engine: AsyncEngine,
 ) -> None:
-    ada, grace, linus = (await _user(sessions, engine) for _ in range(3))
+    ada, grace, linus = [await _user(sessions, engine) for _ in range(3)]
     await follows.follow(_follow(ada, grace, minutes=1))
     await follows.follow(_follow(linus, ada, minutes=2))
 
@@ -473,7 +473,7 @@ async def test_tg62_c3_is_following_is_the_one_of_the_viewer_not_of_the_owner(
     sessions: async_sessionmaker[AsyncSession],
     engine: AsyncEngine,
 ) -> None:
-    ada, grace, linus, viewer = (await _user(sessions, engine) for _ in range(4))
+    ada, grace, linus, viewer = [await _user(sessions, engine) for _ in range(4)]
     await follows.follow(_follow(grace, ada, minutes=1))
     await follows.follow(_follow(linus, ada, minutes=2))
     await follows.follow(_follow(viewer, grace, minutes=3))
