@@ -22,6 +22,7 @@ Fer que el vídeo de l'APOD funcioni a la web aïllada de `/admin/` (COOP + COEP
 - `test-admin-headers.sh` exigeix `frame-src https://www.youtube.com;` i cap `nasa.gov`.
 - Backend sense canvis: el feed no porta vídeos i l'API passa l'URL tal qual.
 - La prova manual va trobar un defecte de TG-66: `credentialless: ''` no arribava al DOM (React 19 l'elimina). Ara és `true`.
+- La prova de l'autor a Firefox va mostrar que el botó obria `/embed/<id>` i YouTube donava l'error 153: ara obre `/watch?v=<id>`.
 - Prova a Chrome amb l'API E2E efímera, el login de prova i l'export real servit per nginx amb el `static.conf`: YouTube carrega; sense `credentialless` (Firefox simulat) surt el botó, que obre YouTube en pestanya nova; un URL d'`apod.nasa.gov` mostra `apod.mediaError`.
 
 ## Decisions preses
@@ -35,6 +36,7 @@ Fer que el vídeo de l'APOD funcioni a la web aïllada de `/admin/` (COOP + COEP
 - [[nginx-proxy-manager]] i [[frontend]]
 - [[2026-12-09-tg-832-apod-nasa-gov-redirigeix-i-no-es-pot-emmarcar]]
 - [[2026-12-09-tg-832-credentialless-buit-no-arriba-al-dom]]
+- [[2026-12-09-tg-832-l-enllac-obre-la-pagina-d-incrustacio-de-youtube]]
 
 ## Pendent / següents passos
 
