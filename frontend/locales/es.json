@@ -486,6 +486,10 @@
     "ACCOUNT_ALREADY_SUSPENDED": "Esta cuenta ya está suspendida.",
     "ACCOUNT_NOT_SUSPENDABLE": "Una cuenta bloqueada o eliminada no se puede suspender ni reactivar.",
     "INVALID_USER_CURSOR": "La página solicitada no es válida. Vuelve a cargar la lista.",
+    "CANNOT_FOLLOW_SELF": "No puedes seguirte a ti mismo.",
+    "USER_NOT_FOLLOWABLE": "No puedes seguir esta cuenta ahora mismo.",
+    "FOLLOW_BLOCKED": "No puedes seguir a este usuario.",
+    "INVALID_FOLLOW_CURSOR": "No se ha podido cargar la lista. Inténtalo de nuevo.",
     "SUSPENSION_REASON_EMPTY": "El motivo es obligatorio.",
     "SUSPENSION_REASON_TOO_LONG": "El motivo no puede superar los 500 caracteres.",
     "SUPERVISION_INVALID_CURSOR": "No se han podido cargar más eventos. Vuelve a cargar la lista.",
@@ -898,7 +902,8 @@
         "post_delete": "Borrar una publicación",
         "subscription_subscribe": "Seguir un evento",
         "subscription_unsubscribe": "Dejar de seguir un evento",
-        "quiz_answer": "Responder el quiz"
+        "quiz_answer": "Responder el quiz",
+        "follow_set": "Seguir o dejar de seguir"
       }
     }
   },

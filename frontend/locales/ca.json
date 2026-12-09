@@ -486,6 +486,10 @@
     "ACCOUNT_ALREADY_SUSPENDED": "Aquest compte ja està suspès.",
     "ACCOUNT_NOT_SUSPENDABLE": "Un compte bloquejat o eliminat no es pot suspendre ni reactivar.",
     "INVALID_USER_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
+    "CANNOT_FOLLOW_SELF": "No et pots seguir a tu mateix.",
+    "USER_NOT_FOLLOWABLE": "No pots seguir aquest compte ara mateix.",
+    "FOLLOW_BLOCKED": "No pots seguir aquest usuari.",
+    "INVALID_FOLLOW_CURSOR": "No s'ha pogut carregar la llista. Torna-ho a provar.",
     "SUSPENSION_REASON_EMPTY": "El motiu és obligatori.",
     "SUSPENSION_REASON_TOO_LONG": "El motiu no pot passar de 500 caràcters.",
     "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
@@ -898,7 +902,8 @@
         "post_delete": "Esborrar una publicació",
         "subscription_subscribe": "Seguir un esdeveniment",
         "subscription_unsubscribe": "Deixar de seguir un esdeveniment",
-        "quiz_answer": "Respondre el quiz"
+        "quiz_answer": "Respondre el quiz",
+        "follow_set": "Seguir o deixar de seguir"
       }
     }
   },

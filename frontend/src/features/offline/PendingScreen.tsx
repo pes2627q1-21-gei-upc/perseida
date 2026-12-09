@@ -15,8 +15,9 @@ const STALE_WRITE = 'STALE_WRITE';
 
 /** What the person wrote, to tell two operations of the same kind apart. */
 function detailOf({ payload }: OutboxEntry): string | undefined {
-  return [payload.title, payload.text].find((value) => typeof value === 'string') as
-    string | undefined;
+  return [payload.title, payload.text, payload.display_name].find(
+    (value) => typeof value === 'string',
+  ) as string | undefined;
 }
 
 /**

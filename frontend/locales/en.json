@@ -486,6 +486,10 @@
     "ACCOUNT_ALREADY_SUSPENDED": "This account is already suspended.",
     "ACCOUNT_NOT_SUSPENDABLE": "A blocked or deleted account can't be suspended or reactivated.",
     "INVALID_USER_CURSOR": "The requested page isn't valid. Please reload the list.",
+    "CANNOT_FOLLOW_SELF": "You can't follow yourself.",
+    "USER_NOT_FOLLOWABLE": "You can't follow this account right now.",
+    "FOLLOW_BLOCKED": "You can't follow this user.",
+    "INVALID_FOLLOW_CURSOR": "We couldn't load the list. Please try again.",
     "SUSPENSION_REASON_EMPTY": "The reason is required.",
     "SUSPENSION_REASON_TOO_LONG": "The reason can't be longer than 500 characters.",
     "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
@@ -898,7 +902,8 @@
         "post_delete": "Delete a post",
         "subscription_subscribe": "Follow an event",
         "subscription_unsubscribe": "Unfollow an event",
-        "quiz_answer": "Answer the quiz"
+        "quiz_answer": "Answer the quiz",
+        "follow_set": "Follow or unfollow"
       }
     }
   },
