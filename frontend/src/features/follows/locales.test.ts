@@ -72,6 +72,9 @@ const REQUIRED = [
   'counts.followers_other',
   'counts.following_one',
   'counts.following_other',
+  'card.viewProfile',
+  'card.close',
+  'card.title',
 ];
 
 describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
@@ -101,6 +104,7 @@ describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
     'unfollow.confirmTitle',
     'announce.followed',
     'announce.unfollowed',
+    'card.title',
   ])('%s says the name of the user', (key) => {
     expect(texts.ca[key]).toContain('{{name}}');
   });
@@ -116,6 +120,25 @@ describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
       'announce.followed': 'Ara segueixes {{name}}',
       'announce.unfollowed': 'Has deixat de seguir {{name}}',
       pending: "S'enviarà quan hi hagi connexió",
+    });
+  });
+
+  // TG-62 (PR 4b): the quick card of a user.
+  it('has the texts of the quick card of a user in the three languages', () => {
+    expect(texts.ca).toMatchObject({
+      'card.viewProfile': 'Veure perfil',
+      'card.close': 'Tanca',
+      'card.title': 'Targeta de {{name}}',
+    });
+    expect(texts.es).toMatchObject({
+      'card.viewProfile': 'Ver perfil',
+      'card.close': 'Cerrar',
+      'card.title': 'Tarjeta de {{name}}',
+    });
+    expect(texts.en).toMatchObject({
+      'card.viewProfile': 'View profile',
+      'card.close': 'Close',
+      'card.title': "{{name}}'s card",
     });
   });
 });
