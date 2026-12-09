@@ -43,6 +43,13 @@ Quatre cicles TDD més, cada `test:` en vermell abans del seu `fix:`, i un refac
 
 Decisions de la persona responsable: recordar l'últim veredicte per missatge, anunciar només el pas a revisió i crear una tasca de Taiga per moure `ModerationNote` i `moderationStatus.ts` a `src/shared`.
 
+### Segona review i rebase sobre `develop` (09/12/2026)
+
+- **Anunci del pas a `approved` (`oorbea`):** no s'afegeix. La decisió es manté: només s'anuncia l'entrada a `in_review`, perquè `approved` és l'estat normal d'un missatge i no mostra cap nota; anunciar-lo faria sorollar el lector de pantalla a cada missatge propi. Ja és a [[frontend#Estat de moderació al client (TG-81, tasca 7/8)]].
+- **Rebase sobre TG-66:** el xat ja no envia des dels *hooks* (TG-792, [[0046-xat-a-la-cua-persistent-del-client]]), de manera que el canvi de l'ack ha passat als executors de la cua: `chat.message` i `dm.message` tornen `moderation_status` i `useLiveConversation` el llegeix de l'esdeveniment `sent`. Els tests de `sendMessage` d'aquesta capa s'han reescrit sobre la cua.
+- **`CHAT_MESSAGE_REJECTED`:** TG-66 hi havia afegit usos nous (la llista de codis permanents de `queuedMessages.ts` i proves de l'outbox); s'han tret també, perquè el backend ja no l'envia.
+- **`409 STALE_WRITE` de les edicions concurrents (capa 4/8):** no cal canvi al client. El motor de la cua ja tracta aquest codi com un conflicte (`failed` fins que la persona el descarta, la memòria cau pren la publicació del servidor), així que una edició no es perd en silenci.
+
 ## Decisions preses
 
 Les ha preses la persona responsable (pla de la tasca #713 i review):
