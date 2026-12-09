@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
+from app.domain.posts.votes import PhotoTally, PhotoVote
 
 
 class PostRepository(Protocol):
@@ -107,4 +108,28 @@ class PostImageStore(Protocol):
         Raises:
             ExternalServiceError: if the file cannot be removed.
         """
+        ...
+
+
+class PhotoVoteRepository(Protocol):
+    """Storage of the votes for the best photo of each event (TG-67).
+
+    A person has one vote per event: the storage keeps one row per (event, user).
+    Deleting a post deletes its votes.
+    """
+
+    async def cast(self, vote: PhotoVote) -> None:
+        """Store the vote, replacing the one the person had in that event."""
+        ...
+
+    async def withdraw(self, event_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Remove the vote of ``user_id`` in ``event_id``; none is not an error."""
+        ...
+
+    async def tallies(
+        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> list[PhotoTally]:
+        """The votes of each photo of the event that has any, and whether
+        ``viewer_id`` voted it. Posts hidden by moderation or without a photo do
+        not count."""
         ...

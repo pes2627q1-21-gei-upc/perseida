@@ -88,3 +88,40 @@ class PostRow(SQLModel, table=True):
         default=None,
         sa_column=Column(DateTime(timezone=True), nullable=True),
     )
+
+
+class PhotoVoteRow(SQLModel, table=True):
+    """Table ``photo_votes``. The vote of each person for the best photo of an event
+    (TG-67): one per (event, user); deleting the post, the event or the user deletes
+    it."""
+
+    __tablename__ = "photo_votes"
+
+    event_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("astronomical_events.id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    user_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("users.id", ondelete="CASCADE"),
+            primary_key=True,
+            index=True,
+        )
+    )
+    post_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("posts.id", ondelete="CASCADE"),
+            nullable=False,
+            index=True,
+        )
+    )
+    voted_at: datetime = Field(
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
+        )
+    )

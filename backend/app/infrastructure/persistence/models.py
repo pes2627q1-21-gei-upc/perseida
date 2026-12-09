@@ -46,7 +46,10 @@ from app.infrastructure.outings.tables import (  # noqa: E402, F401
     OutingParticipantRow,
     OutingRow,
 )
-from app.infrastructure.posts.tables import PostRow  # noqa: E402, F401
+from app.infrastructure.posts.tables import (  # noqa: E402, F401
+    PhotoVoteRow,
+    PostRow,
+)
 from app.infrastructure.quiz.tables import (  # noqa: E402, F401
     QuizAnswerRow,
     QuizDayRow,
