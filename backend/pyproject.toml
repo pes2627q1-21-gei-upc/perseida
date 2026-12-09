@@ -685,3 +685,18 @@ forbidden_modules = [
     "app.application.supervision",
     "app.application.users",
 ]
+
+[[tool.importlinter.contracts]]
+# ADR-0016: the modules of a layer do not import each other. The chat, the direct chat
+# and the posts enqueue their content for moderation inside their own transaction
+# through the queue table of app.infrastructure.persistence, not through the moderation
+# module (TG-81, review of the PR of task 3/8).
+name = "The content infrastructure does not import the moderation one"
+type = "forbidden"
+source_modules = [
+    "app.infrastructure.chat",
+    "app.infrastructure.direct_chat",
+    "app.infrastructure.posts",
+]
+forbidden_modules = ["app.infrastructure.moderation"]
+allow_indirect_imports = true
