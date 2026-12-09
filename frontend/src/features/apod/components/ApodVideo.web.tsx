@@ -15,6 +15,15 @@ import { QuietButton } from '../../../shared/ui/QuietButton';
 const ALLOWED_VIDEO_HOSTS = ['www.youtube.com'];
 
 /**
+ * The embed page only works inside a frame (as a page YouTube answers error 153): a link to the
+ * video goes to its watch page (TG-832). The host was already checked against the allowlist.
+ */
+function watchUrl(url: string): string {
+  const id = /^\/embed\/([\w-]+)/.exec(new URL(url).pathname)?.[1];
+  return id ? `https://www.youtube.com/watch?v=${id}` : url;
+}
+
+/**
  * The page is cross-origin isolated (COEP credentialless, TG-66) but the browser has no
  * `credentialless` iframes (Firefox): the player would stay blocked (TG-832). Safari is not
  * isolated, so it keeps the frame.
@@ -59,7 +68,7 @@ export function ApodVideo({ url, label, onError }: Props) {
           label={t('apod.openVideo')}
           accessibilityLabel={`${t('apod.openVideo')}: ${label}`}
           onPress={() => {
-            Linking.openURL(url).catch(() => undefined);
+            Linking.openURL(watchUrl(url)).catch(() => undefined);
           }}
         />
       </View>
