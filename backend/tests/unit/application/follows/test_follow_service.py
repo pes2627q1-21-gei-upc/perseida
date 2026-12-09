@@ -10,11 +10,12 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
+
 from app.application.follows.errors import INVALID_FOLLOW_CURSOR
 from app.application.follows.follow_service import FollowService
-
 from app.application.shared.cursor import decode_cursor
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.domain.achievements.models import (
@@ -604,3 +605,30 @@ async def test_tg62_c3_public_stats_of_oneself_is_never_following() -> None:
         1,
         False,
     )
+
+
+class _SingleLookupRepository(InMemoryFollowRepository):
+    """Counts is_following and fails if the whole followed list is read."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.lookups: list[tuple[uuid.UUID, uuid.UUID]] = []
+
+    async def following_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
+        raise AssertionError("public_stats must not read the whole followed list")
+
+    async def is_following(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> bool:
+        self.lookups.append((follower_id, followed_id))
+        return await super().is_following(follower_id, followed_id)
+
+
+async def test_tg62_c3_public_stats_uses_is_following_not_the_followed_list() -> None:
+    repo = _SingleLookupRepository([ADA, GRACE], follows=[_follow(ADA, GRACE)])
+    service = FollowService(repo, InMemoryUserRepository(ADA, GRACE), FakeActivityLog())
+
+    stats = await service.public_stats(ADA.google_sub, GRACE.id)
+
+    assert stats.is_following is True
+    assert repo.lookups == [(ADA.id, GRACE.id)]
