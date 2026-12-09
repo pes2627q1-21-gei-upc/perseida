@@ -57,6 +57,7 @@ export function ApodVideo({ url, label, onError }: Props) {
       <View style={styles.center}>
         <QuietButton
           label={t('apod.openVideo')}
+          accessibilityLabel={`${t('apod.openVideo')}: ${label}`}
           onPress={() => {
             Linking.openURL(url).catch(() => undefined);
           }}
