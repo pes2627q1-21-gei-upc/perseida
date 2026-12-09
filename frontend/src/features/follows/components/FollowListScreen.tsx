@@ -132,7 +132,7 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
               accessibilityLabel={t('follows.list.loadingMore')}
               color={theme.colors.text.primary}
             />
-          ) : null
+          ) : undefined
         }
         contentContainerStyle={[styles.rows, padding]}
       />
