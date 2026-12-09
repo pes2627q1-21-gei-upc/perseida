@@ -52,6 +52,14 @@ def test_tg96_image_migration_follows_event_technical_data() -> None:
     assert migration.down_revision == "73b992c432d4"
 
 
+def test_tg67_photo_votes_migration_follows_the_lww_columns() -> None:
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("a7e3c9b5d214")
+
+    assert migration is not None
+    assert migration.down_revision == "f3c6a9d2e481"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",
