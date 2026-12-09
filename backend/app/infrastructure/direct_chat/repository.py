@@ -28,6 +28,7 @@ from app.infrastructure.direct_chat.tables import (
     DirectMessageRow,
     UserBlockRow,
 )
+from app.infrastructure.follows.tables import FollowRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.users.tables import UserRow
 
@@ -380,6 +381,20 @@ class SqlUserBlockRepository:
             async with self._session_factory() as session:
                 await lock_pair(session, user_block.blocker_id, user_block.blocked_id)
                 await session.execute(statement)
+                # Blocking ends the follows of the pair in both directions; unblocking
+                # does not bring them back (TG-62).
+                await session.execute(
+                    delete(FollowRow).where(
+                        tuple_(
+                            col(FollowRow.follower_id), col(FollowRow.followed_id)
+                        ).in_(
+                            [
+                                (user_block.blocker_id, user_block.blocked_id),
+                                (user_block.blocked_id, user_block.blocker_id),
+                            ]
+                        )
+                    )
+                )
                 pair_conversation = select(col(DirectConversationRow.id)).where(
                     col(DirectConversationRow.user_a_id)
                     == min(user_block.blocker_id, user_block.blocked_id),
