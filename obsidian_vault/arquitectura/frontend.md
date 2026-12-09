@@ -314,6 +314,9 @@ Client de [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; la sala é
 
 SQLite local com a outbox i cache de lectura, sincronitzats més tard amb política **last-write-wins** ([[0011-client-offline-sqlite-last-write-wins]]).
 
+> [!note] Publicacions amb foto (TG-96)
+> No passen per la cua, que només desa JSON: s'envien al moment i, sense connexió, fallen amb l'error de xarxa i el formulari les conserva. Les publicacions només de text sí que s'encuen.
+
 TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt el backend (`client_id` i `client_updated_at`, 409 `STALE_WRITE`, [[api#Escriptures sense connexió (TG-66)]]) i la web: `expo-sqlite` 58.0.18, `.wasm` com a asset de Metro i les capçaleres COOP/COEP al servidor de desenvolupament (`metro.config.js`) i a [[nginx-proxy-manager#Aïllament entre orígens per a expo-sqlite (TG-66)]]. El codi offline de l'app (`shared/offline`) arriba a les PR 2a a 5.
 
 **PR 2a (tasca #789: base, connexió, bàner i esborrat) i PR 2b (tasca #790: motor de la cua, `useOutboxSync` i `useCurrentUser(enabled)`).** Tot és a `src/shared/offline/`, que no importa res de `features/`:
@@ -342,6 +345,36 @@ TG-66 (en curs, 5 PR apilades; la 2 es parteix en 2a i 2b). La PR 1 deixa a punt
   - La migració v1 és idempotent (`CREATE TABLE IF NOT EXISTS`, `user_version < 1`). Un error en obrir la base no la deixa memoritzada, i la pròxima obertura ho torna a provar.
 - **`useOutboxSync(userId)`:** buida la cua en arrencar, quan es recupera la connexió i quan l'app torna al primer pla. El `userId` surt de `useCurrentUser(isReady)`. Fins que la PR 5 persisteixi la cache, una arrencada en fred sense xarxa no té `userId` (decisió de Raquel, 04/12/2026).
 - **Tests:** hi ha `__mocks__/expo-sqlite.js` (sobre el `node:sqlite` de Node) i `__mocks__/expo-network.ts`, activats amb `jest.mock` a `jest.setup.js`. Els tests de propietats de la cua són amb fast-check 4.11.0.
+
+**PR 3 (tasca #791): escriptures sense connexió.** Sortides (crear, editar i esborrar), publicacions (crear, editar i esborrar), subscripcions (seguir i deixar de seguir) i resposta al quiz.
+
+- **Envia o encua** (`features/offline/sendOrQueue.ts`): amb connexió es crida l'API com abans. S'encua (`enqueue`) si no hi ha connexió o si la crida directa falla amb un `AppError` de `kind: 'network'`. En aquest cas surt el toast `offline.saved` i `mutateAsync` resol `null` (decisió de Raquel, 04/12/2026).
+  - Les mutacions d'escriptura porten `networkMode: 'always'`. Si no, TanStack les deixa aturades sense connexió i no s'arriba a encuar res.
+  - Si no hi ha la persona a la cache (`currentUserKeys.me()`), no s'encua: la crida va directa i, sense xarxa, falla de seguida amb l'error de xarxa. Abans, la mutació quedava en pausa. Només passa en una arrencada en fred sense xarxa, i és un límit acceptat fins a la PR 5, que persisteix la cache (decisió de Raquel, 05/12/2026).
+  - Si s'encua amb connexió (la crida directa ha fallat per xarxa), `sendOrQueue` crida `drain()` de seguida, perquè cap pas a `online` no ho faria. Quan la mutació resol `null`, els hooks no invaliden res, perquè el refetch no esborri l'optimista (decisió de l'agent, després de la revisió).
+- **Idempotència i last-write-wins:**
+  - les creacions generen un `client_id` (`Crypto.randomUUID()` d'`expo-crypto`) en fer l'acció, i el reutilitzen si la crida directa falla i s'encua;
+  - les edicions i els esborrats envien `client_updated_at` (l'hora del dispositiu en fer l'acció), també amb connexió.
+- **Optimista:** l'edició i l'esborrat es veuen de seguida a la cache. Una creació no s'afegeix a cap llista: la llista de pendents arriba a la PR 5.
+  - Una sortida creada sense connexió torna enrere, a la pantalla anterior o a `/outings` (decisió de Raquel).
+  - Les subscripcions mantenen el canvi optimista quan s'encuen, i l'`onSettled` no invalida res si el resultat és `null`. Si el darrer toggle queda a la cua, els anteriors no es refresquen fins que l'executor l'envia i invalida. Mentrestant, la cache ja mostra l'estat optimista correcte (decisió de l'agent).
+- **Quiz:**
+  - sense connexió, la resposta queda triada i surt `offline.quizSaved` a la mateixa pantalla, amb les opcions i el botó desactivats;
+  - quan la cua l'envia, el resultat entra a la cache;
+  - amb `QUIZ_EXPIRED`, `QUIZ_ALREADY_ANSWERED` o `QUIZ_QUESTION_MISMATCH`, l'operació queda `failed` i el quiz es torna a carregar.
+- **Rebuig definitiu:** quan una operació queda `failed`, el motor invalida les consultes de l'executor, i el canvi optimista es desfà sense esperar que la persona la descarti (review de la PR #248, 08/12/2026).
+- **Publicacions amb foto:** no passen per la cua. És una excepció al criteri 2, confirmada per Raquel el 08/12/2026 (review de la PR #248).
+- **Executors:** cada feature té un `outbox.ts` amb `register*Executors()`, que es crida un sol cop des del layout `(app)`. `send` crida la mateixa API, i `invalidates` porta les claus que ja invalidaven els `onSuccess`. `onStale` posa `current` a la cache. En un `*.delete`, a més, invalida la llista, perquè el recurs hi torni. Si `current` no té `id`, invalida en lloc d'escriure a la cache.
+- **Quiz i pregunta nova:** l'estat «desat» només s'aplica a la pregunta que es va respondre. Si arriba una pregunta nova, es pot tornar a respondre.
+- **`currentUserKeys`:** viu al seu propi mòdul (`features/auth/currentUserKeys.ts`). Així, `sendOrQueue` no depèn del mòdul del hook, i els tests que el mockegen (p. ex. `EventSheet.subscription.test.tsx`, TG-666) continuen funcionant (decisió de l'agent).
+- **Toast global** (`shared/ui/Toast.tsx`, `showToast(text)` i `ToastHost` al layout `(app)`). Decisió de Raquel, 04/12/2026:
+  - vidre `GlassPanel` a baix, a sobre de la barra de pestanyes, amb la icona `CloudCheck`;
+  - desapareix sol als 4 s o en tocar-lo, i té regió viva `polite`/`status`, amb anunci a iOS;
+  - amb «reduir moviment» no s'anima;
+  - no porta cap text d'ajuda per tancar-lo, perquè és un missatge d'estat que ja llegeix el lector de pantalla;
+  - risc acceptat de WCAG 2.2.1 (temps ajustable) fins a la PR 5: el missatge desapareix als 4 s i encara no hi ha cap llista de pendents on tornar-lo a consultar (decisió de Raquel, 05/12/2026);
+  - a les pantalles sense barra de pestanyes queda a la mateixa alçada (decisions de l'agent).
+- **Textos:** `offline.saved` i `offline.quizSaved` (ca, es i en), aprovats per Raquel.
 
 ## Panell d'administració
 

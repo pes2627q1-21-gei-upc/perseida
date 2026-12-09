@@ -860,7 +860,9 @@
     "title": "Pregunta del dia"
   },
   "offline": {
-    "banner": "Sense connexió. El que facis es desarà i s'enviarà quan tornis a tenir xarxa."
+    "banner": "Sense connexió. El que facis es desarà i s'enviarà quan tornis a tenir xarxa.",
+    "saved": "Desat. S'enviarà quan tornis a tenir connexió.",
+    "quizSaved": "Resposta desada. Veuràs el resultat quan tinguis connexió."
   },
   "notifications": {
     "categories": {

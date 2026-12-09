@@ -152,7 +152,7 @@ describe('post mutations', () => {
 
     const post = calls.find((call) => call.method === 'POST');
     expect(post?.url.pathname).toBe(`/api/events/${EVENT_ID}/posts`);
-    expect(post?.body).toEqual({ text: 'Es veu Júpiter' });
+    expect(post?.body).toEqual({ text: 'Es veu Júpiter', client_id: expect.any(String) });
     expect(post?.auth).toBe('Bearer access-1');
     // The mutation state reaches the hook asynchronously after mutateAsync settles.
     await waitFor(() => expect(result.current.data).toEqual(created));
@@ -171,7 +171,7 @@ describe('post mutations', () => {
 
     expect(calls[0]?.method).toBe('PATCH');
     expect(calls[0]?.url.pathname).toBe(`/api/posts/${POST_ID}`);
-    expect(calls[0]?.body).toEqual({ text: 'Corregit' });
+    expect(calls[0]?.body).toEqual({ text: 'Corregit', client_updated_at: expect.any(String) });
     expect(calls[0]?.auth).toBe('Bearer access-1');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: postKeys.list(EVENT_ID) });
   });

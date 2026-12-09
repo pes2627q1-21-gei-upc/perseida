@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
+import { mockUserProfile } from '../../../../__mocks__/profile';
 import {
   answeredQuestion,
   nextQuizQuestion,
@@ -12,7 +13,9 @@ import {
   wrongResult,
 } from '../../../../__mocks__/quiz';
 import QuizRoute from '../../../app/(app)/quiz';
+import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
+import { quizKeys } from '../hooks/useQuiz';
 
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -297,6 +300,93 @@ describe('Quiz screen', () => {
 
     expect(await screen.findByRole('header', { name: "L'has encertada!" })).toBeTruthy();
     expect(await postedBodies(fetchSpy)).toHaveLength(2);
+  });
+
+  it('TG-66 without connection keeps the chosen option and says the answer was saved', async () => {
+    const fetchSpy = mockApi(
+      [() => jsonResponse(quizQuestion)],
+      [() => jsonResponse(rightResult, 201)],
+    );
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+    await fireEvent.press(option('Venus'));
+
+    try {
+      onlineManager.setOnline(false);
+      await fireEvent.press(screen.getByRole('button', { name: SUBMIT }));
+
+      expect(
+        await screen.findByText('Resposta desada. Veuràs el resultat quan tinguis connexió.'),
+      ).toBeTruthy();
+      expect(option('Venus')).toBeChecked();
+      expect(await postedBodies(fetchSpy)).toEqual([]);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('TG-66 a new question after an answer saved for later can be answered, without the notice', async () => {
+    mockApi([() => jsonResponse(quizQuestion)], [() => jsonResponse(rightResult, 201)]);
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+    await fireEvent.press(option('Venus'));
+
+    try {
+      onlineManager.setOnline(false);
+      await fireEvent.press(screen.getByRole('button', { name: SUBMIT }));
+      await screen.findByText('Resposta desada. Veuràs el resultat quan tinguis connexió.');
+
+      // A new UTC day: the question of the day changes.
+      await act(async () => {
+        client.setQueryData(quizKeys.today('ca'), nextQuizQuestion);
+      });
+
+      expect(await screen.findByText(nextQuizQuestion.statement)).toBeTruthy();
+      expect(
+        screen.queryByText('Resposta desada. Veuràs el resultat quan tinguis connexió.'),
+      ).toBeNull();
+      for (const text of nextQuizQuestion.options) {
+        expect(option(text)).toBeEnabled();
+      }
+      await fireEvent.press(option('Saturn'));
+      expect(option('Saturn')).toBeChecked();
+      expect(screen.getByRole('button', { name: SUBMIT })).toBeEnabled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('TG-66 once the answer is saved for later, it stays chosen and nothing can be sent again', async () => {
+    const fetchSpy = mockApi(
+      [() => jsonResponse(quizQuestion)],
+      [() => jsonResponse(rightResult, 201)],
+    );
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    await renderScreen();
+    await screen.findByText(quizQuestion.statement);
+    await fireEvent.press(option('Venus'));
+
+    try {
+      onlineManager.setOnline(false);
+      await fireEvent.press(screen.getByRole('button', { name: SUBMIT }));
+      await screen.findByText('Resposta desada. Veuràs el resultat quan tinguis connexió.');
+
+      expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
+      for (const text of quizQuestion.options) {
+        expect(option(text)).toBeDisabled();
+      }
+
+      await fireEvent.press(option('Mart'));
+      await fireEvent.press(screen.getByRole('button', { name: SUBMIT }));
+
+      expect(option('Venus')).toBeChecked();
+      expect(option('Mart')).not.toBeChecked();
+      expect(await postedBodies(fetchSpy)).toEqual([]);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('TG-61 c7 shows a translated error with a retry when the question cannot be loaded', async () => {

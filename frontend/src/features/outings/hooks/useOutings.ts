@@ -1,4 +1,6 @@
 import {
+  type InfiniteData,
+  type QueryClient,
   type UseInfiniteQueryResult,
   useInfiniteQuery,
   useQueries,
@@ -9,8 +11,10 @@ import {
 import { useEffect } from 'react';
 
 import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import type { AppError } from '../../../shared/errors';
 import { chatKeys } from '../../chat/hooks/useChat';
+import { newClientId, sendOrQueue, whenSent } from '../../offline/sendOrQueue';
 import {
   createOuting,
   deleteOuting,
@@ -98,27 +102,93 @@ function useRefreshOutings() {
   return () => queryClient.invalidateQueries({ queryKey: outingKeys.all });
 }
 
+/** The outing is no longer shown: out of its detail and of every list (TG-66, deleted offline). */
+function forgetOuting(client: QueryClient, id: string) {
+  client.removeQueries({ queryKey: outingKeys.detail(id), exact: true });
+  for (const [queryKey] of client.getQueriesData({ queryKey: [...outingKeys.all, 'list'] })) {
+    patchQueryData<InfiniteData<OutingPage>>(
+      client,
+      queryKey,
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            outings: page.outings.filter((outing) => outing.id !== id),
+          })),
+        },
+    );
+  }
+}
+
+/**
+ * The writes go to the API with connection and to the outbox without it (TG-66): then they
+ * resolve null. The client_id makes a create sent twice (a retry) create it only once.
+ */
 export function useCreateOuting() {
+  const client = useQueryClient();
   const refresh = useRefreshOutings();
-  return useMutation<Outing, AppError, OutingDraft>({
-    mutationFn: createOuting,
-    onSuccess: refresh,
+  return useMutation<Outing | null, AppError, OutingDraft>({
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
+    mutationFn: (draft) => {
+      const clientId = newClientId();
+      const payload = { ...draft, client_id: clientId };
+      return sendOrQueue(
+        client,
+        { kind: 'outing.create', resourceKey: clientId, payload, idempotencyKey: clientId },
+        () => createOuting(payload),
+      );
+    },
+    onSuccess: whenSent(refresh),
   });
 }
 
+/** Kept offline, the changes show in the detail at once. */
 export function useUpdateOuting(id: string) {
+  const client = useQueryClient();
   const refresh = useRefreshOutings();
-  return useMutation<Outing, AppError, OutingChanges>({
-    mutationFn: (changes) => updateOuting(id, changes),
-    onSuccess: refresh,
+  return useMutation<Outing | null, AppError, OutingChanges>({
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
+    mutationFn: async (changes) => {
+      const payload = { ...changes, client_updated_at: new Date().toISOString() };
+      const updated = await sendOrQueue(
+        client,
+        { kind: 'outing.update', resourceKey: id, payload },
+        () => updateOuting(id, payload),
+      );
+      if (updated === null) {
+        patchQueryData<Outing>(
+          client,
+          outingKeys.detail(id),
+          (outing) => outing && { ...outing, ...changes },
+        );
+      }
+      return updated;
+    },
+    onSuccess: whenSent(refresh),
   });
 }
 
+/** Kept offline, the outing goes out of its detail and the lists at once. */
 export function useDeleteOuting() {
+  const client = useQueryClient();
   const refresh = useRefreshOutings();
-  return useMutation<void, AppError, string>({
-    mutationFn: deleteOuting,
-    onSuccess: refresh,
+  return useMutation<void | null, AppError, string>({
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
+    mutationFn: async (id) => {
+      const clientUpdatedAt = new Date().toISOString();
+      const deleted = await sendOrQueue(
+        client,
+        { kind: 'outing.delete', resourceKey: id, payload: { client_updated_at: clientUpdatedAt } },
+        () => deleteOuting(id, clientUpdatedAt),
+      );
+      if (deleted === null) forgetOuting(client, id);
+      return deleted;
+    },
+    onSuccess: whenSent(refresh),
   });
 }
 

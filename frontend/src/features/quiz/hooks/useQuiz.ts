@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import type { Language } from '../../../shared/i18n';
+import { sendOrQueue } from '../../offline/sendOrQueue';
 import {
   answerQuizToday,
   getQuizToday,
@@ -25,7 +26,7 @@ export const QUESTION_CHANGED_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /** After these errors the cached question is out of date and is loaded again. */
-const RELOAD_CODES: ReadonlySet<string> = new Set([
+export const RELOAD_CODES: ReadonlySet<string> = new Set([
   ...QUESTION_CHANGED_CODES,
   'QUIZ_ALREADY_ANSWERED',
 ]);
@@ -77,12 +78,23 @@ export function useQuizToday(lang: Language) {
  * Sends the answer. On success the result goes into the cached question, so the screen
  * shows it without a new request; the other languages are marked stale. After
  * QUIZ_EXPIRED, QUIZ_QUESTION_MISMATCH or QUIZ_ALREADY_ANSWERED the question is reloaded.
+ * Without connection, or when the call fails for the network, the answer goes to the outbox and
+ * resolves null (TG-66): the result comes when the outbox sends it, and the screen says so.
  */
 export function useAnswerQuiz(lang: Language) {
   const client = useQueryClient();
-  return useMutation<QuizResult, AppError, QuizAnswer>({
-    mutationFn: (answer) => answerQuizToday(lang, answer),
+  return useMutation<QuizResult | null, AppError, QuizAnswer>({
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
+    mutationFn: (answer) =>
+      sendOrQueue(
+        client,
+        { kind: 'quiz.answer', resourceKey: null, payload: { lang, ...answer } },
+        () => answerQuizToday(lang, answer),
+        false,
+      ),
     onSuccess: (result) => {
+      if (result === null) return;
       client.setQueryData<QuizToday>(quizKeys.today(lang), (today) =>
         today ? { ...today, result } : today,
       );

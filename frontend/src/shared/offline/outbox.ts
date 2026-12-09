@@ -165,10 +165,15 @@ async function deliver(
     return recordFailure(userId, entry, executor, error);
   }
   await store.remove(userId, entry.id);
+  refresh(entry, executor);
+  return true;
+}
+
+/** Reads again what the operation changed. */
+function refresh(entry: OutboxEntry, executor: OutboxExecutor): void {
   executor.invalidates(entry).forEach((queryKey) => {
     void queryClient.invalidateQueries({ queryKey });
   });
-  return true;
 }
 
 /** Records why the operation failed; false when the drain has to stop. */
@@ -205,6 +210,8 @@ async function recordFailure(
   }
   const errorCode = isAppError(error) ? error.code : INTERNAL_ERROR;
   await store.save({ ...entry, status: 'failed', errorCode });
+  // Refused for good: the optimistic change on screen is undone.
+  refresh(entry, executor);
   return true;
 }
 
