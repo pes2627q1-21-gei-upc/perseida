@@ -21,6 +21,8 @@ Fer que el vídeo de l'APOD funcioni a la web aïllada de `/admin/` (COOP + COEP
 - Si la pàgina és aïllada i el navegador no té iframes `credentialless` (Firefox), hi ha un botó que obre el vídeo en una pestanya nova (`apod.openVideo` a ca/es/en), amb el títol del vídeo al nom accessible.
 - `test-admin-headers.sh` exigeix `frame-src https://www.youtube.com;` i cap `nasa.gov`.
 - Backend sense canvis: el feed no porta vídeos i l'API passa l'URL tal qual.
+- La prova manual va trobar un defecte de TG-66: `credentialless: ''` no arribava al DOM (React 19 l'elimina). Ara és `true`.
+- Prova a Chrome amb l'API E2E efímera, el login de prova i l'export real servit per nginx amb el `static.conf`: YouTube carrega; sense `credentialless` (Firefox simulat) surt el botó, que obre YouTube en pestanya nova; un URL d'`apod.nasa.gov` mostra `apod.mediaError`.
 
 ## Decisions preses
 
@@ -32,11 +34,12 @@ Fer que el vídeo de l'APOD funcioni a la web aïllada de `/admin/` (COOP + COEP
 
 - [[nginx-proxy-manager]] i [[frontend]]
 - [[2026-12-09-tg-832-apod-nasa-gov-redirigeix-i-no-es-pot-emmarcar]]
+- [[2026-12-09-tg-832-credentialless-buit-no-arriba-al-dom]]
 
 ## Pendent / següents passos
 
-- [ ] Prova manual a Chrome i Firefox amb l'export servit per nginx i el `static.conf` real (cal Docker en marxa)
-- [ ] Executar `infra/scripts/test-admin-headers.sh` (Docker)
+- [ ] Prova a Firefox real (a Chrome només s'ha simulat sense `credentialless`)
+- [ ] Botó a 320 px amb zoom del 200 %
 - [ ] PR, review i fusió
 
 ## US de Taiga
