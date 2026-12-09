@@ -1024,7 +1024,7 @@ async def test_tg65_read_does_not_hide_a_send_waiting_for_the_pair_lock(
     messages: DirectMessageRepository,
     sessions: async_sessionmaker[AsyncSession],
 ) -> None:
-    from app.infrastructure.direct_chat.repository import lock_pair
+    from app.infrastructure.persistence.locks import lock_pair
 
     ada, grace = await _pair(sessions)
     conversation, _ = await conversations.get_or_create(ada.id, grace.id)

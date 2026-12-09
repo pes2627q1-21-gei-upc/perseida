@@ -17,10 +17,10 @@ from app.domain.follows.models import (
     FollowPage,
 )
 from app.domain.users.models import AccountStatus
-from app.infrastructure.direct_chat.repository import lock_pair
 from app.infrastructure.direct_chat.tables import UserBlockRow
 from app.infrastructure.follows.tables import FollowRow
 from app.infrastructure.persistence.errors import database_errors
+from app.infrastructure.persistence.locks import lock_pair
 from app.infrastructure.users.tables import UserRow
 
 
