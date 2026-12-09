@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { publicUserKeys } from '../../profile/hooks/usePublicUser';
 import { blockUser, openConversation, unblockUser } from '../api/directChat';
 import { directChatKeys, useBlockUser, useOpenConversation, useUnblockUser } from './useDirectChat';
 
@@ -66,4 +67,38 @@ describe('TG-65 criteria 2, 10 and 12: direct-chat mutations', () => {
       await unmount();
     },
   );
+});
+
+describe('TG-62: blocking removes the follows (the server deletes them)', () => {
+  it('invalidates the own follows and the public profile of the blocked user, and no other profile', async () => {
+    jest.mocked(blockUser).mockResolvedValue(undefined);
+    client.setQueryData(['follows', 'me', 'ids'], [OTHER]);
+    client.setQueryData(['follows', 'me', 'counts'], { followers: 1, following: 1 });
+    client.setQueryData(publicUserKeys.one(OTHER), { id: OTHER });
+    client.setQueryData(publicUserKeys.one('someone-else'), { id: 'someone-else' });
+    const { result, unmount } = await renderHook(() => useBlockUser(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(OTHER);
+    });
+
+    expect(client.getQueryState(['follows', 'me', 'ids'])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['follows', 'me', 'counts'])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(publicUserKeys.one(OTHER))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(publicUserKeys.one('someone-else'))?.isInvalidated).toBe(false);
+    await unmount();
+  });
+
+  it('does not invalidate the follows when blocking fails', async () => {
+    jest.mocked(blockUser).mockRejectedValue(new Error('Synthetic API failure'));
+    client.setQueryData(['follows', 'me', 'ids'], [OTHER]);
+    const { result, unmount } = await renderHook(() => useBlockUser(), { wrapper });
+
+    await act(async () => {
+      await expect(result.current.mutateAsync(OTHER)).rejects.toThrow();
+    });
+
+    expect(client.getQueryState(['follows', 'me', 'ids'])?.isInvalidated).toBe(false);
+    await unmount();
+  });
 });
