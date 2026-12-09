@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -5,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { mockPublicUser, mockUserProfile } from '../../../../__mocks__/profile';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
+import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { PublicProfileScreen } from '../components/PublicProfileScreen';
 
 const SAFE_AREA = {
@@ -24,6 +26,15 @@ jest.mock('../hooks/usePublicUser', () => ({
 jest.mock('../hooks/useUserProfile', () => ({
   useUserProfile: () => mockMe,
 }));
+// The follow button has its own tests; here it is the one of the real component over a stand-in state.
+jest.mock('../../follows/hooks/useFollowState', () => ({
+  useFollowState: () => ({
+    isFollowing: false,
+    isPending: false,
+    isBusy: false,
+    toggle: jest.fn(),
+  }),
+}));
 jest.mock('../../direct-chat/hooks/useDirectChat', () => ({
   useOpenConversation: () => ({ mutateAsync: mockOpen, ...mockOpening }),
 }));
@@ -32,14 +43,22 @@ const onBack = jest.fn();
 const onOpenConversation = jest.fn();
 
 async function renderScreen(userId = mockPublicUser.id) {
+  const client = new QueryClient();
+  // The follow button reads who is signed in, from whichever of the two caches.
+  if (mockMe.data) {
+    client.setQueryData(currentUserKeys.me(), mockMe.data);
+    client.setQueryData(['profile', 'me'], mockMe.data);
+  }
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
-      <PublicProfileScreen
-        userId={userId}
-        onBack={onBack}
-        onOpenConversation={onOpenConversation}
-      />
-    </SafeAreaProvider>,
+    <QueryClientProvider client={client}>
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <PublicProfileScreen
+          userId={userId}
+          onBack={onBack}
+          onOpenConversation={onOpenConversation}
+        />
+      </SafeAreaProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -357,5 +376,121 @@ describe('PublicProfileScreen: languages', () => {
     await renderScreen();
 
     expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+  });
+});
+
+describe('PublicProfileScreen: follow (TG-62, PR 4a)', () => {
+  it('offers «Segueix» before «Enviar missatge»', async () => {
+    await renderScreen();
+
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.props.accessibilityLabel as string);
+    const follow = names.indexOf('Segueix Marta Vidal');
+    const message = names.indexOf('Enviar missatge');
+    expect(follow).toBeGreaterThanOrEqual(0);
+    expect(message).toBeGreaterThan(follow);
+  });
+
+  it('is not offered on my own profile', async () => {
+    mockMe = { data: { ...mockUserProfile, id: mockPublicUser.id }, isPending: false };
+
+    await renderScreen();
+
+    expect(screen.getByRole('header', { name: 'Marta Vidal' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Segueix/ })).toBeNull();
+  });
+
+  it('is not offered until it is known whose profile it is', async () => {
+    mockMe = { data: undefined, isPending: true };
+
+    await renderScreen();
+
+    expect(screen.queryByRole('button', { name: /^Segueix/ })).toBeNull();
+  });
+
+  it('is not offered while the profile loads or fails', async () => {
+    mockPublic = { data: undefined, isPending: true, isError: false, error: null };
+
+    await renderScreen();
+
+    expect(screen.queryByRole('button', { name: /^Segueix/ })).toBeNull();
+  });
+});
+
+describe('PublicProfileScreen: follow counters (TG-62, PR 4a)', () => {
+  /** The closest accessible ancestor of a text: what a screen reader reads as one element. */
+  function readAs(text: string) {
+    let current = screen.getByText(text, { includeHiddenElements: true }).parent;
+    while (current && current.props.accessible !== true) current = current.parent;
+    return current;
+  }
+
+  it('shows the followers and the followed under the name', async () => {
+    await renderScreen();
+
+    expect(screen.getByText('3 seguidors', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByText('2 seguits', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('reads both as one single element for the screen reader', async () => {
+    await renderScreen();
+
+    const row = readAs('3 seguidors');
+    expect(row).not.toBeNull();
+    expect(readAs('2 seguits')).toBe(row);
+  });
+
+  it.each([
+    [0, 0, '0 seguidors', '0 seguits'],
+    [1, 1, '1 seguidor', '1 seguit'],
+    [2, 5, '2 seguidors', '5 seguits'],
+  ])('uses the plural of %i followers and %i followed', async (followers, following, a, b) => {
+    mockPublic = {
+      ...mockPublic,
+      data: { ...mockPublicUser, followers_count: followers, following_count: following },
+    };
+
+    await renderScreen();
+
+    expect(screen.getByText(a, { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByText(b, { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('leaves the row out, instead of showing 0, when the counters are not known', async () => {
+    mockPublic = {
+      ...mockPublic,
+      data: { ...mockPublicUser, followers_count: undefined, following_count: undefined },
+    };
+
+    await renderScreen();
+
+    expect(screen.queryByText(/seguidor/, { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText(/seguit/, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('leaves the row out when the query fails', async () => {
+    mockPublic = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true }),
+    };
+
+    await renderScreen();
+
+    expect(screen.queryByText(/seguidor/, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it.each([
+    ['es', '3 seguidores', '2 seguidos'],
+    ['en', '3 followers', '2 following'],
+  ])('is written in %s', async (language, followers, following) => {
+    await i18n.changeLanguage(language);
+
+    await renderScreen();
+
+    expect(screen.getByText(followers, { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByText(following, { includeHiddenElements: true })).toBeOnTheScreen();
   });
 });
