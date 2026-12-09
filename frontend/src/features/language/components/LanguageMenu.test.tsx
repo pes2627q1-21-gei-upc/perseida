@@ -1,9 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  type StyleProp,
+  StyleSheet,
+  type ViewStyle,
+} from 'react-native';
 
 import { jsonResponse, mockUserProfile, problemResponse } from '../../../../__mocks__/profile';
 import i18n from '../../../shared/i18n';
+import { colors, focusRingShadow } from '../../../shared/theme';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { LanguageMenu } from './LanguageMenu';
 
@@ -233,5 +240,220 @@ describe('LanguageMenu (TG-92)', () => {
     await screen.findByRole('alert');
 
     expect(announce).toHaveBeenCalledTimes(1); // only the change
+  });
+});
+
+// TG-95 criteri 9: on the web (the admin panel) the open list closes with Escape, as the dialogs
+// and the side panel of the map do (WCAG 2.1.1 and 2.1.2). Jest's React Native environment has
+// no DOM: a minimal document records the key listeners, as in EventSheet.test.tsx.
+describe('LanguageMenu with the keyboard on the web (TG-95 criteri 9)', () => {
+  type KeyListener = (event: { key: string }) => void;
+  const realDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let listeners: KeyListener[];
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    listeners = [];
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        addEventListener: jest.fn((type: string, listener: KeyListener) => {
+          if (type === 'keydown') listeners.push(listener);
+        }),
+        removeEventListener: jest.fn((type: string, listener: KeyListener) => {
+          if (type === 'keydown') listeners = listeners.filter((other) => other !== listener);
+        }),
+      },
+    });
+  });
+
+  afterEach(() => {
+    if (realDocument) Object.defineProperty(globalThis, 'document', realDocument);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+
+  const press = async (key: string) =>
+    await act(async () => {
+      for (const listener of [...listeners]) listener({ key });
+    });
+
+  it('TG-95 Criteri 9: Escape closes the open list', async () => {
+    await renderMenu();
+    await openMenu();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+
+    await press('Escape');
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Idioma: CA, Català' })).toBeCollapsed();
+  });
+
+  it('TG-95 Criteri 9: Escape does not change the language', async () => {
+    const fetchSpy = accountAnswers('ca');
+    await renderMenu();
+    await openMenu();
+
+    await press('Escape');
+
+    expect(i18n.language).toBe('ca');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('TG-95 Criteri 9: other keys leave the list open', async () => {
+    await renderMenu();
+    await openMenu();
+
+    await press('Tab');
+
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
+
+  it('stops listening to the keyboard once it is gone', async () => {
+    const { unmount } = await renderMenu();
+    await openMenu();
+
+    await unmount();
+
+    expect(listeners).toHaveLength(0);
+  });
+});
+
+const flat = (style: unknown) => StyleSheet.flatten(style as StyleProp<ViewStyle>) ?? {};
+
+// TG-95 review: in the admin top bar the menu takes its own room in the row (placement inline);
+// only the open list floats, under the button. In the profile card it keeps floating at the top
+// right, as before.
+describe('LanguageMenu placement (TG-95 criteri 3)', () => {
+  // The prop is new: spread so that this file compiles before it exists (TDD, ADR-0028).
+  const inline = { placement: 'inline' } as object;
+
+  async function renderInline() {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <LanguageMenu {...inline} />
+      </QueryClientProvider>,
+    );
+  }
+
+  const root = () => screen.getByRole('button', { name: 'Idioma: CA, Català' }).parent!;
+
+  it('TG-95 Criteri 3: inline, the menu sits in the flow of the bar, not on top of it', async () => {
+    await renderInline();
+
+    expect(flat(root().props.style).position).not.toBe('absolute');
+  });
+
+  it('TG-95 Criteri 3: inline, the open list floats over what is under it', async () => {
+    await renderInline();
+    await openMenu();
+
+    expect(flat(screen.getByLabelText('Idioma').props.style).position).toBe('absolute');
+  });
+
+  // At 360 px the sign-out button wraps under the menu. On the web every View is a stacking
+  // context, so a later sibling is drawn over the open list and takes its taps.
+  it('TG-95 Criteri 9: inline, the menu is drawn over the siblings that come after it', async () => {
+    await renderInline();
+
+    expect(flat(root().props.style).zIndex).toBeGreaterThan(0);
+  });
+
+  it('floats at the top right of the profile card by default', async () => {
+    await renderMenu();
+
+    expect(flat(root().props.style).position).toBe('absolute');
+  });
+});
+
+// TG-95 criteri 8: announceForAccessibility does nothing on the web, so the change is also told
+// by a live region, which every screen reader reads.
+describe('LanguageMenu tells the change in a live region (TG-95 criteri 8)', () => {
+  const isPolite = (props: Record<string, unknown>) =>
+    props.accessibilityLiveRegion === 'polite' || props['aria-live'] === 'polite';
+  let afterTest: (() => void) | undefined;
+
+  afterEach(() => {
+    afterTest?.();
+    afterTest = undefined;
+  });
+
+  it('TG-95 Criteri 8: on the web, after choosing English, a polite live region says it, in English, only to the screen reader', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    // No DOM in Jest: the open menu listens to Escape on this minimal document.
+    const realDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { addEventListener: jest.fn(), removeEventListener: jest.fn() },
+    });
+    afterTest = () => {
+      if (realDocument) Object.defineProperty(globalThis, 'document', realDocument);
+      else Reflect.deleteProperty(globalThis, 'document');
+    };
+    accountAnswers('en');
+    await renderMenu();
+    await openMenu();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
+
+    const message = screen.getByText('Language changed to English');
+    let region: typeof message | null = message;
+    while (region && !isPolite(region.props as Record<string, unknown>)) region = region.parent;
+    expect(region).not.toBeNull();
+    // Visually hidden (sr-only): it must not cover the content until the next tap.
+    expect(flat(region!.props.style)).toEqual(
+      expect.objectContaining({ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }),
+    );
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'TG-95 Criteri 8: on %s the change is only announced, with no text on the screen',
+    async (os) => {
+      jest.replaceProperty(Platform, 'OS', os);
+      accountAnswers('en');
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      announce.mockClear();
+      await renderMenu();
+      await openMenu();
+
+      await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
+
+      expect(screen.queryByText('Language changed to English')).not.toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith('Language changed to English');
+    },
+  );
+});
+
+// TG-95 criteri 9 (WCAG 2.4.7): the keyboard sees where it is, with the ring of the theme, as
+// on QuietButton and the cards of the panel.
+describe('LanguageMenu focus ring (TG-95 criteri 9)', () => {
+  const ring = expect.stringContaining(focusRingShadow(colors.dia.focusRing));
+  const shadow = (element: { props: { style?: unknown } }) => flat(element.props.style).boxShadow;
+
+  it('TG-95 Criteri 9: the button shows the ring when it has the focus and drops it on leaving', async () => {
+    await renderMenu();
+    const button = () => screen.getByRole('button', { name: 'Idioma: CA, Català' });
+    expect(shadow(button())).not.toEqual(ring);
+
+    await fireEvent(button(), 'focus');
+    expect(shadow(button())).toEqual(ring);
+
+    await fireEvent(button(), 'blur');
+    expect(shadow(button())).not.toEqual(ring);
+  });
+
+  it('TG-95 Criteri 9: each language of the list shows the ring when it has the focus', async () => {
+    await renderMenu();
+    await openMenu();
+    const option = () => screen.getByRole('radio', { name: 'English' });
+    expect(shadow(option())).not.toEqual(ring);
+
+    await fireEvent(option(), 'focus');
+    expect(shadow(option())).toEqual(ring);
+    // Only the one with the focus.
+    expect(shadow(screen.getByRole('radio', { name: 'Español' }))).not.toEqual(ring);
+
+    await fireEvent(option(), 'blur');
+    expect(shadow(option())).not.toEqual(ring);
   });
 });

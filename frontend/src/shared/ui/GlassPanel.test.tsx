@@ -74,3 +74,32 @@ describe('GlassPanel', () => {
     },
   );
 });
+
+// TG-95 review: a menu that opens out of the panel (the language of the admin top bar) must not
+// be cut by it. With clip={false} the panel keeps its look but does not hide what overflows.
+describe('GlassPanel clipping (TG-95 criteri 3)', () => {
+  // The prop is new: spread so that this file compiles before it exists (TDD, ADR-0028).
+  const noClip = { clip: false } as object;
+
+  it('TG-95 Criteri 3: with clip={false} neither the wrapper nor the content hides what overflows', async () => {
+    await render(
+      <GlassPanel {...noClip}>
+        <Text>Dins</Text>
+      </GlassPanel>,
+    );
+
+    const { wrapper, content } = layers();
+    expect(wrapper.overflow).not.toBe('hidden');
+    expect(content.overflow).not.toBe('hidden');
+  });
+
+  it('clips its content by default, as every other panel does', async () => {
+    await render(
+      <GlassPanel>
+        <Text>Dins</Text>
+      </GlassPanel>,
+    );
+
+    expect(layers().wrapper.overflow).toBe('hidden');
+  });
+});

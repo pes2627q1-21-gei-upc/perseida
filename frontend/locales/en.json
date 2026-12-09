@@ -445,6 +445,7 @@
     "POST_NOT_FOUND": "This post no longer exists.",
     "POST_TEXT_EMPTY": "Write something before posting.",
     "POST_TEXT_TOO_LONG": "The text can be at most 1,000 characters long.",
+    "PUSH_UNAVAILABLE": "Notifications can't be sent right now. Please try again in a while.",
     "QUIZ_ALREADY_ANSWERED": "You have already answered today's question.",
     "QUIZ_EXPIRED": "This question can no longer be answered: the day has changed.",
     "QUIZ_QUESTION_MISMATCH": "This is no longer today's question.",

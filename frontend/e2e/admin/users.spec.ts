@@ -92,16 +92,17 @@ test('focus follows both steps of the suspension dialog', async ({ page, request
   await expect(reason).toHaveValue('Motiu de prova');
 });
 
-for (const [locale, title] of [
-  ['es', 'Bienvenida al panel de administración de Perseida'],
-  ['en', 'Welcome to the Perseida admin panel'],
+// The language of the account (Catalan for the seeded admin) wins over the one of the browser
+// (useStartupLanguage), so the test chooses the language in the menu, as a person would.
+for (const [name, title] of [
+  ['Español', 'Bienvenida al panel de administración de Perseida'],
+  ['English', 'Welcome to the Perseida admin panel'],
 ] as const) {
-  test.describe(locale, () => {
-    test.use({ locale });
-    test('renders translated panel text', async ({ page, request }) => {
-      await login(page, request, 'admin');
-      await page.goto('/admin/panel');
-      await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    });
+  test(`renders translated panel text in ${name}`, async ({ page, request }) => {
+    await login(page, request, 'admin');
+    await page.goto('/admin/panel');
+    await page.getByRole('button', { name: /^Idioma:/ }).click();
+    await page.getByRole('radio', { name }).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
   });
 }
