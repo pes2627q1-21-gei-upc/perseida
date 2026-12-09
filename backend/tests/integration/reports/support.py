@@ -207,15 +207,18 @@ async def insert_outing(
 
 
 async def insert_post(
-    connection: AsyncConnection, user_id: uuid.UUID, message: str
+    connection: AsyncConnection,
+    user_id: uuid.UUID,
+    message: str,
+    image_path: str | None = None,
 ) -> uuid.UUID:
     event_id = await insert_event(connection)
     result = await connection.execute(
         text(
-            "INSERT INTO posts (event_id, user_id, text)"
-            " VALUES (:event, :user, :text) RETURNING id"
+            "INSERT INTO posts (event_id, user_id, text, image_path)"
+            " VALUES (:event, :user, :text, :image) RETURNING id"
         ),
-        {"event": event_id, "user": user_id, "text": message},
+        {"event": event_id, "user": user_id, "text": message, "image": image_path},
     )
     post_id: uuid.UUID = result.scalar_one()
     return post_id
