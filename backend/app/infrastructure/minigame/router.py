@@ -89,6 +89,12 @@ class ChallengeResultResponse(BaseModel):
     challenger_score: int = Field(..., ge=0, le=ROUND_SIZE)
     opponent_score: int = Field(..., ge=0, le=ROUND_SIZE)
     winner_id: uuid.UUID | None = Field(..., description="Guanyador, o null si empaten")
+    challenger_untimed: bool = Field(
+        ..., description="Qui ha reptat ha jugat sense límit de temps"
+    )
+    opponent_untimed: bool = Field(
+        ..., description="Qui ha estat reptat ha jugat sense límit de temps"
+    )
 
 
 def _result(
@@ -96,10 +102,13 @@ def _result(
 ) -> ChallengeResultResponse | None:
     if result is None:
         return None
+    untimed = {play.user_id for play in challenge.plays if play.untimed}
     return ChallengeResultResponse(
         challenger_score=result.scores[challenge.challenger_id],
         opponent_score=result.scores[challenge.opponent_id],
         winner_id=result.winner_id,
+        challenger_untimed=challenge.challenger_id in untimed,
+        opponent_untimed=challenge.opponent_id in untimed,
     )
 
 

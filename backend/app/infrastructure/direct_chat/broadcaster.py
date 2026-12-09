@@ -7,7 +7,7 @@ from typing import Protocol
 
 from app.application.shared.error_codes import PUBSUB_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
-from app.domain.direct_chat.models import DirectMessage
+from app.domain.direct_chat.models import DirectMessage, DirectMessageKind
 from app.domain.realtime.models import Frame, FrameType, direct_user_channel
 
 
@@ -29,6 +29,10 @@ class DirectMessagePubSubBroadcaster:
     ) -> int:
         # A live message is never hidden (TG-740): the frame keeps its fields.
         data = message.model_dump(mode="json", exclude={"client_message_id", "hidden"})
+        # A text message keeps the frame it always had; only the minigame ones
+        # (TG-97) carry their kind and challenge.
+        if message.kind is DirectMessageKind.TEXT:
+            del data["kind"], data["minigame_challenge_id"]
         frame = Frame(type=FrameType.DM_MESSAGE, payload=data)
         envelope = json.dumps(
             {"from": origin, "frame": frame.model_dump(mode="json", exclude_none=True)}

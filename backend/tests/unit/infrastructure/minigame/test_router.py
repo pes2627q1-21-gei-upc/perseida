@@ -58,6 +58,7 @@ from tests.fakes.minigame import (
     FakeChallengeAudience,
     FakeQuestionBank,
     InMemoryChallengeRepository,
+    RecordingAnnouncer,
 )
 from tests.fakes.users import InMemoryUserRepository
 
@@ -98,6 +99,7 @@ class World:
             self.repo,
             FakeChallengeAudience((CHALLENGER_ID, OPPONENT_ID)),
             self.log,
+            announcer=RecordingAnnouncer(),
             clock=lambda: self.now,
             rng=random.Random(5),
         )
@@ -374,7 +376,7 @@ async def test_c3_once_both_have_played_the_result_comes_back(
                 Play(
                     user_id=OPPONENT_ID,
                     started_at=CREATED_AT,
-                    untimed=False,
+                    untimed=True,
                     answers=(CORRECT_OPTION,) * 4 + (0,) * 6,
                     score=4,
                     finished_at=CREATED_AT,
@@ -390,12 +392,15 @@ async def test_c3_once_both_have_played_the_result_comes_back(
         "challenger_score": ROUND_SIZE,
         "opponent_score": 4,
         "winner_id": str(CHALLENGER_ID),
+        "challenger_untimed": False,
+        "opponent_untimed": True,
     }
     client, headers = api
     view = (await client.get(f"{CHALLENGES}/{challenge['id']}", headers=headers)).json()
     assert view["status"] == "complete"
     assert view["my_score"] == ROUND_SIZE
     assert view["result"]["winner_id"] == str(CHALLENGER_ID)
+    assert view["result"]["opponent_untimed"] is True
 
 
 async def test_c2_answers_without_the_round_are_409(

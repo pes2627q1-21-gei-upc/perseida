@@ -42,6 +42,15 @@ def test_tg97_minigame_migration_follows_user_suspension() -> None:
     assert migration.down_revision == "b7d2e5f8a031"
 
 
+def test_tg97_minigame_messages_migration_follows_the_lww_columns() -> None:
+    # TG-96 also hung from 73b992c432d4: two heads once develop was merged.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("d8f2a6c3e914")
+
+    assert migration is not None
+    assert migration.down_revision == "f3c6a9d2e481"
+
+
 def test_tg96_image_migration_follows_event_technical_data() -> None:
     # TG-96 hung first from e5a2c8f1b7d3 (like TG-740) and then from
     # c4d7e2a9f740 (like TG-55): each time, two heads.
@@ -52,12 +61,13 @@ def test_tg96_image_migration_follows_event_technical_data() -> None:
     assert migration.down_revision == "73b992c432d4"
 
 
-def test_tg67_photo_votes_migration_follows_the_lww_columns() -> None:
+def test_tg67_photo_votes_migration_follows_the_minigame_messages() -> None:
+    # Stacked on TG-97 (PR #285): one head.
     script = ScriptDirectory.from_config(_alembic_config())
     migration = script.get_revision("a7e3c9b5d214")
 
     assert migration is not None
-    assert migration.down_revision == "f3c6a9d2e481"
+    assert migration.down_revision == "d8f2a6c3e914"
 
 
 @pytest.mark.skipif(

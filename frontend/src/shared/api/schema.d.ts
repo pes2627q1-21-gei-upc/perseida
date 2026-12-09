@@ -1654,6 +1654,16 @@ export interface components {
        * @description Guanyador, o null si empaten
        */
       winner_id: string | null;
+      /**
+       * Challenger Untimed
+       * @description Qui ha reptat ha jugat sense límit de temps
+       */
+      challenger_untimed: boolean;
+      /**
+       * Opponent Untimed
+       * @description Qui ha estat reptat ha jugat sense límit de temps
+       */
+      opponent_untimed: boolean;
     };
     /**
      * ChallengeStatus
@@ -1897,6 +1907,12 @@ export interface components {
       /** Next Cursor */
       next_cursor: string | null;
     };
+    /**
+     * DirectMessageKind
+     * @description What a message is: one written by a user, or one the minigame posts (TG-97).
+     * @enum {string}
+     */
+    DirectMessageKind: 'text' | 'minigame_challenge' | 'minigame_result';
     /** DirectMessageResponse */
     DirectMessageResponse: {
       /**
@@ -1927,6 +1943,16 @@ export interface components {
        * @default false
        */
       hidden: boolean;
+      /**
+       * @description `text` (escrit per un usuari) o un missatge del minijoc (TG-97): `minigame_challenge` o `minigame_result`, que l'app mostra com una targeta.
+       * @default text
+       */
+      kind: components['schemas']['DirectMessageKind'];
+      /**
+       * Minigame Challenge Id
+       * @description El repte d'un missatge del minijoc; null per a un text.
+       */
+      minigame_challenge_id?: string | null;
     };
     /**
      * EventCategory

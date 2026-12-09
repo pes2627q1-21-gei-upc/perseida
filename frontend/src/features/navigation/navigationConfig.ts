@@ -10,6 +10,7 @@ export type HiddenNestedRouteName =
   | 'outings/[id]/index'
   | 'outings/[id]/edit'
   | 'zones/[eventId]'
+  | 'minigame/[challengeId]'
   | 'users/[id]'
   | 'events/[id]';
 
@@ -81,5 +82,6 @@ export const HIDDEN_NESTED_ROUTES: readonly HiddenNestedRouteName[] = [
   'outings/[id]/edit',
   'zones/[eventId]',
   'users/[id]',
+  'minigame/[challengeId]',
   'events/[id]',
 ] as const;

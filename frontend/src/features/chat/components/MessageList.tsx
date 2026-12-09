@@ -1,4 +1,4 @@
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -12,7 +12,7 @@ import {
 
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { useReduceTransparency } from '../../../shared/ui';
-import { arrivedKeys, type ChatListItem } from '../chatItems';
+import { arrivedKeys, type ChatListItem, type MessageItem } from '../chatItems';
 import { dateTimeFormat } from '../dateFormat';
 import { rowSurface } from '../rowSurface';
 import { MessageBubble } from './MessageBubble';
@@ -37,6 +37,8 @@ interface Props {
   /** What the messages are when someone reports them: of a public room unless told otherwise. */
   reportType?: ComponentProps<typeof MessageBubble>['reportType'];
   listProps?: ListProps;
+  /** Draws a message its own way (a minigame card, TG-97); null leaves it as a bubble. */
+  renderMessage?: (item: MessageItem) => ReactElement | null;
 }
 
 type Styles = ReturnType<typeof createStyles>;
@@ -86,6 +88,7 @@ export function MessageList({
   onDiscard,
   reportType,
   listProps,
+  renderMessage,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -105,13 +108,15 @@ export function MessageList({
     item.kind === 'day' ? (
       <DaySeparator date={item.date} styles={styles} />
     ) : (
-      <MessageBubble
-        item={item}
-        onRetry={onRetry}
-        onDiscard={onDiscard}
-        entering={arrived.has(item.key)}
-        reportType={reportType}
-      />
+      (item.kind === 'message' && renderMessage?.(item)) || (
+        <MessageBubble
+          item={item}
+          onRetry={onRetry}
+          onDiscard={onDiscard}
+          entering={arrived.has(item.key)}
+          reportType={reportType}
+        />
+      )
     );
 
   return (

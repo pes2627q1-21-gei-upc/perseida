@@ -7525,13 +7525,25 @@
             ],
             "title": "Winner Id",
             "description": "Guanyador, o null si empaten"
+          },
+          "challenger_untimed": {
+            "type": "boolean",
+            "title": "Challenger Untimed",
+            "description": "Qui ha reptat ha jugat sense límit de temps"
+          },
+          "opponent_untimed": {
+            "type": "boolean",
+            "title": "Opponent Untimed",
+            "description": "Qui ha estat reptat ha jugat sense límit de temps"
           }
         },
         "type": "object",
         "required": [
           "challenger_score",
           "opponent_score",
-          "winner_id"
+          "winner_id",
+          "challenger_untimed",
+          "opponent_untimed"
         ],
         "title": "ChallengeResultResponse"
       },
@@ -8009,6 +8021,16 @@
         ],
         "title": "DirectHistoryResponse"
       },
+      "DirectMessageKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "minigame_challenge",
+          "minigame_result"
+        ],
+        "title": "DirectMessageKind",
+        "description": "What a message is: one written by a user, or one the minigame posts (TG-97)."
+      },
       "DirectMessageResponse": {
         "properties": {
           "id": {
@@ -8040,6 +8062,24 @@
             "title": "Hidden",
             "description": "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».",
             "default": false
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DirectMessageKind",
+            "description": "`text` (escrit per un usuari) o un missatge del minijoc (TG-97): `minigame_challenge` o `minigame_result`, que l'app mostra com una targeta.",
+            "default": "text"
+          },
+          "minigame_challenge_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minigame Challenge Id",
+            "description": "El repte d'un missatge del minijoc; null per a un text."
           }
         },
         "type": "object",

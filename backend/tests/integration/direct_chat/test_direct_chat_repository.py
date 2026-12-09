@@ -32,6 +32,7 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     UserBlock,
 )
 from app.domain.direct_chat.ports import (
@@ -1045,3 +1046,78 @@ async def test_tg65_read_does_not_hide_a_send_waiting_for_the_pair_lock(
         second = await pending
     assert second.sent_at > first.sent_at
     assert (await conversations.summaries_of(ada.id))[0].unread_count == 1
+
+
+# --- TG-97: minigame messages ----------------------------------------------------
+
+INSERT_MINIGAME_MESSAGE = text(
+    "INSERT INTO direct_messages"
+    " (conversation_id, sender_id, text, client_message_id, kind,"
+    " minigame_challenge_id)"
+    " VALUES (:conversation, :sender, 'Repte', gen_random_uuid(), :kind, :challenge)"
+)
+
+
+async def test_tg97_a_minigame_message_keeps_its_kind_and_challenge(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    ada, grace = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ada.id, grace.id)
+    challenge_id = uuid.uuid7()
+    message = _message(conversation, ada.id, NOW, "Repte").model_copy(
+        update={
+            "kind": DirectMessageKind.MINIGAME_CHALLENGE,
+            "minigame_challenge_id": challenge_id,
+        }
+    )
+
+    stored = await messages.add(message)
+    page = await messages.page(conversation.id, None, 10)
+    [summary] = await conversations.summaries_of(grace.id)
+
+    assert stored.kind is DirectMessageKind.MINIGAME_CHALLENGE
+    assert stored.minigame_challenge_id == challenge_id
+    assert page.messages == [stored]
+    assert summary.last_message == stored
+
+
+async def test_tg97_a_text_message_has_kind_text_and_no_challenge(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    ada, grace = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ada.id, grace.id)
+
+    stored = await messages.add(_message(conversation, ada.id, NOW))
+
+    assert stored.kind is DirectMessageKind.TEXT
+    assert stored.minigame_challenge_id is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "with_challenge"),
+    [("minigame_result", False), ("text", True), ("poll", True)],
+    ids=["minigame without challenge", "text with challenge", "unknown kind"],
+)
+async def test_tg97_the_database_rejects_a_kind_that_does_not_match_its_challenge(
+    conversations: DirectConversationRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+    kind: str,
+    with_challenge: bool,
+) -> None:
+    ada, grace = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ada.id, grace.id)
+
+    with pytest.raises(IntegrityError, match="ck_direct_messages_"):
+        await _execute(
+            engine,
+            INSERT_MINIGAME_MESSAGE,
+            conversation=conversation.id,
+            sender=ada.id,
+            kind=kind,
+            challenge=uuid.uuid7() if with_challenge else None,
+        )
