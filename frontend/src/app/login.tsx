@@ -17,6 +17,8 @@ import { LOGOUT_NOTICE } from '../features/auth/hooks/useLogout';
 import { isAppError } from '../shared/errors';
 import { authErrorMessage, toAuthErrorMessage } from '../features/auth/strings';
 import { getTokens, saveTokens } from '../features/auth/tokenStorage';
+import { queryClient } from '../shared/api/queryClient';
+import { wipeOfflineDb } from '../shared/offline/db';
 import { useTheme } from '../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../shared/ui';
 
@@ -62,6 +64,10 @@ export default function LoginScreen() {
   const { signIn, isAuthenticating } = useGoogleAuth({
     onSuccess: async (idToken) => {
       const tokens = await signInWithGoogle(idToken);
+      // A session may have ended without wiping (tokens lost): whoever signs in now must find
+      // nothing of the person before (TG-66, criteri 7). A failed wipe is done again on open.
+      await wipeOfflineDb().catch(() => undefined);
+      queryClient.clear();
       await saveTokens({
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
