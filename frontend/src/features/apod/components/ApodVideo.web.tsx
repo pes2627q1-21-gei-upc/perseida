@@ -1,14 +1,32 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { hostOf } from '../../../shared/security/safeUrl';
+import { QuietButton } from '../../../shared/ui/QuietButton';
 
 /**
  * Hosts that may be framed: keep in sync with `frame-src` in
- * `infra/nginx-proxy-manager/security-headers.conf`. Checked here as well because an iframe
+ * `infra/nginx-proxy-manager/static.conf`. Checked here as well because an iframe
  * with `allow-scripts allow-same-origin` escapes its sandbox if it is served from our own
- * origin, and `onError` never fires for a frame the CSP blocks.
+ * origin, and `onError` never fires for a frame the CSP blocks. `apod.nasa.gov` is not here:
+ * it redirects to `science.nasa.gov`, which sends `X-Frame-Options: SAMEORIGIN` (TG-832).
  */
-const ALLOWED_VIDEO_HOSTS = ['www.youtube.com', 'apod.nasa.gov'];
+const ALLOWED_VIDEO_HOSTS = ['www.youtube.com'];
+
+/**
+ * The page is cross-origin isolated (COEP credentialless, TG-66) but the browser has no
+ * `credentialless` iframes (Firefox): the player would stay blocked (TG-832). Safari is not
+ * isolated, so it keeps the frame.
+ */
+function framesAreBlocked(): boolean {
+  const frames = (globalThis as { HTMLIFrameElement?: { prototype: object } }).HTMLIFrameElement;
+  const hasCredentialless = frames !== undefined && 'credentialless' in frames.prototype;
+  return (
+    (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true &&
+    !hasCredentialless
+  );
+}
 
 interface Props {
   /** Plain https URL of the video (already checked by the caller with `safeHttpsUrl`). */
@@ -24,6 +42,7 @@ interface Props {
  * Only hosts in `ALLOWED_VIDEO_HOSTS` are framed; any other shows the screen's error text.
  */
 export function ApodVideo({ url, label, onError }: Props) {
+  const { t } = useTranslation();
   const host = hostOf(url);
   const allowed = host !== undefined && ALLOWED_VIDEO_HOSTS.includes(host);
 
@@ -32,6 +51,19 @@ export function ApodVideo({ url, label, onError }: Props) {
   }, [allowed, onError]);
 
   if (!allowed) return null;
+
+  if (framesAreBlocked()) {
+    return (
+      <View style={styles.center}>
+        <QuietButton
+          label={t('apod.openVideo')}
+          onPress={() => {
+            Linking.openURL(url).catch(() => undefined);
+          }}
+        />
+      </View>
+    );
+  }
 
   return (
     <iframe
@@ -51,3 +83,7 @@ export function ApodVideo({ url, label, onError }: Props) {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});
