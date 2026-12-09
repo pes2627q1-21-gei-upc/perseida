@@ -323,3 +323,21 @@ describe('the mutations (TG-66, review de la PR #271)', () => {
     onlineManager.setOnline(true);
   });
 });
+
+describe('evictRestored (TG-66 criteri 7, review de la PR #271)', () => {
+  it('empties the persisted queries but keeps users.me and what is not persisted', () => {
+    const { persist, QueryClient } = load();
+    const client = new QueryClient();
+    client.setQueryData(['users', 'me'], { id: 'u2' });
+    client.setQueryData(['outings', 'list'], ['of u1']);
+    client.setQueryData(['chat', 'messages', 'r1'], ['of u1']);
+    client.setQueryData(['quiz', 'today'], 'not persisted');
+
+    persist.evictRestored(client);
+
+    expect(client.getQueryData(['users', 'me'])).toEqual({ id: 'u2' });
+    expect(client.getQueryData(['outings', 'list'])).toBeUndefined();
+    expect(client.getQueryData(['chat', 'messages', 'r1'])).toBeUndefined();
+    expect(client.getQueryData(['quiz', 'today'])).toBe('not persisted');
+  });
+});
