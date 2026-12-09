@@ -12,7 +12,11 @@ config.resolver.assetExts.push('wasm');
 
 // Set before withNativeWind: NativeWind keeps this one and runs it after its own.
 config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  // The Google sign-in popup comes back to /oauth/callback and must reach window.opener:
+  // that page is served without COOP, and the opener keeps allow-popups.
+  if (!req.url.startsWith('/oauth/callback')) {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  }
   res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
   return middleware(req, res, next);
 };
