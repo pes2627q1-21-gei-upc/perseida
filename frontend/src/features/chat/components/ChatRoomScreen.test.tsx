@@ -283,6 +283,17 @@ describe('ChatRoomScreen: connection (TG-469, US TG-64 criteri 15)', () => {
     expect(screen.getByText('Reconnectant…')).toBeOnTheScreen();
   });
 
+  // WCAG 4.1.3 (review de la PR #250): a closed connection says, as a live region, that what is
+  // queued will not go out until the person reconnects.
+  it('says in a polite live region that there is no connection when it is closed', async () => {
+    await renderScreen({ status: 'closed' });
+
+    expect(screen.getByText('No hi ha connexió amb el xat.')).toHaveProp(
+      'accessibilityLiveRegion',
+      'polite',
+    );
+  });
+
   it('shows no connection notice while the connection works', async () => {
     await renderScreen({ status: 'open' });
 

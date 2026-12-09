@@ -176,6 +176,23 @@ describe('TG-65 direct conversation safety and recovery', () => {
     expect(screen.queryByText('Reconnectant…')).toBeNull();
   });
 
+  // WCAG 4.1.3 (review de la PR #250): a closed connection says, as a live region, that what is
+  // queued will not go out until the person reconnects.
+  it('says in a polite live region that there is no connection when it is closed', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), status: 'closed' });
+    await renderScreen();
+    expect(screen.getByText('No hi ha connexió amb el xat.')).toHaveProp(
+      'accessibilityLiveRegion',
+      'polite',
+    );
+  });
+
+  it('shows no closed-connection text while the connection is open', async () => {
+    mockLive.mockReturnValue({ ...mockLive(), status: 'open' });
+    await renderScreen();
+    expect(screen.queryByText('No hi ha connexió amb el xat.')).toBeNull();
+  });
+
   it('offers reconnection when the live session is closed', async () => {
     const reconnect = jest.fn();
     mockLive.mockReturnValue({ ...mockLive(), status: 'closed', reconnect });
