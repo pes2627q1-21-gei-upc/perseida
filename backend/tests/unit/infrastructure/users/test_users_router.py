@@ -4,6 +4,8 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
+from app.application.follows.follow_service import FollowService
+from app.infrastructure.follows.dependencies import get_follow_service
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
@@ -22,12 +24,14 @@ from app.infrastructure.auth.dependencies import get_auth_service
 from app.infrastructure.users.dependencies import get_user_service
 from app.infrastructure.users.router import router
 from app.main import create_app
+from tests.fakes.activity_log import FakeActivityLog
 from tests.fakes.auth import (
     FakeAccountGateway,
     FakeGoogleTokenVerifier,
     FakeTokenCodec,
     InMemorySessionStore,
 )
+from tests.fakes.follows import InMemoryFollowRepository
 from tests.fakes.users import InMemoryUserRepository
 
 PROBLEM_JSON = "application/problem+json"
@@ -59,6 +63,11 @@ async def _client(*users: User) -> AsyncIterator[tuple[AsyncClient, str]]:
     app.dependency_overrides[get_auth_service] = lambda: auth
     app.dependency_overrides[get_user_service] = lambda: UserService(
         InMemoryUserRepository(*users)
+    )
+    app.dependency_overrides[get_follow_service] = lambda: FollowService(
+        InMemoryFollowRepository(users),
+        InMemoryUserRepository(*users),
+        FakeActivityLog(),
     )
     tokens = await auth.login("google-id-token")
     async with AsyncClient(
@@ -151,7 +160,8 @@ def _other(**overrides: object) -> User:
 
 
 async def test_public_profile_exposes_only_the_public_fields() -> None:
-    # TG-669 criteri: resposta {id, display_name, avatar_url, created_at}
+    # TG-669 criteri: resposta {id, display_name, avatar_url, created_at}; TG-62
+    # criteri 3: a més els comptadors i si la sessió segueix l'usuari
     other = _other(created_at=datetime(2026, 11, 2, 8, 0, tzinfo=UTC))
     async for client, token in _client(_user(), other):
         response = await client.get(
@@ -164,6 +174,9 @@ async def test_public_profile_exposes_only_the_public_fields() -> None:
         "display_name": "Bruna",
         "avatar_url": "https://example.com/bruna.png",
         "created_at": "2026-11-02T08:00:00Z",
+        "followers_count": 0,
+        "following_count": 0,
+        "is_following": False,
     }
 
 
