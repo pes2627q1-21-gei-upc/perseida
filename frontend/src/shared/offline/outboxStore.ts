@@ -30,7 +30,7 @@ export interface OutboxStore {
   /** The pending create of the resource that was never tried: an edit or a delete merges into it. */
   untriedCreate(userId: string, resourceKey: string): Promise<OutboxEntry | null>;
   /** The oldest pending operation (FIFO). */
-  nextPending(userId: string): Promise<OutboxEntry | null>;
+  nextPending(userId: string, skipKinds?: string[]): Promise<OutboxEntry | null>;
   /** Stores the status, the error code and the attempts of the entry; never its payload. */
   save(entry: OutboxEntry): Promise<void>;
   /** Replaces the payload of a create only if it is still pending and never tried. */
@@ -40,6 +40,12 @@ export interface OutboxStore {
   remove(userId: string, id: number): Promise<void>;
   /** Removes every operation over the resource. */
   removeResource(userId: string, resourceKey: string): Promise<void>;
+  /** The operations of the person over the resource and of the kind, the oldest first (TG-792). */
+  listByResource(userId: string, resourceKey: string, kind: string): Promise<OutboxEntry[]>;
+  /** The pending and sending operations of the person of the kinds, the oldest first. */
+  listWaiting(userId: string, kinds: string[]): Promise<OutboxEntry[]>;
+  /** Puts back to pending the operations of the person left in sending (TG-792). */
+  resetSending(userId: string): Promise<void>;
 }
 
 interface Row {
@@ -110,10 +116,13 @@ export const sqliteOutboxStore: OutboxStore = {
       [userId, resourceKey],
     ),
 
-  nextPending: (userId) =>
-    first("SELECT * FROM outbox WHERE user_id = ? AND status = 'pending' ORDER BY id LIMIT 1", [
-      userId,
-    ]),
+  nextPending: (userId, skipKinds = []) =>
+    first(
+      // Only placeholders go into the SQL: the kinds are parameters (ADR-0024).
+      `SELECT * FROM outbox WHERE user_id = ? AND status = 'pending'
+         AND kind NOT IN (${skipKinds.map(() => '?').join(', ')}) ORDER BY id LIMIT 1`,
+      [userId, ...skipKinds],
+    ),
 
   async save(entry) {
     const db = await openOfflineDb();
@@ -153,5 +162,33 @@ export const sqliteOutboxStore: OutboxStore = {
       userId,
       resourceKey,
     ]);
+  },
+
+  async listByResource(userId, resourceKey, kind) {
+    const db = await openOfflineDb();
+    const rows = await db.getAllAsync<Row>(
+      'SELECT * FROM outbox WHERE user_id = ? AND resource_key = ? AND kind = ? ORDER BY id',
+      [userId, resourceKey, kind],
+    );
+    return rows.map(toEntry);
+  },
+
+  async listWaiting(userId, kinds) {
+    if (kinds.length === 0) return [];
+    const db = await openOfflineDb();
+    const marks = kinds.map(() => '?').join(', ');
+    const rows = await db.getAllAsync<Row>(
+      `SELECT * FROM outbox WHERE user_id = ? AND status IN ('pending', 'sending') AND kind IN (${marks}) ORDER BY id`,
+      [userId, ...kinds],
+    );
+    return rows.map(toEntry);
+  },
+
+  async resetSending(userId) {
+    const db = await openOfflineDb();
+    await db.runAsync(
+      "UPDATE outbox SET status = 'pending' WHERE user_id = ? AND status = 'sending'",
+      [userId],
+    );
   },
 };

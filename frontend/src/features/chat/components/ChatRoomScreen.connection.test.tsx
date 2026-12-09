@@ -131,16 +131,24 @@ describe('ChatRoomScreen: connection lost for good (TG-469, US TG-64 criteri 15)
     },
   );
 
-  it('keeps the reconnecting notice from screen readers: the composer already says it', async () => {
+  // TG-792 (D2, WCAG 4.1.3): the composer no longer says why the message waits, so the notice
+  // announces the reconnection politely for screen readers.
+  it('announces the reconnecting notice politely (WCAG 4.1.3)', async () => {
     await renderScreen({ status: 'reconnecting' });
 
     const notice = screen.getByText('Reconnectant…');
-    expect(notice).toHaveProp('accessible', false);
-    expect(notice).toHaveProp('importantForAccessibility', 'no');
-    expect(screen.getByText("S'ha perdut la connexió. Podràs enviar quan es recuperi.")).toHaveProp(
-      'accessibilityLiveRegion',
-      'polite',
-    );
+    expect(notice).toHaveProp('accessibilityLiveRegion', 'polite');
+    expect(notice).not.toHaveProp('importantForAccessibility', 'no');
+  });
+
+  // TG-66 criteri 8 (review de la PR #250): iOS ignores the live region.
+  it('reads out the reconnecting notice on iOS (WCAG 4.1.3)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderScreen();
+
+    await setLive({ status: 'reconnecting' });
+
+    expect(announce).toHaveBeenCalledWith('Reconnectant…');
   });
 
   it('shows no connection notice in a room the person was taken out of', async () => {

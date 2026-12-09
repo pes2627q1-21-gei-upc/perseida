@@ -36,7 +36,7 @@ import { ActionSurface } from './ActionSurface';
 
 interface Props {
   item: MessageItem | PendingItem;
-  /** Sends a failed or uncertain message again, with the same `clientMessageId`. */
+  /** Sends a failed message again, with the same `clientMessageId`. */
   onRetry?: (clientMessageId: string) => void;
   /** Drops a refused message from the room. */
   onDiscard?: (clientMessageId: string) => void;

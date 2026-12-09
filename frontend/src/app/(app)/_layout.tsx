@@ -8,6 +8,8 @@ import { NotificationsNotice } from '../../features/auth/components/Notification
 import { useCurrentUser } from '../../features/auth/hooks/useCurrentUser';
 import { useDeviceRegistration } from '../../features/auth/hooks/useDeviceRegistration';
 import { useSessionGuard } from '../../features/auth/hooks/useSessionGuard';
+import { registerChatExecutors } from '../../features/chat/outbox';
+import { registerDirectChatExecutors } from '../../features/direct-chat/outbox';
 import { registerSubscriptionExecutors } from '../../features/events/outbox';
 import { useStartupLanguage } from '../../features/language';
 import {
@@ -21,6 +23,7 @@ import { registerPostExecutors } from '../../features/posts/outbox';
 import { registerQuizExecutors } from '../../features/quiz/outbox';
 import { OfflineBanner } from '../../shared/offline/OfflineBanner';
 import { useOutboxSync } from '../../shared/offline/useOutboxSync';
+import { useQueuedChatSocket } from '../../features/offline/useQueuedChatSocket';
 import { tabBarHeight, useTheme } from '../../shared/theme';
 import { useReduceTransparency } from '../../shared/ui';
 import { ToastHost } from '../../shared/ui/Toast';
@@ -32,6 +35,8 @@ registerOutingExecutors();
 registerPostExecutors();
 registerSubscriptionExecutors();
 registerQuizExecutors();
+registerChatExecutors();
+registerDirectChatExecutors();
 
 // Floating glass bar over the scene: purely visual, left out of mutation testing on purpose
 // (convencions/testing.md, «Mutation testing»). Screens keep clear of it with useTabBarInset.
@@ -75,6 +80,8 @@ export default function AppLayout() {
   // The outbox (TG-66) is drained only once the session is ready and the person is known.
   const currentUser = useCurrentUser(isReady);
   useOutboxSync(isReady ? currentUser.data?.id : undefined);
+  // A chat message written without connection keeps the socket open until it is sent.
+  useQueuedChatSocket(isReady ? currentUser.data?.id : undefined);
 
   if (!isReady) {
     return null;

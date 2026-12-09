@@ -288,18 +288,28 @@ describe('ChatRoomScreen: connection (TG-469, US TG-64 criteri 15)', () => {
     expect(screen.queryByText('Reconnectant…')).toBeNull();
   });
 
-  it.each([
-    ['connecting', 'Connectant amb el xat…'],
-    ['reconnecting', "S'ha perdut la connexió. Podràs enviar quan es recuperi."],
-    ['closed', 'No hi ha connexió amb el xat.'],
-  ] as const)('does not let the person send while %s, and says why', async (status, reason) => {
-    await renderScreen({ status });
+  // TG-792 (D2): the message is queued while the connection is not open; it shows as sending and
+  // goes out when the connection is back (the outbox drains on open).
+  it.each(['connecting', 'reconnecting', 'closed'] as const)(
+    'lets the person queue a message while %s: it shows as sending',
+    async (status) => {
+      const send = jest.fn(async (text: string) => {
+        mockStore.live = {
+          ...mockStore.live,
+          items: items([], [{ clientMessageId: 'client-1', text, status: 'sending' }]),
+        };
+        mockStore.listeners.forEach((listener) => listener());
+      });
+      await renderScreen({ status, send });
 
-    await write('Hola');
+      await write('Hola');
+      expect(screen.getByRole('button', { name: 'Envia' })).toBeEnabled();
+      await fireEvent.press(screen.getByRole('button', { name: 'Envia' }));
 
-    expect(screen.getByText(reason)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Envia' })).toBeDisabled();
-  });
+      expect(send).toHaveBeenCalledWith('Hola');
+      expect(await screen.findByText('Enviant')).toBeOnTheScreen();
+    },
+  );
 
   it('lets the person send once connected', async () => {
     await renderScreen({ status: 'open' });

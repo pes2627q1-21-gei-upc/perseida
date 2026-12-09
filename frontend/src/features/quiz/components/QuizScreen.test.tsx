@@ -13,6 +13,8 @@ import {
   wrongResult,
 } from '../../../../__mocks__/quiz';
 import QuizRoute from '../../../app/(app)/quiz';
+import { wipeOfflineDb } from '../../../shared/offline/db';
+import { enqueue } from '../../../shared/offline/outbox';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { quizKeys } from '../hooks/useQuiz';
@@ -88,6 +90,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   client.clear();
+  await wipeOfflineDb();
   await clearTokens();
   jest.clearAllMocks();
   jest.restoreAllMocks();
@@ -324,6 +327,30 @@ describe('Quiz screen', () => {
     } finally {
       onlineManager.setOnline(true);
     }
+  });
+
+  it('TG-66 an answer still in the outbox when the screen opens stays chosen (review de la PR #248)', async () => {
+    mockApi([() => jsonResponse(quizQuestion)], [() => jsonResponse(rightResult, 201)]);
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    await enqueue(mockUserProfile.id, {
+      kind: 'quiz.answer',
+      resourceKey: quizQuestion.question_id,
+      payload: {
+        lang: 'ca',
+        date: quizQuestion.date,
+        questionId: quizQuestion.question_id,
+        chosenOption: quizQuestion.options.indexOf('Venus'),
+      },
+    });
+
+    await renderScreen();
+
+    expect(
+      await screen.findByText('Resposta desada. Veuràs el resultat quan tinguis connexió.'),
+    ).toBeTruthy();
+    expect(option('Venus')).toBeChecked();
+    expect(option('Venus')).toBeDisabled();
+    expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
   });
 
   it('TG-66 a new question after an answer saved for later can be answered, without the notice', async () => {

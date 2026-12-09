@@ -99,20 +99,20 @@ describe('MessageBubble, state signs (TG-469)', () => {
     });
   });
 
-  it.each([
-    ['failed', 'WarningCircle', 'Warning'],
-    ['uncertain', 'Warning', 'WarningCircle'],
-  ] as const)('%s: its own icon, hidden from the screen reader', async (status, shown, other) => {
-    await render(<MessageBubble item={pendingItem(status)} onRetry={jest.fn()} />);
+  it.each([['failed', 'WarningCircle', 'Warning']] as const)(
+    '%s: its own icon, hidden from the screen reader',
+    async (status, shown, other) => {
+      await render(<MessageBubble item={pendingItem(status)} onRetry={jest.fn()} />);
 
-    expect(icons(shown)).toHaveLength(1);
-    expect(icons(other)).toHaveLength(0);
-    const icon = screen.getByTestId('chat-message-problem-icon', { includeHiddenElements: true });
-    expect(icon.props).toMatchObject({
-      accessibilityElementsHidden: true,
-      importantForAccessibility: 'no-hide-descendants',
-    });
-  });
+      expect(icons(shown)).toHaveLength(1);
+      expect(icons(other)).toHaveLength(0);
+      const icon = screen.getByTestId('chat-message-problem-icon', { includeHiddenElements: true });
+      expect(icon.props).toMatchObject({
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants',
+      });
+    },
+  );
 
   it('the reason it did not go is a polite live region (Android reads it by itself)', async () => {
     await render(<MessageBubble item={pendingItem('failed')} onRetry={jest.fn()} />);

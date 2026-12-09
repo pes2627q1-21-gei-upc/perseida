@@ -10,6 +10,25 @@ import { useOutboxSync } from './useOutboxSync';
 
 jest.mock('./outbox', () => ({ drain: jest.fn(async () => undefined) }));
 
+// The socket of the app (TG-792): the sync drains when it goes to open.
+let mockSocketStatus: 'connecting' | 'open' | 'reconnecting' | 'closed' = 'open';
+const mockSocketListeners = new Set<() => void>();
+jest.mock('../realtime/socketClient', () => ({
+  ...jest.requireActual('../realtime/socketClient'),
+  getSocketState: () => ({ status: mockSocketStatus, error: null }),
+  subscribeToSocketState: (listener: () => void) => {
+    mockSocketListeners.add(listener);
+    return () => {
+      mockSocketListeners.delete(listener);
+    };
+  },
+}));
+
+async function setSocketStatus(status: typeof mockSocketStatus) {
+  mockSocketStatus = status;
+  await act(async () => mockSocketListeners.forEach((listener) => listener()));
+}
+
 type NetworkState = { isConnected?: boolean; isInternetReachable?: boolean };
 const network = jest.requireMock('expo-network') as {
   setNetworkState: (state: NetworkState) => void;
@@ -151,5 +170,43 @@ describe('useOutboxSync (TG-66 #790, criteri 3)', () => {
     } finally {
       mockedDrain.mockResolvedValue(undefined);
     }
+  });
+});
+
+describe('useOutboxSync drains when the socket opens (TG-792, PR 4, H10)', () => {
+  beforeEach(() => {
+    mockSocketStatus = 'connecting';
+    mockSocketListeners.clear();
+    mockedDrain.mockClear();
+  });
+
+  it('drains the outbox of the person when the socket goes to open', async () => {
+    await renderHook(() => useOutboxSync('u1'));
+    mockedDrain.mockClear();
+
+    await setSocketStatus('open');
+
+    expect(mockedDrain).toHaveBeenCalledTimes(1);
+    expect(mockedDrain).toHaveBeenCalledWith('u1');
+  });
+
+  it.each(['connecting', 'reconnecting', 'closed'] as const)(
+    'does not drain when the socket goes to %s',
+    async (status) => {
+      await renderHook(() => useOutboxSync('u1'));
+      mockedDrain.mockClear();
+
+      await setSocketStatus(status);
+
+      expect(mockedDrain).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not drain on the socket change without a session', async () => {
+    await renderHook(() => useOutboxSync(undefined));
+
+    await setSocketStatus('open');
+
+    expect(mockedDrain).not.toHaveBeenCalled();
   });
 });
