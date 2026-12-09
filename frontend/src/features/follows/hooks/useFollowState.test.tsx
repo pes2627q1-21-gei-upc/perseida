@@ -16,7 +16,7 @@ import { queryClient as client } from '../../../shared/api/queryClient';
 import { errorMessage } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
 import { wipeOfflineDb } from '../../../shared/offline/db';
-import { drain, list } from '../../../shared/offline/outbox';
+import { drain, enqueue, list } from '../../../shared/offline/outbox';
 import { showToast } from '../../../shared/ui/Toast';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -336,7 +336,6 @@ describe('useFollowState without connection (TG-62, criteri 3: la cua)', () => {
 
   it('is pending after a restart: the row was already in the outbox', async () => {
     seed();
-    const { enqueue } = await import('../../../shared/offline/outbox');
     await enqueue(ME, {
       kind: 'follow.set',
       resourceKey: `user:${MARTA.id}`,

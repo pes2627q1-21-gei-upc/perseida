@@ -1,5 +1,5 @@
 // TG-62 (PR 3): the reads of the follows: the ids of the followed ones and the own counters.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -68,7 +68,6 @@ describe('useFollowingIds (TG-62)', () => {
   });
 
   it('without connection and without data it reads as a network error, not as empty', async () => {
-    const { onlineManager } = await import('@tanstack/react-query');
     onlineManager.setOnline(false);
     try {
       const { result } = await renderHook(() => useFollowingIds(), { wrapper });
