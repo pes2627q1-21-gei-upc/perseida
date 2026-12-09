@@ -8,7 +8,7 @@ font: "TG-81, tasques #708 (2/8, persistència i cua), #709 (3/8, encuament), #7
 etiquetes: [adr, moderacio, cua, worker, postgres, backend]
 ---
 
-# ADR-0046 · Cua persistent de moderació amb un sol worker
+# ADR-0047 · Cua persistent de moderació amb un sol worker
 
 Complementa [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. Aquesta ADR recull decisions ja preses a les tasques 2/8 a 6/8 de TG-81; el detall és a les seccions enllaçades.
 

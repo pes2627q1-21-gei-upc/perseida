@@ -212,7 +212,7 @@ Migració `a3f1c9d2b845` (ADR-0023: `VARCHAR` + `CHECK`, no `ENUM`).
 
 ### Worker de la cua (TG-81, tasca 4/8)
 
-Decisió: [[0046-cua-persistent-de-moderacio-amb-un-sol-worker]].
+Decisió: [[0047-cua-persistent-de-moderacio-amb-un-sol-worker]].
 
 - **`ModerationWorker`** (`app/application/moderation/worker.py`): un sol worker, un element cada vegada, per ordre d'arribada. Es llança com a tasca al `lifespan` (com el despatxador de l'outbox, [[0034-outbox-xat-directe]]) i es cancel·la en aturar l'aplicació. Si no hi ha res per fer, o falla prendre o ajornar l'element, espera 1 s (sondeig).
 - **Ports** (`app/domain/moderation/ports.py`; el contracte «moderation does not import other features» no deixa fer servir els de posts ni xat):
