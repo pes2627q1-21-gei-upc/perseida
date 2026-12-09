@@ -276,7 +276,7 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 | Endpoint | Funció |
 |---|---|
 | `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida, o contingut ja ocultat per moderació, TG-740), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
-| `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut. 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
+| `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut i, si és una publicació amb imatge, `content_image_url` (`/media/posts/...`, `null` als altres; TG-741). 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
 | `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED`. `reviewed` oculta el contingut denunciat (TG-740) |
 
 - **Resolució concurrent:** de dues resolucions simultànies, la segona rep 409.
