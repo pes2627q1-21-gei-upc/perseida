@@ -285,6 +285,15 @@ describe('wipeOfflineDb (TG-66 #789, criteri 7)', () => {
     expect(tables.map((table) => table.name)).toEqual(['outbox', 'query_cache']);
   });
 
+  it('forgets whose the offline data was (TG-66 criteri 7, review de la PR #271)', async () => {
+    const { db } = load();
+    mockKeychain.set('perseida.offlineOwner', 'sub-1');
+
+    await db.wipeOfflineDb();
+
+    expect(mockKeychain.has('perseida.offlineOwner')).toBe(false);
+  });
+
   it('does not open SQLite on the web without cross-origin isolation', async () => {
     const { db, sqlite } = load('web', false);
 
