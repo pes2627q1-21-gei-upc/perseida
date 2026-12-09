@@ -406,7 +406,6 @@
     }
   },
   "errors": {
-    "STORY_NOT_FOUND": "This photo is no longer available.",
     "ACCOUNT_DELETED": "This account has been deleted.",
     "ACCOUNT_SUSPENDED": "Your account is suspended.",
     "APOD_UNAVAILABLE": "We couldn't load the APOD right now. Please try again in a while.",
@@ -502,7 +501,8 @@
     "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
     "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
     "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while.",
-    "STALE_WRITE": "The server has a newer version, and that one was kept."
+    "STALE_WRITE": "The server has a newer version, and that one was kept.",
+    "STORY_NOT_FOUND": "This photo is no longer available."
   },
   "events": {
     "category": {

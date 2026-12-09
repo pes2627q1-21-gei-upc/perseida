@@ -406,7 +406,6 @@
     }
   },
   "errors": {
-    "STORY_NOT_FOUND": "Aquesta foto ja no està disponible.",
     "ACCOUNT_DELETED": "Aquest compte s'ha eliminat.",
     "ACCOUNT_SUSPENDED": "El teu compte està suspès.",
     "APOD_UNAVAILABLE": "Ara mateix no hem pogut carregar l'APOD. Torna-ho a provar d'aquí a una estona.",
@@ -502,7 +501,8 @@
     "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
     "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
     "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
-    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella."
+    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella.",
+    "STORY_NOT_FOUND": "Aquesta foto ja no està disponible."
   },
   "events": {
     "category": {
