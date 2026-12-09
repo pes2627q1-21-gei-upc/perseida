@@ -47,15 +47,11 @@ class PhotoVote(BaseModel):
                 ``PHOTO_VOTE_OWN_POST`` if it is of the voter.
         """
         if post.event_id != event_id:
-            raise BusinessRuleViolation(
-                PHOTO_VOTE_WRONG_EVENT, "The post is of another event"
-            )
+            raise BusinessRuleViolation(PHOTO_VOTE_WRONG_EVENT)
         if post.image_path is None:
-            raise BusinessRuleViolation(PHOTO_VOTE_NO_IMAGE, "The post has no photo")
+            raise BusinessRuleViolation(PHOTO_VOTE_NO_IMAGE)
         if post.author.id == voter_id:
-            raise BusinessRuleViolation(
-                PHOTO_VOTE_OWN_POST, "Nobody can vote their own photo"
-            )
+            raise BusinessRuleViolation(PHOTO_VOTE_OWN_POST)
         return cls(
             event_id=event_id,
             user_id=voter_id,
