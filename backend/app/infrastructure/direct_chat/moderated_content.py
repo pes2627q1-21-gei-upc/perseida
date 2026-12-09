@@ -10,4 +10,6 @@ from app.infrastructure.persistence.moderated_messages import SqlModeratedMessag
 def direct_moderated_content(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> ModeratedContent:
-    return SqlModeratedMessages(session_factory, DirectMessageRow)
+    return SqlModeratedMessages(
+        session_factory, DirectMessageRow, DirectMessageRow.sender_id
+    )

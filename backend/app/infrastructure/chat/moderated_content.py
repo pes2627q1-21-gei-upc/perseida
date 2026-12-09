@@ -10,4 +10,6 @@ from app.infrastructure.persistence.moderated_messages import SqlModeratedMessag
 def chat_moderated_content(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> ModeratedContent:
-    return SqlModeratedMessages(session_factory, ChatMessageRow)
+    return SqlModeratedMessages(
+        session_factory, ChatMessageRow, ChatMessageRow.author_id
+    )

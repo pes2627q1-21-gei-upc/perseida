@@ -6,6 +6,7 @@ from enum import StrEnum
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.shared.moderation import Verdict as Verdict
 
 
@@ -74,3 +75,12 @@ def retry_delay(attempts: int) -> timedelta:
     if attempts >= _CAPPED_FROM_ATTEMPTS:
         return RETRY_MAX_DELAY
     return min(RETRY_BASE_DELAY * (1 << attempts), RETRY_MAX_DELAY)
+
+
+class ContentOutcome(BaseModel):
+    """Who wrote a piece of content and where its moderation stands (TG-81)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    author_id: uuid.UUID
+    status: ModerationStatus

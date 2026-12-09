@@ -7,6 +7,7 @@ from pydantic import AwareDatetime
 
 from app.domain.moderation.models import (
     ContentKind,
+    ContentOutcome,
     ImageEvaluation,
     ModerationTarget,
     QueueItem,
@@ -86,6 +87,13 @@ class ModeratedContent(Protocol):
         self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
     ) -> None:
         """Apply ``verdict`` to that version; nothing if it no longer waits."""
+        ...
+
+    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+        """The author of the content and its effective status (that of the pending
+        revision of a post, if it has one); None if the content no longer exists or is
+        another version of that item. It lets the author be told the verdict without
+        the notifier knowing the tables of any module."""
         ...
 
 

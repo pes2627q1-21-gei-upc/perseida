@@ -112,16 +112,15 @@ class Env:
         settings = ModerationSettings(
             moderation_url=BASE_URL, moderation_enabled=enabled
         )
+        content = build_moderated_content(self.sessions)
         return moderation_dependencies.build_moderation_worker(
             settings,
             self.sessions,
             self.http,
             self.media_root,
-            content=build_moderated_content(self.sessions),
+            content=content,
             listener=build_approval_listener(self.sessions, self.redis),
-            notifier=PubSubModerationStatusNotifier(
-                self.sessions, RedisPubSub(self.redis)
-            ),
+            notifier=PubSubModerationStatusNotifier(content, RedisPubSub(self.redis)),
         )
 
     async def post(self, image_path: str | None = None) -> uuid.UUID:

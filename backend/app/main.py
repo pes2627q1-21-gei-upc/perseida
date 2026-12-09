@@ -324,15 +324,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         build_push_notifier(push_service, session_factory),
                     )
                     outbox_task = asyncio.create_task(dispatcher.run())
+                    moderated_content = build_moderated_content(session_factory)
                     moderation_worker = build_moderation_worker(
                         moderation_settings,
                         session_factory,
                         moderation_http,
                         posts_settings.media_root,
-                        content=build_moderated_content(session_factory),
+                        content=moderated_content,
                         listener=build_approval_listener(session_factory, redis),
                         notifier=PubSubModerationStatusNotifier(
-                            session_factory, RedisPubSub(redis)
+                            moderated_content, RedisPubSub(redis)
                         ),
                     )
                     moderation_task = asyncio.create_task(moderation_worker.run())

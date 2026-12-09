@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.domain.moderation.models import ModerationTarget, QueueItem
+from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
 from app.domain.shared.moderation import Verdict
 from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
 from app.infrastructure.posts.tables import PostRow
@@ -68,3 +68,15 @@ class SqlModeratedPosts:
                 )
                 .execution_options(synchronize_session=False)
             )
+
+    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+        async with self._session_factory() as session:
+            row = await session.get(PostRow, item.content_id)
+        # Same version criterion as ``load``: a verdict of an older version is not
+        # the one of the content as it is now.
+        if row is None or row.version != item.version:
+            return None
+        post = to_domain(row, author_name=None)
+        revision = post.pending_revision
+        status = revision.status if revision else post.moderation_status
+        return ContentOutcome(author_id=post.author.id, status=status)
