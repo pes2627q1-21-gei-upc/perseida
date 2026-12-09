@@ -411,7 +411,12 @@ describe('the errors swallowed on purpose leave a trace (TG-66, review de la PR 
   beforeEach(() => {
     warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
-  afterEach(() => warn.mockRestore());
+  afterEach(() => {
+    warn.mockRestore();
+    keychain().deleteItemAsync.mockImplementation(
+      async (key: string) => void mockKeychain.delete(key),
+    );
+  });
 
   it('logs the marker that could not be written, as the wipe goes on', async () => {
     const { db } = load();
@@ -424,11 +429,26 @@ describe('the errors swallowed on purpose leave a trace (TG-66, review de la PR 
 
   it('logs the marker that could not be cleared after a wipe that worked', async () => {
     const { db } = load();
-    keychain().deleteItemAsync.mockRejectedValueOnce(new Error('keychain locked'));
+    keychain().deleteItemAsync.mockImplementation(async (key: string) => {
+      if (key === 'perseida.offlineWipePending') throw new Error('keychain locked');
+      mockKeychain.delete(key);
+    });
 
     await db.wipeOfflineDb();
 
     expect(warn).toHaveBeenCalledWith('[offline] OFFLINE_WIPE_CLEAR_FAILED', 'keychain locked');
+  });
+
+  it('logs the owner that could not be forgotten, as the wipe goes on', async () => {
+    const { db } = load();
+    keychain().deleteItemAsync.mockImplementation(async (key: string) => {
+      if (key === 'perseida.offlineOwner') throw new Error('keychain locked');
+      mockKeychain.delete(key);
+    });
+
+    await db.wipeOfflineDb();
+
+    expect(warn).toHaveBeenCalledWith('[offline] OFFLINE_OWNER_CLEAR_FAILED', 'keychain locked');
   });
 });
 

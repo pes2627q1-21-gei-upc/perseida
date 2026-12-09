@@ -41,11 +41,11 @@ const CASES: readonly Case[] = [
   ['useConversations', () => useConversations()],
   ['useDirectMessages', () => useDirectMessages('conversation-1')],
   ['useEventDetails', () => useEventDetails('event-1')],
-  ['useEventSearch', () => useEventSearch({})],
+  ['useEventSearch', () => useEventSearch({ categories: [], range: 7, near: null })],
   ['useActiveEvents', () => useActiveEvents()],
   ['useUpcomingEvents', () => useUpcomingEvents(7)],
   ['useMySubscriptions', () => useMySubscriptions()],
-  ['useMeetingPoints', () => useMeetingPoints('stargazing', { lat: 41.4, lon: 2.1 })],
+  ['useMeetingPoints', () => useMeetingPoints('study', { latitude: 41.4, longitude: 2.1 })],
   ['useNotificationPreferences', () => useNotificationPreferences()],
   ['useOutings', () => useOutings({})],
   ['useOuting', () => useOuting('outing-1')],
@@ -53,7 +53,7 @@ const CASES: readonly Case[] = [
   ['usePublicUser', () => usePublicUser('user-1')],
   ['useUserProfile', () => useUserProfile()],
   ['useQuizToday', () => useQuizToday('ca')],
-  ['useRecommendedZones', () => useRecommendedZones({ lat: 41.4, lon: 2.1 })],
+  ['useRecommendedZones', () => useRecommendedZones({ latitude: 41.4, longitude: 2.1 })],
 ];
 
 afterEach(() => {

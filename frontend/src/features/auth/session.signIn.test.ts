@@ -23,7 +23,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 function tokenOf(claims: Record<string, unknown>): string {
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const part = (value: unknown) => btoa(JSON.stringify(value));
   return `${part({ alg: 'RS256' })}.${part(claims)}.signature`;
 }
 
