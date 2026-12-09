@@ -16,6 +16,8 @@ interface Props {
   busy?: boolean;
   /** Cannot be pressed (WCAG 4.1.2); say why with `accessibilityHint` and a visible text. */
   disabled?: boolean;
+  /** For a button that is a toggle: whether it is on, announced to screen readers (WCAG 4.1.2). */
+  selected?: boolean;
   /** Lets the caller give the focus back to the button after a dialog closes. */
   buttonRef?: Ref<ComponentRef<typeof Pressable>>;
 }
@@ -33,6 +35,7 @@ export function QuietButton({
   icon,
   busy = false,
   disabled = false,
+  selected,
   buttonRef,
 }: Props) {
   const theme = useTheme();
@@ -47,7 +50,7 @@ export function QuietButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: isUnavailable, busy }}
+      accessibilityState={{ disabled: isUnavailable, busy, selected }}
       // `disabled` (cannot be used) is the real prop. `busy` is not: a disabled Pressable drops out
       // of the keyboard order, and the button the user just pressed would lose the focus. A busy
       // button is announced as disabled and busy, and the press is ignored here.

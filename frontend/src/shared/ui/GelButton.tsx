@@ -10,6 +10,8 @@ const HIGHLIGHT_HEIGHT = '46%';
 interface Props {
   testID?: string;
   label: string;
+  /** Accessible name when the visible label needs context; it must start with the label (WCAG 2.5.3). */
+  accessibilityLabel?: string;
   onPress: () => void;
   accessibilityHint?: string;
   /** Decorative icon before the label; the label carries the meaning. */
@@ -18,17 +20,21 @@ interface Props {
   busy?: boolean;
   /** When disabled, the button cannot be pressed and reduces opacity. */
   disabled?: boolean;
+  /** For a button that is a toggle: whether it is on, announced to screen readers (WCAG 4.1.2). */
+  selected?: boolean;
 }
 
 /** Main action button with the "gel" material. Simple version: no sound or animation yet. */
 export function GelButton({
   testID,
   label,
+  accessibilityLabel,
   onPress,
   accessibilityHint,
   icon,
   busy = false,
   disabled = false,
+  selected,
 }: Props) {
   const theme = useTheme();
   const { gel } = theme.colors;
@@ -38,9 +44,9 @@ export function GelButton({
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: isDisabled, busy }}
+      accessibilityState={{ disabled: isDisabled, busy, selected }}
       disabled={isDisabled}
       onPress={onPress}
       style={{
