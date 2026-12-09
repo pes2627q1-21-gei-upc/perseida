@@ -510,3 +510,47 @@ def test_tg78_c1_migration_undoes_the_suspension_columns() -> None:
         assert len(asyncio.run(_fetch(USER_SUSPENSION_COLUMNS))) == 3
     finally:
         command.upgrade(config, "head")
+
+
+def test_tg62_follows_migration_follows_the_tg66_lww_migration() -> None:
+    # TG-62: the migration that creates ``follows`` hangs from the current head
+    # (f3c6a9d2e481, TG-66), so there is still one head.
+    assert _revision_before("follows") == "f3c6a9d2e481"
+
+
+# Check constraints of the follows table: (name, definition).
+FOLLOWS_CHECKS = """
+    SELECT k.conname::text, pg_get_constraintdef(k.oid)
+    FROM pg_constraint k
+    WHERE k.conrelid = 'public.follows'::regclass AND k.contype = 'c'
+    ORDER BY 1"""
+FOLLOWS_KEYS = EVENT_SUBSCRIPTION_KEYS.replace("event_subscriptions", "follows")
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg62_migration_creates_follows_and_undoes_it() -> None:
+    # TG-62 (ADR-0023): FKs in cascade to users, UNIQUE (follower_id,
+    # followed_id), CHECK follower_id <> followed_id; upgrade -> downgrade -> upgrade.
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    try:
+        assert asyncio.run(_fetch(FOLLOWS_KEYS)) == [
+            ("f", ["followed_id"], "users", "c"),
+            ("f", ["follower_id"], "users", "c"),
+            ("u", ["follower_id", "followed_id"], None, None),
+        ]
+        assert asyncio.run(_fetch(FOLLOWS_CHECKS)) == [
+            ("ck_follows_not_self", "CHECK ((follower_id <> followed_id))")
+        ]
+
+        command.downgrade(config, _revision_before("follows"))
+        assert asyncio.run(_fetch("SELECT to_regclass('public.follows')")) == [(None,)]
+        command.upgrade(config, "head")
+        assert asyncio.run(_fetch("SELECT to_regclass('public.follows')")) == [
+            ("follows",)
+        ]
+    finally:
+        command.upgrade(config, "head")
