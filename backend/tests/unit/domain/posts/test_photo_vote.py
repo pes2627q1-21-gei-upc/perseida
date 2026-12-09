@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from pydantic import ValidationError
 
 from app.domain.posts.errors import (
     PHOTO_VOTE_NO_IMAGE,
@@ -108,3 +109,23 @@ def test_tg67_on_a_tie_at_the_same_time_the_lowest_id_wins_whatever_the_order() 
 def test_tg67_there_is_no_best_photo_without_votes() -> None:
     assert best_photo([]) is None
     assert best_photo([_tally(0)]) is None
+
+
+def test_tg67_the_best_photo_needs_only_one_vote() -> None:
+    only = _tally(1)
+
+    assert best_photo([only]) == only
+
+
+def test_tg67_a_tally_is_not_mine_unless_said() -> None:
+    assert _tally(1).voted_by_me is False
+
+
+def test_tg67_votes_and_tallies_cannot_be_changed() -> None:
+    vote = PhotoVote.cast(event_id=EVENT_ID, voter_id=VOTER_ID, post=_photo(), now=NOW)
+    tally = _tally(1)
+
+    with pytest.raises(ValidationError):
+        vote.post_id = uuid.uuid7()  # type: ignore[misc]
+    with pytest.raises(ValidationError):
+        tally.votes = 2  # type: ignore[misc]
