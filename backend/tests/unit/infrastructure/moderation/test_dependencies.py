@@ -34,6 +34,9 @@ class NoContent:
     async def apply(self, item: object, verdict: object, *, now: object) -> None:
         return None
 
+    async def outcome(self, item: object) -> None:
+        return None
+
 
 CONTENT: ModeratedContent = NoContent()
 LISTENER = FakeApprovedContentListener([])
