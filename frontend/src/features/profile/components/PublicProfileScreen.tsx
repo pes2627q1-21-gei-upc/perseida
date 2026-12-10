@@ -66,8 +66,6 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
   const name = user?.display_name ?? t('profile.public.unknownUser');
   // Stryker disable next-line StringLiteral: only read once `user` exists, so the fallback never shows.
   const memberSince = user ? memberSinceDate(user.created_at, i18n.language) : '';
-  // `me.data` is required on purpose: until it is known whose profile this is, the button stays
-  // hidden, so it is never offered on my own profile for a moment (nor if my session fails).
   const counts =
     user && typeof user.followers_count === 'number' && typeof user.following_count === 'number'
       ? [
@@ -75,6 +73,8 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
           t('follows.counts.following', { count: user.following_count }),
         ]
       : null;
+  // `me.data` is required on purpose: until it is known whose profile this is, the button stays
+  // hidden, so it is never offered on my own profile for a moment (nor if my session fails).
   const canMessage = user !== undefined && me.data !== undefined && me.data.id !== user.id;
 
   let content;
@@ -126,7 +126,7 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
           </GlassPanel>
           {canMessage && (
             <View style={styles.action}>
-              <FollowButton user={{ id: userId, displayName: name }} />
+              <FollowButton user={{ id: userId, displayName: user.display_name ?? '' }} />
               <GelButton
                 label={t('profile.public.sendMessage')}
                 accessibilityHint={t('profile.public.sendMessageHint', { name })}
