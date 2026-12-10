@@ -4,10 +4,14 @@ import { useCallback, useEffect, useRef } from 'react';
 import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import { useSocket } from '../../../shared/realtime';
+import { discard, listByResource } from '../../../shared/offline/outbox';
+import type { CurrentUser } from '../../auth/api/getCurrentUser';
+import { currentUserKeys } from '../../auth/currentUserKeys';
 import { socketAuth } from '../../auth/socketAuth';
 import type { ChatHistory } from '../../chat/api/chat';
 import type { ChatHistoryData } from '../../chat/chatCache';
 import { followKeys } from '../../follows/hooks/followKeys';
+import { FOLLOW_KIND } from '../../follows/hooks/followOverlay';
 import { publicUserKeys } from '../../profile/hooks/usePublicUser';
 import {
   blockUser,
@@ -127,13 +131,24 @@ export function useBlockUser() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: blockUser,
-    // Blocking also deletes the follows between the two (TG-62): the server changed them.
-    onSuccess: (_result, userId) =>
-      Promise.all([
+    // Blocking also deletes the follows between the two (TG-62): the server changed them, and what
+    // still waited in the outbox over the blocked user would be refused, so it is dropped. The
+    // number of followed ones of the own profile changes too.
+    onSuccess: async (_result, userId) => {
+      const meId = client.getQueryData<CurrentUser>(currentUserKeys.me())?.id;
+      if (meId !== undefined) {
+        const rows = await listByResource(meId, `user:${userId}`, FOLLOW_KIND);
+        await Promise.all(rows.map((row) => discard(meId, row.id)));
+      }
+      await Promise.all([
         client.invalidateQueries({ queryKey: directChatKeys.conversations }),
         client.invalidateQueries({ queryKey: followKeys.mine() }),
         client.invalidateQueries({ queryKey: publicUserKeys.one(userId) }),
-      ]),
+        ...(meId === undefined
+          ? []
+          : [client.invalidateQueries({ queryKey: publicUserKeys.one(meId) })]),
+      ]);
+    },
   });
 }
 
