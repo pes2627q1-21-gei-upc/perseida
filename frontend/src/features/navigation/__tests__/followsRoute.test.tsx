@@ -4,6 +4,7 @@ import FollowsRoute from '../../../app/(app)/follows/[id]';
 
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
+const mockSetParams = jest.fn();
 let mockCanGoBack = true;
 let mockParams: { id: string; tab?: string | string[] } = { id: 'user-42', tab: 'following' };
 
@@ -12,6 +13,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({
     back: mockBack,
     replace: mockReplace,
+    setParams: mockSetParams,
     canGoBack: () => mockCanGoBack,
   }),
 }));
@@ -24,14 +26,21 @@ jest.mock('../../follows/components/FollowListScreen', () => {
       userId,
       initialTab,
       onBack,
+      onTabChange,
     }: {
       userId: string;
       initialTab: string;
       onBack: () => void;
+      onTabChange?: (tab: string) => void;
     }) => (
       <>
         <Text>{`list:${userId}:${initialTab}`}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="back" onPress={onBack} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="choose following"
+          onPress={() => onTabChange?.('following')}
+        />
       </>
     ),
   };
@@ -87,5 +96,21 @@ describe('Route /follows/[id] (TG-62)', () => {
 
     expect(mockReplace).toHaveBeenCalledWith('/');
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('writes the tab the person chooses in the address, so it reflects what is on the screen (TG-62 fix 12)', async () => {
+    mockParams = { id: 'user-42', tab: 'followers' };
+    await render(<FollowsRoute />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'choose following' }));
+
+    expect(mockSetParams).toHaveBeenCalledTimes(1);
+    expect(mockSetParams).toHaveBeenCalledWith({ tab: 'following' });
+  });
+
+  it('does not touch the address while nothing is chosen', async () => {
+    await render(<FollowsRoute />);
+
+    expect(mockSetParams).not.toHaveBeenCalled();
   });
 });
