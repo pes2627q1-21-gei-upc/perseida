@@ -8,7 +8,7 @@ font: "TG-81 (#712); branca feature/TG-81-moderation-api, review de reviewer-arq
 fase: review
 capa: backend
 regressio: "backend/tests/integration/moderation/test_status_notifier.py (test_tg81_status_an_old_verdict_of_a_resolved_post_is_told_to_nobody)"
-commit: "0c6c66fe"
+commit: "c339c19e"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---

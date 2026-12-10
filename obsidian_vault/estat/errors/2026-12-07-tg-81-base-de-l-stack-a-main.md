@@ -8,7 +8,7 @@ font: "TG-81 (#709); PR #255, #263 i #266; timeline de #255 (base_ref_changed, 0
 fase: prova-manual
 capa: infra
 regressio: "No automatitzat: és una ordre de gh stack; es comprova amb gh pr view <n> --json baseRefName després de cada link"
-commit: "40b2947c"
+commit: "c76b7504"
 llico: convencio
 etiquetes: [error-testing, git, pull-requests, gh-stack]
 ---

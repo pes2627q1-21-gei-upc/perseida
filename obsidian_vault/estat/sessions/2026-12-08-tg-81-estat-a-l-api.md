@@ -18,15 +18,15 @@ Que l'autora pugui saber si el seu contingut s'està avaluant o està en revisi�
 
 Quatre cicles TDD, cada `test:` abans del seu `feat:` o `fix:`:
 
-- **A. DTO REST** (`3c58cf55`, `d373c4f0`, `fbf395c4`):
+- **A. DTO REST** (`61ec6889`, `ee90de68`, `9f0bf167`):
   - `moderation_status` obligatori als missatges del xat i del directe i a les publicacions;
   - `last_message_moderation_status` (nul·lable) a la llista de converses;
   - `pending_revision` de la publicació, només per a l'autora;
   - `openapi.json` i `schema.d.ts` regenerats;
   - tres línies del frontend perquè compili amb el camp obligatori.
-- **B. Acks i trames WebSocket** (`c4d566bf`, `d9be2efb`): els acks de `message` i `dm.send` porten l'estat (`pending` si és nou, el real en un reintent) i les trames `message` i `dm.message`, l'aprovat.
-- **C. Trama `moderation.status`** (`735f1aa4`, `e834542c`): port `ModerationStatusNotifier`, adaptador `PubSubModerationStatusNotifier` i avís del worker després de cada `apply`, *best effort*.
-- **D. Versió vella d'una publicació** (`08a46adc`, `0c6c66fe`): troballa de la review; l'avís no s'envia si el veredicte és d'una versió anterior.
+- **B. Acks i trames WebSocket** (`bafaad1a`, `112cc288`): els acks de `message` i `dm.send` porten l'estat (`pending` si és nou, el real en un reintent) i les trames `message` i `dm.message`, l'aprovat.
+- **C. Trama `moderation.status`** (`59aa8df0`, `6092c732`): port `ModerationStatusNotifier`, adaptador `PubSubModerationStatusNotifier` i avís del worker després de cada `apply`, *best effort*.
+- **D. Versió vella d'una publicació** (`0e4d7847`, `c339c19e`): troballa de la review; l'avís no s'envia si el veredicte és d'una versió anterior.
 
 ## Decisions preses
 

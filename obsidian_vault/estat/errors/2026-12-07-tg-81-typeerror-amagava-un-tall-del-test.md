@@ -8,7 +8,7 @@ font: "TG-81 (#709); branca feature/TG-81-moderation-enqueue, cicle B (xat)"
 fase: roig-inesperat
 capa: backend
 regressio: "tests/unit/application/chat/test_chat_service.py"
-commit: "c2c40079"
+commit: "3da8c700"
 llico: skill
 etiquetes: [error-testing, moderacio]
 ---
@@ -28,7 +28,7 @@ El `TypeError` aturava el test abans de les asercions, de manera que l'error pro
 
 ## Correcció
 
-Commit `test:` (`c2c40079`) que corregeix el tall a `[-4:]` i adapta dos tests del repositori amb sessió simulada, abans del `feat:`. Al cicle C, el subagent va validar les asercions aplicant el verd en una còpia d'un sol ús abans de comitar el vermell, i no hi va haver cap sorpresa.
+Commit `test:` (`3da8c700`) que corregeix el tall a `[-4:]` i adapta dos tests del repositori amb sessió simulada, abans del `feat:`. Al cicle C, el subagent va validar les asercions aplicant el verd en una còpia d'un sol ús abans de comitar el vermell, i no hi va haver cap sorpresa.
 
 ## Test de regressió
 
