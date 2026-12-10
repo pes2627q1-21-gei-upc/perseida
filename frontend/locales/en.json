@@ -724,10 +724,14 @@
         "followers": "You have no followers yet",
         "following": "You're not following anyone yet"
       },
-      "label": "List of users",
+      "label": {
+        "followers": "List of followers",
+        "following": "List of following"
+      },
       "loading": "Loading the list...",
       "loadingMore": "Loading more users",
       "offline": "The followers and following lists need a connection.",
+      "retry": "Try again",
       "retryHint": "Load the list of users again",
       "tabs": {
         "followers": "Followers",

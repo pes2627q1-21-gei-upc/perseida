@@ -724,10 +724,14 @@
         "followers": "Encara no tens seguidors",
         "following": "Encara no segueixes ningú"
       },
-      "label": "Llista d'usuaris",
+      "label": {
+        "followers": "Llista de seguidors",
+        "following": "Llista de seguits"
+      },
       "loading": "Carregant la llista...",
       "loadingMore": "Carregant més usuaris",
       "offline": "Les llistes de seguidors i seguits necessiten connexió.",
+      "retry": "Torna-ho a provar",
       "retryHint": "Torna a carregar la llista d'usuaris",
       "tabs": {
         "followers": "Seguidors",

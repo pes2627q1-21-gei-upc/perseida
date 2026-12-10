@@ -724,10 +724,14 @@
         "followers": "Todavía no tienes seguidores",
         "following": "Todavía no sigues a nadie"
       },
-      "label": "Lista de usuarios",
+      "label": {
+        "followers": "Lista de seguidores",
+        "following": "Lista de seguidos"
+      },
       "loading": "Cargando la lista...",
       "loadingMore": "Cargando más usuarios",
       "offline": "Las listas de seguidores y seguidos necesitan conexión.",
+      "retry": "Vuelve a intentarlo",
       "retryHint": "Vuelve a cargar la lista de usuarios",
       "tabs": {
         "followers": "Seguidores",
