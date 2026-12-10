@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-08"
 us: ["TG-81", "TG-96", "TG-101"]
-font: "TG-81, tasques #708 (2/8, persistència i cua), #709 (3/8, encuament), #710 (4/8, worker), #711 (5/8, difusió i lectures) i #712 (6/8, estat a l'API i avís a l'autora): decisions de la persona responsable recollides a model-de-domini, components/moderation, components/api i les sessions del 06/12, 07/12 i 08/12/2026; backend/app/domain/moderation, backend/app/application/moderation/worker.py i backend/app/infrastructure/moderation; recollida a la tasca #714 (8/8, 08/12/2026); reviews de la 4/8, 6/8 i 8/8 i rebase sobre develop (09/12/2026), que la renumera de 0046 a 0047; rebase sobre develop amb TG-62 (10/12/2026), que la renumera de 0047 a 0048"
+font: "TG-81, tasques #708 (2/8, persistència i cua), #709 (3/8, encuament), #710 (4/8, worker), #711 (5/8, difusió i lectures) i #712 (6/8, estat a l'API i avís a l'autora): decisions de la persona responsable recollides a model-de-domini, components/moderation, components/api i les sessions del 06/12, 07/12 i 08/12/2026; backend/app/domain/moderation, backend/app/application/moderation/worker.py i backend/app/infrastructure/moderation; recollida a la tasca #714 (8/8, 08/12/2026); reviews de la 4/8, 6/8 i 8/8 i rebase sobre develop (09/12/2026), que la renumera de 0046 a 0047; rebase sobre develop amb TG-62 (10/12/2026), que la renumera de 0047 a 0048; review de la 2/8 (#708, 10/12/2026): risc del downgrade"
 etiquetes: [adr, moderacio, cua, worker, postgres, backend]
 ---
 
@@ -51,6 +51,7 @@ Complementa [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. Aquest
   - Entre dues edicions concurrents de la mateixa versió d'una publicació guanya la primera que arriba, no la més nova (excepció al *last-write-wins* de TG-66, [[0011-client-offline-sqlite-last-write-wins]]): l'altra rep `409 STALE_WRITE`.
   - Un missatge directe `in_review` es tanca a l'outbox: si després s'aprova, no es lliura en directe.
   - Si Redis cau, cada element s'endarrereix uns 2 s per l'avís a l'autora (uns 4 s per a un missatge del xat aprovat, que també es difon).
+- **Un downgrade seguit d'un upgrade reaprova el contingut.** Desfer la migració de moderació (`a3f1c9d2b845`) esborra l'estat; en tornar-la a aplicar, tot queda `approved` i sense revisions pendents, també el que era `pending` o `in_review`. Risc acceptat per la persona responsable arran de la review de la 2/8 (10/12/2026): fer fallar el downgrade trencaria el rollback automàtic ([[0025-cd-per-ssh-amb-rollback-i-downgrade-de-migracions]]), i abans de qualsevol downgrade es fa una còpia de la base de dades ([[0035-copies-de-seguretat-de-postgresql-al-cd]]).
 - `in_review` no té cap sortida: la revisió humana encara no existeix.
 - Amb `MODERATION_ENABLED=false` (producció) tot s'aprova sense avaluar.
 
