@@ -3,12 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { safeHttpsUrl } from '../security/safeUrl';
 import { useTheme } from '../theme';
-
-/** First letter of the name in capitals, or ? when there is no name. */
-function initialOf(name: string): string {
-  const [first] = Array.from(name.trim());
-  return first ? first.toLocaleUpperCase() : '?';
-}
+import { initialOf } from './initialOf';
 
 interface Props {
   /** Link of the picture; only a plain https one is shown (ADR-0024). */
