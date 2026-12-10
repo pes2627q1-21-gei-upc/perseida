@@ -44,8 +44,9 @@ def _blocked_between(a: uuid.UUID, b: uuid.UUID) -> Any:
 class SqlFollowRepository:
     """``FollowRepository`` on PostgreSQL; each call is its own transaction.
 
-    The filters, order and keyset paging run in the query (index on
-    ``(follower_id, followed_id)`` and on ``followed_id``).
+    The filters, order and keyset paging run in the query: each list walks its
+    composite index ``(owner, created_at DESC, id DESC)``, and the pair lookups use
+    the UNIQUE on ``(follower_id, followed_id)``.
     """
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:

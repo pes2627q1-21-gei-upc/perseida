@@ -44,12 +44,21 @@ def upgrade() -> None:
             "follower_id", "followed_id", name=op.f("uq_follows_follower_id")
         ),
     )
-    # The UNIQUE above covers the lookups by follower; this one, those by followed.
+    # Keyset order of each list (owner, newest first, id): a page is an index range
+    # scan without a sort. The UNIQUE above covers the lookups of a pair.
     op.create_index(
-        op.f("ix_follows_followed_id"), "follows", ["followed_id"], unique=False
+        "ix_follows_followed_id_created_at_id",
+        "follows",
+        ["followed_id", sa.text("created_at DESC"), sa.text("id DESC")],
+    )
+    op.create_index(
+        "ix_follows_follower_id_created_at_id",
+        "follows",
+        ["follower_id", sa.text("created_at DESC"), sa.text("id DESC")],
     )
 
 
 def downgrade() -> None:
-    op.drop_index(op.f("ix_follows_followed_id"), table_name="follows")
+    op.drop_index("ix_follows_follower_id_created_at_id", table_name="follows")
+    op.drop_index("ix_follows_followed_id_created_at_id", table_name="follows")
     op.drop_table("follows")

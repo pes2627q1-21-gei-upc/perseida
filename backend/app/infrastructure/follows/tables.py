@@ -7,6 +7,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Table,
     UniqueConstraint,
     Uuid,
@@ -22,11 +23,25 @@ class FollowRow(SQLModel, table=True):
     __tablename__ = "follows"
     # Set by SQLModel; declared so that type checkers see the table.
     __table__: ClassVar[Table]
-    # One row per ordered pair; it also serves the lookups by follower, which lead
-    # with ``follower_id`` (following list, counter, ``following_ids``).
+    # The UNIQUE (one row per ordered pair) also serves the lookups of a pair and the
+    # counters. The two indexes are the keyset order of each list: owner, newest
+    # first, then id, so a page is an index range scan with no sort (and they serve
+    # the FK cascades on each side, which lead with the user).
     __table_args__ = (
         UniqueConstraint("follower_id", "followed_id"),
         CheckConstraint("follower_id <> followed_id", name="not_self"),
+        Index(
+            "ix_follows_followed_id_created_at_id",
+            "followed_id",
+            text("created_at DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_follows_follower_id_created_at_id",
+            "follower_id",
+            text("created_at DESC"),
+            text("id DESC"),
+        ),
     )
 
     id: uuid.UUID = Field(
@@ -37,14 +52,11 @@ class FollowRow(SQLModel, table=True):
             Uuid(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
         )
     )
-    # Index: the followers list and counter and the cascade on deleting a user look
-    # up by ``followed_id`` alone.
     followed_id: uuid.UUID = Field(
         sa_column=Column(
             Uuid(),
             ForeignKey("users.id", ondelete="CASCADE"),
             nullable=False,
-            index=True,
         )
     )
     created_at: datetime = Field(
