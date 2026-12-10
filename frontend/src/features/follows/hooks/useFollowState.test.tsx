@@ -144,6 +144,45 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
+describe('useFollowState when the followed ones cannot be read (TG-62)', () => {
+  const IDS_PATH = '/api/users/me/following/ids';
+
+  it('says it is unavailable (not unknown for ever), and reads again on retry', async () => {
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    followed = new Set();
+    let failIds = true;
+    const server = fetchSpy.getMockImplementation()!;
+    fetchSpy.mockImplementation(async (input, init) =>
+      failIds && new URL((input as Request).url).pathname === IDS_PATH
+        ? problemResponse(403, 'FORBIDDEN')
+        : server(input, init),
+    );
+
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await waitFor(() => expect(result.current.isUnavailable).toBe(true));
+    expect(result.current.isFollowing).toBeUndefined();
+
+    failIds = false;
+    await act(async () => result.current.retry());
+
+    await waitFor(() => expect(result.current.isUnavailable).toBe(false));
+    expect(result.current.isFollowing).toBe(false);
+  });
+
+  it('is not unavailable while the followed ones are known or still loading', async () => {
+    seed();
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    expect(result.current.isUnavailable).toBe(false);
+
+    client.clear();
+    client.setQueryData(currentUserKeys.me(), mockUserProfile);
+    fetchSpy.mockImplementation(() => new Promise<Response>(() => undefined));
+    const { result: loading } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    expect(loading.current.isUnavailable).toBe(false);
+  });
+});
+
 describe('useFollowState online (TG-62, criteris 1 i 2)', () => {
   it('starts not following, and following when the id is among the followed ones', async () => {
     seed([JORDI.id]);
