@@ -1,16 +1,18 @@
 import { UserCheck, UserPlus } from 'phosphor-react-native';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, type Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
+import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { useTheme } from '../../../shared/theme';
-import { ConfirmDialog, GelButton, QuietButton } from '../../../shared/ui';
+import { ConfirmDialog, GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 import { useCalmMotion } from '../../../shared/ui/useCalmMotion';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { hapticSuccess } from '../haptics';
@@ -30,7 +32,12 @@ function Orbit({ size, color }: { size: number; color: string }) {
   useEffect(() => {
     turn.value = withTiming(1, { duration: ORBIT_MS, easing: Easing.out(Easing.cubic) });
   }, [turn]);
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }] }));
+  // Only transform and opacity, no state per frame: it fades in at the start and out at the end,
+  // so the satellite does not pop in and out.
+  const spin = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${turn.value * 360}deg` }],
+    opacity: interpolate(turn.value, [0, 0.15, 0.7, 1], [0, 1, 1, 0]),
+  }));
   const dot = size / 4;
   return (
     <Animated.View
@@ -54,10 +61,39 @@ export function FollowButton({ user }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const calm = useCalmMotion();
+  // Who the session user is: read here from the same cached read the follows hook uses (not from
+  // the profile screen's own read of the profile), so the button hides on its own whatever screen
+  // it is drawn in.
   const meId = useCurrentUser(false).data?.id;
-  const { isFollowing, isPending, toggle } = useFollowState(user);
+  const { isFollowing, isPending, isUnavailable, retry, toggle } = useFollowState(user);
   const [confirming, setConfirming] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
+  const followRef = useRef<ComponentRef<typeof Pressable>>(null);
+  const unfollowRef = useRef<ComponentRef<typeof Pressable>>(null);
+  const lastFollowing = useRef(isFollowing);
+
+  // «Segueix» and «Deixa de seguir» are two different buttons: the one that had the focus is
+  // removed when it turns into the other, so the focus goes back to the new one (WCAG 2.4.3).
+  useEffect(() => {
+    const before = lastFollowing.current;
+    lastFollowing.current = isFollowing;
+    if (before === undefined || isFollowing === undefined || before === isFollowing) return;
+    const node = (isFollowing ? unfollowRef : followRef).current;
+    if (!node) return;
+    // Also on the web: findNodeHandle gives nothing under the new architecture (see moveFocusTo).
+    moveFocusTo(node);
+  }, [isFollowing]);
+
+  // The note under the button: a follow waiting for connection, or the list that could not be read.
+  const note = isPending
+    ? t('follows.pending')
+    : isUnavailable
+      ? t('follows.unavailable')
+      : undefined;
+  useEffect(() => {
+    // Android and the web read the polite live region by themselves; iOS needs an announcement.
+    if (note && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(note);
+  }, [note]);
 
   useEffect(() => {
     if (!celebrating) return;
@@ -67,13 +103,13 @@ export function FollowButton({ user }: Props) {
 
   if (meId === user.id) return null;
 
-  const name = user.displayName;
-  const known = isFollowing !== undefined;
+  // Without a name, a translated one for the labels only: the name stored in the outbox stays as it is.
+  const name = user.displayName || t('profile.public.unknownUser');
   const size = theme.iconSizes.sm;
+  // The still ring goes round the icon, as far as the satellite does.
+  const ringSize = size * 2;
 
   const follow = () => {
-    // Stryker disable next-line ConditionalExpression: defensive guard; GelButton ignores taps while busy.
-    if (!known) return;
     toggle();
     void hapticSuccess();
     AccessibilityInfo.announceForAccessibility(t('follows.announce.followed', { name }));
@@ -87,14 +123,22 @@ export function FollowButton({ user }: Props) {
 
   const Icon = isFollowing ? UserCheck : UserPlus;
   const icon = (
-    // Stryker disable next-line ArrayDeclaration,ObjectLiteral: icon size, visual only.
+    // Stryker disable next-line ArrayDeclaration,ObjectLiteral: icon box, visual only.
     <View style={[styles.icon, { width: size, height: size }]}>
       {celebrating && !calm && <Orbit size={size} color={theme.colors.brand} />}
       {celebrating && calm && (
         <View
           testID="follow-done"
-          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: ring style, visual only.
-          style={[styles.ring, { borderColor: theme.colors.brand, borderRadius: theme.radii.pill }]}
+          pointerEvents="none"
+          style={[
+            styles.ring,
+            {
+              width: ringSize,
+              height: ringSize,
+              borderColor: theme.colors.brand,
+              borderRadius: theme.radii.pill,
+            },
+          ]}
         />
       )}
       <Icon
@@ -109,36 +153,53 @@ export function FollowButton({ user }: Props) {
     // Stryker disable next-line ArrayDeclaration,ObjectLiteral: gap, visual only.
     <View style={[styles.root, { gap: theme.spacing.sm }]}>
       {isFollowing ? (
-        <QuietButton
-          label={t('follows.unfollow.label')}
-          accessibilityLabel={t('follows.unfollow.a11y', { name })}
-          icon={icon}
-          selected
-          onPress={() => setConfirming(true)}
-        />
+        // On glass: the quiet button has no background of its own and its text would not reach
+        // 4.5:1 over the warm horizon at dusk (measured: 1.89:1 to 2.33:1); on the glass it is 7.39:1.
+        <GlassPanel>
+          <View style={{ padding: theme.spacing.xs }}>
+            <QuietButton
+              buttonRef={unfollowRef}
+              label={t('follows.unfollow.label')}
+              accessibilityLabel={t('follows.unfollow.a11y', { name })}
+              icon={icon}
+              onPress={() => setConfirming(true)}
+            />
+          </View>
+        </GlassPanel>
       ) : (
         <GelButton
+          buttonRef={followRef}
           label={t('follows.follow.label')}
           accessibilityLabel={t('follows.follow.a11y', { name })}
           icon={icon}
-          selected={false}
-          busy={!known}
+          busy={isFollowing === undefined && !isUnavailable}
+          disabled={isUnavailable}
           onPress={follow}
         />
       )}
-      {isPending && (
-        <View accessibilityLiveRegion="polite">
-          <Text
-            // Stryker disable next-line ArrayDeclaration: caption style, visual only.
-            style={[
-              theme.typography.caption,
-              // Stryker disable next-line ObjectLiteral,StringLiteral: text alignment, visual only.
-              { color: theme.colors.text.primary, textAlign: 'center' },
-            ]}
+      {note && (
+        // Same reason as above: the note is on glass, never on the bare sky.
+        <GlassPanel>
+          <View
+            accessibilityLiveRegion="polite"
+            // Stryker disable next-line ArrayDeclaration,ObjectLiteral: note spacing, visual only.
+            style={[styles.note, { padding: theme.spacing.sm, gap: theme.spacing.sm }]}
           >
-            {t('follows.pending')}
-          </Text>
-        </View>
+            <Text
+              // Stryker disable next-line ArrayDeclaration: caption style, visual only.
+              style={[
+                theme.typography.caption,
+                // Stryker disable next-line ObjectLiteral,StringLiteral: text alignment, visual only.
+                { color: theme.colors.text.primary, textAlign: 'center' },
+              ]}
+            >
+              {note}
+            </Text>
+            {isUnavailable && !isPending && (
+              <QuietButton label={t('follows.retry')} onPress={retry} />
+            )}
+          </View>
+        </GlassPanel>
       )}
       <ConfirmDialog
         visible={confirming}
@@ -161,5 +222,6 @@ const styles = StyleSheet.create({
   icon: { alignItems: 'center', justifyContent: 'center' },
   orbit: { position: 'absolute', alignItems: 'center' },
   ring: { position: 'absolute', borderWidth: 2 },
+  note: { alignItems: 'center' },
 });
 // Stryker restore all
