@@ -1,7 +1,9 @@
 """GET /api/users/me (TG-139) and GET /api/users/{id} (TG-669)."""
 
+import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -17,6 +19,7 @@ from app.application.follows.follow_service import FollowService
 from app.application.shared.error_codes import USER_NOT_FOUND
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
+from app.domain.follows.models import FollowCounts
 from app.domain.users.models import AccountStatus, User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
@@ -254,3 +257,75 @@ async def test_public_profile_of_an_unusable_caller_is_403(
         )
 
     _assert_problem(response, 403, code)
+
+
+class _CountingUsers(InMemoryUserRepository):
+    def __init__(self, *users: User) -> None:
+        super().__init__(*users)
+        self.sub_lookups = 0
+
+    async def get_by_google_sub(self, google_sub: str) -> User | None:
+        self.sub_lookups += 1
+        return await super().get_by_google_sub(google_sub)
+
+
+class _CountingFollows(InMemoryFollowRepository):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.reads: list[str] = []
+
+    async def counts(self, user_id: uuid.UUID) -> FollowCounts:
+        self.reads.append("counts")
+        return await super().counts(user_id)
+
+    async def is_following(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> bool:
+        self.reads.append("is_following")
+        return await super().is_following(follower_id, followed_id)
+
+    async def profile_stats(
+        self, user_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> tuple[FollowCounts, bool]:
+        self.reads.append("profile_stats")
+        return await super().profile_stats(user_id, viewer_id)
+
+
+async def test_tg62_public_profile_resolves_the_session_once_and_reads_stats_once() -> (
+    None
+):
+    # Review of PR #288: the profile did 5 queries in 3 sessions. The session account
+    # is looked up once (3 queries: session account, profile, numbers) and the
+    # counters plus is_following are a single read of the follows.
+    viewer = _user()
+    target = _user(google_sub="google-456", email="bea@example.com", display_name="Bea")
+    users = _CountingUsers(viewer, target)
+    follows = _CountingFollows([viewer, target])
+    auth = AuthService(
+        FakeGoogleTokenVerifier(IDENTITY),
+        FakeTokenCodec(),
+        InMemorySessionStore(),
+        FakeAccountGateway(),
+        DURATIONS,
+    )
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+    register_error_handlers(app)
+    app.dependency_overrides[get_auth_service] = lambda: auth
+    app.dependency_overrides[get_user_service] = lambda: UserService(users)
+    app.dependency_overrides[get_follow_service] = lambda: FollowService(
+        follows, users, FakeActivityLog()
+    )
+    tokens = await auth.login("google-id-token")
+    users.sub_lookups = 0
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as http:
+        response = await http.get(
+            f"/api/users/{target.id}",
+            headers={"Authorization": f"Bearer {tokens.access_token}"},
+        )
+
+    assert response.status_code == 200
+    assert users.sub_lookups == 1
+    assert follows.reads == ["profile_stats"]
