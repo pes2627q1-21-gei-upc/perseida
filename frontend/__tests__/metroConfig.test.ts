@@ -62,16 +62,13 @@ describe('metro.config.js (expo-sqlite on the web)', () => {
     });
   }
 
-  it('sends COOP same-origin-allow-popups and COEP credentialless from the dev server', async () => {
-    // allow-popups (not same-origin): the Google sign-in popup keeps its link to the opener.
-    const response = await serve('/');
-    expect(response.headers['Cross-Origin-Opener-Policy']).toBe('same-origin-allow-popups');
-    expect(response.headers['Cross-Origin-Embedder-Policy']).toBe('credentialless');
-  });
-
-  it('sends no COOP on /oauth/callback, so the popup can reach window.opener (TG-849)', async () => {
-    const response = await serve('/oauth/callback');
-    expect(response.headers['Cross-Origin-Opener-Policy']).toBeUndefined();
-    expect(response.headers['Cross-Origin-Embedder-Policy']).toBe('credentialless');
-  });
+  it.each(['/', '/oauth/callback'])(
+    'sends COOP same-origin and COEP credentialless on %s, so SQLite keeps its isolation (TG-849)',
+    async (url) => {
+      // Google comes back to /oauth/callback in the same tab, not in a popup: no exception needed.
+      const response = await serve(url);
+      expect(response.headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
+      expect(response.headers['Cross-Origin-Embedder-Policy']).toBe('credentialless');
+    },
+  );
 });

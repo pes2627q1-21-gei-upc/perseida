@@ -543,6 +543,14 @@ describe('Login screen', () => {
     },
   );
 
+  it('TG-849: shows the translated error when Google sends the person back with one', async () => {
+    mockParams = { notice: 'INVALID_GOOGLE_TOKEN' };
+
+    await renderScreen();
+
+    expect(screen.getByText(authErrorMessage('INVALID_GOOGLE_TOKEN'))).toBeOnTheScreen();
+  });
+
   it('shows no notice for an unknown notice param', async () => {
     mockParams = { notice: 'something-else' };
 

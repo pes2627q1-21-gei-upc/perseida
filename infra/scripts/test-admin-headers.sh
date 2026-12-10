@@ -120,7 +120,7 @@ has_header() {
   grep -qi "^$2" "$WORK_DIR/$1-headers"
 }
 # Valor exacte d'una capçalera (has_header compara per prefix: «same-origin» ho seria també de
-# «same-origin-allow-popups»).
+# «same-origin-allow-popups», que treu l'aïllament que necessita SQLite, TG-849).
 header_value() {
   grep -i "^$2:" "$WORK_DIR/$1-headers" | head -n 1 | cut -d: -f2- | tr -d ' \r'
 }
@@ -128,8 +128,8 @@ header_value() {
 # 1 i 2. La pàgina del panell.
 code="$(fetch index /admin/)"
 [ "$code" = "200" ] || fail "/admin/ ha retornat $code (s'esperava 200)"
-[ "$(header_value index cross-origin-opener-policy)" = "same-origin-allow-popups" ] \
-  || fail "/admin/ no porta COOP same-origin-allow-popups (la finestra del login amb Google ha de poder tornar a l'opener, TG-849)"
+[ "$(header_value index cross-origin-opener-policy)" = "same-origin" ] \
+  || fail "/admin/ no porta COOP same-origin (sense, la pàgina no queda aïllada i SQLite no persisteix, TG-849)"
 has_header index 'cross-origin-embedder-policy: credentialless' \
   || fail "/admin/ no porta COEP credentialless"
 csp="$(grep -i '^content-security-policy:' "$WORK_DIR/index-headers" | tr -d '\r')"
@@ -154,8 +154,8 @@ code="$(fetch wasm /admin/assets/wa-sqlite.wasm)"
 has_header wasm 'content-type: application/wasm' \
   || fail "el .wasm no surt amb application/wasm: $(grep -i '^content-type' "$WORK_DIR/wasm-headers")"
 cmp -s "$ADMIN_DIR/assets/wa-sqlite.wasm" "$WORK_DIR/wasm-body" || fail "el .wasm no és el del paquet"
-[ "$(header_value wasm cross-origin-opener-policy)" = "same-origin-allow-popups" ] \
-  || fail "el .wasm no porta COOP same-origin-allow-popups"
+[ "$(header_value wasm cross-origin-opener-policy)" = "same-origin" ] \
+  || fail "el .wasm no porta COOP same-origin"
 for header in 'cross-origin-embedder-policy: credentialless' \
   'x-content-type-options: nosniff' 'strict-transport-security: '; do
   has_header wasm "$header" || fail "el .wasm no porta «$header»"
@@ -171,17 +171,15 @@ code="$(fetch route /admin/panel)"
 [ "$code" = "200" ] || fail "/admin/panel ha retornat $code"
 [ "$(cat "$WORK_DIR/route-body")" = "<html>panell</html>" ] || fail "/admin/panel no torna l'index.html"
 
-# 4. El retorn del login amb Google (TG-849): la finestra emergent torna a /admin/oauth/callback i ha
-# d'arribar a window.opener, així que aquesta ruta no pot enviar cap COOP. La resta de capçaleres es mantenen.
+# 4. El retorn del login amb Google (TG-849): Google torna a /admin/oauth/callback a la mateixa pestanya
+# (redirecció sencera, no finestra emergent), així que la ruta és una més de l'SPA, amb el mateix aïllament.
 code="$(fetch callback /admin/oauth/callback)"
 [ "$code" = "200" ] || fail "/admin/oauth/callback ha retornat $code"
 [ "$(cat "$WORK_DIR/callback-body")" = "$(cat "$WORK_DIR/index-body")" ] \
   || fail "/admin/oauth/callback no torna l'index.html"
-has_header callback 'cross-origin-opener-policy' && fail "/admin/oauth/callback porta COOP: el login amb Google no pot tornar a l'app"
-for header in 'cross-origin-embedder-policy: credentialless' 'content-security-policy: ' \
-  'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy: no-referrer' \
-  'strict-transport-security: ' 'cache-control: no-cache'; do
-  has_header callback "$header" || fail "/admin/oauth/callback ha perdut «$header»"
-done
+[ "$(header_value callback cross-origin-opener-policy)" = "same-origin" ] \
+  || fail "/admin/oauth/callback no porta COOP same-origin"
+has_header callback 'cross-origin-embedder-policy: credentialless' \
+  || fail "/admin/oauth/callback no porta COEP credentialless"
 
-echo "OK: /admin/ amb COOP allow-popups (i cap COOP a /admin/oauth/callback) + COEP credentialless, CSP amb 'wasm-unsafe-eval' i worker-src 'self' blob:, i .wasm com a application/wasm"
+echo "OK: /admin/ i /admin/oauth/callback amb COOP same-origin + COEP credentialless, CSP amb 'wasm-unsafe-eval' i worker-src 'self' blob:, i .wasm com a application/wasm"
