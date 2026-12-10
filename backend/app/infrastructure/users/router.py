@@ -168,7 +168,7 @@ async def get_public_user(
     follows: FollowServiceDep,
 ) -> PublicUserResponse:
     """Retorna el perfil públic d'un usuari, amb els seus comptadors de seguiments."""
-    user = await service.get_public_profile(session.sub, user_id)
+    viewer_id, user = await service.get_public_profile_for_viewer(session.sub, user_id)
     return PublicUserResponse.from_user(
-        user, await follows.public_stats(session.sub, user_id)
+        user, await follows.public_stats(viewer_id, user_id)
     )

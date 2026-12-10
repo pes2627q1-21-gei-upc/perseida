@@ -46,6 +46,38 @@ def _blocked_between(a: uuid.UUID, b: uuid.UUID) -> Any:
     )
 
 
+def _followers_count(user_id: uuid.UUID) -> Any:
+    return (
+        select(func.count())
+        .select_from(FollowRow)
+        .join(UserRow, col(UserRow.id) == col(FollowRow.follower_id))
+        .where(col(FollowRow.followed_id) == user_id, *_is_visible())
+    )
+
+
+def _following_count(user_id: uuid.UUID) -> Any:
+    return (
+        select(func.count())
+        .select_from(FollowRow)
+        .join(UserRow, col(UserRow.id) == col(FollowRow.followed_id))
+        .where(col(FollowRow.follower_id) == user_id, *_is_visible())
+    )
+
+
+def _follows_visible(follower_id: uuid.UUID, followed_id: uuid.UUID) -> Any:
+    """EXISTS: the follower follows ``followed_id`` and that account counts."""
+    return (
+        select(col(FollowRow.id))
+        .join(UserRow, col(UserRow.id) == col(FollowRow.followed_id))
+        .where(
+            col(FollowRow.follower_id) == follower_id,
+            col(FollowRow.followed_id) == followed_id,
+            *_is_visible(),
+        )
+        .exists()
+    )
+
+
 class SqlFollowRepository:
     """``FollowRepository`` on PostgreSQL; each call is its own transaction.
 
@@ -111,34 +143,43 @@ class SqlFollowRepository:
                 await session.commit()
 
     async def counts(self, user_id: uuid.UUID) -> FollowCounts:
-        followers = (
-            select(func.count())
-            .select_from(FollowRow)
-            .join(UserRow, col(UserRow.id) == col(FollowRow.follower_id))
-            .where(col(FollowRow.followed_id) == user_id, *_is_visible())
-        )
-        following = (
-            select(func.count())
-            .select_from(FollowRow)
-            .join(UserRow, col(UserRow.id) == col(FollowRow.followed_id))
-            .where(col(FollowRow.follower_id) == user_id, *_is_visible())
-        )
         with database_errors():
             async with self._session_factory() as session:
                 row = (
                     await session.execute(
-                        select(followers.scalar_subquery(), following.scalar_subquery())
+                        select(
+                            _followers_count(user_id).scalar_subquery(),
+                            _following_count(user_id).scalar_subquery(),
+                        )
                     )
                 ).one()
         return FollowCounts(followers=row[0], following=row[1])
 
-    async def following_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
+    async def profile_stats(
+        self, user_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> tuple[FollowCounts, bool]:
+        # One SELECT with scalar subqueries: counters and relation, one round trip.
+        statement = select(
+            _followers_count(user_id).scalar_subquery(),
+            _following_count(user_id).scalar_subquery(),
+            _follows_visible(viewer_id, user_id),
+        )
+        with database_errors():
+            async with self._session_factory() as session:
+                row = (await session.execute(statement)).one()
+        return FollowCounts(followers=row[0], following=row[1]), bool(row[2])
+
+    async def following_ids(
+        self, user_id: uuid.UUID, limit: int | None = None
+    ) -> list[uuid.UUID]:
         statement = (
             select(col(FollowRow.followed_id))
             .join(UserRow, col(UserRow.id) == col(FollowRow.followed_id))
             .where(col(FollowRow.follower_id) == user_id, *_is_visible())
             .order_by(col(FollowRow.created_at).desc(), col(FollowRow.id).desc())
         )
+        if limit is not None:
+            statement = statement.limit(limit)
         with database_errors():
             async with self._session_factory() as session:
                 return list((await session.scalars(statement)).all())
@@ -146,16 +187,7 @@ class SqlFollowRepository:
     async def is_following(
         self, follower_id: uuid.UUID, followed_id: uuid.UUID
     ) -> bool:
-        statement = select(
-            select(col(FollowRow.id))
-            .join(UserRow, col(UserRow.id) == col(FollowRow.followed_id))
-            .where(
-                col(FollowRow.follower_id) == follower_id,
-                col(FollowRow.followed_id) == followed_id,
-                *_is_visible(),
-            )
-            .exists()
-        )
+        statement = select(_follows_visible(follower_id, followed_id))
         with database_errors():
             async with self._session_factory() as session:
                 return bool(await session.scalar(statement))

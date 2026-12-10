@@ -21,8 +21,13 @@ from app.domain.shared.ports import ActivityLog
 
 logger = logging.getLogger(__name__)
 
+# Activity names: they must equal ``AchievementKind.FOLLOWERS`` / ``FOLLOWING``
+# (a test pins it), since the achievements are unlocked from these reports.
 FOLLOWERS = "followers"
 FOLLOWING = "following"
+
+# Hard cap of ``following_ids``: ~190 KB of JSON at most; the newest are kept.
+FOLLOWING_IDS_LIMIT = 5000
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,9 +97,9 @@ class FollowService:
         await self._follows.unfollow(actor.id, user_id)
 
     async def following_ids(self, google_sub: str) -> list[uuid.UUID]:
-        """Return the ids the session user follows, newest first."""
+        """Return the ids the session user follows, newest first (at most 5000)."""
         actor = await self._get_active(google_sub)
-        return await self._follows.following_ids(actor.id)
+        return await self._follows.following_ids(actor.id, FOLLOWING_IDS_LIMIT)
 
     async def followers(
         self, google_sub: str, user_id: uuid.UUID, limit: int, cursor: str | None
@@ -131,12 +136,13 @@ class FollowService:
         return _encode(page)
 
     async def public_stats(
-        self, google_sub: str, user_id: uuid.UUID
+        self, viewer_id: uuid.UUID, user_id: uuid.UUID
     ) -> PublicFollowStats:
-        """Return the counters of ``user_id`` and whether the session follows it."""
-        actor = await self._get_active(google_sub)
-        counts = await self._follows.counts(user_id)
-        following = await self._follows.is_following(actor.id, user_id)
+        """Return the counters of ``user_id`` and whether ``viewer_id`` follows it.
+
+        The viewer comes already resolved (and checked) by the caller.
+        """
+        counts, following = await self._follows.profile_stats(user_id, viewer_id)
         return PublicFollowStats(counts.followers, counts.following, following)
 
     async def _record_totals(

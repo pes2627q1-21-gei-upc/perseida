@@ -333,7 +333,6 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api")
     if E2ESettings().e2e_login_enabled:
         app.include_router(e2e_auth_router, prefix="/api")
-    # Before users: /users/me/following/ids must precede /users/{user_id}.
     app.include_router(follows_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
     app.include_router(users_admin_router, prefix="/api")

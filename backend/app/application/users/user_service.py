@@ -99,11 +99,23 @@ class UserService:
                 ACCOUNT_DELETED, about the caller.
             NotFoundError: USER_NOT_FOUND if the account does not exist or is deleted.
         """
-        await self._get_active(google_sub)
+        return (await self.get_public_profile_for_viewer(google_sub, user_id))[1]
+
+    async def get_public_profile_for_viewer(
+        self, google_sub: str, user_id: uuid.UUID
+    ) -> tuple[uuid.UUID, User]:
+        """Like ``get_public_profile``, also returning the id of the caller.
+
+        Lets the caller use the resolved session account without looking it up again.
+
+        Raises:
+            The same errors as ``get_public_profile``.
+        """
+        viewer = await self._get_active(google_sub)
         user = await self._users.get_by_id(user_id)
         if user is None or user.account_status is AccountStatus.DELETED:
             raise NotFoundError(USER_NOT_FOUND, "The user does not exist")
-        return user
+        return viewer.id, user
 
     async def _get_active(self, google_sub: str) -> User:
         return require_active(await self._users.get_by_google_sub(google_sub))

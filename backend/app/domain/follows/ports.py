@@ -71,8 +71,25 @@ class FollowRepository(Protocol):
         """
         ...
 
-    async def following_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
+    async def profile_stats(
+        self, user_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> tuple[FollowCounts, bool]:
+        """Return the counters of ``user_id`` and whether ``viewer_id`` follows it.
+
+        Both come from one read. The relation follows the rules of ``is_following``.
+
+        Raises:
+            ExternalServiceError: if the database is unavailable.
+        """
+        ...
+
+    async def following_ids(
+        self, user_id: uuid.UUID, limit: int | None = None
+    ) -> list[uuid.UUID]:
         """Return the ids ``user_id`` follows, newest first.
+
+        ``limit`` keeps only the newest ones (after leaving out the inactive
+        accounts); ``None`` returns them all.
 
         Raises:
             ExternalServiceError: if the database is unavailable.
