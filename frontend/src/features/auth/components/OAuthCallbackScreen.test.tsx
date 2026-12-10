@@ -90,7 +90,12 @@ describe('OAuth callback (web)', () => {
   it('goes back to the sign-in screen with the error code when the answer is not valid', async () => {
     jest.spyOn(googleAuthModule, 'completeGoogleWebRedirect').mockReturnValue({
       type: 'error',
-      error: new AppError({ kind: 'http', code: 'INVALID_GOOGLE_TOKEN', status: 401, retryable: false }),
+      error: new AppError({
+        kind: 'http',
+        code: 'INVALID_GOOGLE_TOKEN',
+        status: 401,
+        retryable: false,
+      }),
     });
 
     await renderScreen();
@@ -107,9 +112,11 @@ describe('OAuth callback (web)', () => {
     jest
       .spyOn(googleAuthModule, 'completeGoogleWebRedirect')
       .mockReturnValue({ type: 'success', idToken: 'id-token-1' });
-    jest.spyOn(googleSignInModule, 'signInWithGoogle').mockRejectedValue(
-      new AppError({ kind: 'http', code: 'ACCOUNT_SUSPENDED', status: 403, retryable: false }),
-    );
+    jest
+      .spyOn(googleSignInModule, 'signInWithGoogle')
+      .mockRejectedValue(
+        new AppError({ kind: 'http', code: 'ACCOUNT_SUSPENDED', status: 403, retryable: false }),
+      );
     const save = jest.spyOn(tokenStorage, 'saveTokens');
 
     await renderScreen();

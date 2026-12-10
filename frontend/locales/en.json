@@ -311,6 +311,7 @@
   },
   "auth": {
     "continueWithGoogle": "Continue with Google",
+    "signingIn": "Signing in…",
     "testLogin": "Sign in with a test account",
     "logout": "Sign out",
     "logoutHint": "Signs out of this device and goes back to the sign-in screen",

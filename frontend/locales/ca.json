@@ -311,6 +311,7 @@
   },
   "auth": {
     "continueWithGoogle": "Continua amb Google",
+    "signingIn": "S'està iniciant la sessió…",
     "testLogin": "Inicia la sessió de prova",
     "logout": "Tanca la sessió",
     "logoutHint": "Tanca la sessió d'aquest dispositiu i torna a la pantalla d'inici de sessió",
