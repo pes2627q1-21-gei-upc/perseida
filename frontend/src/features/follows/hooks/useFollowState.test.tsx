@@ -44,7 +44,8 @@ const ME = mockUserProfile.id;
 const MARTA = { id: mockPublicUser.id, displayName: 'Marta Vidal' };
 const JORDI = { id: '01a19288-a3f6-7576-a37b-8926ca81b9bb', displayName: 'Jordi Puig' };
 const IDS = ['follows', 'me', 'ids'];
-const COUNTS = ['follows', 'me', 'counts'];
+// The counters are kept per person: another account on the same device never reads them.
+const COUNTS = ['follows', 'me', 'counts', ME];
 
 // The simulated server: who the session follows, and the writes held until the test lets them go.
 let followed: Set<string>;

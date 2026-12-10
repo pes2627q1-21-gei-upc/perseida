@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { jsonResponse } from '../../../../__mocks__/apod';
 import { mockPublicUser, mockUserProfile } from '../../../../__mocks__/profile';
+import { isPersistedQuery } from '../../../shared/offline/queryPersistence';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
 import { publicUserKeys } from '../../profile/hooks/usePublicUser';
@@ -54,7 +55,13 @@ afterEach(() => {
 describe('followKeys (TG-62)', () => {
   it('lives under [follows, me], so one prefix persists and invalidates both', () => {
     expect(followKeys.ids()).toEqual(['follows', 'me', 'ids']);
-    expect(followKeys.counts()).toEqual(['follows', 'me', 'counts']);
+  });
+
+  it('keeps the counters of a person under a key that has her id, and it is still persisted', () => {
+    const key = ['follows', 'me', 'counts', mockUserProfile.id];
+
+    expect(isPersistedQuery(key)).toBe(true);
+    expect(isPersistedQuery(followKeys.ids())).toBe(true);
   });
 });
 
@@ -92,7 +99,12 @@ describe('useMyFollowCounts (TG-62)', () => {
     const { result } = await renderHook(() => useMyFollowCounts(), { wrapper });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(client.getQueryData(followKeys.counts())).toEqual({ followers: 7, following: 4 });
+    // Under her own id: the counters of another account on the device are not these.
+    expect(client.getQueryData(['follows', 'me', 'counts', mockUserProfile.id])).toEqual({
+      followers: 7,
+      following: 4,
+    });
+    expect(client.getQueryData(['follows', 'me', 'counts'])).toBeUndefined();
     expect(client.getQueryData(publicUserKeys.one(mockUserProfile.id))).toBeUndefined();
   });
 
