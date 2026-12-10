@@ -106,7 +106,8 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 ## Pendent de decidir
 
 - Qui revisa, en quin termini i amb quina US es fa la cua de revisió. La moderació no s'activa a producció sense aquesta cua.
-- Què veu l'autor mentre està pendent o en revisió, i si el contingut es rebutja.
+- Què veu l'autor mentre està pendent o en revisió.
+- ~~Si el contingut es rebutja.~~ **Resolt** (05/12/2026, TG-81 #707): el contingut marcat no es rebutja automàticament, passa a revisió humana. Vegeu la nota «Estats de moderació del domini», més amunt.
 - Quants reintents es fan i què passa quan s'esgoten.
 - Si s'accepta la qualitat de text mesurada i quin mínim s'exigeix.
 
