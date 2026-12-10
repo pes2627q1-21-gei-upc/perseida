@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from app.application.follows.errors import INVALID_FOLLOW_CURSOR
-from app.application.follows.follow_service import FollowService
+from app.application.follows.follow_service import FOLLOWERS, FOLLOWING, FollowService
 from app.application.shared.cursor import decode_cursor
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.domain.achievements.models import (
@@ -23,7 +23,7 @@ from app.domain.achievements.models import (
     AchievementCategory,
     AchievementKind,
 )
-from app.domain.follows.models import Follow
+from app.domain.follows.models import Follow, FollowCounts
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     NotFoundError,
@@ -574,7 +574,7 @@ async def test_tg62_c3_public_stats_give_the_counters_and_the_viewer_relation() 
     world = World(ADA, GRACE, LINUS, *fans, follows=(*follows, _follow(GRACE, LINUS)))
     await world.service.follow(ADA.google_sub, GRACE.id)
 
-    stats = await world.service.public_stats(ADA.google_sub, GRACE.id)
+    stats = await world.service.public_stats(ADA.id, GRACE.id)
 
     assert (stats.followers_count, stats.following_count, stats.is_following) == (
         4,
@@ -586,7 +586,7 @@ async def test_tg62_c3_public_stats_give_the_counters_and_the_viewer_relation() 
 async def test_tg62_c3_public_stats_is_following_is_false_without_a_follow() -> None:
     world = World(ADA, GRACE, follows=(_follow(GRACE, ADA),))
 
-    stats = await world.service.public_stats(ADA.google_sub, GRACE.id)
+    stats = await world.service.public_stats(ADA.id, GRACE.id)
 
     assert (stats.followers_count, stats.following_count, stats.is_following) == (
         0,
@@ -598,7 +598,7 @@ async def test_tg62_c3_public_stats_is_following_is_false_without_a_follow() -> 
 async def test_tg62_c3_public_stats_of_oneself_is_never_following() -> None:
     world = World(ADA, GRACE, follows=(_follow(GRACE, ADA), _follow(ADA, GRACE)))
 
-    stats = await world.service.public_stats(ADA.google_sub, ADA.id)
+    stats = await world.service.public_stats(ADA.id, ADA.id)
 
     assert (stats.followers_count, stats.following_count, stats.is_following) == (
         1,
@@ -607,28 +607,102 @@ async def test_tg62_c3_public_stats_of_oneself_is_never_following() -> None:
     )
 
 
-class _SingleLookupRepository(InMemoryFollowRepository):
-    """Counts is_following and fails if the whole followed list is read."""
+class _SingleStatementRepository(InMemoryFollowRepository):
+    """Counts the reads of the profile numbers; the separate reads must not be used."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.lookups: list[tuple[uuid.UUID, uuid.UUID]] = []
+        self.stats: list[tuple[uuid.UUID, uuid.UUID]] = []
 
-    async def following_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
-        raise AssertionError("public_stats must not read the whole followed list")
+    async def counts(self, user_id: uuid.UUID) -> Any:
+        raise AssertionError("public_stats must read counters and relation at once")
 
     async def is_following(
         self, follower_id: uuid.UUID, followed_id: uuid.UUID
     ) -> bool:
-        self.lookups.append((follower_id, followed_id))
-        return await super().is_following(follower_id, followed_id)
+        raise AssertionError("public_stats must read counters and relation at once")
+
+    async def following_ids(
+        self, user_id: uuid.UUID, limit: int | None = None
+    ) -> list[uuid.UUID]:
+        raise AssertionError("public_stats must not read the whole followed list")
+
+    async def profile_stats(
+        self, user_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> tuple[FollowCounts, bool]:
+        self.stats.append((user_id, viewer_id))
+        return await super().profile_stats(user_id, viewer_id)
 
 
-async def test_tg62_c3_public_stats_uses_is_following_not_the_followed_list() -> None:
-    repo = _SingleLookupRepository([ADA, GRACE], follows=[_follow(ADA, GRACE)])
+class _NoUserLookups(InMemoryUserRepository):
+    """The viewer comes resolved: any account lookup is a repeated query."""
+
+    async def get_by_google_sub(self, google_sub: str) -> Any:
+        raise AssertionError("public_stats must not resolve the session again")
+
+    async def get_by_id(self, user_id: uuid.UUID) -> Any:
+        raise AssertionError("public_stats must not look an account up")
+
+
+async def test_tg62_c3_public_stats_is_one_read_and_resolves_no_session() -> None:
+    # Review of PR #288: the profile did 5 queries in 3 sessions. The viewer id comes
+    # already resolved by the profile lookup, and counters + relation are one read.
+    repo = _SingleStatementRepository([ADA, GRACE], follows=[_follow(ADA, GRACE)])
+    service = FollowService(repo, _NoUserLookups(ADA, GRACE), FakeActivityLog())
+
+    stats = await service.public_stats(ADA.id, GRACE.id)
+
+    assert (stats.followers_count, stats.following_count, stats.is_following) == (
+        1,
+        0,
+        True,
+    )
+    assert repo.stats == [(GRACE.id, ADA.id)]
+
+
+# --- the set of followed ids has a hard limit (review of PR #288) ------------------
+
+
+class _LimitSpy(InMemoryFollowRepository):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.limits: list[int | None] = []
+
+    async def following_ids(
+        self, user_id: uuid.UUID, limit: int | None = None
+    ) -> list[uuid.UUID]:
+        self.limits.append(limit)
+        return await super().following_ids(user_id, limit)
+
+
+async def test_tg62_c3_following_ids_asks_the_repository_for_at_most_5000() -> None:
+    # Decision of the review: a hard cap of 5000 ids (the contract stays a list of
+    # ids, newest first). 5000 ids are ~190 KB of JSON: the cap bounds the response.
+    repo = _LimitSpy([ADA, GRACE], follows=[_follow(ADA, GRACE)])
     service = FollowService(repo, InMemoryUserRepository(ADA, GRACE), FakeActivityLog())
 
-    stats = await service.public_stats(ADA.google_sub, GRACE.id)
+    assert await service.following_ids(ADA.google_sub) == [GRACE.id]
 
-    assert stats.is_following is True
-    assert repo.lookups == [(ADA.id, GRACE.id)]
+    assert repo.limits == [5000]
+
+
+async def test_tg62_c3_following_ids_returns_the_5000_newest_when_there_are_more() -> (
+    None
+):
+    others = [_user(f"u{i}") for i in range(5001)]
+    follows = tuple(_follow(ADA, other, minutes=i) for i, other in enumerate(others))
+    world = World(ADA, *others, follows=follows)
+
+    ids = await world.service.following_ids(ADA.google_sub)
+
+    assert len(ids) == 5000
+    assert ids[0] == others[-1].id
+    assert others[0].id not in ids
+
+
+# --- the activity names are the achievement kinds (review of PR #288) --------------
+
+
+def test_tg62_c5_the_activity_names_are_the_achievement_kinds() -> None:
+    assert AchievementKind.FOLLOWERS.value == FOLLOWERS
+    assert AchievementKind.FOLLOWING.value == FOLLOWING
