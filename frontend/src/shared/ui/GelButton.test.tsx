@@ -59,11 +59,7 @@ describe('GelButton', () => {
 
   it('can say more than its visible label to screen readers (TG-62)', async () => {
     await render(
-      <GelButton
-        label="Segueix"
-        accessibilityLabel="Segueix Marta Vidal"
-        onPress={jest.fn()}
-      />,
+      <GelButton label="Segueix" accessibilityLabel="Segueix Marta Vidal" onPress={jest.fn()} />,
     );
 
     const button = screen.getByRole('button', { name: 'Segueix Marta Vidal' });
