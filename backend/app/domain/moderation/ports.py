@@ -8,8 +8,10 @@ from pydantic import AwareDatetime
 from app.domain.moderation.models import (
     ContentKind,
     ImageEvaluation,
+    ModerationTarget,
     QueueItem,
     TextEvaluation,
+    Verdict,
 )
 
 
@@ -69,4 +71,31 @@ class ModerationQueue(Protocol):
     async def fail(self, item_id: int, next_attempt_at: AwareDatetime) -> None:
         """Count one more attempt of the item and postpone it until
         ``next_attempt_at``; an item that is already gone is ignored."""
+        ...
+
+
+class ModeratedContent(Protocol):
+    """The content tables seen from the worker of the queue (TG-81)."""
+
+    async def load(self, item: QueueItem) -> ModerationTarget | None:
+        """The content of that version if it still waits for a verdict; None if
+        it was deleted, is another version or is already resolved."""
+        ...
+
+    async def apply(
+        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+    ) -> None:
+        """Apply ``verdict`` to that version; nothing if it no longer waits."""
+        ...
+
+
+class StoredImages(Protocol):
+    """Where the worker reads the image of a post from (TG-96, TG-81)."""
+
+    async def read(self, path: str) -> bytes | None:
+        """The bytes of a stored image, or None if the file does not exist.
+
+        Raises:
+            ExternalServiceError: if the file cannot be read.
+        """
         ...

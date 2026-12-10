@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from app.infrastructure.posts.repository import _to_domain
+from app.infrastructure.posts.mapping import to_domain
 from app.infrastructure.posts.tables import PostRow
 
 
@@ -48,7 +48,7 @@ def test_to_domain_mapping() -> None:
         version=1,
     )
 
-    domain_post = _to_domain(row, "Astrònoma Maria")
+    domain_post = to_domain(row, "Astrònoma Maria")
 
     assert domain_post.id == post_id
     assert domain_post.event_id == event_id

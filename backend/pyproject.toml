@@ -700,3 +700,18 @@ source_modules = [
 ]
 forbidden_modules = ["app.infrastructure.moderation"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+# ADR-0016: the modules of a layer do not import each other. The moderation worker
+# reaches the chat, the direct chat and the posts through ports (ModeratedContent),
+# whose adapters live in each module and are composed in app.main (TG-81, second
+# review of the PR of task 4/8).
+name = "The moderation infrastructure does not import the content ones"
+type = "forbidden"
+source_modules = ["app.infrastructure.moderation"]
+forbidden_modules = [
+    "app.infrastructure.chat",
+    "app.infrastructure.direct_chat",
+    "app.infrastructure.posts",
+]
+allow_indirect_imports = true

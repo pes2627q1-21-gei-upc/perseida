@@ -1,6 +1,7 @@
 """Evaluation of a content by the moderation service (TG-101)."""
 
 import uuid
+from datetime import timedelta
 from enum import StrEnum
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -46,3 +47,30 @@ class QueueItem(BaseModel):
     version: int = Field(ge=1)
     attempts: int = Field(ge=0)
     next_attempt_at: AwareDatetime
+
+
+class ModerationTarget(BaseModel):
+    """What the worker evaluates of a queued content: its text and, for a post, the
+    path of its image (TG-96), relative to the media root."""
+
+    model_config = ConfigDict(frozen=True)
+
+    text: str
+    image_path: str | None = None
+
+
+RETRY_BASE_DELAY = timedelta(seconds=5)
+RETRY_MAX_DELAY = timedelta(minutes=5)
+# Attempts (any failure) from which an unexpected failure sends the item to
+# human review (TG-81).
+UNEXPECTED_FAILURE_LIMIT = 10
+# From this many failed attempts on, the doubled delay is past the cap.
+_CAPPED_FROM_ATTEMPTS = 6
+
+
+def retry_delay(attempts: int) -> timedelta:
+    """Wait before the next try of an item that failed ``attempts`` times: it
+    doubles from 5 s up to 5 min. There is no limit of attempts (TG-81)."""
+    if attempts >= _CAPPED_FROM_ATTEMPTS:
+        return RETRY_MAX_DELAY
+    return min(RETRY_BASE_DELAY * (1 << attempts), RETRY_MAX_DELAY)

@@ -297,6 +297,16 @@ La API no arranca sin `NASA_API_KEY`. En producción viene del secret de GitHub 
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise solo sirve HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Tiempo de espera de cada petición (el que recomienda Spotwise) |
 
+## Worker y cliente de moderación (TG-81, TG-101)
+
+La API arranca un worker de moderación (`app/application/moderation/worker.py`) como tarea del `lifespan`. Saca la cola `moderation_queue` de uno en uno, por orden de llegada, y aplica el veredicto del servicio interno `moderation` (cliente en `app/infrastructure/moderation`). Con `MODERATION_ENABLED=false` (por defecto, y en producción hasta que exista la cola de revisión humana) aprueba el contenido encolado sin llamar al servicio. Encendido, es fail-closed: nada se aprueba sin veredicto. Los logs no llevan contenido. Contrato y comportamiento: `obsidian_vault/arquitectura/components/moderation.md` y `obsidian_vault/arquitectura/model-de-domini.md`.
+
+| Variable | Por defecto | Significado |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | URL base `http` o `https`. Se rechazan al cargar los ajustes: puerto o host inválido, puerto 0, query, fragmento, credenciales o un espacio inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Plazo total de una petición, sin la espera del turno. Positivo y finito; el valor aún no está validado |
+| `MODERATION_ENABLED` | `false` | `true` evalúa el contenido encolado con el servicio `moderation`; `false` lo aprueba sin llamar al servicio |
+
 ## Evaluación de la moderación de texto (TG-101)
 
 `scripts/evaluate_moderation.py` envía de una en una las frases de `tests/moderation_dataset/text.jsonl` al servicio `moderation` y escribe un informe en Markdown con las detecciones y los falsos positivos por idioma y grupo. Se ejecuta a mano, nunca en la CI, con el servicio en marcha.

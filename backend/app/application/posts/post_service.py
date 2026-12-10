@@ -192,7 +192,8 @@ class PostService:
             RateLimitedError: too many writes of the author.
             NotFoundError: the post does not exist.
             ForbiddenError: the post is not of ``author_id``.
-            StaleWriteError: the stored post is newer than the edit.
+            StaleWriteError: the stored post is newer than the edit or was edited
+                after it was read.
         """
         await self._check_write_rate(author_id)
         post = await self._posts.get_by_id(post_id)
@@ -206,7 +207,8 @@ class PostService:
         )
         if updated is post:
             return post
-        return await self._posts.update(updated)
+        # Saved only if nobody saved another edit since this one was read (TG-81).
+        return await self._posts.update(updated, expected_version=post.version)
 
     async def delete_post(
         self,

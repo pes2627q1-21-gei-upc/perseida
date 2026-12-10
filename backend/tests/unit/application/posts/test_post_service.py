@@ -23,7 +23,7 @@ from app.domain.posts.errors import (
     POST_TEXT_EMPTY,
 )
 from app.domain.posts.models import Post, PostAuthor, PostRevision
-from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
 from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.events import FakeEventRepository
 from tests.fakes.posts import FakeImageStore, FakePostRepository, FakeRateLimiter
@@ -198,9 +198,9 @@ class RecordingPostRepository(FakePostRepository):
         super().__init__()
         self.updated: list[Post] = []
 
-    async def update(self, post: Post) -> Post:
+    async def update(self, post: Post, *, expected_version: int) -> Post:
         self.updated.append(post)
-        return await super().update(post)
+        return await super().update(post, expected_version=expected_version)
 
 
 @pytest.fixture
@@ -696,3 +696,48 @@ async def test_tg96_editing_a_post_keeps_its_image(
 
     assert edited.image_path == post.image_path
     assert images.deleted == []
+
+
+# --- Edicions concurrents de la mateixa versió (TG-81 4/8, carrera) ---
+
+
+async def test_tg81_c6_an_edit_is_saved_against_the_version_the_service_read(
+    event_repo: FakeEventRepoWithSingleEvent,
+    limiter: FakeRateLimiter,
+    images: FakeImageStore,
+) -> None:
+    repo = FakePostRepository()
+    post = await repo.create(_approved(version=3))
+    service = PostService(repo, event_repo, limiter, images)
+
+    updated = await service.update_post(
+        post_id=post.id, author_id=AUTHOR_ID, new_text="Text nou"
+    )
+
+    assert updated.version == 4
+    assert (await repo.get_by_id(post.id)) == updated
+
+
+async def test_tg81_c6_a_second_edit_read_from_the_same_version_is_stale(
+    event_repo: FakeEventRepoWithSingleEvent,
+    limiter: FakeRateLimiter,
+    images: FakeImageStore,
+) -> None:
+    # Two requests of the author read version 3 before either writes.
+    repo = FakePostRepository()
+    post = await repo.create(_approved(version=3))
+    service = PostService(repo, event_repo, limiter, images)
+    first = await service.update_post(
+        post_id=post.id, author_id=AUTHOR_ID, new_text="Text A"
+    )
+
+    async def read_before_the_first_write(post_id: uuid.UUID) -> Post | None:
+        return post
+
+    repo.get_by_id = read_before_the_first_write  # type: ignore[method-assign]
+    with pytest.raises(StaleWriteError):
+        await service.update_post(
+            post_id=post.id, author_id=AUTHOR_ID, new_text="Text B"
+        )
+
+    assert repo.posts[post.id] == first
