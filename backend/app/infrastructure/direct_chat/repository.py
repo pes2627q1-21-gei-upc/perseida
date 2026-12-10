@@ -18,6 +18,7 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     DirectMessagePage,
     UserBlock,
 )
@@ -262,10 +263,19 @@ class SqlDirectMessageRepository:
     async def add(
         self, message: DirectMessage, *, origin: str | None = None
     ) -> DirectMessage:
-        find = select(DirectMessageRow).where(
-            col(DirectMessageRow.sender_id) == message.sender_id,
-            col(DirectMessageRow.client_message_id) == message.client_message_id,
-        )
+        minigame = message.kind is not DirectMessageKind.TEXT
+        if minigame:
+            # TG-97: a minigame message is unique by its challenge and kind.
+            find = select(DirectMessageRow).where(
+                col(DirectMessageRow.minigame_challenge_id)
+                == message.minigame_challenge_id,
+                col(DirectMessageRow.kind) == message.kind,
+            )
+        else:
+            find = select(DirectMessageRow).where(
+                col(DirectMessageRow.sender_id) == message.sender_id,
+                col(DirectMessageRow.client_message_id) == message.client_message_id,
+            )
         with database_errors():
             async with self._session_factory() as session:
                 conversation = await session.get_one(
@@ -304,14 +314,19 @@ class SqlDirectMessageRepository:
                     message = message.model_copy(
                         update={"sent_at": latest + timedelta(microseconds=1)}
                     )
-                statement = (
-                    insert(DirectMessageRow)
-                    .values(**message.model_dump(exclude={"hidden"}))
-                    .on_conflict_do_nothing(
+                values = insert(DirectMessageRow).values(
+                    **message.model_dump(exclude={"hidden"})
+                )
+                if minigame:
+                    values = values.on_conflict_do_nothing(
+                        index_elements=["minigame_challenge_id", "kind"],
+                        index_where=text("kind <> 'text'"),
+                    )
+                else:
+                    values = values.on_conflict_do_nothing(
                         index_elements=["sender_id", "client_message_id"]
                     )
-                    .returning(DirectMessageRow)
-                )
+                statement = values.returning(DirectMessageRow)
                 row = await session.scalar(statement)
                 if row is None:
                     row = (await session.scalars(find)).one()

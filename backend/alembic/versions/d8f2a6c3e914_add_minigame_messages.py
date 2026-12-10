@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d8f2a6c3e914"
-down_revision: str | None = "f3c6a9d2e481"
+down_revision: str | None = "a7d2f4c8b913"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -40,6 +40,13 @@ def upgrade() -> None:
         "direct_messages",
         "(kind = 'text') = (minigame_challenge_id IS NULL)",
     )
+    op.create_index(
+        "ix_direct_messages_minigame",
+        "direct_messages",
+        ["minigame_challenge_id", "kind"],
+        unique=True,
+        postgresql_where=sa.text("kind <> 'text'"),
+    )
 
 
 def downgrade() -> None:
@@ -49,6 +56,7 @@ def downgrade() -> None:
         " (SELECT id FROM direct_messages WHERE kind <> 'text')"
     )
     op.execute("DELETE FROM direct_messages WHERE kind <> 'text'")
+    op.drop_index("ix_direct_messages_minigame", table_name="direct_messages")
     op.drop_constraint(
         op.f("ck_direct_messages_minigame_challenge"), "direct_messages", type_="check"
     )

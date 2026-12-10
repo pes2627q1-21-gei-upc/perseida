@@ -435,3 +435,81 @@ async def test_c3_the_result_is_posted_when_both_have_played_by_the_last_one(
     assert sender_id == CHALLENGER_ID
     assert challenge.is_complete
     assert challenge.id == challenge_id
+
+
+# --- A message that cannot be posted (review of PR #279) -------------------------
+
+
+def _with_announcer(
+    announcer: RecordingAnnouncer,
+    repo: InMemoryChallengeRepository,
+    log: FakeActivityLog,
+    clock: Clock,
+) -> MinigameService:
+    return MinigameService(
+        BANK,
+        repo,
+        FakeChallengeAudience((CHALLENGER_ID, OPPONENT_ID)),
+        log,
+        announcer=announcer,
+        clock=clock,
+        rng=random.Random(7),
+    )
+
+
+async def test_c1_a_challenge_is_created_once_even_if_the_chat_is_down(
+    repo: InMemoryChallengeRepository,
+    log: FakeActivityLog,
+    clock: Clock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    down = _with_announcer(RecordingAnnouncer(fails=True), repo, log, clock)
+
+    view = await down.challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    assert await repo.get(view.challenge.id) == view.challenge
+    assert "posted again when the challenge is read" in caplog.text
+
+
+async def test_c3_a_play_is_scored_even_if_the_result_cannot_be_posted(
+    repo: InMemoryChallengeRepository, log: FakeActivityLog, clock: Clock
+) -> None:
+    down = _with_announcer(RecordingAnnouncer(fails=True), repo, log, clock)
+    challenge_id = (await down.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(down, OPPONENT_ID, challenge_id, 5)
+    await down.start(CHALLENGER_ID, challenge_id, language=Language.CA, untimed=False)
+
+    outcome = await down.answer(CHALLENGER_ID, challenge_id, _answers(8))
+
+    assert outcome.result is not None
+
+
+async def test_c1_c3_reading_the_challenge_posts_the_messages_that_were_missing(
+    repo: InMemoryChallengeRepository, log: FakeActivityLog, clock: Clock
+) -> None:
+    down = _with_announcer(RecordingAnnouncer(fails=True), repo, log, clock)
+    challenge_id = (await down.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(down, OPPONENT_ID, challenge_id, 5)
+    clock.now = CREATED_AT + timedelta(minutes=10)
+    await _play(down, CHALLENGER_ID, challenge_id, 8)
+    back = RecordingAnnouncer()
+
+    await _with_announcer(back, repo, log, clock).get(OPPONENT_ID, challenge_id)
+
+    assert [challenge.id for challenge in back.sent] == [challenge_id]
+    [(challenge, sender_id)] = back.results
+    assert (challenge.id, sender_id) == (challenge_id, CHALLENGER_ID)
+
+
+async def test_c1_an_expired_challenge_is_not_posted_late(
+    repo: InMemoryChallengeRepository, log: FakeActivityLog, clock: Clock
+) -> None:
+    down = _with_announcer(RecordingAnnouncer(fails=True), repo, log, clock)
+    challenge_id = (await down.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    clock.now = CREATED_AT + CHALLENGE_TTL
+    back = RecordingAnnouncer()
+
+    await _with_announcer(back, repo, log, clock).get(OPPONENT_ID, challenge_id)
+
+    assert back.sent == []
+    assert back.results == []

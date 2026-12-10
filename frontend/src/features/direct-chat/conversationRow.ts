@@ -1,10 +1,7 @@
 import type { ConversationView } from './types';
 
-/** The letter of the avatar of someone with no picture: the first character, in capitals. */
-export function initialOf(name: string): string {
-  const [first] = Array.from(name.trim());
-  return first ? first.toLocaleUpperCase() : '?';
-}
+// One single place for the letter of an avatar (ADR-0030: shared does not import features).
+export { initialOf } from '../../shared/ui/initialOf';
 
 export type PreviewKind = 'none' | 'mine' | 'theirs';
 

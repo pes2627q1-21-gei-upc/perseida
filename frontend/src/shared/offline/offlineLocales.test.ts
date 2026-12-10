@@ -19,6 +19,8 @@ const KINDS = [
   'subscription_subscribe',
   'subscription_unsubscribe',
   'quiz_answer',
+  'follow_set_follow',
+  'follow_set_unfollow',
 ];
 
 const KEYS = [
@@ -59,6 +61,29 @@ describe.each(LOCALES)('offline texts of PR 5b in %s (TG-66)', (_, locale) => {
       for (const suffix of ['_one', '_other']) {
         expect(read(locale, `${key}${suffix}`)).toContain('{{count}}');
       }
+    },
+  );
+});
+
+/** TG-62: the text of the follows in the queue, in each language: one per direction. */
+describe('the pending follow (TG-62)', () => {
+  it.each([
+    ['ca', ca, 'Seguir', 'Deixar de seguir'],
+    ['es', es, 'Seguir', 'Dejar de seguir'],
+    ['en', en, 'Follow', 'Unfollow'],
+  ] as const)('%s says «%s» and «%s»', (_name, locale, follow, unfollow) => {
+    expect(read(locale, 'offline.pending.kind.follow_set_follow')).toBe(follow);
+    expect(read(locale, 'offline.pending.kind.follow_set_unfollow')).toBe(unfollow);
+  });
+
+  it.each([
+    ['ca', ca],
+    ['es', es],
+    ['en', en],
+  ] as const)(
+    '%s no longer has the single text that did not say the direction',
+    (_name, locale) => {
+      expect(read(locale, 'offline.pending.kind.follow_set')).toBeUndefined();
     },
   );
 });

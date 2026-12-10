@@ -10,6 +10,10 @@ import { PostItem } from './PostItem';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+const mockOpenUserCard = jest.fn();
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
 
 async function renderItem(post: ReturnType<typeof makePost>, own: boolean) {
   return render(
@@ -21,20 +25,22 @@ async function renderItem(post: ReturnType<typeof makePost>, own: boolean) {
 
 beforeEach(async () => {
   mockPush.mockClear();
+  mockOpenUserCard.mockClear();
   await i18n.changeLanguage('ca');
 });
 
 describe('PostItem: the author is a link to their profile (TG-669 criterion 1)', () => {
-  it('links the name of the author of another person to their public profile', async () => {
+  it('opens the quick card of the author of another person from their name (TG-62)', async () => {
     const post = makePost(1);
 
     await renderItem(post, false);
-    await fireEvent.press(screen.getByRole('link', { name: 'Ana' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ana' }));
 
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/users/[id]',
-      params: { id: post.author.id },
-    });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: post.author.id, name: 'Ana' },
+      expect.anything(),
+    );
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('links an author with no profile name too, under the generic name', async () => {
@@ -44,14 +50,14 @@ describe('PostItem: the author is a link to their profile (TG-669 criterion 1)',
 
     await renderItem(post, false);
 
-    expect(screen.getByRole('link', { name: /^Usuari/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Usuari/ })).toBeOnTheScreen();
   });
 
   it('keeps the name of my own post as plain text: there is no profile to visit', async () => {
     await renderItem(makePost(1), true);
 
     expect(screen.getByText('Ana')).toBeOnTheScreen();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ana' })).toBeNull();
   });
 });
 

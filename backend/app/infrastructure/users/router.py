@@ -6,6 +6,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
+from app.application.follows.follow_service import PublicFollowStats
 from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
@@ -16,6 +17,7 @@ from app.domain.shared.language import Language
 from app.domain.users.models import Role, User
 from app.infrastructure.api.schemas import ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
+from app.infrastructure.follows.dependencies import FollowServiceDep
 from app.infrastructure.users.dependencies import UserServiceDep
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -66,14 +68,22 @@ class PublicUserResponse(BaseModel):
     display_name: str | None = Field(..., description="Nom del perfil de Google")
     avatar_url: str | None = Field(..., description="Avatar del perfil de Google")
     created_at: datetime = Field(..., description="Data d'alta del compte (UTC)")
+    followers_count: int = Field(..., description="Seguidors (només comptes actius)")
+    following_count: int = Field(..., description="Seguits (només comptes actius)")
+    is_following: bool = Field(
+        ..., description="Si l'usuari de la sessió segueix aquest usuari"
+    )
 
     @classmethod
-    def from_user(cls, user: User) -> Self:
+    def from_user(cls, user: User, stats: PublicFollowStats) -> Self:
         return cls(
             id=str(user.id),
             display_name=user.display_name,
             avatar_url=user.avatar_url,
             created_at=user.created_at,
+            followers_count=stats.followers_count,
+            following_count=stats.following_count,
+            is_following=stats.is_following,
         )
 
 
@@ -135,7 +145,8 @@ async def update_current_user(
     status_code=status.HTTP_200_OK,
     summary="Perfil públic d'un usuari",
     description=(
-        "Retorna les dades públiques d'un usuari (sense correu, idioma ni rol). "
+        "Retorna les dades públiques d'un usuari (sense correu, idioma ni rol), "
+        "amb els seus seguidors i seguits i si la sessió el segueix. "
         "Requereix sessió."
     ),
     response_description="El perfil públic de l'usuari.",
@@ -151,9 +162,13 @@ async def update_current_user(
     },
 )
 async def get_public_user(
-    user_id: uuid.UUID, session: CurrentSessionDep, service: UserServiceDep
+    user_id: uuid.UUID,
+    session: CurrentSessionDep,
+    service: UserServiceDep,
+    follows: FollowServiceDep,
 ) -> PublicUserResponse:
-    """Retorna el perfil públic d'un usuari."""
+    """Retorna el perfil públic d'un usuari, amb els seus comptadors de seguiments."""
+    viewer_id, user = await service.get_public_profile_for_viewer(session.sub, user_id)
     return PublicUserResponse.from_user(
-        await service.get_public_profile(session.sub, user_id)
+        user, await follows.public_stats(viewer_id, user_id)
     )

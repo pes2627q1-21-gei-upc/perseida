@@ -344,6 +344,487 @@
         ]
       }
     },
+    "/api/users/me/following/ids": {
+      "get": {
+        "tags": [
+          "follows"
+        ],
+        "summary": "Ids dels usuaris que segueixo",
+        "description": "Retorna tots els ids que segueix l'usuari de la sessió.",
+        "operationId": "list_my_following_ids",
+        "responses": {
+          "200": {
+            "description": "Els ids, el seguiment més nou primer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowingIdsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/users/{user_id}/follow": {
+      "post": {
+        "tags": [
+          "follows"
+        ],
+        "summary": "Segueix un usuari",
+        "description": "Idempotent: seguir qui ja se segueix també és un èxit.",
+        "operationId": "follow_user",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador de l'usuari (UUID).",
+              "title": "User Id"
+            },
+            "description": "Identificador de l'usuari (UUID)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Seguit."
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`user_id` no és un UUID (`VALIDATION_ERROR`), un mateix (`CANNOT_FOLLOW_SELF`), un compte suspès o expulsat (`USER_NOT_FOLLOWABLE`) o un bloqueig (`FOLLOW_BLOCKED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "follows"
+        ],
+        "summary": "Deixa de seguir un usuari",
+        "description": "Idempotent: no importa si no se seguia o si l'usuari ja no existeix.",
+        "operationId": "unfollow_user",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador de l'usuari (UUID).",
+              "title": "User Id"
+            },
+            "description": "Identificador de l'usuari (UUID)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Ja no se segueix."
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`user_id` no és un UUID (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/followers": {
+      "get": {
+        "tags": [
+          "follows"
+        ],
+        "summary": "Seguidors d'un usuari",
+        "description": "Pàgina per cursor, el seguiment més nou primer.",
+        "operationId": "list_followers",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador de l'usuari (UUID).",
+              "title": "User Id"
+            },
+            "description": "Identificador de l'usuari (UUID)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Usuaris per pàgina (1-100).",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Usuaris per pàgina (1-100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior; sense ell, la primera.",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior; sense ell, la primera."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una pàgina de seguidors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cursor invàlid (`INVALID_FOLLOW_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-100 (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/following": {
+      "get": {
+        "tags": [
+          "follows"
+        ],
+        "summary": "Usuaris que segueix un usuari",
+        "description": "Pàgina per cursor, el seguiment més nou primer.",
+        "operationId": "list_following",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador de l'usuari (UUID).",
+              "title": "User Id"
+            },
+            "description": "Identificador de l'usuari (UUID)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Usuaris per pàgina (1-100).",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Usuaris per pàgina (1-100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior; sense ell, la primera.",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior; sense ell, la primera."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una pàgina d'usuaris seguits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cursor invàlid (`INVALID_FOLLOW_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-100 (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users/me": {
       "get": {
         "tags": [
@@ -492,7 +973,7 @@
           "users"
         ],
         "summary": "Perfil públic d'un usuari",
-        "description": "Retorna les dades públiques d'un usuari (sense correu, idioma ni rol). Requereix sessió.",
+        "description": "Retorna les dades públiques d'un usuari (sense correu, idioma ni rol), amb els seus seguidors i seguits i si la sessió el segueix. Requereix sessió.",
         "operationId": "get_public_user",
         "security": [
           {
@@ -8255,6 +8736,106 @@
         ],
         "title": "FieldError"
       },
+      "FollowItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Identificador de l'usuari (UUID)"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name",
+            "description": "Nom del perfil de Google"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url",
+            "description": "Avatar del perfil de Google"
+          },
+          "followed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Followed At",
+            "description": "Quan es va seguir (UTC)"
+          },
+          "is_following": {
+            "type": "boolean",
+            "title": "Is Following",
+            "description": "Si l'usuari de la sessió segueix aquest usuari"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "avatar_url",
+          "followed_at",
+          "is_following"
+        ],
+        "title": "FollowItemResponse"
+      },
+      "FollowPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowItemResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Usuaris de la pàgina"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor de la pàgina següent; null a l'última"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "FollowPageResponse"
+      },
+      "FollowingIdsResponse": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ids",
+            "description": "Ids dels usuaris que segueix la sessió, el més nou primer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "FollowingIdsResponse"
+      },
       "GoogleLoginRequest": {
         "properties": {
           "id_token": {
@@ -9898,6 +10479,21 @@
             "format": "date-time",
             "title": "Created At",
             "description": "Data d'alta del compte (UTC)"
+          },
+          "followers_count": {
+            "type": "integer",
+            "title": "Followers Count",
+            "description": "Seguidors (només comptes actius)"
+          },
+          "following_count": {
+            "type": "integer",
+            "title": "Following Count",
+            "description": "Seguits (només comptes actius)"
+          },
+          "is_following": {
+            "type": "boolean",
+            "title": "Is Following",
+            "description": "Si l'usuari de la sessió segueix aquest usuari"
           }
         },
         "type": "object",
@@ -9905,7 +10501,10 @@
           "id",
           "display_name",
           "avatar_url",
-          "created_at"
+          "created_at",
+          "followers_count",
+          "following_count",
+          "is_following"
         ],
         "title": "PublicUserResponse"
       },
