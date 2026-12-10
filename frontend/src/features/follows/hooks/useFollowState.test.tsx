@@ -554,6 +554,32 @@ describe('useFollowState reads again after an online change (TG-62, PR 3)', () =
     },
   );
 
+  it.each([
+    ['follow', [] as string[], true],
+    ['unfollow', [MARTA.id], false],
+  ])(
+    'after an online %s it invalidates the lists of followers and followed of any user (TG-62 fix 9)',
+    async (_name, initial, following) => {
+      seed(initial);
+      client.setQueryData(['follows', 'list', 'followers', MARTA.id], {
+        pages: [],
+        pageParams: [],
+      });
+      client.setQueryData(['follows', 'list', 'following', ME], { pages: [], pageParams: [] });
+      const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+      expect(stateOf(['follows', 'list', 'followers', MARTA.id])?.isInvalidated).toBe(false);
+
+      await act(async () => result.current.toggle());
+
+      await waitFor(() => expect(result.current.isBusy).toBe(false));
+      await waitFor(() => expect(result.current.isFollowing).toBe(following));
+      await waitFor(() =>
+        expect(stateOf(['follows', 'list', 'followers', MARTA.id])?.isInvalidated).toBe(true),
+      );
+      expect(stateOf(['follows', 'list', 'following', ME])?.isInvalidated).toBe(true);
+    },
+  );
+
   it('does not invalidate them when the change is queued: the engine does it when it drains', async () => {
     seed();
     client.setQueryData(achievementKeys.mine(), []);

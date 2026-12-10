@@ -104,12 +104,18 @@ describe('registerFollowExecutors (TG-62)', () => {
     expect(error).toMatchObject({ code, retryable: false });
   });
 
-  it('invalidates the own follows, the public profile of that user and the achievements', () => {
-    expect(executor().invalidates(entry(true))).toEqual([
-      ['follows', 'me'],
-      publicUserKeys.one(USER_ID),
-      achievementKeys.mine(),
-    ]);
+  it('invalidates the own follows, the public profile of that user, the achievements and the lists of followers (TG-62 fix 9)', () => {
+    const keys = executor().invalidates(entry(true));
+
+    expect(keys).toHaveLength(4);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        ['follows', 'me'],
+        publicUserKeys.one(USER_ID),
+        achievementKeys.mine(),
+        ['follows', 'list'],
+      ]),
+    );
   });
 
   it('has no maxAttempts: a retryable failure keeps it pending', () => {
