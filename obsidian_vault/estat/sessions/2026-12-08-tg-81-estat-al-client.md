@@ -106,7 +106,7 @@ Les ha preses la persona responsable (pla de la tasca #713 i review):
 - [ ] La imatge `/media/` d'una publicació pendent continua accessible per URL.
 - [ ] Cua de revisió humana; fins llavors, producció amb `MODERATION_ENABLED=false`.
 - [x] Moure `moderationStatus.ts` i `ModerationNote` a `src/shared`: fet el 10/12/2026.
-- [ ] Comprovar amb TalkBack en un Android que el pas a revisió s'anuncia dins la bombolla (jest no ho pot demostrar).
+- [x] Comprovar amb TalkBack en un Android que el pas a revisió s'anuncia dins la bombolla (jest no ho pot demostrar): provat per la persona responsable el 10/12/2026 (Expo Go, pila E2E) i funciona.
 
 ## US de Taiga
 

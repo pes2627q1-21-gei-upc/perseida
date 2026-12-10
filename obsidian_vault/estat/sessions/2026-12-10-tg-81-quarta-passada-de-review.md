@@ -22,6 +22,7 @@ Atendre les reviews de les capes que quedaven obertes (7/8 i 8/8) i posar-les so
   - [[0030-protocol-websocket-i-revocacio-per-pub-sub]]: «Ack amb dades» ja no diu que el servei modera i difon en desar.
   - [[model-de-domini]] i [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]: una edició que trepitja un veredicte no sempre s'encua; si l'autora tornava al text aprovat, la revisió es descarta (`Post.submit_edit`, observació de la review de la #268).
   - [[2026-12-08-tg-81-adr-i-dod]]: la numeració de l'ADR de la cua (0046, 0047 i 0048).
+- **TalkBack (#274):** la persona responsable ha provat en un Android (Expo Go, pila E2E) que el pas a revisió s'anuncia dins la bombolla, i funciona.
 - **SHA:** les notes d'error i les sessions de les capes 7/8 i 8/8 segueixen la història nova. Els de les capes 1/8 a 6/8 són els de les seves PR: no són a `develop`, que s'ha fusionat amb squash.
 
 ## Decisions preses
