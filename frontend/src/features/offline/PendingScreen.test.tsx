@@ -128,7 +128,10 @@ describe('PendingScreen (TG-66 #794)', () => {
     await renderScreen();
 
     expect(await screen.findByText('Marta Vidal')).toBeOnTheScreen();
-    expect(screen.getAllByText(kind('follow_set'))).toHaveLength(2);
+    // Each one says its direction: the first follows, the second stops following.
+    expect(screen.getAllByText(kind('follow_set_follow'))).toHaveLength(1);
+    expect(screen.getAllByText(kind('follow_set_unfollow'))).toHaveLength(1);
+    expect(screen.queryByText(kind('unknown'))).toBeNull();
     expect(screen.queryByText('u8')).toBeNull();
   });
 
