@@ -1,10 +1,11 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppError, errorMessage } from '../../../shared/errors';
-import { avatarSizes, breakpoints, type Theme, useTheme } from '../../../shared/theme';
+import { avatarSizes, breakpoints, type Theme, touch, useTheme } from '../../../shared/theme';
 import {
   Avatar,
   GelButton,
@@ -38,6 +39,7 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
   const insets = useSafeAreaInsets();
   const profile = usePublicUser(userId);
   const me = useUserProfile();
+  const router = useRouter();
   const open = useOpenConversation();
   const [barBottom, setBarBottom] = useState(0);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -68,10 +70,16 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
   const memberSince = user ? memberSinceDate(user.created_at, i18n.language) : '';
   const counts =
     user && typeof user.followers_count === 'number' && typeof user.following_count === 'number'
-      ? [
-          t('follows.counts.followers', { count: user.followers_count }),
-          t('follows.counts.following', { count: user.following_count }),
-        ]
+      ? ([
+          {
+            tab: 'followers',
+            text: t('follows.counts.followers', { count: user.followers_count }),
+          },
+          {
+            tab: 'following',
+            text: t('follows.counts.following', { count: user.following_count }),
+          },
+        ] as const)
       : null;
   // `me.data` is required on purpose: until it is known whose profile this is, the button stays
   // hidden, so it is never offered on my own profile for a moment (nor if my session fails).
@@ -112,12 +120,20 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
                 </Text>
               ) : null}
               {counts && (
-                // One single element for a screen reader: «3 seguidors, 2 seguits».
-                <View accessible accessibilityLabel={counts.join(', ')} style={styles.counts}>
-                  {counts.map((text) => (
-                    <Text key={text} style={styles.count}>
-                      {text}
-                    </Text>
+                <View style={styles.counts}>
+                  {counts.map(({ tab, text }) => (
+                    <Pressable
+                      key={tab}
+                      accessibilityRole="link"
+                      accessibilityLabel={text}
+                      onPress={() =>
+                        router.push({ pathname: '/follows/[id]', params: { id: userId, tab } })
+                      }
+                      style={styles.countLink}
+                    >
+                      {/* Underlined, so it is not told apart from the plain text by colour alone. */}
+                      <Text style={styles.count}>{text}</Text>
+                    </Pressable>
                   ))}
                 </View>
               )}
@@ -173,7 +189,12 @@ function createStyles({ colors, spacing, typography }: Theme) {
     name: { ...typography.title, color: colors.text.primary, textAlign: 'center' },
     memberSince: { ...typography.caption, color: colors.text.secondary, textAlign: 'center' },
     counts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
-    count: { ...typography.bodyStrong, color: colors.text.primary },
+    countLink: { ...centered, minHeight: touch.min, paddingHorizontal: spacing.sm },
+    count: {
+      ...typography.bodyStrong,
+      color: colors.text.primary,
+      textDecorationLine: 'underline',
+    },
     action: { ...centered, gap: spacing.sm },
     errorText: { ...typography.body, color: colors.text.primary, textAlign: 'center' },
   });
