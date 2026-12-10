@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { Eye, HourglassMedium } from 'phosphor-react-native';
+import { Eye, HourglassMedium, Prohibit } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
@@ -9,12 +9,15 @@ import { useTheme } from '../theme';
 import type { ModerationStatus } from './moderationStatus';
 
 /**
- * What a screen reader says of something of the author not approved yet: its status and that
- * only she sees it (TG-81).
+ * What a screen reader says of something of the author that is not approved: its status and that
+ * only she sees it (TG-81), for good if it was rejected (TG-812).
  */
 export function moderationNoteLabel(t: TFunction, status: Exclude<ModerationStatus, 'approved'>) {
-  return `${t(`moderation.status.${status}`)}. ${t('moderation.onlyYou')}`;
+  const onlyYou = status === 'rejected' ? 'moderation.onlyYouRejected' : 'moderation.onlyYou';
+  return `${t(`moderation.status.${status}`)}. ${t(onlyYou)}`;
 }
+
+const ICONS = { pending: HourglassMedium, in_review: Eye, rejected: Prohibit };
 
 interface Props {
   status: ModerationStatus;
@@ -29,11 +32,11 @@ interface Props {
 }
 
 /**
- * Says to a screen reader that something of the author went to review while it was on screen
- * (WCAG 4.1.3, TG-81): each time it is a new announcement, with its own key. What is already in
- * review when it appears is not said, nor being approved: that is the usual end, in under a second
- * for every message, and would be noise. Android and the web read the live region by themselves;
- * iOS needs an explicit announcement.
+ * Says to a screen reader that something of the author went to review or was rejected while it
+ * was on screen (WCAG 4.1.3, TG-81, TG-812): each time it is a new announcement, with its own key.
+ * What is already so when it appears is not said, nor being approved: that is the usual end, in
+ * under a second for every message, and would be noise. Android and the web read the live region
+ * by themselves; iOS needs an explicit announcement.
  */
 function useReviewAnnouncement(status: ModerationStatus) {
   const { t } = useTranslation();
@@ -42,10 +45,10 @@ function useReviewAnnouncement(status: ModerationStatus) {
   const [announcement, setAnnouncement] = useState<{ key: number; text: string }>();
   if (previous !== status) {
     setPrevious(status);
-    if (status === 'in_review') {
+    if (status === 'in_review' || status === 'rejected') {
       setAnnouncement({
         key: (announcement?.key ?? 0) + 1,
-        text: moderationNoteLabel(t, 'in_review'),
+        text: moderationNoteLabel(t, status),
       });
     }
   }
@@ -54,15 +57,15 @@ function useReviewAnnouncement(status: ModerationStatus) {
 }
 
 /**
- * The status of a message or a post of the author while it is moderated (TG-81): an icon and a
- * text, never only colour. Nothing once it is approved.
+ * The status of a message or a post of the author while it is moderated, or once rejected (TG-81,
+ * TG-812): an icon and a text, never only colour. Nothing once it is approved.
  */
 export function ModerationNote({ status, color, style, hiddenFromScreenReader = false }: Props) {
   const { t } = useTranslation();
   const { iconSizes, spacing, typography } = useTheme();
   const announcement = useReviewAnnouncement(status);
   if (status === 'approved') return null;
-  const Icon = status === 'pending' ? HourglassMedium : Eye;
+  const Icon = ICONS[status] ?? Eye;
   return (
     <>
       {announcement && (

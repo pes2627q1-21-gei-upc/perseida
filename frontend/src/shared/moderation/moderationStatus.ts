@@ -12,7 +12,7 @@ export interface ModerationStatusUpdate {
 }
 
 const CONTENT_TYPES: readonly unknown[] = ['chat_message', 'direct_message', 'post'];
-const STATUSES: readonly unknown[] = ['pending', 'in_review', 'approved'];
+const STATUSES: readonly unknown[] = ['pending', 'in_review', 'approved', 'rejected'];
 
 export function isModerationStatus(value: unknown): value is ModerationStatus {
   return STATUSES.includes(value);
