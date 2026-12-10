@@ -382,11 +382,15 @@ async def list_event_posts(
     status_code=status.HTTP_200_OK,
     summary="Edita una publicació pròpia",
     description=(
-        "Substitueix el text i desa `edited_at`. Només ho pot fer l'autora. Amb "
+        "Desa el text nou, pendent de moderació. Només ho pot fer l'autora. Una "
+        "publicació no aprovada canvia el text; una d'aprovada manté el text "
+        "publicat fins al veredicte, que publica el nou i desa `edited_at`. Amb "
         "`client_updated_at`, només s'aplica si la publicació no s'ha canviat "
         "després (last-write-wins)."
     ),
-    response_description="La publicació editada.",
+    response_description=(
+        "La publicació. Si ja estava aprovada, encara amb el text publicat."
+    ),
     responses={
         **_POST_ERRORS,
         400: _UNREADABLE_BODY,

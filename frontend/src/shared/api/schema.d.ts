@@ -913,7 +913,7 @@ export interface paths {
     head?: never;
     /**
      * Edita una publicació pròpia
-     * @description Substitueix el text i desa `edited_at`. Només ho pot fer l'autora. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).
+     * @description Desa el text nou, pendent de moderació. Només ho pot fer l'autora. Una publicació no aprovada canvia el text; una d'aprovada manté el text publicat fins al veredicte, que publica el nou i desa `edited_at`. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).
      */
     patch: operations['update_post'];
     trace?: never;
@@ -6620,7 +6620,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description La publicació editada. */
+      /** @description La publicació. Si ja estava aprovada, encara amb el text publicat. */
       200: {
         headers: {
           [name: string]: unknown;
