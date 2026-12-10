@@ -8,6 +8,32 @@ from app.domain.follows.models import (
     FollowOutcome,
     FollowPage,
 )
+from app.domain.shared.account import AccountStatus
+
+
+class FollowAccount(Protocol):
+    """What the follows need to know about an account (``users.User`` fits)."""
+
+    @property
+    def id(self) -> uuid.UUID: ...
+
+    @property
+    def is_deleted(self) -> bool: ...
+
+    @property
+    def account_status(self) -> AccountStatus: ...
+
+
+class FollowAccounts(Protocol):
+    """Read access to the accounts, so the follows do not import the users."""
+
+    async def get_by_google_sub(self, google_sub: str) -> FollowAccount | None:
+        """Return the account linked to a Google ``sub``, deleted ones included."""
+        ...
+
+    async def get_by_id(self, user_id: uuid.UUID) -> FollowAccount | None:
+        """Return the account with this id, deleted ones included."""
+        ...
 
 
 class FollowRepository(Protocol):

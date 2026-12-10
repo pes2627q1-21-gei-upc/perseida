@@ -19,12 +19,10 @@ from app.domain.follows.models import (
     FollowPage,
     ensure_followable,
 )
-from app.domain.follows.ports import FollowRepository
+from app.domain.follows.ports import FollowAccount, FollowAccounts, FollowRepository
 from app.domain.shared.account import AccountStatus
 from app.domain.shared.errors import BusinessRuleViolation, NotFoundError
 from app.domain.shared.ports import ActivityLog
-from app.domain.users.models import User
-from app.domain.users.ports import UserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +53,7 @@ class FollowService:
     def __init__(
         self,
         follows: FollowRepository,
-        users: UserRepository,
+        users: FollowAccounts,
         activity_log: ActivityLog,
     ) -> None:
         self._follows = follows
@@ -75,7 +73,11 @@ class FollowService:
                 CANNOT_FOLLOW_SELF or FOLLOW_BLOCKED.
         """
         actor = await self._get_active(google_sub)
-        ensure_followable(await self._get_existing(user_id))
+        target = await self._get_existing(user_id)
+        ensure_followable(
+            is_deleted=target.is_deleted,
+            is_active=target.account_status is AccountStatus.ACTIVE,
+        )
         outcome = await self._follows.follow(Follow.create(actor.id, user_id))
         if outcome is FollowOutcome.BLOCKED:
             raise BusinessRuleViolation(FOLLOW_BLOCKED, "The follow is blocked")
@@ -157,13 +159,13 @@ class FollowService:
         except Exception:
             logger.warning("Could not record the followers activity", exc_info=True)
 
-    async def _get_existing(self, user_id: uuid.UUID) -> User:
+    async def _get_existing(self, user_id: uuid.UUID) -> FollowAccount:
         user = await self._users.get_by_id(user_id)
         if user is None or user.is_deleted:
             raise NotFoundError(USER_NOT_FOUND, "The user does not exist")
         return user
 
-    async def _get_active(self, google_sub: str) -> User:
+    async def _get_active(self, google_sub: str) -> FollowAccount:
         user = await self._users.get_by_google_sub(google_sub)
         if user is None:
             raise UnauthorizedError(INVALID_SESSION)
