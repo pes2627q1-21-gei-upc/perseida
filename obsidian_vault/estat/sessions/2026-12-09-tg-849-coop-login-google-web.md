@@ -25,3 +25,10 @@ Arreglar el login amb Google a la web, que es quedava a «Unmatched Route» per 
 
 - `test-admin-headers.sh` no s'ha pogut executar en local (sense Docker): el verifica la CI (job `proxy`).
 - Prova manual del login amb Google a `pnpm web` i desplegat (el CD instal·la `static.conf`, ADR-0045).
+
+## Review de la PR #284 (10/12/2026)
+
+- L'oorbea va demanar canvis: `same-origin-allow-popups` deixa `crossOriginIsolated` a `false` i desactiva SQLite a la web. Decisió de Raquel: login web per redirecció sencera i COOP `same-origin` a tot arreu.
+- Revertits `metro.config.js` i `static.conf`; nova ruta `src/app/oauth/callback.tsx`, `completeGoogleWebRedirect()` a `googleAuth.ts` i `completeGoogleSignIn.ts` (compartit amb `login.tsx`). Clau d'i18n `auth.signingIn`.
+- Corregida la nota [[nginx-proxy-manager]]: el CD instal·la `static.conf` ([[0045-configuracio-avancada-de-npm-desplegada-pel-cd|ADR-0045]]).
+- Pendent: prova manual del login amb Google a `pnpm web` i desplegat, amb `crossOriginIsolated === true`.

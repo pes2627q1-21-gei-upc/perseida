@@ -522,8 +522,8 @@ Test: `bash infra/scripts/test-admin-dist.sh` (needs Docker; the CI runs it in t
 
 The app keeps a local SQLite database also on the web (React Native Web, the same bundle as the admin panel). `expo-sqlite` runs SQLite as WebAssembly in a worker and needs `SharedArrayBuffer`, so the page must be cross-origin isolated. The `location ^~ /admin/` block of `nginx-proxy-manager/static.conf` adds:
 
-- `Cross-Origin-Embedder-Policy: credentialless` (next to `Cross-Origin-Opener-Policy: same-origin-allow-popups`). `credentialless`, not `require-corp`: third-party images without `Cross-Origin-Resource-Policy` (APOD, map tiles, Google avatars) still load, only without cookies. Safari does not support `credentialless`: there the page is not isolated.
-- `Cross-Origin-Opener-Policy: same-origin-allow-popups`, not `same-origin` (TG-849): with `same-origin`, the Google sign-in popup loses `window.opener` when it goes through accounts.google.com and the app never gets the token. The `location = /admin/oauth/callback` route, where the popup returns, sends no COOP at all (it repeats the other headers, because an `add_header` in a location replaces the inherited ones).
+- `Cross-Origin-Embedder-Policy: credentialless` (next to the `Cross-Origin-Opener-Policy: same-origin` it already had). `credentialless`, not `require-corp`: third-party images without `Cross-Origin-Resource-Policy` (APOD, map tiles, Google avatars) still load, only without cookies. Safari does not support `credentialless`: there the page is not isolated.
+- Google sign-in on the web is a full-page redirect, not a popup (TG-849): with COOP `same-origin`, a popup would lose `window.opener` on its way through accounts.google.com. Google comes back to `/admin/oauth/callback`, one more SPA route with the same headers.
 - `'wasm-unsafe-eval'` in `script-src`: it lets the page compile WebAssembly; `eval()` stays blocked.
 - `worker-src 'self' blob:`: on an isolated page Expo starts the expo-sqlite worker from a `blob:` URL, which `script-src` does not allow; without it the database never opens and no error shows. It only covers workers.
 - A nested `location ~* \.wasm$` that serves `.wasm` files as `application/wasm`: the `mime.types` of the NPM image has no `wasm` and would send them as `application/octet-stream`. A `.wasm` that is not in the bundle is a 404.
@@ -534,7 +534,7 @@ In development, `frontend/metro.config.js` sends the same two headers from the M
 
 ```bash
 curl -sI https://perseida.duckdns.org:40431/admin/ | grep -i '^cross-origin'
-# Cross-Origin-Opener-Policy: same-origin-allow-popups
+# Cross-Origin-Opener-Policy: same-origin
 # Cross-Origin-Embedder-Policy: credentialless
 curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "script-src [^;]*"
 # script-src 'self' 'wasm-unsafe-eval'
