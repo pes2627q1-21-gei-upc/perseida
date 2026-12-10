@@ -2,13 +2,8 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from app.application.shared.error_codes import (
-    ACCOUNT_DELETED,
-    ACCOUNT_SUSPENDED,
-    INVALID_SESSION,
-    USER_NOT_FOUND,
-)
-from app.application.shared.errors import ForbiddenError, UnauthorizedError
+from app.application.shared.active_account import require_active
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.domain.shared.account import AccountStatus
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.language import Language
@@ -111,13 +106,4 @@ class UserService:
         return user
 
     async def _get_active(self, google_sub: str) -> User:
-        user = await self._users.get_by_google_sub(google_sub)
-        if user is None:
-            raise UnauthorizedError(INVALID_SESSION)
-        match user.account_status:
-            case AccountStatus.ACTIVE:
-                return user
-            case AccountStatus.SUSPENDED | AccountStatus.BANNED:
-                raise ForbiddenError(ACCOUNT_SUSPENDED)
-            case AccountStatus.DELETED:
-                raise ForbiddenError(ACCOUNT_DELETED)
+        return require_active(await self._users.get_by_google_sub(google_sub))

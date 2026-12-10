@@ -3,13 +3,8 @@ import uuid
 from dataclasses import dataclass
 
 from app.application.follows.errors import INVALID_FOLLOW_CURSOR
+from app.application.shared.active_account import require_active
 from app.application.shared.cursor import decode_cursor, encode_cursor
-from app.application.shared.error_codes import (
-    ACCOUNT_DELETED,
-    ACCOUNT_SUSPENDED,
-    INVALID_SESSION,
-)
-from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.domain.follows.errors import FOLLOW_BLOCKED, USER_NOT_FOUND
 from app.domain.follows.models import (
     Follow,
@@ -166,16 +161,7 @@ class FollowService:
         return user
 
     async def _get_active(self, google_sub: str) -> FollowAccount:
-        user = await self._users.get_by_google_sub(google_sub)
-        if user is None:
-            raise UnauthorizedError(INVALID_SESSION)
-        match user.account_status:
-            case AccountStatus.ACTIVE:
-                return user
-            case AccountStatus.SUSPENDED | AccountStatus.BANNED:
-                raise ForbiddenError(ACCOUNT_SUSPENDED)
-            case AccountStatus.DELETED:
-                raise ForbiddenError(ACCOUNT_DELETED)
+        return require_active(await self._users.get_by_google_sub(google_sub))
 
 
 def _decode(cursor: str | None) -> FollowCursor | None:
