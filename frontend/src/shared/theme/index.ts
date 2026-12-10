@@ -1,5 +1,6 @@
 export { colors, type ThemeColors, type ThemeName } from './colors';
 export {
+  avatarSizes,
   blur,
   breakpoints,
   duration,
@@ -9,6 +10,7 @@ export {
   radii,
   readingMaxWidth,
   spacing,
+  springs,
   touch,
 } from './layout';
 export { tabBarHeight } from './tabBar';

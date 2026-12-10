@@ -47,8 +47,10 @@ function remove(id: number) {
  * away by itself after 4 s or when touched; with reduced motion it does not fade. The region is
  * polite and always mounted, so a screen reader says the text without moving the focus (WCAG 2.2
  * AA, 4.1.3); VoiceOver has no live regions, so on iOS it is announced explicitly.
+ * `above` puts it just over its parent instead of over the tab bar: the host that a sheet
+ * carries inside, so the toast is seen with the sheet open (a Modal covers the host of the layout).
  */
-export function ToastHost() {
+export function ToastHost({ above = false }: { above?: boolean } = {}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -115,13 +117,17 @@ export function ToastHost() {
       accessibilityLiveRegion="polite"
       role="status"
       pointerEvents="box-none"
-      style={{
-        position: 'absolute',
-        left: insets.left + spacing.md,
-        right: insets.right + spacing.md,
-        // Over the tab bar of the (app) layout, which has this height.
-        bottom: tabBarHeight(insets.bottom) + spacing.sm,
-      }}
+      style={
+        above
+          ? { position: 'absolute', left: 0, right: 0, bottom: '100%', paddingBottom: spacing.sm }
+          : {
+              position: 'absolute',
+              left: insets.left + spacing.md,
+              right: insets.right + spacing.md,
+              // Over the tab bar of the (app) layout, which has this height.
+              bottom: tabBarHeight(insets.bottom) + spacing.sm,
+            }
+      }
     >
       {toast && (
         <Animated.View key={toast.id} style={fade}>

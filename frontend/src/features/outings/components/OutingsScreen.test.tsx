@@ -93,8 +93,8 @@ describe('OutingsScreen of the person', () => {
 
     await screen.findByText(myOuting.title);
 
-    expect(screen.queryByRole('link', { name: myOuting.author.display_name })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: myOuting.author.display_name })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
   });
 
   it('asks for the outings of the session, with its token, and lists them', async () => {
