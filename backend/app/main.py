@@ -60,6 +60,7 @@ from app.infrastructure.events.subscriptions_router import (
 from app.infrastructure.events.usno import UsnoSolarEclipseSource
 from app.infrastructure.events.usno_local import UsnoSolarEclipseLocal
 from app.infrastructure.events.usno_rate_limit import UsnoRateLimiter
+from app.infrastructure.follows.router import router as follows_router
 from app.infrastructure.health.dependencies import build_health_service
 from app.infrastructure.health.router import router as health_router
 from app.infrastructure.logging import configure_logging
@@ -332,6 +333,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api")
     if E2ESettings().e2e_login_enabled:
         app.include_router(e2e_auth_router, prefix="/api")
+    app.include_router(follows_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
     app.include_router(users_admin_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")

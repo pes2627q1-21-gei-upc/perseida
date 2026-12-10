@@ -8,6 +8,32 @@ from app.domain.follows.models import (
     FollowOutcome,
     FollowPage,
 )
+from app.domain.shared.account import AccountStatus
+
+
+class FollowAccount(Protocol):
+    """What the follows need to know about an account (``users.User`` fits)."""
+
+    @property
+    def id(self) -> uuid.UUID: ...
+
+    @property
+    def is_deleted(self) -> bool: ...
+
+    @property
+    def account_status(self) -> AccountStatus: ...
+
+
+class FollowAccounts(Protocol):
+    """Read access to the accounts, so the follows do not import the users."""
+
+    async def get_by_google_sub(self, google_sub: str) -> FollowAccount | None:
+        """Return the account linked to a Google ``sub``, deleted ones included."""
+        ...
+
+    async def get_by_id(self, user_id: uuid.UUID) -> FollowAccount | None:
+        """Return the account with this id, deleted ones included."""
+        ...
 
 
 class FollowRepository(Protocol):
@@ -45,8 +71,37 @@ class FollowRepository(Protocol):
         """
         ...
 
-    async def following_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
+    async def profile_stats(
+        self, user_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> tuple[FollowCounts, bool]:
+        """Return the counters of ``user_id`` and whether ``viewer_id`` follows it.
+
+        Both come from one read. The relation follows the rules of ``is_following``.
+
+        Raises:
+            ExternalServiceError: if the database is unavailable.
+        """
+        ...
+
+    async def following_ids(
+        self, user_id: uuid.UUID, limit: int | None = None
+    ) -> list[uuid.UUID]:
         """Return the ids ``user_id`` follows, newest first.
+
+        ``limit`` keeps only the newest ones (after leaving out the inactive
+        accounts); ``None`` returns them all.
+
+        Raises:
+            ExternalServiceError: if the database is unavailable.
+        """
+        ...
+
+    async def is_following(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> bool:
+        """Tell whether ``follower_id`` follows ``followed_id``.
+
+        A followed account that is deleted, suspended or banned does not count.
 
         Raises:
             ExternalServiceError: if the database is unavailable.

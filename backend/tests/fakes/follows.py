@@ -57,6 +57,7 @@ class InMemoryFollowRepository:
         pair = (follow.follower_id, follow.followed_id)
         if not all(user_id in self.users for user_id in pair):
             raise NotFoundError("USER_NOT_FOUND", "The user does not exist")
+
         if pair in self.blocks or pair[::-1] in self.blocks:
             return FollowOutcome.BLOCKED
         if pair in self.follows:
@@ -68,6 +69,9 @@ class InMemoryFollowRepository:
         self.follows.pop((follower_id, followed_id), None)
 
     async def counts(self, user_id: uuid.UUID) -> FollowCounts:
+        return self._counts(user_id)
+
+    def _counts(self, user_id: uuid.UUID) -> FollowCounts:
         return FollowCounts(
             followers=sum(
                 1
@@ -81,8 +85,23 @@ class InMemoryFollowRepository:
             ),
         )
 
-    async def following_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
-        return [
+    async def is_following(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> bool:
+        return self._is_following(follower_id, followed_id)
+
+    def _is_following(self, follower_id: uuid.UUID, followed_id: uuid.UUID) -> bool:
+        return (follower_id, followed_id) in self.follows and self._visible(followed_id)
+
+    async def profile_stats(
+        self, user_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> tuple[FollowCounts, bool]:
+        return self._counts(user_id), self._is_following(viewer_id, user_id)
+
+    async def following_ids(
+        self, user_id: uuid.UUID, limit: int | None = None
+    ) -> list[uuid.UUID]:
+        ids = [
             f.followed_id
             for f in self._newest_first(
                 f
@@ -90,6 +109,7 @@ class InMemoryFollowRepository:
                 if f.follower_id == user_id and self._visible(f.followed_id)
             )
         ]
+        return ids if limit is None else ids[:limit]
 
     async def list_followers(
         self,
@@ -133,6 +153,7 @@ class InMemoryFollowRepository:
     ) -> FollowPage:
         if limit < 1:
             raise ValueError("limit must be at least 1")
+
         ordered = self._newest_first(rows)
         if cursor is not None:
             ordered = [
