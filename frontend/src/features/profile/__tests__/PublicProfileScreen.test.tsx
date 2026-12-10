@@ -27,13 +27,17 @@ jest.mock('../hooks/useUserProfile', () => ({
   useUserProfile: () => mockMe,
 }));
 // The follow button has its own tests; here it is the one of the real component over a stand-in state.
+const mockFollowTargets: { id: string; displayName: string }[] = [];
 jest.mock('../../follows/hooks/useFollowState', () => ({
-  useFollowState: () => ({
-    isFollowing: false,
-    isPending: false,
-    isBusy: false,
-    toggle: jest.fn(),
-  }),
+  useFollowState: (target: { id: string; displayName: string }) => {
+    mockFollowTargets.push(target);
+    return {
+      isFollowing: false,
+      isPending: false,
+      isBusy: false,
+      toggle: jest.fn(),
+    };
+  },
 }));
 jest.mock('../../direct-chat/hooks/useDirectChat', () => ({
   useOpenConversation: () => ({ mutateAsync: mockOpen, ...mockOpening }),
@@ -382,6 +386,30 @@ describe('PublicProfileScreen: languages', () => {
 });
 
 describe('PublicProfileScreen: follow (TG-62, PR 4a)', () => {
+  beforeEach(() => {
+    mockFollowTargets.length = 0;
+  });
+
+  it('gives the button the real display name, so the outbox never stores a translated text', async () => {
+    await renderScreen();
+
+    expect(mockFollowTargets.at(-1)).toEqual({
+      id: mockPublicUser.id,
+      displayName: mockPublicUser.display_name,
+    });
+  });
+
+  it('gives it an empty name, not «Usuari sense nom», when the user has none', async () => {
+    mockPublic = {
+      ...mockPublic,
+      data: { ...mockPublicUser, display_name: null, avatar_url: null },
+    };
+
+    await renderScreen();
+
+    expect(mockFollowTargets.at(-1)?.displayName).toBe('');
+  });
+
   it('offers «Segueix» before «Enviar missatge»', async () => {
     await renderScreen();
 
