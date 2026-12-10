@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
+import { mediaUrl } from '../../posts/postImage';
 import type { Report, ResolvedStatus } from '../api/reports';
 
 interface Props {
@@ -17,7 +18,8 @@ interface Props {
 
 /**
  * One report of the queue (TG-80 criteri 5 and 6): type, reason, the details of the reporter,
- * the copy of the reported text (plain text, never HTML) and the date. Only the pending ones can
+ * the copy of the reported text (plain text, never HTML), the image of the post if it has one
+ * (TG-741) and the date. Only the pending ones can
  * be resolved. A solid surface, not glass: a long list would stack too many blurs.
  */
 export function ReportRow({ report, wide, busy, onResolve }: Props) {
@@ -28,6 +30,7 @@ export function ReportRow({ report, wide, busy, onResolve }: Props) {
   // Two identical buttons on every row: the accessible name says which report each one is for. A
   // hint would not do: react-native-web drops it, and on the web panel every button was just
   // «Revisada» (WCAG 2.4.6). The name starts with the visible label (WCAG 2.5.3).
+  const imageUrl = mediaUrl(report.content_image_url);
   const resolveName = (action: string) => t('admin.reports.resolve.name', { action, type, reason });
 
   return (
@@ -38,6 +41,14 @@ export function ReportRow({ report, wide, busy, onResolve }: Props) {
       </View>
       <View style={styles.body}>
         <Text style={styles.primary}>{report.content_excerpt}</Text>
+        {imageUrl && (
+          <Image
+            source={{ uri: imageUrl }}
+            accessibilityLabel={t('admin.reports.image')}
+            resizeMode="contain"
+            style={styles.image}
+          />
+        )}
         {report.details !== null && (
           // Labelled, so the comment of the reporter is not told apart from the excerpt by style alone.
           <Text style={styles.secondary}>
@@ -91,6 +102,7 @@ function rowStyles({ spacing, colors, typography, radii }: Theme, wide: boolean)
     strong: { ...typography.bodyStrong, color: colors.text.primary },
     primary: { ...typography.body, color: colors.text.primary },
     secondary: { ...typography.caption, color: colors.text.secondary },
+    image: { width: '100%', maxWidth: spacing.xxl * 8, aspectRatio: 4 / 3, borderRadius: radii.md },
   } as const;
 }
 // Stryker restore all

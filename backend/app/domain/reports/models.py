@@ -53,6 +53,8 @@ class ReportedContent(BaseModel):
 
     author_id: uuid.UUID
     excerpt: str
+    # Where its image is stored, relative to the media root (a post may have one).
+    image_path: str | None = None
 
 
 class ContentReport(BaseModel):
@@ -67,6 +69,7 @@ class ContentReport(BaseModel):
     reason: ReportReason
     details: str | None = None
     content_excerpt: str
+    content_image_path: str | None = None
     status: ReportStatus = ReportStatus.pending
     created_at: AwareDatetime
 
@@ -101,6 +104,7 @@ class ContentReport(BaseModel):
         content_id: uuid.UUID,
         reason: ReportReason,
         content_excerpt: str,
+        content_image_path: str | None = None,
         details: str | None = None,
         id: uuid.UUID | None = None,
         now: AwareDatetime | None = None,
@@ -114,6 +118,7 @@ class ContentReport(BaseModel):
             reason=reason,
             details=details,
             content_excerpt=content_excerpt,
+            content_image_path=content_image_path,
             created_at=now or datetime.now(UTC),
         )
 

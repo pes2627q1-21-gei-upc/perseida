@@ -194,11 +194,12 @@ Mòdul `app/{domain,application,infrastructure}/reports/` (TG-80). Una persona d
 
 | Entitat | Camps | Notes |
 |---|---|---|
-| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia; `hides_content` és cert si és `reviewed` (TG-740) |
+| `ContentReport` | `id` (UUIDv7), `reporter_id`, `content_type`, `content_id`, `reason`, `details` (opcional), `content_excerpt`, `content_image_path` (opcional), `status`, `created_at` | immutable; `create()` la deixa `pending`; `resolve(status)` retorna una còpia; `hides_content` és cert si és `reviewed` (TG-740) |
 
-- **Enums:** `ReportedContentType` (`chat_message`, `direct_message`, `outing`, `post`; no hi ha `event`: un esdeveniment no es denuncia), `ReportReason` (`spam`, `harassment`, `offensive`, `other`) i `ReportStatus` (`pending`, `reviewed`, `dismissed`).
+- **Enums:** `ReportedContentType` (`chat_message`, `direct_message`, `outing`, `post`; no hi ha `event`: un esdeveniment no es denuncia; tampoc hi ha `image`: la imatge d'una publicació, de [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]], no té identificador propi i es denuncia amb la publicació, decisió de Raquel del 09/12/2026 a TG-741), `ReportReason` (`spam`, `harassment`, `offensive`, `other`) i `ReportStatus` (`pending`, `reviewed`, `dismissed`).
 - **Regles:** `details` s'ometen si queden buits i fan com a màxim 500 caràcters (`REPORT_DETAILS_TOO_LONG`). No es pot denunciar el contingut propi (`CANNOT_REPORT_OWN_CONTENT`, 422) ni dues vegades el mateix (`ALREADY_REPORTED`, 409), tampoc després que la primera denúncia es resolgui o es descarti. És volgut (criteri 3 de TG-80, confirmat a la review de la PR #200): una mateixa persona no pot insistir amb un contingut que moderació ja ha descartat, però altres persones sí que el poden denunciar. Només es resol una denúncia pendent: `resolve(pending)` és invàlid (`INVALID_REPORT_RESOLUTION`) i una ja resolta dona `REPORT_ALREADY_RESOLVED` (409).
 - **Excerpt:** `content_excerpt` és una còpia del text del contingut en el moment de denunciar, de fins a 500 caràcters (el tall el fa `create()`). No segueix les edicions ni els esborrats posteriors. Per a una sortida és el títol, més la descripció si n'hi ha. Privadesa: d'un missatge directe només es desa el missatge denunciat, no la conversa.
+- **Imatge (TG-741):** `content_image_path` és la còpia de la ruta de la imatge d'una publicació (`posts.image_path`, columna `varchar(255)` nullable) en el moment de denunciar; als altres tipus és `null`. Una publicació no canvia d'imatge, però en esborrar-la el fitxer s'esborra i la ruta de la denúncia ja no serveix res.
 - **Ports:** `ContentReportRepository` (`add`, `get`, `update`, `list_reports`) i `ReportableContent.find(content_type, content_id, reporter_id)`, que retorna `ReportedContent(author_id, excerpt)` o `None`. Un missatge directe d'una conversa on la denunciant no participa, o un missatge de xat d'una sala on no té accés (no està subscrita a l'esdeveniment ni participa a la sortida, la mateixa regla que el xat), dona el mateix `None` que un contingut inexistent: 404 `REPORTED_CONTENT_NOT_FOUND`, indistingible. L'accés es comprova en el moment de denunciar.
 - **Servei:** `ReportService` (`create_report`, `list_reports`, `resolve_report`); la resolució queda al log amb l'id de la denúncia, l'estat nou i el moderador.
 - **Persistència:** taula `content_reports` (migració `b7f4a2c9e815`): `id` amb `uuidv7()`, `reporter_id` amb FK a `users` `ON DELETE CASCADE`, `content_id` **sense FK** (apunta a quatre taules), `CHECK` sobre `content_type`, `reason` i `status`, `UNIQUE(reporter_id, content_type, content_id)` (cobreix la cursa de dues denúncies idèntiques) i índex `(status, created_at, id)` per a la cua ([[0023-convencions-del-model-de-dades]]). L'`UPDATE` de resoldre afegeix `AND status = 'pending'` perquè, de dues resolucions simultànies, es mantingui la primera.
@@ -514,9 +515,19 @@ Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `noti
 Decisió de TG-669 (`GET /api/users/{user_id}`, `UserService.get_public_profile`):
 
 - **Visibilitat:** un usuari inexistent o esborrat (`deleted_at`) dona 404 `USER_NOT_FOUND`; un usuari suspès o banejat **es veu** (200), com qualsevol altre.
-- **Camps exposats:** només `id`, `display_name`, `avatar_url` i `created_at`; mai correu, idioma ni rol.
+- **Camps exposats:** `id`, `display_name`, `avatar_url` i `created_at`, i des de TG-62 `followers_count`, `following_count` i `is_following`; mai correu, idioma ni rol.
 - **Qui consulta:** cal sessió i el compte de qui fa la crida ha de ser utilitzable (403 `ACCOUNT_SUSPENDED` o `ACCOUNT_DELETED`, com a `/api/users/me`).
 - `USER_NOT_FOUND` viu a `app/application/shared/error_codes.py`, compartit amb el xat directe i amb `users` (cap feature importa l'altra).
+
+## Seguiments (implementat)
+
+Decisions de TG-62 ([[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent]]):
+
+- **Taula `follows`:** `id` (UUIDv7), `follower_id`, `followed_id` i `created_at`. `UNIQUE (follower_id, followed_id)`, `CHECK (follower_id <> followed_id)`, FK amb `ON DELETE CASCADE` i dos índexs compostos per al cursor (keyset): `(followed_id, created_at DESC, id DESC)` per a la llista de seguidors i `(follower_id, created_at DESC, id DESC)` per a la de seguits (substitueixen l'antic `ix_follows_followed_id`).
+- **Regles de domini** (`app/domain/follows`): `Follow.create` rebutja seguir-se un mateix (`CANNOT_FOLLOW_SELF`); `ensure_followable(is_deleted=, is_active=)` rep primitius, sense importar cap altra feature: rebutja comptes suspesos o bandejats (`USER_NOT_FOLLOWABLE`) i dona `USER_NOT_FOUND` per als esborrats. El servei obté l'estat del compte pel port `FollowAccounts`, i el contracte d'import-linter «follows no importa altres features» ho vigila. `FollowOutcome` és `CREATED`, `EXISTING` o `BLOCKED`.
+- **Bloqueig:** seguir amb un bloqueig en qualsevol sentit dona `FOLLOW_BLOCKED`; `SqlUserBlockRepository.block` esborra els seguiments dels dos sentits en la mateixa transacció. Seguir serialitza la parella amb `lock_pair` (`infrastructure/persistence/locks.py`, compartit amb el xat directe).
+- **Lectures:** els comptadors i les llistes (per cursor) deixen fora els comptes esborrats, suspesos i banejats. El perfil públic afegeix `followers_count`, `following_count` i `is_following` amb una sola `SELECT` (`profile_stats`) i una sola cerca de la sessió (`get_public_profile_for_viewer`). El repositori llança `ValueError` si `limit < 1` i tradueix una FK inexistent a `USER_NOT_FOUND`. Els ids de `/me/following/ids` es limiten a 5000.
+- **Fites:** un seguiment nou registra `following` i `followers` amb el total acumulat.
 
 ## Minijoc amb reptes (implementat al backend)
 

@@ -31,6 +31,7 @@ from app.infrastructure.events.tables import (  # noqa: E402, F401
     AstronomicalEventRow,
     EventSubscriptionRow,
 )
+from app.infrastructure.follows.tables import FollowRow  # noqa: E402, F401
 from app.infrastructure.minigame.tables import (  # noqa: E402, F401
     MinigameChallengeRow,
     MinigamePlayRow,

@@ -52,6 +52,15 @@ def test_tg96_image_migration_follows_event_technical_data() -> None:
     assert migration.down_revision == "73b992c432d4"
 
 
+def test_tg741_report_image_migration_follows_follows() -> None:
+    # TG-741 (#281) and TG-62 (#287) both hung from f3c6a9d2e481: two heads.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("a4d81c6e7f20")
+
+    assert migration is not None
+    assert migration.down_revision == "a7d2f4c8b913"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",
@@ -508,5 +517,49 @@ def test_tg78_c1_migration_undoes_the_suspension_columns() -> None:
 
         command.upgrade(config, "head")
         assert len(asyncio.run(_fetch(USER_SUSPENSION_COLUMNS))) == 3
+    finally:
+        command.upgrade(config, "head")
+
+
+def test_tg62_follows_migration_follows_the_tg66_lww_migration() -> None:
+    # TG-62: the migration that creates ``follows`` hangs from the current head
+    # (f3c6a9d2e481, TG-66), so there is still one head.
+    assert _revision_before("follows") == "f3c6a9d2e481"
+
+
+# Check constraints of the follows table: (name, definition).
+FOLLOWS_CHECKS = """
+    SELECT k.conname::text, pg_get_constraintdef(k.oid)
+    FROM pg_constraint k
+    WHERE k.conrelid = 'public.follows'::regclass AND k.contype = 'c'
+    ORDER BY 1"""
+FOLLOWS_KEYS = EVENT_SUBSCRIPTION_KEYS.replace("event_subscriptions", "follows")
+
+
+@pytest.mark.skipif(
+    not os.getenv("POSTGRES_HOST"),
+    reason="PostgreSQL integration test requires POSTGRES_HOST",
+)
+def test_tg62_migration_creates_follows_and_undoes_it() -> None:
+    # TG-62 (ADR-0023): FKs in cascade to users, UNIQUE (follower_id,
+    # followed_id), CHECK follower_id <> followed_id; upgrade -> downgrade -> upgrade.
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    try:
+        assert asyncio.run(_fetch(FOLLOWS_KEYS)) == [
+            ("f", ["followed_id"], "users", "c"),
+            ("f", ["follower_id"], "users", "c"),
+            ("u", ["follower_id", "followed_id"], None, None),
+        ]
+        assert asyncio.run(_fetch(FOLLOWS_CHECKS)) == [
+            ("ck_follows_not_self", "CHECK ((follower_id <> followed_id))")
+        ]
+
+        command.downgrade(config, _revision_before("follows"))
+        assert asyncio.run(_fetch("SELECT to_regclass('public.follows')")) == [(None,)]
+        command.upgrade(config, "head")
+        assert asyncio.run(_fetch("SELECT to_regclass('public.follows')")) == [
+            ("follows",)
+        ]
     finally:
         command.upgrade(config, "head")

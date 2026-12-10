@@ -43,6 +43,22 @@ def _report(
 # --- Creació (TG-80: denunciar contingut) ---
 
 
+def test_tg741_a_report_keeps_the_image_path_of_the_content() -> None:
+    report = ContentReport.create(
+        reporter_id=REPORTER_ID,
+        content_type=ReportedContentType.post,
+        content_id=CONTENT_ID,
+        reason=ReportReason.spam,
+        content_excerpt="Foto",
+        content_image_path="posts/abc.jpg",
+    )
+    assert report.content_image_path == "posts/abc.jpg"
+
+
+def test_tg741_a_report_without_image_has_no_image_path() -> None:
+    assert _report().content_image_path is None
+
+
 def test_create_leaves_the_report_pending_with_all_the_data() -> None:
     report = ContentReport.create(
         reporter_id=REPORTER_ID,

@@ -17,7 +17,7 @@ Portar el backend de TG-68 (fotos efímeres de 24 h sota un esdeveniment) amb TD
 ## Què s'ha fet
 
 - **#836 Domini:** `EventStory`, `StoryAuthor`, `StoryStatus` i els ports a `app/domain/stories/`, amb rellotge injectat. Mutation testing: 23 de 23 mutants morts.
-- **#837 Persistència:** taula `event_stories`, migració `d3d845ee2cb0` i `SqlStoryRepository`, amb tests d'integració contra PostgreSQL. La migració penja de la de TG-66 (`f3c6a9d2e481`) després del merge de `develop`.
+- **#837 Persistència:** taula `event_stories`, migració `d3d845ee2cb0` i `SqlStoryRepository`, amb tests d'integració contra PostgreSQL. La migració penja de la de TG-741 (`a4d81c6e7f20`, el head de `develop` del 10/12/2026) després del merge.
 - **#838 Servei:** les regles d'imatge passen a `app/domain/shared/images.py` (refactor), `LocalImageStore(root, folder)`, `StoryService` (crear, llistar i esborrar), el codi `FORBIDDEN` a `app/application/shared/error_codes.py` i el contracte d'import-linter de `stories`.
 - **#840 Purga:** `purge_expired()`, la tasca `stories-purge` a `register_jobs`, `STORIES_PURGE_INTERVAL_SECONDS` (900 s) a les plantilles d'entorn i als README, `StoriesSettings`, `get_stories_settings` i `build_story_service`.
 - **#841 API:** `POST` i `GET /api/events/{event_id}/stories` i `DELETE /api/stories/{story_id}`, el provider i l'OpenAPI regenerat (`openapi.json` i `schema.d.ts`). Després de la revisió: una part `image` repetida dona 422, com a `posts`, i el 400 del `POST` queda documentat.
