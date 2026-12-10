@@ -12,6 +12,7 @@ from app.application.shared.error_codes import (
     ACCOUNT_DELETED,
     ACCOUNT_SUSPENDED,
     INVALID_SESSION,
+    RATE_LIMITED,
     USER_NOT_FOUND,
 )
 from app.domain.follows.errors import (
@@ -50,6 +51,14 @@ _SESSION_RESPONSES: dict[int | str, dict[str, Any]] = {
         "dades no respon."
     ),
 }
+
+# Sent by the proxy, not the API: the `follow_per_ip` zone of
+# infra/nginx-proxy-manager/rate-limit.conf limits following and unfollowing.
+_RATE_LIMITED = _problem(
+    f"Massa peticions (`{RATE_LIMITED}`): més de 600 per minut entre tots els "
+    "clients (comptador compartit), amb una ràfega de 100. La capçalera "
+    "`Retry-After` indica quants segons cal esperar."
+)
 
 _USER_ID = Annotated[uuid.UUID, Path(description="Identificador de l'usuari (UUID).")]
 
@@ -136,6 +145,7 @@ async def list_my_following_ids(
             f"(`{CANNOT_FOLLOW_SELF}`), un compte suspès o expulsat "
             f"(`{USER_NOT_FOLLOWABLE}`) o un bloqueig (`{FOLLOW_BLOCKED}`)."
         ),
+        429: _RATE_LIMITED,
     },
 )
 async def follow_user(
@@ -156,6 +166,7 @@ async def follow_user(
     responses={
         **_SESSION_RESPONSES,
         422: _problem("`user_id` no és un UUID (`VALIDATION_ERROR`)."),
+        429: _RATE_LIMITED,
     },
 )
 async def unfollow_user(
