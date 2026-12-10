@@ -287,6 +287,18 @@ describe('useLiveConversation (TG-65): nucli genèric', () => {
     });
   });
 
+  it('TG-81 el missatge confirmat queda pendent de moderació', async () => {
+    const { result } = await mount();
+
+    await act(async () => result.current.send('Hola'));
+
+    const sent = client
+      .getQueryData<ChatHistoryData>(HISTORY_KEY)
+      ?.pages[0]?.messages.find((m) => m.id === 'ack-1');
+    expect(sent).toBeDefined();
+    expect(sent?.moderation_status).toBe('pending');
+  });
+
   it('exposa l’estat i la reconnexió del transport', async () => {
     mockSocket.status = 'reconnecting';
     const { result } = await mount();

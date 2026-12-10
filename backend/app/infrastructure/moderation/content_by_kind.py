@@ -9,7 +9,12 @@ from collections.abc import Mapping
 
 from pydantic import AwareDatetime
 
-from app.domain.moderation.models import ContentKind, ModerationTarget, QueueItem
+from app.domain.moderation.models import (
+    ContentKind,
+    ContentOutcome,
+    ModerationTarget,
+    QueueItem,
+)
 from app.domain.moderation.ports import ModeratedContent
 from app.domain.shared.moderation import Verdict
 
@@ -29,3 +34,6 @@ class ModeratedContentByKind:
         self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
     ) -> None:
         await self._adapters[item.kind].apply(item, verdict, now=now)
+
+    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+        return await self._adapters[item.kind].outcome(item)

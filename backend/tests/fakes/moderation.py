@@ -8,6 +8,7 @@ from pydantic import AwareDatetime
 
 from app.domain.moderation.models import (
     ContentKind,
+    ContentOutcome,
     ImageEvaluation,
     ModerationTarget,
     QueueItem,
@@ -116,9 +117,14 @@ class FakeModeratedContent:
         self.applied_at: list[datetime] = []
         self.load_error: BaseException | None = None
         self.apply_error: BaseException | None = None
+        # TG-81 (#712): author and effective status of the content, by (kind, id)
+        self.outcomes: dict[tuple[ContentKind, uuid.UUID], ContentOutcome] = {}
 
     def wait(self, item: QueueItem, target: ModerationTarget) -> None:
         self.pending[(item.kind, item.content_id, item.version)] = target
+
+    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+        return self.outcomes.get((item.kind, item.content_id))
 
     async def load(self, item: QueueItem) -> ModerationTarget | None:
         self.loaded.append(item.id)
@@ -181,6 +187,23 @@ class FakeApprovedContentListener:
 
     async def approved(self, item: QueueItem) -> None:
         self.log.append(f"approved:{item.id}")
+        self.items.append(item)
+        if self.error is not None:
+            raise self.error
+
+
+class FakeModerationStatusNotifier:
+    """ModerationStatusNotifier fake (TG-81, #712): appends ``resolved:<item id>``
+    to ``log`` (shared with the other fakes to check the order of the calls) and
+    keeps the items it was told of. ``error``, when set, is raised after that."""
+
+    def __init__(self, log: list[str] | None = None) -> None:
+        self.log = log if log is not None else []
+        self.items: list[QueueItem] = []
+        self.error: BaseException | None = None
+
+    async def resolved(self, item: QueueItem) -> None:
+        self.log.append(f"resolved:{item.id}")
         self.items.append(item)
         if self.error is not None:
             raise self.error

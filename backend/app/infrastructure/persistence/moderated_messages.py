@@ -1,8 +1,10 @@
 """The verdict of a chat or direct message, shared by the two modules (TG-81, 4/8).
 
-Both tables have the same three columns the worker needs. Each module builds its
-own adapter with its table (``chat/moderated_content.py``,
-``direct_chat/moderated_content.py``), so neither imports the other.
+Both tables have the same columns the worker needs (``id``, ``text`` and
+``moderation_status``) and one that holds the author, with a name of its own. Each
+module builds its own adapter with its table and its author column
+(``chat/moderated_content.py``, ``direct_chat/moderated_content.py``), so neither
+imports the other.
 """
 
 import uuid
@@ -13,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.domain.moderation.models import ModerationTarget, QueueItem
+from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
 from app.domain.shared.moderation import ModerationStatus, Verdict
 
 # Messages are never edited: they are queued with version 1 (task 3/8).
@@ -34,10 +36,15 @@ class SqlModeratedMessages:
     """
 
     def __init__(
-        self, session_factory: async_sessionmaker[AsyncSession], table: MessageTable
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        table: MessageTable,
+        author: Any,
     ) -> None:
+        """``author`` is the column of ``table`` that holds who wrote the message."""
         self._session_factory = session_factory
         self._table = table
+        self._author = author
 
     async def load(self, item: QueueItem) -> ModerationTarget | None:
         if item.version != _MESSAGE_VERSION:
@@ -64,3 +71,13 @@ class SqlModeratedMessages:
                 )
                 .values(moderation_status=status)
             )
+
+    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+        statement = select(col(self._author), col(self._table.moderation_status)).where(
+            col(self._table.id) == item.content_id
+        )
+        async with self._session_factory() as session:
+            found = (await session.execute(statement)).one_or_none()
+        if found is None:
+            return None
+        return ContentOutcome(author_id=found[0], status=ModerationStatus(found[1]))

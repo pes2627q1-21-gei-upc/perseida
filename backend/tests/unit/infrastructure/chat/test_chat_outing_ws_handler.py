@@ -131,7 +131,11 @@ async def test_tg668_a_message_is_sent_to_the_outing_with_the_connection_as_orig
     assert envelope["frame"]["room"] == room
     dto = envelope["frame"]["payload"]
     assert "client_message_id" not in dto
-    assert ack == {"id": dto["id"], "sent_at": dto["sent_at"]}
+    assert ack == {
+        "id": dto["id"],
+        "sent_at": dto["sent_at"],
+        "moderation_status": "approved",
+    }
 
 
 async def test_tg668_a_message_of_a_user_who_is_not_a_participant_is_forbidden(

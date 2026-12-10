@@ -163,7 +163,11 @@ def test_tg668_w1_a_message_reaches_the_other_participant_and_the_sender_gets_an
         assert ack["type"] == "message"
         assert ack["id"] == "m1"
         assert ack["room"] == room
-        assert ack["payload"] == {"id": dto["id"], "sent_at": dto["sent_at"]}
+        assert ack["payload"] == {
+            "id": dto["id"],
+            "sent_at": dto["sent_at"],
+            "moderation_status": "pending",
+        }
         # TG-81 (#711): the worker's broadcast has no origin: the sender gets it too
         assert receive_within(sender) == received
         harness.assert_alive(sender)  # once
@@ -390,7 +394,15 @@ def test_tg668_w10_an_identical_retry_gets_the_same_ack_and_is_stored_once(
         )
 
         assert retry["id"] == "m3"
-        assert retry["payload"] == again["payload"] == first["payload"]
+        # TG-81 (#712): the retries ack the real status, approved by now
+        assert (
+            retry["payload"]
+            == again["payload"]
+            == {
+                **first["payload"],
+                "moderation_status": "approved",
+            }
+        )
         harness.assert_alive(listener)  # in the cooldown it is not published again
         assert [m["id"] for m in harness.outing_history("ana", outing_id)] == [
             first["payload"]["id"]
@@ -537,3 +549,30 @@ def test_tg668_w14_a_user_who_left_and_joins_again_can_talk_again(
         ack = harness.send(ws, room, {"text": "tornat"}, "m1")
 
         assert ack["type"] == "message"
+
+
+# --- TG-81 (#712): the moderation status in the ack and in the broadcast ----------
+
+
+def test_tg81_ws_the_outing_ack_is_pending_and_the_broadcast_is_approved(
+    harness: OutingHarness,
+) -> None:
+    harness.login("ana")
+    harness.login("bob")
+    outing_id = harness.outing("ana", "bob")
+    room = room_of(outing_id)
+    with ExitStack() as stack:
+        sender = harness.connect("ana", stack)
+        listener = harness.connect("bob", stack)
+        harness.join(sender, room)
+        harness.join(listener, room)
+
+        ack = harness.send(sender, room, {"text": "Estat de sortida"}, "m1")
+        assert ack["type"] == "message"
+        assert ack["payload"]["moderation_status"] == "pending"
+
+        harness.moderate()
+        received = receive_within(listener)
+        assert received["payload"]["id"] == ack["payload"]["id"]
+        assert received["payload"]["moderation_status"] == "approved"
+        assert receive_within(sender) == received

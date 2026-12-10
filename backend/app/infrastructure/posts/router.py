@@ -1,6 +1,6 @@
 import json
 import uuid
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -26,6 +26,7 @@ from app.domain.posts.errors import (
 )
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.shared.errors import StaleWriteError
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.api.stale_write import (
@@ -130,6 +131,14 @@ class PostAuthorResponse(BaseModel):
     )
 
 
+class PostRevisionResponse(BaseModel):
+    text: str = Field(..., description="Text nou, encara no publicat")
+    status: Literal["pending", "in_review"] = Field(
+        ...,
+        description="`pending` mentre s'avalua; `in_review` si la revisa una persona",
+    )
+
+
 class PostResponse(BaseModel):
     id: uuid.UUID = Field(..., description="Identificador de la publicació")
     author: PostAuthorResponse
@@ -145,9 +154,21 @@ class PostResponse(BaseModel):
             "nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
         ),
     )
+    moderation_status: ModerationStatus = Field(
+        ..., description="Estat de moderació de `text` (TG-81)"
+    )
+    pending_revision: PostRevisionResponse | None = Field(
+        ...,
+        description=(
+            "Edició d'una publicació aprovada encara no publicada; només la rep "
+            "l'autora, per a la resta sempre `null` (TG-81)."
+        ),
+    )
 
     @classmethod
-    def build(cls, post: Post) -> Self:
+    def build(cls, post: Post, reader_id: uuid.UUID) -> Self:
+        revision = post.pending_revision
+        shown = revision if revision and reader_id == post.author.id else None
         return cls(
             id=post.id,
             author=PostAuthorResponse(id=post.author.id, name=post.author.name),
@@ -155,6 +176,12 @@ class PostResponse(BaseModel):
             created_at=post.created_at,
             edited_at=post.edited_at,
             image_url=None if post.image_path is None else f"/media/{post.image_path}",
+            moderation_status=post.moderation_status,
+            pending_revision=(
+                None
+                if shown is None
+                else PostRevisionResponse(text=shown.text, status=shown.status.value)
+            ),
         )
 
 
@@ -328,7 +355,7 @@ async def create_event_post(
     post = await posts.create_post(
         event_id, _author(user), text, image, client_id=client_id
     )
-    return PostResponse.build(post)
+    return PostResponse.build(post, user.id)
 
 
 @router.get(
@@ -372,7 +399,7 @@ async def list_event_posts(
         event_id, cursor=cursor, limit=limit, reader_id=user.id
     )
     return PostPageResponse(
-        items=[PostResponse.build(p) for p in page.posts],
+        items=[PostResponse.build(p, user.id) for p in page.posts],
         next_cursor=page.next_cursor,
     )
 
@@ -384,15 +411,14 @@ async def list_event_posts(
     status_code=status.HTTP_200_OK,
     summary="Edita una publicació pròpia",
     description=(
-        "Desa el text nou, pendent de moderació. Només ho pot fer l'autora. Una "
-        "publicació no aprovada canvia el text; una d'aprovada manté el text "
-        "publicat fins al veredicte, que publica el nou i desa `edited_at`. Amb "
+        "Desa el text nou, que s'avalua abans de publicar-lo. Només ho pot fer "
+        "l'autora. Una publicació no aprovada canvia el text; una d'aprovada "
+        "manté el text publicat i porta el nou a `pending_revision` fins al "
+        "veredicte, que publica el text i desa `edited_at`. Amb "
         "`client_updated_at`, només s'aplica si la publicació no s'ha canviat "
         "després (last-write-wins)."
     ),
-    response_description=(
-        "La publicació. Si ja estava aprovada, encara amb el text publicat."
-    ),
+    response_description="La publicació editada.",
     responses={
         **_POST_ERRORS,
         400: _UNREADABLE_BODY,
@@ -415,8 +441,8 @@ async def update_post(
             post_id, user.id, body.text, client_updated_at=body.client_updated_at
         )
     except StaleWriteError as error:
-        raise with_current(error, PostResponse.build(error.current)) from None
-    return PostResponse.build(post)
+        raise with_current(error, PostResponse.build(error.current, user.id)) from None
+    return PostResponse.build(post, user.id)
 
 
 @router.delete(
@@ -460,4 +486,4 @@ async def delete_post(
     try:
         await posts.delete_post(post_id, user.id, client_updated_at=client_updated_at)
     except StaleWriteError as error:
-        raise with_current(error, PostResponse.build(error.current)) from None
+        raise with_current(error, PostResponse.build(error.current, user.id)) from None

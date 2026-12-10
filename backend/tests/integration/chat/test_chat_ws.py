@@ -31,6 +31,9 @@ approval can be told apart. Moderation is off here (``MODERATION_ENABLED`` false
 the default), so each step approves. One test (``live_harness``) keeps the real
 loop of the lifespan to check that it broadcasts by itself.
 
+TG-81 task 6/8 (#712): the author also gets a frame ``moderation.status`` with each
+verdict; the sockets of ``Harness.connect`` drop it (see ``_hide_verdicts``).
+
 Error codes fixed by these tests for the WebSocket (as frames ``error`` whose
 ``payload.code`` is the domain code unchanged): ``CHAT_MESSAGE_EMPTY``,
 ``CHAT_MESSAGE_TOO_LONG``, ``FORBIDDEN``, ``RATE_LIMITED``, ``PUBSUB_UNAVAILABLE``
@@ -47,7 +50,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import uuid4
 
 import pytest
@@ -89,13 +92,14 @@ JWT_SECRET = "s" * 40
 SOCKET_TIMEOUT_SECONDS = 1.0
 RATE_LIMIT_WINDOW_SECONDS = 3
 RATE_LIMIT_MESSAGES = 10
-MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at"}
+MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at", "moderation_status"}
 SET_DISPLAY_NAME = text("UPDATE users SET display_name = :name WHERE id = :id")
 # A broadcast is waited for this long at most, so that a missing one fails the
 # test instead of hanging it (the real loop of the worker polls every second).
 BROADCAST_TIMEOUT_SECONDS = 5.0
 # More steps than any test queues: a queue that never empties fails the test.
 MODERATION_MAX_STEPS = 50
+VERDICT_FRAME = "moderation.status"
 
 INSERT_EVENT = text(
     "INSERT INTO astronomical_events"
@@ -201,6 +205,22 @@ class SteppedWorker:
 
 
 BUILD_MODERATION_WORKER = build_moderation_worker
+
+
+def _hide_verdicts(ws: WebSocketTestSession) -> None:
+    """TG-81 (#712): the author gets a frame ``moderation.status`` for each verdict
+    of her content, on a channel of its own, so in no fixed order with the frames
+    these tests wait for. They are not about it (that frame is checked in
+    ``test_moderation_status_ws.py``): the sockets of the harness drop it."""
+    receive = ws.receive_json
+
+    def receive_json(mode: Literal["text", "binary"] = "text") -> Any:
+        while True:
+            frame = receive(mode)
+            if not (isinstance(frame, dict) and frame.get("type") == VERDICT_FRAME):
+                return frame
+
+    ws.receive_json = receive_json  # type: ignore[method-assign]
 
 
 def receive_within(
@@ -323,6 +343,7 @@ class Harness:
         ws = stack.enter_context(self.client.websocket_connect(URL))
         ws.send_json({"type": "auth", "token": self.tokens[name]})
         assert ws.receive_json() == {"type": "auth", "payload": {}}
+        _hide_verdicts(ws)
         return ws
 
     @staticmethod
@@ -933,7 +954,8 @@ def test_tg654_an_identical_retry_gets_the_same_ack_and_is_stored_once(
         retry = harness.send(
             sender, room, {"text": " Hola ", "client_message_id": key}, "m3"
         )
-        assert retry["payload"] == first["payload"]
+        # TG-81 (#712): the retry acks the real status, approved by now
+        assert retry["payload"] == {**first["payload"], "moderation_status": "approved"}
         assert receive_within(listener)["payload"] == original["payload"]
         # TG-654 (approved contract change): in the cooldown the retry is not published
         # again (the listener only has the publish of the previous retry).
@@ -1199,3 +1221,42 @@ def test_tg81_t5_the_worker_of_the_lifespan_broadcasts_an_approval_by_itself(
         assert received["type"] == "message"
         assert received["payload"]["id"] == ack["payload"]["id"]
         assert receive_within(sender)["payload"]["id"] == ack["payload"]["id"]
+
+
+# --- TG-81 (#712): the moderation status in the ack and in the broadcast ----------
+
+
+def test_tg81_ws_the_ack_is_pending_and_the_broadcast_and_the_retry_are_approved(
+    harness: Harness,
+) -> None:
+    harness.login("ana")
+    harness.login("bob")
+    event_id = harness.event("ana", "bob")
+    room = room_of(event_id)
+    key = str(uuid4())
+    with ExitStack() as stack:
+        sender = harness.connect("ana", stack)
+        listener = harness.connect("bob", stack)
+        harness.join(sender, room)
+        harness.join(listener, room)
+
+        ack = harness.send(
+            sender, room, {"text": "Estat", "client_message_id": key}, "m1"
+        )
+        assert ack["type"] == "message"
+        assert ack["payload"]["moderation_status"] == "pending"
+
+        harness.moderate()
+        received = receive_within(listener)
+        assert received["payload"]["id"] == ack["payload"]["id"]
+        assert received["payload"]["moderation_status"] == "approved"
+        assert receive_within(sender) == received
+
+        # a retry after the approval: the ack is the real status of the stored one
+        retry = harness.send(
+            sender, room, {"text": "Estat", "client_message_id": key}, "m2"
+        )
+        assert retry["id"] == "m2"
+        assert retry["payload"]["id"] == ack["payload"]["id"]
+        assert retry["payload"]["moderation_status"] == "approved"
+        assert receive_within(listener)["payload"]["moderation_status"] == "approved"

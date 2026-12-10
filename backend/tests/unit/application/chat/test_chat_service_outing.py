@@ -111,9 +111,10 @@ async def test_tg668_the_message_is_published_in_the_room_of_the_outing(
     assert envelope["from"] == "conn-1"
     assert envelope["frame"]["type"] == "message"
     assert envelope["frame"]["room"] == room
-    assert envelope["frame"]["payload"] == message.model_dump(
-        mode="json", exclude={"client_message_id", "hidden"}
-    )
+    assert envelope["frame"]["payload"] == {
+        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
 
 
 async def test_tg668_an_outing_and_an_event_with_the_same_uuid_publish_apart(

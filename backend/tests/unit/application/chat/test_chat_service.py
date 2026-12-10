@@ -338,9 +338,10 @@ async def test_tg459_published_envelope_carries_the_origin_of_the_connection(
     assert envelope["from"] == "conn-1"
     assert envelope["frame"]["type"] == "message"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
-    assert envelope["frame"]["payload"] == message.model_dump(
-        mode="json", exclude={"client_message_id", "hidden"}
-    )
+    assert envelope["frame"]["payload"] == {
+        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
 
 
 @pytest.mark.parametrize("explicit_none", [True, False], ids=["origin=None", "default"])
@@ -463,9 +464,10 @@ async def test_tg654_an_identical_retry_republishes_the_original_message(
     envelope = json.loads(env.published[0])
     assert envelope["from"] == "conn-2"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
-    assert envelope["frame"]["payload"] == first.model_dump(
-        mode="json", exclude={"client_message_id", "hidden"}
-    )
+    assert envelope["frame"]["payload"] == {
+        **first.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
     assert env.calls == [
         "event",
         "subscription",
@@ -680,15 +682,21 @@ async def test_tg654_the_published_frame_does_not_carry_the_client_message_id(
     publisher: ApprovedMessagePublisher, env: ChatFakes
 ) -> None:
     # TG-654: els receptors dedupliquen per id; la clau del client no es difon
-    # TG-81 (#711): ni l'estat de moderacio ni l'ocultacio (el difon el worker)
+    # TG-81 (#711): ni l'ocultacio (el difon el worker); l'estat si (#712)
     message = _approved(env)
 
     await publisher.publish(message.id)
 
     payload = json.loads(env.published[0])["frame"]["payload"]
     assert "client_message_id" not in payload
-    assert "moderation_status" not in payload
-    assert set(payload) == {"id", "room_id", "author", "text", "sent_at"}
+    assert set(payload) == {
+        "id",
+        "room_id",
+        "author",
+        "text",
+        "sent_at",
+        "moderation_status",
+    }
 
 
 async def test_tg654_when_a_concurrent_retry_wins_its_message_is_returned(
@@ -990,9 +998,12 @@ async def test_tg81_t5_a_retry_of_an_approved_message_is_published_as_before(
         "frame": {
             "type": "message",
             "room": f"chat:event:{env.event}",
-            "payload": stored.model_dump(
-                mode="json", exclude={"client_message_id", "hidden"}
-            ),
+            "payload": {
+                **stored.model_dump(
+                    mode="json", exclude={"client_message_id", "hidden"}
+                ),
+                "moderation_status": "approved",
+            },
             "id": None,
         },
     }
@@ -1022,9 +1033,12 @@ async def test_tg81_t5_the_publisher_fans_out_an_approved_message_without_origin
             "frame": {
                 "type": "message",
                 "room": room,
-                "payload": message.model_dump(
-                    mode="json", exclude={"client_message_id", "hidden"}
-                ),
+                "payload": {
+                    **message.model_dump(
+                        mode="json", exclude={"client_message_id", "hidden"}
+                    ),
+                    "moderation_status": "approved",
+                },
                 "id": None,
             },
         }
@@ -1084,3 +1098,43 @@ async def test_tg81_t5_a_pubsub_failure_of_the_publisher_is_pubsub_unavailable(
     assert error.value.code == "PUBSUB_UNAVAILABLE"
     assert isinstance(error.value.__cause__, ExternalServiceError)
     assert env.messages == [message]
+
+
+# --- TG-81 (#712): the frame ``message`` carries the moderation status ----------
+
+
+async def test_tg81_ws_the_frame_of_the_publisher_carries_the_approved_status(
+    publisher: ApprovedMessagePublisher, env: ChatFakes
+) -> None:
+    # explicit in the payload: the dump of the domain excludes the status
+    message = _approved(env)
+
+    await publisher.publish(message.id)
+
+    payload = json.loads(env.published[0])["frame"]["payload"]
+    assert payload["moderation_status"] == "approved"
+    assert payload == {
+        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
+
+
+async def test_tg81_ws_the_frame_of_a_republished_retry_carries_the_approved_status(
+    service: ChatService, env: ChatFakes
+) -> None:
+    message = _approved(env)
+
+    await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=message.client_message_id,
+        origin="conn-1",
+        author_name=None,
+    )
+
+    [published] = env.published
+    payload = json.loads(published)["frame"]["payload"]
+    assert payload["moderation_status"] == "approved"
+    assert "client_message_id" not in payload
+    assert "hidden" not in payload

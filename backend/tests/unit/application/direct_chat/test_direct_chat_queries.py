@@ -282,6 +282,32 @@ async def test_tg65_list_makes_one_call_per_port_whatever_the_conversations(
     assert env.blocks.blocked_among_calls == 1
 
 
+@pytest.mark.parametrize(
+    "status",
+    [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW, ModerationStatus.APPROVED],
+)
+async def test_tg81_t6_list_tells_the_state_of_the_last_message(
+    env: DirectChatHarness, service: DirectChatService, status: ModerationStatus
+) -> None:
+    # TG-81 (#712): the sender sees whether her last message is still evaluated
+    conversation = await _conversation(env, ALICE, BOB)
+    await _say(env, conversation, ALICE, 1, "meu", status)
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_moderation_status is status
+
+
+async def test_tg81_t6_list_without_messages_has_no_last_state(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    await _conversation(env, ALICE, BOB)
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_moderation_status is None
+
+
 # --- get_history -------------------------------------------------------------
 
 

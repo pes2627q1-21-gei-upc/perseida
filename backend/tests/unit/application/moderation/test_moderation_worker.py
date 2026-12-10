@@ -32,6 +32,7 @@ from tests.fakes.moderation import (
     FakeContentEvaluator,
     FakeModeratedContent,
     FakeModerationQueue,
+    FakeModerationStatusNotifier,
 )
 from tests.fakes.posts import FakeImageStore
 
@@ -60,6 +61,8 @@ class Setup:
         self.images = FakeImageStore()
         self.evaluator = evaluator
         self.listener = FakeApprovedContentListener(self.log)
+        # TG-81 (#712): its own log; the order with apply is checked apart
+        self.notifier = FakeModerationStatusNotifier()
 
     def worker(self) -> moderation_worker.ModerationWorker:
         return moderation_worker.ModerationWorker(
@@ -68,6 +71,7 @@ class Setup:
             self.images,
             self.evaluator,
             listener=self.listener,
+            notifier=self.notifier,
             now=self.clock,
             poll_seconds=POLL,
         )
@@ -670,6 +674,7 @@ async def test_tg81_run_sleeps_only_when_there_is_no_progress() -> None:
         setup.images,
         setup.evaluator,
         listener=setup.listener,
+        notifier=setup.notifier,
         now=setup.clock,
         sleep=sleeper,
         poll_seconds=POLL,
@@ -708,6 +713,7 @@ async def test_tg81_run_survives_an_unexpected_error_without_logging_content(
         setup.images,
         evaluator,
         listener=setup.listener,
+        notifier=setup.notifier,
         now=setup.clock,
         sleep=sleeper,
         poll_seconds=POLL,

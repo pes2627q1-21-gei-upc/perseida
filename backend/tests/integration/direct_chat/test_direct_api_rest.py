@@ -10,15 +10,16 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from tests.integration.chat.test_chat_api import (
-    _preexisting_data_is_kept as _preexisting_data_is_kept,
-)
-from tests.integration.chat.test_chat_api import _schema_at_head as _schema_at_head
-from tests.integration.chat.test_chat_api import app as app
-from tests.integration.chat.test_chat_api import (
+    _enum_of,
     assert_problem,
     login_headers,
     user_id_of,
 )
+from tests.integration.chat.test_chat_api import (
+    _preexisting_data_is_kept as _preexisting_data_is_kept,
+)
+from tests.integration.chat.test_chat_api import _schema_at_head as _schema_at_head
+from tests.integration.chat.test_chat_api import app as app
 from tests.integration.chat.test_chat_api import client as client
 from tests.integration.chat.test_chat_api import connection as connection
 from tests.integration.chat.test_chat_api import factory as factory
@@ -374,3 +375,84 @@ async def test_tg81_t5_the_list_previews_only_approved_messages_of_the_other(
     assert for_ana["unread_count"] == 1
     assert for_bob["last_message_preview"] == "esperant"
     assert for_bob["unread_count"] == 0
+
+
+# --- TG-81 (#712): every message and the list tell the moderation state ----------
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t6_history_tells_the_sender_the_state_of_her_messages(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob = await login_headers(client), await login_headers(client)
+    ana_id, bob_id = await user_id_of(client, ana), await user_id_of(client, bob)
+    conversation = await open_conversation(client, ana, bob_id)
+    approved = await seed_message(connection, conversation, ana_id, NOW, "aprovat")
+    waiting = await seed_message(
+        connection, conversation, ana_id, NOW + timedelta(seconds=1), "esperant", status
+    )
+    path = f"{ROOT}/{conversation}/messages"
+
+    for_ana = await client.get(path, headers=ana)
+    for_bob = await client.get(path, headers=bob)
+
+    assert [(m["id"], m["moderation_status"]) for m in for_ana.json()["messages"]] == [
+        (waiting, status),
+        (approved, "approved"),
+    ]
+    assert [(m["id"], m["moderation_status"]) for m in for_bob.json()["messages"]] == [
+        (approved, "approved"),
+    ]
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t6_the_list_tells_the_state_of_the_last_message(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob = await login_headers(client), await login_headers(client)
+    ana_id, bob_id = await user_id_of(client, ana), await user_id_of(client, bob)
+    conversation = await open_conversation(client, ana, bob_id)
+    await seed_message(connection, conversation, ana_id, NOW, "aprovat")
+    await seed_message(
+        connection, conversation, ana_id, NOW + timedelta(seconds=1), "esperant", status
+    )
+
+    [for_ana] = (await client.get(ROOT, headers=ana)).json()
+    [for_bob] = (await client.get(ROOT, headers=bob)).json()
+
+    assert for_ana["last_message_moderation_status"] == status
+    assert for_bob["last_message_moderation_status"] == "approved"
+
+
+async def test_tg81_t6_a_conversation_without_messages_has_no_last_state(
+    client: AsyncClient,
+) -> None:
+    ana, bob = await login_headers(client), await login_headers(client)
+    await open_conversation(client, ana, await user_id_of(client, bob))
+
+    [row] = (await client.get(ROOT, headers=ana)).json()
+
+    assert "last_message_moderation_status" in row
+    assert row["last_message_moderation_status"] is None
+
+
+async def test_tg81_t6_the_openapi_schemas_of_the_direct_chat_have_the_state(
+    client: AsyncClient,
+) -> None:
+    response = await client.get("/api/openapi.json")
+
+    components = response.json()["components"]["schemas"]
+    message = components["DirectMessageResponse"]
+    overview = components["ConversationOverview"]
+    assert "moderation_status" in message["required"]
+    # Required and nullable, like the other last_message_* fields.
+    assert "last_message_moderation_status" in overview["required"]
+    assert _enum_of(message["properties"]["moderation_status"], components) == {
+        "pending",
+        "in_review",
+        "approved",
+    }
+    nullable = overview["properties"]["last_message_moderation_status"]["anyOf"]
+    assert {"type": "null"} in nullable
+    [status] = [option for option in nullable if option != {"type": "null"}]
+    assert _enum_of(status, components) == {"pending", "in_review", "approved"}

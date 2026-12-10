@@ -1150,3 +1150,108 @@ async def test_tg81_t5_rooms_give_the_others_the_last_approved_message(
 
     assert for_bob["last_message"]["id"] == str(approved)
     assert for_ana["last_message"]["id"] == str(waiting)
+
+
+# --- TG-81 (#712): every message tells its moderation state ----------------------
+
+STATUSES = {"pending", "in_review", "approved"}
+
+
+def _statuses(messages: list[dict[str, Any]]) -> dict[str, str]:
+    return {message["id"]: message["moderation_status"] for message in messages}
+
+
+async def test_tg81_t6_history_tells_the_author_the_state_of_each_of_her_messages(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    ana, bob, ana_id, bob_id, event_id, room_id = await _two_readers_of_a_room(
+        client, connection
+    )
+    seeded: dict[str, str] = {}
+    for second, (author, status) in enumerate(
+        [
+            (ana_id, "approved"),
+            (ana_id, "pending"),
+            (ana_id, "in_review"),
+            (bob_id, "approved"),
+        ]
+    ):
+        seeded[f"{author}-{status}"] = str(
+            await seed_message(
+                connection,
+                room_id,
+                author,
+                NOW + timedelta(seconds=second),
+                status,
+                status,
+            )
+        )
+
+    for_ana = await client.get(messages_of(event_id), headers=ana)
+    for_bob = await client.get(messages_of(event_id), headers=bob)
+
+    assert for_ana.status_code == for_bob.status_code == 200
+    assert _statuses(for_ana.json()["messages"]) == {
+        seeded[f"{ana_id}-approved"]: "approved",
+        seeded[f"{ana_id}-pending"]: "pending",
+        seeded[f"{ana_id}-in_review"]: "in_review",
+        seeded[f"{bob_id}-approved"]: "approved",
+    }
+    assert _statuses(for_bob.json()["messages"]) == {
+        seeded[f"{ana_id}-approved"]: "approved",
+        seeded[f"{bob_id}-approved"]: "approved",
+    }
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t6_put_room_gives_the_state_of_the_last_message(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob, ana_id, _, event_id, room_id = await _two_readers_of_a_room(
+        client, connection
+    )
+    await seed_message(connection, room_id, ana_id, NOW, "aprovat")
+    await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(minutes=1), "esperant", status
+    )
+
+    for_ana = await client.put(room_of(event_id), headers=ana)
+    for_bob = await client.put(room_of(event_id), headers=bob)
+
+    assert for_ana.json()["last_message"]["moderation_status"] == status
+    assert for_bob.json()["last_message"]["moderation_status"] == "approved"
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t6_rooms_give_the_state_of_the_last_message(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob, ana_id, _, _, room_id = await _two_readers_of_a_room(client, connection)
+    await seed_message(connection, room_id, ana_id, NOW, "aprovat")
+    await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(minutes=1), "esperant", status
+    )
+
+    [for_ana] = (await client.get(ROOMS, headers=ana)).json()
+    [for_bob] = (await client.get(ROOMS, headers=bob)).json()
+
+    assert for_ana["last_message"]["moderation_status"] == status
+    assert for_bob["last_message"]["moderation_status"] == "approved"
+
+
+def _enum_of(schema: dict[str, Any], components: dict[str, Any]) -> set[str]:
+    """The values of an enum property, inline or behind a ``$ref``."""
+    if "$ref" in schema:
+        schema = components[schema["$ref"].rsplit("/", 1)[-1]]
+    return set(schema["enum"])
+
+
+async def test_tg81_t6_the_openapi_message_schema_requires_the_moderation_status(
+    client: AsyncClient,
+) -> None:
+    response = await client.get("/api/openapi.json")
+
+    components = response.json()["components"]["schemas"]
+    schema = components["ChatMessageResponse"]
+    assert "moderation_status" in schema["required"]
+    assert _enum_of(schema["properties"]["moderation_status"], components) == STATUSES

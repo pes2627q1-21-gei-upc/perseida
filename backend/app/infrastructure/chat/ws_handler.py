@@ -119,4 +119,9 @@ class ChatWsHandler:
             origin=request.conn_id,
         )
         stored = message.model_dump(mode="json")
-        return {"id": stored["id"], "sent_at": stored["sent_at"]}
+        # TG-81: the status is excluded from the dump; on a retry it is the real one
+        return {
+            "id": stored["id"],
+            "sent_at": stored["sent_at"],
+            "moderation_status": message.moderation_status.value,
+        }

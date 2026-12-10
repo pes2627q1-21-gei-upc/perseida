@@ -14,6 +14,7 @@ export function makeMessage(n: number, overrides: Record<string, unknown> = {}) 
     text: `Missatge ${n}`,
     sent_at: '2026-11-17T10:00:00Z',
     hidden: false,
+    moderation_status: 'approved' as const,
     ...overrides,
   };
 }
