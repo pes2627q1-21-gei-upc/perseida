@@ -16,7 +16,8 @@ from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.posts.tables import PostRow
 
-# Every statement selects the author first and then the texts of the excerpt.
+# Every statement selects the author first and then the texts of the excerpt; a
+# post adds its image path last (TG-741).
 _Lookup = Select[*tuple[Any, ...]]
 
 
@@ -70,9 +71,9 @@ def _outing(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
 
 
 def _post(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
-    return select(col(PostRow.user_id), col(PostRow.text)).where(
-        col(PostRow.id) == content_id
-    )
+    return select(
+        col(PostRow.user_id), col(PostRow.text), col(PostRow.image_path)
+    ).where(col(PostRow.id) == content_id)
 
 
 _LOOKUPS = {
@@ -132,7 +133,12 @@ class SqlReportableContent:
         if record is None:
             return None
         author_id, *texts = tuple(record)
+        image_path = None
+        if content_type is ReportedContentType.post:
+            *texts, image_path = texts
         # An outing has a title and maybe a description (empty if it has none).
         return ReportedContent(
-            author_id=author_id, excerpt="\n\n".join(text for text in texts if text)
+            author_id=author_id,
+            excerpt="\n\n".join(text for text in texts if text),
+            image_path=image_path,
         )

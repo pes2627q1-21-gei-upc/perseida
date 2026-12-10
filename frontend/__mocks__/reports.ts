@@ -9,6 +9,7 @@ export function makeReport(n: number, overrides: Record<string, unknown> = {}) {
     reason: 'spam',
     details: null,
     content_excerpt: `Contingut denunciat ${n}`,
+    content_image_url: null,
     status: 'pending',
     created_at: '2026-11-17T10:00:00Z',
     ...overrides,

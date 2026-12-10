@@ -35,6 +35,7 @@ def _to_domain(row: ContentReportRow) -> ContentReport:
         reason=ReportReason(row.reason),
         details=row.details,
         content_excerpt=row.content_excerpt,
+        content_image_path=row.content_image_path,
         status=ReportStatus(row.status),
         created_at=row.created_at,
     )
@@ -55,6 +56,7 @@ class SqlContentReportRepository:
             reason=report.reason.value,
             details=report.details,
             content_excerpt=report.content_excerpt,
+            content_image_path=report.content_image_path,
             status=report.status.value,
             created_at=report.created_at,
         )

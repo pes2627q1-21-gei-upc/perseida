@@ -118,6 +118,7 @@
     "reports": {
       "detailsLabel": "Comentari del denunciant: {{details}}",
       "empty": "No hi ha denúncies amb aquests filtres.",
+      "image": "Imatge de la publicació denunciada",
       "list": {
         "label": "Llista de denúncies"
       },
