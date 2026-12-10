@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
@@ -62,51 +62,55 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
       {/* The Modal isolates the screen behind: `accessibilityViewIsModal` here would hide the
           confirmation, which is a sibling, from the screen reader. */}
       <SafeAreaView style={look.screen}>
-        <View style={look.column}>
-          <View style={look.row}>
-            <View style={styles.grow}>
-              <Text accessibilityRole="header" style={look.name}>
-                {author}
-              </Text>
-              <Text style={look.time}>{formatTimeLeft(story.expires_at, openedAt, t)}</Text>
+        {/* With large text or in landscape the column scrolls instead of squeezing the photo, so
+            the delete button and the error always stay reachable (WCAG 1.4.4 and 1.4.10). */}
+        <ScrollView testID="story-viewer-scroll" contentContainerStyle={styles.scroll}>
+          <View style={look.column}>
+            <View style={look.row}>
+              <View style={styles.grow}>
+                <Text accessibilityRole="header" style={look.name}>
+                  {author}
+                </Text>
+                <Text style={look.time}>{formatTimeLeft(story.expires_at, openedAt, t)}</Text>
+              </View>
+              <QuietButton
+                label={t('stories.viewer.close')}
+                accessibilityLabel={t('stories.viewer.closeLabel')}
+                onPress={onClose}
+              />
             </View>
-            <QuietButton
-              label={t('stories.viewer.close')}
-              accessibilityLabel={t('stories.viewer.closeLabel')}
-              onPress={onClose}
+
+            <Image
+              accessible
+              source={{ uri: mediaUrl(story.image_url) }}
+              accessibilityLabel={t('stories.row.photo', { author })}
+              resizeMode="contain"
+              style={styles.photo}
             />
+
+            {story.status !== 'approved' && (
+              <Text style={look.body}>{t('stories.viewer.inReview')}</Text>
+            )}
+
+            {failure && (
+              <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={look.error}>
+                {failure}
+              </Text>
+            )}
+
+            {own && (
+              <QuietButton
+                label={t('stories.viewer.delete')}
+                accessibilityHint={t('stories.viewer.deleteHint')}
+                busy={remove.isPending}
+                onPress={() => {
+                  remove.reset();
+                  setAsking(true);
+                }}
+              />
+            )}
           </View>
-
-          <Image
-            accessible
-            source={{ uri: mediaUrl(story.image_url) }}
-            accessibilityLabel={t('stories.row.photo', { author })}
-            resizeMode="contain"
-            style={styles.photo}
-          />
-
-          {story.status !== 'approved' && (
-            <Text style={look.body}>{t('stories.viewer.inReview')}</Text>
-          )}
-
-          {failure && (
-            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={look.error}>
-              {failure}
-            </Text>
-          )}
-
-          {own && (
-            <QuietButton
-              label={t('stories.viewer.delete')}
-              accessibilityHint={t('stories.viewer.deleteHint')}
-              busy={remove.isPending}
-              onPress={() => {
-                remove.reset();
-                setAsking(true);
-              }}
-            />
-          )}
-        </View>
+        </ScrollView>
       </SafeAreaView>
 
       <ConfirmDialog
@@ -126,8 +130,9 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
 // Stryker disable all
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  scroll: { flexGrow: 1 },
   column: { flex: 1, width: '100%', alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
-  photo: { flex: 1, width: '100%' },
+  photo: { flex: 1, width: '100%', minHeight: 240 },
 });
