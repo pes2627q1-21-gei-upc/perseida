@@ -69,6 +69,9 @@ class InMemoryFollowRepository:
         self.follows.pop((follower_id, followed_id), None)
 
     async def counts(self, user_id: uuid.UUID) -> FollowCounts:
+        return self._counts(user_id)
+
+    def _counts(self, user_id: uuid.UUID) -> FollowCounts:
         return FollowCounts(
             followers=sum(
                 1
@@ -85,12 +88,15 @@ class InMemoryFollowRepository:
     async def is_following(
         self, follower_id: uuid.UUID, followed_id: uuid.UUID
     ) -> bool:
+        return self._is_following(follower_id, followed_id)
+
+    def _is_following(self, follower_id: uuid.UUID, followed_id: uuid.UUID) -> bool:
         return (follower_id, followed_id) in self.follows and self._visible(followed_id)
 
     async def profile_stats(
         self, user_id: uuid.UUID, viewer_id: uuid.UUID
     ) -> tuple[FollowCounts, bool]:
-        return await self.counts(user_id), await self.is_following(viewer_id, user_id)
+        return self._counts(user_id), self._is_following(viewer_id, user_id)
 
     async def following_ids(
         self, user_id: uuid.UUID, limit: int | None = None
