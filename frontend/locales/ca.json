@@ -118,6 +118,7 @@
     "reports": {
       "detailsLabel": "Comentari del denunciant: {{details}}",
       "empty": "No hi ha denúncies amb aquests filtres.",
+      "image": "Imatge de la publicació denunciada",
       "list": {
         "label": "Llista de denúncies"
       },
@@ -486,6 +487,10 @@
     "ACCOUNT_ALREADY_SUSPENDED": "Aquest compte ja està suspès.",
     "ACCOUNT_NOT_SUSPENDABLE": "Un compte bloquejat o eliminat no es pot suspendre ni reactivar.",
     "INVALID_USER_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
+    "CANNOT_FOLLOW_SELF": "No et pots seguir a tu mateix.",
+    "USER_NOT_FOLLOWABLE": "No pots seguir aquest compte ara mateix.",
+    "FOLLOW_BLOCKED": "No pots seguir aquest usuari.",
+    "INVALID_FOLLOW_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
     "SUSPENSION_REASON_EMPTY": "El motiu és obligatori.",
     "SUSPENSION_REASON_TOO_LONG": "El motiu no pot passar de 500 caràcters.",
     "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
@@ -691,6 +696,67 @@
       }
     }
   },
+  "follows": {
+    "announce": {
+      "followed": "Ara segueixes {{name}}",
+      "unfollowed": "Has deixat de seguir {{name}}"
+    },
+    "card": {
+      "close": "Tanca",
+      "openHint": "Obre la targeta de {{name}}",
+      "title": "Targeta de {{name}}",
+      "viewProfile": "Veure perfil"
+    },
+    "counts": {
+      "followers_one": "{{count}} seguidor",
+      "followers_other": "{{count}} seguidors",
+      "following_one": "{{count}} seguit",
+      "following_other": "{{count}} seguits"
+    },
+    "follow": {
+      "a11y": "Segueix {{name}}",
+      "label": "Segueix"
+    },
+    "list": {
+      "empty": {
+        "followers": "Encara no hi ha seguidors",
+        "following": "Aquest usuari encara no segueix ningú"
+      },
+      "emptyOwn": {
+        "followers": "Encara no tens seguidors",
+        "following": "Encara no segueixes ningú"
+      },
+      "label": {
+        "followers": "Llista de seguidors",
+        "following": "Llista de seguits"
+      },
+      "loading": "Carregant la llista...",
+      "loadingMore": "Carregant més usuaris",
+      "offline": "Les llistes de seguidors i seguits necessiten connexió.",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la llista d'usuaris",
+      "tabs": {
+        "followers": "Seguidors",
+        "following": "Seguits"
+      },
+      "tabsLabel": "Llistes de seguidors i seguits",
+      "title": {
+        "followers": "Seguidors",
+        "following": "Seguits"
+      }
+    },
+    "pending": "S'enviarà quan hi hagi connexió",
+    "retry": "Torna-ho a provar",
+    "unavailable": "No s'ha pogut saber a qui segueixes: el botó està desactivat fins que es carregui.",
+    "unfollow": {
+      "a11y": "Deixa de seguir {{name}}",
+      "cancel": "Cancel·la",
+      "confirm": "Deixa de seguir",
+      "confirmMessage": "Podràs tornar a seguir aquest compte quan vulguis.",
+      "confirmTitle": "Deixar de seguir {{name}}?",
+      "label": "Deixa de seguir"
+    }
+  },
   "home": {
     "apodLink": "Imatge del dia",
     "mapLink": "Mapa d'esdeveniments",
@@ -777,10 +843,6 @@
     }
   },
   "profile": {
-    "followers": {
-      "desc": "Quantes persones segueixen les teves observacions i quantes en segueixes tu.",
-      "title": "Seguidors"
-    },
     "language": {
       "ca": "Català",
       "en": "English",
@@ -899,7 +961,9 @@
         "post_delete": "Esborrar una publicació",
         "subscription_subscribe": "Seguir un esdeveniment",
         "subscription_unsubscribe": "Deixar de seguir un esdeveniment",
-        "quiz_answer": "Respondre el quiz"
+        "quiz_answer": "Respondre el quiz",
+        "follow_set_follow": "Seguir",
+        "follow_set_unfollow": "Deixar de seguir"
       }
     }
   },

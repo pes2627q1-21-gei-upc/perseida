@@ -57,4 +57,5 @@ Decisions de Raquel en implementar l'ADR (TG-66, tasques #787 i #788):
 - [[visio-general]]
 - [[testing]]
 - [[api]]
-- [[0042-xat-a-la-cua-persistent-del-client]]
+- [[0046-xat-a-la-cua-persistent-del-client]]
+- [[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent]]

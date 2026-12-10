@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import Select, delete, or_, select
@@ -90,6 +91,15 @@ class SqlStoryRepository:
         if after is not None:
             stmt = stmt.where(col(StoryRow.id) > after)
         return await self._fetch(stmt.order_by(col(StoryRow.id)).limit(limit))
+
+    async def existing_image_paths(self, paths: Sequence[str]) -> set[str]:
+        if not paths:
+            return set()
+        stmt = select(col(StoryRow.image_path)).where(
+            col(StoryRow.image_path).in_(paths)
+        )
+        async with self._session_factory() as session:
+            return set((await session.execute(stmt)).scalars().all())
 
     async def _fetch(self, stmt: Select[StoryRow, str | None]) -> list[EventStory]:
         async with self._session_factory() as session:

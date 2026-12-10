@@ -11,8 +11,11 @@ from app.domain.achievements.models import (
 )
 from app.domain.achievements.ports import AchievementRepository
 from app.domain.achievements.rules import progress, unlockable
+from app.domain.follows.models import FollowCounts
 
 StreakDays = Callable[[uuid.UUID], Awaitable[int]]
+FollowCountsReader = Callable[[uuid.UUID], Awaitable[FollowCounts]]
+_FOLLOW_KINDS = {AchievementKind.FOLLOWERS, AchievementKind.FOLLOWING}
 
 
 @dataclass(frozen=True)
@@ -28,10 +31,14 @@ class AchievementProgress:
 
 class AchievementService:
     def __init__(
-        self, achievements: AchievementRepository, streak_days: StreakDays
+        self,
+        achievements: AchievementRepository,
+        streak_days: StreakDays,
+        follow_counts: FollowCountsReader | None = None,
     ) -> None:
         self._achievements = achievements
         self._streak_days = streak_days
+        self._follow_counts = follow_counts
 
     async def record_activity(
         self, user_id: uuid.UUID, activity: str, value: int
@@ -67,15 +74,18 @@ class AchievementService:
         catalog = await self._achievements.list_catalog()
         unlocked_at = await self._achievements.list_unlocked_at(user_id)
         streak = await self._streak_days(user_id)
+        counts = await self._read_follow_counts(user_id, catalog)
         items: list[AchievementProgress] = []
         category_order = list(AchievementCategory)
         for achievement in sorted(
             catalog, key=lambda a: (category_order.index(a.category), a.position)
         ):
             unlocked = achievement.id in unlocked_at
-            current_value = (
-                streak if achievement.kind is AchievementKind.STREAK_DAYS else 0
-            )
+            current_value = {
+                AchievementKind.STREAK_DAYS: streak,
+                AchievementKind.FOLLOWERS: counts.followers,
+                AchievementKind.FOLLOWING: counts.following,
+            }.get(achievement.kind, 0)
             current, goal = progress(achievement, current_value, unlocked=unlocked)
             items.append(
                 AchievementProgress(
@@ -87,3 +97,13 @@ class AchievementService:
                 )
             )
         return items
+
+    async def _read_follow_counts(
+        self, user_id: uuid.UUID, catalog: list[Achievement]
+    ) -> FollowCounts:
+        """Read the counters once, and only if a follow achievement needs them."""
+        if self._follow_counts is None or not any(
+            achievement.kind in _FOLLOW_KINDS for achievement in catalog
+        ):
+            return FollowCounts(followers=0, following=0)
+        return await self._follow_counts(user_id)

@@ -43,4 +43,7 @@ export const mockPublicUser: PublicUser = {
   display_name: 'Marta Vidal',
   avatar_url: 'https://example.com/marta.jpg',
   created_at: '2026-03-14T09:15:00Z',
+  followers_count: 3,
+  following_count: 2,
+  is_following: false,
 };

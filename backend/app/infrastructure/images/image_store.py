@@ -10,6 +10,7 @@ JPEG or PNG made here: no metadata (EXIF, GPS) and no bytes of the original.
 import asyncio
 import os
 import uuid
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -73,6 +74,19 @@ def _write(target: Path, data: bytes) -> None:
     os.replace(partial, target)
 
 
+def _list_older_than(root: Path, folder: str, cutoff: datetime) -> list[str]:
+    directory = root / folder
+    if not directory.exists():
+        return []
+    limit = cutoff.timestamp()
+    return [
+        f"{folder}/{entry.name}"
+        for entry in directory.iterdir()
+        # ``.part`` files are uploads still being written.
+        if entry.suffix != ".part" and entry.is_file() and entry.stat().st_mtime < limit
+    ]
+
+
 class LocalImageStore:
     """PostImageStore and StoryImageStore on the ``media_data`` volume.
 
@@ -95,5 +109,13 @@ class LocalImageStore:
     async def delete(self, path: str) -> None:
         try:
             await asyncio.to_thread((self._root / path).unlink, missing_ok=True)
+        except OSError as exc:
+            raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc
+
+    async def list_older_than(self, cutoff: datetime) -> list[str]:
+        try:
+            return await asyncio.to_thread(
+                _list_older_than, self._root, self._folder, cutoff
+            )
         except OSError as exc:
             raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc

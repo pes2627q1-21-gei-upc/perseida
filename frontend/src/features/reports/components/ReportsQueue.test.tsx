@@ -186,6 +186,36 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
     expect(row).toHaveTextContent(formatEventDateTime(report.created_at, 'ca'), { exact: false });
   });
 
+  it('shows the image of the reported post, with a text alternative (TG-741)', async () => {
+    const report = makeReport(1, {
+      content_excerpt: 'Foto sospitosa',
+      content_image_url: '/media/posts/abc.jpg',
+    });
+    mockApi(() => jsonResponse(makeReportPage([report])));
+    await renderQueue();
+
+    const row = (await screen.findAllByTestId('report-row'))[0];
+    const image = within(row).getByLabelText('Imatge de la publicació denunciada');
+    expect(image.props.source).toEqual({ uri: expect.stringMatching(/\/media\/posts\/abc\.jpg$/) });
+  });
+
+  it('shows no image when the reported content has none (TG-741)', async () => {
+    mockApi(() => jsonResponse(makeReportPage([makeReport(1)])));
+    await renderQueue();
+
+    const row = (await screen.findAllByTestId('report-row'))[0];
+    expect(within(row).queryByLabelText('Imatge de la publicació denunciada')).toBeNull();
+  });
+
+  it('never loads an image outside /media/ (TG-741)', async () => {
+    const report = makeReport(1, { content_image_url: 'https://exemple.com/x.jpg' });
+    mockApi(() => jsonResponse(makeReportPage([report])));
+    await renderQueue();
+
+    const row = (await screen.findAllByTestId('report-row'))[0];
+    expect(within(row).queryByLabelText('Imatge de la publicació denunciada')).toBeNull();
+  });
+
   it('labels the comment of the reporter, so it is told apart from the excerpt without colour (WCAG 1.4.1)', async () => {
     const report = makeReport(1, {
       details: 'Insisteix cada dia',

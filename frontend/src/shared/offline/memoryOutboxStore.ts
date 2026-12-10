@@ -68,6 +68,18 @@ export const memoryOutboxStore: OutboxStore = {
     return true;
   },
 
+  async removeUntriedOfKind(userId, resourceKey, kind) {
+    entries = entries.filter(
+      (entry) =>
+        !(
+          entry.userId === userId &&
+          entry.resourceKey === resourceKey &&
+          entry.kind === kind &&
+          isUntried(entry)
+        ),
+    );
+  },
+
   async remove(userId, id) {
     entries = entries.filter((entry) => !(entry.userId === userId && entry.id === id));
   },

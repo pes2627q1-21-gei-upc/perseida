@@ -99,9 +99,9 @@ describe('PostItem', () => {
     await renderItem(makePost(1, { text }), false);
 
     expect(screen.getByText(text)).toBeTruthy();
-    // The only link of the post is the name of the author (TG-669), never the text.
-    expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByRole('link')).toHaveAccessibleName('Ana');
+    // No link at all: the name of the author is a button that opens their card (TG-62), never the text.
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Ana' })).toBeTruthy();
   });
 
   it('offers no edit or delete on the posts of other people', async () => {

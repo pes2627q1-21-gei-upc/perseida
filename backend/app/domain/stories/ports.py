@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
@@ -40,6 +41,13 @@ class StoryRepository(Protocol):
         """
         ...
 
+    async def existing_image_paths(self, paths: Sequence[str]) -> set[str]:
+        """Return which of ``paths`` are the image of a stored story, in any state.
+
+        The purge uses it to tell the files that still have a story from the orphans.
+        """
+        ...
+
 
 class EventLookup(Protocol):
     """Whether an event exists, the only thing the stories need from the events.
@@ -71,6 +79,16 @@ class StoryImageStore(Protocol):
 
         Raises:
             ExternalServiceError: if the file cannot be removed.
+        """
+        ...
+
+    async def list_older_than(self, cutoff: datetime) -> list[str]:
+        """List the stored images last modified strictly before ``cutoff``.
+
+        Paths are relative to the media root. Files still being written are left out.
+
+        Raises:
+            ExternalServiceError: if the images cannot be listed.
         """
         ...
 

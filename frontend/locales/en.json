@@ -118,6 +118,7 @@
     "reports": {
       "detailsLabel": "Reporter's comment: {{details}}",
       "empty": "No reports match these filters.",
+      "image": "Image of the reported post",
       "list": {
         "label": "List of reports"
       },
@@ -486,6 +487,10 @@
     "ACCOUNT_ALREADY_SUSPENDED": "This account is already suspended.",
     "ACCOUNT_NOT_SUSPENDABLE": "A blocked or deleted account can't be suspended or reactivated.",
     "INVALID_USER_CURSOR": "The requested page isn't valid. Please reload the list.",
+    "CANNOT_FOLLOW_SELF": "You can't follow yourself.",
+    "USER_NOT_FOLLOWABLE": "You can't follow this account right now.",
+    "FOLLOW_BLOCKED": "You can't follow this user.",
+    "INVALID_FOLLOW_CURSOR": "The requested page isn't valid. Please reload the list.",
     "SUSPENSION_REASON_EMPTY": "The reason is required.",
     "SUSPENSION_REASON_TOO_LONG": "The reason can't be longer than 500 characters.",
     "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
@@ -691,6 +696,67 @@
       }
     }
   },
+  "follows": {
+    "announce": {
+      "followed": "You are now following {{name}}",
+      "unfollowed": "You unfollowed {{name}}"
+    },
+    "card": {
+      "close": "Close",
+      "openHint": "Open {{name}}'s card",
+      "title": "{{name}}'s card",
+      "viewProfile": "View profile"
+    },
+    "counts": {
+      "followers_one": "{{count}} follower",
+      "followers_other": "{{count}} followers",
+      "following_one": "{{count}} following",
+      "following_other": "{{count}} following"
+    },
+    "follow": {
+      "a11y": "Follow {{name}}",
+      "label": "Follow"
+    },
+    "list": {
+      "empty": {
+        "followers": "No followers yet",
+        "following": "Not following anyone yet"
+      },
+      "emptyOwn": {
+        "followers": "You have no followers yet",
+        "following": "You're not following anyone yet"
+      },
+      "label": {
+        "followers": "List of followers",
+        "following": "List of following"
+      },
+      "loading": "Loading the list...",
+      "loadingMore": "Loading more users",
+      "offline": "The followers and following lists need a connection.",
+      "retry": "Try again",
+      "retryHint": "Load the list of users again",
+      "tabs": {
+        "followers": "Followers",
+        "following": "Following"
+      },
+      "tabsLabel": "Followers and following lists",
+      "title": {
+        "followers": "Followers",
+        "following": "Following"
+      }
+    },
+    "pending": "It will be sent when you're back online",
+    "retry": "Try again",
+    "unavailable": "We could not load who you follow: the button is off until it loads.",
+    "unfollow": {
+      "a11y": "Unfollow {{name}}",
+      "cancel": "Cancel",
+      "confirm": "Unfollow",
+      "confirmMessage": "You can follow this account again whenever you like.",
+      "confirmTitle": "Unfollow {{name}}?",
+      "label": "Unfollow"
+    }
+  },
   "home": {
     "apodLink": "Picture of the day",
     "mapLink": "Events map",
@@ -777,10 +843,6 @@
     }
   },
   "profile": {
-    "followers": {
-      "desc": "How many people follow your observations and how many you follow.",
-      "title": "Followers"
-    },
     "language": {
       "ca": "Català",
       "en": "English",
@@ -899,7 +961,9 @@
         "post_delete": "Delete a post",
         "subscription_subscribe": "Follow an event",
         "subscription_unsubscribe": "Unfollow an event",
-        "quiz_answer": "Answer the quiz"
+        "quiz_answer": "Answer the quiz",
+        "follow_set_follow": "Follow",
+        "follow_set_unfollow": "Unfollow"
       }
     }
   },

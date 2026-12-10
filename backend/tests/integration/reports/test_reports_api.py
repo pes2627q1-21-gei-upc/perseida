@@ -57,6 +57,7 @@ RESPONSE_FIELDS = {
     "reason",
     "details",
     "content_excerpt",
+    "content_image_url",
     "status",
     "created_at",
 }
@@ -268,6 +269,54 @@ async def test_the_excerpt_is_kept_when_the_author_edits_the_content(
 
     item = next(i for i in response.json()["items"] if i["id"] == created["id"])
     assert item["content_excerpt"] == "Text original"
+
+
+async def test_tg741_a_post_with_an_image_is_reported_with_the_url_of_its_image(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    post_id = await insert_post(connection, author, "Foto", "posts/abc.jpg")
+
+    created = await report(client, reporter, "post", post_id)
+
+    assert created["content_image_url"] == "/media/posts/abc.jpg"
+    moderator = await staff(client, connection)
+    response = await client.get(QUEUE, headers=moderator.headers)
+    item = next(i for i in response.json()["items"] if i["id"] == created["id"])
+    assert item["content_image_url"] == "/media/posts/abc.jpg"
+
+
+@pytest.mark.parametrize("kind", ["chat_message", "direct_message", "outing", "post"])
+async def test_tg741_a_content_without_image_has_a_null_image_url(
+    client: AsyncClient, connection: AsyncConnection, kind: str
+) -> None:
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    content_id, _ = await _content(connection, kind, author, reporter.id)
+
+    created = await report(client, reporter, kind, content_id)
+
+    assert created["content_image_url"] is None
+
+
+async def test_tg741_the_image_url_survives_the_removal_of_the_image(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    # the report keeps what was reported, like the excerpt
+    author = await insert_user(connection)
+    reporter = await login(client, connection)
+    post_id = await insert_post(connection, author, "Foto", "posts/abc.jpg")
+    created = await report(client, reporter, "post", post_id)
+    await connection.execute(
+        text("UPDATE posts SET image_path = NULL WHERE id = :id"), {"id": post_id}
+    )
+    moderator = await staff(client, connection)
+
+    response = await client.get(QUEUE, headers=moderator.headers)
+
+    item = next(i for i in response.json()["items"] if i["id"] == created["id"])
+    assert item["content_image_url"] == "/media/posts/abc.jpg"
 
 
 async def test_the_excerpt_survives_the_deletion_of_the_content(

@@ -5,6 +5,7 @@ appends a line, so a test can check the order in which the service called them.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from app.application.shared.error_codes import MEDIA_UNAVAILABLE, PUBSUB_UNAVAILABLE
@@ -28,6 +29,7 @@ class FakeStoryRepository:
         self.create_error: Exception | None = None
         self.list_visible_calls: list[tuple[uuid.UUID, uuid.UUID, datetime]] = []
         self.list_expired_calls: list[tuple[datetime, int, uuid.UUID | None]] = []
+        self.existing_image_paths_calls: list[list[str]] = []
 
     async def create(self, story: EventStory) -> EventStory:
         self.journal.append(f"story.create:{story.id}")
@@ -65,6 +67,11 @@ class FakeStoryRepository:
         ]
         return sorted(expired, key=lambda s: s.id)[:limit]
 
+    async def existing_image_paths(self, paths: Sequence[str]) -> set[str]:
+        self.existing_image_paths_calls.append(list(paths))
+        wanted = set(paths)
+        return {s.image_path for s in self.stories.values() if s.image_path in wanted}
+
 
 class FakeEventLookup:
     """EventLookup that knows a fixed set of events and records every question."""
@@ -97,7 +104,9 @@ class FakeStoryImageStore:
     """StoryImageStore: the files it would have on disk, by path.
 
     ``fails_delete`` makes every ``delete`` fail; ``fails_delete_for`` only the
-    deletes of those paths.
+    deletes of those paths. ``fails_list`` makes ``list_older_than`` fail.
+    ``files`` holds the contents and ``modified`` the mtime of each file (a file
+    without mtime is taken as brand new, so it is never older than a cutoff).
     """
 
     def __init__(
@@ -106,13 +115,17 @@ class FakeStoryImageStore:
         invalid: bool = False,
         fails_delete: bool = False,
         fails_delete_for: set[str] | None = None,
+        fails_list: bool = False,
         journal: list[str] | None = None,
     ) -> None:
         self.invalid = invalid
         self.fails_delete = fails_delete
         self.fails_delete_for = fails_delete_for or set()
+        self.fails_list = fails_list
         self.journal = journal if journal is not None else []
         self.files: dict[str, bytes] = {}
+        self.modified: dict[str, datetime] = {}
+        self.list_older_than_calls: list[datetime] = []
         self.saved: list[str] = []
         self.deleted: list[str] = []
 
@@ -131,3 +144,18 @@ class FakeStoryImageStore:
             raise ExternalServiceError(MEDIA_UNAVAILABLE)
         self.deleted.append(path)
         self.files.pop(path, None)
+
+    def add_file(self, path: str, modified: datetime) -> None:
+        """Put a file on the fake disk, as if it had been written at ``modified``."""
+        self.files[path] = b"image"
+        self.modified[path] = modified
+
+    async def list_older_than(self, cutoff: datetime) -> list[str]:
+        self.list_older_than_calls.append(cutoff)
+        if self.fails_list:
+            raise ExternalServiceError(MEDIA_UNAVAILABLE)
+        return sorted(
+            path
+            for path, modified in self.modified.items()
+            if path in self.files and modified < cutoff
+        )
