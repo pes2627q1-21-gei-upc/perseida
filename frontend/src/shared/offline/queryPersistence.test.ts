@@ -90,6 +90,8 @@ describe('isPersistedQuery (TG-793, whitelist)', () => {
     [['profile', 'me'], true],
     [['achievements', 'me'], true],
     [['users', 'me'], true],
+    [['follows', 'me', 'ids'], true],
+    [['follows', 'me', 'counts'], true],
     // The lists are the way to the history without connection (review de la PR #271).
     [['events', 'subscriptions'], true],
     [['chat', 'rooms'], true],
@@ -344,5 +346,54 @@ describe('evictRestored (TG-66 criteri 7, review de la PR #271)', () => {
     expect(client.getQueryData(['outings', 'list'])).toBeUndefined();
     expect(client.getQueryData(['chat', 'messages', 'r1'])).toBeUndefined();
     expect(client.getQueryData(['quiz', 'today'])).toBe('not persisted');
+  });
+});
+
+describe('the follows (TG-62)', () => {
+  it('persists the ids and the counters, and restores them after a restart with their time', async () => {
+    const { persist, db, QueryClient } = load();
+    const updatedAt = Date.parse('2026-12-09T10:00:00.000Z');
+    const before = new QueryClient();
+    persist.persistQueries(before, 'u1');
+
+    before.setQueryData(['follows', 'me', 'ids'], ['u2', 'u3'], { updatedAt });
+    before.setQueryData(['follows', 'me', 'counts'], { followers: 5, following: 2 }, { updatedAt });
+
+    await eventually(async () => {
+      expect((await rowsOf(db)).map((row) => row.key)).toEqual([
+        JSON.stringify(['follows', 'me', 'counts']),
+        JSON.stringify(['follows', 'me', 'ids']),
+      ]);
+    });
+    const after = new QueryClient();
+    await persist.restoreQueries(after, 'u1');
+    expect(after.getQueryData(['follows', 'me', 'ids'])).toEqual(['u2', 'u3']);
+    expect(after.getQueryData(['follows', 'me', 'counts'])).toEqual({ followers: 5, following: 2 });
+    expect(after.getQueryState(['follows', 'me', 'ids'])?.dataUpdatedAt).toBe(updatedAt);
+  });
+
+  it('also stores the ids loaded BEFORE the persistence subscribed (TG-793), and never a public profile', async () => {
+    const { persist, db, QueryClient } = load();
+    const client = new QueryClient();
+    client.setQueryData(['follows', 'me', 'ids'], ['u2']);
+    client.setQueryData(['profile', 'public', 'u2'], { id: 'u2' });
+
+    persist.persistQueries(client, 'u1');
+
+    await eventually(async () => {
+      expect((await rowsOf(db)).map((row) => row.key)).toEqual([
+        JSON.stringify(['follows', 'me', 'ids']),
+      ]);
+    });
+  });
+
+  it('keeps them in memory without a screen watching them (gcTime Infinity)', () => {
+    load();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { queryClient } = require('../api/queryClient') as typeof import('../api/queryClient');
+
+    expect(queryClient.getQueryDefaults(['follows', 'me', 'ids']).gcTime).toBe(Infinity);
+    expect(queryClient.getQueryDefaults(['follows', 'me', 'counts']).gcTime).toBe(Infinity);
+    expect(queryClient.getQueryDefaults(['profile', 'public', 'u2']).gcTime).toBeUndefined();
   });
 });
