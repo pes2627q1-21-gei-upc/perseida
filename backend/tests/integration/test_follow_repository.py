@@ -838,3 +838,74 @@ async def test_tg62_c3_is_following_takes_a_single_statement(
 
     assert result is followed
     assert len(captured_sql) == 1
+
+
+# --- following_ids with a hard limit and the profile numbers in one statement ------
+
+
+async def test_tg62_c3_following_ids_with_a_limit_keeps_the_newest(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    ada = await _user(sessions, engine)
+    others = [await _user(sessions, engine) for _ in range(3)]
+    for minutes, other in enumerate(others):
+        await follows.follow(_follow(ada, other, minutes))
+
+    ids = await follows.following_ids(ada.id, limit=2)
+
+    assert ids == [others[2].id, others[1].id]
+
+
+async def test_tg62_c3_following_ids_limit_is_applied_after_leaving_out_inactive(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    # The newest followed account is gone: the limit counts only what is returned.
+    ada = await _user(sessions, engine)
+    kept = await _user(sessions, engine)
+    older = await _user(sessions, engine)
+    gone = await _user(sessions, engine, deleted=True)
+    await follows.follow(_follow(ada, older, 0))
+    await follows.follow(_follow(ada, kept, 1))
+    await follows.follow(_follow(ada, gone, 2))
+
+    assert await follows.following_ids(ada.id, limit=2) == [kept.id, older.id]
+
+
+async def test_tg62_c3_profile_stats_give_counters_and_the_viewer_relation(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    ada = await _user(sessions, engine)
+    grace = await _user(sessions, engine)
+    linus = await _user(sessions, engine)
+    gone = await _user(sessions, engine, deleted=True)
+    await follows.follow(_follow(ada, grace))
+    await follows.follow(_follow(linus, grace))
+    await follows.follow(_follow(gone, grace))
+    await follows.follow(_follow(grace, linus))
+
+    counts, following = await follows.profile_stats(grace.id, ada.id)
+
+    assert (counts.followers, counts.following, following) == (2, 1, True)
+    assert (await follows.profile_stats(grace.id, grace.id))[1] is False
+    assert (await follows.profile_stats(ada.id, grace.id))[1] is False
+
+
+async def test_tg62_c3_profile_stats_take_a_single_statement(
+    follows: FollowRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+    captured_sql: list[tuple[str, Any]],
+) -> None:
+    ada, grace = await _user(sessions, engine), await _user(sessions, engine)
+    await follows.follow(_follow(ada, grace))
+    captured_sql.clear()
+
+    await follows.profile_stats(grace.id, ada.id)
+
+    assert len(captured_sql) == 1
