@@ -107,7 +107,7 @@ El xat directe afegeix frames i un canal sense canviar l'embolcall:
 
 ## Actualització (TG-81)
 
-La moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0047-cua-persistent-de-moderacio-amb-un-sol-worker]]) canvia el protocol així:
+La moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]) canvia el protocol així:
 
 - **`CHAT_MESSAGE_REJECTED` surt del catàleg.** El xat ja no modera en enviar: el missatge es desa `pending` i s'encua ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]).
 - **L'autora rep el seu missatge aprovat.** El worker el difon amb `from: null` a tots els subscriptors de la sala, també a l'autora, que el deduplica per `id`. Substitueix el que diuen «Acusaments» i `origin` per als missatges nous (el callout «Esmena: difusió del missatge aprovat»), en línia amb [[0033-xat-per-esdeveniment-sala-missatge-i-flux#Actualització (TG-81)]].

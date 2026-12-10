@@ -80,14 +80,14 @@ La US #64 demana un xat per a cada esdeveniment astronòmic, en temps real, nom�
 
 ## Actualització (TG-81)
 
-La moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0047-cua-persistent-de-moderacio-amb-un-sol-worker]]) canvia el flux d'enviament. El text de dalt es manté com a historial; on no coincideix, val aquesta secció.
+La moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]) canvia el flux d'enviament. El text de dalt es manté com a historial; on no coincideix, val aquesta secció.
 
 - **Pas 4 i «Moderador provisional»: ja no valen.** El servei no modera. `MessageModerator`, `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` s'han esborrat del backend.
 - **Pas 5: es desa `pending` i s'encua.** El repositori desa el missatge `pending` i l'encua a `moderation_queue` en la mateixa transacció. Un reintent idempotent no torna a encuar ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]).
 - **Passos 6 i 7: l'enviament ja no publica.** El servei respon l'ack (amb `moderation_status`) sense publicar. Publica el worker de moderació quan aprova el missatge, amb `from: null`; l'autora també el rep i el client el deduplica per `id`. És *best effort* ([[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]]).
 - **Desar abans de publicar i idempotència.** A la publicació, `PUBSUB_UNAVAILABLE` només el pot donar el reintent d'un missatge aprovat, si falla la guarda de republicació o la publicació: un duplicat idèntic només es torna a publicar si és aprovat, no ocult i fora del *cooldown*. El límit de freqüència continua donant `PUBSUB_UNAVAILABLE` si Redis no respon.
 - **Historial i llista de sales.** Els altres només veuen els missatges aprovats; l'autora hi veu també els seus pendents i en revisió (filtre SQL a l'historial i al darrer missatge de la llista de sales).
-- **Conseqüència negativa «Sense moderació real fins a #81».** Queda substituïda per [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] i [[0047-cua-persistent-de-moderacio-amb-un-sol-worker]]. Mentre `MODERATION_ENABLED` és `false` (producció), el worker aprova tot sense avaluar.
+- **Conseqüència negativa «Sense moderació real fins a #81».** Queda substituïda per [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] i [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]. Mentre `MODERATION_ENABLED` és `false` (producció), el worker aprova tot sense avaluar.
 
 ## US de Taiga relacionades
 

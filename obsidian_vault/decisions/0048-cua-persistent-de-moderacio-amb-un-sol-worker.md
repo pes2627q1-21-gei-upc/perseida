@@ -4,11 +4,11 @@ tipus: adr
 estat: acceptada
 data: "2026-12-08"
 us: ["TG-81", "TG-96", "TG-101"]
-font: "TG-81, tasques #708 (2/8, persistència i cua), #709 (3/8, encuament), #710 (4/8, worker), #711 (5/8, difusió i lectures) i #712 (6/8, estat a l'API i avís a l'autora): decisions de la persona responsable recollides a model-de-domini, components/moderation, components/api i les sessions del 06/12, 07/12 i 08/12/2026; backend/app/domain/moderation, backend/app/application/moderation/worker.py i backend/app/infrastructure/moderation; recollida a la tasca #714 (8/8, 08/12/2026); reviews de la 4/8, 6/8 i 8/8 i rebase sobre develop (09/12/2026), que la renumera de 0046 a 0047"
+font: "TG-81, tasques #708 (2/8, persistència i cua), #709 (3/8, encuament), #710 (4/8, worker), #711 (5/8, difusió i lectures) i #712 (6/8, estat a l'API i avís a l'autora): decisions de la persona responsable recollides a model-de-domini, components/moderation, components/api i les sessions del 06/12, 07/12 i 08/12/2026; backend/app/domain/moderation, backend/app/application/moderation/worker.py i backend/app/infrastructure/moderation; recollida a la tasca #714 (8/8, 08/12/2026); reviews de la 4/8, 6/8 i 8/8 i rebase sobre develop (09/12/2026), que la renumera de 0046 a 0047; rebase sobre develop amb TG-62 (10/12/2026), que la renumera de 0047 a 0048"
 etiquetes: [adr, moderacio, cua, worker, postgres, backend]
 ---
 
-# ADR-0047 · Cua persistent de moderació amb un sol worker
+# ADR-0048 · Cua persistent de moderació amb un sol worker
 
 Complementa [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. Aquesta ADR recull decisions ja preses a les tasques 2/8 a 6/8 de TG-81; el detall és a les seccions enllaçades.
 

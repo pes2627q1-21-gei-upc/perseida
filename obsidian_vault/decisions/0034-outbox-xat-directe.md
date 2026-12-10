@@ -50,7 +50,7 @@ Desar el missatge i una entrada de sortida en una mateixa transacció PostgreSQL
 
 ## Actualització (TG-81)
 
-Amb la moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0047-cua-persistent-de-moderacio-amb-un-sol-worker]]), el missatge, l'entrada de l'outbox i la fila de la cua de moderació es desen en la mateixa transacció. L'outbox espera el veredicte:
+Amb la moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]), el missatge, l'entrada de l'outbox i la fila de la cua de moderació es desen en la mateixa transacció. L'outbox espera el veredicte:
 
 - **Les entrades de missatges `pending` no entren al lot**, perquè no ocupin el lot ni el cursor del despachador.
 - **Només es lliura i es notifica (push) l'aprovat** que no està ocult.

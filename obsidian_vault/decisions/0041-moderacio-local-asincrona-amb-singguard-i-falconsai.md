@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026); nota amb la comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (TG-101, #516, 04/12/2026); nota dels estats de moderació del domini (TG-81, #707, 05/12/2026); nota del worker de la cua (TG-81, #710, 07/12/2026); nota de la cua persistent i dels punts resolts (TG-81, #714, ADR-0047, 08/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026); nota amb la comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (TG-101, #516, 04/12/2026); nota dels estats de moderació del domini (TG-81, #707, 05/12/2026); nota del worker de la cua (TG-81, #710, 07/12/2026); nota de la cua persistent i dels punts resolts (TG-81, #714, ADR-0048, 08/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
@@ -90,9 +90,9 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 > Posterior a la llista de dalt. El worker difon el missatge del xat d'esdeveniment o de sortida quan l'aprova (*best effort*), l'outbox del directe espera el veredicte, i les lectures i les denúncies mostren als altres només l'aprovat; l'autora veu el seu contingut en qualsevol estat. La decisió d'aquesta ADR no canvia. Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
 
 > [!note] Cua persistent i punts resolts (08/12/2026, TG-81 #714)
-> Posterior a la llista de dalt. Les decisions de la cua i del worker són a [[0047-cua-persistent-de-moderacio-amb-un-sol-worker]]. De «Pendent de decidir»:
+> Posterior a la llista de dalt. Les decisions de la cua i del worker són a [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]. De «Pendent de decidir»:
 > - **Què veu l'autor:** resolt. L'autora veu el seu contingut en qualsevol estat i l'etiqueta «s'està avaluant» o «en revisió» ([[frontend#Estat de moderació al client (TG-81, tasca 7/8)]]). No hi ha estat `rejected` ([[model-de-domini#Estats de moderació del contingut (TG-81)]]).
-> - **Reintents:** resolt a [[0047-cua-persistent-de-moderacio-amb-un-sol-worker]].
+> - **Reintents:** resolt a [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]].
 > - **Continuen pendents:** qui revisa, en quin termini i la cua de revisió; i si s'accepta la qualitat del text mesurada.
 >
 > La decisió d'aquesta ADR no canvia.
