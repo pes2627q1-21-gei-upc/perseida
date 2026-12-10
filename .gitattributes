@@ -7,3 +7,6 @@
 
 # Efemèrides de Skyfield (TG-50): binari, mai es converteixen els salts de línia.
 *.bsp binary
+
+# Python: LF (ruff format a Windows el pot deixar en CRLF).
+*.py text eol=lf
