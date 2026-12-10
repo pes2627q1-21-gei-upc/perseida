@@ -84,7 +84,7 @@ A la web, `expo-sqlite` fa servir WASM i un worker amb `SharedArrayBuffer`, i ai
 - El test és `infra/scripts/test-admin-headers.sh`, que fa servir nginx real a la CI.
 
 > [!warning] Després del desplegament
-> Torna a enganxar `static.conf` a «Advanced» i fes les comprovacions `curl -sI` del README d'`infra/`.
+> El CD instal·la `static.conf` ([[0045-configuracio-avancada-de-npm-desplegada-pel-cd|ADR-0045]]); «Advanced» queda buida. Fes les comprovacions `curl -sI` del README d'`infra/`.
 
 ## Configuració
 

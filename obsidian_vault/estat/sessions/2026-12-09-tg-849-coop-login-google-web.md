@@ -24,4 +24,4 @@ Arreglar el login amb Google a la web, que es quedava a «Unmatched Route» per 
 ## Pendent
 
 - `test-admin-headers.sh` no s'ha pogut executar en local (sense Docker): el verifica la CI (job `proxy`).
-- Prova manual del login amb Google a `pnpm web` i desplegat; tornar a enganxar `static.conf` a *Advanced* de NPM.
+- Prova manual del login amb Google a `pnpm web` i desplegat (el CD instal·la `static.conf`, ADR-0045).
