@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 
 import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
@@ -21,12 +21,15 @@ export function useMyFollowCounts() {
   const userId = useCurrentUser(false).data?.id;
   return offlineAware(
     useQuery<FollowCounts, AppError>({
-      queryKey: followKeys.counts(),
-      queryFn: async () => {
-        const profile = await getPublicUser(userId!);
-        return { followers: profile.followers_count, following: profile.following_count };
-      },
-      enabled: userId !== undefined,
+      queryKey: followKeys.counts(userId ?? ''),
+      // Nothing is asked while she is not known (skipToken also leaves the query disabled).
+      queryFn:
+        userId === undefined
+          ? skipToken
+          : async () => {
+              const profile = await getPublicUser(userId);
+              return { followers: profile.followers_count, following: profile.following_count };
+            },
       staleTime: FIVE_MINUTES_MS,
       retry: (failureCount, error) => failureCount < 1 && error.retryable,
     }),
