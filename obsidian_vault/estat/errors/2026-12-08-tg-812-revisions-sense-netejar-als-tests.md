@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-08"
 us: ["TG-812"]
-font: "TG-812, tasca 1/5 (#844); branca feature/TG-812-moderation-review-domain, després del verd del cicle C (74f2f8c3)"
+font: "TG-812, tasca 1/5 (#844); branca feature/TG-812-moderation-review-domain, després del verd del cicle C (be4c0ebd)"
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/integration/isolation.py (control _preexisting_data_is_kept, que ara compta moderation_review)"
-commit: "8aed26b9"
+commit: "5b644807"
 llico: cap
 etiquetes: [error-testing, moderacio, aillament]
 ---
@@ -20,7 +20,7 @@ etiquetes: [error-testing, moderacio, aillament]
 
 ## Símptoma
 
-Després del verd del cicle C (commit `74f2f8c3`), en afegir `moderation_review` a `COUNTS` de `backend/tests/integration/isolation.py`, el control d'aïllament `_preexisting_data_is_kept` fallava en acabar:
+Després del verd del cicle C (commit `be4c0ebd`), en afegir `moderation_review` a `COUNTS` de `backend/tests/integration/isolation.py`, el control d'aïllament `_preexisting_data_is_kept` fallava en acabar:
 
 - `tests/integration/moderation/test_moderated_content.py` (3 i 5 files de més);
 - `tests/integration/moderation/test_moderation_worker_e2e.py` (2 files de més).
@@ -33,7 +33,7 @@ El cicle C fa que l'`apply` dels adaptadors de contingut (`SqlModeratedPosts` i 
 
 ## Correcció
 
-Helper nou `reviewed_rows_removed()` a `backend/tests/integration/moderation_queue_cleanup.py`, amb el mateix patró que `queued_rows_removed` (amb `to_regclass`), i usat a les fixtures `env` de `test_moderated_content.py` i `test_moderation_worker_e2e.py` (commit `8aed26b9`).
+Helper nou `reviewed_rows_removed()` a `backend/tests/integration/moderation_queue_cleanup.py`, amb el mateix patró que `queued_rows_removed` (amb `to_regclass`), i usat a les fixtures `env` de `test_moderated_content.py` i `test_moderation_worker_e2e.py` (commit `5b644807`).
 
 ## Test de regressió
 
