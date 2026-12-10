@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../theme';
@@ -20,8 +20,8 @@ interface Props {
   busy?: boolean;
   /** When disabled, the button cannot be pressed and reduces opacity. */
   disabled?: boolean;
-  /** For a button that is a toggle: whether it is on, announced to screen readers (WCAG 4.1.2). */
-  selected?: boolean;
+  /** Lets the caller give the focus back to the button after it has been drawn again. */
+  buttonRef?: Ref<ComponentRef<typeof Pressable>>;
 }
 
 /** Main action button with the "gel" material. Simple version: no sound or animation yet. */
@@ -34,7 +34,7 @@ export function GelButton({
   icon,
   busy = false,
   disabled = false,
-  selected,
+  buttonRef,
 }: Props) {
   const theme = useTheme();
   const { gel } = theme.colors;
@@ -43,10 +43,11 @@ export function GelButton({
   return (
     <Pressable
       testID={testID}
+      ref={buttonRef}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: isDisabled, busy, selected }}
+      accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}
       onPress={onPress}
       style={{
