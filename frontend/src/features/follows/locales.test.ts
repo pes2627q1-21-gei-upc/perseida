@@ -64,6 +64,7 @@ const REQUIRED = [
   'unfollow.confirm',
   'unfollow.cancel',
   'unavailable',
+  'retry',
   'announce.followed',
   'announce.unfollowed',
   'pending',

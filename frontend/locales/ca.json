@@ -710,11 +710,13 @@
       "label": "Segueix"
     },
     "pending": "S'enviarà quan hi hagi connexió",
+    "retry": "Torna-ho a provar",
+    "unavailable": "No s'ha pogut saber a qui segueixes: el botó està desactivat fins que es carregui.",
     "unfollow": {
       "a11y": "Deixa de seguir {{name}}",
       "cancel": "Cancel·la",
       "confirm": "Deixa de seguir",
-      "confirmMessage": "Podràs tornar-lo a seguir quan vulguis.",
+      "confirmMessage": "Podràs tornar a seguir aquest compte quan vulguis.",
       "confirmTitle": "Deixar de seguir {{name}}?",
       "label": "Deixa de seguir"
     }

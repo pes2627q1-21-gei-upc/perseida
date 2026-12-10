@@ -710,11 +710,13 @@
       "label": "Follow"
     },
     "pending": "It will be sent when you're back online",
+    "retry": "Try again",
+    "unavailable": "We could not load who you follow: the button is off until it loads.",
     "unfollow": {
       "a11y": "Unfollow {{name}}",
       "cancel": "Cancel",
       "confirm": "Unfollow",
-      "confirmMessage": "You can follow them again whenever you like.",
+      "confirmMessage": "You can follow this account again whenever you like.",
       "confirmTitle": "Unfollow {{name}}?",
       "label": "Unfollow"
     }

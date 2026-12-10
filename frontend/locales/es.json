@@ -710,11 +710,13 @@
       "label": "Seguir"
     },
     "pending": "Se enviará cuando haya conexión",
+    "retry": "Inténtalo de nuevo",
+    "unavailable": "No se ha podido saber a quién sigues: el botón está desactivado hasta que se cargue.",
     "unfollow": {
       "a11y": "Dejar de seguir a {{name}}",
       "cancel": "Cancelar",
       "confirm": "Dejar de seguir",
-      "confirmMessage": "Podrás volver a seguirlo cuando quieras.",
+      "confirmMessage": "Podrás volver a seguir esta cuenta cuando quieras.",
       "confirmTitle": "¿Dejar de seguir a {{name}}?",
       "label": "Dejar de seguir"
     }
