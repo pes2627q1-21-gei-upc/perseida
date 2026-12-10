@@ -77,13 +77,13 @@ sequenceDiagram
         S->>R: add_message (INSERT ... ON CONFLICT DO NOTHING RETURNING + encua a moderation_queue si insereix, una transacció)
         S-->>H: missatge desat (pending, sense publicar)
     end
-    H-->>C: ack {id, sent_at}
+    H-->>C: ack {id, sent_at, moderation_status}
     Note over R,P: més tard, ModerationWorker (allow)
     R->>P: ChatApprovalListener → ApprovedMessagePublisher: publish room:chat:event:id (o chat:outing:id), from null
     P-->>O: frame message (sense client_message_id), també a l'autora
 ```
 
-Cada pas s'atura al primer error i el client rep un frame `error` amb el `code`. Un enviament nou ja no publica (TG-81): `PUBSUB_UNAVAILABLE` només el pot donar el reintent d'un missatge aprovat. La publicació del worker és best effort: si falla, es registra sense contingut, el missatge queda a l'historial i un reintent del client el torna a publicar. El client descarta els duplicats per `id`.
+Cada pas s'atura al primer error i el client rep un frame `error` amb el `code`. Un enviament nou ja no publica (TG-81): `PUBSUB_UNAVAILABLE` només el poden donar el reintent d'un missatge aprovat (si falla la guarda de republicació o la publicació) i el límit de freqüència si Redis no respon. La publicació del worker és best effort: si falla, es registra sense contingut, el missatge queda a l'historial i un reintent del client el torna a publicar. El client descarta els duplicats per `id`.
 
 ## Configuració
 

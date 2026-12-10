@@ -2,9 +2,9 @@
 titol: "Visió general de l'arquitectura"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-04"
-us: ["TG-85", "TG-37", "TG-39", "TG-89", "TG-101"]
-font: "README.md (arrel), infra/README.md, memòria §3.4, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); AGENTS.md (.agents/); ADR-0026 (TG-89); estat de la moderació: infra/docker-compose.yml i backend/app/infrastructure/moderation/client.py (TG-101, #516)"
+data: "2026-12-08"
+us: ["TG-85", "TG-37", "TG-39", "TG-89", "TG-101", "TG-81"]
+font: "README.md (arrel), infra/README.md, memòria §3.4, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); AGENTS.md (.agents/); ADR-0026 (TG-89); estat de la moderació: infra/docker-compose.yml i backend/app/infrastructure/moderation/client.py (TG-101, #516); moderació asíncrona: ADR-0048, backend/app/infrastructure/moderation/config.py, perfil `moderation` d'infra/docker-compose.yml i infra/scripts/deploy.sh sense aquest perfil (TG-81, #714, 08/12/2026)"
 etiquetes: [arquitectura, visio-general, monorepo]
 ---
 
@@ -65,7 +65,7 @@ flowchart LR
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Dades | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderació | Models locals: regles de spam + SingGuard (text), Falconsai (imatge). El servei i el client del backend existeixen; cap funcionalitat els usa encara i no està desplegat a producció. La moderació asíncrona continua prevista; [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] |
+| Moderació | Models locals: regles de spam + SingGuard (text), Falconsai (imatge). El servei i el client del backend existeixen; el servei no està desplegat a producció. La moderació asíncrona està implementada (cua persistent i worker, [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]), però a producció és apagada (`MODERATION_ENABLED=false`): el worker aprova sense avaluar fins que hi hagi la cua de revisió humana. [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] |
 | Autenticació | Google OAuth2 + PKCE |
 | Infraestructura | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Qualitat | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

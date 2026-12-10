@@ -8,7 +8,7 @@ font: "TG-81 (#711); branca feature/TG-81-moderation-broadcast, vermell del cicl
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/integration/direct_chat/test_direct_chat_repository.py (test_tg81_t5_count_unread_counts_only_the_approved_messages_of_the_other)"
-commit: "pendent"
+commit: "758087c0"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---
