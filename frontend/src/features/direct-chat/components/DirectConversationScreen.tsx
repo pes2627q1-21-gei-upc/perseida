@@ -153,7 +153,7 @@ export function DirectConversationScreen({
     <SkyBackground>
       <TopBar
         title={otherUser.displayName}
-        titleHint={t('profile.public.linkHint', { name: otherUser.displayName })}
+        titleHint={t('follows.card.openHint', { name: otherUser.displayName })}
         onTitlePress={() => openUserCard({ id: otherUser.id, name: otherUser.displayName })}
         testID="direct-chat-top-bar"
         onBack={onBack}
