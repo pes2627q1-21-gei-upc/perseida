@@ -71,7 +71,11 @@ const listRequests = (kind: string) =>
     .map((url) => url.searchParams.get('cursor') ?? '');
 
 async function renderScreen(
-  props: Partial<{ userId: string; initialTab: 'followers' | 'following' }> = {},
+  props: Partial<{
+    userId: string;
+    initialTab: 'followers' | 'following';
+    onTabChange: (tab: 'followers' | 'following') => void;
+  }> = {},
 ) {
   return render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
@@ -287,6 +291,95 @@ describe('FollowListScreen: pages (TG-62)', () => {
   });
 });
 
+describe('FollowListScreen: the foot of the list (TG-62, review fixes 1, 2 and 5)', () => {
+  /** The pages answer as in `pages`, except the second one (cursor c2), which `answerC2` decides. */
+  function failPageTwoWith(answerC2: () => Response) {
+    fetchSpy.mockImplementation(async (input) => {
+      const url = new URL((input as Request).url);
+      const cursor = url.searchParams.get('cursor') ?? '';
+      return cursor === 'c2' ? answerC2() : jsonResponse(pages.followers['']);
+    });
+  }
+
+  it('a transient failure of the next page keeps the rows and retries from the foot (fix 1)', async () => {
+    let failing = true;
+    failPageTwoWith(() =>
+      failing ? problemResponse(503, 'INTERNAL_ERROR') : jsonResponse(pages.followers.c2),
+    );
+    await renderScreen();
+    await screen.findByText('Marta Vidal');
+
+    await reachEnd();
+
+    const retry = await screen.findByRole('button', { name: /torna-ho a provar/i });
+    expect(screen.getByText('Marta Vidal')).toBeOnTheScreen();
+    expect(screen.getByText('Pau Soler')).toBeOnTheScreen();
+    expect(screen.getByRole('alert')).toBeOnTheScreen();
+    failing = false;
+    await fireEvent.press(retry);
+
+    expect(await screen.findByText('Laia Roca')).toBeOnTheScreen();
+    expect(screen.getByText('Marta Vidal')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /torna-ho a provar/i })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+    expect(listRequests('followers').filter((cursor) => cursor === '')).toHaveLength(1);
+  });
+
+  it('a final failure of the next page keeps the rows, says it and has no retry button (fix 1)', async () => {
+    failPageTwoWith(() => problemResponse(422, 'INVALID_FOLLOW_CURSOR'));
+    await renderScreen();
+    await screen.findByText('Marta Vidal');
+
+    await reachEnd();
+
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.getByText('Marta Vidal')).toBeOnTheScreen();
+    expect(screen.getByText('Pau Soler')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /torna-ho a provar/i })).not.toBeOnTheScreen();
+  });
+
+  it('without connection at the end of the list it says the lists need one, and keeps the rows (fix 2)', async () => {
+    await renderScreen();
+    await screen.findByText('Marta Vidal');
+    await setConnection(false);
+
+    await reachEnd();
+
+    expect(
+      await screen.findByText('Les llistes de seguidors i seguits necessiten connexió.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Marta Vidal')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Carregant més usuaris')).not.toBeOnTheScreen();
+  });
+
+  it('the page that waited for the connection arrives when it comes back, and the message goes (fix 2)', async () => {
+    await renderScreen();
+    await screen.findByText('Marta Vidal');
+    await setConnection(false);
+    await reachEnd();
+    await screen.findByText('Les llistes de seguidors i seguits necessiten connexió.');
+
+    await setConnection(true);
+
+    expect(await screen.findByText('Laia Roca')).toBeOnTheScreen();
+    expect(
+      screen.queryByText('Les llistes de seguidors i seguits necessiten connexió.'),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('the loading indicator of the foot is a progressbar with its name, like the one of StatusPanel (fix 5)', async () => {
+    await renderScreen();
+    await screen.findByText('Marta Vidal');
+    fetchSpy.mockImplementationOnce(() => new Promise(() => undefined));
+
+    await reachEnd();
+
+    expect(
+      await screen.findByRole('progressbar', { name: 'Carregant més usuaris' }),
+    ).toBeOnTheScreen();
+  });
+});
+
 describe('FollowListScreen: states (TG-62)', () => {
   it('shows a loading indicator while the first page arrives, and no rows', async () => {
     fetchSpy.mockImplementation(() => new Promise(() => undefined));
@@ -379,10 +472,12 @@ describe('FollowListScreen: states (TG-62)', () => {
     await screen.findByText('Les llistes de seguidors i seguits necessiten connexió.');
 
     await setConnection(true);
-    const retry = screen.queryByRole('button', { name: /torna-ho a provar/i });
-    if (retry) await fireEvent.press(retry);
 
+    // The query that waited for the connection goes by itself: nobody has to press anything.
     expect(await screen.findByText('Marta Vidal')).toBeOnTheScreen();
+    expect(
+      screen.queryByText('Les llistes de seguidors i seguits necessiten connexió.'),
+    ).not.toBeOnTheScreen();
   });
 });
 
