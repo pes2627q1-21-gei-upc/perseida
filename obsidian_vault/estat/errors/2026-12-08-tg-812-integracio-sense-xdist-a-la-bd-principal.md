@@ -4,11 +4,11 @@ tipus: error-testing
 estat: corregit
 data: "2026-12-08"
 us: ["TG-812"]
-font: "TG-812, tasca 1/5 (#844); branca feature/TG-812-moderation-review-domain, vermell del cicle D (dc09e092)"
+font: "TG-812, tasca 1/5 (#844); branca feature/TG-812-moderation-review-domain, vermell del cicle D (f0dc788c)"
 fase: roig-inesperat
 capa: backend
 regressio: "cap (error de procés; sense canvis de codi)"
-commit: "dc09e092"
+commit: "f0dc788c"
 llico: cap
 etiquetes: [error-testing, moderacio, alembic, migracions, pytest-xdist, entorn-local]
 ---
@@ -20,7 +20,7 @@ etiquetes: [error-testing, moderacio, alembic, migracions, pytest-xdist, entorn-
 
 ## Símptoma
 
-Al cicle D (vermell, commit `dc09e092`), el subagent `qa-tester` va executar una vegada `backend/tests/integration/test_moderation_review_migration.py` sense `-n`. La suite va fer `downgrade`/`upgrade` sobre la base de dades `perseida` i la va deixar a la revisió `c5e8a1f3d927`, amb la taula `moderation_review` i 3 revisions obertes. També hi va poder inserir o esborrar files de test: hi van quedar, al xat, 2 missatges `approved` i 1 `in_review`, i a les publicacions, 4 `approved` i 1 `in_review`.
+Al cicle D (vermell, commit `f0dc788c`), el subagent `qa-tester` va executar una vegada `backend/tests/integration/test_moderation_review_migration.py` sense `-n`. La suite va fer `downgrade`/`upgrade` sobre la base de dades `perseida` i la va deixar a la revisió `c5e8a1f3d927`, amb la taula `moderation_review` i 3 revisions obertes. També hi va poder inserir o esborrar files de test: hi van quedar, al xat, 2 missatges `approved` i 1 `in_review`, i a les publicacions, 4 `approved` i 1 `in_review`.
 
 Aquesta base de dades és la principal de l'entorn local, la que una altra sessió feia servir per a la verificació manual de TG-101 i TG-81.
 
