@@ -121,7 +121,8 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
 
     await fireEvent.press(chip(2));
 
-    expect(chip(2)).toBeChecked();
+    // At once: before the server answers (the list waits for a running read to stop first).
+    await waitFor(() => expect(chip(2)).toBeChecked());
     expect(screen.getByText('1 vot')).toBeTruthy();
     answer(new Response(null, { status: 204 }));
     await waitFor(() => expect(listed).toBe(2));
@@ -143,7 +144,7 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
 
     await fireEvent.press(chip(4));
 
-    expect(chip(4)).toBeChecked();
+    await waitFor(() => expect(chip(4)).toBeChecked());
     expect(chip(2)).not.toBeChecked();
     answer(new Response(null, { status: 204 }));
     await waitFor(() => expect(chip(4)).not.toBeDisabled());
