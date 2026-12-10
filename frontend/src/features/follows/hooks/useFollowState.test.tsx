@@ -50,6 +50,9 @@ const COUNTS = ['follows', 'me', 'counts', ME];
 // The simulated server: who the session follows, and the writes held until the test lets them go.
 let followed: Set<string>;
 let holdWrites: boolean;
+// With it a write takes effect when the test lets it go, not when it arrives: a server that
+// processes two requests in the order they finish, which may be the reverse of the order sent.
+let lateWrites: boolean;
 let held: (() => void)[];
 let failWrite: ((method: string, userId: string) => Response | Error | undefined) | undefined;
 let fetchSpy: jest.SpyInstance;
@@ -75,10 +78,14 @@ function installServer() {
       const failure = failWrite?.(request.method, userId);
       if (failure instanceof Error) throw failure;
       if (failure) return failure;
-      // It takes effect on arrival; the answer may be held.
-      if (request.method === 'POST') followed.add(userId);
-      else followed.delete(userId);
+      // It takes effect on arrival (or, with `lateWrites`, when it is let go); the answer may be held.
+      const takeEffect = () => {
+        if (request.method === 'POST') followed.add(userId);
+        else followed.delete(userId);
+      };
+      if (!lateWrites) takeEffect();
       if (holdWrites) await new Promise<void>((resolve) => held.push(resolve));
+      if (lateWrites) takeEffect();
       return new Response(null, { status: 204 });
     }
     if (match) return jsonResponse(profileOf(match[1]!));
@@ -110,6 +117,7 @@ function seed(initial: string[] = []) {
 
 beforeEach(async () => {
   holdWrites = false;
+  lateWrites = false;
   held = [];
   failWrite = undefined;
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
@@ -535,5 +543,81 @@ describe('useFollowState with a read in flight (TG-62, regression guard)', () =>
     expect(idsInCache()).toEqual([]);
     expect(profileInCache(MARTA.id)).toMatchObject({ is_following: false, followers_count: 3 });
     expect(followed.has(MARTA.id)).toBe(false);
+  });
+});
+
+describe('useFollowState with a follow.set already waiting (TG-62, «the last one wins» with connection)', () => {
+  const networkDown = (method: string) =>
+    method === 'POST' ? new TypeError('Network request failed') : undefined;
+
+  it('an unfollow online goes behind a follow that waits in backoff: the server does not end following', async () => {
+    seed();
+    failWrite = networkDown;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    // The follow fails for the network: it is queued, and its drain fails too (backoff, one attempt).
+    await act(async () => result.current.toggle());
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    await waitFor(async () =>
+      expect(await list(ME)).toEqual([
+        expect.objectContaining({ status: 'pending', attempts: expect.any(Number) }),
+      ]),
+    );
+    expect((await list(ME))[0]!.attempts).toBeGreaterThan(0);
+    // The network is back, but the follow still waits in the outbox.
+    failWrite = undefined;
+
+    await act(async () => result.current.toggle());
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    await act(async () => drain(ME));
+
+    // The unfollow must not overtake the follow: the last write on the server is the unfollow.
+    const sent = writes();
+    expect(sent[sent.length - 1]).toBe('DELETE ' + MARTA.id);
+    expect(followed.has(MARTA.id)).toBe(false);
+    expect(await list(ME)).toEqual([]);
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
+  });
+
+  it('with a pending row the tap is queued (the outbox keeps the order) and not sent straight', async () => {
+    seed();
+    failWrite = networkDown;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    await act(async () => result.current.toggle());
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    await waitFor(async () => expect(await list(ME)).toHaveLength(1));
+    // The server is not reachable for writes any more: a direct send would fail and show a toast.
+    failWrite = () => new TypeError('Network request failed');
+    const before = writes().filter((write) => write.startsWith('DELETE')).length;
+
+    await act(async () => result.current.toggle());
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+
+    // No DELETE went out straight: it is a row behind the follow, whatever the drain did.
+    expect(writes().filter((write) => write.startsWith('DELETE')).length).toBe(before);
+    expect((await list(ME)).map((row) => row.payload.following)).toContain(false);
+  });
+
+  it('a follow.set that failed for good does not hold the next tap: it is sent straight', async () => {
+    seed();
+    await enqueue(ME, {
+      kind: 'follow.set',
+      resourceKey: `user:${MARTA.id}`,
+      payload: { user_id: MARTA.id, following: true },
+      supersede: true,
+    });
+    failWrite = (method) =>
+      method === 'POST' ? problemResponse(404, 'USER_NOT_FOUND') : undefined;
+    await drain(ME);
+    expect(await list(ME)).toEqual([expect.objectContaining({ status: 'failed' })]);
+    failWrite = undefined;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(writes()).toEqual(['POST ' + MARTA.id, 'POST ' + MARTA.id]);
+    expect(followed.has(MARTA.id)).toBe(true);
+    // Only the failed row is left: the tap went straight, it was not queued.
+    expect(await list(ME)).toEqual([expect.objectContaining({ status: 'failed' })]);
   });
 });
