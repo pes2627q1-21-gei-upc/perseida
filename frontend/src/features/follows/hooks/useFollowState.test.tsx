@@ -621,3 +621,43 @@ describe('useFollowState with a follow.set already waiting (TG-62, «the last on
     expect(await list(ME)).toEqual([expect.objectContaining({ status: 'failed' })]);
   });
 });
+
+describe('useFollowState with two taps in the same tick without connection (TG-62, concurrent enqueue)', () => {
+  it('leaves a single row, the last intent, and the server ends as it when the connection is back', async () => {
+    seed();
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    // No repaint, no wait between them: both reach the outbox at the same time.
+    await act(async () => {
+      result.current.toggle();
+      result.current.toggle();
+    });
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+
+    const rows = await list(ME);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.payload.following).toBe(false);
+    onlineManager.setOnline(true);
+    await act(async () => drain(ME));
+    expect(followed.has(MARTA.id)).toBe(false);
+    expect(await list(ME)).toEqual([]);
+  });
+
+  it('three taps in the same tick leave a single row that follows', async () => {
+    seed();
+    onlineManager.setOnline(false);
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    await act(async () => {
+      result.current.toggle();
+      result.current.toggle();
+      result.current.toggle();
+    });
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+
+    const rows = await list(ME);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.payload.following).toBe(true);
+  });
+});
