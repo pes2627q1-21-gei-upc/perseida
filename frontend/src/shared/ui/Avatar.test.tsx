@@ -4,6 +4,7 @@
  * next to it (WCAG 1.1.1).
  */
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { Avatar } from './Avatar';
 
@@ -53,5 +54,28 @@ describe('Avatar (TG-62)', () => {
     const root = screen.toJSON() as { props: Record<string, unknown> };
     expect(root.props.accessibilityElementsHidden).toBe(true);
     expect(root.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('scales the letter with the size of the circle, not with a fixed size', async () => {
+    const fontSizeAt = async (size: number) => {
+      const { unmount } = await render(<Avatar uri={null} name="Marta" size={size} />);
+      const style = StyleSheet.flatten(
+        screen.getByText('M', { includeHiddenElements: true }).props.style,
+      ) as { fontSize: number };
+      unmount();
+      return style.fontSize;
+    };
+
+    const small = await fontSizeAt(36);
+    const big = await fontSizeAt(108);
+
+    expect(big).toBeGreaterThan(small);
+    for (const [size, fontSize] of [
+      [36, small],
+      [108, big],
+    ] as const) {
+      expect(fontSize).toBeGreaterThanOrEqual(size * 0.3);
+      expect(fontSize).toBeLessThanOrEqual(size * 0.6);
+    }
   });
 });
