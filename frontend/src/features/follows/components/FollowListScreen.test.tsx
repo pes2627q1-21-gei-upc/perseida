@@ -184,22 +184,28 @@ describe('FollowListScreen: rows (TG-62)', () => {
     expect(listRequests('followers')).toEqual(['']);
   });
 
-  it('the name is a link that opens the quick card of that user', async () => {
+  it('the name is a button that opens the quick card of that user', async () => {
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('link', { name: 'Pau Soler' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Pau Soler' }));
 
     expect(mockOpenUserCard).toHaveBeenCalledTimes(1);
-    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: PAU.id, name: 'Pau Soler' });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: PAU.id, name: 'Pau Soler' },
+      expect.anything(),
+    );
   });
 
   it('a user without a name is shown as «Usuari sense nom» and still opens the card', async () => {
     pages.followers[''] = { items: [person('u-x', null)], next_cursor: null };
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('link', { name: 'Usuari sense nom' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Usuari sense nom' }));
 
-    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: 'u-x', name: 'Usuari sense nom' });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: 'u-x', name: 'Usuari sense nom' },
+      expect.anything(),
+    );
   });
 
   it('each row has its follow button, named after the user', async () => {

@@ -433,7 +433,7 @@ describe('ProfileScreen followers and followed (TG-62 PR 5, task #748)', () => {
   });
 
   it('shows the real counters as two links: «7 seguidors» and «4 seguits»', async () => {
-    queryClient.setQueryData(followKeys.counts(), COUNTS);
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
     mockApi('never');
 
     await renderProfile();
@@ -452,7 +452,7 @@ describe('ProfileScreen followers and followed (TG-62 PR 5, task #748)', () => {
   });
 
   it('uses the singular for one, and shows a true zero as a zero', async () => {
-    queryClient.setQueryData(followKeys.counts(), { followers: 1, following: 0 });
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), { followers: 1, following: 0 });
     mockApi('never');
 
     await renderProfile();
@@ -462,7 +462,7 @@ describe('ProfileScreen followers and followed (TG-62 PR 5, task #748)', () => {
   });
 
   it('opens the list of followers of the user from the first link', async () => {
-    queryClient.setQueryData(followKeys.counts(), COUNTS);
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
     mockApi('never');
     await renderProfile();
 
@@ -476,7 +476,7 @@ describe('ProfileScreen followers and followed (TG-62 PR 5, task #748)', () => {
   });
 
   it('opens the list of the followed of the user from the second link', async () => {
-    queryClient.setQueryData(followKeys.counts(), COUNTS);
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
     mockApi('never');
     await renderProfile();
 
@@ -516,7 +516,7 @@ describe('ProfileScreen followers and followed (TG-62 PR 5, task #748)', () => {
   });
 
   it('speaks Spanish and English', async () => {
-    queryClient.setQueryData(followKeys.counts(), COUNTS);
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
     mockApi('never');
     await i18n.changeLanguage('es');
     const view = await renderProfile();
