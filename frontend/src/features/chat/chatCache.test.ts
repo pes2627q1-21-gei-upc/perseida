@@ -1,6 +1,6 @@
 import { makeHistoryData, makeMessage } from '../../../__mocks__/chat';
 import type { ChatHistory, ChatMessage } from './api/chat';
-import { addMessage, flattenMessages } from './chatCache';
+import { addMessage, flattenMessages, withVerdicts } from './chatCache';
 
 type History = { pages: ChatHistory[]; pageParams: (string | undefined)[] };
 
@@ -228,7 +228,7 @@ describe('tg81 addMessage: a copy without a known moderation status changes noth
 
   it.each([
     ['without a status', undefined],
-    ['with an unknown status', 'rejected'],
+    ['with an unknown status', 'archived'],
     ['with a status that is not a string', 1],
   ])('tg81 moderation status: a known id %s keeps its status', (_, status) => {
     const before = makeHistoryData([[m4, pendingM3], [m2]]) as History;
@@ -238,4 +238,31 @@ describe('tg81 addMessage: a copy without a known moderation status changes noth
     expect(next).toBe(before);
     expect(next?.pages[0]?.messages[1]?.moderation_status).toBe('pending');
   });
+});
+
+describe('tg812 withVerdicts: rejected is a final verdict (TG-812)', () => {
+  const withStatus = (status: ChatMessage['moderation_status']): History => ({
+    pages: [{ messages: [{ ...m1, moderation_status: status }], next_cursor: null }],
+    pageParams: [undefined],
+  });
+  const statusOf = (data: ReturnType<typeof withVerdicts>) =>
+    data?.pages[0]?.messages[0]?.moderation_status;
+
+  it.each(['pending', 'in_review'] as const)(
+    'tg812 a %s message takes the rejection that already arrived',
+    (status) => {
+      expect(statusOf(withVerdicts(withStatus(status), new Map([[m1.id, 'rejected']])))).toBe(
+        'rejected',
+      );
+    },
+  );
+
+  it.each(['pending', 'in_review'] as const)(
+    'tg812 an older %s verdict does not take a rejection back',
+    (status) => {
+      const rejected = withStatus('rejected');
+
+      expect(withVerdicts(rejected, new Map([[m1.id, status]]))).toBe(rejected);
+    },
+  );
 });

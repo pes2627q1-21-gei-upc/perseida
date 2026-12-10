@@ -210,7 +210,7 @@ describe('tg81 useDirectTransport: moderation status (TG-81)', () => {
     await mountWithModeration();
 
     await act(async () =>
-      emit({ type: 'moderation.status', payload: { ...UPDATE, moderation_status: 'rejected' } }),
+      emit({ type: 'moderation.status', payload: { ...UPDATE, moderation_status: 'archived' } }),
     );
 
     expect(onModerationStatus).not.toHaveBeenCalled();
