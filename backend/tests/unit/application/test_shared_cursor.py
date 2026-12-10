@@ -21,6 +21,8 @@ from app.domain.shared.errors import ValidationError
 CODE = "SOME_INVALID_CURSOR"
 AT = datetime(2026, 12, 8, 10, 30, 15, 123456, tzinfo=UTC)
 REVIEW_ID = 4_294_967_311  # past 32 bits: the review id is a bigint
+# The ends of a bigint: no other number can be the id of a review.
+BIGINT_MIN, BIGINT_MAX = -(2**63), 2**63 - 1
 
 
 def _raw(data: object, *, separators: tuple[str, str] = (",", ":")) -> str:
@@ -46,7 +48,7 @@ def test_tg812_c2_the_uuid_cursor_keeps_its_format() -> None:
 # --- integer cursor -----------------------------------------------------------
 
 
-@pytest.mark.parametrize("id_", [1, 41, REVIEW_ID])
+@pytest.mark.parametrize("id_", [BIGINT_MIN, 1, 41, REVIEW_ID, BIGINT_MAX])
 @pytest.mark.parametrize(
     "at",
     [AT, datetime(2026, 1, 1, tzinfo=timezone(timedelta(hours=2)))],
@@ -95,6 +97,16 @@ def _invalid_int_cursors() -> dict[str, str]:
         "three-items": _raw([AT.isoformat(), 41, 1]),
         "object": _raw({"at": AT.isoformat(), "id": 41}),
         "too-long": cursor.encode_int_cursor(AT, 10**200),
+        # They would reach the database as a value it cannot compare.
+        "above-bigint": cursor.encode_int_cursor(AT, BIGINT_MAX + 1),
+        "below-bigint": cursor.encode_int_cursor(AT, BIGINT_MIN - 1),
+        # Valid ISO 8601 that has no instant in UTC (before year 1, past 9999).
+        "date-before-utc": cursor.encode_int_cursor(
+            datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=14))), 41
+        ),
+        "date-after-utc": cursor.encode_int_cursor(
+            datetime(9999, 12, 31, 23, tzinfo=timezone(timedelta(hours=-14))), 41
+        ),
     }
 
 
@@ -115,6 +127,10 @@ INVALID_CASES = [
     "three-items",
     "object",
     "too-long",
+    "above-bigint",
+    "below-bigint",
+    "date-before-utc",
+    "date-after-utc",
 ]
 
 
