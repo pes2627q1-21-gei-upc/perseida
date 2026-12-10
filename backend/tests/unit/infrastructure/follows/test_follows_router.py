@@ -184,3 +184,27 @@ def test_tg62_c3_the_public_profile_schema_has_the_follow_fields() -> None:
     assert {"followers_count", "following_count", "is_following"} <= set(
         schema["required"]
     )
+
+
+@pytest.mark.parametrize("method", ["post", "delete"])
+def test_tg62_c3_follow_and_unfollow_declare_the_429_of_the_proxy_limit(
+    method: str,
+) -> None:
+    # Review of PR #288: following and unfollowing are limited like the events and
+    # the asteroids, by the proxy (nginx), which answers with the RATE_LIMITED
+    # problem+json and `Retry-After`. The API only documents it.
+    operation = create_app().openapi()["paths"]["/api/users/{user_id}/follow"][method]
+
+    response = operation["responses"]["429"]
+
+    assert set(response["content"]) == {PROBLEM_JSON}
+    assert "RATE_LIMITED" in response["description"]
+    assert "Retry-After" in response["description"]
+
+
+def test_tg62_c3_the_reads_of_the_follows_do_not_declare_the_follow_limit() -> None:
+    paths = create_app().openapi()["paths"]
+
+    for path in ("/api/users/{user_id}/followers", "/api/users/{user_id}/following"):
+        assert "429" not in paths[path]["get"]["responses"]
+    assert "429" not in paths["/api/users/me/following/ids"]["get"]["responses"]
