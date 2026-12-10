@@ -9,6 +9,7 @@ from app.domain.follows.models import (
     FollowOutcome,
     FollowPage,
 )
+from app.domain.shared.errors import NotFoundError
 from app.domain.users.models import AccountStatus, User
 
 
@@ -54,6 +55,8 @@ class InMemoryFollowRepository:
 
     async def follow(self, follow: Follow) -> FollowOutcome:
         pair = (follow.follower_id, follow.followed_id)
+        if not all(user_id in self.users for user_id in pair):
+            raise NotFoundError("USER_NOT_FOUND", "The user does not exist")
         if pair in self.blocks or pair[::-1] in self.blocks:
             return FollowOutcome.BLOCKED
         if pair in self.follows:
@@ -128,6 +131,8 @@ class InMemoryFollowRepository:
         cursor: FollowCursor | None,
         limit: int,
     ) -> FollowPage:
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
         ordered = self._newest_first(rows)
         if cursor is not None:
             ordered = [

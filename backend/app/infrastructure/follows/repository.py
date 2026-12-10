@@ -4,10 +4,12 @@ from typing import Any
 
 from sqlalchemy import DateTime, Uuid, delete, exists, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 from sqlmodel import col, or_, tuple_
 
+from app.domain.follows.errors import USER_NOT_FOUND
 from app.domain.follows.models import (
     Follow,
     FollowCounts,
@@ -16,12 +18,15 @@ from app.domain.follows.models import (
     FollowOutcome,
     FollowPage,
 )
+from app.domain.shared.errors import NotFoundError
 from app.domain.users.models import AccountStatus
 from app.infrastructure.direct_chat.tables import UserBlockRow
 from app.infrastructure.follows.tables import FollowRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.persistence.locks import lock_pair
 from app.infrastructure.users.tables import UserRow
+
+FOREIGN_KEY_VIOLATION = "23503"
 
 
 def _is_visible() -> tuple[Any, Any]:
@@ -47,6 +52,11 @@ class SqlFollowRepository:
     The filters, order and keyset paging run in the query: each list walks its
     composite index ``(owner, created_at DESC, id DESC)``, and the pair lookups use
     the UNIQUE on ``(follower_id, followed_id)``.
+
+    The service checks that the account can be followed (``ensure_followable``)
+    before ``follow``; an account that changes state between that check and the
+    INSERT is not guarded, and the follow is stored anyway: the counters and lists
+    filter by the state of the other side at read time.
     """
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
@@ -72,7 +82,16 @@ class SqlFollowRepository:
                 # Same lock as block/unblock: a follow and a block of the pair
                 # never interleave.
                 await lock_pair(session, *pair)
-                created = await session.scalar(statement)
+                try:
+                    created = await session.scalar(statement)
+                except IntegrityError as exc:
+                    # Either user is gone (deleted between the check and the insert,
+                    # or never there): the foreign key fails; anything else is a bug.
+                    if getattr(exc.orig, "sqlstate", None) != FOREIGN_KEY_VIOLATION:
+                        raise
+                    raise NotFoundError(
+                        USER_NOT_FOUND, "The user does not exist"
+                    ) from exc
                 blocked = created is None and bool(
                     await session.scalar(select(_blocked_between(*pair)))
                 )
@@ -162,6 +181,8 @@ class SqlFollowRepository:
         cursor: FollowCursor | None,
         limit: int,
     ) -> FollowPage:
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
         viewer_follow = aliased(FollowRow)
         viewer_follows_user = exists().where(
             col(viewer_follow.follower_id) == viewer_id,

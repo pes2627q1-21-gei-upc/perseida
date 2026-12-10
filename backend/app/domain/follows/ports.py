@@ -24,6 +24,7 @@ class FollowRepository(Protocol):
         blocks the other).
 
         Raises:
+            NotFoundError: USER_NOT_FOUND if either user does not exist.
             ExternalServiceError: if the database is unavailable.
         """
         ...
@@ -61,9 +62,11 @@ class FollowRepository(Protocol):
     ) -> FollowPage:
         """Page the followers of ``user_id``, newest first.
 
-        ``is_following`` tells whether ``viewer_id`` follows each item.
+        ``is_following`` tells whether ``viewer_id`` follows each item. ``limit``
+        must be at least 1.
 
         Raises:
+            ValueError: if ``limit`` is below 1.
             ExternalServiceError: if the database is unavailable.
         """
         ...
@@ -77,7 +80,10 @@ class FollowRepository(Protocol):
     ) -> FollowPage:
         """Page the users ``user_id`` follows, newest first.
 
+        Same ``viewer_id`` and ``limit`` rules as ``list_followers``.
+
         Raises:
+            ValueError: if ``limit`` is below 1.
             ExternalServiceError: if the database is unavailable.
         """
         ...
