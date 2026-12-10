@@ -5,7 +5,6 @@ of counters (like ``streak_days``), so the progress is real (37 of 100).
 """
 
 import uuid
-from typing import Any
 
 from app.application.achievements.achievement_service import AchievementService
 from app.domain.achievements.models import (
@@ -54,10 +53,7 @@ async def _streak(_: uuid.UUID) -> int:
 
 
 def _service(repo: FakeAchievementRepository, counts: _Counts) -> AchievementService:
-    # Contract: third parameter ``follow_counts`` (a reader like ``streak_days``).
-    # Built from a dict so that this red commit type-checks before it exists.
-    extra: dict[str, Any] = {"follow_counts": counts}
-    return AchievementService(repo, _streak, **extra)
+    return AchievementService(repo, _streak, follow_counts=counts)
 
 
 async def test_tg62_c5_the_followers_progress_is_the_real_count() -> None:
