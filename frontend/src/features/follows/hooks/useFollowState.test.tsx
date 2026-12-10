@@ -372,11 +372,12 @@ describe('useFollowState with a request in flight (TG-62)', () => {
     await act(async () => result.current.toggle());
     await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id]));
     await act(async () => result.current.toggle());
-    await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id, 'POST ' + MARTA.id]));
     await waitFor(() => expect(result.current.isFollowing).toBe(true));
 
-    // The first one ends while the second is still on its way: nothing is read again yet.
+    // The first one ends; the second goes out after it, in order (the requests are serialised).
     await act(async () => held.shift()!());
+    await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id, 'POST ' + MARTA.id]));
+    // The first one ended while the second is still to end: nothing is read again yet.
     await act(async () => undefined);
     await waitFor(() => expect(result.current.isFollowing).toBe(true));
     expect(idsInCache()).toEqual([MARTA.id]);
@@ -386,6 +387,65 @@ describe('useFollowState with a request in flight (TG-62)', () => {
     expect(followed.has(MARTA.id)).toBe(true);
     await waitFor(() => expect(idsInCache()).toEqual([MARTA.id]));
     await waitFor(() => expect(result.current.isFollowing).toBe(true));
+  });
+});
+
+describe('useFollowState with quick taps with connection (TG-62, one request at a time per user)', () => {
+  it('does not send the second request until the first ends, even if the server would reorder them', async () => {
+    seed();
+    holdWrites = true;
+    lateWrites = true;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+    // Two taps in the same tick: follow, then unfollow. The change is on screen at once.
+    await act(async () => {
+      result.current.toggle();
+      result.current.toggle();
+    });
+    await waitFor(() => expect(writes()).toEqual(['POST ' + MARTA.id]));
+    expect(idsInCache()).toEqual([]);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
+    // The unfollow waits for the follow: only one request is on its way.
+    expect(writes()).toEqual(['POST ' + MARTA.id]);
+    expect(held).toHaveLength(1);
+
+    // The server answers in the reverse order of the requests it holds, if it can.
+    for (let round = 0; round < 5 && (held.length > 0 || result.current.isBusy); round += 1) {
+      await act(async () =>
+        held
+          .splice(0)
+          .reverse()
+          .forEach((release) => release()),
+      );
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    }
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect(writes()).toEqual(['POST ' + MARTA.id, 'DELETE ' + MARTA.id]);
+    expect(followed.has(MARTA.id)).toBe(false);
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
+  });
+
+  it('the taps of different users do not wait for each other', async () => {
+    seed();
+    holdWrites = true;
+    const { result } = await renderHook(
+      () => ({ marta: useFollowState(MARTA), jordi: useFollowState(JORDI) }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      result.current.marta.toggle();
+      result.current.jordi.toggle();
+    });
+
+    await waitFor(() =>
+      expect(writes().sort()).toEqual(['POST ' + MARTA.id, 'POST ' + JORDI.id].sort()),
+    );
+    await act(async () => held.splice(0).forEach((release) => release()));
+    await waitFor(() =>
+      expect(result.current.marta.isBusy || result.current.jordi.isBusy).toBe(false),
+    );
   });
 });
 
