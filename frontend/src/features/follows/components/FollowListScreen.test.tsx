@@ -524,12 +524,16 @@ describe('FollowListScreen: announcements and names (TG-62, review fixes 6, 7 an
 
   it('the list is named after its tab, so the tab it belongs to is known (fix 7)', async () => {
     await renderScreen();
-    expect(await screen.findByRole('list', { name: 'Llista de seguidors' })).toBeOnTheScreen();
+    // By label: a list must not be `accessible` (it would hide its rows from a screen reader), and
+    // `getByRole` only finds accessible elements.
+    const followers = await screen.findByLabelText('Llista de seguidors');
+    expect(followers.props.accessibilityRole).toBe('list');
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Seguits' }));
 
-    expect(await screen.findByRole('list', { name: 'Llista de seguits' })).toBeOnTheScreen();
-    expect(screen.queryByRole('list', { name: 'Llista de seguidors' })).not.toBeOnTheScreen();
+    const following = await screen.findByLabelText('Llista de seguits');
+    expect(following.props.accessibilityRole).toBe('list');
+    expect(screen.queryByLabelText('Llista de seguidors')).not.toBeOnTheScreen();
   });
 
   it('tells the route which tab was chosen, so the address says it (fix 12)', async () => {
