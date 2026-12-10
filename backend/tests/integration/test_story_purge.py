@@ -236,6 +236,104 @@ async def test_tg840_a_second_purge_finds_nothing_left(
     assert list((tmp_path / "stories").iterdir()) == []
 
 
+# --- orphan files (TG-843) ---
+
+
+def _age(path: Path, modified: datetime) -> None:
+    """Set the mtime of a file, as if it had been written at ``modified``."""
+    stamp = modified.timestamp()
+    os.utime(path, (stamp, stamp))
+
+
+def _stray_file(tmp_path: Path, modified: datetime) -> Path:
+    """A file of the stories folder that no row points at."""
+    target = tmp_path / "stories" / f"{uuid.uuid7()}.jpg"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(_photo())
+    _age(target, modified)
+    return target
+
+
+async def test_tg843_purge_deletes_an_old_file_without_a_row(
+    service: StoryService, tmp_path: Path
+) -> None:
+    orphan = _stray_file(tmp_path, NOW - timedelta(days=2))
+
+    purged = await service.purge_expired()
+
+    assert purged == 0
+    assert not orphan.exists()
+
+
+async def test_tg843_purge_keeps_an_old_file_whose_row_is_not_expired(
+    service: StoryService,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    author = await _author(session_factory)
+    event_id = await _event(session_factory)
+    story = await service.create_story(event_id, author, _photo())
+    _age(tmp_path / story.image_path, NOW - timedelta(days=2))
+
+    await service.purge_expired()
+
+    assert (tmp_path / story.image_path).is_file()
+
+
+async def test_tg843_purge_keeps_a_recent_file_without_a_row(
+    service: StoryService, tmp_path: Path
+) -> None:
+    # Inside the one hour grace after the lifetime: it may be a story being published.
+    young = _stray_file(tmp_path, NOW - LIFETIME - timedelta(minutes=30))
+    brand_new = _stray_file(tmp_path, NOW)
+
+    await service.purge_expired()
+
+    assert young.is_file()
+    assert brand_new.is_file()
+
+
+async def test_tg843_purge_deletes_the_file_a_deleted_event_left_behind(
+    service: StoryService,
+    story_repo: SqlStoryRepository,
+    session_factory: async_sessionmaker[AsyncSession],
+    clock: Clock,
+    tmp_path: Path,
+) -> None:
+    author = await _author(session_factory)
+    event_id = await _event(session_factory)
+    story = await service.create_story(event_id, author, _photo())
+    async with session_factory() as session:
+        await session.execute(
+            text("DELETE FROM astronomical_events WHERE id = :id"), {"id": event_id}
+        )
+        await session.commit()
+    # ON DELETE CASCADE removed the row, not the file.
+    assert await story_repo.get_by_id(story.id) is None
+    leftover = tmp_path / story.image_path
+    assert leftover.is_file()
+
+    clock.now = NOW + LIFETIME + timedelta(hours=2)
+    _age(leftover, NOW)
+    purged = await service.purge_expired()
+
+    assert purged == 0
+    assert not leftover.exists()
+
+
+async def test_tg843_purge_leaves_the_posts_folder_alone(
+    service: StoryService, tmp_path: Path
+) -> None:
+    post_image = tmp_path / "posts" / f"{uuid.uuid7()}.jpg"
+    post_image.parent.mkdir(parents=True)
+    post_image.write_bytes(_photo())
+    _age(post_image, NOW - timedelta(days=30))
+
+    await service.purge_expired()
+
+    assert post_image.is_file()
+
+
 # --- build_story_service ---------------------------------------------------------
 
 

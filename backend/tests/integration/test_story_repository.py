@@ -515,3 +515,58 @@ async def test_tg68_deleting_the_user_deletes_her_stories(
         await session.commit()
 
     assert await story_repo.get_by_id(story.id) is None
+
+
+# --- existing_image_paths (TG-843) ---
+
+
+async def test_tg843_existing_image_paths_returns_only_the_ones_with_a_row(
+    story_repo: SqlStoryRepository,
+    user_repo: SqlUserRepository,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    author = await _user(user_repo, "Bruna")
+    event_id = await _event(session_factory)
+    one = await story_repo.create(_story(event_id, author, image_path="stories/a.jpg"))
+    two = await story_repo.create(_story(event_id, author, image_path="stories/b.jpg"))
+    await story_repo.create(_story(event_id, author, image_path="stories/c.jpg"))
+
+    found = await story_repo.existing_image_paths(
+        [one.image_path, two.image_path, "stories/orphan.jpg"]
+    )
+
+    assert found == {"stories/a.jpg", "stories/b.jpg"}
+
+
+async def test_tg843_existing_image_paths_finds_rows_whatever_their_status_or_expiry(
+    story_repo: SqlStoryRepository,
+    user_repo: SqlUserRepository,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    author = await _user(user_repo, "Bruna")
+    event_id = await _event(session_factory)
+    await story_repo.create(
+        _story(
+            event_id,
+            author,
+            created_at=NOW - timedelta(days=3),
+            status=StoryStatus.IN_REVIEW,
+            image_path="stories/old-in-review.jpg",
+        )
+    )
+
+    found = await story_repo.existing_image_paths(["stories/old-in-review.jpg"])
+
+    assert found == {"stories/old-in-review.jpg"}
+
+
+async def test_tg843_existing_image_paths_of_nothing_is_empty(
+    story_repo: SqlStoryRepository,
+) -> None:
+    assert await story_repo.existing_image_paths([]) == set()
+
+
+async def test_tg843_existing_image_paths_of_unknown_paths_is_empty(
+    story_repo: SqlStoryRepository,
+) -> None:
+    assert await story_repo.existing_image_paths(["stories/nobody.jpg"]) == set()

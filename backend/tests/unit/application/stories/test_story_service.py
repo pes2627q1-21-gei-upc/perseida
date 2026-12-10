@@ -664,3 +664,214 @@ async def test_tg840_purge_logs_no_ids_image_paths_or_names(
     logged = caplog.text
     for secret in secrets:
         assert secret not in logged
+
+
+# --- purge_expired: orphan image files (TG-843) ---
+
+ORPHAN_GRACE = timedelta(hours=1)
+ORPHAN_CUTOFF = NOW - STORY_LIFETIME - ORPHAN_GRACE
+
+
+def _orphan_path() -> str:
+    return f"stories/{uuid.uuid7()}.jpg"
+
+
+async def test_tg843_purge_deletes_a_file_without_a_row_older_than_the_cutoff(
+    service: StoryService, stories: FakeStoryRepository, images: FakeStoryImageStore
+) -> None:
+    orphan = _orphan_path()
+    images.add_file(orphan, ORPHAN_CUTOFF - timedelta(minutes=1))
+
+    await service.purge_expired()
+
+    assert images.deleted == [orphan]
+    assert orphan not in images.files
+
+
+async def test_tg843_purge_lists_the_files_older_than_now_minus_lifetime_and_grace(
+    service: StoryService, images: FakeStoryImageStore
+) -> None:
+    await service.purge_expired()
+
+    assert images.list_older_than_calls == [NOW - timedelta(hours=25)]
+
+
+async def test_tg843_purge_keeps_a_candidate_that_still_has_a_row(
+    service: StoryService, stories: FakeStoryRepository, images: FakeStoryImageStore
+) -> None:
+    # A row not expired yet whose file is old (clock skew): never touch it.
+    kept = _stored(created_at=NOW - timedelta(hours=1))
+    images.add_file(kept.image_path, NOW - timedelta(days=3))
+    stories.stories = {kept.id: kept}
+
+    await service.purge_expired()
+
+    assert images.deleted == []
+    assert kept.image_path in images.files
+    assert stories.existing_image_paths_calls == [[kept.image_path]]
+
+
+async def test_tg843_purge_keeps_a_file_inside_the_one_hour_grace(
+    service: StoryService, images: FakeStoryImageStore
+) -> None:
+    # 24 h 30 min old: past its lifetime but inside the margin; it may be a story
+    # being published, whose row is not written yet.
+    young = _orphan_path()
+    images.add_file(young, NOW - STORY_LIFETIME - timedelta(minutes=30))
+
+    await service.purge_expired()
+
+    assert images.deleted == []
+    assert young in images.files
+
+
+async def test_tg843_purge_deletes_a_file_just_past_the_grace(
+    service: StoryService, images: FakeStoryImageStore
+) -> None:
+    old = _orphan_path()
+    images.add_file(old, NOW - STORY_LIFETIME - ORPHAN_GRACE - timedelta(minutes=1))
+
+    await service.purge_expired()
+
+    assert images.deleted == [old]
+
+
+async def test_tg843_purge_keeps_a_file_exactly_at_the_cutoff(
+    service: StoryService, images: FakeStoryImageStore
+) -> None:
+    edge = _orphan_path()
+    images.add_file(edge, ORPHAN_CUTOFF)
+
+    await service.purge_expired()
+
+    assert images.deleted == []
+
+
+async def test_tg843_purge_deletes_only_the_orphans_among_mixed_files(
+    service: StoryService, stories: FakeStoryRepository, images: FakeStoryImageStore
+) -> None:
+    old = NOW - timedelta(days=2)
+    with_row = _stored(created_at=NOW - timedelta(hours=2))
+    images.add_file(with_row.image_path, old)
+    stories.stories = {with_row.id: with_row}
+    orphans = sorted(_orphan_path() for _ in range(3))
+    for path in orphans:
+        images.add_file(path, old)
+    recent = _orphan_path()
+    images.add_file(recent, NOW - timedelta(minutes=5))
+
+    await service.purge_expired()
+
+    assert sorted(images.deleted) == orphans
+    assert set(images.files) == {with_row.image_path, recent}
+
+
+async def test_tg843_purge_does_not_ask_the_rows_when_there_are_no_candidates(
+    service: StoryService, stories: FakeStoryRepository, images: FakeStoryImageStore
+) -> None:
+    images.add_file(_orphan_path(), NOW)
+
+    await service.purge_expired()
+
+    assert stories.existing_image_paths_calls == []
+    assert images.deleted == []
+
+
+async def test_tg843_purge_checks_the_candidates_in_batches_of_500(
+    service: StoryService, stories: FakeStoryRepository, images: FakeStoryImageStore
+) -> None:
+    paths = sorted(_orphan_path() for _ in range(1200))
+    for path in paths:
+        images.add_file(path, NOW - timedelta(days=2))
+
+    await service.purge_expired()
+
+    assert [len(call) for call in stories.existing_image_paths_calls] == [500, 500, 200]
+    assert sorted(images.deleted) == paths
+
+
+async def test_tg843_one_orphan_that_cannot_be_deleted_does_not_stop_the_others(
+    stories: FakeStoryRepository,
+    events: FakeEventLookup,
+    limiter: FakeStoryRateLimiter,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    first, stuck, last = sorted(_orphan_path() for _ in range(3))
+    images = FakeStoryImageStore(fails_delete_for={stuck})
+    for path in (first, stuck, last):
+        images.add_file(path, NOW - timedelta(days=2))
+    service = StoryService(stories, events, limiter, images, now=lambda: NOW)
+
+    with caplog.at_level(logging.DEBUG, logger=LOGGER):
+        await service.purge_expired()
+
+    assert images.deleted == [first, last]
+    assert stuck in images.files
+    [warning] = _warnings(caplog)
+    assert MEDIA_UNAVAILABLE in warning.getMessage()
+    for path in (first, stuck, last):
+        assert path not in caplog.text
+        assert path.removeprefix("stories/").removesuffix(".jpg") not in caplog.text
+
+
+async def test_tg843_a_failure_listing_the_files_does_not_fail_the_purge(
+    stories: FakeStoryRepository,
+    events: FakeEventLookup,
+    limiter: FakeStoryRateLimiter,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    expired = _stored(created_at=NOW - STORY_LIFETIME - timedelta(hours=2))
+    stories.stories = {expired.id: expired}
+    images = FakeStoryImageStore(fails_list=True)
+    service = StoryService(stories, events, limiter, images, now=lambda: NOW)
+
+    with caplog.at_level(logging.DEBUG, logger=LOGGER):
+        purged = await service.purge_expired()
+
+    assert purged == 1
+    assert stories.stories == {}
+    assert images.deleted == [expired.image_path]
+    assert stories.existing_image_paths_calls == []
+    [warning] = _warnings(caplog)
+    assert MEDIA_UNAVAILABLE in warning.getMessage()
+
+
+async def test_tg843_the_return_value_counts_only_the_purged_rows(
+    service: StoryService, stories: FakeStoryRepository, images: FakeStoryImageStore
+) -> None:
+    expired = _stored(created_at=NOW - STORY_LIFETIME - timedelta(hours=2))
+    stories.stories = {expired.id: expired}
+    for _ in range(3):
+        images.add_file(_orphan_path(), NOW - timedelta(days=2))
+
+    purged = await service.purge_expired()
+
+    assert purged == 1
+    assert len(images.deleted) == 4
+
+
+async def test_tg843_purge_logs_how_many_orphan_files_it_removed_without_paths(
+    service: StoryService,
+    images: FakeStoryImageStore,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    orphans = [_orphan_path() for _ in range(2)]
+    for path in orphans:
+        images.add_file(path, NOW - timedelta(days=2))
+
+    with caplog.at_level(logging.DEBUG, logger=LOGGER):
+        await service.purge_expired()
+
+    messages = [r.getMessage() for r in _infos(caplog)]
+    assert "Deleted 2 orphan story images" in messages
+    for path in orphans:
+        assert path not in caplog.text
+
+
+async def test_tg843_purge_without_orphans_logs_no_orphan_line(
+    service: StoryService, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        await service.purge_expired()
+
+    assert not any("orphan" in r.getMessage() for r in _infos(caplog))

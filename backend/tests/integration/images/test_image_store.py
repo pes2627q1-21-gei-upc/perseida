@@ -4,7 +4,9 @@ Pillow builds the uploads in memory; the store writes them under a temporary med
 root, as nginx-proxy-manager would serve them from the `media_data` volume.
 """
 
+import os
 import uuid
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 
@@ -252,3 +254,88 @@ async def test_tg68_delete_removes_a_file_of_the_folder_it_is_given(
     await store.delete(path)
 
     assert not (tmp_path / path).exists()
+
+
+# --- list_older_than (TG-843) ---
+
+CUTOFF = datetime(2026, 12, 13, 21, 0, 0, tzinfo=UTC)
+
+
+def _write_aged(path: Path, modified: datetime) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"image")
+    stamp = modified.timestamp()
+    os.utime(path, (stamp, stamp))
+
+
+async def test_tg843_lists_the_files_of_its_folder_older_than_the_cutoff(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "old.jpg", CUTOFF - timedelta(hours=3))
+    _write_aged(tmp_path / "stories" / "older.png", CUTOFF - timedelta(days=2))
+    _write_aged(tmp_path / "stories" / "new.jpg", CUTOFF + timedelta(minutes=1))
+
+    listed = await store.list_older_than(CUTOFF)
+
+    assert sorted(listed) == ["stories/old.jpg", "stories/older.png"]
+
+
+async def test_tg843_the_cutoff_is_strict(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "edge.jpg", CUTOFF)
+    _write_aged(tmp_path / "stories" / "before.jpg", CUTOFF - timedelta(seconds=1))
+
+    assert await store.list_older_than(CUTOFF) == ["stories/before.jpg"]
+
+
+async def test_tg843_ignores_the_part_files_of_writes_in_progress(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "half.jpg.part", CUTOFF - timedelta(days=2))
+    _write_aged(tmp_path / "stories" / "done.jpg", CUTOFF - timedelta(days=2))
+
+    assert await store.list_older_than(CUTOFF) == ["stories/done.jpg"]
+
+
+async def test_tg843_ignores_subfolders_and_the_other_folders(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    old = CUTOFF - timedelta(days=2)
+    _write_aged(tmp_path / "stories" / "mine.jpg", old)
+    _write_aged(tmp_path / "stories" / "nested" / "deep.jpg", old)
+    _write_aged(tmp_path / "posts" / "other.jpg", old)
+    _write_aged(tmp_path / "root.jpg", old)
+
+    assert await store.list_older_than(CUTOFF) == ["stories/mine.jpg"]
+
+
+async def test_tg843_a_missing_folder_is_an_empty_list(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+
+    assert await store.list_older_than(CUTOFF) == []
+
+
+async def test_tg843_the_listed_paths_can_be_deleted_with_the_same_store(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "old.jpg", CUTOFF - timedelta(days=2))
+
+    [path] = await store.list_older_than(CUTOFF)
+    await store.delete(path)
+
+    assert not (tmp_path / path).exists()
+
+
+async def test_tg843_a_folder_that_cannot_be_listed_is_unavailable(
+    tmp_path: Path,
+) -> None:
+    # The folder is a plain file: listing it fails with something else than "missing".
+    (tmp_path / "stories").write_bytes(b"not a folder")
+    store = LocalImageStore(tmp_path, folder="stories")
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.list_older_than(CUTOFF)
+
+    assert caught.value.code == MEDIA_UNAVAILABLE
