@@ -256,15 +256,18 @@ def _queue(
 # --- history -----------------------------------------------------
 
 
-def test_tg81_c8_the_revision_is_the_single_head_and_follows_the_previous_head() -> (
-    None
-):
+def test_tg81_c8_the_revision_follows_the_previous_head_in_a_linear_history() -> None:
     script = ScriptDirectory.from_config(_alembic_config())
     migration = script.get_revision(NEW_REVISION)
 
     assert migration is not None
     assert migration.down_revision == PREVIOUS_HEAD
-    assert script.get_heads() == [NEW_REVISION]
+    # Later migrations (TG-68 event stories) hang from it: the history stays linear.
+    heads = script.get_heads()
+    assert len(heads) == 1
+    assert NEW_REVISION in {
+        rev.revision for rev in script.walk_revisions(base="base", head=heads[0])
+    }
 
 
 # --- existing rows -----------------------------------------------
