@@ -28,10 +28,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 NEW_REVISION = "a3f1c9d2b845"
-# It first hung from 73b992c432d4, then from TG-96 (f1a96c3d2b40), like the LWW
-# migration of TG-66 (f3c6a9d2e481): two heads once both reached develop, so it now
-# follows the last one of develop.
-PREVIOUS_HEAD = "f3c6a9d2e481"
+# It first hung from 73b992c432d4, then from TG-96 (f1a96c3d2b40), then from the LWW
+# migration of TG-66 (f3c6a9d2e481), then from the follows one of
+# TG-62 (a7d2f4c8b913), like the report image one of TG-741 (a4d81c6e7f20): two heads,
+# so it now follows the last one of develop.
+PREVIOUS_HEAD = "a4d81c6e7f20"
 
 # Fixed identifiers of the committed rows (revision before the migration).
 SEED_USER_A = "00000000-0000-4000-8000-0000000081a1"
