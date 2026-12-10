@@ -694,6 +694,33 @@
       }
     }
   },
+  "follows": {
+    "announce": {
+      "followed": "You are now following {{name}}",
+      "unfollowed": "You unfollowed {{name}}"
+    },
+    "counts": {
+      "followers_one": "{{count}} follower",
+      "followers_other": "{{count}} followers",
+      "following_one": "{{count}} following",
+      "following_other": "{{count}} following"
+    },
+    "follow": {
+      "a11y": "Follow {{name}}",
+      "label": "Follow"
+    },
+    "pending": "It will be sent when you're back online",
+    "retry": "Try again",
+    "unavailable": "We could not load who you follow: the button is off until it loads.",
+    "unfollow": {
+      "a11y": "Unfollow {{name}}",
+      "cancel": "Cancel",
+      "confirm": "Unfollow",
+      "confirmMessage": "You can follow this account again whenever you like.",
+      "confirmTitle": "Unfollow {{name}}?",
+      "label": "Unfollow"
+    }
+  },
   "home": {
     "apodLink": "Picture of the day",
     "mapLink": "Events map",

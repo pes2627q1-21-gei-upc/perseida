@@ -694,6 +694,33 @@
       }
     }
   },
+  "follows": {
+    "announce": {
+      "followed": "Ahora sigues a {{name}}",
+      "unfollowed": "Has dejado de seguir a {{name}}"
+    },
+    "counts": {
+      "followers_one": "{{count}} seguidor",
+      "followers_other": "{{count}} seguidores",
+      "following_one": "{{count}} seguido",
+      "following_other": "{{count}} seguidos"
+    },
+    "follow": {
+      "a11y": "Seguir a {{name}}",
+      "label": "Seguir"
+    },
+    "pending": "Se enviará cuando haya conexión",
+    "retry": "Inténtalo de nuevo",
+    "unavailable": "No se ha podido saber a quién sigues: el botón está desactivado hasta que se cargue.",
+    "unfollow": {
+      "a11y": "Dejar de seguir a {{name}}",
+      "cancel": "Cancelar",
+      "confirm": "Dejar de seguir",
+      "confirmMessage": "Podrás volver a seguir esta cuenta cuando quieras.",
+      "confirmTitle": "¿Dejar de seguir a {{name}}?",
+      "label": "Dejar de seguir"
+    }
+  },
   "home": {
     "apodLink": "Imagen del día",
     "mapLink": "Mapa de eventos",
