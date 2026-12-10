@@ -1,9 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppError } from '../../../shared/errors';
+import { AppError, errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/theme';
 import {
   Avatar,
@@ -25,6 +33,8 @@ interface Props {
   /** Whose followers and followed are listed. */
   userId: string;
   initialTab: FollowListKind;
+  /** Told when the person presses a tab (not on the first render), so the route can write it. */
+  onTabChange?: (tab: FollowListKind) => void;
   onBack: () => void;
 }
 
@@ -33,10 +43,10 @@ interface Props {
  * (it opens the quick card) and the follow button; the pages arrive at the end of the list. It
  * needs a connection: without one it says so instead of showing an empty list.
  */
-export function FollowListScreen({ userId, initialTab, onBack }: Props) {
+export function FollowListScreen({ userId, initialTab, onTabChange, onBack }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<FollowListKind>(initialTab);
   const [barBottom, setBarBottom] = useState(0);
@@ -45,7 +55,7 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
 
   const texts = {
     loadingLabel: t('follows.list.loading'),
-    retry: t('profile.retry'),
+    retry: t('follows.list.retry'),
     retryHint: t('follows.list.retryHint'),
   };
   const retry = list.error?.retryable ? () => void list.refetch() : undefined;
@@ -61,7 +71,10 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
         testID="follow-tabs"
         accessibilityLabel={t('follows.list.tabsLabel')}
         value={tab}
-        onChange={setTab}
+        onChange={(next) => {
+          setTab(next);
+          onTabChange?.(next);
+        }}
         options={[
           { value: 'followers', label: t('follows.list.tabs.followers') },
           { value: 'following', label: t('follows.list.tabs.following') },
@@ -70,8 +83,30 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
     </View>
   );
 
+  const offlineText = t('follows.list.offline');
+  const hasRows = list.items.length > 0;
+  // The footer messages of a list that already has rows.
+  const pageError = list.isError && hasRows ? list.error : undefined;
+  const pageErrorText = pageError
+    ? errorMessage(t, pageError.code, pageError.retryable)
+    : undefined;
+  // Without connection at the end of the list the next page waits: say it, the rows stay.
+  const pageWaits = !list.isError && hasRows && list.hasNextPage && list.fetchStatus === 'paused';
+  const emptyText =
+    !list.isError && !list.isPending && !hasRows
+      ? t(`follows.list.${isOwn ? 'emptyOwn' : 'empty'}.${tab}`)
+      : undefined;
+  const fullOffline = list.isError && !hasRows && list.error.kind === 'network';
+  const announcement =
+    emptyText ?? (fullOffline || pageWaits ? offlineText : (pageErrorText ?? undefined));
+  useEffect(() => {
+    // Android reads the live region by itself; iOS needs an explicit announcement.
+    if (announcement && Platform.OS === 'ios')
+      AccessibilityInfo.announceForAccessibility(announcement);
+  }, [announcement]);
+
   let content;
-  if (list.isError && list.error.kind === 'network') {
+  if (fullOffline) {
     // Without connection the list is neither empty nor broken: it just needs one.
     content = (
       <View style={[styles.status, padding]}>
@@ -82,7 +117,7 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
               accessibilityLiveRegion="polite"
               style={styles.statusText}
             >
-              {t('follows.list.offline')}
+              {offlineText}
             </Text>
             {retry && (
               <GelButton label={texts.retry} accessibilityHint={texts.retryHint} onPress={retry} />
@@ -91,7 +126,7 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
         </GlassPanel>
       </View>
     );
-  } else if (list.isError) {
+  } else if (list.isError && !hasRows) {
     content = (
       <StatusPanel
         state="error"
@@ -102,38 +137,68 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
     );
   } else if (list.isPending) {
     content = <StatusPanel state="loading" texts={texts} />;
-  } else if (list.items.length === 0) {
+  } else if (emptyText) {
     content = (
       <View style={[styles.status, padding]}>
         <GlassPanel>
           <Text accessibilityLiveRegion="polite" style={styles.statusText}>
-            {t(`follows.list.${isOwn ? 'emptyOwn' : 'empty'}.${tab}`)}
+            {emptyText}
           </Text>
         </GlassPanel>
       </View>
     );
   } else {
+    let footer;
+    if (list.isFetchingNextPage) {
+      footer = (
+        <ActivityIndicator
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={t('follows.list.loadingMore')}
+          color={theme.colors.text.primary}
+        />
+      );
+    } else if (pageErrorText) {
+      footer = (
+        <View style={styles.statusBody}>
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={styles.statusText}
+          >
+            {pageErrorText}
+          </Text>
+          {pageError?.retryable && (
+            <GelButton
+              label={texts.retry}
+              accessibilityHint={texts.retryHint}
+              onPress={() => void list.fetchNextPage()}
+            />
+          )}
+        </View>
+      );
+    } else if (pageWaits) {
+      footer = (
+        <Text accessibilityLiveRegion="polite" style={styles.statusText}>
+          {offlineText}
+        </Text>
+      );
+    }
     content = (
       <FlatList
         testID="follow-list"
         accessibilityRole="list"
-        accessibilityLabel={t('follows.list.label')}
+        accessibilityLabel={t(`follows.list.label.${tab}`)}
         data={list.items}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <FollowRow item={item} />}
+        renderItem={({ item }) => <FollowRow item={item} styles={styles} />}
         onEndReached={() => {
           // Not cancelling the page in flight: several events of the end of the list ask once.
-          if (list.hasNextPage && !list.isFetchingNextPage)
+          // After a failure it waits for the retry button: asking again would loop.
+          if (list.hasNextPage && !list.isFetchingNextPage && !list.isError)
             void list.fetchNextPage({ cancelRefetch: false });
         }}
-        ListFooterComponent={
-          list.isFetchingNextPage ? (
-            <ActivityIndicator
-              accessibilityLabel={t('follows.list.loadingMore')}
-              color={theme.colors.text.primary}
-            />
-          ) : undefined
-        }
+        ListFooterComponent={footer}
         contentContainerStyle={[styles.rows, padding]}
       />
     );
@@ -155,9 +220,8 @@ export function FollowListScreen({ userId, initialTab, onBack }: Props) {
   );
 }
 
-function FollowRow({ item }: { item: FollowListItem }) {
+function FollowRow({ item, styles }: { item: FollowListItem; styles: Styles }) {
   const { t } = useTranslation();
-  const styles = createStyles(useTheme());
   const name = item.display_name ?? t('profile.public.unknownUser');
   return (
     <GlassPanel>
@@ -171,6 +235,8 @@ function FollowRow({ item }: { item: FollowListItem }) {
     </GlassPanel>
   );
 }
+
+type Styles = ReturnType<typeof createStyles>;
 
 // Purely visual styles, all from theme tokens. They are left out of mutation testing on
 // purpose (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
