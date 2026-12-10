@@ -5,6 +5,9 @@ import { safeHttpsUrl } from '../security/safeUrl';
 import { useTheme } from '../theme';
 import { initialOf } from './initialOf';
 
+/** The letter takes this share of the side of the circle. */
+const LETTER_RATIO = 0.45;
+
 interface Props {
   /** Link of the picture; only a plain https one is shown (ADR-0024). */
   uri?: string | null;
@@ -22,6 +25,7 @@ interface Props {
 export function Avatar({ uri, name, size, testID }: Props) {
   const { colors, radii, typography } = useTheme();
   const [failed, setFailed] = useState(false);
+  const letterSize = Math.round(size * LETTER_RATIO);
   const picture = failed ? null : safeHttpsUrl(uri);
 
   return (
@@ -48,7 +52,15 @@ export function Avatar({ uri, name, size, testID }: Props) {
           style={styles.image}
         />
       ) : (
-        <Text style={[typography.title, { color: colors.brand }]}>{initialOf(name)}</Text>
+        <Text
+          style={[
+            typography.title,
+            // The letter grows with the circle, not with the fixed title size.
+            { fontSize: letterSize, lineHeight: letterSize * 1.2, color: colors.brand },
+          ]}
+        >
+          {initialOf(name)}
+        </Text>
       )}
     </View>
   );
