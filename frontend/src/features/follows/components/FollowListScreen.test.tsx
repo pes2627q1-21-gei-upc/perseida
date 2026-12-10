@@ -7,6 +7,7 @@
  */
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, mockUserProfile, problemResponse } from '../../../../__mocks__/profile';
@@ -478,6 +479,70 @@ describe('FollowListScreen: states (TG-62)', () => {
     expect(
       screen.queryByText('Les llistes de seguidors i seguits necessiten connexió.'),
     ).not.toBeOnTheScreen();
+  });
+});
+
+describe('FollowListScreen: announcements and names (TG-62, review fixes 6, 7 and 12)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('iOS is told about the empty list, as StatusPanel does with its messages (fix 6)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    pages.followers[''] = { items: [], next_cursor: null };
+
+    await renderScreen();
+
+    expect(await screen.findByText('Encara no hi ha seguidors')).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledWith('Encara no hi ha seguidors');
+  });
+
+  it('iOS is told that the lists need a connection (fix 6)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await setConnection(false);
+
+    await renderScreen();
+
+    await screen.findByText('Les llistes de seguidors i seguits necessiten connexió.');
+    expect(announce).toHaveBeenCalledWith(
+      'Les llistes de seguidors i seguits necessiten connexió.',
+    );
+  });
+
+  it('Android does not get an explicit announcement: its live region says it (fix 6)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    pages.followers[''] = { items: [], next_cursor: null };
+
+    await renderScreen();
+
+    await screen.findByText('Encara no hi ha seguidors');
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('the list is named after its tab, so the tab it belongs to is known (fix 7)', async () => {
+    await renderScreen();
+    expect(await screen.findByRole('list', { name: 'Llista de seguidors' })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Seguits' }));
+
+    expect(await screen.findByRole('list', { name: 'Llista de seguits' })).toBeOnTheScreen();
+    expect(screen.queryByRole('list', { name: 'Llista de seguidors' })).not.toBeOnTheScreen();
+  });
+
+  it('tells the route which tab was chosen, so the address says it (fix 12)', async () => {
+    const onTabChange = jest.fn();
+    await renderScreen({ onTabChange });
+    await screen.findByText('Marta Vidal');
+    expect(onTabChange).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Seguits' }));
+    await screen.findByText('Joan Pons');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Seguidors' }));
+
+    expect(onTabChange.mock.calls).toEqual([['following'], ['followers']]);
   });
 });
 
