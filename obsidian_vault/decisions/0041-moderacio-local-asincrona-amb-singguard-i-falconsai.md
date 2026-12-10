@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026); nota amb la comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (TG-101, #516, 04/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026); nota amb la comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (TG-101, #516, 04/12/2026); nota dels estats de moderació del domini (TG-81, #707, 05/12/2026); nota del worker de la cua (TG-81, #710, 07/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
@@ -27,7 +27,7 @@ Substitueix [[0007-moderacio-local-kev-4b-sincrona]].
 - **`flagged`:** passa a revisió humana. No es difon, no es rebutja automàticament i el compte no canvia.
 - **Servei no disponible** (timeout, error o resposta invàlida): no s'aprova mai per defecte; l'avaluació es reintenta sense duplicats, també després de reiniciar l'API.
 - **Imatge:** espera a la cua persistent i no es publica sense avaluar (s'integra a TG-68).
-- **Xat:** TG-81 modificarà el flux d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] (i l'enviament del xat directe, [[0034-outbox-xat-directe]]). Fins llavors el codi no canvia.
+- **Xat:** TG-81 modificarà el flux d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] (i l'enviament del xat directe, [[0034-outbox-xat-directe]]). Des de la tasca 3/8 (07/12/2026) el xat i les publicacions es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Des de la 4/8 hi ha el worker i des de la 5/8 només es difon i es mostra als altres el contingut aprovat (vegeu les notes de sota).
 - Límits previstos del contenidor: `cpus: 1.0`, `mem_limit: 2300m`.
 
 El contracte HTTP i l'estructura del servei són a [[moderation]]. El servei és un paquet pla, sense capes hexagonals: excepció a [[0004-arquitectura-hexagonal-i-tdd-al-domini]] i [[0016-ports-i-entitats-riques-al-domini]] perquè és un microservei a part.
@@ -75,6 +75,20 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 > [!note] Llicència de Falconsai comprovada (04/12/2026, TG-101 #516)
 > Posterior a la llista de dalt. A l'API i la fitxa de Hugging Face (revisió `96cb0d0342c7afb80cab76ecc58b265fa44da256`) les metadades declaren `license: apache-2.0`; el repositori del model no té cap fitxer `LICENSE` ni `NOTICE`; la fitxa diu que s'ha ajustat amb un conjunt propietari d'unes 80.000 imatges, no publicat; el model base que cita, `google/vit-base-patch16-224-in21k`, també declara apache-2.0 (revisió d'aquell dia, no fixada). **No és una revisió legal.** La decisió d'aquesta ADR no canvia. Detall a [[moderation#Llicències]].
 
+> [!note] Estats de moderació del domini (05/12/2026, TG-81 #707)
+> Posterior a la llista de dalt. Decisions de la persona responsable a la tasca 1/8 de TG-81:
+> - **Sense estat `rejected`:** el contingut és `pending`, `approved` o `in_review`, i res no es rebutja automàticament. Resol la part «si el contingut es rebutja» de «Pendent de decidir».
+> - **Edició d'una publicació aprovada:** és una revisió pendent amb versió. Es continua mostrant el text aprovat fins que la revisió s'aprova; una edició nova la substitueix i tornar al text aprovat la descarta. Cada canvi puja la versió i el veredicte d'una versió antiga s'ignora.
+> - **Edició de contingut no aprovat:** si la publicació (o la seva revisió) és `pending` o `in_review`, el text nou substitueix el marcat i torna a `pending`. És intencionat: el text marcat ja no és el contingut, ningú més no el veu i el nou passa pel model; si també es marca, torna a revisió.
+>
+> La decisió d'aquesta ADR no canvia. Detall a [[model-de-domini#Estats de moderació del contingut (TG-81)]].
+
+> [!note] Worker de la cua (07/12/2026, TG-81 #710)
+> Posterior a la llista de dalt. El worker de TG-81 modera també la imatge de les publicacions (TG-96), no a TG-68: primer el text i, si és `allow`, la imatge. Amb l'ajust `MODERATION_ENABLED` (`false` per defecte) el worker aprova sense avaluar: és l'estat de producció fins que hi hagi la cua de revisió humana. La decisió d'aquesta ADR no canvia. Detall a [[model-de-domini#Worker de la cua (TG-81, tasca 4/8)]].
+
+> [!note] Difusió i lectures (07/12/2026, TG-81 #711)
+> Posterior a la llista de dalt. El worker difon el missatge del xat d'esdeveniment o de sortida quan l'aprova (*best effort*), l'outbox del directe espera el veredicte, i les lectures i les denúncies mostren als altres només l'aprovat; l'autora veu el seu contingut en qualsevol estat. La decisió d'aquesta ADR no canvia. Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
+
 ## Conseqüències
 
 ### Positives
@@ -98,7 +112,8 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 ## Pendent de decidir
 
 - Qui revisa, en quin termini i amb quina US es fa la cua de revisió. La moderació no s'activa a producció sense aquesta cua.
-- Què veu l'autor mentre està pendent o en revisió, i si el contingut es rebutja.
+- Què veu l'autor mentre està pendent o en revisió.
+- ~~Si el contingut es rebutja.~~ **Resolt** (05/12/2026, TG-81 #707): el contingut marcat no es rebutja automàticament, passa a revisió humana. Vegeu la nota «Estats de moderació del domini», més amunt.
 - Quants reintents es fan i què passa quan s'esgoten.
 - Si s'accepta la qualitat de text mesurada i quin mínim s'exigeix.
 

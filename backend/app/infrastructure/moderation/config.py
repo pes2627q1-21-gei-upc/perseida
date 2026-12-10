@@ -47,6 +47,8 @@ class ModerationSettings(BaseSettings):
     moderation_url: str = "http://moderation:8000"  # NOSONAR
     # Proposed value, not validated (vault: arquitectura/components/moderation).
     moderation_timeout_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
+    # TG-81: off (default) approves what is queued without calling the service.
+    moderation_enabled: bool = False
 
     @field_validator("moderation_url")
     @classmethod

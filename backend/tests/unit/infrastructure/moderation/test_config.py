@@ -14,6 +14,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(ModerationSettings.model_config, "env_file", None)
     monkeypatch.delenv("MODERATION_URL", raising=False)
     monkeypatch.delenv("MODERATION_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.delenv("MODERATION_ENABLED", raising=False)
 
 
 def test_tg101_settings_default_to_the_internal_service() -> None:
@@ -182,3 +183,18 @@ def test_tg101_settings_error_does_not_quote_the_rejected_url(
     message = str(raised.value)
     assert url not in message
     assert password not in message
+
+
+def test_tg81_moderation_is_off_by_default() -> None:
+    # TG-81 criteri 4: with it off the worker approves without calling the service.
+    assert ModerationSettings().moderation_enabled is False
+
+
+@pytest.mark.parametrize(("value", "expected"), [("true", True), ("false", False)])
+def test_tg81_moderation_enabled_reads_the_environment(
+    monkeypatch: pytest.MonkeyPatch, value: str, expected: bool
+) -> None:
+    # TG-81 criteris 4, 5 i 6: MODERATION_ENABLED=true turns the service on.
+    monkeypatch.setenv("MODERATION_ENABLED", value)
+
+    assert ModerationSettings().moderation_enabled is expected

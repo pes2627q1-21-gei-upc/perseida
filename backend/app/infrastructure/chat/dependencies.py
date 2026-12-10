@@ -7,7 +7,6 @@ from starlette.requests import HTTPConnection
 from app.application.chat.chat_service import ChatService
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.chat.config import ChatSettings
-from app.infrastructure.chat.moderator import ApproveAllModerator
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
 from app.infrastructure.chat.repository import SqlChatRepository
 from app.infrastructure.chat.republish_guard import RedisRepublishGuard
@@ -38,7 +37,6 @@ def get_chat_service(conn: HTTPConnection, settings: ChatSettingsDep) -> ChatSer
             settings.chat_rate_limit_messages,
             settings.chat_rate_limit_window_seconds,
         ),
-        ApproveAllModerator(),
         RedisPubSub(state.redis),
         RedisRepublishGuard(state.redis),
         outing_participants=SqlOutingParticipantRepository(state.session_factory),

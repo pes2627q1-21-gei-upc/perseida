@@ -11,7 +11,7 @@ etiquetes: [adr, xat, postgres, redis, outbox]
 # ADR-0034 · Outbox transaccional per al xat directe
 
 > [!info] Actualització (TG-101, 03/12/2026)
-> [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]: quan TG-81 connecti el moderador real, un missatge directe pendent o marcat no es difondrà. L'encaix amb l'outbox es defineix a TG-81.
+> [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]: quan TG-81 connecti el moderador real, un missatge directe pendent o marcat no es difondrà. L'encaix amb l'outbox el defineix TG-81 a la tasca 5/8: les entrades de missatges `pending` no entren al lot, només es lliura i es notifica l'aprovat, i un missatge `in_review` es tanca com a lliurat sense lliurar ni push ([[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]]).
 
 ## Context
 

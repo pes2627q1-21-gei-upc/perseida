@@ -298,6 +298,16 @@ La API no arranca sin `NASA_API_KEY`. En producción viene del secret de GitHub 
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise solo sirve HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Tiempo de espera de cada petición (el que recomienda Spotwise) |
 
+## Worker y cliente de moderación (TG-81, TG-101)
+
+La API arranca un worker de moderación (`app/application/moderation/worker.py`) como tarea del `lifespan`. Saca la cola `moderation_queue` de uno en uno, por orden de llegada, y aplica el veredicto del servicio interno `moderation` (cliente en `app/infrastructure/moderation`). Con `MODERATION_ENABLED=false` (por defecto, y en producción hasta que exista la cola de revisión humana) aprueba el contenido encolado sin llamar al servicio. Encendido, es fail-closed: nada se aprueba sin veredicto. Los logs no llevan contenido. Contrato y comportamiento: `obsidian_vault/arquitectura/components/moderation.md` y `obsidian_vault/arquitectura/model-de-domini.md`.
+
+| Variable | Por defecto | Significado |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | URL base `http` o `https`. Se rechazan al cargar los ajustes: puerto o host inválido, puerto 0, query, fragmento, credenciales o un espacio inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Plazo total de una petición, sin la espera del turno. Positivo y finito; el valor aún no está validado |
+| `MODERATION_ENABLED` | `false` | `true` evalúa el contenido encolado con el servicio `moderation`; `false` lo aprueba sin llamar al servicio |
+
 ## Evaluación de la moderación de texto (TG-101)
 
 `scripts/evaluate_moderation.py` envía de una en una las frases de `tests/moderation_dataset/text.jsonl` al servicio `moderation` y escribe un informe en Markdown con las detecciones y los falsos positivos por idioma y grupo. Se ejecuta a mano, nunca en la CI, con el servicio en marcha.
@@ -477,7 +487,7 @@ Chat por evento astronómico ([ADR-0033](../obsidian_vault/decisions/0033-xat-pe
 
 Cada mensaje tiene `id`, `room_id`, `author {id, name}`, `text` (ya limpio por el servidor) y `sent_at`; `author.name` es el nombre del perfil (puede ser `null`) y nunca el correo.
 
-**Sala del WebSocket.** `chat:event:<event_id>` (el UUID en forma canónica), en el canal de Redis `room:chat:event:<event_id>`. El cliente envía `subscribe` y después `message` con `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canónico, generado una sola vez por mensaje y reutilizado en cada reintento) es obligatorio. El servidor responde con el ack `{id, sent_at}` del mensaje guardado y envía el mensaje completo al resto de suscriptores de la sala (el emisor no lo recibe otra vez). Errores: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (máximo 1000 caracteres una vez limpio), `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT` (la misma clave con otra sala u otro texto) y `PUBSUB_UNAVAILABLE` (el mensaje está guardado pero no se pudo publicar; reintentar con la misma clave lo publica de nuevo). Cuando la usuaria se da de baja del evento, el servidor envía un frame `unsubscribe` de la sala.
+**Sala del WebSocket.** `chat:event:<event_id>` (el UUID en forma canónica), en el canal de Redis `room:chat:event:<event_id>`. El cliente envía `subscribe` y después `message` con `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canónico, generado una sola vez por mensaje y reutilizado en cada reintento) es obligatorio. El servidor responde con el ack `{id, sent_at}` del mensaje guardado y envía el mensaje completo al resto de suscriptores de la sala (el emisor no lo recibe otra vez). Errores: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (máximo 1000 caracteres una vez limpio), `CHAT_IDEMPOTENCY_CONFLICT` (la misma clave con otra sala u otro texto) y `PUBSUB_UNAVAILABLE` (el mensaje está guardado pero no se pudo publicar; reintentar con la misma clave lo publica de nuevo). Cuando la usuaria se da de baja del evento, el servidor envía un frame `unsubscribe` de la sala.
 
 **Flujo de un mensaje.** Comprobación del evento y de la suscripción, limpieza del texto, comprobación de idempotencia, límite de frecuencia, moderación, guardado, publicación y ack; se detiene en el primer error. El moderador es provisional (lo aprueba todo) hasta #81.
 

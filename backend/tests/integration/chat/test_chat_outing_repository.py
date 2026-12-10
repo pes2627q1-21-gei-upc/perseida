@@ -47,6 +47,7 @@ from app.domain.outings.errors import OUTING_NOT_FOUND
 from app.domain.outings.models import Outing
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.location import Location
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.chat.repository import SqlChatRepository
 from app.infrastructure.events.subscription_repository import (
@@ -102,6 +103,12 @@ COUNT_ROOMS_OF_OUTING = text(
 COUNT_ROOMS = text("SELECT count(*) FROM chat_rooms")
 COUNT_MESSAGES_OF_ROOM = text(
     "SELECT count(*) FROM chat_messages WHERE room_id = :room"
+)
+
+# TG-81 (#709): the queue row of a message, with the version of a message (1).
+QUEUED_CHAT_MESSAGE = text(
+    "SELECT count(*) FROM moderation_queue"
+    " WHERE content_type = 'chat_message' AND content_id = :id AND version = 1"
 )
 
 
@@ -320,7 +327,7 @@ async def test_tg668_r6_messages_of_an_outing_room_are_stored_and_paged_apart(
     for message in (older, newer, _message(event_room, author, NOW, "esdeveniment")):
         await repo.add_message(message)
 
-    page = await repo.page(outing_room.id, None, 50)
+    page = await repo.page(outing_room.id, None, 50, author.id)
 
     assert page.messages == [newer, older]
     assert page.next_cursor is None
@@ -354,7 +361,11 @@ async def test_tg668_r8_the_list_holds_event_and_outing_rooms_by_last_message(
     event_room = await repo.get_or_create_room(RoomTarget.event(event_id))
     outing_room = await repo.get_or_create_room(RoomTarget.outing(my_outing.id))
     silent_room = await repo.get_or_create_room(RoomTarget.outing(silent_outing.id))
-    event_last = _message(event_room, other, NOW + timedelta(minutes=1), "event")
+    # Approved: the other's message is the last one I see only once approved
+    # (TG-81, #711).
+    event_last = _message(
+        event_room, other, NOW + timedelta(minutes=1), "event"
+    ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
     outing_last = _message(outing_room, me, NOW + timedelta(minutes=2), "outing")
     for message in (event_last, outing_last):
         await repo.add_message(message)
@@ -458,3 +469,20 @@ async def test_tg740_the_room_of_a_hidden_outing_is_not_listed(
     summaries = await repo.list_rooms_of(me.id)
 
     assert [s.room for s in summaries] == [visible_room]
+
+
+async def test_tg81_t3_a_message_of_an_outing_room_is_queued_for_moderation(
+    repo: ChatRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    # TG-81 (#709): the room of an outing queues its messages like the one of an event
+    author = await _user(sessions)
+    room = await repo.get_or_create_room(
+        RoomTarget.outing((await _outing(sessions, author)).id)
+    )
+    message = _message(room, author, NOW)
+
+    await repo.add_message(message)
+
+    assert await _count(engine, QUEUED_CHAT_MESSAGE, id=message.id) == 1

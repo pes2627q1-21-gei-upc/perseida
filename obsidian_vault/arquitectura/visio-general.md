@@ -36,12 +36,12 @@ flowchart LR
     subgraph VIRTECH[Virtech server - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, serves media + admin SPA]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>SingGuard + Falconsai, sense connectar i no a producció]
+        MOD[moderation<br/>SingGuard + Falconsai, no a producció]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(media volume)]
         NPM -- proxy_pass --> API
-        API -. planned: async moderation .-> MOD
+        API -. async moderation worker, off in production .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL

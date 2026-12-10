@@ -47,6 +47,9 @@ from app.infrastructure.outings.tables import (  # noqa: E402, F401
     OutingParticipantRow,
     OutingRow,
 )
+from app.infrastructure.persistence.moderation_queue import (  # noqa: E402, F401
+    ModerationQueueRow,
+)
 from app.infrastructure.posts.tables import PostRow  # noqa: E402, F401
 from app.infrastructure.quiz.tables import (  # noqa: E402, F401
     QuizAnswerRow,

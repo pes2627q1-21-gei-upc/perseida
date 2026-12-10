@@ -73,6 +73,7 @@ const message = {
   text: 'Hola',
   sent_at: '2026-11-22T12:00:00Z',
   hidden: false,
+  moderation_status: 'approved' as const,
 };
 const page = (messages: (typeof message)[], next_cursor: string | null = null) => ({
   messages,

@@ -11,7 +11,6 @@ from app.application.shared.error_codes import PUBSUB_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.direct_chat.models import DirectMessage
 from app.infrastructure.chat.dependencies import ChatSettingsDep
-from app.infrastructure.chat.moderator import ApproveAllModerator
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.repository import (
@@ -46,7 +45,6 @@ def get_direct_chat_service(
             settings.chat_rate_limit_messages,
             settings.chat_rate_limit_window_seconds,
         ),
-        ApproveAllModerator(),
         _UnavailableBroadcaster(),
         build_push_notifier(state.push_service, factory),
     )
