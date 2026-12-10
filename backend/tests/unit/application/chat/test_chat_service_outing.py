@@ -3,7 +3,7 @@
 The service is generalised, not duplicated: a ``RoomTarget`` (event or outing)
 picks the access check (``EventSubscriptions.is_subscribed`` or
 ``OutingParticipation.is_participant``) and the pub/sub room; every other flow
-(rate limit, moderation, idempotency, history) is the one of the event.
+(rate limit, idempotency, history) is the one of the event.
 """
 
 import json
@@ -18,11 +18,11 @@ from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import CHAT_IDEMPOTENCY_CONFLICT, CHAT_INVALID_LIMIT
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
 from app.domain.shared.errors import (
-    BusinessRuleViolation,
     ConflictError,
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.chat import ChatFakes
 
 
@@ -38,7 +38,7 @@ def target(env: ChatFakes) -> RoomTarget:
 
 @pytest.fixture
 def service(env: ChatFakes) -> ChatService:
-    return ChatService(env, env, env, env, env, env, outing_participants=env)
+    return ChatService(env, env, env, env, env, outing_participants=env)
 
 
 async def _send(
@@ -66,17 +66,8 @@ async def test_tg668_send_flow_of_an_outing_checks_the_participation(
 
     assert message.text == "hola"
     assert message.room_id == env.outing_room.id
-    assert env.calls == [
-        "outing",
-        "participant",
-        "room",
-        "find",
-        "rate",
-        "moderate",
-        "save",
-        "publish",
-        "mark",
-    ]
+    # TG-81 (#711): not published at send; the worker fans it out once approved
+    assert env.calls == ["outing", "participant", "room", "find", "rate", "save"]
     assert "subscription" not in env.calls
     assert env.messages == [message]
 
@@ -90,10 +81,29 @@ async def test_tg668_the_flow_of_an_event_does_not_ask_for_participation(
     assert env.calls[:3] == ["event", "subscription", "room"]
 
 
+def _approved_in_outing(env: ChatFakes) -> ChatMessage:
+    """A message of ``env.user`` in the room of the outing, already approved by
+    the worker (TG-81, #711) and not published in the cooldown."""
+    message = ChatMessage(
+        id=uuid.uuid7(),
+        room_id=env.outing_room.id,
+        author=ChatAuthor(id=env.user, name=None),
+        client_message_id=uuid.uuid4(),
+        text="hola",
+        sent_at=datetime.now(UTC) - timedelta(minutes=1),
+        moderation_status=ModerationStatus.APPROVED,
+    )
+    env.messages.append(message)
+    return message
+
+
 async def test_tg668_the_message_is_published_in_the_room_of_the_outing(
     service: ChatService, env: ChatFakes, target: RoomTarget
 ) -> None:
-    message = await _send(service, env, target, origin="conn-1")
+    # TG-81 (#711): at send, only the retry of an approved message is published
+    message = _approved_in_outing(env)
+
+    await _send(service, env, target, key=message.client_message_id, origin="conn-1")
 
     room = f"chat:outing:{env.outing}"
     assert env.channels == [f"room:{room}"]
@@ -101,23 +111,34 @@ async def test_tg668_the_message_is_published_in_the_room_of_the_outing(
     assert envelope["from"] == "conn-1"
     assert envelope["frame"]["type"] == "message"
     assert envelope["frame"]["room"] == room
-    assert envelope["frame"]["payload"] == message.model_dump(
-        mode="json", exclude={"client_message_id", "hidden"}
-    )
+    assert envelope["frame"]["payload"] == {
+        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
 
 
 async def test_tg668_an_outing_and_an_event_with_the_same_uuid_publish_apart(
     env: ChatFakes,
 ) -> None:
     # The channel comes from the kind of the target, not from a hard-coded prefix.
+    # TG-81 (#711): the worker's publisher fans out the approved messages.
     same = uuid.uuid7()
     env.event = env.outing = same
     env.room = env.room.model_copy(update={"event_id": same})
     env.outing_room = env.outing_room.model_copy(update={"outing_id": same})
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    from app.application.chat.chat_service import ApprovedMessagePublisher
 
-    await _send(service, env, RoomTarget.event(same))
-    await _send(service, env, RoomTarget.outing(same))
+    service = ChatService(env, env, env, env, env, outing_participants=env)
+    publisher = ApprovedMessagePublisher(env, env)
+    of_event = await _send(service, env, RoomTarget.event(same))
+    of_outing = await _send(service, env, RoomTarget.outing(same))
+    env.messages[:] = [
+        m.model_copy(update={"moderation_status": ModerationStatus.APPROVED})
+        for m in env.messages
+    ]
+
+    await publisher.publish(of_event.id)
+    await publisher.publish(of_outing.id)
 
     assert env.channels == [f"room:chat:event:{same}", f"room:chat:outing:{same}"]
 
@@ -221,16 +242,15 @@ async def test_tg668_the_rate_limit_applies_to_the_outing_room(
     assert not env.messages and not env.published
 
 
-async def test_tg668_the_moderation_applies_to_the_outing_room(
+async def test_tg81_a_message_of_the_outing_is_stored_pending_without_moderation(
     service: ChatService, env: ChatFakes, target: RoomTarget
 ) -> None:
-    env.approved = False
+    # TG-81 (#709): tambe a la sala d'una sortida el missatge es desa pending
+    message = await _send(service, env, target)
 
-    with pytest.raises(BusinessRuleViolation) as error:
-        await _send(service, env, target)
-
-    assert error.value.code == "CHAT_MESSAGE_REJECTED"
-    assert not env.messages and not env.published
+    assert message.moderation_status is ModerationStatus.PENDING
+    assert env.messages == [message]
+    assert env.published == []  # TG-81 (#711): the worker publishes it, approved
 
 
 async def test_tg668_an_empty_text_is_rejected_before_the_rate_limit(
@@ -245,10 +265,12 @@ async def test_tg668_an_empty_text_is_rejected_before_the_rate_limit(
 async def test_tg668_a_publish_failure_keeps_the_message_of_the_outing(
     service: ChatService, env: ChatFakes, target: RoomTarget
 ) -> None:
+    # TG-81 (#711): the publish at send is the one of the retry of an approved one
+    key = _approved_in_outing(env).client_message_id
     env.fail_publish = True
 
     with pytest.raises(ExternalServiceError) as error:
-        await _send(service, env, target)
+        await _send(service, env, target, key=key)
 
     assert error.value.code == "PUBSUB_UNAVAILABLE"
     assert len(env.messages) == 1
@@ -265,8 +287,9 @@ async def test_tg668_an_identical_retry_in_the_outing_room_is_not_stored_again(
 
     assert second.id == first.id
     assert env.messages == [first]
-    assert env.calls == ["outing", "participant", "room", "find", "recent"]
-    assert len(env.published) == 1
+    # TG-81 (#711): still pending: neither published nor the guard asked
+    assert env.calls == ["outing", "participant", "room", "find"]
+    assert env.published == []
 
 
 async def test_tg668_the_same_key_for_another_room_is_an_idempotency_conflict(

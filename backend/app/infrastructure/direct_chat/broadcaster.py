@@ -29,6 +29,8 @@ class DirectMessagePubSubBroadcaster:
     ) -> int:
         # A live message is never hidden (TG-740): the frame keeps its fields.
         data = message.model_dump(mode="json", exclude={"client_message_id", "hidden"})
+        # TG-81: only an approved message is delivered; the dump excludes the status
+        data["moderation_status"] = message.moderation_status.value
         frame = Frame(type=FrameType.DM_MESSAGE, payload=data)
         envelope = json.dumps(
             {"from": origin, "frame": frame.model_dump(mode="json", exclude_none=True)}

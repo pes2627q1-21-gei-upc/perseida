@@ -128,41 +128,6 @@ def test_post_text_drops_dangerous_control_characters_including_nul() -> None:
     assert post.text == "Cometa visible a simple vista!"
 
 
-# --- Edició de la publicació (TG-628 criteri 3) ---
-
-
-def test_post_edit_updates_text_and_sets_edited_at() -> None:
-    # TG-628 criteri 3: edita el text i desa edited_at
-    post = _post(text="Versió inicial")
-    assert post.edited_at is None
-
-    before = datetime.now(UTC)
-    updated = post.edit("Versió actualitzada")
-    after = datetime.now(UTC)
-
-    # Nova instància immutable
-    assert updated is not post
-    assert updated.id == post.id
-    assert updated.event_id == post.event_id
-    assert updated.author == post.author
-    assert updated.created_at == post.created_at
-    assert updated.text == "Versió actualitzada"
-    assert updated.edited_at is not None
-    assert before <= updated.edited_at <= after
-
-
-def test_post_edit_validates_new_text() -> None:
-    post = _post(text="Inicial")
-
-    with pytest.raises(ValidationError) as exc:
-        post.edit("")
-    assert exc.value.code == POST_TEXT_EMPTY
-
-    with pytest.raises(ValidationError) as exc:
-        post.edit("z" * (POST_MAX_LENGTH + 1))
-    assert exc.value.code == POST_TEXT_TOO_LONG
-
-
 # --- Immutabilitat dels Value Objects ---
 
 
@@ -213,7 +178,7 @@ def test_tg96_editing_a_post_changes_the_text_and_keeps_the_image() -> None:
         event_id=EVENT_ID, author=_author(), text="Lluna", image_path="posts/a.jpg"
     )
 
-    edited = post.edit("Lluna plena")
+    edited = post.submit_edit("Lluna plena")
 
     assert edited.text == "Lluna plena"
     assert edited.image_path == "posts/a.jpg"

@@ -365,6 +365,7 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
       text: 'Hola',
       sent_at: ACK.sent_at,
       hidden: false,
+      moderation_status: 'pending',
     });
   });
 

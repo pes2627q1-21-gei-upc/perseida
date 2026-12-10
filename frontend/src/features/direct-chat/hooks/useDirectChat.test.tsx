@@ -20,6 +20,7 @@ const message = (id: string) => ({
   text: 'Hola',
   sent_at: '2026-11-22T12:00:00Z',
   hidden: false,
+  moderation_status: 'approved' as const,
 });
 const first = { messages: [message('new')], next_cursor: 'cursor-1' };
 const second = { messages: [message('older')], next_cursor: null };
@@ -33,6 +34,7 @@ const asChat = (page: { messages: (typeof first)['messages']; next_cursor: strin
     text: m.text,
     sent_at: m.sent_at,
     hidden: m.hidden,
+    moderation_status: m.moderation_status,
   })),
 });
 let client: QueryClient;

@@ -12,7 +12,6 @@ from app.domain.chat.errors import (
     CHAT_IDEMPOTENCY_CONFLICT,
     CHAT_INVALID_CURSOR,
     CHAT_INVALID_LIMIT,
-    CHAT_MESSAGE_REJECTED,
     CHAT_MESSAGE_TOO_LONG,
     MESSAGE_MAX_LENGTH,
     PAGE_MAX_LIMIT,
@@ -34,11 +33,11 @@ from app.domain.chat.ports import (
 )
 from app.domain.realtime.models import Frame, FrameType, room_channel
 from app.domain.shared.errors import (
-    BusinessRuleViolation,
     ConflictError,
     ValidationError,
 )
-from app.domain.shared.ports import MessageModerator, PubSub, SendRateLimiter
+from app.domain.shared.moderation import ModerationStatus
+from app.domain.shared.ports import PubSub, SendRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +52,6 @@ class ChatService:
         repository: ChatRepository,
         subscriptions: EventSubscriptions,
         limiter: SendRateLimiter,
-        moderator: MessageModerator,
         pubsub: PubSub,
         republish_guard: RepublishGuard,
         *,
@@ -67,7 +65,6 @@ class ChatService:
         self._subscriptions = subscriptions
         self._outing_participants = outing_participants
         self._limiter = limiter
-        self._moderator = moderator
         self._pubsub = pubsub
         self._republish_guard = republish_guard
 
@@ -90,7 +87,7 @@ class ChatService:
     ) -> ChatRoomSummary:
         """Return the room of the target, as in the list, with its latest message."""
         room = await self.get_or_create_room(user_id, target)
-        newest = await self._repository.page(room.id, None, 1)
+        newest = await self._repository.page(room.id, None, 1, user_id)
         return ChatRoomSummary(
             room=room, last_message=newest.messages[0] if newest.messages else None
         )
@@ -105,19 +102,25 @@ class ChatService:
         author_name: str | None,
         origin: str | None = None,
     ) -> ChatMessage:
-        """Store, moderate and fan out a message, idempotently.
+        """Store a pending message, queued for moderation, idempotently.
+
+        A new message is not fanned out here: the moderation worker does it once it
+        approves it (``ApprovedMessagePublisher``, TG-81).
 
         ``client_message_id`` is the sender's idempotency key, unique per author.
         A retry with the same key, room and cleaned text returns the stored
         message without rate limit, moderation or a new row, and republishes it
-        only if it was not published in the last ``REPUBLISH_COOLDOWN_SECONDS``
-        and moderation has not hidden it;
+        only if it is approved, moderation has not hidden it and it was not
+        published in the last ``REPUBLISH_COOLDOWN_SECONDS``;
         the same key for another room or text raises ``ConflictError``.
 
         ``author_name`` is the sender's profile name (``None`` if it has none).
 
-        ``origin`` is the id of the sender's connection (it is put in ``from`` of
-        the published envelope so that its own session does not echo it back).
+        ``origin`` is the id of the sender's connection. It only goes in ``from``
+        of the envelope when a retry republishes an approved message, so that the
+        sender's own session does not echo it. A new message is fanned out by the
+        moderation worker with no origin (``from: null``), so the sender's sessions
+        also receive it (the client deduplicates by ``id``).
         """
         room = await self.get_or_create_room(user_id, target)
         message = ChatMessage.create(
@@ -132,9 +135,11 @@ class ChatService:
         if existing is not None:
             if existing.room_id != room.id or existing.text != message.text:
                 raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
-            # A hidden message is never fanned out again (TG-740).
-            if existing.hidden or await self._was_published_recently(
-                user_id, client_message_id
+            # Only an approved, visible message is fanned out again (TG-740, TG-81).
+            if (
+                existing.moderation_status is not ModerationStatus.APPROVED
+                or existing.hidden
+                or await self._was_published_recently(user_id, client_message_id)
             ):
                 return existing
             await self._publish(existing, target, origin)
@@ -142,14 +147,10 @@ class ChatService:
             return existing
         if not await self._limiter.hit(user_id):
             raise RateLimitedError(RATE_LIMITED)
-        if not (await self._moderator.moderate(message.text)).approved:
-            raise BusinessRuleViolation(CHAT_MESSAGE_REJECTED)
         stored = await self._repository.add_message(message)
         if stored.room_id != message.room_id or stored.text != message.text:
             # A concurrent send won the key with another room or text.
             raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
-        await self._publish(stored, target, origin)
-        await self._mark_published(user_id, client_message_id)
         return stored
 
     async def _was_published_recently(
@@ -174,22 +175,7 @@ class ChatService:
     async def _publish(
         self, message: ChatMessage, target: RoomTarget, origin: str | None
     ) -> None:
-        """Fan the stored message out; on failure it stays stored (history)."""
-        room = target.room_name
-        frame = Frame(
-            type=FrameType.MESSAGE,
-            room=room,
-            # The key is only meaningful to its author: do not expose it needlessly.
-            # A live message is never hidden (TG-740): the frame keeps its fields.
-            payload=message.model_dump(
-                mode="json", exclude={"client_message_id", "hidden"}
-            ),
-        )
-        envelope = {"from": origin, "frame": frame.model_dump(mode="json")}
-        try:
-            await self._pubsub.publish(room_channel(room), json.dumps(envelope))
-        except ExternalServiceError as exc:
-            raise ExternalServiceError(PUBSUB_UNAVAILABLE) from exc
+        await publish_message(self._pubsub, message, target, origin)
 
     async def history(
         self,
@@ -206,7 +192,7 @@ class ChatService:
         if before is not None:
             sent_at, message_id = decode_cursor(before, CHAT_INVALID_CURSOR)
             cursor = ChatCursor(sent_at=sent_at, id=message_id)
-        page = await self._repository.page(room.id, cursor, limit)
+        page = await self._repository.page(room.id, cursor, limit, user_id)
         return ChatMessagePage(
             messages=page.messages,
             next_cursor=(
@@ -218,3 +204,41 @@ class ChatService:
 
     async def list_rooms(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:
         return await self._repository.list_rooms_of(user_id)
+
+
+async def publish_message(
+    pubsub: PubSub, message: ChatMessage, target: RoomTarget, origin: str | None
+) -> None:
+    """Fan the stored message out; on failure it stays stored (history)."""
+    room = target.room_name
+    frame = Frame(
+        type=FrameType.MESSAGE,
+        room=room,
+        # The key is only meaningful to its author: do not expose it needlessly.
+        # A live message is never hidden (TG-740): the frame keeps its fields.
+        # TG-81: only the approved is fanned out; the dump excludes the status
+        payload={
+            **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+            "moderation_status": message.moderation_status.value,
+        },
+    )
+    envelope = {"from": origin, "frame": frame.model_dump(mode="json")}
+    try:
+        await pubsub.publish(room_channel(room), json.dumps(envelope))
+    except ExternalServiceError as exc:
+        raise ExternalServiceError(PUBSUB_UNAVAILABLE) from exc
+
+
+class ApprovedMessagePublisher:
+    """Fans out a chat message once the moderation worker approves it (TG-81)."""
+
+    def __init__(self, repository: ChatRepository, pubsub: PubSub) -> None:
+        self._repository = repository
+        self._pubsub = pubsub
+
+    async def publish(self, message_id: uuid.UUID) -> None:
+        found = await self._repository.find_approved(message_id)
+        if found is None:
+            return
+        message, target = found
+        await publish_message(self._pubsub, message, target, None)

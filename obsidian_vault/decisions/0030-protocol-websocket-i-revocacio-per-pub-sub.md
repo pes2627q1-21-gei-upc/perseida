@@ -3,8 +3,8 @@ titol: "ADR-0030: Protocol WebSocket i revocació de sessió per pub/sub"
 tipus: adr
 estat: acceptada
 data: "2026-11-26"
-us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78"]
-font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21)"
+us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78", "TG-81"]
+font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026); TG-81 (#712): trama moderation.status (08/12/2026)"
 etiquetes: [adr, backend, websocket, redis, pubsub, seguretat]
 ---
 
@@ -52,6 +52,9 @@ El xat d'esdeveniment (#64) ha afegit un punt d'extensió sense canviar el proto
 - El `sub` de la sessió és el `google_sub`: el handler resol l'usuari amb `UserService.get_profile`, com el REST.
 - **Client (TG-64, TG-469):** el client tracta l'ack de `subscribe` com el moment en què la subscripció és activa (el servidor només l'envia quan ho és) i posa l'historial al dia amb cada ack (primera unió, reunió i reconnexió), no en obrir la connexió: demanar-lo en obrir podria perdre missatges publicats abans que la subscripció fos activa.
 
+> [!note] Esmena: difusió del missatge aprovat (TG-81, tasca 5/8, 07/12/2026)
+> Des de la moderació asíncrona, el servei ja no difon un `message` nou en desar-lo: el difon el worker de moderació quan l'aprova ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]), amb `from: null`, perquè no té cap connexió emissora. Per tant, **l'emissora també rep el seu missatge pel pub/sub** quan s'aprova, i el client el deduplica per `id`. Això substitueix el que diuen «Acusaments» («l'emissor d'un `message` no el rep pel pub/sub») i el punt d'`origin` de dalt per als missatges nous. `origin` només es fa servir quan un reintent idempotent torna a difondre un missatge ja aprovat. El xat directe no canvia: l'outbox espera el veredicte i conserva l'`origin` de l'enviament. Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
+
 ## Actualització (TG-654)
 
 El client reintenta els `message` sense ack (caiguda, connexió morta, timeout) i per això el servidor és idempotent. Canvi de contracte del frame `message` d'una sala de xat:
@@ -64,12 +67,18 @@ El client reintenta els `message` sense ack (caiguda, connexió morta, timeout) 
 - **La clau no s'exposa:** el frame que reben els altres subscriptors no porta `client_message_id` (`message.model_dump(exclude={"client_message_id"})`); tampoc l'ack ni el REST.
 - **Client** (vegeu [[frontend#Temps real: connexió WebSocket compartida (TG-64)]]): cua de reintents en memòria (tres intents) i `SEND_UNCERTAIN` si no hi ha cap resposta. Una cua persistent que sobrevisqui al tancament de l'app (outbox, [[0011-client-offline-sqlite-last-write-wins]]) queda fora d'abast d'aquesta ADR. Des de TG-792 el xat la fa servir per als seus missatges ([[0046-xat-a-la-cua-persistent-del-client]]); la cua en memòria de `socketClient` es manté com a transport.
 
+> [!warning] Esmena parcial (TG-81, tasca 3/8, 07/12/2026)
+> `CHAT_MESSAGE_REJECTED` ja no existeix al backend: el xat no modera de manera síncrona i el missatge es desa `pending` ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]). L'esmena formal és a la tasca 8/8.
+
 ## Actualització (TG-65)
 
 El xat directe afegeix frames i un canal sense canviar l'embolcall:
 
 - **Frames `dm.*`.** El catàleg de `type` admet `dm.send` (client a servidor; ack amb `{id, sent_at}`), `dm.message` (servidor a client, el DTO del missatge) i `dm.typing` (en tots dos sentits, `{conversation_id, is_typing}`, efímer). Els errors són els del catàleg (`VALIDATION_ERROR`, `RATE_LIMITED`, `USER_BLOCKED`, `CONVERSATION_NOT_FOUND`, ...) i la connexió continua oberta.
 - **Canal fix per usuari.** Cada connexió s'hi subscriu en autenticar-se a `direct-user:<user_id>`, intern i fora del protocol de sales. Per tant el màxim de canals per socket passa a ser `WS_MAX_ROOMS + 3`: sales, revocació de sessió, revocació de sala i `direct-user`. El límit de sales (`WS_MAX_ROOMS`) no el compta.
+
+> [!note] Nota (TG-81, tasca 6/8, 08/12/2026)
+> Tipus de trama nou `moderation.status`, només del servidor cap al client pel canal privat `direct-user:<user_id>`: avisa l'autora del veredicte de la moderació (`{content_type, content_id, moderation_status}`, sense `id` ni `room`). Si un client l'envia, rep `VALIDATION_ERROR`, com amb `dm.message`. Els acks de `message` i `dm.send` i les trames `message` i `dm.message` porten `moderation_status`. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]]; l'esmena formal és a la tasca 8/8.
 
 ## Conseqüències
 

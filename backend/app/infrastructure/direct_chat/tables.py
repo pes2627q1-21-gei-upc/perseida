@@ -70,6 +70,10 @@ class DirectMessageRow(SQLModel, table=True):
     __tablename__ = "direct_messages"
     __table__: ClassVar[Table]
     __table_args__ = (
+        CheckConstraint(
+            "moderation_status IN ('pending', 'approved', 'in_review')",
+            name="moderation_status",
+        ),
         # Safety net on top of the domain; the maximum is enforced by the column
         # type (String(1000)).
         CheckConstraint("length(text) >= 1", name="text_not_empty"),
@@ -113,6 +117,13 @@ class DirectMessageRow(SQLModel, table=True):
     hidden_at: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    # Moderation state (TG-81): pending until the moderator decides; the rows that
+    # existed before the migration are approved.
+    moderation_status: str = Field(
+        sa_column=Column(
+            String(16), nullable=False, server_default=sa_text("'pending'")
+        ),
     )
 
 

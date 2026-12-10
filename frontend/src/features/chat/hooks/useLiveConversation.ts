@@ -269,6 +269,8 @@ export function useLiveConversation({
         text: textOf(entry),
         sent_at: ack.sent_at,
         hidden: false,
+        // A new message always waits for its moderation verdict (TG-81).
+        moderation_status: 'pending',
       });
       void haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     });

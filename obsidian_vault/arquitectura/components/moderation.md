@@ -4,7 +4,7 @@ tipus: component
 estat: vigent
 data: "2026-12-08"
 us: ["TG-85", "TG-37", "TG-81", "TG-101", "TG-64", "TG-470", "TG-68", "TG-80", "TG-740"]
-font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); primera mesura a la VM, amb la versió anterior de l'script (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-101 (#513): script adaptat al criteri redefinit i US de Taiga ja canviada (04/12/2026, comunicat per la persona responsable); segona mesura a la VM amb l'script adaptat i 2300m (04/12/2026, 21:55-22:14 CET, sortida enganxada per la persona responsable); TG-101 (#514): client del backend i prova manual local (04/12/2026), branca feature/TG-101-moderation-client; TG-101 (#515): backend/scripts/evaluate_moderation.py, backend/tests/moderation_dataset/text.jsonl, backend/tests/unit/scripts/test_evaluate_moderation.py, execució local a mà i revisió del conjunt per la persona responsable (04/12/2026); TG-101 (#516): comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (04/12/2026) i .github/workflows/ci.yml, branca feature/TG-101-moderation-docs; TG-740 i backend/app/infrastructure/reports (04/12/2026); TG-68, tasques #836 a #841 i decisions de la persona responsable (07/12/2026), branca feature/TG-68-Publicacions-de-24-hores-backend"
+font: "US TG-101 (#510); US TG-101 (#511); US TG-101 (#512); infra/moderation (branques feature/TG-101-moderation-inferencia i feature/TG-101-moderation-imatge); mesures locals de la imatge (03/12/2026); informe de l'spike de moderació (§0 i §14); ADR-0041; US TG-101 (#513): infra/docker-compose.yml, infra/docker-compose.override.yml, infra/scripts/measure_moderation.py i proves locals; decisió de l'equip sobre com es mesura el criteri 3; la precisió «amb tota la pila en marxa» sobre la RAM disponible ve de la persona responsable (03/12/2026); TG-101 (#513): primer intent de mesura a la VM, 3,0 GiB disponibles observats i criteri de memòria amb memory.events aprovat (04/12/2026); primera mesura a la VM, amb la versió anterior de l'script (04/12/2026, 15:44-16:03 CET) i decisió de la persona responsable sobre el criteri 3; decisions de l'equip comunicades per la persona responsable (04/12/2026): redefinició del criteri 3, enviament d'una en una i còpia manual provisional de la imatge; TG-101 (#513): script adaptat al criteri redefinit i US de Taiga ja canviada (04/12/2026, comunicat per la persona responsable); segona mesura a la VM amb l'script adaptat i 2300m (04/12/2026, 21:55-22:14 CET, sortida enganxada per la persona responsable); TG-101 (#514): client del backend i prova manual local (04/12/2026), branca feature/TG-101-moderation-client; TG-101 (#515): backend/scripts/evaluate_moderation.py, backend/tests/moderation_dataset/text.jsonl, backend/tests/unit/scripts/test_evaluate_moderation.py, execució local a mà i revisió del conjunt per la persona responsable (04/12/2026); TG-101 (#516): comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (04/12/2026) i .github/workflows/ci.yml, branca feature/TG-101-moderation-docs; TG-740 i backend/app/infrastructure/reports (04/12/2026); TG-81 (#707): backend/app/domain (05/12/2026); TG-81 (#708): backend/app/infrastructure/moderation (cua persistent, 06/12/2026); TG-81 (#710): backend/app/application/moderation/worker.py, backend/app/infrastructure/moderation (worker, 07/12/2026); TG-81 (#712): ModerationStatusNotifier i backend/app/infrastructure/moderation/status_notifier.py (08/12/2026); TG-68, tasques #836 a #841 i decisions de la persona responsable (07/12/2026), branca feature/TG-68-Publicacions-de-24-hores-backend"
 etiquetes: [component, moderation, singguard, falconsai]
 ---
 
@@ -12,7 +12,7 @@ etiquetes: [component, moderation, singguard, falconsai]
 
 ## Responsabilitat
 
-Microservei independent que avalua text i imatges amb models locals i retorna `allow` o `flagged`. La moderació és asíncrona: el contingut espera en una cua persistent i no es difon fins a rebre `allow`; el marcat va a revisió humana (TG-81) i `flagged` no és un rebuig automàtic. Les imatges s'integren a TG-68: les publicacions de 24 h ja neixen `pending` i només les veu l'autora, però l'encuament i el veredicte (TG-839) esperen la cua de TG-81. Decisió, mesures i límits no validats a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]].
+Microservei independent que avalua text i imatges amb models locals i retorna `allow` o `flagged`. La moderació és asíncrona: el contingut espera en una cua persistent i no es difon fins a rebre `allow`; el marcat va a revisió humana (TG-81) i `flagged` no és un rebuig automàtic. La imatge de les publicacions (TG-96) la modera el worker de TG-81; les publicacions de 24 h (TG-68) neixen `pending` i només les veu l'autora fins que el veredicte les aprova. Decisió, mesures i límits no validats a [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]].
 
 No fa: `off_topic`, context de la conversa, pujada d'imatges, cua de revisió ni accions sobre comptes (fora d'abast de TG-101).
 
@@ -228,14 +228,14 @@ Una sortida del model de tipus erroni o una puntuació no vàlida (en imatge, es
 
 ## Client del backend (TG-101, #514)
 
-Port `ContentEvaluator` (`app/domain/moderation/ports.py`) amb `evaluate_text` i `evaluate_image`, i adaptador `HttpContentEvaluator` (`app/infrastructure/moderation/client.py`). **Encara sense consumidor**: connectar-lo al xat i a `main.py` és de TG-81. No hi ha fake del port.
+Port `ContentEvaluator` (`app/domain/moderation/ports.py`) amb `evaluate_text` i `evaluate_image`, i adaptador `HttpContentEvaluator` (`app/infrastructure/moderation/client.py`). El consumidor és el worker de la cua (TG-81, tasca 4/8; vegeu «Worker de la cua»). Fake del port als tests: `FakeContentEvaluator` (`tests/fakes/moderation.py`).
 
 | Aspecte | Comportament |
 |---|---|
 | Resposta | `TextEvaluation` (`verdict`, `category`) o `ImageEvaluation` (`verdict`, `score` de 0 a 1). `flagged` no és un rebuig |
 | `MODERATION_REJECTED_INPUT` (422) | el servei respon 400, 413 o 422, o el text no es pot codificar en UTF-8 |
 | `MODERATION_UNAVAILABLE` (503) | temps esgotat, error de connexió, qualsevol altre estat o cos inservible. Mai un `allow` per defecte |
-| Torn | una petició cada vegada, text i imatge, sense límit d'espera. El torn és **per instància**: TG-81 ha de crear el client una sola vegada |
+| Torn | una petició cada vegada, text i imatge, sense límit d'espera. El torn és **per instància**: el `lifespan` crea el client una sola vegada i el worker és l'únic que l'usa |
 | Reintents i cache | cap |
 | HTTP | `build_moderation_http()`: sense proxies de l'entorn ni redireccions |
 | Privacitat | ni el contingut ni la resposta surten als errors del client |
@@ -244,6 +244,7 @@ Port `ContentEvaluator` (`app/domain/moderation/ports.py`) amb `evaluate_text` i
 |---|---|---|
 | `MODERATION_URL` | `http://moderation:8000` | `http` o `https`. Es rebutja en carregar: port o host invàlid, port 0, query, fragment, credencials o espai inicial |
 | `MODERATION_TIMEOUT_SECONDS` | `10` | Positiu i finit. Termini total de la petició, sense comptar l'espera del torn. **Sense validar** |
+| `MODERATION_ENABLED` | `false` | Apagat, el worker aprova el contingut encuat sense cridar el servei (producció fins que hi hagi la cua de revisió humana); encès, avalua i és fail-closed. Els ajustos es llegeixen al principi del `lifespan`: un valor invàlid atura l'arrencada abans de crear res |
 
 La validació no garanteix que el host existeixi: en aquest cas la crida acaba en `MODERATION_UNAVAILABLE`. El text de l'error de configuració no inclou el valor, però `errors()` i `json()` de pydantic sí: no s'han de registrar.
 
@@ -350,7 +351,7 @@ Un format no admès, un límit superat o un rebuig d'aquesta taula és `UNREADAB
 | `MODERATION_IMAGE_THRESHOLD` | `0.5` | Provisional; `flagged` si `score >= llindar` |
 | `MODERATION_IMAGE_MAX_BYTES` | `10485760` | Mida màxima de la imatge |
 
-Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderació **d'una en una** i la resta esperarà a la cua (fet al client a la tasca 5/7, encara sense connectar; vegeu «Client del backend»). El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
+Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderació **d'una en una** i la resta esperarà a la cua (fet al client a la tasca 5/7; el fa servir el worker de TG-81, vegeu «Client del backend»). El temps d'espera de 10 s per al client és una proposta sense validar; a la VM, les peticions en ràfega el superen.
 
 ## Riscos i límits coneguts
 
@@ -366,18 +367,42 @@ Decisió de l'equip (04/12/2026): el backend enviarà les peticions de moderaci�
 | Un `llama-server` penjat (viu però sense respondre) deixa `/health` en 200 | Conegut |
 | Criteri 3 de memòria | Redefinit el 04/12/2026; la mesura repetida amb l'script d'ara i 2300 MiB el compleix (mínim mostrejat d'uns 1,83 GiB), amb els matisos de «Redefinició del criteri 3». Amb la regla anterior no complia (`max` 447). Script i US de Taiga adaptats; es revisarà amb usuaris reals |
 | Memòria amb imatges grans reals | Mesurada a la VM només amb un WEBP amb transparència de 25 milions de píxels, d'un sol color: una foto real pot gastar més i no s'ha mesurat |
-| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client. El client envia d'una en una (tasca 5/7, sense connectar) |
+| Latència en ràfega | A la VM, fins a uns 30 s, per sobre dels 10 s proposats per al client. El client envia d'una en una i un sol worker (TG-81) el fa servir |
 | Marge de memòria | A la VM s'han observat 3,0 GiB disponibles amb la pila en marxa (04/12/2026); el mínim mostrejat va ser d'uns 1,94 GiB a la primera mesura (2252 MiB) i d'uns 1,83 GiB a la segona (2300 MiB). Estimacions no mesurades: durant la mesura, 3072 − 2300 (servei) − 128 (càrrega) = 644 MiB (uns 0,63 GiB); amb el servei sol, 3072 − 2300 = 772 MiB (uns 0,75 GiB). Amb el mínim per començar la mesura, 2457,6 − 2300 − 128 = 29,6 MiB |
 | `start_period` de 180 s | Sense validar |
 | Llindar d'avortament de la mesura (150 MiB) i protecció d'`--oom-score-adj` | Sense validar |
 | Espai de disc a la VM | No anotat |
 | Baixada dels pesos amb connexió lenta | Amb menys d'uns 0,6 MB/s el build falla pel límit de 900 s per intent |
 
-## Moderador provisional del xat (TG-64)
+## Encuament del contingut (TG-81, tasca 3/8)
 
-El xat d'esdeveniment ([[chat]]) crida el moderador a través del port `MessageModerator` (`moderate(text) -> ModerationResult`). L'adaptador en ús continua sent `ApproveAllModerator` (`app/infrastructure/chat/moderator.py`), que aprova tots els textos; el xat directe també l'usa. El servei el crida després del límit de freqüència i abans de desar: un text no aprovat és `CHAT_MESSAGE_REJECTED` (422) i no es desa ni es difon ([[0033-xat-per-esdeveniment-sala-missatge-i-flux]]).
+Ja no hi ha moderació síncrona: `ChatService` i `DirectChatService` no reben cap moderador, i `ApproveAllModerator` i el codi `CHAT_MESSAGE_REJECTED` s'han esborrat del backend. Els missatges del xat (d'esdeveniment, de sortida i directe) i les publicacions es desen `pending` i el repositori els encua a `moderation_queue` en la mateixa transacció ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). El port `MessageModerator` s'ha esborrat a la 4/8.
 
-Això és el comportament actual. Amb [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]], TG-81 desarà el text com a pendent, respondrà sense esperar el model i només el difondrà amb `allow`.
+## Worker de la cua (TG-81, tasca 4/8)
+
+`ModerationWorker` (`app/application/moderation/worker.py`) és l'únic client d'aquest servei: una tasca del `lifespan` del backend que treu la cua d'un en un, per ordre d'arribada, avalua el text i, si és `allow` i és una publicació amb imatge, la imatge. Fail-closed: si el servei no respon, ajorna l'element (5 s × 2^intents, fins a 5 min) i no aprova mai; `MODERATION_REJECTED_INPUT` o el fitxer d'imatge absent van a revisió humana; un error inesperat quan l'element ja porta 9 intents fallits (de qualsevol tipus), també. Amb `MODERATION_ENABLED=false` no crida el servei i aprova. Els logs no porten contingut ni traça. Detall: [[model-de-domini#Worker de la cua (TG-81, tasca 4/8)]].
+
+Des de la 5/8 només es difon i es mostra als altres el contingut aprovat: el worker difon el missatge del xat d'esdeveniment o de sortida en aprovar-lo, l'outbox del directe espera el veredicte, i historials, previsualitzacions, no llegits, llistat de publicacions i denúncies filtren per estat (l'autora veu el seu contingut en qualsevol estat). Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
+
+Limitació coneguda: la imatge d'una publicació `pending` es pot obrir per `/media/` si se'n coneix la URL (ja no surt al llistat dels altres). Des de la 6/8, el `PATCH` d'una publicació aprovada porta l'edició a `pending_revision` per a l'autora ([[api#Estat de moderació a l'API (TG-81, tasca 6/8)]]).
+
+## Avís del veredicte a l'autora (TG-81, tasca 6/8)
+
+Després de cada `apply`, el worker avisa l'autora de l'estat del seu contingut amb la trama `moderation.status` (contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]]). Ho fa en el camí normal (`allow` i `flagged`) i també quan un element arriba al 10è error i va a revisió humana.
+
+- **Port** `ModerationStatusNotifier.resolved(item)` (`app/domain/moderation/ports.py`). El worker el crida abans de `complete`.
+- ***Best effort*:** si l'avís falla, el worker ho registra (tipus de contingut, id i classe d'error, sense contingut) i completa l'element igualment.
+- **Adaptador** `PubSubModerationStatusNotifier` (`app/infrastructure/moderation/status_notifier.py`). Demana l'autora i l'estat del contingut al port `ModeratedContent.outcome(item)` i publica la trama a `direct-user:<autora>` ([[chat#Xat directe (TG-65, en curs)]]). Es compon a `app/main.py` amb el mateix `ModeratedContent` que fa servir el worker i `build_moderation_worker` el rep per paràmetre (`notifier=`), com `listener=` (`ChatApprovalListener`).
+  - Envia l'**estat efectiu**: el de la revisió pendent d'una publicació, si en té; si no, el del contingut.
+  - No envia res si el contingut ja no hi és, si torna a ser `pending` o si el veredicte és d'una versió anterior de la publicació (el mateix criteri de versió que `load`, a `SqlModeratedPosts.outcome`). Els missatges sempre són de la versió 1.
+  - No coneix cap taula (ADR-0016): cada mòdul resol `outcome` al seu adaptador (`SqlModeratedPosts`, i `chat/` i `direct_chat/` amb `SqlModeratedMessages`, que rep la columna de l'autora: `author_id` o `sender_id`) i `ModeratedContentByKind` el despatxa per tipus. El contracte d'`import-linter` «la infrastructura de moderació no importa el xat, el directe ni les publicacions» ho vigila.
+- **Sense persistència:** si l'autora no està connectada, no rep res i veu l'estat en recarregar (el REST ja el porta).
+- El worker ara també publica a Redis pels missatges directes i les publicacions; abans només ho feia pels missatges del xat d'esdeveniment i de sortida aprovats.
+
+> [!warning] Riscos (decisió de la persona responsable: risc documentat)
+> - L'avís s'espera abans de `complete`. El client Redis del procés té un `socket_timeout` de 2 s per defecte (`REDIS_SOCKET_TIMEOUT_SECONDS`, `app/main.py`): si Redis cau, cada element s'endarrereix uns 2 s, però la cua no es bloqueja indefinidament.
+> - Si Redis falla o el procés cau entre `apply` i `complete`, l'autora no rep la trama (la veu en recarregar).
+> - La cua està pensada per a un sol worker.
 
 ## Revisió humana: denúncies i contingut ocultat (TG-80, TG-740)
 
@@ -387,6 +412,7 @@ A més del model, el contingut el modera una persona. Qualsevol usuari pot denun
 - Una sortida o una publicació ocultada és com si no existís, també per a l'autora. Amb la sortida s'oculta també la seva sala de xat: no es pot obrir, llegir ni escriure (404 `OUTING_NOT_FOUND`) i no surt a la llista de sales.
 - Un missatge ocultat es manté al fil amb `hidden: true` i sense text. El text no torna a sortir del servidor: un reintent del mateix missatge no el difon i l'outbox dels directes no lliura ni notifica un missatge que s'ha ocultat mentre esperava.
 - Un contingut ocultat no es pot tornar a denunciar.
+- Només es pot denunciar un missatge o una publicació aprovats (TG-81): el que està pendent o en revisió dona el mateix 404 `REPORTED_CONTENT_NOT_FOUND` que un contingut inexistent.
 
 El contracte és a [[api]] i el model a [[model-de-domini]].
 
@@ -411,7 +437,7 @@ El contracte és a [[api]] i el model a [[model-de-domini]].
 
 en curs: contracte HTTP (tasca 1 de 7 de TG-101), inferència (tasca 2 de 7, #511: regles de spam, SingGuard, Falconsai i avaluació en sèrie), imatge Docker (tasca 3 de 7, #512), avaluació del conjunt de text (tasca 6 de 7, #515; vegeu «Avaluació del text») i **Compose i script de mesura** (tasca 4 de 7, #513; vegeu [[2026-12-04-tg-101-compose-i-mesura]]). Els tests de `pytest` usen fakes; els models reals es carreguen a la prova `--full` i a les proves de càrrega, en local.
 
-Mesurat a la VM (04/12/2026), amb l'script anterior i 2252 MiB: no complia la regla vigent en mesurar i les dades compleixen el criteri 3 redefinit després. L'script i la US de Taiga ja tenen el criteri nou. Repetida el mateix dia amb l'script adaptat i 2300 MiB: «compleix». No fet: l'arrencada a producció. El client del backend (tasca 5 de 7, #514) és fet i sense connectar (TG-81). La documentació (tasca 7 de 7, #516) és feta (PR #247). El xat continua amb `ApproveAllModerator`.
+Mesurat a la VM (04/12/2026), amb l'script anterior i 2252 MiB: no complia la regla vigent en mesurar i les dades compleixen el criteri 3 redefinit després. L'script i la US de Taiga ja tenen el criteri nou. Repetida el mateix dia amb l'script adaptat i 2300 MiB: «compleix». No fet: l'arrencada a producció. El client del backend (tasca 5 de 7, #514) és fet i el fa servir el worker de TG-81 (4/8). De TG-81 hi ha fets el domini dels estats (1/8), la persistència de l'estat i la cua `moderation_queue` (2/8, [[model-de-domini]]) el worker que la consumeix (4/8; apagat per defecte amb `MODERATION_ENABLED=false`), la difusió i les lectures només de l'aprovat (5/8) i l'estat a l'API amb l'avís del veredicte a l'autora (6/8). La documentació (tasca 7 de 7, #516) és feta (PR #247). Des de la 3/8 de TG-81 el contingut nou s'encua en la mateixa transacció i el xat ja no fa servir `ApproveAllModerator`.
 
 Criteri 9 (la CI no descarrega models), segons `.github/workflows/ci.yml`: el job `moderation` executa els tests del servei amb fakes i el job `moderation-image` executa `infra/scripts/test-moderation-image.sh` sense `--full`, que només construeix l'etapa `runtime`, sense pesos.
 

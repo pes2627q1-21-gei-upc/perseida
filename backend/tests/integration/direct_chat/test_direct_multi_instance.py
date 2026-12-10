@@ -138,7 +138,8 @@ def test_tg65_two_instances_deliver_privately_and_retry_idempotently(
         # A repeated send is an idempotent retry, not a second delivery intent.
         retry = publish_frame(sender, conversation, key, "retry")
         assert retry["type"] == "dm.send"
-        assert retry["payload"] == first["payload"]
+        # TG-81 (#712): the retry acks the real status, approved once delivered
+        assert retry["payload"] == {**first["payload"], "moderation_status": "approved"}
         assert_alive(sender)
         assert_alive(recipient1)
         assert_alive(recipient2)

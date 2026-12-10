@@ -79,6 +79,7 @@ describe('useDirectTransport (TG-65): canal privat de la conversa directa', () =
       text: 'Hola',
       sent_at: '2026-11-22T12:00:00Z',
       hidden: false,
+      moderation_status: 'approved',
     });
   });
 

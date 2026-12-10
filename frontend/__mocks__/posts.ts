@@ -10,6 +10,8 @@ export function makePost(n: number, overrides: Record<string, unknown> = {}) {
     created_at: '2026-11-17T10:00:00Z',
     edited_at: null,
     image_url: null,
+    moderation_status: 'approved' as const,
+    pending_revision: null,
     ...overrides,
   };
 }
