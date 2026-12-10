@@ -196,3 +196,29 @@ async def test_tg62_c3_is_following_an_unknown_user_is_false() -> None:
     repo = InMemoryFollowRepository([ada])
 
     assert await repo.is_following(ada.id, uuid.uuid7()) is False
+
+
+async def test_tg62_c3_profile_stats_give_the_counters_of_the_user_and_the_viewer() -> (
+    None
+):
+    ada, grace, linus = _user("ada"), _user("grace"), _user("linus")
+    repo = InMemoryFollowRepository([ada, grace, linus])
+    await repo.follow(_follow(ada, grace))
+    await repo.follow(_follow(linus, grace))
+    await repo.follow(_follow(grace, linus))
+
+    counts, following = await repo.profile_stats(grace.id, ada.id)
+
+    assert (counts.followers, counts.following, following) == (2, 1, True)
+    assert (await repo.profile_stats(grace.id, grace.id))[1] is False
+    assert (await repo.profile_stats(ada.id, grace.id))[1] is False
+
+
+async def test_tg62_c3_following_ids_with_a_limit_keeps_the_newest() -> None:
+    ada, others = _user("ada"), [_user(f"u{i}") for i in range(3)]
+    repo = InMemoryFollowRepository([ada, *others])
+    for minutes, other in enumerate(others):
+        await repo.follow(_follow(ada, other, minutes))
+
+    assert await repo.following_ids(ada.id, limit=2) == [others[2].id, others[1].id]
+    assert await repo.following_ids(ada.id) == [o.id for o in reversed(others)]
