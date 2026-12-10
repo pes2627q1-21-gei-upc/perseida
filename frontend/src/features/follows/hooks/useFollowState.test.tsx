@@ -370,7 +370,12 @@ describe('useFollowState without connection (TG-62, criteri 3: la cua)', () => {
 
     await waitFor(() => expect(result.current.isPending).toBe(true));
     const { result: other } = await renderHook(() => useFollowState(JORDI), { wrapper });
-    await waitFor(() => expect(other.current.isPending).toBe(false));
+
+    // Not a wait on the initial value: first the read of the outbox has ended, then it says false.
+    expect(readsCount()).toBeGreaterThan(0);
+    await readsSettled();
+    expect(other.current.isPending).toBe(false);
+    expect(result.current.isPending).toBe(true);
   });
 });
 
@@ -386,10 +391,18 @@ describe('useFollowState with a request in flight (TG-62)', () => {
     await waitFor(() => expect(result.current.isFollowing).toBe(true));
 
     // The first one ends; the second goes out after it, in order (the requests are serialised).
+    const idReads = () =>
+      fetchSpy.mock.calls.filter(
+        ([input]) => new URL((input as Request).url).pathname === '/api/users/me/following/ids',
+      ).length;
+    const readsBefore = idReads();
     await act(async () => held.shift()!());
     await waitFor(() => expect(writes()).toEqual(['DELETE ' + MARTA.id, 'POST ' + MARTA.id]));
-    // The first one ended while the second is still to end: nothing is read again yet.
+    // The first one is over (only the second is left in flight) and it read nothing again.
+    await waitFor(() => expect(client.isMutating()).toBe(1));
     await act(async () => undefined);
+    expect(client.getQueryState(IDS)?.isInvalidated).toBe(false);
+    expect(idReads()).toBe(readsBefore);
     await waitFor(() => expect(result.current.isFollowing).toBe(true));
     expect(idsInCache()).toEqual([MARTA.id]);
 
