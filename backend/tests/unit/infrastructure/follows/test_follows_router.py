@@ -55,7 +55,10 @@ class DownFollowRepository(InMemoryFollowRepository):
     async def counts(self, user_id: uuid.UUID) -> Any:
         raise ExternalServiceError(DOWN)
 
-    async def following_ids(self, user_id: uuid.UUID) -> Any:
+    async def following_ids(self, user_id: uuid.UUID, limit: int | None = None) -> Any:
+        raise ExternalServiceError(DOWN)
+
+    async def profile_stats(self, user_id: uuid.UUID, viewer_id: uuid.UUID) -> Any:
         raise ExternalServiceError(DOWN)
 
     async def list_followers(self, *args: Any, **kwargs: Any) -> Any:
