@@ -845,3 +845,58 @@ describe('useFollowState reads the outbox once for all the hooks (TG-62)', () =>
     await waitFor(() => expect(result.current.isPending).toBe(false));
   });
 });
+
+describe('useFollowState with changes over different users at once (TG-62, the mutation key is per user)', () => {
+  const stateOf = (key: readonly unknown[]) => client.getQueryState(key);
+  const idReads = () =>
+    fetchSpy.mock.calls.filter(
+      ([input]) => new URL((input as Request).url).pathname === '/api/users/me/following/ids',
+    ).length;
+
+  it('the profile of a user is read again when his change ends, even if the change of another user is still on its way; the own follows and the achievements wait for the last one', async () => {
+    seed();
+    client.setQueryData(publicUserKeys.one(JORDI.id), profileOf(JORDI.id));
+    client.setQueryData(achievementKeys.mine(), []);
+    holdWrites = true;
+    const { result } = await renderHook(
+      () => ({ marta: useFollowState(MARTA), jordi: useFollowState(JORDI) }),
+      { wrapper },
+    );
+    await act(async () => {
+      result.current.marta.toggle();
+      result.current.jordi.toggle();
+    });
+    await waitFor(() => expect(held).toHaveLength(2));
+    const readsBefore = idReads();
+
+    // Marta's write ends (the first one sent); Jordi's is still on its way.
+    await act(async () => held.shift()!());
+
+    await waitFor(() => expect(stateOf(publicUserKeys.one(MARTA.id))?.isInvalidated).toBe(true));
+    expect(stateOf(publicUserKeys.one(JORDI.id))?.isInvalidated).toBe(false);
+    expect(stateOf(achievementKeys.mine())?.isInvalidated).toBe(false);
+    expect(idReads()).toBe(readsBefore);
+
+    // Jordi's ends: it was the last one of all, so the own follows and the achievements are read again.
+    await act(async () => held.splice(0).forEach((release) => release()));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await waitFor(() => expect(idReads()).toBeGreaterThan(readsBefore));
+    expect(stateOf(publicUserKeys.one(JORDI.id))?.isInvalidated).toBe(true);
+    expect(stateOf(achievementKeys.mine())?.isInvalidated).toBe(true);
+  });
+
+  it('a mutation of the same user still in flight keeps the profile of that user from being read yet', async () => {
+    seed([MARTA.id]);
+    holdWrites = true;
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    await act(async () => result.current.toggle());
+    await waitFor(() => expect(held).toHaveLength(1));
+    await act(async () => result.current.toggle());
+
+    await act(async () => held.shift()!());
+    await waitFor(() => expect(held).toHaveLength(1));
+    await waitFor(() => expect(client.isMutating()).toBe(1));
+
+    expect(stateOf(publicUserKeys.one(MARTA.id))?.isInvalidated).toBe(false);
+  });
+});
