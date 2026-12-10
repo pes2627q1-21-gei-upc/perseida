@@ -18,16 +18,16 @@ Que l'autora vegi que el seu missatge o la seva publicació s'està avaluant o e
 
 Tres cicles TDD, cada `test:` abans del seu `feat:` o `fix:`:
 
-- **1. Dades** (`2d5d7e33`, `f9b82ba5`):
+- **1. Dades** (`9a6984de`, `d1bd1c04`):
   - l'ack de `message` i `dm.send` dona l'estat del missatge (`ackedStatus`);
   - `addMessage` actualitza l'estat d'un missatge que ja hi és quan arriba la difusió aprovada;
   - `socketClient` encamina `moderation.status` al canal privat (`PRIVATE_FRAMES`), `useLiveConversation` actualitza el missatge als dos xats i `usePostModerationUpdates` torna a llegir les publicacions;
   - mòdul nou `chat/moderationStatus.ts`.
-- **2. Visual** (`ddfc4a06`, `fcde5d5e`):
+- **2. Visual** (`0fc4171c`, `e0d66a0c`):
   - `ModerationNote` (icona Phosphor `HourglassMedium`/`Eye` i text, color secundari) a les bombolles pròpies i a la fila de meta de `PostItem`;
   - l'autora veu el text de `pending_revision` i l'edita a partir d'aquest;
   - claus `moderation.status.{pending,in_review}` i `moderation.onlyYou` en ca/es/en.
-- **3. Correccions de la review** (`961622a2`, `12298803`, `3dca41c1`): listener de publicacions condicional, nota oculta al lector dins la bombolla, `withStatusOf` robust, `flexShrink` i nits (commit de refactor).
+- **3. Correccions de la review** (`93b572cc`, `9b92c342`, `2dc3034b`): listener de publicacions condicional, nota oculta al lector dins la bombolla, `withStatusOf` robust, `flexShrink` i nits (commit de refactor).
 
 Detall a [[frontend#Estat de moderació al client (TG-81, tasca 7/8)]].
 
@@ -50,6 +50,14 @@ Decisions de la persona responsable: recordar l'últim veredicte per missatge, a
 - **`CHAT_MESSAGE_REJECTED`:** TG-66 hi havia afegit usos nous (la llista de codis permanents de `queuedMessages.ts` i proves de l'outbox); s'han tret també, perquè el backend ja no l'envia.
 - **`409 STALE_WRITE` de les edicions concurrents (capa 4/8):** no cal canvi al client. El motor de la cua ja tracta aquest codi com un conflicte (`failed` fins que la persona el descarta, la memòria cau pren la publicació del servidor), així que una edició no es perd en silenci.
 
+### Tercera review i rebase sobre `develop` amb les capes 1-6 (10/12/2026)
+
+Review de `raquelrubiosuarez`. Les capes 1-6 ja són a `develop` (squash), de manera que la 7/8 s'hi ha rebasat directament.
+
+- **Una lectura antiga feia tornar un `approved` a «En revisió»:** `withVerdicts` ara compara l'ordre `pending` < `in_review` < `approved`, i el veredicte recordat ja no es poda. La poda s'havia de treure perquè, al xat directe, la lectura per marcar com a llegit no compta com a `isFetching`: el veredicte s'oblidava abans que arribés la resposta antiga, també de `pending` a `approved` ([[2026-12-10-tg-81-veredicte-podat-abans-de-la-lectura-antiga]]). `withStatusOf` no canvia: entre trames guanya l'última.
+- **`moderationStatus.ts` i `ModerationNote`:** moguts a `src/shared/moderation`. No s'ha creat cap tasca de Taiga: el moviment s'ha fet en aquesta PR (decisió de la persona responsable).
+- **Verificació després del rebase:** `eslint`, `tsc` i el client d'API sense diferències; Jest amb 416 suites i 5739 tests (99,16 % de línies i 95,96 % de branques; 102/102 línies noves cobertes); Stryker sobre les línies canviades contra `develop`: 14 fitxers, 272 mutants avaluats, 92,28 % (243 morts, 8 per temps, 21 supervivents).
+
 ## Decisions preses
 
 Les ha preses la persona responsable (pla de la tasca #713 i review):
@@ -62,7 +70,7 @@ Les ha preses la persona responsable (pla de la tasca #713 i review):
 - **Review:**
   - `EventPosts` només escolta els veredictes, amb `PostModerationListener`, mentre l'autora té alguna publicació pròpia no aprovada o amb `pending_revision` (ja no calen els mocks de `shared/realtime` als 6 tests que munten `EventPosts`);
   - dins la bombolla, la nota queda oculta al lector, perquè l'etiqueta de la bombolla ja inclou l'estat; a `PostItem` es manté accessible;
-  - `moderationStatus.ts` i `ModerationNote` es queden a `features/chat`: s'ha documentat l'excepció a la regla de les tres features a [[frontend#Estat de moderació al client (TG-81, tasca 7/8)]];
+  - `moderationStatus.ts` i `ModerationNote` es van quedar a `features/chat` com a excepció; el 10/12/2026 s'han mogut a `src/shared/moderation` (vegeu la tercera review);
   - `withStatusOf` no toca l'estat si la difusió no en porta un de vàlid; `flexShrink` al text de la nota; comentaris partits, nom `newText` i ordre dels imports;
   - no s'aplica: la invalidació per veredictes d'altres esdeveniments (la trama no porta `event_id`; cost acceptable).
 - **PR:** una sola (158 mutants, per sota del llindar de divisió).
@@ -76,11 +84,12 @@ Les ha preses la persona responsable (pla de la tasca #713 i review):
 
 ## Review
 
-`reviewer-arquitectura` sobre `d2db6bfb..fcde5d5e`: cap troballa crítica; l'alta era el vault pendent (fet en aquesta sessió). Les mitjanes, baixes i nits, amb la decisió de la persona, són a [[#Decisions preses]]. TDD, l'ajust d'expectatives d'objecte exacte (TG-740) i les lliçons de TG-669 i TG-671 es van considerar correctes.
+`reviewer-arquitectura` sobre `f8c235b6..e0d66a0c`: cap troballa crítica; l'alta era el vault pendent (fet en aquesta sessió). Les mitjanes, baixes i nits, amb la decisió de la persona, són a [[#Decisions preses]]. TDD, l'ajust d'expectatives d'objecte exacte (TG-740) i les lliçons de TG-669 i TG-671 es van considerar correctes.
 
 ## Errors
 
 - [[2026-12-08-tg-81-pnpm-al-worktree-va-treure-babel-runtime]]
+- [[2026-12-10-tg-81-veredicte-podat-abans-de-la-lectura-antiga]]
 
 ## Canvis al vault
 
@@ -96,7 +105,8 @@ Les ha preses la persona responsable (pla de la tasca #713 i review):
 - [ ] 8/8: esmena formal de les ADR 0030, 0033 i 0034 i ADR del worker.
 - [ ] La imatge `/media/` d'una publicació pendent continua accessible per URL.
 - [ ] Cua de revisió humana; fins llavors, producció amb `MODERATION_ENABLED=false`.
-- [ ] Moure `moderationStatus.ts` i `ModerationNote` a `src/shared` o a una feature `moderation`, més endavant.
+- [x] Moure `moderationStatus.ts` i `ModerationNote` a `src/shared`: fet el 10/12/2026.
+- [ ] Comprovar amb TalkBack en un Android que el pas a revisió s'anuncia dins la bombolla (jest no ho pot demostrar).
 
 ## US de Taiga
 
