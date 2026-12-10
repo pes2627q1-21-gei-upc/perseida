@@ -39,6 +39,7 @@ const set = (following: boolean, extra: Record<string, unknown> = {}) => ({
 });
 
 let current: Loaded;
+let store_: Store;
 
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-12-09T10:00:00.000Z') });
@@ -51,6 +52,7 @@ afterEach(() => {
 
 describe.each<Store>(['sqlite', 'memory'])('enqueue with supersede on %s (TG-62)', (store) => {
   beforeEach(() => {
+    store_ = store;
     current = loadStore(store);
   });
 
@@ -209,6 +211,75 @@ describe.each<Store>(['sqlite', 'memory'])('enqueue with supersede on %s (TG-62)
     await outbox.enqueue('u1', set(false));
 
     expect(events).toEqual([{ type: 'changed' }]);
+  });
+
+  it('two enqueues at the same time leave a single row, the last one called', async () => {
+    const { outbox } = current;
+
+    await Promise.all([outbox.enqueue('u1', set(true)), outbox.enqueue('u1', set(false))]);
+
+    const rows = await outbox.list('u1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.payload.following).toBe(false);
+  });
+
+  it('five enqueues at the same time leave a single row, the last one called', async () => {
+    const { outbox } = current;
+
+    await Promise.all(
+      [true, false, true, false, true].map((following) => outbox.enqueue('u1', set(following))),
+    );
+
+    const rows = await outbox.list('u1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.payload.following).toBe(true);
+  });
+
+  it('enqueues of other people or other resources at the same time do not replace each other', async () => {
+    const { outbox } = current;
+
+    await Promise.all([
+      outbox.enqueue('u1', set(true)),
+      outbox.enqueue('u2', set(true)),
+      outbox.enqueue('u1', { ...set(true), resourceKey: 'user:b' }),
+    ]);
+
+    expect(await outbox.list('u1')).toHaveLength(2);
+    expect(await outbox.list('u2')).toHaveLength(1);
+  });
+
+  it('a new intent that comes between reading the next row and marking it sending replaces it: only the new one is sent', async () => {
+    const { outbox } = current;
+    const sent: OutboxEntry[] = [];
+    outbox.registerExecutor(KIND, {
+      send: async (entry) => void sent.push(entry),
+      invalidates: () => [],
+    });
+    await outbox.enqueue('u1', set(true));
+    // The store of the engine, instrumented: the new intent arrives right after nextPending read the
+    // old row and before the drain marks it as sending.
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    const store =
+      store_ === 'sqlite'
+        ? (require('./outboxStore') as typeof import('./outboxStore')).sqliteOutboxStore
+        : (require('./memoryOutboxStore') as typeof import('./memoryOutboxStore'))
+            .memoryOutboxStore;
+    /* eslint-enable @typescript-eslint/no-require-imports */
+    const original = store.nextPending.bind(store);
+    let injected = false;
+    jest.spyOn(store, 'nextPending').mockImplementation(async (...args) => {
+      const next = await original(...args);
+      if (!injected) {
+        injected = true;
+        await outbox.enqueue('u1', set(false));
+      }
+      return next;
+    });
+
+    await outbox.drain('u1');
+
+    expect(sent.map((entry) => entry.payload.following)).toEqual([false]);
+    expect(await outbox.list('u1')).toEqual([]);
   });
 
   it('sends only the last intent when it drains', async () => {
