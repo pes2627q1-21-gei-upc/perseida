@@ -489,7 +489,7 @@
     "CANNOT_FOLLOW_SELF": "No et pots seguir a tu mateix.",
     "USER_NOT_FOLLOWABLE": "No pots seguir aquest compte ara mateix.",
     "FOLLOW_BLOCKED": "No pots seguir aquest usuari.",
-    "INVALID_FOLLOW_CURSOR": "No s'ha pogut carregar la llista. Torna-ho a provar.",
+    "INVALID_FOLLOW_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
     "SUSPENSION_REASON_EMPTY": "El motiu és obligatori.",
     "SUSPENSION_REASON_TOO_LONG": "El motiu no pot passar de 500 caràcters.",
     "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
@@ -903,7 +903,8 @@
         "subscription_subscribe": "Seguir un esdeveniment",
         "subscription_unsubscribe": "Deixar de seguir un esdeveniment",
         "quiz_answer": "Respondre el quiz",
-        "follow_set": "Seguir o deixar de seguir"
+        "follow_set_follow": "Seguir",
+        "follow_set_unfollow": "Deixar de seguir"
       }
     }
   },

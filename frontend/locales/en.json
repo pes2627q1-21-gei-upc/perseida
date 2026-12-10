@@ -489,7 +489,7 @@
     "CANNOT_FOLLOW_SELF": "You can't follow yourself.",
     "USER_NOT_FOLLOWABLE": "You can't follow this account right now.",
     "FOLLOW_BLOCKED": "You can't follow this user.",
-    "INVALID_FOLLOW_CURSOR": "We couldn't load the list. Please try again.",
+    "INVALID_FOLLOW_CURSOR": "The requested page isn't valid. Please reload the list.",
     "SUSPENSION_REASON_EMPTY": "The reason is required.",
     "SUSPENSION_REASON_TOO_LONG": "The reason can't be longer than 500 characters.",
     "SUPERVISION_INVALID_CURSOR": "More events could not be loaded. Reload the list.",
@@ -903,7 +903,8 @@
         "subscription_subscribe": "Follow an event",
         "subscription_unsubscribe": "Unfollow an event",
         "quiz_answer": "Answer the quiz",
-        "follow_set": "Follow or unfollow"
+        "follow_set_follow": "Follow",
+        "follow_set_unfollow": "Unfollow"
       }
     }
   },

@@ -78,7 +78,12 @@ export function PendingScreen() {
           </GlassPanel>
         )}
         {entries.map((entry) => {
-          const kind = t(`offline.pending.kind.${entry.kind.replace('.', '_')}`, {
+          // A follow says its direction (follow or stop following), which the payload tells.
+          const direction =
+            entry.kind === 'follow.set'
+              ? `_${entry.payload.following === false ? 'unfollow' : 'follow'}`
+              : '';
+          const kind = t(`offline.pending.kind.${entry.kind.replace('.', '_')}${direction}`, {
             defaultValue: t('offline.pending.kind.unknown'),
           });
           const detail = detailOf(entry);
