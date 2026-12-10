@@ -20,9 +20,10 @@ const APPROVED: Record<string, { ca: string; es: string; en: string }> = {
     en: "You can't follow this user.",
   },
   INVALID_FOLLOW_CURSOR: {
-    ca: "No s'ha pogut carregar la llista. Torna-ho a provar.",
-    es: 'No se ha podido cargar la lista. Inténtalo de nuevo.',
-    en: "We couldn't load the list. Please try again.",
+    // Aligned with the other cursor codes (INVALID_USER_CURSOR): it says to reload the list.
+    ca: 'La pàgina demanada no és vàlida. Torna a carregar la llista.',
+    es: 'La página solicitada no es válida. Vuelve a cargar la lista.',
+    en: "The requested page isn't valid. Please reload the list.",
   },
 };
 
