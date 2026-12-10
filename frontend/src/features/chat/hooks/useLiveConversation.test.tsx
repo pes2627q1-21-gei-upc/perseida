@@ -16,7 +16,7 @@ import type { ServerFrame, SocketStatus } from '../../../shared/realtime';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { clearSession } from '../../auth/session';
 import type { ChatHistory, ChatRoom } from '../api/chat';
-import type { ChatHistoryData } from '../chatCache';
+import { addMessage, type ChatHistoryData } from '../chatCache';
 import type { ChatListItem } from '../chatItems';
 import type { ChatSocketHandlers } from './useChatSocket';
 import {
@@ -656,21 +656,22 @@ describe('tg81 moderation status (TG-81): what the author sees of her own messag
   );
 
   // A request of the history that read the database before the verdict answers after it (TG-81,
-  // review of #274): a message only moves on from pending, so what it says does not take back a
-  // verdict that already arrived.
+  // review of #274): a message only moves forward (pending, in_review, approved), so what it says
+  // does not take back a verdict that already arrived.
   it.each([
-    ['the approved broadcast', 'broadcast', 'approved'],
-    ['a moderation.status in_review', 'frame', 'in_review'],
-    ['a moderation.status approved', 'frame', 'approved'],
+    ['the approved broadcast', 'broadcast', 'pending', 'approved'],
+    ['a moderation.status in_review', 'frame', 'pending', 'in_review'],
+    ['a moderation.status approved', 'frame', 'pending', 'approved'],
+    ['the approval, after in_review,', 'frame', 'in_review', 'approved'],
   ] as const)(
     'tg81 moderation status: an old answer of the history does not take back %s of my message',
-    async (_case, how, verdict) => {
-      const { result } = await sendAcknowledgedAs('pending');
+    async (_case, how, before, verdict) => {
+      const { result } = await sendAcknowledgedAs(before);
       const mine = result.current.items.find(
         (item) => item.kind === 'message' && item.message.id === 'ack-1',
       );
       const sent = mine?.kind === 'message' ? mine.message : makeMessage(9);
-      // The answer was read while it still waited.
+      // The answer was read before the verdict.
       let answer: (page: ChatHistory) => void = () => undefined;
       fetchHistory = jest.fn(
         () =>
@@ -695,7 +696,7 @@ describe('tg81 moderation status (TG-81): what the author sees of her own messag
       await act(async () =>
         answer(
           makePage([
-            { ...sent, moderation_status: 'pending' },
+            { ...sent, moderation_status: before },
             makeMessage(2, { author: PAU }),
           ]) as ChatHistory,
         ),
@@ -708,13 +709,69 @@ describe('tg81 moderation status (TG-81): what the author sees of her own messag
           client
             .getQueryData<ChatHistoryData>(HISTORY_KEY)
             ?.pages[0]?.messages.find((message) => message.id === 'ack-1')?.moderation_status,
-        ).toBe('pending'),
+        ).toBe(before),
       );
       // The hook renders with that cache after the observers are told.
       await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
       expect(statusIn(result.current.items, 'ack-1')).toEqual([verdict]);
     },
   );
+
+  // The direct chat reads its first page again to mark it as read, outside the query: it is not
+  // seen as fetching, and an old answer goes into the cache with `addMessage` (TG-81, review of
+  // #274).
+  it.each([
+    ['pending', 'in_review'],
+    ['pending', 'approved'],
+    ['in_review', 'approved'],
+  ] as const)(
+    'tg81 moderation status: an old copy written into the cache does not take it back from %s after %s',
+    async (before, verdict) => {
+      const { result } = await sendAcknowledgedAs(before);
+      const mine = result.current.items.find(
+        (item) => item.kind === 'message' && item.message.id === 'ack-1',
+      );
+      const sent = mine?.kind === 'message' ? mine.message : makeMessage(9);
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: 'direct_message',
+          content_id: 'ack-1',
+          moderation_status: verdict,
+        }),
+      );
+      // The hook renders with the verdict in the cache before the old copy arrives.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      await act(async () => {
+        client.setQueryData<ChatHistoryData>(HISTORY_KEY, (cached) =>
+          addMessage(cached, { ...sent, moderation_status: before }),
+        );
+      });
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(cachedStatus('ack-1')).toEqual([before]);
+      expect(statusIn(result.current.items, 'ack-1')).toEqual([verdict]);
+    },
+  );
+
+  // Between frames the last one wins, even if it goes back (decision of the person responsible).
+  it('tg81 moderation status: of two moderation.status frames the last one wins', async () => {
+    const { result } = await sendAcknowledgedAs('pending');
+
+    for (const status of ['approved', 'in_review'] as const) {
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: 'chat_message',
+          content_id: 'ack-1',
+          moderation_status: status,
+        }),
+      );
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    }
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['in_review']);
+    expect(cachedStatus('ack-1')).toEqual(['in_review']);
+  });
 
   it('tg81 moderation status: a newer answer of the history that has moved on is shown', async () => {
     const { result } = await sendAcknowledgedAs('pending');
