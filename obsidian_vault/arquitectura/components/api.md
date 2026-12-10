@@ -2,7 +2,7 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-12-05"
+data: "2026-12-07"
 us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66"]
 font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026)"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat (TG-81). No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat. Des de la 3/8 de TG-81, publicacions i missatges es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]); fins a la 5/8 el contingut `pending` es difon igual i fins a la 6/8 el `PATCH` d'una publicació aprovada respon amb el text aprovat. No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 
@@ -235,7 +235,7 @@ Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`). Només subscripto
 | `GET /api/outings/{outing_id}/chat/messages` | Historial paginat d'una sortida (`before`, `limit` 1 a 50); cal participar-hi. Mateixos 422 que el d'esdeveniment |
 | `PUT /api/events/{event_id}/chat/room` | Obre (o crea) la sala; idempotent, 200. 404 `EVENT_NOT_FOUND` |
 | `GET /api/events/{event_id}/chat/messages` | Historial paginat per cursor opac (`before`, `limit` 1 a 50). 422 `CHAT_INVALID_LIMIT` o `CHAT_INVALID_CURSOR` |
-| `WS /api/ws`, sala `chat:event:<event_id>` o `chat:outing:<outing_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` |
+| `WS /api/ws`, sala `chat:event:<event_id>` o `chat:outing:<outing_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` |
 
 Variables opcionals: `CHAT_RATE_LIMIT_MESSAGES`, `CHAT_RATE_LIMIT_WINDOW_SECONDS` i `CHAT_MESSAGE_MAX_LENGTH` (vegeu [[chat]]).
 

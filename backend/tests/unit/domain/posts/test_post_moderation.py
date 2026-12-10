@@ -378,54 +378,48 @@ def test_tg81_a_verdict_on_a_revision_in_review_is_ignored(verdict: Verdict) -> 
     assert result == post
 
 
-# --- Post.edit() no toca la moderació (TG-81 2/8) ---
+# --- awaiting_verdict: espera un veredicte (TG-81 3/8, cua de moderació) ---
 
 
-def test_tg81_edit_keeps_the_status_and_version_of_an_approved_post() -> None:
-    post = _stored("approved", version=3)
-
-    result = post.edit("Text nou", at=NOW)
-
-    assert result.moderation_status is _status("approved")
-    assert result.version == 3
-    assert result.pending_revision is None
-
-
-def test_tg81_edit_keeps_the_pending_revision_of_an_approved_post() -> None:
-    post = _with_revision("pending", version=4)
-
-    result = post.edit("Text nou", at=NOW)
-
-    assert result.moderation_status is _status("approved")
-    assert result.version == 4
-    assert result.pending_revision == post.pending_revision
+@pytest.mark.parametrize(
+    ("post", "expected"),
+    [
+        pytest.param(_post(), True, id="nova"),
+        pytest.param(_stored("pending"), True, id="pending"),
+        pytest.param(_stored("approved"), False, id="approved"),
+        pytest.param(_stored("in_review"), False, id="in_review"),
+        pytest.param(_with_revision("pending"), True, id="revisio-pending"),
+        pytest.param(_with_revision("in_review"), False, id="revisio-in_review"),
+    ],
+)
+def test_tg81_awaiting_verdict_only_with_pending_content(
+    post: models.Post, expected: bool
+) -> None:
+    assert post.awaiting_verdict is expected
 
 
-@pytest.mark.parametrize("status", ["pending", "in_review"])
-def test_tg81_edit_keeps_the_status_of_a_never_approved_post(status: str) -> None:
-    post = _stored(status, version=2)
+def test_tg81_an_edit_of_an_approved_post_awaits_a_verdict() -> None:
+    post = _stored("approved")
 
-    result = post.edit("Text nou", at=NOW)
-
-    assert result.moderation_status is _status(status)
-    assert result.version == 2
-    assert result.pending_revision is None
+    assert post.submit_edit("Text nou").awaiting_verdict is True
 
 
-@pytest.mark.parametrize("status", ["pending", "approved", "in_review"])
-def test_tg81_edit_still_changes_the_text_and_the_edit_date(status: str) -> None:
-    post = _stored(status)
+def test_tg81_going_back_to_the_approved_text_awaits_no_verdict() -> None:
+    post = _with_revision("pending")
 
-    result = post.edit("Text nou", at=NOW)
+    assert post.submit_edit(ORIGINAL).awaiting_verdict is False
 
-    assert result.text == "Text nou"
-    assert result.edited_at == NOW
-    assert (result.id, result.event_id, result.author, result.created_at) == (
-        post.id,
-        post.event_id,
-        post.author,
-        post.created_at,
-    )
+
+@pytest.mark.parametrize("verdict", list(Verdict))
+def test_tg81_a_resolved_post_awaits_no_verdict(verdict: Verdict) -> None:
+    assert _post().apply_verdict(1, verdict, now=NOW).awaiting_verdict is False
+
+
+def test_tg81_awaiting_verdict_is_never_serialised() -> None:
+    post = _post()
+
+    assert "awaiting_verdict" not in post.model_dump()
+    assert "awaiting_verdict" not in post.model_dump(mode="json")
 
 
 # --- Propietat: seqüències d'edicions i veredictes (criteris 3, 4, 5 i 7) ---

@@ -22,8 +22,9 @@ from app.domain.posts.errors import (
     POST_IMAGE_MAX_BYTES,
     POST_TEXT_EMPTY,
 )
-from app.domain.posts.models import Post, PostAuthor
+from app.domain.posts.models import Post, PostAuthor, PostRevision
 from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.events import FakeEventRepository
 from tests.fakes.posts import FakeImageStore, FakePostRepository, FakeRateLimiter
 
@@ -168,7 +169,8 @@ async def test_list_posts_rejects_invalid_cursor(service: PostService) -> None:
 async def test_update_post_success_for_author(
     service: PostService, post_repo: FakePostRepository
 ) -> None:
-    # TG-628 criteri 3: edita el text i desa edited_at; només l'autora
+    # TG-628 criteri 3: només l'autora edita; TG-81: una publicació mai aprovada
+    # substitueix el text i no es marca editada fins que s'aprova
     post = await post_repo.create(
         Post.create(event_id=EVENT_ID, author=AUTHOR, text="Text original")
     )
@@ -180,10 +182,148 @@ async def test_update_post_success_for_author(
     )
 
     assert updated.text == "Text modificat i millorat"
-    assert updated.edited_at is not None
+    assert updated.edited_at is None
     stored = await post_repo.get_by_id(post.id)
     assert stored is not None
     assert stored.text == "Text modificat i millorat"
+
+
+# --- Edició i moderació (TG-81 3/8): update_post fa servir submit_edit ---
+
+
+class RecordingPostRepository(FakePostRepository):
+    """FakePostRepository that records every post given to ``update``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.updated: list[Post] = []
+
+    async def update(self, post: Post) -> Post:
+        self.updated.append(post)
+        return await super().update(post)
+
+
+@pytest.fixture
+def recording_repo() -> RecordingPostRepository:
+    return RecordingPostRepository()
+
+
+@pytest.fixture
+def recording_service(
+    recording_repo: RecordingPostRepository,
+    event_repo: FakeEventRepoWithSingleEvent,
+    limiter: FakeRateLimiter,
+    images: FakeImageStore,
+) -> PostService:
+    return PostService(recording_repo, event_repo, limiter, images)
+
+
+def _approved(text: str = "Text aprovat", *, version: int = 3) -> Post:
+    return Post.create(event_id=EVENT_ID, author=AUTHOR, text=text).model_copy(
+        update={"moderation_status": ModerationStatus.APPROVED, "version": version}
+    )
+
+
+async def test_tg81_editing_an_approved_post_keeps_its_text_and_holds_a_revision(
+    recording_service: PostService, recording_repo: RecordingPostRepository
+) -> None:
+    post = await recording_repo.create(_approved())
+
+    result = await recording_service.update_post(
+        post_id=post.id, author_id=AUTHOR_ID, new_text="  Text nou  "
+    )
+
+    assert len(recording_repo.updated) == 1
+    saved = recording_repo.updated[0]
+    assert saved.text == "Text aprovat"
+    assert saved.moderation_status is ModerationStatus.APPROVED
+    assert saved.pending_revision == PostRevision(
+        text="Text nou", status=ModerationStatus.PENDING
+    )
+    assert saved.version == 4
+    assert saved.edited_at is None
+    assert result == saved
+
+
+@pytest.mark.parametrize(
+    "status", [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+)
+async def test_tg81_editing_a_never_approved_post_replaces_its_text(
+    status: ModerationStatus,
+    recording_service: PostService,
+    recording_repo: RecordingPostRepository,
+) -> None:
+    post = await recording_repo.create(
+        Post.create(event_id=EVENT_ID, author=AUTHOR, text="Text original").model_copy(
+            update={"moderation_status": status, "version": 2}
+        )
+    )
+
+    result = await recording_service.update_post(
+        post_id=post.id, author_id=AUTHOR_ID, new_text="Text nou"
+    )
+
+    assert len(recording_repo.updated) == 1
+    saved = recording_repo.updated[0]
+    assert saved.text == "Text nou"
+    assert saved.moderation_status is ModerationStatus.PENDING
+    assert saved.pending_revision is None
+    assert saved.version == 3
+    assert saved.edited_at is None
+    assert result == saved
+
+
+@pytest.mark.parametrize(
+    ("post", "same_text"),
+    [
+        pytest.param(
+            Post.create(event_id=EVENT_ID, author=AUTHOR, text="Text original"),
+            " Text original\n",
+            id="pending",
+        ),
+        pytest.param(_approved(), "Text aprovat", id="approved"),
+        pytest.param(
+            _approved().model_copy(
+                update={
+                    "pending_revision": PostRevision(
+                        text="Text en revisió", status=ModerationStatus.IN_REVIEW
+                    )
+                }
+            ),
+            "  Text en revisió",
+            id="revisio-in_review",
+        ),
+    ],
+)
+async def test_tg81_resubmitting_the_latest_text_saves_nothing(
+    post: Post,
+    same_text: str,
+    recording_service: PostService,
+    recording_repo: RecordingPostRepository,
+) -> None:
+    await recording_repo.create(post)
+
+    result = await recording_service.update_post(
+        post_id=post.id, author_id=AUTHOR_ID, new_text=same_text
+    )
+
+    assert recording_repo.updated == []
+    assert result == post
+    assert recording_repo.posts[post.id] == post
+
+
+async def test_tg81_an_invalid_edit_saves_nothing(
+    recording_service: PostService, recording_repo: RecordingPostRepository
+) -> None:
+    post = await recording_repo.create(_approved())
+
+    with pytest.raises(ValidationError) as exc:
+        await recording_service.update_post(
+            post_id=post.id, author_id=AUTHOR_ID, new_text="   "
+        )
+
+    assert exc.value.code == POST_TEXT_EMPTY
+    assert recording_repo.updated == []
 
 
 async def test_update_post_fails_with_forbidden_for_other_user(

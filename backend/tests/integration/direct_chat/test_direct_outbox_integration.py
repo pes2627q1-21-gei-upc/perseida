@@ -27,7 +27,6 @@ from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.application.shared.error_codes import PUBSUB_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.direct_chat.models import DirectMessage, UserBlock
-from app.infrastructure.chat.moderator import ApproveAllModerator
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.push_notifier import NoopPushNotifier
@@ -110,7 +109,6 @@ async def test_tg65_unavailable_redis_limiter_does_not_store_or_publish(
         SqlUserBlockRepository(factory),
         SqlChatUserDirectory(factory),
         RedisSendRateLimiter(unavailable),
-        ApproveAllModerator(),
         broadcaster,
         NoopPushNotifier(),
     )

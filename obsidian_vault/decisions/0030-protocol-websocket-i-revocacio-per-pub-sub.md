@@ -64,6 +64,9 @@ El client reintenta els `message` sense ack (caiguda, connexió morta, timeout) 
 - **La clau no s'exposa:** el frame que reben els altres subscriptors no porta `client_message_id` (`message.model_dump(exclude={"client_message_id"})`); tampoc l'ack ni el REST.
 - **Client** (vegeu [[frontend#Temps real: connexió WebSocket compartida (TG-64)]]): cua de reintents en memòria (tres intents) i `SEND_UNCERTAIN` si no hi ha cap resposta. Una cua persistent que sobrevisqui al tancament de l'app (outbox, [[0011-client-offline-sqlite-last-write-wins]]) queda fora d'abast d'aquesta ADR. Des de TG-792 el xat la fa servir per als seus missatges ([[0046-xat-a-la-cua-persistent-del-client]]); la cua en memòria de `socketClient` es manté com a transport.
 
+> [!warning] Esmena parcial (TG-81, tasca 3/8, 07/12/2026)
+> `CHAT_MESSAGE_REJECTED` ja no existeix al backend: el xat no modera de manera síncrona i el missatge es desa `pending` ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]). L'esmena formal és a la tasca 8/8.
+
 ## Actualització (TG-65)
 
 El xat directe afegeix frames i un canal sense canviar l'embolcall:

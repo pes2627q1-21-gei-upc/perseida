@@ -37,7 +37,7 @@ def accounts(env: ChatFakes) -> InMemoryUserRepository:
 
 @pytest.fixture
 def handler(env: ChatFakes, accounts: InMemoryUserRepository) -> ChatWsHandler:
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    service = ChatService(env, env, env, env, env, outing_participants=env)
     users = UserService(accounts)
     return ChatWsHandler(lambda: service, lambda: users)
 
@@ -391,7 +391,7 @@ async def test_tg469_the_message_passes_the_profile_display_name_as_author_name(
     accounts.users[SUB] = account(env.user, SUB).model_copy(
         update={"display_name": display_name}
     )
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    service = ChatService(env, env, env, env, env, outing_participants=env)
     users = UserService(accounts)
     handler = ChatWsHandler(lambda: service, lambda: users)
 

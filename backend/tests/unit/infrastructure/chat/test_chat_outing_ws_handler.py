@@ -39,7 +39,7 @@ def accounts(env: ChatFakes) -> InMemoryUserRepository:
 
 @pytest.fixture
 def handler(env: ChatFakes, accounts: InMemoryUserRepository) -> ChatWsHandler:
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    service = ChatService(env, env, env, env, env, outing_participants=env)
     users = UserService(accounts)
     return ChatWsHandler(lambda: service, lambda: users, kind="outing")
 
@@ -176,7 +176,7 @@ async def test_tg668_unsubscribing_needs_no_permission_and_touches_nothing(
 async def test_tg668_the_default_kind_of_the_handler_is_still_the_event(
     env: ChatFakes, accounts: InMemoryUserRepository
 ) -> None:
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    service = ChatService(env, env, env, env, env, outing_participants=env)
     users = UserService(accounts)
     event_handler = ChatWsHandler(lambda: service, lambda: users)
 

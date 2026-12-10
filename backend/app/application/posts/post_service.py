@@ -179,7 +179,10 @@ class PostService:
         *,
         client_updated_at: datetime | None = None,
     ) -> Post:
-        """Update the text of an existing post. Only the author is allowed.
+        """Submit a new text of a post for moderation. Only the author is allowed.
+
+        An approved post keeps showing its text until the new one is approved;
+        resubmitting the latest text saves nothing (TG-81).
 
         Last-write-wins (TG-66): the edit is stamped with ``client_updated_at``
         (capped at now; now if not given) and is applied only if the stored post
@@ -197,10 +200,12 @@ class PostService:
             raise NotFoundError("POST_NOT_FOUND", f"Post {post_id} does not exist")
         if post.author.id != author_id:
             raise ForbiddenError("POST_FORBIDDEN", "Only the author can edit this post")
-        updated = post.edit(
+        updated = post.submit_edit(
             new_text,
             at=effective_write_time(client_updated_at, datetime.now(UTC)),
         )
+        if updated is post:
+            return post
         return await self._posts.update(updated)
 
     async def delete_post(

@@ -124,36 +124,23 @@ class Post(BaseModel):
             image_path=image_path,
         )
 
-    def edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
-        """Return a copy with ``new_text``, edited and last updated ``at`` (now if
-        not given).
+    @property
+    def awaiting_verdict(self) -> bool:
+        """Whether the post itself or its revision waits for a moderation verdict."""
+        revision = self.pending_revision
+        if revision is not None:
+            return revision.status is ModerationStatus.PENDING
+        return self.moderation_status is ModerationStatus.PENDING
 
-        It keeps the moderation status, version and pending revision (TG-81): the
-        repository saves them explicitly. Replaced by ``submit_edit`` in task 3/8.
-        """
-        written_at = at or datetime.now(UTC)
-        return self.__class__(
-            id=self.id,
-            event_id=self.event_id,
-            author=self.author,
-            text=new_text,
-            created_at=self.created_at,
-            edited_at=written_at,
-            updated_at=written_at,
-            client_id=self.client_id,
-            image_path=self.image_path,
-            moderation_status=self.moderation_status,
-            version=self.version,
-            pending_revision=self.pending_revision,
-        )
-
-    def submit_edit(self, new_text: str) -> Self:
+    def submit_edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
         """Return a copy with the author's new text, waiting for moderation.
 
         A never approved post replaces its text. An approved one keeps showing it and
         holds the new text as a pending revision, dropped if the author goes back to
         the approved text. Each change is a new version; resubmitting the latest text
-        changes nothing. ``edited_at`` only moves when a new text gets published.
+        changes nothing. ``edited_at`` only moves when a new text gets published;
+        ``updated_at`` is the instant of the write, ``at`` (now if not given), for
+        the last-write-wins of TG-66.
         """
         # model_copy does not validate, so the text validator is called here.
         text = self._validate_text(new_text)
@@ -161,7 +148,10 @@ class Post(BaseModel):
         if text == (revision.text if revision else self.text):
             return self
 
-        changes: dict[str, object] = {"version": self.version + 1}
+        changes: dict[str, object] = {
+            "version": self.version + 1,
+            "updated_at": at or datetime.now(UTC),
+        }
         if self.moderation_status is not ModerationStatus.APPROVED:
             changes["text"] = text
             changes["moderation_status"] = ModerationStatus.PENDING

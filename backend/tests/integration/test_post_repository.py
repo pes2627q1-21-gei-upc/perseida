@@ -18,6 +18,7 @@ from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
 from tests.integration.isolation import row_counts
+from tests.integration.moderation_queue_cleanup import queued_rows_removed
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
@@ -62,7 +63,9 @@ async def session_factory(
         async with factory() as session:
             await session.execute(text("TRUNCATE posts CASCADE"))
             await session.commit()
-        yield factory
+        # Saving a post queues it (TG-81); the queue has no FK, so its rows go by hand.
+        async with queued_rows_removed("post"):
+            yield factory
     finally:
         # Leave no users behind: other modules count every row of ``users``.
         async with factory() as session:
@@ -155,13 +158,15 @@ async def test_update_post(
         Post.create(event_id=event.id, author=author, text="Borrador")
     )
 
-    updated = post.edit("Versió corregida")
+    updated = post.submit_edit("Versió corregida")
     await post_repo.update(updated)
 
     fetched = await post_repo.get_by_id(post.id)
     assert fetched is not None
     assert fetched.text == "Versió corregida"
-    assert fetched.edited_at is not None
+    assert fetched.version == 2
+    # Never approved: the text is replaced and it is not marked edited (TG-81).
+    assert fetched.edited_at is None
 
 
 async def test_delete_post(
@@ -310,7 +315,7 @@ async def test_tg96_editing_the_text_keeps_the_image(
         )
     )
 
-    await post_repo.update(post.edit("Saturn i els anells"))
+    await post_repo.update(post.submit_edit("Saturn i els anells"))
 
     fetched = await post_repo.get_by_id(post.id)
     assert fetched is not None

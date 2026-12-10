@@ -10,13 +10,12 @@ from app.application.realtime.errors import RATE_LIMITED
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import CHAT_INVALID_CURSOR, CHAT_INVALID_LIMIT
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
-from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
-    BusinessRuleViolation,
     ConflictError,
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.chat import ChatFakes
 
 
@@ -27,7 +26,7 @@ def env() -> ChatFakes:
 
 @pytest.fixture
 def service(env: ChatFakes) -> ChatService:
-    return ChatService(env, env, env, env, env, env, outing_participants=env)
+    return ChatService(env, env, env, env, env, outing_participants=env)
 
 
 async def test_tg439_send_flow_and_cleaned_text(
@@ -47,7 +46,6 @@ async def test_tg439_send_flow_and_cleaned_text(
         "room",
         "find",
         "rate",
-        "moderate",
         "save",
         "publish",
         "mark",
@@ -132,26 +130,24 @@ async def test_tg439_rate_limit_stops_flow(
     assert env.calls == ["event", "subscription", "room", "find", "rate"]
 
 
-async def test_tg439_rejection_stops_flow(service: ChatService, env: ChatFakes) -> None:
-    env.verdict = Verdict.FLAGGED
-    with pytest.raises(BusinessRuleViolation) as error:
-        await service.send_message(
-            env.user,
-            RoomTarget.event(env.event),
-            "hello",
-            client_message_id=uuid.uuid4(),
-            author_name=None,
-        )
-    assert error.value.code == "CHAT_MESSAGE_REJECTED"
-    assert env.calls == [
-        "event",
-        "subscription",
-        "room",
-        "find",
-        "rate",
-        "moderate",
-    ]
-    assert not env.messages and not env.published
+async def test_tg81_a_message_is_stored_pending_without_being_moderated(
+    service: ChatService, env: ChatFakes
+) -> None:
+    # TG-81 (#709): el missatge es desa pending; el modera el worker de la cua
+    message = await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hello",
+        client_message_id=uuid.uuid4(),
+        author_name=None,
+    )
+
+    assert message.moderation_status is ModerationStatus.PENDING
+    assert env.messages == [message]
+    assert env.messages[0].moderation_status is ModerationStatus.PENDING
+    assert env.calls[-4:] == ["rate", "save", "publish", "mark"]
+    # The live frame keeps hiding the status (exclude=True, TG-654).
+    assert "moderation_status" not in json.loads(env.published[0])["frame"]["payload"]
 
 
 async def test_tg442_save_failure_does_not_publish(
@@ -398,7 +394,6 @@ async def test_tg654_a_new_message_keeps_the_client_message_id_and_looks_up_firs
         "room",
         "find",
         "rate",
-        "moderate",
         "save",
         "publish",
         "mark",
@@ -533,10 +528,10 @@ async def test_tg654_a_retry_is_identical_when_the_cleaned_text_is_the_same(
     assert env.messages == [first]
 
 
-async def test_tg654_an_identical_retry_ignores_rate_limit_and_moderator(
+async def test_tg654_an_identical_retry_ignores_the_rate_limit(
     service: ChatService, env: ChatFakes
 ) -> None:
-    # TG-654: ni un limit esgotat ni un moderador que ara rebutjaria bloquegen el retry
+    # TG-654: un limit esgotat no bloqueja el retry (TG-81: ja no hi ha moderador)
     key = uuid.uuid4()
     first = await service.send_message(
         env.user,
@@ -546,7 +541,6 @@ async def test_tg654_an_identical_retry_ignores_rate_limit_and_moderator(
         author_name=None,
     )
     env.allowed = False
-    env.verdict = Verdict.FLAGGED
     env.calls.clear()
 
     second = await service.send_message(
@@ -559,7 +553,6 @@ async def test_tg654_an_identical_retry_ignores_rate_limit_and_moderator(
 
     assert second.id == first.id
     assert "rate" not in env.calls
-    assert "moderate" not in env.calls
 
 
 async def test_tg654_an_identical_retry_still_reports_a_pubsub_failure(
@@ -665,7 +658,7 @@ async def test_tg654_the_same_key_of_another_author_is_not_a_duplicate(
 
     assert message.author.id == env.user
     assert len(env.messages) == 2
-    assert env.calls[-5:] == ["rate", "moderate", "save", "publish", "mark"]
+    assert env.calls[-4:] == ["rate", "save", "publish", "mark"]
 
 
 async def test_tg654_an_invalid_text_is_rejected_before_looking_up_the_key(

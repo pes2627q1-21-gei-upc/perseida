@@ -11,7 +11,6 @@ from app.domain.chat.models import (
     ChatRoomSummary,
     RoomTarget,
 )
-from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import NotFoundError
 
 
@@ -31,7 +30,6 @@ class ChatFakes:
         self.published: list[str] = []
         self.subscribed = True
         self.allowed = True
-        self.verdict = Verdict.ALLOW
         self.fail_save = False
         self.race_winner: ChatMessage | None = None
         # TG-654: (author, client_message_id) published less than the cooldown ago
@@ -70,10 +68,6 @@ class ChatFakes:
     async def hit(self, user_id: uuid.UUID) -> bool:
         self.calls.append("rate")
         return self.allowed
-
-    async def moderate(self, text: str) -> Verdict:
-        self.calls.append("moderate")
-        return self.verdict
 
     def subscribe(
         self, channel: str

@@ -40,8 +40,7 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
-from app.domain.shared.moderation import CHAT_MESSAGE_REJECTED, Verdict
-from app.domain.shared.ports import MessageModerator, SendRateLimiter
+from app.domain.shared.ports import SendRateLimiter
 
 PREVIEW_MAX_LENGTH = 100
 HISTORY_DEFAULT_LIMIT = 50
@@ -62,7 +61,6 @@ class DirectChatService:
         blocks: UserBlockRepository,
         users: ChatUserDirectory,
         limiter: SendRateLimiter,
-        moderator: MessageModerator,
         broadcaster: DirectMessageBroadcaster,
         push: PushNotifier,
     ) -> None:
@@ -71,7 +69,6 @@ class DirectChatService:
         self._blocks = blocks
         self._users = users
         self._limiter = limiter
-        self._moderator = moderator
         self._broadcaster = broadcaster
         self._push = push
 
@@ -104,7 +101,8 @@ class DirectChatService:
         """Validate and accept a message and its delivery intent atomically.
 
         Order: participant, blocks (both ways), text validation, idempotency, rate
-        limit, moderation, then atomically store the message and delivery intent.
+        limit, then atomically store the message (pending), its delivery intent and
+        its moderation queue item. It is not moderated here (TG-81).
         A retry with the same ``client_message_id`` returns the stored message;
         the outbox worker retries pending delivery independently.
 
@@ -118,7 +116,6 @@ class DirectChatService:
             ConflictError: DIRECT_IDEMPOTENCY_CONFLICT if the key was used with
                 another conversation or text.
             RateLimitedError: RATE_LIMITED if the sender sent too much.
-            BusinessRuleViolation: CHAT_MESSAGE_REJECTED if moderation refuses it.
             ExternalServiceError: if the limiter or a store is unavailable.
         """
         conversation = await self._participant_conversation(user_id, conversation_id)
@@ -174,8 +171,6 @@ class DirectChatService:
         # Fail closed: a limiter that is down propagates before anything is stored.
         if not await self._limiter.hit(message.sender_id):
             raise RateLimitedError(RATE_LIMITED)
-        if await self._moderator.moderate(message.text) is not Verdict.ALLOW:
-            raise BusinessRuleViolation(CHAT_MESSAGE_REJECTED)
         return await self._messages.add(message, origin=origin)
 
     async def list_conversations(

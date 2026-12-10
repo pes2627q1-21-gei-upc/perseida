@@ -27,7 +27,7 @@ Substitueix [[0007-moderacio-local-kev-4b-sincrona]].
 - **`flagged`:** passa a revisió humana. No es difon, no es rebutja automàticament i el compte no canvia.
 - **Servei no disponible** (timeout, error o resposta invàlida): no s'aprova mai per defecte; l'avaluació es reintenta sense duplicats, també després de reiniciar l'API.
 - **Imatge:** espera a la cua persistent i no es publica sense avaluar (s'integra a TG-68).
-- **Xat:** TG-81 modificarà el flux d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] (i l'enviament del xat directe, [[0034-outbox-xat-directe]]). Fins llavors el codi no canvia.
+- **Xat:** TG-81 modificarà el flux d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] (i l'enviament del xat directe, [[0034-outbox-xat-directe]]). Des de la tasca 3/8 (07/12/2026) el xat i les publicacions es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona; la cua encara no té worker ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]).
 - Límits previstos del contenidor: `cpus: 1.0`, `mem_limit: 2300m`.
 
 El contracte HTTP i l'estructura del servei són a [[moderation]]. El servei és un paquet pla, sense capes hexagonals: excepció a [[0004-arquitectura-hexagonal-i-tdd-al-domini]] i [[0016-ports-i-entitats-riques-al-domini]] perquè és un microservei a part.

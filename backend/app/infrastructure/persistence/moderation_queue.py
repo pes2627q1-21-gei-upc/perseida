@@ -15,7 +15,10 @@ from sqlalchemy import (
 from sqlalchemy import (
     text as sa_text,
 )
+from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlmodel import Field, SQLModel
+
+from app.domain.moderation.models import ContentKind
 
 
 class ModerationQueueRow(SQLModel, table=True):
@@ -59,5 +62,17 @@ class ModerationQueueRow(SQLModel, table=True):
     created_at: datetime = Field(
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
+        )
+    )
+
+
+def enqueue_statement(kind: ContentKind, content_id: uuid.UUID, version: int) -> Insert:
+    """Idempotent insert of a content version into the queue. The content
+    repositories run it in the transaction that saves the content (TG-81)."""
+    return (
+        insert(ModerationQueueRow)
+        .values(content_type=kind.value, content_id=content_id, version=version)
+        .on_conflict_do_nothing(
+            index_elements=["content_type", "content_id", "version"]
         )
     )

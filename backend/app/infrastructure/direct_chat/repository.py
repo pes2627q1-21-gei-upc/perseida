@@ -21,6 +21,7 @@ from app.domain.direct_chat.models import (
     DirectMessagePage,
     UserBlock,
 )
+from app.domain.moderation.models import ContentKind
 from app.domain.shared.errors import NotFoundError, ValidationError
 from app.infrastructure.direct_chat.tables import (
     DirectConversationRow,
@@ -31,6 +32,7 @@ from app.infrastructure.direct_chat.tables import (
 from app.infrastructure.follows.tables import FollowRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.persistence.locks import lock_pair
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.users.tables import UserRow
 
 
@@ -312,6 +314,10 @@ class SqlDirectMessageRepository:
                 else:
                     session.add(
                         DirectMessageOutboxRow(message_id=row.id, origin=origin)
+                    )
+                    # Same transaction: the stored message is queued (TG-81).
+                    await session.execute(
+                        enqueue_statement(ContentKind.DIRECT_MESSAGE, message.id, 1)
                     )
                 await session.commit()
         return _message(row)

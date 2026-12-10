@@ -3,7 +3,7 @@ conditional UPDATE and DELETE of last-write-wins and the UNIQUE (author_id,
 client_id) of an idempotent create, also under a race.
 
 Real commits (the races need two sessions). Each test removes only its own users
-and events, and with them their posts (ON DELETE CASCADE).
+and events, and with them their posts (ON DELETE CASCADE), and the queue rows of TG-81.
 """
 
 import asyncio
@@ -28,6 +28,7 @@ from app.domain.users.models import User
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
+from tests.integration.moderation_queue_cleanup import queued_rows_removed
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
@@ -51,7 +52,9 @@ COUNT_OF_CLIENT_ID = text("SELECT count(*) FROM posts WHERE client_id = :client_
 async def engine() -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(DatabaseSettings().database_url)
     try:
-        yield engine
+        # Saving a post queues it (TG-81); the queue has no FK, so its rows go by hand.
+        async with queued_rows_removed("post"):
+            yield engine
     finally:
         async with engine.begin() as connection:
             for statement in DELETE_OWN_ROWS:
@@ -141,23 +144,26 @@ async def test_tg66_a_created_post_is_read_back_with_its_updated_at(
 async def test_tg66_an_update_not_older_than_the_stored_post_is_applied(
     repo: SqlPostRepository, stored: Post, delay: timedelta
 ) -> None:
-    await repo.update(stored.edit("Nou text", at=NOW + delay))
+    await repo.update(stored.submit_edit("Nou text", at=NOW + delay))
 
     fetched = await repo.get_by_id(stored.id)
     assert fetched is not None
     assert fetched.text == "Nou text"
     assert fetched.updated_at == NOW + delay
-    assert fetched.edited_at == NOW + delay
+    # Not published yet: edited_at moves only when the edit is (TG-81).
+    assert fetched.edited_at is None
 
 
 async def test_tg66_an_update_older_than_the_stored_post_is_stale(
     repo: SqlPostRepository, stored: Post
 ) -> None:
-    await repo.update(stored.edit("Text nou", at=NOW + timedelta(minutes=5)))
+    await repo.update(stored.submit_edit("Text nou", at=NOW + timedelta(minutes=5)))
     current = await repo.get_by_id(stored.id)
 
     with pytest.raises(StaleWriteError) as error:
-        await repo.update(stored.edit("Text antic", at=NOW + timedelta(minutes=1)))
+        await repo.update(
+            stored.submit_edit("Text antic", at=NOW + timedelta(minutes=1))
+        )
 
     assert error.value.code == "STALE_WRITE"
     assert error.value.current == current
@@ -170,7 +176,9 @@ async def test_tg66_an_update_of_a_missing_post_is_not_found(
     await repo.delete(stored.id, at=NOW)
 
     with pytest.raises(NotFoundError) as error:
-        await repo.update(stored.edit("Massa tard", at=NOW + timedelta(minutes=1)))
+        await repo.update(
+            stored.submit_edit("Massa tard", at=NOW + timedelta(minutes=1))
+        )
 
     assert error.value.code == POST_NOT_FOUND
 
@@ -192,7 +200,9 @@ async def test_tg66_a_delete_not_older_than_the_stored_post_removes_it(
 async def test_tg66_a_delete_older_than_the_stored_post_is_stale(
     repo: SqlPostRepository, stored: Post
 ) -> None:
-    await repo.update(stored.edit("Editat després", at=NOW + timedelta(minutes=5)))
+    await repo.update(
+        stored.submit_edit("Editat després", at=NOW + timedelta(minutes=5))
+    )
     current = await repo.get_by_id(stored.id)
 
     with pytest.raises(StaleWriteError) as error:
@@ -220,8 +230,8 @@ async def test_tg66_of_two_concurrent_updates_the_newest_wins(
 ) -> None:
     # La condició és dins l'UPDATE: sigui quin sigui l'ordre d'arribada, l'edició
     # més nova queda desada i l'antiga, si arriba després, és STALE_WRITE.
-    newest = stored.edit("La més nova", at=NOW + timedelta(minutes=2))
-    oldest = stored.edit("La més antiga", at=NOW + timedelta(minutes=1))
+    newest = stored.submit_edit("La més nova", at=NOW + timedelta(minutes=2))
+    oldest = stored.submit_edit("La més antiga", at=NOW + timedelta(minutes=1))
     writes = [newest, oldest] if newest_first else [oldest, newest]
 
     results = await asyncio.gather(
@@ -240,10 +250,12 @@ async def test_tg66_of_two_concurrent_updates_the_newest_wins(
 async def test_tg66_an_old_update_after_a_newer_one_is_stale(
     repo: SqlPostRepository, stored: Post
 ) -> None:
-    await repo.update(stored.edit("La més nova", at=NOW + timedelta(minutes=2)))
+    await repo.update(stored.submit_edit("La més nova", at=NOW + timedelta(minutes=2)))
 
     with pytest.raises(StaleWriteError):
-        await repo.update(stored.edit("La més antiga", at=NOW + timedelta(minutes=1)))
+        await repo.update(
+            stored.submit_edit("La més antiga", at=NOW + timedelta(minutes=1))
+        )
 
     fetched = await repo.get_by_id(stored.id)
     assert fetched is not None

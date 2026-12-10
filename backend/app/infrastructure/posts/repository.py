@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
+from app.domain.moderation.models import ContentKind
 from app.domain.posts.errors import POST_NOT_FOUND
 from app.domain.posts.models import (
     Post,
@@ -17,6 +18,7 @@ from app.domain.posts.models import (
 from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE
 from app.domain.shared.moderation import ModerationStatus
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.posts.tables import PostRow
 from app.infrastructure.users.tables import UserRow
 
@@ -76,6 +78,14 @@ async def _not_written(session: AsyncSession, post_id: uuid.UUID) -> Exception:
     )
 
 
+async def _enqueue_if_awaiting(session: AsyncSession, post: Post) -> None:
+    # Same transaction as the post: saved content is never left out of the queue.
+    if post.awaiting_verdict:
+        await session.execute(
+            enqueue_statement(ContentKind.POST, post.id, post.version)
+        )
+
+
 def _revision_text(post: Post) -> str | None:
     return post.pending_revision.text if post.pending_revision else None
 
@@ -115,6 +125,8 @@ class SqlPostRepository:
         )
         async with self._session_factory() as session, session.begin():
             inserted = await session.scalar(statement)
+            if inserted is not None:
+                await _enqueue_if_awaiting(session, post)
             if inserted is not None or post.client_id is None:
                 return post
             # Conflict: a resend or a concurrent create stored it first.
@@ -158,6 +170,7 @@ class SqlPostRepository:
         async with self._session_factory() as session, session.begin():
             if await session.scalar(statement) is None:
                 raise await _not_written(session, post.id)
+            await _enqueue_if_awaiting(session, post)
         return post
 
     async def delete(self, post_id: uuid.UUID, *, at: datetime | None = None) -> None:
