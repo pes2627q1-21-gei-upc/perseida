@@ -8,7 +8,7 @@ font: "Execució local de Stryker (10/12/2026)"
 fase: roig-inesperat
 capa: frontend
 regressio: "frontend/src/features/follows/components/FollowButton.test.tsx::starts the countdown only when a follow is celebrated"
-commit: "(commit test(follows) de la PR 4a)"
+commit: "66ecbc10d"
 llico: skill
 etiquetes: [error-testing]
 ---

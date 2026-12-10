@@ -2,7 +2,7 @@
 titol: "TG-62: Sonar S5863 en comparar els ids de dues crides iguals"
 tipus: error-testing
 estat: corregit
-data: "2026-12-10"
+data: "2026-12-09"
 us: ["TG-62"]
 font: "Quality Gate de la PR #287 (09/12/2026)"
 fase: ci-mutants

@@ -2,11 +2,11 @@
 titol: "TG-62: la CI de la PR 2 fallava a ruff i a tsc i en local passava"
 tipus: error-testing
 estat: corregit
-data: "2026-12-10"
+data: "2026-12-09"
 us: ["TG-62"]
 font: "CI de la PR #288 (09/12/2026)"
 fase: ci-mutants
-capa: backend
+capa: backend, frontend
 regressio: "CI: `uv run ruff check .` i `pnpm typecheck`"
 commit: "01d1e5512"
 llico: convencio

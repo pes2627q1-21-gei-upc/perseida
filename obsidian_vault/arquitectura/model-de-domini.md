@@ -490,10 +490,10 @@ Decisió de TG-669 (`GET /api/users/{user_id}`, `UserService.get_public_profile`
 
 Decisions de TG-62 ([[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent]]):
 
-- **Taula `follows`:** `id` (UUIDv7), `follower_id`, `followed_id` i `created_at`. `UNIQUE (follower_id, followed_id)`, `CHECK (follower_id <> followed_id)`, FK amb `ON DELETE CASCADE` i índex a `followed_id`.
-- **Regles de domini** (`app/domain/follows`): `Follow.create` rebutja seguir-se un mateix (`CANNOT_FOLLOW_SELF`); `ensure_followable` rebutja comptes suspesos o banejats (`USER_NOT_FOLLOWABLE`) i dona `USER_NOT_FOUND` per als esborrats. `FollowOutcome` és `CREATED`, `EXISTING` o `BLOCKED`.
-- **Bloqueig:** seguir amb un bloqueig en qualsevol sentit dona `FOLLOW_BLOCKED`; `SqlUserBlockRepository.block` esborra els seguiments dels dos sentits en la mateixa transacció.
-- **Lectures:** els comptadors i les llistes (per cursor) deixen fora els comptes esborrats, suspesos i banejats. El perfil públic afegeix `followers_count`, `following_count` i `is_following`.
+- **Taula `follows`:** `id` (UUIDv7), `follower_id`, `followed_id` i `created_at`. `UNIQUE (follower_id, followed_id)`, `CHECK (follower_id <> followed_id)`, FK amb `ON DELETE CASCADE` i dos índexs compostos per al cursor (keyset): `(followed_id, created_at DESC, id DESC)` per a la llista de seguidors i `(follower_id, created_at DESC, id DESC)` per a la de seguits (substitueixen l'antic `ix_follows_followed_id`).
+- **Regles de domini** (`app/domain/follows`): `Follow.create` rebutja seguir-se un mateix (`CANNOT_FOLLOW_SELF`); `ensure_followable(is_deleted=, is_active=)` rep primitius, sense importar cap altra feature: rebutja comptes suspesos o bandejats (`USER_NOT_FOLLOWABLE`) i dona `USER_NOT_FOUND` per als esborrats. El servei obté l'estat del compte pel port `FollowAccounts`, i el contracte d'import-linter «follows no importa altres features» ho vigila. `FollowOutcome` és `CREATED`, `EXISTING` o `BLOCKED`.
+- **Bloqueig:** seguir amb un bloqueig en qualsevol sentit dona `FOLLOW_BLOCKED`; `SqlUserBlockRepository.block` esborra els seguiments dels dos sentits en la mateixa transacció. Seguir serialitza la parella amb `lock_pair` (`infrastructure/persistence/locks.py`, compartit amb el xat directe).
+- **Lectures:** els comptadors i les llistes (per cursor) deixen fora els comptes esborrats, suspesos i banejats. El perfil públic afegeix `followers_count`, `following_count` i `is_following` amb una sola `SELECT` (`profile_stats`) i una sola cerca de la sessió (`get_public_profile_for_viewer`). El repositori llança `ValueError` si `limit < 1` i tradueix una FK inexistent a `USER_NOT_FOUND`. Els ids de `/me/following/ids` es limiten a 5000.
 - **Fites:** un seguiment nou registra `following` i `followers` amb el total acumulat.
 
 ## Minijoc amb reptes (implementat al backend)

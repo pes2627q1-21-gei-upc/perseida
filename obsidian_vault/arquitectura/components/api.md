@@ -245,13 +245,15 @@ Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`); el seguidor és s
 
 | Endpoint | Descripció |
 |---|---|
-| `POST /api/users/{user_id}/follow` | Segueix l'usuari. 204, idempotent. 404 `USER_NOT_FOUND`, 422 `CANNOT_FOLLOW_SELF`, `USER_NOT_FOLLOWABLE` (compte suspès o banejat) o `FOLLOW_BLOCKED` (bloqueig en qualsevol sentit) |
-| `DELETE /api/users/{user_id}/follow` | Deixa de seguir. 204, idempotent i sempre permès |
-| `GET /api/users/{user_id}/followers` | Seguidors, per cursor (`limit` 1..100, per defecte 20). 422 `INVALID_FOLLOW_CURSOR` |
+| `POST /api/users/{user_id}/follow` | Segueix l'usuari. 204 si la petició és vàlida, també si ja se seguia. 404 `USER_NOT_FOUND`, 422 `CANNOT_FOLLOW_SELF`, `USER_NOT_FOLLOWABLE` (compte suspès o bandejat) o `FOLLOW_BLOCKED` (bloqueig en qualsevol sentit) |
+| `DELETE /api/users/{user_id}/follow` | Deixa de seguir. 204 si la petició és vàlida, també si ja no se seguia; sempre permès |
+| `GET /api/users/{user_id}/followers` | Seguidors, per cursor (`limit` 1..100, per defecte 20; `cursor` de com a màxim 256 caràcters). 404 `USER_NOT_FOUND`, 422 `VALIDATION_ERROR` (`limit` o `cursor` fora de rang) o `INVALID_FOLLOW_CURSOR` |
 | `GET /api/users/{user_id}/following` | Seguits, per cursor, igual que l'anterior |
-| `GET /api/users/me/following/ids` | Ids dels usuaris que segueixo, per a l'estat del botó i la cache offline. Declarat abans de `/{user_id}` |
+| `GET /api/users/me/following/ids` | Ids dels usuaris que segueixo, el seguiment més nou primer, per a l'estat del botó i la cache offline. Com a màxim 5000 ids (`FOLLOWING_IDS_LIMIT`) |
 
-`GET /api/users/{user_id}` torna a més `followers_count`, `following_count` i `is_following`. Cap dels quatre errors és reintentable.
+`GET /api/users/{user_id}` torna a més `followers_count`, `following_count` i `is_following`. Els errors propis del seguiment són cinc (`USER_NOT_FOUND`, `CANNOT_FOLLOW_SELF`, `USER_NOT_FOLLOWABLE`, `FOLLOW_BLOCKED` i `INVALID_FOLLOW_CURSOR`) i cap és reintentable. `/me/following/ids` es declara abans de `/{user_id}` només per llegibilitat: `me` no és un UUID i no hi ha conflicte de rutes.
+
+**Límit de peticions:** `POST` i `DELETE /api/users/{id}/follow` passen pel límit per IP del proxy (zona `follow_per_ip`, 10 peticions per segon i ràfega de 100). En passar-se'n, 429 `RATE_LIMITED` en `application/problem+json` i amb `Retry-After`. No s'apliquen a les lectures. Configuració a [[nginx-proxy-manager]] i `infra/nginx-proxy-manager/rate-limit.conf`.
 
 ## Xat directe (TG-65)
 

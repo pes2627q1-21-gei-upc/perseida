@@ -2,7 +2,7 @@
 titol: "TG-62: dos tocs al mateix tick enviaven la mateixa petició"
 tipus: error-testing
 estat: corregit
-data: "2026-12-10"
+data: "2026-12-09"
 us: ["TG-62"]
 font: "Tests de la PR 3 de TG-62 (09/12/2026)"
 fase: roig-inesperat
