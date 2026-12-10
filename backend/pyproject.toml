@@ -203,6 +203,64 @@ ignore_imports = [
     "app.application.outings.outing_service -> app.domain.realtime.models",
 ]
 [[tool.importlinter.contracts]]
+# TG-62: a follow only holds user ids; the service that follows maps the state of the
+# account (deleted, active) to what the domain rules take, so nothing of the users
+# is imported.
+name = "The follows do not import other features"
+type = "forbidden"
+source_modules = [
+    "app.domain.follows",
+    "app.application.follows",
+]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.asteroids",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.minigame",
+    "app.domain.moderation",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.reports",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.supervision",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.asteroids",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.minigame",
+    "app.application.moderation",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.reports",
+    "app.application.streaks",
+    "app.application.supervision",
+    "app.application.users",
+]
+
+[[tool.importlinter.contracts]]
 # TG-74: the notification preferences keep their own category enum (a test checks it
 # against EventCategory); Location lives in app.domain.shared.
 name = "The notifications do not import other features"

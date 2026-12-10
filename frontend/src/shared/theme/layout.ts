@@ -9,6 +9,9 @@ export const touch = { min: 48 } as const;
 
 export const iconSizes = { sm: 20, md: 24, lg: 32 } as const;
 
+/** Side of an avatar, in dp: the one of a user's public profile and of their quick card. */
+export const avatarSizes = { profile: 72 } as const;
+
 export const breakpoints = {
   phoneSmall: 360,
   phone: 390,
@@ -22,6 +25,9 @@ export const breakpoints = {
  * halo of the active events on the map (TG-52). It freezes with reduced motion.
  */
 export const duration = { fast: 120, base: 220, slow: 420, ambient: 6000 } as const;
+
+/** Soft spring of the sheets that rise over the screen (Reanimated `withSpring` config). */
+export const springs = { sheet: { damping: 18, stiffness: 180 } } as const;
 
 /** Blur intensity of glass layers (expo-blur, 1-100). */
 export const blur = { glassLight: 40, glassStrong: 70 } as const;

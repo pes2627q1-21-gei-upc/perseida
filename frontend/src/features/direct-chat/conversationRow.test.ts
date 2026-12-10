@@ -1,3 +1,4 @@
+import { initialOf as sharedInitialOf } from '../../shared/ui/initialOf';
 import { initialOf, previewKind, previewText } from './conversationRow';
 
 describe('previewText of a last message hidden by moderation (TG-740)', () => {
@@ -19,6 +20,10 @@ describe('previewText of a last message hidden by moderation (TG-740)', () => {
 });
 
 describe('initialOf (TG-65)', () => {
+  it('is the one of shared/ui, not a copy (TG-62)', () => {
+    expect(initialOf).toBe(sharedInitialOf);
+  });
+
   it('is the first letter of the name, in capitals', () => {
     expect(initialOf('laia')).toBe('L');
     expect(initialOf('  àlex Soler ')).toBe('À');

@@ -277,3 +277,116 @@ describe.each<Store>(['sqlite', 'memory'])('outbox properties on %s (TG-66 #790)
     });
   });
 });
+
+/**
+ * TG-62 (PR 3), «the last one wins»: for any sequence of `follow.set` of the same user with drains
+ * in between and retryable errors, there is never more than one row never tried per resource, and
+ * once the outbox is drained the simulated server ends in the state of the LAST intent.
+ */
+type FollowCommand =
+  | { type: 'toggle'; following: boolean }
+  | { type: 'drain'; fails: boolean }
+  // Several intents at the same time (taps that come before the first one is stored).
+  | { type: 'burst'; values: boolean[] }
+  // A drain and a new intent at the same time: the new one may come between any two steps.
+  | { type: 'race'; following: boolean; fails: boolean };
+
+const followCommand: fc.Arbitrary<FollowCommand> = fc.oneof(
+  {
+    weight: 3,
+    arbitrary: fc.record({ type: fc.constant('toggle' as const), following: fc.boolean() }),
+  },
+  { weight: 1, arbitrary: fc.record({ type: fc.constant('drain' as const), fails: fc.boolean() }) },
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      type: fc.constant('burst' as const),
+      values: fc.array(fc.boolean(), { minLength: 2, maxLength: 5 }),
+    }),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      type: fc.constant('race' as const),
+      following: fc.boolean(),
+      fails: fc.boolean(),
+    }),
+  },
+);
+
+async function runFollows(commands: FollowCommand[]): Promise<void> {
+  jest.clearAllTimers();
+  await db.wipeOfflineDb();
+  let server: boolean | undefined;
+  let failNext = false;
+  let last: boolean | undefined;
+  outbox.registerExecutor('follow.set', {
+    send: async (entry: OutboxEntry) => {
+      if (failNext) throw failure('retryable');
+      server = entry.payload.following as boolean;
+    },
+    invalidates: () => [],
+  });
+
+  for (const cmd of commands) {
+    if (cmd.type === 'toggle') {
+      last = cmd.following;
+      await outbox.enqueue('u1', {
+        kind: 'follow.set',
+        resourceKey: 'user:a',
+        payload: { user_id: 'a', following: cmd.following },
+        supersede: true,
+      });
+      const untried = (await outbox.list('u1')).filter(
+        (row) => row.status === 'pending' && row.attempts === 0,
+      );
+      expect(untried.length).toBeLessThanOrEqual(1);
+    } else if (cmd.type === 'burst') {
+      last = cmd.values[cmd.values.length - 1];
+      await Promise.all(
+        cmd.values.map((following) =>
+          outbox.enqueue('u1', {
+            kind: 'follow.set',
+            resourceKey: 'user:a',
+            payload: { user_id: 'a', following },
+            supersede: true,
+          }),
+        ),
+      );
+      const untried = (await outbox.list('u1')).filter(
+        (row) => row.status === 'pending' && row.attempts === 0,
+      );
+      expect(untried.length).toBeLessThanOrEqual(1);
+    } else if (cmd.type === 'race') {
+      last = cmd.following;
+      failNext = cmd.fails;
+      await Promise.all([
+        outbox.drain('u1'),
+        outbox.enqueue('u1', {
+          kind: 'follow.set',
+          resourceKey: 'user:a',
+          payload: { user_id: 'a', following: cmd.following },
+          supersede: true,
+        }),
+      ]);
+    } else {
+      failNext = cmd.fails;
+      await outbox.drain('u1');
+    }
+  }
+
+  failNext = false;
+  await outbox.drain('u1');
+  expect(await outbox.list('u1')).toEqual([]);
+  if (last !== undefined) expect(server).toBe(last);
+}
+
+describe.each<Store>(['sqlite', 'memory'])('supersede properties on %s (TG-62)', (kind) => {
+  beforeAll(() => setUp(kind));
+
+  it('the server ends in the last intent and no more than one row waits untried', async () => {
+    await fc.assert(fc.asyncProperty(fc.array(followCommand, { maxLength: 30 }), runFollows), {
+      numRuns: 100,
+    });
+  });
+});

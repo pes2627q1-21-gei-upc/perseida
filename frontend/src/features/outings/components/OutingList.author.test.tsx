@@ -6,6 +6,10 @@ import { OutingList } from './OutingList';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+const mockOpenUserCard = jest.fn();
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
 jest.mock('../../events/hooks/useEvents', () => ({ useMapEvents: () => ({ data: { all: [] } }) }));
 
 const SAFE_AREA = {
@@ -27,18 +31,22 @@ async function renderList(onSelect = jest.fn(), currentUserId?: string) {
   return onSelect;
 }
 
-beforeEach(() => mockPush.mockClear());
+beforeEach(() => {
+  mockPush.mockClear();
+  mockOpenUserCard.mockClear();
+});
 
 describe('OutingList: the organiser is a link to their profile (TG-669 criterion 1)', () => {
-  it('links the name of the organiser to their public profile, not to the outing', async () => {
+  it('opens the quick card of the organiser from their name, not the outing (TG-62)', async () => {
     const onSelect = await renderList();
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Raquel' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Raquel' }));
 
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/users/[id]',
-      params: { id: myOuting.author.id },
-    });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: myOuting.author.id, name: 'Raquel' },
+      expect.anything(),
+    );
+    expect(mockPush).not.toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
   });
 
@@ -46,7 +54,7 @@ describe('OutingList: the organiser is a link to their profile (TG-669 criterion
     await renderList();
 
     const [row] = screen.getAllByRole('button');
-    expect(within(row).queryByRole('link')).toBeNull();
+    expect(within(row).queryByRole('button', { name: 'Raquel' })).toBeNull();
   });
 });
 
@@ -55,13 +63,15 @@ describe('OutingList: my own name is plain text (TG-669 criterion 1)', () => {
     await renderList(jest.fn(), myOuting.author.id);
 
     expect(screen.getByText('Raquel')).toBeOnTheScreen();
-    expect(screen.queryByRole('link', { name: 'Raquel' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Raquel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
   });
 
   it('links every organiser while it is not known who I am', async () => {
     await renderList(jest.fn(), undefined);
 
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(
+      screen.getAllByRole('button', { name: /^(Raquel|Una usuària de Perseida)$/ }),
+    ).toHaveLength(2);
   });
 });

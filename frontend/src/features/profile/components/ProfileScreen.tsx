@@ -1,9 +1,16 @@
-import type { Icon } from 'phosphor-react-native';
-import { Bell, User, Users } from 'phosphor-react-native';
+import { Bell, User } from 'phosphor-react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppError, errorMessage } from '../../../shared/errors';
@@ -13,6 +20,7 @@ import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../..
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { AchievementProgressSection, AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
+import { useMyFollowCounts } from '../../follows/hooks/useMyFollowCounts';
 import { LanguageMenu } from '../../language';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useUserProfile } from '../hooks/useUserProfile';
@@ -167,10 +175,8 @@ export function ProfileScreen() {
               {/* The badges, unlocked and pending, with the window to share them (TG-59). */}
               <AchievementsSection />
 
-              {/* Gamification slot still to build: followers (#62) */}
-              {SLOTS.map((slot) => (
-                <ProfileSlot key={slot.key} i18nKey={slot.key} icon={slot.icon} />
-              ))}
+              {/* The followers and the followed, with the way to their lists (TG-62). */}
+              <FollowCountsSection userId={data.id} />
 
               <View style={styles.logout}>
                 <QuietButton
@@ -195,43 +201,39 @@ export function ProfileScreen() {
   );
 }
 
-/** Reserved gamification slots; the owning US replaces each one with real data. */
-const SLOTS = [{ key: 'followers', icon: Users }] as const satisfies readonly {
-  key: string;
-  icon: Icon;
-}[];
-
-function ProfileSlot({
-  i18nKey,
-  icon: IconComponent,
-}: {
-  i18nKey: (typeof SLOTS)[number]['key'];
-  icon: Icon;
-}) {
+/**
+ * The followers and the followed of the user (TG-62): two links to their lists. Nothing is shown
+ * while the counters are not known (never a false zero) or if they fail: the rest of the profile
+ * stays as it is.
+ */
+function FollowCountsSection({ userId }: { userId: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
+  const router = useRouter();
+  const counts = useMyFollowCounts().data;
+  if (typeof counts?.followers !== 'number' || typeof counts.following !== 'number') return null;
+
+  const links = [
+    { tab: 'followers', text: t('follows.counts.followers', { count: counts.followers }) },
+    { tab: 'following', text: t('follows.counts.following', { count: counts.following }) },
+  ] as const;
 
   return (
     <GlassPanel>
-      <View style={styles.slot}>
-        <View style={styles.slotHeader}>
-          <View style={styles.slotIcon}>
-            <IconComponent
-              size={theme.iconSizes.sm}
-              color={theme.colors.brand}
-              // Stryker disable next-line StringLiteral: icon weight, visual only.
-              weight="fill"
-            />
-          </View>
-          <Text accessibilityRole="header" style={styles.slotTitle}>
-            {t(`profile.${i18nKey}.title`)}
-          </Text>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{t('comingSoon.badge')}</Text>
-          </View>
-        </View>
-        <Text style={styles.secondaryText}>{t(`profile.${i18nKey}.desc`)}</Text>
+      <View style={styles.countLinks}>
+        {links.map(({ tab, text }) => (
+          <Pressable
+            key={tab}
+            accessibilityRole="link"
+            accessibilityLabel={text}
+            onPress={() => router.push({ pathname: '/follows/[id]', params: { id: userId, tab } })}
+            style={styles.countLink}
+          >
+            {/* Underlined, so it is not told apart from the plain text by colour alone. */}
+            <Text style={styles.countText}>{text}</Text>
+          </Pressable>
+        ))}
       </View>
     </GlassPanel>
   );
@@ -241,7 +243,7 @@ function ProfileSlot({
 // purpose: a changed padding or colour is not behaviour a unit test should pin down
 // (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
-function createStyles({ colors, radii, spacing, typography, iconSizes }: Theme) {
+function createStyles({ colors, radii, spacing, typography }: Theme) {
   const glassChip = {
     borderWidth: 1,
     borderColor: colors.surface.glassBorder,
@@ -290,26 +292,17 @@ function createStyles({ colors, radii, spacing, typography, iconSizes }: Theme) 
     },
     roleText: { ...typography.caption, fontFamily: fontFamilies.sansSemiBold, color: colors.brand },
     secondaryText: { ...typography.body, color: colors.text.secondary },
-    slot: { gap: spacing.xs, paddingVertical: spacing.xs },
-    slotHeader: {
+    countLinks: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginBottom: spacing.xs,
+      flexWrap: 'wrap',
+      justifyContent: 'space-around',
+      gap: spacing.md,
     },
-    slotIcon: {
-      ...centered,
-      width: iconSizes.sm * 2,
-      height: iconSizes.sm * 2,
-      borderRadius: radii.pill,
-      backgroundColor: colors.surface.glassSolid,
-    },
-    slotTitle: { ...typography.bodyStrong, color: colors.text.primary, flex: 1 },
-    badge: { ...glassChip, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-    badgeText: {
-      ...typography.caption,
-      fontFamily: fontFamilies.sansSemiBold,
-      color: colors.brand,
+    countLink: { ...centered, minHeight: touch.min, paddingHorizontal: spacing.sm },
+    countText: {
+      ...typography.bodyStrong,
+      color: colors.text.primary,
+      textDecorationLine: 'underline',
     },
     logout: { ...centered, marginTop: spacing.sm },
   });

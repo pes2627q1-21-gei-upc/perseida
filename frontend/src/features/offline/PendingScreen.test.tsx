@@ -114,6 +114,27 @@ describe('PendingScreen (TG-66 #794)', () => {
     expect(screen.queryByText(i18n.t('offline.pending.empty'))).toBeNull();
   });
 
+  it('names a follow with the display name kept in its payload (TG-62)', async () => {
+    mockOutbox.entries = [
+      makeEntry({
+        id: 1,
+        kind: 'follow.set',
+        resourceKey: 'user:u9',
+        payload: { user_id: 'u9', following: true, display_name: 'Marta Vidal' },
+      }),
+      makeEntry({ id: 2, kind: 'follow.set', payload: { user_id: 'u8', following: false } }),
+    ];
+
+    await renderScreen();
+
+    expect(await screen.findByText('Marta Vidal')).toBeOnTheScreen();
+    // Each one says its direction: the first follows, the second stops following.
+    expect(screen.getAllByText(kind('follow_set_follow'))).toHaveLength(1);
+    expect(screen.getAllByText(kind('follow_set_unfollow'))).toHaveLength(1);
+    expect(screen.queryByText(kind('unknown'))).toBeNull();
+    expect(screen.queryByText('u8')).toBeNull();
+  });
+
   it('says the status of each operation, with no reason unless it failed', async () => {
     mockOutbox.entries = [
       makeEntry({ id: 1, kind: 'outing.create' }),
