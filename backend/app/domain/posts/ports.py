@@ -63,6 +63,7 @@ class PostRepository(Protocol):
         *,
         before: PostCursor | None = None,
         limit: int = 20,
+        reader_id: uuid.UUID,
     ) -> PostRepositoryPage:
         """Return posts of an event, sorted newest first (created_at desc, id desc),
         cursor-paginated before the exclusive key."""

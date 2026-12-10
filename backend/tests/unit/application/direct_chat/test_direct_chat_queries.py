@@ -20,6 +20,7 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.direct_chat import DirectChatHarness
 
 ALICE = uuid.uuid7()
@@ -65,7 +66,10 @@ async def _say(
     sender: uuid.UUID,
     seconds: int,
     text: str = "hola",
+    status: ModerationStatus = ModerationStatus.APPROVED,
 ) -> DirectMessage:
+    """A stored message; approved unless told otherwise, since the other participant
+    reads only the approved ones (TG-81, #711)."""
     message = DirectMessage(
         id=uuid.uuid7(),
         conversation_id=conversation.id,
@@ -73,6 +77,7 @@ async def _say(
         text=text,
         sent_at=T0 + timedelta(seconds=seconds),
         client_message_id=uuid.uuid7(),
+        moderation_status=status,
     )
     return await env.messages.add(message)
 
@@ -121,6 +126,7 @@ async def test_tg740_a_hidden_last_message_has_an_empty_preview(
             sent_at=T0,
             client_message_id=uuid.uuid7(),
             hidden=True,
+            moderation_status=ModerationStatus.APPROVED,
         )
     )
 
@@ -411,6 +417,41 @@ async def test_tg65_blocking_does_not_hide_the_history(
     his = await service.get_history(BOB, conversation.id)
 
     assert len(mine.items) == len(his.items) == len(sent)
+
+
+# --- TG-81 (#711): the other participant reads only what is approved ---------------
+
+NOT_APPROVED = [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+
+
+@pytest.mark.parametrize("status", NOT_APPROVED)
+async def test_tg81_t5_history_shows_the_other_only_approved_and_the_sender_all(
+    env: DirectChatHarness, service: DirectChatService, status: ModerationStatus
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    approved = await _say(env, conversation, BOB, 1, "aprovat")
+    waiting = await _say(env, conversation, BOB, 2, "esperant", status)
+    mine = await _say(env, conversation, ALICE, 3, "meu", status)
+
+    for_alice = await service.get_history(ALICE, conversation.id)
+    for_bob = await service.get_history(BOB, conversation.id)
+
+    assert [m.id for m in for_alice.items] == [mine.id, approved.id]
+    assert [m.id for m in for_bob.items] == [waiting.id, approved.id]
+
+
+async def test_tg81_t5_a_message_hidden_from_the_reader_takes_no_place_in_the_page(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    oldest = await _say(env, conversation, BOB, 1)
+    await _say(env, conversation, BOB, 2, status=ModerationStatus.PENDING)
+    newest = await _say(env, conversation, BOB, 3)
+
+    page = await service.get_history(ALICE, conversation.id, limit=2)
+
+    assert [m.id for m in page.items] == [newest.id, oldest.id]
+    assert page.next_cursor is None
 
 
 # --- mark_read ---------------------------------------------------------------

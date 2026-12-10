@@ -7,12 +7,13 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.application.chat.chat_service import ApprovedMessagePublisher
 from app.application.devices.device_service import DeviceService, PushService
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
 from app.domain.moderation.models import ContentKind
-from app.domain.moderation.ports import ModeratedContent
+from app.domain.moderation.ports import ApprovedContentListener, ModeratedContent
 from app.infrastructure.achievements.router import router as achievements_router
 from app.infrastructure.api.correlation import CorrelationIdMiddleware
 from app.infrastructure.api.cors import add_cors
@@ -34,7 +35,9 @@ from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_cache import RedisCache
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
+from app.infrastructure.chat.approval_listener import ChatApprovalListener
 from app.infrastructure.chat.moderated_content import chat_moderated_content
+from app.infrastructure.chat.repository import SqlChatRepository
 from app.infrastructure.chat.router import router as chat_router
 from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.devices.router import admin_router as devices_admin_router
@@ -131,6 +134,16 @@ def build_moderated_content(
             ContentKind.CHAT_MESSAGE: chat_moderated_content(session_factory),
             ContentKind.DIRECT_MESSAGE: direct_moderated_content(session_factory),
         }
+    )
+
+
+def build_approval_listener(
+    session_factory: async_sessionmaker[AsyncSession], redis: Redis
+) -> ApprovedContentListener:
+    """What happens once the worker approves content: the chat messages go out
+    (TG-81). Composed here for the same reason as the content (ADR-0016)."""
+    return ChatApprovalListener(
+        ApprovedMessagePublisher(SqlChatRepository(session_factory), RedisPubSub(redis))
     )
 
 
@@ -314,6 +327,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         moderation_http,
                         posts_settings.media_root,
                         content=build_moderated_content(session_factory),
+                        listener=build_approval_listener(session_factory, redis),
                     )
                     moderation_task = asyncio.create_task(moderation_worker.run())
                     try:

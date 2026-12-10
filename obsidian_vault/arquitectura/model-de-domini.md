@@ -177,7 +177,7 @@ Entitats a `app/domain/direct_chat/models.py`, ports a `ports.py` i codis a `err
 
 ## Estats de moderació del contingut (TG-81)
 
-Domini (tasca 1/8), persistència (tasca 2/8), encuament (tasca 3/8) i worker (tasca 4/8): els repositoris desen i llegeixen aquests camps i encuen el contingut nou, i el worker hi aplica el veredicte; cap API els exposa encara ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]).
+Domini (tasca 1/8), persistència (tasca 2/8), encuament (tasca 3/8), worker (tasca 4/8) i difusió i lectures (tasca 5/8): els repositoris desen i llegeixen aquests camps i encuen el contingut nou, el worker hi aplica el veredicte i només es difon i es mostra als altres l'aprovat; cap API exposa l'estat encara ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]).
 
 - **`Verdict`** (`app/domain/shared/moderation.py`): `allow` o `flagged`. És el veredicte del port `ContentEvaluator` (TG-101); `app/domain/moderation/models.py` el reexporta. Si no hi ha veredicte, el port llança una excepció.
 - **`ModerationStatus`**: `pending`, `approved` o `in_review`. No hi ha `rejected`. `after(verdict)` només canvia des de `pending`: `allow` dona `approved` i `flagged`, `in_review`.
@@ -226,8 +226,15 @@ Migració `a3f1c9d2b845` (ADR-0023: `VARCHAR` + `CHECK`, no `ENUM`).
 - **`MODERATION_ENABLED`** (`false` per defecte): apagat, el worker aprova el que hi ha a la cua sense cridar el servei (producció, fins que hi hagi la cua de revisió humana); encès, avalua i és fail-closed. Els ajustos (`ModerationSettings`, `PostsSettings`) es llegeixen al principi del `lifespan`, abans de crear res.
 - **Logs sense contingut:** tipus de contingut, id, intents i tipus d'excepció o codi d'error; sense missatge ni traça (un `ValidationError` de pydantic porta el text). L'engine es crea amb `hide_parameters=True`.
 
-> [!warning] Estat intermedi (fins a la 5/8 i la 6/8)
-> - El contingut `pending` es difon igual que abans (pub/sub i outbox) fins a la 5/8. La imatge d'una publicació `pending` també és accessible per `/media/`.
+### Difusió i lectures (TG-81, tasca 5/8)
+
+- **Xat d'esdeveniment i de sortida:** `ChatService.send_message` ja no publica un missatge nou; el reintent idempotent el republica només si és aprovat, no ocult i fora del *cooldown*. Després d'un `apply` amb `allow` i abans de `complete`, el worker crida el port `ApprovedContentListener` (`app/domain/moderation/ports.py`). L'adaptador `ChatApprovalListener` (`app/infrastructure/chat/approval_listener.py`) passa els missatges del xat a `ApprovedMessagePublisher` (`app/application/chat/chat_service.py`), que llegeix el missatge amb `ChatRepository.find_approved` (aprovat, no ocult i sortida no ocultada) i en publica la trama de sempre amb `from: null`; l'autora també la rep i el client la deduplica per `id`. Directes i publicacions no fan res. És *best effort*: un error es registra sense contingut i l'element es completa igual. No marca la guarda de republicació.
+- **Outbox del directe:** la selecció exclou els missatges `pending`, perquè no ocupin el lot ni el cursor. Només es lliura i es notifica l'`approved` no ocult; l'`in_review` es tanca com a lliurat sense lliurar ni push (com un ocult).
+- **Lectures:** filtre SQL `moderation_status = 'approved' OR autor = lector` a `ChatRepository.page` (historial i obertura de sala), al darrer missatge de `list_rooms_of`, a `DirectMessageRepository.page`, al darrer missatge de `summaries_of` i a `PostRepository.list_by_event`. Els no llegits (`summaries_of` i `count_unread`) compten només l'aprovat. L'`OR` és un filtre sobre les files que ja llegeix l'índex `(sala, sent_at, id)`: no en canvia l'ús.
+- **Denúncies:** `SqlReportableContent.find` exigeix `approved` als missatges i a les publicacions; les sortides no es moderen.
+
+> [!warning] Estat intermedi (fins a la 6/8)
+> - La imatge d'una publicació `pending` és accessible per `/media/` si se'n coneix la URL; ja no surt al llistat dels altres.
 > - El `PATCH` d'una publicació aprovada respon amb el text aprovat (la revisió no s'exposa) fins a la 6/8.
 
 > [!warning] Riscos coneguts
@@ -235,10 +242,14 @@ Migració `a3f1c9d2b845` (ADR-0023: `VARCHAR` + `CHECK`, no `ENUM`).
 > - `fail` rep la data del proper intent calculada per l'aplicació i `claim_next` compara amb `now()` de la BD: un desfasament de rellotge canviaria l'espera efectiva.
 > - `SqlPostRepository.update` (edició de l'usuari) desa amb *compare-and-swap* sobre la versió llegida: `UPDATE … WHERE id AND updated_at <= :t AND version = :expected_version`, i si no escriu cap fila respon `STALE_WRITE` (409). **Corregit** (review de la 4/8, #268, i segona review): abans, dues edicions concurrents de l'autora llegien la versió *v* i desaven totes dues *v+1*, la cua (`ON CONFLICT DO NOTHING`) només en guardava la primera i el worker podia aplicar el veredicte del primer text al segon, no avaluat. Ara la segona edició d'una mateixa versió és rebutjada, i el client la veu com un 409 amb la publicació actual (un cas rar: dos dispositius de l'autora a la vegada). Un veredicte no canvia la versió: una edició llegida abans d'un veredicte pot trepitjar-lo, i això continua sent fail-closed (el contingut torna a `pending` i s'encua; com a molt es perd una revisió ja aprovada, mai es mostra un text no avaluat). Test de regressió amb PostgreSQL a `tests/integration/moderation/test_moderated_content.py`.
 > - Errors de BD intermitents (o que només fallin `load` o `apply`) durant uns 20 min (5 s + 10 s + … + 5 min, 9 esperes) fan arribar l'element al límit i envia l'element a revisió humana (mai s'aprova).
-> - Un sol worker i un element cada vegada: en una ràfaga, la latència creix amb la cua.
+> - Un sol worker i un element cada vegada: en una ràfaga, la latència creix amb la cua. Amb la moderació apagada, el xat i els directes triguen fins a ~1 s més a arribar (sondeig del worker).
+> - Un missatge aprovat tard conserva el seu `sent_at`: surt al mig de l'historial i, si qui el rep ja ha llegit un missatge posterior, no compta com a no llegit. Decisió de l'equip, confirmada a la review de la 5/8 (#269): l'ordre de la conversa és el d'enviament i el comptador de no llegits no es toca.
+> - La difusió del worker és *best effort*: si Redis falla en aquell moment, o el procés cau entre `apply` i `complete`, el missatge no arriba en directe (queda a l'historial).
+> - Un missatge directe `in_review` es tanca a l'outbox: si la revisió humana l'aprova més endavant, no es lliurarà en directe ni per push, només a l'historial. Ho ha de resoldre la revisió humana (TG-812): lliurar i notificar el directe que s'aprova a mà (review de la 5/8, #269).
+> - Si el worker s'atura hores, cada passada de l'outbox recorre totes les entrades pendents (O(pendents) per sondeig).
 
 > [!todo] Pendent (TG-81)
-> - Filtrar també denúncies, outbox, push i comptadors per estat: tasca 5/8.
+> - Els comptadors de supervisió (staff) compten també el contingut pendent i en revisió.
 > - Les transicions de la revisió humana: `in_review` no té cap sortida al domini ni a la cua.
 
 ## Dispositiu registrat per a push (implementat)

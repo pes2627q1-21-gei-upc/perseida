@@ -103,5 +103,6 @@ Tot error que trobis en testing o verificació (vermell per un motiu no previst 
 - Escriure el codi primer i els tests «després» (ADR-0019, substituïda).
 - Tests que passen sempre, assertions buides o snapshots per fer volum de cobertura.
 - Mocks de la lògica de domini; mocks fràgils on val un fake.
+- Fakes sense límit de crides quan alimenten un bucle (worker, despatxador), o validar mutacions a mà sense `timeout`: un mutant sense sortida penja la suite o deixa un procés orfe (TG-81, dos casos).
 - Reintents automàtics per «arreglar» un test inestable (vegeu la quarantena a `convencions/testing.md`).
 - Afegir dependències de test sense preguntar; fer push, merge o PR.

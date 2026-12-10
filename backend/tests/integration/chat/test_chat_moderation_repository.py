@@ -91,7 +91,7 @@ async def test_tg81_c6_new_chat_message_is_stored_pending_by_default(
 
     assert saved.moderation_status is ModerationStatus.PENDING
     assert await _stored_status(engine, message.id) == "pending"
-    page = await repo.page(room.id, None, 50)
+    page = await repo.page(room.id, None, 50, author.id)
     assert [m.moderation_status for m in page.messages] == [ModerationStatus.PENDING]
 
 
@@ -127,7 +127,7 @@ async def test_tg81_c8_chat_message_status_round_trips_by_page_and_client_id(
     )
     await repo.add_message(message)
 
-    page = await repo.page(room.id, None, 50)
+    page = await repo.page(room.id, None, 50, author.id)
     found = await repo.find_by_client_id(author.id, message.client_message_id)
 
     assert [m.moderation_status for m in page.messages] == [status]
@@ -157,7 +157,7 @@ async def test_tg81_c8_chat_page_reads_the_status_stored_in_the_row(
             },
         )
 
-    page = await repo.page(room.id, None, 50)
+    page = await repo.page(room.id, None, 50, author.id)
 
     assert [m.moderation_status for m in page.messages] == [status]
 

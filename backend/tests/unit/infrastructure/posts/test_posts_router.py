@@ -27,6 +27,7 @@ from app.domain.posts.errors import (
     POST_TEXT_TOO_LONG,
 )
 from app.domain.posts.models import Post, PostAuthor
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
@@ -239,7 +240,10 @@ async def test_list_posts_is_newest_first_and_paginated_by_cursor() -> None:
 
 async def test_list_posts_returns_the_contract_fields() -> None:
     # TG-628 criteri 2: id, autor (id i nom), text, created_at i edited_at
-    post = _post(OTHER, "Cel net")
+    # Approved: a post of someone else is read only once approved (TG-81, #711).
+    post = _post(OTHER, "Cel net").model_copy(
+        update={"moderation_status": ModerationStatus.APPROVED}
+    )
     async for client, auth in _client(FakePostRepository([post])):
         response = await client.get(f"/api/events/{EVENT.id}/posts", headers=auth)
 
@@ -252,6 +256,32 @@ async def test_list_posts_returns_the_contract_fields() -> None:
             "edited_at": None,
             "image_url": None,
         }
+    ]
+
+
+async def test_tg81_t5_list_posts_shows_the_reader_her_own_and_the_approved_ones() -> (
+    None
+):
+    # TG-81 (#711): the router passes who reads; a post of someone else waiting
+    # for the moderator is not listed, an own one is.
+    approved = _post(OTHER, "aprovada", minutes=0).model_copy(
+        update={"moderation_status": ModerationStatus.APPROVED}
+    )
+    others_pending = _post(OTHER, "pendent d'un altre", minutes=1)
+    others_in_review = _post(OTHER, "en revisio d'un altre", minutes=2).model_copy(
+        update={"moderation_status": ModerationStatus.IN_REVIEW}
+    )
+    mine_pending = _post(ME, "pendent meva", minutes=3)
+    repo = FakePostRepository(
+        [approved, others_pending, others_in_review, mine_pending]
+    )
+    async for client, auth in _client(repo):
+        response = await client.get(f"/api/events/{EVENT.id}/posts", headers=auth)
+
+    assert response.status_code == 200
+    assert [p["text"] for p in response.json()["items"]] == [
+        "pendent meva",
+        "aprovada",
     ]
 
 

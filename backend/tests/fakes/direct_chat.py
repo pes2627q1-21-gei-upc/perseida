@@ -15,7 +15,15 @@ from app.domain.direct_chat.models import (
     UserBlock,
 )
 from app.domain.shared.errors import NotFoundError
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.chat import ChatFakes
+
+
+def _visible_to(message: DirectMessage, reader_id: uuid.UUID) -> bool:
+    return (
+        message.moderation_status is ModerationStatus.APPROVED
+        or message.sender_id == reader_id
+    )
 
 
 class InMemoryDirectConversationRepository:
@@ -71,11 +79,13 @@ class InMemoryDirectConversationRepository:
         assert self.message_source is not None
         summaries = []
         for conversation in await self.list_of(user_id):
+            # TG-81 (#711): what the other has not got approved is not shown to
+            # this user, nor counted as unread.
             own = sorted(
                 (
                     m
                     for m in self.message_source.messages
-                    if m.conversation_id == conversation.id
+                    if m.conversation_id == conversation.id and _visible_to(m, user_id)
                 ),
                 key=lambda m: (m.sent_at, m.id),
             )
@@ -141,10 +151,22 @@ class InMemoryDirectMessageRepository:
         return message
 
     async def page(
-        self, conversation_id: uuid.UUID, before: DirectCursor | None, limit: int
+        self,
+        conversation_id: uuid.UUID,
+        before: DirectCursor | None,
+        limit: int,
+        reader_id: uuid.UUID | None = None,
     ) -> DirectMessagePage:
+        # TG-81 (#711): the reader sees the approved messages and her own ones.
+        # Without a reader nothing is filtered, so the tests of the filter catch a
+        # service that forgets to pass it.
         newest_first = sorted(
-            (m for m in self.messages if m.conversation_id == conversation_id),
+            (
+                m
+                for m in self.messages
+                if m.conversation_id == conversation_id
+                and (reader_id is None or _visible_to(m, reader_id))
+            ),
             key=lambda m: (m.sent_at, m.id),
             reverse=True,
         )
@@ -171,6 +193,8 @@ class InMemoryDirectMessageRepository:
             for m in self.messages
             if m.conversation_id == conversation_id
             and m.sender_id != user_id
+            # Only approved content counts, like the adapter (TG-81, #711).
+            and m.moderation_status is ModerationStatus.APPROVED
             and (since is None or m.sent_at > since)
         )
 

@@ -6,6 +6,7 @@ from app.application.shared.errors import ExternalServiceError
 from app.domain.posts.errors import INVALID_IMAGE, POST_NOT_FOUND
 from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
 from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
+from app.domain.shared.moderation import ModerationStatus
 
 
 class FakePostRepository:
@@ -65,8 +66,21 @@ class FakePostRepository:
         *,
         before: PostCursor | None = None,
         limit: int = 20,
+        reader_id: uuid.UUID | None = None,
     ) -> PostRepositoryPage:
-        matching = [p for p in self.posts.values() if p.event_id == event_id]
+        # TG-81 (#711): the others read only the approved posts; the author, hers.
+        # Without a reader (a caller that does not pass it) nothing is filtered, so
+        # the tests of the filter catch a service that forgets to pass it.
+        matching = [
+            p
+            for p in self.posts.values()
+            if p.event_id == event_id
+            and (
+                reader_id is None
+                or p.moderation_status is ModerationStatus.APPROVED
+                or p.author.id == reader_id
+            )
+        ]
         # Sort newest first (created_at desc, id desc)
         matching.sort(key=lambda p: (p.created_at, p.id), reverse=True)
         if before is not None:

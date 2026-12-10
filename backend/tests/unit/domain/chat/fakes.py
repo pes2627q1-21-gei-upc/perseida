@@ -10,6 +10,7 @@ from app.domain.chat.models import (
     ChatRoomSummary,
     RoomTarget,
 )
+from app.domain.shared.moderation import ModerationStatus
 
 
 class InMemoryChatRepository:
@@ -46,11 +47,45 @@ class InMemoryChatRepository:
         self.messages.append(message)
         return message
 
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        """TG-81 (#711): the approved, visible message and the target of its room."""
+        for message in self.messages:
+            if (
+                message.id == message_id
+                and message.moderation_status is ModerationStatus.APPROVED
+                and not message.hidden
+            ):
+                return next(
+                    (
+                        (message, target)
+                        for target, room in self.rooms.items()
+                        if room.id == message.room_id
+                    ),
+                    None,
+                )
+        return None
+
     async def page(
-        self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
+        self,
+        room_id: uuid.UUID,
+        before: ChatCursor | None,
+        limit: int,
+        reader_id: uuid.UUID | None = None,
     ) -> ChatRepositoryPage:
+        # TG-81 (#711): the reader sees the approved messages and her own ones.
         newest_first = sorted(
-            (m for m in self.messages if m.room_id == room_id),
+            (
+                m
+                for m in self.messages
+                if m.room_id == room_id
+                and (
+                    reader_id is None
+                    or m.moderation_status is ModerationStatus.APPROVED
+                    or m.author.id == reader_id
+                )
+            ),
             key=lambda m: (m.sent_at, m.id),
             reverse=True,
         )

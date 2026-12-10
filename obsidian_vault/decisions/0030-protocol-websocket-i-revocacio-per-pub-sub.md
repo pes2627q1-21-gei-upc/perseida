@@ -3,8 +3,8 @@ titol: "ADR-0030: Protocol WebSocket i revocació de sessió per pub/sub"
 tipus: adr
 estat: acceptada
 data: "2026-11-26"
-us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78"]
-font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21)"
+us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78", "TG-81"]
+font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026)"
 etiquetes: [adr, backend, websocket, redis, pubsub, seguretat]
 ---
 
@@ -51,6 +51,9 @@ El xat d'esdeveniment (#64) ha afegit un punt d'extensió sense canviar el proto
 - **Sala perduda: `unsubscribe` del servidor.** Quan un usuari es dona de baixa de l'esdeveniment (`DELETE /api/events/{id}/subscription`), `SubscriptionService.unsubscribe(user_id, event_id, *, google_sub)` desa la baixa i després publica `{"room": "chat:event:<id>"}` a `room-revoked:<google_sub>` (via `PubSub`; el router passa `session.sub`). Cada connexió s'hi subscriu en autenticar-se: si és unida a la sala, la deixa i envia al client `{"type":"unsubscribe","room":...,"payload":{}}` sense tancar el socket ni tocar altres sales o usuaris; un `room` absent, no text o no unit s'ignora. Un `message` posterior és `FORBIDDEN` (el handler ja no el deixa unir-se) o `NOT_SUBSCRIBED` en una sala sense permís al handler. Si la publicació falla, la baixa es manté, es registra un avís i no es propaga: la connexió conservaria la unió i el handler ja refusa els seus `message` (`FORBIDDEN`), però continuaria rebent els missatges de la sala fins que es reconnecti. El **catàleg de frames** admet doncs que el servidor enviï `unsubscribe` (a més de l'eco de l'ack). Cada connexió té un canal pub/sub més (`room-revoked:<sub>`): fins a `WS_MAX_ROOMS + 2` per socket.
 - El `sub` de la sessió és el `google_sub`: el handler resol l'usuari amb `UserService.get_profile`, com el REST.
 - **Client (TG-64, TG-469):** el client tracta l'ack de `subscribe` com el moment en què la subscripció és activa (el servidor només l'envia quan ho és) i posa l'historial al dia amb cada ack (primera unió, reunió i reconnexió), no en obrir la connexió: demanar-lo en obrir podria perdre missatges publicats abans que la subscripció fos activa.
+
+> [!note] Esmena: difusió del missatge aprovat (TG-81, tasca 5/8, 07/12/2026)
+> Des de la moderació asíncrona, el servei ja no difon un `message` nou en desar-lo: el difon el worker de moderació quan l'aprova ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]), amb `from: null`, perquè no té cap connexió emissora. Per tant, **l'emissora també rep el seu missatge pel pub/sub** quan s'aprova, i el client el deduplica per `id`. Això substitueix el que diuen «Acusaments» («l'emissor d'un `message` no el rep pel pub/sub») i el punt d'`origin` de dalt per als missatges nous. `origin` només es fa servir quan un reintent idempotent torna a difondre un missatge ja aprovat. El xat directe no canvia: l'outbox espera el veredicte i conserva l'`origin` de l'enviament. Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
 
 ## Actualització (TG-654)
 

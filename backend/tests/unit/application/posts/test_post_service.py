@@ -135,7 +135,7 @@ async def test_list_posts_newest_first_with_pagination(
         await post_repo.create(p)
 
     # Demanem límit 2
-    page1 = await service.list_posts(event_id=EVENT_ID, limit=2)
+    page1 = await service.list_posts(event_id=EVENT_ID, limit=2, reader_id=AUTHOR_ID)
     assert len(page1.posts) == 2
     assert page1.posts[0].text == "Tercer"
     assert page1.posts[1].text == "Segon"
@@ -143,7 +143,7 @@ async def test_list_posts_newest_first_with_pagination(
 
     # Demanem la segona pàgina amb el cursor
     page2 = await service.list_posts(
-        event_id=EVENT_ID, cursor=page1.next_cursor, limit=2
+        event_id=EVENT_ID, cursor=page1.next_cursor, limit=2, reader_id=AUTHOR_ID
     )
     assert len(page2.posts) == 1
     assert page2.posts[0].text == "Primer"
@@ -153,14 +153,48 @@ async def test_list_posts_newest_first_with_pagination(
 async def test_list_posts_fails_when_event_not_found(service: PostService) -> None:
     missing_event_id = uuid.uuid7()
     with pytest.raises(NotFoundError) as exc:
-        await service.list_posts(event_id=missing_event_id)
+        await service.list_posts(event_id=missing_event_id, reader_id=AUTHOR_ID)
     assert exc.value.code == "EVENT_NOT_FOUND"
 
 
 async def test_list_posts_rejects_invalid_cursor(service: PostService) -> None:
     with pytest.raises(ValidationError) as exc:
-        await service.list_posts(event_id=EVENT_ID, cursor="cursor-corrupte-invalid")
+        await service.list_posts(
+            event_id=EVENT_ID, cursor="cursor-corrupte-invalid", reader_id=AUTHOR_ID
+        )
     assert exc.value.code == "INVALID_CURSOR"
+
+
+# TG-81 (#711): qui llegeix veu les aprovades i les seves en qualsevol estat
+
+
+async def test_tg81_t5_list_posts_shows_others_only_the_approved_posts(
+    service: PostService, post_repo: FakePostRepository
+) -> None:
+    t0 = datetime(2026, 11, 1, 10, 0, tzinfo=UTC)
+    approved, pending, in_review = (
+        Post.create(
+            event_id=EVENT_ID,
+            author=AUTHOR,
+            text=status.value,
+            now=t0 + timedelta(minutes=n),
+        ).model_copy(update={"moderation_status": status})
+        for n, status in enumerate(
+            (
+                ModerationStatus.APPROVED,
+                ModerationStatus.PENDING,
+                ModerationStatus.IN_REVIEW,
+            )
+        )
+    )
+    for post in (approved, pending, in_review):
+        await post_repo.create(post)
+
+    for_other = await service.list_posts(event_id=EVENT_ID, reader_id=OTHER_USER_ID)
+    for_author = await service.list_posts(event_id=EVENT_ID, reader_id=AUTHOR_ID)
+
+    assert [p.id for p in for_other.posts] == [approved.id]
+    assert [p.id for p in for_author.posts] == [in_review.id, pending.id, approved.id]
 
 
 # --- Edició de publicació (TG-628 criteri 3) ---
@@ -530,7 +564,7 @@ async def test_tg645_create_and_list_do_not_use_the_limiter(
     limiter.allowed = False
 
     await service.create_post(event_id=EVENT_ID, author=AUTHOR, text="Hola")
-    page = await service.list_posts(event_id=EVENT_ID)
+    page = await service.list_posts(event_id=EVENT_ID, reader_id=AUTHOR_ID)
 
     assert len(page.posts) == 1
     assert limiter.hits == []

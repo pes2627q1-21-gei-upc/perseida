@@ -27,7 +27,7 @@ Substitueix [[0007-moderacio-local-kev-4b-sincrona]].
 - **`flagged`:** passa a revisió humana. No es difon, no es rebutja automàticament i el compte no canvia.
 - **Servei no disponible** (timeout, error o resposta invàlida): no s'aprova mai per defecte; l'avaluació es reintenta sense duplicats, també després de reiniciar l'API.
 - **Imatge:** espera a la cua persistent i no es publica sense avaluar (s'integra a TG-68).
-- **Xat:** TG-81 modificarà el flux d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] (i l'enviament del xat directe, [[0034-outbox-xat-directe]]). Des de la tasca 3/8 (07/12/2026) el xat i les publicacions es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Des de la 4/8 hi ha el worker (vegeu la nota de sota).
+- **Xat:** TG-81 modificarà el flux d'[[0033-xat-per-esdeveniment-sala-missatge-i-flux]] (i l'enviament del xat directe, [[0034-outbox-xat-directe]]). Des de la tasca 3/8 (07/12/2026) el xat i les publicacions es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). Des de la 4/8 hi ha el worker i des de la 5/8 només es difon i es mostra als altres el contingut aprovat (vegeu les notes de sota).
 - Límits previstos del contenidor: `cpus: 1.0`, `mem_limit: 2300m`.
 
 El contracte HTTP i l'estructura del servei són a [[moderation]]. El servei és un paquet pla, sense capes hexagonals: excepció a [[0004-arquitectura-hexagonal-i-tdd-al-domini]] i [[0016-ports-i-entitats-riques-al-domini]] perquè és un microservei a part.
@@ -85,6 +85,9 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 
 > [!note] Worker de la cua (07/12/2026, TG-81 #710)
 > Posterior a la llista de dalt. El worker de TG-81 modera també la imatge de les publicacions (TG-96), no a TG-68: primer el text i, si és `allow`, la imatge. Amb l'ajust `MODERATION_ENABLED` (`false` per defecte) el worker aprova sense avaluar: és l'estat de producció fins que hi hagi la cua de revisió humana. La decisió d'aquesta ADR no canvia. Detall a [[model-de-domini#Worker de la cua (TG-81, tasca 4/8)]].
+
+> [!note] Difusió i lectures (07/12/2026, TG-81 #711)
+> Posterior a la llista de dalt. El worker difon el missatge del xat d'esdeveniment o de sortida quan l'aprova (*best effort*), l'outbox del directe espera el veredicte, i les lectures i les denúncies mostren als altres només l'aprovat; l'autora veu el seu contingut en qualsevol estat. La decisió d'aquesta ADR no canvia. Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
 
 ## Conseqüències
 

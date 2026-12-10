@@ -1,4 +1,9 @@
-"""Worker of the moderation queue (TG-81, task 4/8)."""
+"""Worker of the moderation queue (TG-81, tasks 4/8 and 5/8).
+
+Task 5/8 (#711): after applying an ``allow`` and before completing the item, the
+worker tells its ``ApprovedContentListener`` (best effort: a failure of the
+listener is logged without content and the item is completed all the same).
+"""
 
 import asyncio
 import logging
@@ -23,6 +28,7 @@ from app.domain.moderation.models import (
 )
 from app.domain.shared.errors import ValidationError
 from tests.fakes.moderation import (
+    FakeApprovedContentListener,
     FakeContentEvaluator,
     FakeModeratedContent,
     FakeModerationQueue,
@@ -53,6 +59,7 @@ class Setup:
         self.content = FakeModeratedContent(self.log)
         self.images = FakeImageStore()
         self.evaluator = evaluator
+        self.listener = FakeApprovedContentListener(self.log)
 
     def worker(self) -> moderation_worker.ModerationWorker:
         return moderation_worker.ModerationWorker(
@@ -60,6 +67,7 @@ class Setup:
             self.content,
             self.images,
             self.evaluator,
+            listener=self.listener,
             now=self.clock,
             poll_seconds=POLL,
         )
@@ -105,7 +113,13 @@ async def test_tg81_an_allowed_text_is_applied_and_then_completed() -> None:
 
     assert setup.evaluator is not None
     assert setup.evaluator.evaluated_texts == [TEXT]
-    assert setup.log == [f"apply:{item.id}:allow", f"complete:{item.id}"]
+    # TG-81 (#711): the approval is announced after apply and before complete
+    assert setup.log == [
+        f"apply:{item.id}:allow",
+        f"approved:{item.id}",
+        f"complete:{item.id}",
+    ]
+    assert setup.listener.items == [item]
     assert setup.queue.items == {}
 
 
@@ -151,7 +165,13 @@ async def test_tg81_an_allowed_text_takes_the_verdict_of_its_image(
 
     assert setup.images.read_paths == [IMAGE_PATH]
     assert evaluator.evaluated_images == [IMAGE]
-    assert setup.log == [f"apply:{item.id}:{expected.value}", f"complete:{item.id}"]
+    # TG-81 (#711): only an approval is announced
+    announced = [f"approved:{item.id}"] if expected is Verdict.ALLOW else []
+    assert setup.log == [
+        f"apply:{item.id}:{expected.value}",
+        *announced,
+        f"complete:{item.id}",
+    ]
 
 
 async def test_tg81_a_missing_image_file_goes_to_review() -> None:
@@ -281,7 +301,13 @@ async def test_tg81_with_moderation_off_everything_is_allowed_without_reading() 
     assert await setup.worker().process_next() is True
 
     assert setup.images.read_paths == []
-    assert setup.log == [f"apply:{item.id}:allow", f"complete:{item.id}"]
+    # TG-81 (#711): moderation off approves, so the approval is announced too
+    assert setup.log == [
+        f"apply:{item.id}:allow",
+        f"approved:{item.id}",
+        f"complete:{item.id}",
+    ]
+    assert setup.listener.items == [item]
 
 
 async def test_tg81_items_are_processed_one_by_one_in_queue_order() -> None:
@@ -407,7 +433,11 @@ async def test_tg81_a_failed_complete_after_the_verdict_loses_nothing() -> None:
 
     assert await worker.process_next() is True
 
-    assert setup.log == [f"apply:{item.id}:allow", f"fail:{item.id}"]
+    assert setup.log == [
+        f"apply:{item.id}:allow",
+        f"approved:{item.id}",
+        f"fail:{item.id}",
+    ]
     postponed = setup.queue.items[item.id]
     assert postponed.attempts == 4
     assert postponed.next_attempt_at == start + retry_delay(3)
@@ -421,6 +451,8 @@ async def test_tg81_a_failed_complete_after_the_verdict_loses_nothing() -> None:
     assert setup.content.applied == [(item.id, Verdict.ALLOW)]
     assert setup.evaluator is not None
     assert setup.evaluator.evaluated_texts == [TEXT]
+    # TG-81 (#711): already resolved on the second take, so announced only once
+    assert setup.listener.items == [item]
 
 
 @pytest.mark.parametrize("attempts", [LIMIT - 1, LIMIT + 10])
@@ -466,7 +498,10 @@ async def test_tg81_at_the_limit_a_review_that_cannot_be_saved_waits_5_minutes(
     [
         ("load", ["apply:{id}:flagged", "complete:{id}"]),
         ("apply", ["fail:{id}"]),
-        ("complete", ["apply:{id}:allow", "apply:{id}:flagged", "fail:{id}"]),
+        (
+            "complete",
+            ["apply:{id}:allow", "approved:{id}", "apply:{id}:flagged", "fail:{id}"],
+        ),
     ],
 )
 async def test_tg81_an_external_error_outside_the_service_counts_to_the_limit(
@@ -554,7 +589,11 @@ async def test_tg81_a_new_worker_finishes_what_the_previous_one_left() -> None:
     setup.evaluator = FakeContentEvaluator(texts={TEXT: Verdict.ALLOW})
     assert await setup.worker().process_next() is True
 
-    assert setup.log == [f"apply:{item.id}:allow", f"complete:{item.id}"]
+    assert setup.log == [
+        f"apply:{item.id}:allow",
+        f"approved:{item.id}",
+        f"complete:{item.id}",
+    ]
     assert setup.queue.items == {}
 
 
@@ -630,6 +669,7 @@ async def test_tg81_run_sleeps_only_when_there_is_no_progress() -> None:
         setup.content,
         setup.images,
         setup.evaluator,
+        listener=setup.listener,
         now=setup.clock,
         sleep=sleeper,
         poll_seconds=POLL,
@@ -639,6 +679,7 @@ async def test_tg81_run_sleeps_only_when_there_is_no_progress() -> None:
         await worker.run()
 
     assert len(setup.content.applied) == 2
+    assert len(setup.listener.items) == 2
     assert sleeper.calls == [POLL]
     assert setup.queue.claims == 3
 
@@ -666,6 +707,7 @@ async def test_tg81_run_survives_an_unexpected_error_without_logging_content(
         setup.content,
         setup.images,
         evaluator,
+        listener=setup.listener,
         now=setup.clock,
         sleep=sleeper,
         poll_seconds=POLL,
@@ -679,5 +721,104 @@ async def test_tg81_run_survives_an_unexpected_error_without_logging_content(
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 1
     assert "ValidationError" in errors[0].getMessage()
+    _assert_no_content_logged(caplog)
+    _assert_no_trace_logged(caplog)
+
+
+# --- TG-81 task 5/8 (#711): the approval is announced to the listener ---------
+
+
+@pytest.mark.parametrize("moderation", ["on", "off"])
+async def test_tg81_t5_an_approved_item_is_announced_before_it_is_completed(
+    moderation: str,
+) -> None:
+    # TG-81 (#711): el worker difon el que aprova; abans de complete, perque si
+    # complete falla l'element torna i ja no es torna a anunciar
+    evaluator = None
+    if moderation == "on":
+        evaluator = FakeContentEvaluator(texts={TEXT: Verdict.ALLOW})
+    setup = Setup(evaluator)
+    item = setup.waiting()
+
+    assert await setup.worker().process_next() is True
+
+    assert setup.listener.items == [item]
+    assert setup.log == [
+        f"apply:{item.id}:allow",
+        f"approved:{item.id}",
+        f"complete:{item.id}",
+    ]
+
+
+def _not_approved_setup(case: str) -> tuple[Setup, QueueItem]:
+    if case == "flagged":
+        setup = Setup(FakeContentEvaluator(texts={TEXT: Verdict.FLAGGED}))
+        return setup, setup.waiting()
+    if case == "rejected":
+        setup = Setup(FakeContentEvaluator(texts={TEXT: _rejected()}))
+        return setup, setup.waiting()
+    if case == "postponed":
+        return _unavailable_setup("text", attempts=0)
+    if case == "unexpected":
+        return _broken_setup("text", attempts=0)
+    if case == "review-at-the-limit":
+        return _broken_setup("text", attempts=LIMIT - 1)
+    setup = Setup(FakeContentEvaluator())
+    return setup, setup.queue.add(kind=ContentKind.CHAT_MESSAGE, version=2)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "flagged",
+        "rejected",
+        "postponed",
+        "unexpected",
+        "review-at-the-limit",
+        "stale",
+    ],
+)
+async def test_tg81_t5_nothing_but_an_approval_is_announced(case: str) -> None:
+    # TG-81 (#711): ni flagged, ni ajornat, ni errors inesperats (tampoc quan va a
+    # revisio pel limit), ni versio obsoleta
+    setup, _ = _not_approved_setup(case)
+
+    assert await setup.worker().process_next() is True
+
+    assert setup.listener.items == []
+    assert not any(step.startswith("approved:") for step in setup.log)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [_content_error(), ExternalServiceError("PUBSUB_UNAVAILABLE"), _UnexpectedError()],
+    ids=["content-in-message", "external", "unexpected"],
+)
+async def test_tg81_t5_a_failing_listener_never_holds_back_the_item(
+    error: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    # TG-81 (#711): best effort: el veredicte ja es aplicat; l'element es completa
+    # (no s'ajorna ni compta com a error) i l'avis no porta contingut ni traca
+    setup = Setup(FakeContentEvaluator(texts={TEXT: Verdict.ALLOW}))
+    item = setup.waiting()
+    setup.listener.error = error
+
+    with caplog.at_level(logging.DEBUG):
+        assert await setup.worker().process_next() is True
+
+    assert setup.log == [
+        f"apply:{item.id}:allow",
+        f"approved:{item.id}",
+        f"complete:{item.id}",
+    ]
+    assert setup.queue.items == {}
+    assert setup.content.applied == [(item.id, Verdict.ALLOW)]
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [r.levelno for r in warnings] == [logging.WARNING]
+    message = warnings[0].getMessage()
+    assert type(error).__name__ in message
+    assert str(item.content_id) in message
+    assert item.kind.value in message
+    assert "postponed" not in message
     _assert_no_content_logged(caplog)
     _assert_no_trace_logged(caplog)

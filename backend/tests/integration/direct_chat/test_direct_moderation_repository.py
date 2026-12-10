@@ -106,7 +106,7 @@ async def test_tg81_c6_new_direct_message_is_stored_pending_by_default(
 
     assert saved.moderation_status is ModerationStatus.PENDING
     assert await _stored_status(engine, message.id) == "pending"
-    page = await messages.page(conversation.id, None, 50)
+    page = await messages.page(conversation.id, None, 50, one.id)
     assert [m.moderation_status for m in page.messages] == [ModerationStatus.PENDING]
 
 
@@ -144,7 +144,7 @@ async def test_tg81_c8_direct_message_status_round_trips_by_page_and_client_id(
     )
     await messages.add(message)
 
-    page = await messages.page(conversation.id, None, 50)
+    page = await messages.page(conversation.id, None, 50, one.id)
     found = await messages.find_by_client_id(one.id, message.client_message_id)
 
     assert [m.moderation_status for m in page.messages] == [status]
@@ -175,7 +175,7 @@ async def test_tg81_c8_direct_page_reads_the_status_stored_in_the_row(
             },
         )
 
-    page = await messages.page(conversation.id, None, 50)
+    page = await messages.page(conversation.id, None, 50, one.id)
 
     assert [m.moderation_status for m in page.messages] == [status]
 

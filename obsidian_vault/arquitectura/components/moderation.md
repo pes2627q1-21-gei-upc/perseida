@@ -382,7 +382,9 @@ Ja no hi ha moderació síncrona: `ChatService` i `DirectChatService` no reben c
 
 `ModerationWorker` (`app/application/moderation/worker.py`) és l'únic client d'aquest servei: una tasca del `lifespan` del backend que treu la cua d'un en un, per ordre d'arribada, avalua el text i, si és `allow` i és una publicació amb imatge, la imatge. Fail-closed: si el servei no respon, ajorna l'element (5 s × 2^intents, fins a 5 min) i no aprova mai; `MODERATION_REJECTED_INPUT` o el fitxer d'imatge absent van a revisió humana; un error inesperat quan l'element ja porta 9 intents fallits (de qualsevol tipus), també. Amb `MODERATION_ENABLED=false` no crida el servei i aprova. Els logs no porten contingut ni traça. Detall: [[model-de-domini#Worker de la cua (TG-81, tasca 4/8)]].
 
-Estat intermedi acceptat: el contingut `pending` es difon igual que abans i la imatge d'una publicació `pending` es pot obrir per `/media/` (fins a la 5/8); el `PATCH` d'una publicació aprovada respon amb el text aprovat (fins a la 6/8).
+Des de la 5/8 només es difon i es mostra als altres el contingut aprovat: el worker difon el missatge del xat d'esdeveniment o de sortida en aprovar-lo, l'outbox del directe espera el veredicte, i historials, previsualitzacions, no llegits, llistat de publicacions i denúncies filtren per estat (l'autora veu el seu contingut en qualsevol estat). Detall a [[model-de-domini#Difusió i lectures (TG-81, tasca 5/8)]].
+
+Estat intermedi acceptat: la imatge d'una publicació `pending` es pot obrir per `/media/` si se'n coneix la URL (ja no surt al llistat dels altres), i el `PATCH` d'una publicació aprovada respon amb el text aprovat (fins a la 6/8).
 
 ## Revisió humana: denúncies i contingut ocultat (TG-80, TG-740)
 
@@ -392,6 +394,7 @@ A més del model, el contingut el modera una persona. Qualsevol usuari pot denun
 - Una sortida o una publicació ocultada és com si no existís, també per a l'autora. Amb la sortida s'oculta també la seva sala de xat: no es pot obrir, llegir ni escriure (404 `OUTING_NOT_FOUND`) i no surt a la llista de sales.
 - Un missatge ocultat es manté al fil amb `hidden: true` i sense text. El text no torna a sortir del servidor: un reintent del mateix missatge no el difon i l'outbox dels directes no lliura ni notifica un missatge que s'ha ocultat mentre esperava.
 - Un contingut ocultat no es pot tornar a denunciar.
+- Només es pot denunciar un missatge o una publicació aprovats (TG-81): el que està pendent o en revisió dona el mateix 404 `REPORTED_CONTENT_NOT_FOUND` que un contingut inexistent.
 
 El contracte és a [[api]] i el model a [[model-de-domini]].
 

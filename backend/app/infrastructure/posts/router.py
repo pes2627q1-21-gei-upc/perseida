@@ -367,8 +367,10 @@ async def list_event_posts(
     ] = 20,
 ) -> PostPageResponse:
     """Llista una pàgina de publicacions de l'esdeveniment."""
-    await users.get_profile(session.sub)
-    page = await posts.list_posts(event_id, cursor=cursor, limit=limit)
+    user = await users.get_profile(session.sub)
+    page = await posts.list_posts(
+        event_id, cursor=cursor, limit=limit, reader_id=user.id
+    )
     return PostPageResponse(
         items=[PostResponse.build(p) for p in page.posts],
         next_cursor=page.next_cursor,

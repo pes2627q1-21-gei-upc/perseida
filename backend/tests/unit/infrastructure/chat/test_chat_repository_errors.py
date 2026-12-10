@@ -192,7 +192,7 @@ async def test_tg448_page_maps_a_database_failure(failure: Exception) -> None:
     repository = _repository(FakeSession({"scalars": failure}))
 
     with pytest.raises(ExternalServiceError) as error:
-        await repository.page(uuid.uuid7(), None, 10)
+        await repository.page(uuid.uuid7(), None, 10, uuid.uuid7())
 
     assert error.value.code == DATABASE_UNAVAILABLE
 
@@ -202,7 +202,7 @@ async def test_tg448_page_rejects_a_limit_below_one(limit: int) -> None:
     session = FakeSession()
 
     with pytest.raises(ValueError, match="limit"):
-        await _repository(session).page(uuid.uuid7(), None, limit)
+        await _repository(session).page(uuid.uuid7(), None, limit, uuid.uuid7())
 
     assert session.calls == []
 
@@ -247,7 +247,7 @@ class _RecordingSession(FakeSession):
 async def test_tg469_page_of_an_empty_room_does_not_query_the_authors() -> None:
     session = _RecordingSession([])
 
-    page = await _repository(session).page(uuid.uuid7(), None, 10)
+    page = await _repository(session).page(uuid.uuid7(), None, 10, uuid.uuid7())
 
     assert page.messages == []
     assert session.calls == ["scalars"]

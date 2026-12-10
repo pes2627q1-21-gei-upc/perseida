@@ -54,10 +54,21 @@ class ChatRepository(Protocol):
         """
         ...
 
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        """The message and the target of its room if it is approved and visible."""
+        ...
+
     async def page(
-        self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
+        self,
+        room_id: uuid.UUID,
+        before: ChatCursor | None,
+        limit: int,
+        reader_id: uuid.UUID,
     ) -> ChatRepositoryPage:
-        """Return newest first by (sent_at, id), before the exclusive key."""
+        """Return newest first by (sent_at, id), before the exclusive key: the
+        approved messages and the own ones of ``reader_id`` (TG-81)."""
         ...
 
     async def list_rooms_of(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:

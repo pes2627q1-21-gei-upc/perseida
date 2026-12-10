@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.reports.models import ReportedContent, ReportedContentType
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat.tables import ChatMessageRow, ChatRoomRow
 from app.infrastructure.direct_chat.tables import (
     DirectConversationRow,
@@ -83,6 +84,12 @@ _LOOKUPS = {
     ReportedContentType.post: _post,
 }
 
+_MODERATED = {
+    ReportedContentType.chat_message,
+    ReportedContentType.direct_message,
+    ReportedContentType.post,
+}
+
 _TABLES: dict[ReportedContentType, Any] = {
     ReportedContentType.chat_message: ChatMessageRow,
     ReportedContentType.direct_message: DirectMessageRow,
@@ -122,11 +129,16 @@ class SqlReportableContent:
         content_id: uuid.UUID,
         reporter_id: uuid.UUID,
     ) -> ReportedContent | None:
-        # A content already hidden (TG-740) is not reported again.
+        # A content already hidden (TG-740) is not reported again, and one not
+        # approved yet is seen by no one else (TG-81).
         table = _TABLES[content_type]
         statement = _LOOKUPS[content_type](content_id, reporter_id).where(
             col(table.hidden_at).is_(None)
         )
+        if content_type in _MODERATED:
+            statement = statement.where(
+                col(table.moderation_status) == ModerationStatus.APPROVED
+            )
         with database_errors():
             async with self._session_factory() as session:
                 record = (await session.execute(statement)).one_or_none()

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Select, delete, select, tuple_, update
+from sqlalchemy import Select, delete, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
@@ -15,6 +15,7 @@ from app.domain.posts.models import (
 )
 from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
 from app.infrastructure.posts.tables import PostRow
@@ -162,10 +163,17 @@ class SqlPostRepository:
         *,
         before: PostCursor | None = None,
         limit: int = 20,
+        reader_id: uuid.UUID,
     ) -> PostRepositoryPage:
-        # A hidden post (TG-740) leaves the list of its event.
+        # A hidden post (TG-740) leaves the list of its event; the others only see
+        # the approved ones (TG-81).
         stmt = _with_author_name().where(
-            col(PostRow.event_id) == event_id, col(PostRow.hidden_at).is_(None)
+            col(PostRow.event_id) == event_id,
+            col(PostRow.hidden_at).is_(None),
+            or_(
+                col(PostRow.moderation_status) == ModerationStatus.APPROVED,
+                col(PostRow.user_id) == reader_id,
+            ),
         )
         if before is not None:
             # Row comparison: PostgreSQL uses it as an index condition on
