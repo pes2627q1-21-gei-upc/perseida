@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import { problemResponse } from '../../../../__mocks__/apod';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
@@ -191,5 +191,54 @@ describe('StoryViewer, deleting the own photo (TG-68 criterion 5)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Aquesta foto ja no està disponible.',
     );
+  });
+});
+
+describe('StoryViewer, large text and reflow (WCAG 1.4.4 and 1.4.10)', () => {
+  // Contract: the ScrollView of the viewer has testID `story-viewer-scroll`.
+  const scroll = () => screen.getByTestId('story-viewer-scroll');
+
+  it('keeps the name, the delete button and the error inside one ScrollView', async () => {
+    await renderViewer({ own: true });
+
+    const inside = within(scroll());
+    expect(inside.getByRole('header', { name: 'Laia' })).toBeOnTheScreen();
+    expect(inside.getByRole('button', { name: CLOSE })).toBeOnTheScreen();
+    expect(inside.getByRole('button', { name: DELETE })).toBeOnTheScreen();
+  });
+
+  it('lets the content grow at least to the screen: flexGrow 1', async () => {
+    await renderViewer();
+
+    const style = StyleSheet.flatten(scroll().props.contentContainerStyle);
+    expect(style).toMatchObject({ flexGrow: 1 });
+  });
+
+  it('gives the photo a minimum height of 240 and keeps it flexible', async () => {
+    await renderViewer();
+
+    const style = StyleSheet.flatten(screen.getByLabelText(LAIA).props.style);
+    expect(style).toMatchObject({ flex: 1, minHeight: 240 });
+  });
+
+  it('keeps the error and the delete button reachable by scrolling', async () => {
+    mockDelete(() => problemResponse(503, 'MEDIA_UNAVAILABLE'));
+    await renderViewer({ own: true });
+
+    await confirmDelete();
+
+    const alert = await screen.findByRole('alert');
+    const inside = within(scroll());
+    expect(inside.getByRole('alert')).toBe(alert);
+    expect(inside.getByRole('button', { name: DELETE })).toBeOnTheScreen();
+  });
+
+  it('keeps the confirmation dialog outside the ScrollView', async () => {
+    await renderViewer({ own: true });
+
+    await pressDelete();
+
+    expect(screen.getByText(QUESTION)).toBeOnTheScreen();
+    expect(within(scroll()).queryByText(QUESTION)).toBeNull();
   });
 });
