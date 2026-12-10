@@ -143,3 +143,53 @@ async def test_tg97_a_text_kind_is_not_a_minigame_message(
         await service.post_minigame_message(
             ALICE, BOB, kind=DirectMessageKind.TEXT, challenge_id=CHALLENGE, text="Hola"
         )
+
+
+async def test_tg97_a_text_with_a_guessed_key_does_not_stop_the_result(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    # Review of PR #279: the key used to be uuid5(namespace, "kind:challenge"), which
+    # a player could compute and send first with a text of their own.
+    guessed = uuid.uuid5(
+        uuid.UUID("01a1c0de-97c4-7a00-8000-000000000097"),
+        f"minigame_result:{CHALLENGE}",
+    )
+    conversation, _ = await env.conversations.get_or_create(ALICE, BOB)
+    await service.send_message(
+        ALICE, conversation.id, "Res a veure", client_message_id=guessed
+    )
+
+    result = await service.post_minigame_message(
+        ALICE,
+        BOB,
+        kind=DirectMessageKind.MINIGAME_RESULT,
+        challenge_id=CHALLENGE,
+        text="Repte acabat: jo 7, tu 5.",
+    )
+
+    assert result is not None
+    assert result.kind is DirectMessageKind.MINIGAME_RESULT
+    assert len(env.messages.messages) == 2
+
+
+async def test_tg97_the_key_of_a_minigame_message_cannot_be_guessed(
+    service: DirectChatService,
+) -> None:
+    first = await service.post_minigame_message(
+        ALICE,
+        BOB,
+        kind=DirectMessageKind.MINIGAME_CHALLENGE,
+        challenge_id=CHALLENGE,
+        text="Repte",
+    )
+    other = await service.post_minigame_message(
+        ALICE,
+        BOB,
+        kind=DirectMessageKind.MINIGAME_CHALLENGE,
+        challenge_id=uuid.uuid7(),
+        text="Repte",
+    )
+
+    assert first is not None and other is not None
+    assert first.client_message_id != other.client_message_id
+    assert first.client_message_id.version == 7

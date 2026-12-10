@@ -148,6 +148,21 @@ def test_tg65_c4_history_index_is_by_conversation_then_newest_first() -> None:
     )
 
 
+def test_tg97_minigame_messages_are_unique_by_challenge_and_kind() -> None:
+    # Review of PR #279: apart from the key of the clients.
+    command.upgrade(_alembic_config(), "head")
+
+    indexes = {
+        str(name): str(definition)
+        for name, definition in asyncio.run(_fetch(MESSAGE_INDEXES))
+    }
+
+    definition = indexes["ix_direct_messages_minigame"]
+    assert "UNIQUE" in definition
+    assert "(minigame_challenge_id, kind)" in definition
+    assert "WHERE" in definition
+
+
 def test_tg65_c5_columns_follow_the_conventions_of_adr_0023() -> None:
     # UUIDv7 server default, timestamptz, VARCHAR(1000) text, nullable read marks.
     command.upgrade(_alembic_config(), "head")

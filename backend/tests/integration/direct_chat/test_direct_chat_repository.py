@@ -1025,7 +1025,7 @@ async def test_tg65_read_does_not_hide_a_send_waiting_for_the_pair_lock(
     messages: DirectMessageRepository,
     sessions: async_sessionmaker[AsyncSession],
 ) -> None:
-    from app.infrastructure.persistence.locks import lock_pair
+    from app.infrastructure.direct_chat.repository import lock_pair
 
     ada, grace = await _pair(sessions)
     conversation, _ = await conversations.get_or_create(ada.id, grace.id)
@@ -1121,3 +1121,33 @@ async def test_tg97_the_database_rejects_a_kind_that_does_not_match_its_challeng
             kind=kind,
             challenge=uuid.uuid7() if with_challenge else None,
         )
+
+
+async def test_tg97_a_minigame_message_is_unique_by_challenge_and_kind(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    # Review of PR #279: apart from the key of the clients, so a text with any key
+    # never takes the place of the result.
+    ada, grace = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ada.id, grace.id)
+    challenge_id = uuid.uuid7()
+    text_first = await messages.add(_message(conversation, ada.id, NOW, "Hola"))
+
+    def result(key: uuid.UUID) -> DirectMessage:
+        return _message(conversation, ada.id, NOW, "Resultat").model_copy(
+            update={
+                "client_message_id": key,
+                "kind": DirectMessageKind.MINIGAME_RESULT,
+                "minigame_challenge_id": challenge_id,
+            }
+        )
+
+    stored = await messages.add(result(uuid.uuid7()))
+    again = await messages.add(result(uuid.uuid7()))
+    page = await messages.page(conversation.id, None, 10)
+
+    assert again == stored
+    assert stored.kind is DirectMessageKind.MINIGAME_RESULT
+    assert {m.id for m in page.messages} == {text_first.id, stored.id}
