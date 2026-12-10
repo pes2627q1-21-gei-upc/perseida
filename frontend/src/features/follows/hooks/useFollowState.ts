@@ -166,6 +166,7 @@ export function useFollowState(user: FollowTarget) {
       if (client.isMutating({ mutationKey: toggleKey() }) === 1) {
         reads.push(
           client.invalidateQueries({ queryKey: followKeys.mine() }),
+          client.invalidateQueries({ queryKey: followKeys.lists() }),
           client.invalidateQueries({ queryKey: achievementKeys.mine() }),
         );
       }

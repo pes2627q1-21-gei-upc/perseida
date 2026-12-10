@@ -143,6 +143,7 @@ export function useBlockUser() {
       await Promise.all([
         client.invalidateQueries({ queryKey: directChatKeys.conversations }),
         client.invalidateQueries({ queryKey: followKeys.mine() }),
+        client.invalidateQueries({ queryKey: followKeys.lists() }),
         client.invalidateQueries({ queryKey: publicUserKeys.one(userId) }),
         ...(meId === undefined
           ? []

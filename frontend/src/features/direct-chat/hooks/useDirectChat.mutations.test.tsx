@@ -95,6 +95,25 @@ describe('TG-62: blocking removes the follows (the server deletes them)', () => 
     await unmount();
   });
 
+  it('invalidates the lists of followers and followed, where the blocked user may be (TG-62 fix 9)', async () => {
+    jest.mocked(blockUser).mockResolvedValue(undefined);
+    client.setQueryData(['follows', 'list', 'followers', 'owner'], { pages: [], pageParams: [] });
+    client.setQueryData(['follows', 'list', 'following', 'owner'], { pages: [], pageParams: [] });
+    const { result, unmount } = await renderHook(() => useBlockUser(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(OTHER);
+    });
+
+    expect(client.getQueryState(['follows', 'list', 'followers', 'owner'])?.isInvalidated).toBe(
+      true,
+    );
+    expect(client.getQueryState(['follows', 'list', 'following', 'owner'])?.isInvalidated).toBe(
+      true,
+    );
+    await unmount();
+  });
+
   it('does not invalidate the follows when blocking fails', async () => {
     jest.mocked(blockUser).mockRejectedValue(new Error('Synthetic API failure'));
     client.setQueryData(['follows', 'me', 'ids'], [OTHER]);

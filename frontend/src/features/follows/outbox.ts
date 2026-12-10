@@ -16,6 +16,8 @@ export function registerFollowExecutors(): void {
       followKeys.mine(),
       publicUserKeys.one(payload.user_id as string),
       achievementKeys.mine(),
+      // The lists of followers and followed of anyone may show this change.
+      followKeys.lists(),
     ],
   });
 }

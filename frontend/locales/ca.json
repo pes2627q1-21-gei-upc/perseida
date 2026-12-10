@@ -715,6 +715,34 @@
       "a11y": "Segueix {{name}}",
       "label": "Segueix"
     },
+    "list": {
+      "empty": {
+        "followers": "Encara no hi ha seguidors",
+        "following": "Aquest usuari encara no segueix ningú"
+      },
+      "emptyOwn": {
+        "followers": "Encara no tens seguidors",
+        "following": "Encara no segueixes ningú"
+      },
+      "label": {
+        "followers": "Llista de seguidors",
+        "following": "Llista de seguits"
+      },
+      "loading": "Carregant la llista...",
+      "loadingMore": "Carregant més usuaris",
+      "offline": "Les llistes de seguidors i seguits necessiten connexió.",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la llista d'usuaris",
+      "tabs": {
+        "followers": "Seguidors",
+        "following": "Seguits"
+      },
+      "tabsLabel": "Llistes de seguidors i seguits",
+      "title": {
+        "followers": "Seguidors",
+        "following": "Seguits"
+      }
+    },
     "pending": "S'enviarà quan hi hagi connexió",
     "retry": "Torna-ho a provar",
     "unavailable": "No s'ha pogut saber a qui segueixes: el botó està desactivat fins que es carregui.",
@@ -813,10 +841,6 @@
     }
   },
   "profile": {
-    "followers": {
-      "desc": "Quantes persones segueixen les teves observacions i quantes en segueixes tu.",
-      "title": "Seguidors"
-    },
     "language": {
       "ca": "Català",
       "en": "English",

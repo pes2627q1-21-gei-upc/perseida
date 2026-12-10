@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { mockPublicUser, mockUserProfile } from '../../../../__mocks__/profile';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
+import { touch } from '../../../shared/theme';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { PublicProfileScreen } from '../components/PublicProfileScreen';
 
@@ -15,6 +16,10 @@ const SAFE_AREA = {
 };
 
 const mockRefetch = jest.fn();
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
 const mockOpen = jest.fn();
 let mockPublic: Record<string, unknown>;
 let mockMe: Record<string, unknown>;
@@ -449,26 +454,48 @@ describe('PublicProfileScreen: follow (TG-62, PR 4a)', () => {
 });
 
 describe('PublicProfileScreen: follow counters (TG-62, PR 4a)', () => {
-  /** The closest accessible ancestor of a text: what a screen reader reads as one element. */
-  function readAs(text: string) {
-    let current = screen.getByText(text, { includeHiddenElements: true }).parent;
-    while (current && current.props.accessible !== true) current = current.parent;
-    return current;
-  }
-
-  it('shows the followers and the followed under the name', async () => {
+  it('shows the followers and the followed under the name, as two links', async () => {
     await renderScreen();
 
-    expect(screen.getByText('3 seguidors', { includeHiddenElements: true })).toBeOnTheScreen();
-    expect(screen.getByText('2 seguits', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: '3 seguidors' })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: '2 seguits' })).toBeOnTheScreen();
   });
 
-  it('reads both as one single element for the screen reader', async () => {
+  it('opens the list of followers of that user from the first link (TG-62 fix 4)', async () => {
     await renderScreen();
 
-    const row = readAs('3 seguidors');
-    expect(row).not.toBeNull();
-    expect(readAs('2 seguits')).toBe(row);
+    await fireEvent.press(screen.getByRole('link', { name: '3 seguidors' }));
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/follows/[id]',
+      params: { id: mockPublicUser.id, tab: 'followers' },
+    });
+  });
+
+  it('opens the list of the followed of that user from the second link (TG-62 fix 4)', async () => {
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole('link', { name: '2 seguits' }));
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/follows/[id]',
+      params: { id: mockPublicUser.id, tab: 'following' },
+    });
+  });
+
+  it('each link is underlined (not told apart by colour alone) and as tall as touch.min', async () => {
+    await renderScreen();
+
+    for (const name of ['3 seguidors', '2 seguits']) {
+      const link = screen.getByRole('link', { name });
+      expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
+      expect(
+        StyleSheet.flatten(screen.getByText(name, { includeHiddenElements: true }).props.style)
+          .textDecorationLine,
+      ).toBe('underline');
+    }
   });
 
   it.each([
@@ -511,12 +538,6 @@ describe('PublicProfileScreen: follow counters (TG-62, PR 4a)', () => {
     expect(screen.queryByText(/seguit/, { includeHiddenElements: true })).toBeNull();
   });
 
-  it('reads both counters with a comma between them for the screen reader', async () => {
-    await renderScreen();
-
-    expect(readAs('3 seguidors')?.props.accessibilityLabel).toBe('3 seguidors, 2 seguits');
-  });
-
   it('leaves the row out when the query fails', async () => {
     mockPublic = {
       data: undefined,
@@ -528,6 +549,7 @@ describe('PublicProfileScreen: follow counters (TG-62, PR 4a)', () => {
     await renderScreen();
 
     expect(screen.queryByText(/seguidor/, { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByRole('link', { name: /seguid/ })).toBeNull();
   });
 
   it.each([

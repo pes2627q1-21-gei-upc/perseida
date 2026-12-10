@@ -185,3 +185,69 @@ describe('follows.counts plurals (TG-62 PR 4a)', () => {
 
   afterAll(() => i18n.changeLanguage('ca'));
 });
+
+// TG-62 (PR 5): the texts of the lists of followers and followed.
+describe('follows.list texts (TG-62 PR 5)', () => {
+  const texts = { ca: leaves(follows(ca)), es: leaves(follows(es)), en: leaves(follows(en)) };
+  const LIST = {
+    ca: {
+      'list.title.followers': 'Seguidors',
+      'list.title.following': 'Seguits',
+      'list.tabs.followers': 'Seguidors',
+      'list.tabs.following': 'Seguits',
+      'list.empty.followers': 'Encara no hi ha seguidors',
+      'list.empty.following': 'Aquest usuari encara no segueix ningú',
+      'list.emptyOwn.followers': 'Encara no tens seguidors',
+      'list.emptyOwn.following': 'Encara no segueixes ningú',
+      'list.offline': 'Les llistes de seguidors i seguits necessiten connexió.',
+      'list.loadingMore': 'Carregant més usuaris',
+    },
+    es: {
+      'list.title.followers': 'Seguidores',
+      'list.title.following': 'Seguidos',
+      'list.tabs.followers': 'Seguidores',
+      'list.tabs.following': 'Seguidos',
+      'list.empty.followers': 'Todavía no hay seguidores',
+      'list.empty.following': 'Este usuario todavía no sigue a nadie',
+      'list.emptyOwn.followers': 'Todavía no tienes seguidores',
+      'list.emptyOwn.following': 'Todavía no sigues a nadie',
+      'list.offline': 'Las listas de seguidores y seguidos necesitan conexión.',
+      'list.loadingMore': 'Cargando más usuarios',
+    },
+    en: {
+      'list.title.followers': 'Followers',
+      'list.title.following': 'Following',
+      'list.tabs.followers': 'Followers',
+      'list.tabs.following': 'Following',
+      'list.empty.followers': 'No followers yet',
+      'list.empty.following': 'Not following anyone yet',
+      'list.emptyOwn.followers': 'You have no followers yet',
+      'list.emptyOwn.following': "You're not following anyone yet",
+      'list.offline': 'The followers and following lists need a connection.',
+      'list.loadingMore': 'Loading more users',
+    },
+  } as const;
+
+  it.each(['ca', 'es', 'en'] as const)('has the texts of the lists in %s', (language) => {
+    expect(texts[language]).toMatchObject(LIST[language]);
+  });
+
+  it.each(Object.keys(LIST.ca))('%s exists in the three languages', (key) => {
+    for (const language of ['ca', 'es', 'en'] as const) {
+      expect(texts[language][key]?.trim()).toBeTruthy();
+    }
+  });
+});
+
+// TG-62 (PR 5, review fix 10): the retry of the lists has its own key, not the one of the profile.
+describe('follows.list.retry (TG-62 PR 5, review fix 10)', () => {
+  it.each([
+    ['ca', ca],
+    ['es', es],
+    ['en', en],
+  ])('exists in %s and says the same as the retry of the profile', (_language, file) => {
+    const retry = leaves(follows(file))['list.retry'];
+    expect(retry?.trim()).toBeTruthy();
+    expect(retry).toBe((file as { profile: { retry: string } }).profile.retry);
+  });
+});

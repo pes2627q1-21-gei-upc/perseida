@@ -3,7 +3,7 @@ import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { AppError } from '../../../shared/errors';
 import { _resetActiveRefreshPromise } from '../../auth/api/refreshToken';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
-import { followUser, getFollowingIds, unfollowUser } from './follows';
+import { followUser, getFollowingIds, listFollowers, listFollowing, unfollowUser } from './follows';
 
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
@@ -116,5 +116,91 @@ describe('getFollowingIds (TG-62)', () => {
 
     expect(failure).toBeInstanceOf(AppError);
     expect(failure).toMatchObject({ code: 'INVALID_RESPONSE', status: 200, retryable: false });
+  });
+});
+
+// TG-62 (PR 5): the lists of followers and followed, one page per cursor.
+const PAGE = {
+  items: [
+    {
+      id: 'u2',
+      display_name: 'Marta Vidal',
+      avatar_url: null,
+      followed_at: '2026-12-01T10:00:00Z',
+      is_following: true,
+    },
+  ],
+  next_cursor: 'cursor-2',
+};
+
+describe.each([
+  ['listFollowers', listFollowers, 'followers'],
+  ['listFollowing', listFollowing, 'following'],
+] as const)('%s (TG-62)', (_name, list, segment) => {
+  it(`sends a GET to /api/users/{id}/${segment} with the session and returns the page`, async () => {
+    const spy = mockFetch(() => jsonResponse(PAGE));
+
+    await expect(list(USER_ID)).resolves.toEqual(PAGE);
+
+    const { url, method, request } = sent(spy);
+    expect(method).toBe('GET');
+    expect(url.pathname).toBe(`/api/users/${USER_ID}/${segment}`);
+    expect(request.headers.get('Authorization')).toBe('Bearer access-1');
+  });
+
+  it('asks for the first page without cursor and without limit when none is given', async () => {
+    const spy = mockFetch(() => jsonResponse(PAGE));
+
+    await list(USER_ID);
+
+    const { url } = sent(spy);
+    expect(url.searchParams.has('cursor')).toBe(false);
+    expect(url.searchParams.has('limit')).toBe(false);
+  });
+
+  it('sends the cursor and the limit as query parameters', async () => {
+    const spy = mockFetch(() => jsonResponse(PAGE));
+
+    await list(USER_ID, { cursor: 'cursor-2', limit: 20 });
+
+    const { url } = sent(spy);
+    expect(url.searchParams.get('cursor')).toBe('cursor-2');
+    expect(url.searchParams.get('limit')).toBe('20');
+  });
+
+  it('returns the last page with a null cursor', async () => {
+    mockFetch(() => jsonResponse({ items: [], next_cursor: null }));
+
+    await expect(list(USER_ID)).resolves.toEqual({ items: [], next_cursor: null });
+  });
+
+  it.each([
+    [404, 'USER_NOT_FOUND'],
+    [422, 'INVALID_FOLLOW_CURSOR'],
+    [503, 'SESSION_UNAVAILABLE'],
+  ])('rejects with the AppError of a %i (%s)', async (status, code) => {
+    mockFetch(() => problemResponse(status, code));
+
+    const failure = await list(USER_ID).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect(failure).toMatchObject({ code, status });
+  });
+
+  it('rejects with INVALID_RESPONSE on a 2xx without a body', async () => {
+    mockFetch(() => new Response(null, { status: 204 }));
+
+    await expect(list(USER_ID)).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+      retryable: false,
+    });
+  });
+
+  it('fails with INVALID_SESSION without calling the API when there is no session', async () => {
+    await clearTokens();
+    const spy = mockFetch(() => jsonResponse(PAGE));
+
+    await expect(list(USER_ID)).rejects.toMatchObject({ code: 'INVALID_SESSION' });
+    expect(spy).not.toHaveBeenCalled();
   });
 });
