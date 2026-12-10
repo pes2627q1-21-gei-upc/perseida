@@ -61,6 +61,9 @@ const REQUIRED = [
   'unfollow.a11y',
   'unfollow.confirmTitle',
   'unfollow.confirmMessage',
+  'unfollow.confirm',
+  'unfollow.cancel',
+  'unavailable',
   'announce.followed',
   'announce.unfollowed',
   'pending',
@@ -108,11 +111,22 @@ describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
       'unfollow.label': 'Deixa de seguir',
       'unfollow.a11y': 'Deixa de seguir {{name}}',
       'unfollow.confirmTitle': 'Deixar de seguir {{name}}?',
-      'unfollow.confirmMessage': 'Podràs tornar-lo a seguir quan vulguis.',
+      'unfollow.confirmMessage': 'Podràs tornar a seguir aquest compte quan vulguis.',
       'announce.followed': 'Ara segueixes {{name}}',
       'announce.unfollowed': 'Has deixat de seguir {{name}}',
       pending: "S'enviarà quan hi hagi connexió",
     });
+  });
+});
+
+describe('follows.unfollow.confirmMessage is neutral, with no gendered pronoun (TG-62 PR 4a)', () => {
+  it.each([
+    ['ca', 'Podràs tornar a seguir aquest compte quan vulguis.'],
+    ['es', 'Podrás volver a seguir esta cuenta cuando quieras.'],
+    ['en', 'You can follow this account again whenever you like.'],
+  ])('%s', (language, text) => {
+    const file = { ca, es, en }[language as 'ca' | 'es' | 'en'];
+    expect(leaves(follows(file))['unfollow.confirmMessage']).toBe(text);
   });
 });
 
