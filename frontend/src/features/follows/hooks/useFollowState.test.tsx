@@ -16,6 +16,7 @@ import { queryClient as client } from '../../../shared/api/queryClient';
 import { errorMessage } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
 import { wipeOfflineDb } from '../../../shared/offline/db';
+import * as outbox from '../../../shared/offline/outbox';
 import { drain, enqueue, list } from '../../../shared/offline/outbox';
 import { showToast } from '../../../shared/ui/Toast';
 import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
@@ -56,6 +57,8 @@ let lateWrites: boolean;
 let held: (() => void)[];
 let failWrite: ((method: string, userId: string) => Response | Error | undefined) | undefined;
 let fetchSpy: jest.SpyInstance;
+// The reads of the outbox that the hooks make, to count them and to wait for them to end.
+let outboxReads: jest.SpyInstance[];
 
 function profileOf(id: string): PublicUser {
   return {
@@ -93,6 +96,13 @@ function installServer() {
   });
 }
 
+const readsCount = () => outboxReads.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+/** Waits for the reads of the outbox made so far to end, and for the repaint they cause. */
+const readsSettled = () =>
+  act(async () => {
+    await Promise.all(outboxReads.flatMap((spy) => spy.mock.results.map((r) => r.value)));
+  });
+
 const writes = () =>
   fetchSpy.mock.calls
     .map(([input]) => input as Request)
@@ -123,6 +133,7 @@ beforeEach(async () => {
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   installServer();
   registerFollowExecutors();
+  outboxReads = [jest.spyOn(outbox, 'listByResource'), jest.spyOn(outbox, 'listWaiting')];
 });
 
 afterEach(async () => {
@@ -764,5 +775,60 @@ describe('useFollowState when the server is read while a change waits in the out
     await waitFor(() => expect(result.current.isBusy).toBe(false));
     expect((await list(ME)).map((row) => row.payload.following)).toEqual([false]);
     await waitFor(() => expect(result.current.isFollowing).toBe(false));
+  });
+});
+
+describe('useFollowState reads the outbox once for all the hooks (TG-62)', () => {
+  const U3 = { id: '01a19288-a3f6-7576-a37b-8926ca81b9cc', displayName: 'Anna' };
+  const U4 = { id: '01a19288-a3f6-7576-a37b-8926ca81b9dd', displayName: 'Pau' };
+
+  it('a change of the outbox makes at most one read, however many buttons are on the screen', async () => {
+    seed();
+    const { result } = await renderHook(
+      () => ({
+        marta: useFollowState(MARTA),
+        jordi: useFollowState(JORDI),
+        u3: useFollowState(U3),
+        u4: useFollowState(U4),
+      }),
+      { wrapper },
+    );
+    await readsSettled();
+    outboxReads.forEach((spy) => spy.mockClear());
+
+    await act(async () => {
+      await enqueue(ME, {
+        kind: 'follow.set',
+        resourceKey: `user:${MARTA.id}`,
+        payload: { user_id: MARTA.id, following: true },
+        supersede: true,
+      });
+    });
+    await readsSettled();
+
+    await waitFor(() => expect(result.current.marta.isPending).toBe(true));
+    expect(
+      [result.current.jordi, result.current.u3, result.current.u4].map((h) => h.isPending),
+    ).toEqual([false, false, false]);
+    expect(readsCount()).toBeLessThanOrEqual(1);
+  });
+
+  it('is not pending any more when the session user is not known', async () => {
+    seed();
+    await enqueue(ME, {
+      kind: 'follow.set',
+      resourceKey: `user:${MARTA.id}`,
+      payload: { user_id: MARTA.id, following: true },
+      supersede: true,
+    });
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+
+    // The session ends (her profile leaves the cache): what was pending is not hers to show.
+    await act(async () => {
+      await client.resetQueries({ queryKey: currentUserKeys.me() });
+    });
+
+    await waitFor(() => expect(result.current.isPending).toBe(false));
   });
 });
