@@ -88,13 +88,15 @@ async function waitingChanges(meId: string, userId: string) {
  * Whether the session user follows `user`, and how to change it (TG-62). The change shows at once
  * (optimistic) and goes back, with the message of its error code, if the server refuses it. Without
  * connection it goes to the outbox, where only the last intent over each user is kept.
- * `isFollowing` is undefined while it is not known, and for the session user herself.
+ * `isFollowing` is undefined while it is not known, and for the session user herself. `isUnavailable`
+ * tells that it could not be read (and `retry` reads it again), as opposed to still loading.
  */
 export function useFollowState(user: FollowTarget) {
   const client = useQueryClient();
   const { t } = useTranslation();
   const meId = useCurrentUser(false).data?.id;
-  const ids = useFollowingIds().data;
+  const followingIds = useFollowingIds();
+  const ids = followingIds.data;
   const isSelf = user.id === meId;
   const isFollowing = isSelf || ids === undefined ? undefined : ids.includes(user.id);
 
@@ -186,5 +188,17 @@ export function useFollowState(user: FollowTarget) {
     mutation.mutate({ user, following: !current.includes(user.id) });
   };
 
-  return { isFollowing, isPending, isBusy: busyIds.includes(user.id), toggle };
+  // The list failed and there is none to show: the button must not wait for ever, it says so and
+  // lets the person read it again.
+  const isUnavailable = !isSelf && followingIds.isError && ids === undefined;
+  const retry = () => void followingIds.refetch();
+
+  return {
+    isFollowing,
+    isPending,
+    isUnavailable,
+    retry,
+    isBusy: busyIds.includes(user.id),
+    toggle,
+  };
 }
