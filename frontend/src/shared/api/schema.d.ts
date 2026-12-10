@@ -1022,6 +1022,46 @@ export interface paths {
     patch: operations['resolve_report'];
     trace?: never;
   };
+  '/api/admin/moderation-reviews': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cua de revisió de la moderació automàtica
+     * @description Llista el contingut en revisió, del més antic al més nou i paginat per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Només moderadors i administradors.
+     */
+    get: operations['list_moderation_reviews'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/moderation-reviews/{review_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Aprova o rebutja un contingut en revisió
+     * @description En aprovar, el contingut es publica i es difon com un d'aprovat automàticament; en rebutjar, no es mostra mai als altres. L'autora rep l'estat nou. Només moderadors i administradors.
+     */
+    patch: operations['resolve_moderation_review'];
+    trace?: never;
+  };
   '/api/chat/rooms': {
     parameters: {
       query?: never;
@@ -1880,6 +1920,12 @@ export interface components {
       absolute_magnitude: number | null;
     };
     /**
+     * ContentKind
+     * @description Kind of content that waits in the moderation queue.
+     * @enum {string}
+     */
+    ContentKind: 'chat_message' | 'direct_message' | 'post';
+    /**
      * ConversationOverview
      * @description One row of the conversation list of a user.
      */
@@ -2490,6 +2536,62 @@ export interface components {
        * @description Índex de població r (sense unitat)
        */
       population_index: number | null;
+    };
+    /** ModerationReviewPageResponse */
+    ModerationReviewPageResponse: {
+      /**
+       * Items
+       * @description De la més antiga a la més nova
+       */
+      items: components['schemas']['ModerationReviewResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /** ModerationReviewResponse */
+    ModerationReviewResponse: {
+      /**
+       * Id
+       * @description Identificador de la revisió
+       */
+      id: number;
+      /** @description Tipus de contingut */
+      content_type: components['schemas']['ContentKind'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /**
+       * Version
+       * @description Versió del contingut en revisió
+       */
+      version: number;
+      /**
+       * Text
+       * @description Text en revisió (en una publicació editada, el de l'edició). Text pla; el client no l'ha de renderitzar com a HTML.
+       */
+      text: string;
+      /**
+       * Category
+       * @description Categoria de la moderació automàtica; `null` si no en té
+       */
+      category: string | null;
+      author: components['schemas']['ReviewAuthorResponse'];
+      /**
+       * Flagged At
+       * Format: date-time
+       * @description Quan ha entrat a revisió
+       */
+      flagged_at: string;
+      /**
+       * Is Edit
+       * @description És l'edició d'una publicació ja aprovada
+       */
+      is_edit: boolean;
     };
     /**
      * ModerationStatus
@@ -3286,6 +3388,54 @@ export interface components {
        */
       status: 'reviewed' | 'dismissed';
     };
+    /** ResolveReviewRequest */
+    ResolveReviewRequest: {
+      /** @description `approve` (aprovar) o `reject` (rebutjar), definitiva */
+      decision: components['schemas']['ReviewDecision'];
+    };
+    /** ResolvedReviewResponse */
+    ResolvedReviewResponse: {
+      /**
+       * Id
+       * @description Identificador de la revisió
+       */
+      id: number;
+      /** @description Tipus de contingut */
+      content_type: components['schemas']['ContentKind'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /**
+       * Version
+       * @description Versió del contingut decidida
+       */
+      version: number;
+      /** @description Estat de moderació d'aquesta versió després de la decisió */
+      moderation_status: components['schemas']['ModerationStatus'];
+    };
+    /** ReviewAuthorResponse */
+    ReviewAuthorResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'autora
+       */
+      id: string;
+      /**
+       * Display Name
+       * @description Nom visible; `null` si no en té
+       */
+      display_name: string | null;
+    };
+    /**
+     * ReviewDecision
+     * @description What a moderator decides about content in review (TG-812).
+     * @enum {string}
+     */
+    ReviewDecision: 'approve' | 'reject';
     /**
      * Role
      * @enum {string}
@@ -7305,6 +7455,158 @@ export interface operations {
         };
       };
       /** @description La resolució no és `reviewed` ni `dismissed`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_moderation_reviews: {
+    parameters: {
+      query?: {
+        /** @description Només el contingut d'aquest tipus */
+        content_type?: components['schemas']['ContentKind'] | null;
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Revisions per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de la cua de revisió. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ModerationReviewPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o filtre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  resolve_moderation_review: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        review_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResolveReviewRequest'];
+      };
+    };
+    responses: {
+      /** @description La revisió resolta. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResolvedReviewResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La revisió no existeix (`MODERATION_REVIEW_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El contingut ja no està pendent d'aquesta revisió: resolt, esborrat o editat (`MODERATION_REVIEW_CONFLICT`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La decisió no és `approve` ni `reject`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.application.chat.chat_service import ApprovedMessagePublisher
 from app.application.devices.device_service import DeviceService, PushService
+from app.application.moderation.review_service import ModerationReviewService
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
@@ -87,6 +88,9 @@ from app.infrastructure.moderation.config import ModerationSettings
 from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
 from app.infrastructure.moderation.dependencies import build_moderation_worker
 from app.infrastructure.moderation.review_repository import SqlModerationReviews
+from app.infrastructure.moderation.router import (
+    admin_router as moderation_reviews_admin_router,
+)
 from app.infrastructure.moderation.status_notifier import (
     PubSubModerationStatusNotifier,
 )
@@ -357,16 +361,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     )
                     outbox_task = asyncio.create_task(dispatcher.run())
                     moderated_content = build_moderated_content(session_factory)
+                    # Shared by the worker and the human review (TG-812).
+                    approval_listener = build_approval_listener(session_factory, redis)
+                    status_notifier = PubSubModerationStatusNotifier(
+                        moderated_content, RedisPubSub(redis)
+                    )
+                    app.state.moderation_review_service = ModerationReviewService(
+                        build_moderation_reviews(session_factory),
+                        approval_listener,
+                        status_notifier,
+                    )
                     moderation_worker = build_moderation_worker(
                         moderation_settings,
                         session_factory,
                         moderation_http,
                         posts_settings.media_root,
                         content=moderated_content,
-                        listener=build_approval_listener(session_factory, redis),
-                        notifier=PubSubModerationStatusNotifier(
-                            moderated_content, RedisPubSub(redis)
-                        ),
+                        listener=approval_listener,
+                        notifier=status_notifier,
                     )
                     moderation_task = asyncio.create_task(moderation_worker.run())
                     try:
@@ -449,6 +461,7 @@ def create_app() -> FastAPI:
     app.include_router(stories_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
     app.include_router(reports_admin_router, prefix="/api")
+    app.include_router(moderation_reviews_admin_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
     app.include_router(direct_chat_router, prefix="/api")
     app.include_router(meeting_points_router, prefix="/api")

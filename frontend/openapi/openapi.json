@@ -5182,6 +5182,246 @@
         }
       }
     },
+    "/api/admin/moderation-reviews": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Cua de revisió de la moderació automàtica",
+        "description": "Llista el contingut en revisió, del més antic al més nou i paginat per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Només moderadors i administradors.",
+        "operationId": "list_moderation_reviews",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "content_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ContentKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Només el contingut d'aquest tipus",
+              "title": "Content Type"
+            },
+            "description": "Només el contingut d'aquest tipus"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la pàgina anterior",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` de la pàgina anterior"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Revisions per pàgina",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Revisions per pàgina"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una pàgina de la cua de revisió.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationReviewPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cursor invàlid (`INVALID_CURSOR`) o filtre fora de rang (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/moderation-reviews/{review_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Aprova o rebutja un contingut en revisió",
+        "description": "En aprovar, el contingut es publica i es difon com un d'aprovat automàticament; en rebutjar, no es mostra mai als altres. L'autora rep l'estat nou. Només moderadors i administradors.",
+        "operationId": "resolve_moderation_review",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Review Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La revisió resolta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedReviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La revisió no existeix (`MODERATION_REVIEW_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El contingut ja no està pendent d'aquesta revisió: resolt, esborrat o editat (`MODERATION_REVIEW_CONFLICT`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La decisió no és `approve` ni `reject`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chat/rooms": {
       "get": {
         "tags": [
@@ -8310,6 +8550,16 @@
         ],
         "title": "CloseApproachResponse"
       },
+      "ContentKind": {
+        "type": "string",
+        "enum": [
+          "chat_message",
+          "direct_message",
+          "post"
+        ],
+        "title": "ContentKind",
+        "description": "Kind of content that waits in the moderation queue."
+      },
       "ConversationOverview": {
         "properties": {
           "conversation_id": {
@@ -9588,6 +9838,104 @@
           "population_index"
         ],
         "title": "MeteorShowerTechnicalDataResponse"
+      },
+      "ModerationReviewPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ModerationReviewResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "De la més antiga a la més nova"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor opac de la pàgina següent; `null` si no n'hi ha més"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ModerationReviewPageResponse"
+      },
+      "ModerationReviewResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Identificador de la revisió"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ContentKind",
+            "description": "Tipus de contingut"
+          },
+          "content_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Content Id",
+            "description": "Identificador del contingut"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Versió del contingut en revisió"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Text en revisió (en una publicació editada, el de l'edició). Text pla; el client no l'ha de renderitzar com a HTML."
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Categoria de la moderació automàtica; `null` si no en té"
+          },
+          "author": {
+            "$ref": "#/components/schemas/ReviewAuthorResponse"
+          },
+          "flagged_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Flagged At",
+            "description": "Quan ha entrat a revisió"
+          },
+          "is_edit": {
+            "type": "boolean",
+            "title": "Is Edit",
+            "description": "És l'edició d'una publicació ja aprovada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "content_type",
+          "content_id",
+          "version",
+          "text",
+          "category",
+          "author",
+          "flagged_at",
+          "is_edit"
+        ],
+        "title": "ModerationReviewResponse"
       },
       "ModerationStatus": {
         "type": "string",
@@ -11015,6 +11363,94 @@
           "status"
         ],
         "title": "ResolveReportRequest"
+      },
+      "ResolveReviewRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/ReviewDecision",
+            "description": "`approve` (aprovar) o `reject` (rebutjar), definitiva"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "ResolveReviewRequest"
+      },
+      "ResolvedReviewResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Identificador de la revisió"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ContentKind",
+            "description": "Tipus de contingut"
+          },
+          "content_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Content Id",
+            "description": "Identificador del contingut"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Versió del contingut decidida"
+          },
+          "moderation_status": {
+            "$ref": "#/components/schemas/ModerationStatus",
+            "description": "Estat de moderació d'aquesta versió després de la decisió"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "content_type",
+          "content_id",
+          "version",
+          "moderation_status"
+        ],
+        "title": "ResolvedReviewResponse"
+      },
+      "ReviewAuthorResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador de l'autora"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name",
+            "description": "Nom visible; `null` si no en té"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "ReviewAuthorResponse"
+      },
+      "ReviewDecision": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "reject"
+        ],
+        "title": "ReviewDecision",
+        "description": "What a moderator decides about content in review (TG-812)."
       },
       "Role": {
         "type": "string",

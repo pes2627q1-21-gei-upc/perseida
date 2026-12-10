@@ -10,11 +10,13 @@ import binascii
 import json
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.domain.shared.errors import ValidationError
 
 CURSOR_MAX_LENGTH = 256
+# An integer id is a bigint column: no other number can be compared with it.
+_MIN_INT_ID, _MAX_INT_ID = -(2**63), 2**63 - 1
 
 
 def _encode(at: datetime, id_: str | int) -> str:
@@ -42,6 +44,8 @@ def _decode[T](
         date = datetime.fromisoformat(data[0])
         if date.utcoffset() is None:
             raise ValueError
+        # OverflowError for a date with no instant in UTC: the database has none.
+        date.astimezone(UTC)
         id_ = parse_id(data[1])
         if encode(date, id_) != value:
             raise ValueError
@@ -65,7 +69,7 @@ def _uuid_id(raw: object) -> uuid.UUID:
 
 def _int_id(raw: object) -> int:
     # bool is an int in Python: refused, as any other type.
-    if type(raw) is not int:
+    if type(raw) is not int or not _MIN_INT_ID <= raw <= _MAX_INT_ID:
         raise ValueError
     return raw
 
