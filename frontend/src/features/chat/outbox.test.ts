@@ -79,7 +79,8 @@ describe('the executor of chat.message (TG-792, PR 4)', () => {
       },
       { attempts: 1 },
     );
-    expect(ack).toEqual({ id: 'srv-1', sent_at: ACK_AT });
+    // A message the server stored now waits for its verdict (TG-81).
+    expect(ack).toEqual({ id: 'srv-1', sent_at: ACK_AT, moderation_status: 'pending' });
   });
 
   it('X3 bis a NOT_SUBSCRIBED keeps the status and the correlation id of the server error (TG-792, correcció 7)', async () => {

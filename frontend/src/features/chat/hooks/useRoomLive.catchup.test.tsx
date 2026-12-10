@@ -132,7 +132,11 @@ beforeEach(async () => {
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockSocket.status = 'open';
   mockSocket.reconnect.mockReset();
-  mockSocket.send.mockReset().mockResolvedValue({ id: 'm-1', sent_at: '2026-11-18T21:05:00Z' });
+  mockSocket.send.mockReset().mockResolvedValue({
+    id: 'm-1',
+    sent_at: '2026-11-18T21:05:00Z',
+    moderation_status: 'pending',
+  });
   mockSocket.handlers = undefined;
   mockSocket.joinAttempts = [];
   calls = [];
@@ -413,6 +417,7 @@ describe('useRoomLive: what arrives while the history is on its way (TG-469, rev
     mockSocket.send.mockResolvedValue({
       id: makeMessage(3).id,
       sent_at: '2026-11-17T10:00:00Z',
+      moderation_status: 'pending',
     });
 
     await joined();
@@ -524,6 +529,7 @@ describe('useRoomLive: no render loses what arrived live (TG-469, review of #130
     mockSocket.send.mockResolvedValue({
       id: makeMessage(3).id,
       sent_at: '2026-11-17T10:00:00Z',
+      moderation_status: 'pending',
     });
     await joined();
     await act(async () => {

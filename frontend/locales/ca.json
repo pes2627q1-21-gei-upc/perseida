@@ -414,7 +414,6 @@
     "CHAT_ROOM_NOT_FOUND": "Aquesta sala de xat ja no existeix.",
     "CHAT_MESSAGE_EMPTY": "El missatge no pot estar buit.",
     "CHAT_MESSAGE_TOO_LONG": "El missatge és massa llarg (màxim 1000 caràcters).",
-    "CHAT_MESSAGE_REJECTED": "Aquest missatge no es pot publicar perquè no compleix les normes de la comunitat.",
     "CHAT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
     "DATABASE_UNAVAILABLE": "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
     "EMAIL_ALREADY_REGISTERED": "Aquest correu ja està associat a un altre compte.",
@@ -1013,6 +1012,13 @@
     "saving": "Desant…",
     "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
+  },
+  "moderation": {
+    "status": {
+      "pending": "S'està avaluant",
+      "in_review": "En revisió"
+    },
+    "onlyYou": "Només tu el veus fins que s'aprovi"
   },
   "reports": {
     "dialog": {

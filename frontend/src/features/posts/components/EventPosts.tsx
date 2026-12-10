@@ -5,9 +5,16 @@ import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
+import type { Post } from '../api/posts';
 import { useCreatePost, useEventPosts } from '../hooks/usePosts';
 import { PostForm } from './PostForm';
 import { PostItem } from './PostItem';
+import { PostModerationListener } from './PostModerationListener';
+
+/** The post, or an edit of it, waits for the verdict of the moderation (TG-81). */
+function waitsForVerdict(post: Post): boolean {
+  return post.moderation_status !== 'approved' || post.pending_revision !== null;
+}
 
 /**
  * Community posts of an event (TG-628, criterion 7): the form to publish, then the posts,
@@ -22,10 +29,14 @@ export function EventPosts({ eventId }: { eventId: string }) {
   const me = useCurrentUser();
 
   const items = posts.data?.pages.flatMap((page) => page.items) ?? [];
+  // The verdict on a post of the author arrives live (TG-81), only while one of hers waits for it.
+  const myId = me.data?.id;
+  const listens = items.some((post) => post.author.id === myId && waitsForVerdict(post));
   const textStyle = [typography.body, { color: colors.text.primary }];
 
   return (
     <View style={{ gap: spacing.md }}>
+      {listens && <PostModerationListener eventId={eventId} />}
       <Text accessibilityRole="header" style={[typography.title, { color: colors.text.primary }]}>
         {t('posts.list.title')}
       </Text>

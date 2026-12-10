@@ -256,10 +256,10 @@ describe('useLiveConversation sends through the outbox (TG-792, PR 4)', () => {
     expect(ids(result.current.items).filter((id) => id === 'ack-3')).toEqual(['ack-3']);
   });
 
-  it('H4 a refusal that is not retryable (CHAT_MESSAGE_REJECTED) is a failed bubble with its code; retry sends it again', async () => {
+  it('H4 a refusal that is not retryable (CHAT_MESSAGE_TOO_LONG) is a failed bubble with its code; retry sends it again', async () => {
     mockSocket.send
       .mockRejectedValueOnce(
-        appError({ code: 'CHAT_MESSAGE_REJECTED', status: 422, retryable: false }),
+        appError({ code: 'CHAT_MESSAGE_TOO_LONG', status: 422, retryable: false }),
       )
       .mockResolvedValueOnce(ackFrame('ack-4'));
     const { result } = await mount();
@@ -271,7 +271,7 @@ describe('useLiveConversation sends through the outbox (TG-792, PR 4)', () => {
         expect.objectContaining({
           clientMessageId: 'uuid-1',
           status: 'failed',
-          error: expect.objectContaining({ code: 'CHAT_MESSAGE_REJECTED' }),
+          error: expect.objectContaining({ code: 'CHAT_MESSAGE_TOO_LONG' }),
         }),
       ]),
     );
@@ -288,7 +288,7 @@ describe('useLiveConversation sends through the outbox (TG-792, PR 4)', () => {
 
   it('H4 discard removes the refused message from the queue: a later drain does not send it again', async () => {
     mockSocket.send.mockRejectedValueOnce(
-      appError({ code: 'CHAT_MESSAGE_REJECTED', status: 422, retryable: false }),
+      appError({ code: 'CHAT_MESSAGE_TOO_LONG', status: 422, retryable: false }),
     );
     jest.mocked(Crypto.randomUUID).mockReturnValue('uuid-2');
     const { result } = await mount();
