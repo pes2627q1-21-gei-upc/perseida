@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 
 import { jsonResponse } from '../../../../__mocks__/apod';
 import { mockPublicUser, mockUserProfile } from '../../../../__mocks__/profile';
+import { wipeOfflineDb } from '../../../shared/offline/db';
+import { enqueue } from '../../../shared/offline/outbox';
 import { isPersistedQuery } from '../../../shared/offline/queryPersistence';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
@@ -47,9 +49,10 @@ beforeEach(async () => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
   client.clear();
   jest.restoreAllMocks();
+  await wipeOfflineDb();
 });
 
 describe('followKeys (TG-62)', () => {
@@ -84,6 +87,50 @@ describe('useFollowingIds (TG-62)', () => {
     } finally {
       onlineManager.setOnline(true);
     }
+  });
+});
+
+describe('useFollowingIds with changes still in the outbox (TG-62)', () => {
+  const change = (userId: string, following: boolean) => ({
+    kind: 'follow.set',
+    resourceKey: `user:${userId}`,
+    payload: { user_id: userId, following },
+    supersede: true,
+  });
+
+  it('adds the users whose follow waits in the outbox and takes out the ones whose unfollow waits', async () => {
+    await enqueue(mockUserProfile.id, change('u9', true));
+    await enqueue(mockUserProfile.id, change('u2', false));
+
+    const { result } = await renderHook(() => useFollowingIds(), { wrapper });
+
+    // The server says [u2, u3]: the read must not undo what the person did and has not been sent.
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect([...result.current.data!].sort()).toEqual(['u3', 'u9']);
+  });
+
+  it('does not add a user twice when the server already has him', async () => {
+    await enqueue(mockUserProfile.id, change('u2', true));
+
+    const { result } = await renderHook(() => useFollowingIds(), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect([...result.current.data!].sort()).toEqual(['u2', 'u3']);
+  });
+
+  it('ignores the changes of another person of the device', async () => {
+    await enqueue('another-person', change('u9', true));
+
+    const { result } = await renderHook(() => useFollowingIds(), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect([...result.current.data!].sort()).toEqual(['u2', 'u3']);
+  });
+
+  it('is the server as it is when the outbox has no follows', async () => {
+    const { result } = await renderHook(() => useFollowingIds(), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toEqual(['u2', 'u3']));
   });
 });
 

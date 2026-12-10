@@ -721,3 +721,48 @@ describe('useFollowState with two taps in the same tick without connection (TG-6
     expect(rows[0]!.payload.following).toBe(true);
   });
 });
+
+describe('useFollowState when the server is read while a change waits in the outbox (TG-62)', () => {
+  const queued = (following: boolean) => ({
+    kind: 'follow.set',
+    resourceKey: `user:${MARTA.id}`,
+    payload: { user_id: MARTA.id, following },
+    supersede: true,
+  });
+
+  it.each([
+    ['follow', [] as string[], true],
+    ['unfollow', [MARTA.id], false],
+  ])(
+    'a read after a queued %s keeps it: the server has not heard of it yet',
+    async (_name, initial, following) => {
+      seed(initial);
+      await enqueue(ME, queued(following));
+      const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+
+      await act(async () => {
+        await client.refetchQueries({ queryKey: IDS });
+      });
+
+      await waitFor(() => expect(result.current.isFollowing).toBe(following));
+      expect(result.current.isPending).toBe(true);
+      expect(idsInCache()?.includes(MARTA.id)).toBe(following);
+    },
+  );
+
+  it('the next tap after that read goes against what is shown: it replaces the queued change', async () => {
+    seed();
+    await enqueue(ME, queued(true));
+    const { result } = await renderHook(() => useFollowState(MARTA), { wrapper });
+    await act(async () => {
+      await client.refetchQueries({ queryKey: IDS });
+    });
+    await waitFor(() => expect(result.current.isFollowing).toBe(true));
+
+    await act(async () => result.current.toggle());
+
+    await waitFor(() => expect(result.current.isBusy).toBe(false));
+    expect((await list(ME)).map((row) => row.payload.following)).toEqual([false]);
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
+  });
+});
