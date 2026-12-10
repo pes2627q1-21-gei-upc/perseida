@@ -28,9 +28,9 @@ describe('MessageBubble: the author is a link to their profile (TG-669 criterion
   it('opens the quick card of the author from their name (TG-62)', async () => {
     await render(<MessageBubble item={item()} />);
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Pau' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pau' }));
 
-    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: PAU.id, name: 'Pau' });
+    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: PAU.id, name: 'Pau' }, expect.anything());
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -40,7 +40,7 @@ describe('MessageBubble: the author is a link to their profile (TG-669 criterion
     await render(<MessageBubble item={shown} />);
 
     const bubble = screen.getByTestId(`chat-message-${shown.key}`);
-    expect(within(bubble).queryByRole('link')).toBeNull();
+    expect(within(bubble).queryByRole('button', { name: 'Pau' })).toBeNull();
     expect(bubble.props.accessibilityLabel).toMatch(/^Pau, .+: Missatge 2$/);
   });
 
@@ -52,18 +52,18 @@ describe('MessageBubble: the author is a link to their profile (TG-669 criterion
 
     await render(<MessageBubble item={item({ message })} />);
 
-    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
   });
 
   it('has no link inside a run of the same author: the name shows once', async () => {
     await render(<MessageBubble item={item({ showAuthor: false })} />);
 
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pau' })).toBeNull();
   });
 
   it('has no link on my own message: it is not the profile of someone else', async () => {
     await render(<MessageBubble item={item({ mine: true, showAuthor: false })} />);
 
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pau' })).toBeNull();
   });
 });

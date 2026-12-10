@@ -34,9 +34,12 @@ describe('PostItem: the author is a link to their profile (TG-669 criterion 1)',
     const post = makePost(1);
 
     await renderItem(post, false);
-    await fireEvent.press(screen.getByRole('link', { name: 'Ana' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ana' }));
 
-    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: post.author.id, name: 'Ana' });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: post.author.id, name: 'Ana' },
+      expect.anything(),
+    );
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -47,14 +50,14 @@ describe('PostItem: the author is a link to their profile (TG-669 criterion 1)',
 
     await renderItem(post, false);
 
-    expect(screen.getByRole('link', { name: /^Usuari/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Usuari/ })).toBeOnTheScreen();
   });
 
   it('keeps the name of my own post as plain text: there is no profile to visit', async () => {
     await renderItem(makePost(1), true);
 
     expect(screen.getByText('Ana')).toBeOnTheScreen();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ana' })).toBeNull();
   });
 });
 

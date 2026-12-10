@@ -563,12 +563,12 @@ describe('EventSheet with an outing (TG-646)', () => {
     mockCurrentUserId = 'someone-else';
     await renderOuting(myOuting);
 
-    await fireEvent.press(screen.getByRole('link', { name: myOuting.author.display_name }));
+    await fireEvent.press(screen.getByRole('button', { name: myOuting.author.display_name }));
 
-    expect(mockOpenUserCard).toHaveBeenCalledWith({
-      id: myOuting.author.id,
-      name: myOuting.author.display_name,
-    });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: myOuting.author.id, name: myOuting.author.display_name },
+      expect.anything(),
+    );
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -577,13 +577,13 @@ describe('EventSheet with an outing (TG-646)', () => {
     await renderOuting(myOuting);
 
     expect(screen.getByText(myOuting.author.display_name)).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: myOuting.author.display_name })).toBeNull();
   });
 
   it('links an unknown organiser while it is not known who I am (TG-669)', async () => {
     await renderOuting(otherOuting);
 
-    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Una usuària de Perseida' })).toBeTruthy();
   });
 
   it('shows nothing without event nor outing', async () => {

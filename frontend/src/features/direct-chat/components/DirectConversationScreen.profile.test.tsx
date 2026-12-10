@@ -61,7 +61,7 @@ describe('DirectConversationScreen: the title opens the profile (TG-669 criterio
     );
 
     const link = screen.getByRole('link', { name: 'Laia' });
-    expect(link.props.accessibilityHint).toBe('Obre el perfil de Laia');
+    expect(link.props.accessibilityHint).toBe('Obre la targeta de Laia');
     await fireEvent.press(link);
 
     expect(mockOpenUserCard).toHaveBeenCalledWith({ id: OTHER, name: 'Laia' });

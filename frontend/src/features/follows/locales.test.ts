@@ -75,6 +75,7 @@ const REQUIRED = [
   'card.viewProfile',
   'card.close',
   'card.title',
+  'card.openHint',
 ];
 
 describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
@@ -105,6 +106,7 @@ describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
     'announce.followed',
     'announce.unfollowed',
     'card.title',
+    'card.openHint',
   ])('%s says the name of the user', (key) => {
     expect(texts.ca[key]).toContain('{{name}}');
   });
@@ -140,6 +142,13 @@ describe('follows.* texts (TG-62 PR 4a, parity ca/es/en)', () => {
       'card.close': 'Close',
       'card.title': "{{name}}'s card",
     });
+  });
+
+  // TG-62 (PR 4b, review): what a screen reader says on the name that opens the card.
+  it('has the hint of the name that opens the card in the three languages', () => {
+    expect(texts.ca['card.openHint']).toBe('Obre la targeta de {{name}}');
+    expect(texts.es['card.openHint']).toBe('Abre la tarjeta de {{name}}');
+    expect(texts.en['card.openHint']).toBe("Open {{name}}'s card");
   });
 });
 

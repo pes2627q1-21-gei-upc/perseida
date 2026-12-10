@@ -29,23 +29,26 @@ describe('OutingDetail: the organiser is a link to their profile (TG-669 criteri
   it('opens the quick card of the organiser from their name (TG-62)', async () => {
     await renderDetail(myOuting, false);
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Raquel' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Raquel' }));
 
-    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: myOuting.author.id, name: 'Raquel' });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: myOuting.author.id, name: 'Raquel' },
+      expect.anything(),
+    );
     expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('links an organiser with no name under the generic one', async () => {
     await renderDetail(otherOuting, false);
 
-    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
   });
 
   it('shows my own name as plain text when I organise it', async () => {
     await renderDetail(myOuting, true);
 
     expect(screen.getByText('Raquel')).toBeOnTheScreen();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Raquel' })).toBeNull();
   });
 });
 
@@ -65,7 +68,7 @@ describe('OutingDetail: how the organiser is shown (TG-669)', () => {
   it('keeps the link as wide as its name, not stretched across the row', async () => {
     await renderDetail(myOuting, false);
 
-    const link = screen.getByRole('link', { name: 'Raquel' });
+    const link = screen.getByRole('button', { name: 'Raquel' });
     // The wrapper of the value is the parent of the link: it aligns to the start.
     expect(StyleSheet.flatten(link.parent?.props.style)).toMatchObject({
       alignItems: 'flex-start',

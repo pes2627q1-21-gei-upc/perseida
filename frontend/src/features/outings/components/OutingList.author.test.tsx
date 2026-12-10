@@ -40,9 +40,12 @@ describe('OutingList: the organiser is a link to their profile (TG-669 criterion
   it('opens the quick card of the organiser from their name, not the outing (TG-62)', async () => {
     const onSelect = await renderList();
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Raquel' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Raquel' }));
 
-    expect(mockOpenUserCard).toHaveBeenCalledWith({ id: myOuting.author.id, name: 'Raquel' });
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: myOuting.author.id, name: 'Raquel' },
+      expect.anything(),
+    );
     expect(mockPush).not.toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -51,7 +54,7 @@ describe('OutingList: the organiser is a link to their profile (TG-669 criterion
     await renderList();
 
     const [row] = screen.getAllByRole('button');
-    expect(within(row).queryByRole('link')).toBeNull();
+    expect(within(row).queryByRole('button', { name: 'Raquel' })).toBeNull();
   });
 });
 
@@ -60,13 +63,15 @@ describe('OutingList: my own name is plain text (TG-669 criterion 1)', () => {
     await renderList(jest.fn(), myOuting.author.id);
 
     expect(screen.getByText('Raquel')).toBeOnTheScreen();
-    expect(screen.queryByRole('link', { name: 'Raquel' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Raquel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Una usuària de Perseida' })).toBeOnTheScreen();
   });
 
   it('links every organiser while it is not known who I am', async () => {
     await renderList(jest.fn(), undefined);
 
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(
+      screen.getAllByRole('button', { name: /^(Raquel|Una usuària de Perseida)$/ }),
+    ).toHaveLength(2);
   });
 });
