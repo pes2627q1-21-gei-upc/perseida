@@ -83,6 +83,15 @@ class DirectMessageRow(SQLModel, table=True):
         ),
         # Idempotency (like TG-654): one key per sender; it also serves the lookup.
         UniqueConstraint("sender_id", "client_message_id"),
+        # TG-97: one message of each minigame kind per challenge. Apart from the key
+        # of the clients, so no text a client sends can take its place.
+        Index(
+            "ix_direct_messages_minigame",
+            "minigame_challenge_id",
+            "kind",
+            unique=True,
+            postgresql_where=sa_text("kind <> 'text'"),
+        ),
         # History by keyset: newest first inside a conversation (also serves the
         # conversation FK and the unread count).
         Index(

@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,6 +22,7 @@ import {
   TopBar,
   useKeyboardInset,
 } from '../../../shared/ui';
+import { useUserQuickCard } from '../../follows/components/UserQuickCardProvider';
 import { MessageComposer } from '../../chat/components/MessageComposer';
 import { MessageList } from '../../chat/components/MessageList';
 import { ActionSurface } from '../../chat/components/ActionSurface';
@@ -82,7 +82,7 @@ export function DirectConversationScreen({
   onBack,
 }: Props) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const { openUserCard } = useUserQuickCard();
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
@@ -188,8 +188,8 @@ export function DirectConversationScreen({
     <SkyBackground>
       <TopBar
         title={otherUser.displayName}
-        titleHint={t('profile.public.linkHint', { name: otherUser.displayName })}
-        onTitlePress={() => router.push({ pathname: '/users/[id]', params: { id: otherUser.id } })}
+        titleHint={t('follows.card.openHint', { name: otherUser.displayName })}
+        onTitlePress={() => openUserCard({ id: otherUser.id, name: otherUser.displayName })}
         testID="direct-chat-top-bar"
         onBack={onBack}
         onLayout={setBarBottom}

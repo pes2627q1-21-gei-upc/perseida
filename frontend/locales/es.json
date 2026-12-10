@@ -486,6 +486,10 @@
     "ACCOUNT_ALREADY_SUSPENDED": "Esta cuenta ya está suspendida.",
     "ACCOUNT_NOT_SUSPENDABLE": "Una cuenta bloqueada o eliminada no se puede suspender ni reactivar.",
     "INVALID_USER_CURSOR": "La página solicitada no es válida. Vuelve a cargar la lista.",
+    "CANNOT_FOLLOW_SELF": "No puedes seguirte a ti mismo.",
+    "USER_NOT_FOLLOWABLE": "No puedes seguir esta cuenta ahora mismo.",
+    "FOLLOW_BLOCKED": "No puedes seguir a este usuario.",
+    "INVALID_FOLLOW_CURSOR": "La página solicitada no es válida. Vuelve a cargar la lista.",
     "SUSPENSION_REASON_EMPTY": "El motivo es obligatorio.",
     "SUSPENSION_REASON_TOO_LONG": "El motivo no puede superar los 500 caracteres.",
     "SUPERVISION_INVALID_CURSOR": "No se han podido cargar más eventos. Vuelve a cargar la lista.",
@@ -690,6 +694,67 @@
       }
     }
   },
+  "follows": {
+    "announce": {
+      "followed": "Ahora sigues a {{name}}",
+      "unfollowed": "Has dejado de seguir a {{name}}"
+    },
+    "card": {
+      "close": "Cerrar",
+      "openHint": "Abre la tarjeta de {{name}}",
+      "title": "Tarjeta de {{name}}",
+      "viewProfile": "Ver perfil"
+    },
+    "counts": {
+      "followers_one": "{{count}} seguidor",
+      "followers_other": "{{count}} seguidores",
+      "following_one": "{{count}} seguido",
+      "following_other": "{{count}} seguidos"
+    },
+    "follow": {
+      "a11y": "Seguir a {{name}}",
+      "label": "Seguir"
+    },
+    "list": {
+      "empty": {
+        "followers": "Todavía no hay seguidores",
+        "following": "Este usuario todavía no sigue a nadie"
+      },
+      "emptyOwn": {
+        "followers": "Todavía no tienes seguidores",
+        "following": "Todavía no sigues a nadie"
+      },
+      "label": {
+        "followers": "Lista de seguidores",
+        "following": "Lista de seguidos"
+      },
+      "loading": "Cargando la lista...",
+      "loadingMore": "Cargando más usuarios",
+      "offline": "Las listas de seguidores y seguidos necesitan conexión.",
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar la lista de usuarios",
+      "tabs": {
+        "followers": "Seguidores",
+        "following": "Seguidos"
+      },
+      "tabsLabel": "Listas de seguidores y seguidos",
+      "title": {
+        "followers": "Seguidores",
+        "following": "Seguidos"
+      }
+    },
+    "pending": "Se enviará cuando haya conexión",
+    "retry": "Inténtalo de nuevo",
+    "unavailable": "No se ha podido saber a quién sigues: el botón está desactivado hasta que se cargue.",
+    "unfollow": {
+      "a11y": "Dejar de seguir a {{name}}",
+      "cancel": "Cancelar",
+      "confirm": "Dejar de seguir",
+      "confirmMessage": "Podrás volver a seguir esta cuenta cuando quieras.",
+      "confirmTitle": "¿Dejar de seguir a {{name}}?",
+      "label": "Dejar de seguir"
+    }
+  },
   "home": {
     "apodLink": "Imagen del día",
     "mapLink": "Mapa de eventos",
@@ -776,10 +841,6 @@
     }
   },
   "profile": {
-    "followers": {
-      "desc": "Cuántas personas siguen tus observaciones y a cuántas sigues tú.",
-      "title": "Seguidores"
-    },
     "language": {
       "ca": "Català",
       "en": "English",
@@ -898,7 +959,9 @@
         "post_delete": "Borrar una publicación",
         "subscription_subscribe": "Seguir un evento",
         "subscription_unsubscribe": "Dejar de seguir un evento",
-        "quiz_answer": "Responder el quiz"
+        "quiz_answer": "Responder el quiz",
+        "follow_set_follow": "Seguir",
+        "follow_set_unfollow": "Dejar de seguir"
       }
     }
   },

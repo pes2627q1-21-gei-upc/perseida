@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../theme';
@@ -10,6 +10,8 @@ const HIGHLIGHT_HEIGHT = '46%';
 interface Props {
   testID?: string;
   label: string;
+  /** Accessible name when the visible label needs context; it must start with the label (WCAG 2.5.3). */
+  accessibilityLabel?: string;
   onPress: () => void;
   accessibilityHint?: string;
   /** Decorative icon before the label; the label carries the meaning. */
@@ -18,17 +20,21 @@ interface Props {
   busy?: boolean;
   /** When disabled, the button cannot be pressed and reduces opacity. */
   disabled?: boolean;
+  /** Lets the caller give the focus back to the button after it has been drawn again. */
+  buttonRef?: Ref<ComponentRef<typeof Pressable>>;
 }
 
 /** Main action button with the "gel" material. Simple version: no sound or animation yet. */
 export function GelButton({
   testID,
   label,
+  accessibilityLabel,
   onPress,
   accessibilityHint,
   icon,
   busy = false,
   disabled = false,
+  buttonRef,
 }: Props) {
   const theme = useTheme();
   const { gel } = theme.colors;
@@ -37,8 +43,9 @@ export function GelButton({
   return (
     <Pressable
       testID={testID}
+      ref={buttonRef}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}

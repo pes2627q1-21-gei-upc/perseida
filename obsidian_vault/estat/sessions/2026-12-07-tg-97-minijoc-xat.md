@@ -27,6 +27,11 @@ Segon PR de TG-97: el repte i el resultat apareixen a l'històric del xat direct
 - **Text en l'idioma de qui el rep:** la notificació push en mostra el text; l'app el dibuixa com una targeta traduïda segons el tipus (PR 3).
 - **Un error en publicar el missatge** arriba al client com qualsevol error del servidor; el repte ja s'ha desat.
 
+## Canvis de la review (Raquel, 10/12/2026)
+
+- **Unicitat pròpia:** un missatge del minijoc és únic per `(minigame_challenge_id, kind)` (índex únic parcial `ix_direct_messages_minigame`, `WHERE kind <> 'text'`), i el seu `client_message_id` és aleatori. Abans era `uuid5` del tipus i el repte: un jugador el podia calcular i enviar abans un text amb aquella clau, i el resultat no sortia mai.
+- **Un error del xat no fa fallar el repte ni la partida:** si el missatge no es pot publicar, es registra un avís i la petició respon igualment; llegir el repte (`GET`) torna a publicar els missatges que faltin (un sol cop cadascun, per la unicitat). Un repte caducat no es publica tard.
+
 ## Pendent
 
 - PR 3: l'app (pantalla de joc, botó «Repta» i targetes al xat) (#767-#769) i la verificació final (#770).

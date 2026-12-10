@@ -1,6 +1,8 @@
 import uuid
 from collections.abc import Iterable, Sequence
 
+from app.application.shared.error_codes import DATABASE_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
 from app.domain.minigame.models import Challenge, MinigameQuestion, MinigameTopic, Play
 from app.domain.minigame.ports import MinigameStats
 
@@ -97,14 +99,20 @@ class FakeChallengeAudience:
 
 
 class RecordingAnnouncer:
-    """``ChallengeAnnouncer`` that records what it was told."""
+    """``ChallengeAnnouncer`` that records what it was told; with ``fails`` the chat
+    is unavailable and nothing is recorded."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, fails: bool = False) -> None:
+        self.fails = fails
         self.sent: list[Challenge] = []
         self.results: list[tuple[Challenge, uuid.UUID]] = []
 
     async def challenge_sent(self, challenge: Challenge) -> None:
+        if self.fails:
+            raise ExternalServiceError(DATABASE_UNAVAILABLE)
         self.sent.append(challenge)
 
     async def result_ready(self, challenge: Challenge, sender_id: uuid.UUID) -> None:
+        if self.fails:
+            raise ExternalServiceError(DATABASE_UNAVAILABLE)
         self.results.append((challenge, sender_id))
