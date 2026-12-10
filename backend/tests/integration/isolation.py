@@ -24,6 +24,7 @@ COUNTS = {
     "quiz_answers": text("SELECT count(*) FROM quiz_answers"),
     "daily_streaks": text("SELECT count(*) FROM daily_streaks"),
     "event_subscriptions": text("SELECT count(*) FROM event_subscriptions"),
+    "follows": text("SELECT count(*) FROM follows"),
     "outings": text("SELECT count(*) FROM outings"),
     "outing_participants": text("SELECT count(*) FROM outing_participants"),
     "chat_rooms": text("SELECT count(*) FROM chat_rooms"),
