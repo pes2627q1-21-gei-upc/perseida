@@ -161,8 +161,10 @@ export function useLiveConversation({
   // by id and keeps the order), so no render lacks a message that already arrived and its key
   // does not change: it is not shown as new a second time.
   const [arrived, setArrived] = useState<ChatMessage[]>([]);
-  // The last verdict that arrived for each message (TG-81): a request of the history that read
-  // it before the verdict may answer after it and put it back to pending (withVerdicts).
+  // The last verdict that arrived for each message (TG-81): a read of the history from before the
+  // verdict may answer after it and take it back (withVerdicts). It is kept as long as the
+  // conversation is open: the direct chat also reads it outside the query (to mark it as read),
+  // and there is no way to know that no old answer is on its way.
   const [verdicts, setVerdicts] = useState<ReadonlyMap<string, ModerationStatus>>(() => new Map());
   const remember = useCallback((id: string, status: ModerationStatus) => {
     if (status === 'pending') return;
@@ -237,15 +239,6 @@ export function useLiveConversation({
       const stored = new Set(flattenMessages(history.data).map((message) => message.id));
       const remaining = arrived.filter((message) => !stored.has(message.id));
       if (remaining.length !== arrived.length) setArrived(remaining);
-      // A verdict the history already has (or has moved on from) is no longer needed.
-      const settled = flattenMessages(history.data).filter(
-        (message) => verdicts.has(message.id) && message.moderation_status !== 'pending',
-      );
-      if (settled.length > 0) {
-        const left = new Map(verdicts);
-        for (const message of settled) left.delete(message.id);
-        setVerdicts(left);
-      }
     }
   }
 

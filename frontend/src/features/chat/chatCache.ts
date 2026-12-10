@@ -72,10 +72,13 @@ function withStatusOf(history: ChatHistoryData, message: ChatMessage): ChatHisto
     : history;
 }
 
+/** How far each status is in the moderation of a message (TG-81). */
+const PROGRESS: Record<ModerationStatus, number> = { pending: 0, in_review: 1, approved: 2 };
+
 /**
- * The history where a message it still has as pending takes the verdict that already arrived for
- * it (TG-81). A message only moves on from pending, so an answer read before the verdict does not
- * take it back; one that has moved on is kept as it is. With nothing to change, the same history.
+ * The history where a message that is behind the verdict that already arrived for it takes that
+ * verdict (TG-81): an answer read before the verdict does not take it back. One that is as far or
+ * further is kept as it is. With nothing to change, the same history.
  */
 export function withVerdicts(
   history: ChatHistoryData | undefined,
@@ -85,8 +88,10 @@ export function withVerdicts(
   const pages = history.pages.map((page) => {
     let messages = page.messages;
     for (const [id, status] of verdicts) {
-      if (messages.some((message) => message.id === id && message.moderation_status === 'pending'))
-        messages = withModerationStatus(messages, id, status);
+      const behind = messages.some(
+        (message) => message.id === id && PROGRESS[message.moderation_status] < PROGRESS[status],
+      );
+      if (behind) messages = withModerationStatus(messages, id, status);
     }
     return messages === page.messages ? page : { ...page, messages };
   });
