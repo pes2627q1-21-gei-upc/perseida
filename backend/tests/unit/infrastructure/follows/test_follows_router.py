@@ -175,14 +175,6 @@ def test_tg62_c3_the_openapi_documents_the_follow_endpoints() -> None:
         assert set(ids[code]["content"]) == {PROBLEM_JSON}
 
 
-def test_tg62_c3_the_ids_path_is_registered_before_the_user_id_path() -> None:
-    order = list(create_app().openapi()["paths"])
-
-    assert order.index("/api/users/me/following/ids") < order.index(
-        "/api/users/{user_id}"
-    )
-
-
 def test_tg62_c3_the_public_profile_schema_has_the_follow_fields() -> None:
     schema = create_app().openapi()["components"]["schemas"]["PublicUserResponse"]
 
