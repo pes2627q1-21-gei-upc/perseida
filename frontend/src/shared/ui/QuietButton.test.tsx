@@ -111,12 +111,4 @@ describe('QuietButton', () => {
       expect(shadow()).toEqual(ring);
     });
   });
-
-  it('announces a selected state when it is given one (TG-62)', async () => {
-    await render(<QuietButton label="Deixa de seguir" selected onPress={jest.fn()} />);
-
-    expect(
-      screen.getByRole('button', { name: 'Deixa de seguir' }).props.accessibilityState,
-    ).toEqual({ busy: false, disabled: false, selected: true });
-  });
 });

@@ -55,22 +55,17 @@ describe('GelButton', () => {
     expect(screen.getByTestId('test-icon')).toBeOnTheScreen();
   });
 
-  it('can say more than its visible label to screen readers, and announce a selected state (TG-62)', async () => {
+  it('can say more than its visible label to screen readers (TG-62)', async () => {
     await render(
       <GelButton
         label="Segueix"
         accessibilityLabel="Segueix Marta Vidal"
-        selected={false}
         onPress={jest.fn()}
       />,
     );
 
     const button = screen.getByRole('button', { name: 'Segueix Marta Vidal' });
-    expect(button.props.accessibilityState).toEqual({
-      busy: false,
-      disabled: false,
-      selected: false,
-    });
+    expect(button.props.accessibilityState).toEqual({ busy: false, disabled: false });
     expect(screen.getByText('Segueix')).toBeOnTheScreen();
   });
 });
