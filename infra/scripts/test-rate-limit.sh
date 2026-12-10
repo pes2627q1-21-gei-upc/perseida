@@ -266,23 +266,23 @@ fi
 if grep -F '/api/events' "$WORK_DIR/nginx-logs"; then
   fail "Nginx retained event-route access/error logs"
 fi
-# 7. Seguiments (TG-62, revisió de la PR #288): seguir i deixar de seguir (POST i DELETE de
-#    /api/users/{id}/follow) tenen el seu límit, amb el mateix 429 problem+json. Les lectures
+# 7. Seguiments (TG-62, revisiÃ³ de la PR #288): seguir i deixar de seguir (POST i DELETE de
+#    /api/users/{id}/follow) tenen el seu lÃ­mit, amb el mateix 429 problem+json. Les lectures
 #    del mateix prefix (perfil, llistes) i la resta de /api/users no el comparteixen.
 FOLLOW_ID="3f2b1c9e-0000-4000-8000-000000000002"
 FOLLOW_PATH="/api/users/$FOLLOW_ID/follow"
 sleep 4
 for method in POST DELETE; do
   code="$(curl -s -o /dev/null -w '%{http_code}' -X "$method" "$BASE$FOLLOW_PATH")"
-  [ "$code" = "200" ] || fail "$method $FOLLOW_PATH ha retornat $code dins del límit (s'esperava 200)"
+  [ "$code" = "200" ] || fail "$method $FOLLOW_PATH ha retornat $code dins del lÃ­mit (s'esperava 200)"
 done
 flood_until_429 "$FOLLOW_PATH" follow POST \
-  || fail "POST de seguir no queda limitat: cap petició ha retornat 429"
+  || fail "POST de seguir no queda limitat: cap peticiÃ³ ha retornat 429"
 grep -qi '^content-type: application/problem+json' "$WORK_DIR/follow-headers" \
-  || fail "el 429 de seguir no és application/problem+json"
+  || fail "el 429 de seguir no Ã©s application/problem+json"
 grep -qi '^retry-after: 1' "$WORK_DIR/follow-headers" || fail "el 429 de seguir no porta Retry-After: 1"
 grep -qi '^strict-transport-security: ' "$WORK_DIR/follow-headers" || fail "el 429 de seguir no porta HSTS"
-python3 - "$WORK_DIR/follow-body" <<'EOF2' || fail "el cos del 429 de seguir no és el problem+json esperat"
+python3 - "$WORK_DIR/follow-body" <<'EOF2' || fail "el cos del 429 de seguir no Ã©s el problem+json esperat"
 import json, sys
 body = json.load(open(sys.argv[1], encoding="utf-8"))
 assert body["status"] == 429, body
@@ -293,11 +293,11 @@ EOF2
 # Les peticions per deixar de seguir comparteixen la zona amb les de seguir, que ja s'ha esgotat.
 flood_until_429 "$FOLLOW_PATH" unfollow DELETE \
   || fail "DELETE de deixar de seguir no queda limitat"
-# Les lectures no comparteixen el límit.
+# Les lectures no comparteixen el lÃ­mit.
 for path in "/api/users/$FOLLOW_ID" "/api/users/$FOLLOW_ID/followers" "/api/users/$FOLLOW_ID/following" \
   /api/users/me/following/ids /api/users/me; do
   code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$path")"
-  [ "$code" = "200" ] || fail "GET $path ha quedat limitat pel límit de seguiments ($code)"
+  [ "$code" = "200" ] || fail "GET $path ha quedat limitat pel lÃ­mit de seguiments ($code)"
 done
 
 
