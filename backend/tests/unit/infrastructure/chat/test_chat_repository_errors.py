@@ -268,6 +268,7 @@ async def test_tg469_a_winning_insert_returns_the_row_without_reading_it_back() 
         text=message.text,
         sent_at=message.sent_at,
         client_message_id=message.client_message_id,
+        moderation_status=message.moderation_status,
     )
     session = _RecordingSession([], inserted=row)
 

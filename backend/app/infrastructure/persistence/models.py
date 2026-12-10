@@ -36,6 +36,9 @@ from app.infrastructure.minigame.tables import (  # noqa: E402, F401
     MinigameChallengeRow,
     MinigamePlayRow,
 )
+from app.infrastructure.moderation.queue_table import (  # noqa: E402, F401
+    ModerationQueueRow,
+)
 from app.infrastructure.notifications.tables import (  # noqa: E402, F401
     EventNotificationDeliveryRow,
     NotificationPreferenceRow,

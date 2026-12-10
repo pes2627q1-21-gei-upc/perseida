@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-10-21"
 us: ["TG-45", "TG-135", "TG-78"]
-font: "sessió de treball del 2026-10-21 (TG-135); decisió de la persona responsable"
+font: "sessió de treball del 2026-10-21 (TG-135); decisió de la persona responsable; esmena de la clau primària de les taules de cua (TG-81, #708, 06/12/2026, decisió de la persona responsable)"
 etiquetes: [adr, backend, postgres, model-de-dades, migracions]
 ---
 
@@ -27,6 +27,9 @@ TG-135 crea les primeres taules d'aplicació (`users` i `user_identities`) i, pe
 
 > [!note] Esmena (TG-78)
 > La gestió d'usuaris (TG-78) afegeix a `users` els camps `suspension_reason`, `suspended_at` i `suspended_by` (FK a `users.id`, `ON DELETE SET NULL`). Són **només l'estat de la suspensió vigent**, igual que `status`: es posen en suspendre i s'esborren en reactivar, i un `CHECK` exigeix un motiu d'1 a 500 caràcters quan n'hi ha. No substitueixen l'historial de sancions (motiu, durada, qui, al llarg del temps), que continua previst en una taula pròpia a les US de moderació. Detall a [[model-de-domini#Usuari (implementat)]].
+
+> [!note] Esmena: clau primària de les taules de cua (06/12/2026, TG-81 #708)
+> Excepció a la clau primària UUIDv7 per a les **taules de cua internes**, començant per `moderation_queue`: `id` `bigint` d'identitat (`GENERATED ALWAYS AS IDENTITY`). El motiu és l'ordre d'arribada: el worker llegeix amb `ORDER BY id`, i la clau primària serveix aquest ordre sense cap índex més. L'excepció només val per a files internes que no identifiquen cap entitat de negoci i que l'API no exposa: el contingut moderat continua identificat per la seva clau UUIDv7 (`content_id`). Decisió de la persona responsable a la tasca 2/8 de TG-81. Detall a [[model-de-domini#Persistència de l'estat i cua de moderació (TG-81, tasca 2/8)]].
 
 - **Domini ≠ taules:** l'entitat `User` del domini no ha de coincidir amb les taules (p. ex. `google_sub` viu a `user_identities`); el repositori fa el mapeig ([[0016-ports-i-entitats-riques-al-domini]]).
 - **Alembic:** `env.py` ignora les taules que pertanyen a una extensió (PostGIS) perquè l'*autogenerate* no proposi esborrar-les.

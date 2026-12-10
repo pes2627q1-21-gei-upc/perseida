@@ -297,7 +297,10 @@ class SqlDirectMessageRepository:
                     )
                 statement = (
                     insert(DirectMessageRow)
-                    .values(**message.model_dump(exclude={"hidden"}))
+                    .values(
+                        **message.model_dump(exclude={"hidden"}),
+                        moderation_status=message.moderation_status,
+                    )
                     .on_conflict_do_nothing(
                         index_elements=["sender_id", "client_message_id"]
                     )
