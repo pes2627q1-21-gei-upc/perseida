@@ -113,7 +113,10 @@ describe('useFollowList (TG-62)', () => {
     const { result } = await renderHook(() => useFollowList('followers', 'u1'), { wrapper });
     await waitFor(() => expect(result.current.items).toHaveLength(2));
     await act(async () => void (await result.current.fetchNextPage()));
+    // Each page is waited for: under load the second request may start before the first is shown.
+    await waitFor(() => expect(result.current.items).toHaveLength(3));
     await act(async () => void (await result.current.fetchNextPage()));
+    await waitFor(() => expect(result.current.items).toHaveLength(4));
 
     expect(result.current.items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(result.current.hasNextPage).toBe(false);
