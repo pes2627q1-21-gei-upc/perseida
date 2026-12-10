@@ -11,6 +11,8 @@ export default function FollowsRoute() {
       userId={id}
       // Anything but «following» (missing, unknown or repeated) opens the followers.
       initialTab={tab === 'following' ? 'following' : 'followers'}
+      // The address says which tab is on the screen: `setParams` updates this entry, it adds none.
+      onTabChange={(chosen) => router.setParams({ tab: chosen })}
       onBack={() => {
         if (router.canGoBack()) router.back();
         else router.replace('/');
