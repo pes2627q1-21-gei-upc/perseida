@@ -238,3 +238,16 @@ describe('follows.list texts (TG-62 PR 5)', () => {
     }
   });
 });
+
+// TG-62 (PR 5, review fix 10): the retry of the lists has its own key, not the one of the profile.
+describe('follows.list.retry (TG-62 PR 5, review fix 10)', () => {
+  it.each([
+    ['ca', ca],
+    ['es', es],
+    ['en', en],
+  ])('exists in %s and says the same as the retry of the profile', (_language, file) => {
+    const retry = leaves(follows(file))['list.retry'];
+    expect(retry?.trim()).toBeTruthy();
+    expect(retry).toBe((file as { profile: { retry: string } }).profile.retry);
+  });
+});
