@@ -37,7 +37,7 @@ De la persona responsable (10/12/2026):
 
 ## Pendent / següents passos
 
-- [ ] Pujar els vuit refs i publicar les respostes i les descripcions de les PR.
+- [x] Pujar els vuit refs i publicar les respostes i les descripcions de les PR.
 - [ ] Rebasar l'stack de TG-812 sobre la nova punta de la 8/8; la seva ADR i les seves notes han de seguir el número 0048 i els SHA nous.
 - [ ] Els SHA de les branques no arribaran a `develop`, que es fusiona amb squash: els camps `commit:` hi quedaran com a referència històrica de la PR.
 

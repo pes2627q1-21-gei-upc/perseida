@@ -47,7 +47,7 @@ Complementa [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]. Aquest
   - Un sol worker i un element cada vegada: en una ràfaga, la latència creix amb la cua. Amb la moderació apagada, el xat i els directes triguen fins a ~1 s més (sondeig).
   - La difusió i l'avís a l'autora són *best effort*: si Redis falla o el procés cau entre el veredicte i el final de l'element, no arriben en directe (el contingut és a l'historial i al REST).
   - Errors de BD intermitents durant uns 20 min envien l'element a revisió humana (mai s'aprova).
-  - Una edició de l'usuari llegida abans d'un veredicte el pot trepitjar: el contingut torna a `pending` i s'encua, així que és fail-closed.
+  - Una edició de l'usuari llegida abans d'un veredicte el pot trepitjar: el text nou queda `pending` i s'encua, o, si l'autora tornava al text aprovat, es mostra aquest sense revisió. En cap cas es mostra un text no avaluat: és fail-closed.
   - Entre dues edicions concurrents de la mateixa versió d'una publicació guanya la primera que arriba, no la més nova (excepció al *last-write-wins* de TG-66, [[0011-client-offline-sqlite-last-write-wins]]): l'altra rep `409 STALE_WRITE`.
   - Un missatge directe `in_review` es tanca a l'outbox: si després s'aprova, no es lliura en directe.
   - Si Redis cau, cada element s'endarrereix uns 2 s per l'avís a l'autora (uns 4 s per a un missatge del xat aprovat, que també es difon).
