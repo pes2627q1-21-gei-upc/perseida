@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -83,6 +84,7 @@ export function DirectConversationScreen({
 }: Props) {
   const { t } = useTranslation();
   const { openUserCard } = useUserQuickCard();
+  const router = useRouter();
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
