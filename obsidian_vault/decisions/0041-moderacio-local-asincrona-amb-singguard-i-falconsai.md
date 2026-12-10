@@ -4,7 +4,7 @@ tipus: adr
 estat: acceptada
 data: "2026-12-03"
 us: ["TG-101", "TG-81", "TG-68"]
-font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026); nota amb la comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (TG-101, #516, 04/12/2026)"
+font: "US TG-101 (#510); criteris d'acceptació de TG-81 (Taiga, 03/12/2026); informe de l'spike de moderació (fora del repo, INFORME-spike-moderacion.md, §0, §10.1 i §14, 02/12/2026); nota afegida amb la mesura dins de Docker a la VM (TG-101, #513, 04/12/2026); nota amb les decisions de l'equip comunicades per la persona responsable (04/12/2026); nota amb la segona mesura a la VM (TG-101, #513, 04/12/2026); nota amb les xifres de text vigents (TG-101, #515, 04/12/2026); nota amb la comprovació de la llicència de Falconsai a l'API i la fitxa de Hugging Face (TG-101, #516, 04/12/2026); nota dels estats de moderació del domini (TG-81, #707, 05/12/2026)"
 etiquetes: [adr, moderacio, privacitat, singguard, falconsai]
 ---
 
@@ -75,6 +75,14 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 > [!note] Llicència de Falconsai comprovada (04/12/2026, TG-101 #516)
 > Posterior a la llista de dalt. A l'API i la fitxa de Hugging Face (revisió `96cb0d0342c7afb80cab76ecc58b265fa44da256`) les metadades declaren `license: apache-2.0`; el repositori del model no té cap fitxer `LICENSE` ni `NOTICE`; la fitxa diu que s'ha ajustat amb un conjunt propietari d'unes 80.000 imatges, no publicat; el model base que cita, `google/vit-base-patch16-224-in21k`, també declara apache-2.0 (revisió d'aquell dia, no fixada). **No és una revisió legal.** La decisió d'aquesta ADR no canvia. Detall a [[moderation#Llicències]].
 
+> [!note] Estats de moderació del domini (05/12/2026, TG-81 #707)
+> Posterior a la llista de dalt. Decisions de la persona responsable a la tasca 1/8 de TG-81:
+> - **Sense estat `rejected`:** el contingut és `pending`, `approved` o `in_review`, i res no es rebutja automàticament. Resol la part «si el contingut es rebutja» de «Pendent de decidir».
+> - **Edició d'una publicació aprovada:** és una revisió pendent amb versió. Es continua mostrant el text aprovat fins que la revisió s'aprova; una edició nova la substitueix i tornar al text aprovat la descarta. Cada canvi puja la versió i el veredicte d'una versió antiga s'ignora.
+> - **Edició de contingut no aprovat:** si la publicació (o la seva revisió) és `pending` o `in_review`, el text nou substitueix el marcat i torna a `pending`. És intencionat: el text marcat ja no és el contingut, ningú més no el veu i el nou passa pel model; si també es marca, torna a revisió.
+>
+> La decisió d'aquesta ADR no canvia. Detall a [[model-de-domini#Estats de moderació del contingut (TG-81)]].
+
 ## Conseqüències
 
 ### Positives
@@ -98,7 +106,8 @@ Fetes a la VM, **fora de Docker**, amb el límit `MemoryMax=2300M` de systemd. E
 ## Pendent de decidir
 
 - Qui revisa, en quin termini i amb quina US es fa la cua de revisió. La moderació no s'activa a producció sense aquesta cua.
-- Què veu l'autor mentre està pendent o en revisió, i si el contingut es rebutja.
+- Què veu l'autor mentre està pendent o en revisió.
+- ~~Si el contingut es rebutja.~~ **Resolt** (05/12/2026, TG-81 #707): el contingut marcat no es rebutja automàticament, passa a revisió humana. Vegeu la nota «Estats de moderació del domini», més amunt.
 - Quants reintents es fan i què passa quan s'esgoten.
 - Si s'accepta la qualitat de text mesurada i quin mínim s'exigeix.
 

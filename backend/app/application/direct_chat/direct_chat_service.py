@@ -40,7 +40,7 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
-from app.domain.shared.moderation import CHAT_MESSAGE_REJECTED
+from app.domain.shared.moderation import CHAT_MESSAGE_REJECTED, Verdict
 from app.domain.shared.ports import MessageModerator, SendRateLimiter
 
 PREVIEW_MAX_LENGTH = 100
@@ -174,7 +174,7 @@ class DirectChatService:
         # Fail closed: a limiter that is down propagates before anything is stored.
         if not await self._limiter.hit(message.sender_id):
             raise RateLimitedError(RATE_LIMITED)
-        if not (await self._moderator.moderate(message.text)).approved:
+        if await self._moderator.moderate(message.text) is not Verdict.ALLOW:
             raise BusinessRuleViolation(CHAT_MESSAGE_REJECTED)
         return await self._messages.add(message, origin=origin)
 

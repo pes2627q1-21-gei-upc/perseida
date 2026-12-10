@@ -17,6 +17,7 @@ from app.application.chat.errors import RateLimitedError
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import CHAT_IDEMPOTENCY_CONFLICT, CHAT_INVALID_LIMIT
 from app.domain.chat.models import ChatAuthor, ChatMessage, RoomTarget
+from app.domain.moderation.models import Verdict
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     ConflictError,
@@ -224,7 +225,7 @@ async def test_tg668_the_rate_limit_applies_to_the_outing_room(
 async def test_tg668_the_moderation_applies_to_the_outing_room(
     service: ChatService, env: ChatFakes, target: RoomTarget
 ) -> None:
-    env.approved = False
+    env.verdict = Verdict.FLAGGED
 
     with pytest.raises(BusinessRuleViolation) as error:
         await _send(service, env, target)

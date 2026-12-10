@@ -10,7 +10,7 @@ from app.domain.chat.models import (
     ChatRoomSummary,
     RoomTarget,
 )
-from app.domain.shared.moderation import ModerationResult
+from app.domain.moderation.models import Verdict
 
 
 class InMemoryChatRepository:
@@ -86,8 +86,8 @@ class InMemoryChatRepository:
 
 
 class ApprovingModerator:
-    async def moderate(self, text: str) -> ModerationResult:
-        return ModerationResult(approved=True)
+    async def moderate(self, text: str) -> Verdict:
+        return Verdict.ALLOW
 
 
 class CountingRateLimiter:
