@@ -48,14 +48,15 @@ async function renderButton(user = MARTA, { sessionKnown = true } = {}) {
     client.setQueryData(currentUserKeys.me(), mockUserProfile);
     client.setQueryData(profileKeys.me(), mockUserProfile);
   }
-  const tree = (
+  // A new element each time: React skips drawing again one that is the very same object.
+  const tree = () => (
     <QueryClientProvider client={client}>
-      <FollowButton user={user} />
+      <FollowButton user={{ ...user }} />
     </QueryClientProvider>
   );
-  const view = await render(tree);
+  const view = await render(tree());
   // Draw it again after the test changed `mockState`, as a hook that changes would.
-  return Object.assign(view, { update: () => view.rerender(tree) });
+  return Object.assign(view, { update: () => view.rerender(tree()) });
 }
 
 const followButton = () => screen.getByRole('button', { name: 'Segueix Marta Vidal' });
@@ -275,7 +276,7 @@ describe('FollowButton: waiting for connection (TG-62)', () => {
 describe('FollowButton: the focus does not get lost when it changes (TG-62)', () => {
   let focus: jest.SpyInstance;
   beforeEach(() => {
-    focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus').mockImplementation(() => {});
+    focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
   });
   afterEach(() => focus.mockRestore());
 
@@ -292,7 +293,7 @@ describe('FollowButton: the focus does not get lost when it changes (TG-62)', ()
     await view.update();
 
     await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
-    expect(focus.mock.calls[0]?.[0]).toBeTruthy();
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
   });
 
   it('gives it back after it turns into «Segueix» too', async () => {
