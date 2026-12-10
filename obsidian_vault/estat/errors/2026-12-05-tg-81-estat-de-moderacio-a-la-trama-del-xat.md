@@ -8,7 +8,7 @@ font: "TG-81 (#707); branca feature/TG-81-moderation-domain"
 fase: roig-inesperat
 capa: backend
 regressio: "backend/tests/unit/application/chat/test_chat_service.py"
-commit: "8329d942"
+commit: "67bcfeca"
 llico: cap
 etiquetes: [error-testing, moderacio]
 ---
