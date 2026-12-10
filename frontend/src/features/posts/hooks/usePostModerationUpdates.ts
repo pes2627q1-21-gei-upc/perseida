@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import { useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
-import { moderationStatusUpdate } from '../../chat/moderationStatus';
+import { moderationStatusUpdate } from '../../../shared/moderation/moderationStatus';
 import { postKeys } from './usePosts';
 
 /**

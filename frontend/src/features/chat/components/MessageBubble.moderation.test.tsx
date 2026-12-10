@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 import { makeMessage, PAU } from '../../../../__mocks__/chat';
 import type { ChatMessage } from '../api/chat';
 import type { MessageItem, PendingItem } from '../chatItems';
-import type { ModerationStatus } from '../moderationStatus';
+import type { ModerationStatus } from '../../../shared/moderation/moderationStatus';
 import { MessageBubble } from './MessageBubble';
 
 // The icons as plain views that say what they are and their weight, so the test can read them.

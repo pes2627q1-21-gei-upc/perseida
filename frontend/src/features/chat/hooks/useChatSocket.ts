@@ -4,7 +4,10 @@ import type { components } from '../../../shared/api/schema';
 import type { AppError } from '../../../shared/errors';
 import { errorOfFrame, useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
-import { type ModerationStatusUpdate, moderationStatusUpdate } from '../moderationStatus';
+import {
+  type ModerationStatusUpdate,
+  moderationStatusUpdate,
+} from '../../../shared/moderation/moderationStatus';
 
 export type ChatMessage = components['schemas']['ChatMessageResponse'];
 /** What the server's ack of a sent message carries (ADR-0030, TG-64). */

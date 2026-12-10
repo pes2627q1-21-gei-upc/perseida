@@ -1,7 +1,10 @@
 import type { InfiniteData } from '@tanstack/react-query';
 
 import type { ChatHistory, ChatMessage } from './api/chat';
-import { isModerationStatus, type ModerationStatus } from './moderationStatus';
+import {
+  isModerationStatus,
+  type ModerationStatus,
+} from '../../shared/moderation/moderationStatus';
 
 /** The cached history of a room: one page per request, page 0 the newest, newest first. */
 export type ChatHistoryData = InfiniteData<ChatHistory, string | undefined>;

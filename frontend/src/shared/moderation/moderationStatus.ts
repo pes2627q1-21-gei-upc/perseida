@@ -1,8 +1,8 @@
-import type { ServerFrame } from '../../shared/realtime';
-import type { ChatMessage } from './api/chat';
+import type { components } from '../api/schema';
+import type { ServerFrame } from '../realtime';
 
 /** Where a message or a post is in its moderation (TG-81). */
-export type ModerationStatus = ChatMessage['moderation_status'];
+export type ModerationStatus = components['schemas']['ModerationStatus'];
 
 /** A `moderation.status` frame: the verdict on something the user wrote (TG-81). */
 export interface ModerationStatusUpdate {

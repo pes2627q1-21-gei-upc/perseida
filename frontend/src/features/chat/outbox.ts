@@ -4,7 +4,7 @@
 import { AppError, isAppError } from '../../shared/errors';
 import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox';
 import { getSocketState, send as sendFrame } from '../../shared/realtime/socketClient';
-import { ackedStatus } from './moderationStatus';
+import { ackedStatus } from '../../shared/moderation/moderationStatus';
 
 /** How many attempts a retryable failure gets before the message is failed (TG-792). */
 const MAX_ATTEMPTS = 3;

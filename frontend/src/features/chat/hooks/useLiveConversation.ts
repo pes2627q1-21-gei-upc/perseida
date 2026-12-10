@@ -29,7 +29,7 @@ import {
   isModerationStatus,
   type ModerationStatus,
   type ModerationStatusUpdate,
-} from '../moderationStatus';
+} from '../../../shared/moderation/moderationStatus';
 import { textOf, UNKNOWN_FAILURE } from '../queuedMessages';
 import { chatKeys } from './useChat';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';

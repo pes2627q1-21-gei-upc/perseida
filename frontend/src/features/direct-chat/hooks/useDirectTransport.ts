@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { type ServerFrame, useSocket } from '../../../shared/realtime';
 import { socketAuth } from '../../auth/socketAuth';
 import type { UseLiveTransport } from '../../chat/hooks/useLiveConversation';
-import { moderationStatusUpdate } from '../../chat/moderationStatus';
+import { moderationStatusUpdate } from '../../../shared/moderation/moderationStatus';
 import type { ConversationOverview } from '../api/directChat';
 import { asChatMessage, directEvent } from '../directMessages';
 import { directChatKeys } from '../keys';

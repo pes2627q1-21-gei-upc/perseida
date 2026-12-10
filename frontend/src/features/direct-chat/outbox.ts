@@ -3,7 +3,7 @@
 import { AppError } from '../../shared/errors';
 import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox';
 import { getSocketState, send as sendFrame } from '../../shared/realtime/socketClient';
-import { ackedStatus } from '../chat/moderationStatus';
+import { ackedStatus } from '../../shared/moderation/moderationStatus';
 import { directChatKeys } from './keys';
 
 /** How many attempts a retryable failure gets before the message is failed (TG-792). */

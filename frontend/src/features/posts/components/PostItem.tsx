@@ -5,7 +5,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
-import { ModerationNote } from '../../chat/components/ModerationNote';
+import { ModerationNote } from '../../../shared/moderation/ModerationNote';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import { ContentMenu } from '../../reports/components/ContentMenu';

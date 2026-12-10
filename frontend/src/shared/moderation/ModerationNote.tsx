@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
-import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
-import { useTheme } from '../../../shared/theme';
-import type { ModerationStatus } from '../moderationStatus';
+import { useAnnounceOnIos } from '../a11y/useAnnounceOnIos';
+import { useTheme } from '../theme';
+import type { ModerationStatus } from './moderationStatus';
 
 /**
  * What a screen reader says of something of the author not approved yet: its status and that

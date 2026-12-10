@@ -33,7 +33,7 @@ import { UserName } from '../../profile/components/UserName';
 import type { ReportedContentType } from '../../reports/api/reports';
 import { ContentMenu } from '../../reports/components/ContentMenu';
 import { ActionSurface } from './ActionSurface';
-import { ModerationNote, moderationNoteLabel } from './ModerationNote';
+import { ModerationNote, moderationNoteLabel } from '../../../shared/moderation/ModerationNote';
 
 interface Props {
   item: MessageItem | PendingItem;
