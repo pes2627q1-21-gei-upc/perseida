@@ -1,10 +1,12 @@
+import logging
 import random
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
+from app.application.shared.errors import ExternalServiceError
 from app.domain.minigame.models import (
     MINIGAME_ALREADY_PLAYED,
     MINIGAME_CHALLENGE_NOT_FOUND,
@@ -25,6 +27,8 @@ from app.domain.shared.language import Language
 from app.domain.shared.ports import ActivityLog
 
 MINIGAME_NO_CONVERSATION = "MINIGAME_NO_CONVERSATION"
+
+logger = logging.getLogger(__name__)
 
 # Activities of the achievements engine (TG-58); the value is the user's total.
 MINIGAME_PLAYED = "minigame_played"
@@ -143,17 +147,30 @@ class MinigameService:
         await self._activity_log.record(
             challenger_id, MINIGAME_CHALLENGE_SENT, stats.challenges_sent
         )
-        await self._announcer.challenge_sent(challenge)
+        await self._announce(self._announcer.challenge_sent(challenge), challenge)
         return self._view(challenge, challenger_id)
 
     async def get(self, user_id: uuid.UUID, challenge_id: uuid.UUID) -> ChallengeView:
         """Return the challenge as ``user_id`` sees it.
 
+        Its messages in the chat are posted again (each one only once): one that
+        could not be posted when the challenge was created or finished gets there
+        now (review of PR #279).
+
         Raises:
             NotFoundError: MINIGAME_CHALLENGE_NOT_FOUND if it does not exist or
                 the user is not one of the players.
         """
-        return self._view(await self._load(user_id, challenge_id), user_id)
+        challenge = await self._load(user_id, challenge_id)
+        view = self._view(challenge, user_id)
+        if view.status is not ChallengeStatus.EXPIRED:
+            await self._announce(self._announcer.challenge_sent(challenge), challenge)
+        if view.result is not None:
+            await self._announce(
+                self._announcer.result_ready(challenge, _last_player(challenge)),
+                challenge,
+            )
+        return view
 
     async def start(
         self,
@@ -227,13 +244,9 @@ class MinigameService:
             winner = await self._challenges.stats(result.winner_id)
             await self._activity_log.record(result.winner_id, MINIGAME_WON, winner.won)
         if result is not None:
-            # The player who finished last posts it: the same one for both requests
-            # if they finish at once, so the message is not posted twice.
-            last = max(
-                current.plays,
-                key=lambda p: (p.finished_at or current.created_at, str(p.user_id)),
+            await self._announce(
+                self._announcer.result_ready(current, _last_player(current)), current
             )
-            await self._announcer.result_ready(current, last.user_id)
         return PlayOutcome(
             challenge=current,
             play=play,
@@ -248,6 +261,20 @@ class MinigameService:
     async def best_score(self, user_id: uuid.UUID) -> int | None:
         """The personal record of ``user_id`` (None before the first play)."""
         return (await self._challenges.stats(user_id)).best_score
+
+    async def _announce(self, post: Awaitable[None], challenge: Challenge) -> None:
+        # The challenge or the play is already stored: a message that cannot be
+        # posted must not fail the request (a retry would create a second challenge
+        # or answer MINIGAME_ALREADY_PLAYED). Reading the challenge posts it again.
+        try:
+            await post
+        except ExternalServiceError:
+            logger.warning(
+                "Could not post a message of minigame challenge %s; it is posted "
+                "again when the challenge is read",
+                challenge.id,
+                exc_info=True,
+            )
 
     async def _load(self, user_id: uuid.UUID, challenge_id: uuid.UUID) -> Challenge:
         challenge = await self._challenges.get(challenge_id)
@@ -269,3 +296,13 @@ class MinigameService:
         return ChallengeView(
             challenge=challenge, status=status, my_play=my_play, result=result
         )
+
+
+def _last_player(challenge: Challenge) -> uuid.UUID:
+    """The player who finished last, who posts the result: the same one for both
+    requests if they finish at once, so the message is not posted twice."""
+    last = max(
+        challenge.plays,
+        key=lambda p: (p.finished_at or challenge.created_at, str(p.user_id)),
+    )
+    return last.user_id

@@ -46,7 +46,6 @@ from app.domain.shared.ports import MessageModerator, SendRateLimiter
 
 # Namespace of the idempotency keys of the minigame messages: one message per
 # challenge and kind, whatever the retries.
-MINIGAME_MESSAGE_NAMESPACE = uuid.UUID("01a1c0de-97c4-7a00-8000-000000000097")
 PREVIEW_MAX_LENGTH = 100
 HISTORY_DEFAULT_LIMIT = 50
 HISTORY_MAX_LIMIT = 50
@@ -156,8 +155,10 @@ class DirectChatService:
         """Post a minigame message (TG-97) in the conversation of the two users.
 
         The server writes the text, so it skips the rate limit and the moderation.
-        The key ``(kind, challenge_id)`` makes it idempotent: a retry returns the
-        stored message. Delivery and push go through the outbox, as any message.
+        One message per ``(challenge_id, kind)`` makes it idempotent: a retry returns
+        the stored message. Its ``client_message_id`` is random, so no message a
+        client sends can take its place (review of PR #279). Delivery and push go
+        through the outbox, as any message.
 
         Returns None, posting nothing, if either user blocks the other.
 
@@ -174,9 +175,7 @@ class DirectChatService:
             conversation_id=conversation.id,
             sender_id=sender_id,
             text=text,
-            client_message_id=uuid.uuid5(
-                MINIGAME_MESSAGE_NAMESPACE, f"{kind.value}:{challenge_id}"
-            ),
+            client_message_id=uuid.uuid7(),
             kind=kind,
             minigame_challenge_id=challenge_id,
         )

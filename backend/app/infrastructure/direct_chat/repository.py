@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import case, delete, exists, func, or_, select, true, update
+from sqlalchemy import case, delete, exists, func, or_, select, text, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col, tuple_
@@ -18,6 +18,7 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     DirectMessagePage,
     UserBlock,
 )
@@ -28,10 +29,17 @@ from app.infrastructure.direct_chat.tables import (
     DirectMessageRow,
     UserBlockRow,
 )
-from app.infrastructure.follows.tables import FollowRow
 from app.infrastructure.persistence.errors import database_errors
-from app.infrastructure.persistence.locks import lock_pair
 from app.infrastructure.users.tables import UserRow
+
+
+async def lock_pair(session: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> None:
+    """Serialize block changes with dispatch across all application instances."""
+    key = ":".join(str(value) for value in sorted((a, b)))
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:pair, 0))"),
+        {"pair": key},
+    )
 
 
 def _conversation(row: DirectConversationRow) -> DirectConversation:
@@ -255,10 +263,19 @@ class SqlDirectMessageRepository:
     async def add(
         self, message: DirectMessage, *, origin: str | None = None
     ) -> DirectMessage:
-        find = select(DirectMessageRow).where(
-            col(DirectMessageRow.sender_id) == message.sender_id,
-            col(DirectMessageRow.client_message_id) == message.client_message_id,
-        )
+        minigame = message.kind is not DirectMessageKind.TEXT
+        if minigame:
+            # TG-97: a minigame message is unique by its challenge and kind.
+            find = select(DirectMessageRow).where(
+                col(DirectMessageRow.minigame_challenge_id)
+                == message.minigame_challenge_id,
+                col(DirectMessageRow.kind) == message.kind,
+            )
+        else:
+            find = select(DirectMessageRow).where(
+                col(DirectMessageRow.sender_id) == message.sender_id,
+                col(DirectMessageRow.client_message_id) == message.client_message_id,
+            )
         with database_errors():
             async with self._session_factory() as session:
                 conversation = await session.get_one(
@@ -297,14 +314,19 @@ class SqlDirectMessageRepository:
                     message = message.model_copy(
                         update={"sent_at": latest + timedelta(microseconds=1)}
                     )
-                statement = (
-                    insert(DirectMessageRow)
-                    .values(**message.model_dump(exclude={"hidden"}))
-                    .on_conflict_do_nothing(
+                values = insert(DirectMessageRow).values(
+                    **message.model_dump(exclude={"hidden"})
+                )
+                if minigame:
+                    values = values.on_conflict_do_nothing(
+                        index_elements=["minigame_challenge_id", "kind"],
+                        index_where=text("kind <> 'text'"),
+                    )
+                else:
+                    values = values.on_conflict_do_nothing(
                         index_elements=["sender_id", "client_message_id"]
                     )
-                    .returning(DirectMessageRow)
-                )
+                statement = values.returning(DirectMessageRow)
                 row = await session.scalar(statement)
                 if row is None:
                     row = (await session.scalars(find)).one()
@@ -375,20 +397,6 @@ class SqlUserBlockRepository:
             async with self._session_factory() as session:
                 await lock_pair(session, user_block.blocker_id, user_block.blocked_id)
                 await session.execute(statement)
-                # Blocking ends the follows of the pair in both directions; unblocking
-                # does not bring them back (TG-62).
-                await session.execute(
-                    delete(FollowRow).where(
-                        tuple_(
-                            col(FollowRow.follower_id), col(FollowRow.followed_id)
-                        ).in_(
-                            [
-                                (user_block.blocker_id, user_block.blocked_id),
-                                (user_block.blocked_id, user_block.blocker_id),
-                            ]
-                        )
-                    )
-                )
                 pair_conversation = select(col(DirectConversationRow.id)).where(
                     col(DirectConversationRow.user_a_id)
                     == min(user_block.blocker_id, user_block.blocked_id),
