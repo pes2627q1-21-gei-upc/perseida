@@ -112,3 +112,29 @@ async def test_tg62_c5_an_unlocked_follow_achievement_stays_complete() -> None:
     [item] = await _service(repo, _Counts(followers=3)).list_progress(USER_ID)
 
     assert (item.current, item.goal, item.unlocked) == (100, 100, True)
+
+
+async def test_tg62_c5_without_a_counter_reader_the_follow_progress_is_zero() -> None:
+    # ``follow_counts`` is optional: services built without it (older wiring) still
+    # list the follow achievements, at 0 of the goal and without failing.
+    repo = FakeAchievementRepository(FOLLOWERS_100, FOLLOWING_10, STREAK_7)
+
+    items = await AchievementService(repo, _streak).list_progress(USER_ID)
+
+    assert {i.achievement.kind: i.current for i in items} == {
+        AchievementKind.FOLLOWERS: 0,
+        AchievementKind.FOLLOWING: 0,
+        AchievementKind.STREAK_DAYS: 5,
+    }
+
+
+async def test_tg62_c5_a_catalog_without_follow_goals_never_reads_the_counters() -> (
+    None
+):
+    repo = FakeAchievementRepository(STREAK_7)
+    counts = _Counts(followers=9, following=9)
+
+    [item] = await _service(repo, counts).list_progress(USER_ID)
+
+    assert item.current == 5
+    assert counts.calls == []
