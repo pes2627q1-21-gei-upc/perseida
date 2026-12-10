@@ -66,6 +66,8 @@ const store: OutboxStore = isOfflineStoragePersistent() ? sqliteOutboxStore : me
 const executors = new Map<string, OutboxExecutor>();
 const listeners = new Set<Listener>();
 let running: Promise<void> | null = null;
+/** The enqueue in progress, or the last one: the next waits for it. */
+let enqueuing: Promise<void> = Promise.resolve();
 /** The person of a drain asked for while one runs: it runs again when it ends. */
 let again: string | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -113,7 +115,19 @@ export function subscribe(listener: Listener): () => void {
  * server yet) an edit merges into it and a delete removes them both. Returns the stored entry, or
  * null when nothing is left.
  */
-export async function enqueue(
+export function enqueue(userId: string, operation: OutboxOperation): Promise<OutboxEntry | null> {
+  // One at a time: the steps of an enqueue (remove the untried, look for a create, insert) are not
+  // atomic in the store, so two at once would both read the same rows and leave two (TG-62).
+  const turn = enqueuing.then(() => applyEnqueue(userId, operation));
+  // The next one waits for this one to end, however it ends.
+  enqueuing = turn.then(
+    () => undefined,
+    () => undefined,
+  );
+  return turn;
+}
+
+async function applyEnqueue(
   userId: string,
   operation: OutboxOperation,
 ): Promise<OutboxEntry | null> {
