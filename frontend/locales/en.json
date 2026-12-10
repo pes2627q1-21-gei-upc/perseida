@@ -701,6 +701,7 @@
     },
     "card": {
       "close": "Close",
+      "openHint": "Open {{name}}'s card",
       "title": "{{name}}'s card",
       "viewProfile": "View profile"
     },

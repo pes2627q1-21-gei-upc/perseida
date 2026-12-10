@@ -701,6 +701,7 @@
     },
     "card": {
       "close": "Tanca",
+      "openHint": "Obre la targeta de {{name}}",
       "title": "Targeta de {{name}}",
       "viewProfile": "Veure perfil"
     },

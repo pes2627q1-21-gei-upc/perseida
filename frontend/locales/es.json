@@ -701,6 +701,7 @@
     },
     "card": {
       "close": "Cerrar",
+      "openHint": "Abre la tarjeta de {{name}}",
       "title": "Tarjeta de {{name}}",
       "viewProfile": "Ver perfil"
     },

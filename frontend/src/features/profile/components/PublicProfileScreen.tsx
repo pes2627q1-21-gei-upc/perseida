@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppError, errorMessage } from '../../../shared/errors';
-import { breakpoints, type Theme, touch, useTheme } from '../../../shared/theme';
+import { avatarSizes, breakpoints, type Theme, useTheme } from '../../../shared/theme';
 import {
   Avatar,
   GelButton,
@@ -102,7 +102,7 @@ export function PublicProfileScreen({ userId, onBack, onOpenConversation }: Prop
                 uri={user.avatar_url}
                 name={user.display_name ?? ''}
                 // Stryker disable next-line ArithmeticOperator: avatar size, visual only.
-                size={touch.min * 1.5}
+                size={avatarSizes.profile}
               />
               <Text accessibilityRole="header" style={styles.name}>
                 {name}
