@@ -150,7 +150,7 @@ describe('ModerationQueue (TG-812 criteris 2, 3, 4 i 8)', () => {
     await renderQueue();
     await screen.findByText('Contingut en revisió 1');
 
-    const chip = screen.getByRole('checkbox', { name: 'Xat d\'esdeveniment' });
+    const chip = screen.getByRole('checkbox', { name: "Xat d'esdeveniment" });
     await fireEvent.press(chip);
 
     await waitFor(() =>
@@ -199,9 +199,7 @@ describe('ModerationQueue (TG-812 criteris 2, 3, 4 i 8)', () => {
     await screen.findByText('Contingut en revisió 1');
 
     await fireEvent.press(screen.getByRole('button', { name: APPROVE }));
-    expect(
-      await screen.findByText('Contingut aprovat i publicat.'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Contingut aprovat i publicat.')).toBeTruthy();
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ decision: 'approve' });
 
     conflict = true;
