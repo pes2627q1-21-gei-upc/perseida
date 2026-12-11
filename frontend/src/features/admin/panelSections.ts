@@ -15,6 +15,7 @@ export interface PanelSection {
  * `src/app/(admin)/panel/`): reports (TG-80), supervision and metrics (TG-79) and users (TG-78).
  */
 export const PANEL_SECTIONS: readonly PanelSection[] = [
+  { href: '/panel/moderation', titleKey: 'admin.moderation.title' },
   { href: '/panel/reports', titleKey: 'admin.reports.title' },
   { href: '/panel/supervision', titleKey: 'admin.supervision.title' },
   { href: '/panel/users', titleKey: 'admin.users.title', roles: ['admin'] },

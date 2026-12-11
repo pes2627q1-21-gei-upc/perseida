@@ -3,6 +3,10 @@ import { act, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { makeAdminUser, makeAdminUserPage } from '../../../__mocks__/adminUsers';
+import {
+  makeModerationReview,
+  makeModerationReviewPage,
+} from '../../../__mocks__/moderationReviews';
 import { jsonResponse } from '../../../__mocks__/profile';
 import { makeReport, makeReportPage } from '../../../__mocks__/reports';
 import { mockMetrics, supervisedEvent } from '../../../__mocks__/supervision';
@@ -11,6 +15,7 @@ import i18n from '../../shared/i18n';
 import * as tokenStorage from '../auth/tokenStorage';
 import { ReportsQueue } from '../reports/components/ReportsQueue';
 import * as adminUsersApi from './api/adminUsers';
+import { ModerationQueue } from '../moderation/components/ModerationQueue';
 import { AdminShell } from './components/AdminShell';
 import { NoAccessScreen } from './components/NoAccessScreen';
 import { PanelHome } from './components/PanelHome';
@@ -224,5 +229,42 @@ describe('a section that is open follows the change of language (TG-95 criteris 
       expect(screen.getAllByText(texts[lang].pending).length).toBeGreaterThan(0);
     }
     expect(dateTime(created, 'ca')).not.toBe(dateTime(created, 'en'));
+  });
+
+  it('TG-812 Criteri 8: moderation queue, with title, type, edit tag, approve and date', async () => {
+    const flagged = '2026-12-10T10:00:00Z';
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        jsonResponse(
+          makeModerationReviewPage([
+            makeModerationReview(1, { content_type: 'post', is_edit: true, flagged_at: flagged }),
+          ]),
+        ),
+      );
+    const texts = {
+      ca: { title: 'Revisió de moderació', type: 'Publicació', edit: 'Edició', approve: 'Aprova' },
+      es: {
+        title: 'Revisión de moderación',
+        type: 'Publicación',
+        edit: 'Edición',
+        approve: 'Aprueba',
+      },
+      en: { title: 'Moderation review', type: 'Post', edit: 'Edit', approve: 'Approve' },
+    };
+    await renderInProviders(<ModerationQueue />);
+    expect(await screen.findByText('Contingut en revisió 1')).toBeOnTheScreen();
+
+    for (const lang of ['ca', ...LANGS_AFTER_CA] as Lang[]) {
+      await switchTo(lang);
+
+      const row = screen.getByTestId('moderation-row');
+      expect(screen.getByRole('header', { name: texts[lang].title })).toBeOnTheScreen();
+      expect(within(row).getByText(texts[lang].type)).toBeOnTheScreen();
+      expect(within(row).getByText(texts[lang].edit)).toBeOnTheScreen();
+      expect(within(row).getByText(dateTime(flagged, lang))).toBeOnTheScreen();
+      expect(within(row).getByText(texts[lang].approve)).toBeOnTheScreen();
+    }
+    expect(dateTime(flagged, 'ca')).not.toBe(dateTime(flagged, 'en'));
   });
 });

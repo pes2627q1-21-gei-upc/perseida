@@ -111,6 +111,35 @@
     "main": {
       "label": "Panel content"
     },
+    "moderation": {
+      "anonymous": "Anonymous",
+      "categoryLabel": "Category: {{category}}",
+      "editTag": "Edit",
+      "empty": "No content awaiting review.",
+      "list": {
+        "label": "Moderation review list"
+      },
+      "loading": "Loading the review queue",
+      "more": "Load more",
+      "resolve": {
+        "approve": "Approve",
+        "name": "{{action}}: {{type}} by {{author}}",
+        "reject": "Reject"
+      },
+      "resolved": {
+        "approve": "Content approved and published.",
+        "reject": "Content rejected."
+      },
+      "retry": "Try again",
+      "retryHint": "Reload the review queue",
+      "title": "Moderation review",
+      "type": {
+        "chat_message": "Event chat",
+        "direct_message": "Direct message",
+        "label": "Content type",
+        "post": "Post"
+      }
+    },
     "noAccess": {
       "message": "Your account doesn't have permission to open the admin panel.",
       "title": "No access"
