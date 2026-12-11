@@ -457,6 +457,7 @@
     "REPORT_DETAILS_TOO_LONG": "Els detalls no poden passar de 500 caràcters.",
     "MODERATION_REVIEW_CONFLICT": "Aquest contingut ja no està pendent de revisió: s'ha resolt, esborrat o editat.",
     "MODERATION_REVIEW_NOT_FOUND": "Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista.",
+    "POST_REJECTED": "Aquesta publicació s'ha rebutjat i no es pot editar; només la pots esborrar.",
     "SESSION_UNAVAILABLE": "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.",
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
