@@ -33,7 +33,7 @@ Preguntes d'aquesta skill:
 
 0. **Consulta el registre d'errors:** `obsidian_vault/estat/errors/errors-de-testing.base` o `Grep` a `estat/errors/` per `capa:` i l'àrea que toques, i aplica les lliçons que hi trobis.
 1. **Tria el criteri** i el nivell més baix de la piràmide que el pot verificar (unitari abans que integració, integració abans que E2E).
-2. **ROIG:** escriu el test; executa'l i **comprova que falla pel motiu correcte** (una assertion o l'import d'una API que encara no existeix, no un error de sintaxi ni de configuració). Si el vermell és «mòdul inexistent», el test pot amagar errors propis que no es veuen fins al verd: crea primer un fitxer buit que exporti el nom, perquè el test falli per l'aserció i no per l'import. Un test que passa a la primera no demostra res: o el comportament ja existia o el test no comprova res.
+2. **ROIG:** escriu el test; executa'l i **comprova que falla pel motiu correcte** (una assertion o l'import d'una API que encara no existeix, no un error de sintaxi ni de configuració). Si el vermell és «mòdul inexistent», el test pot amagar errors propis que no es veuen fins al verd: crea primer un fitxer buit que exporti el nom, perquè el test falli per l'aserció i no per l'import. El mateix passa quan el vermell és un `TypeError` (constructor o signatura que encara no existeix) o qualsevol error que atura el test abans de les asercions: valida-les aplicant el verd en una còpia d'un sol ús (o un esborrany que després reverteixes) i comprova que passen i que fallen pel motiu previst (errors de TG-81 a `estat/errors/`). Un test que passa a la primera no demostra res: o el comportament ja existia o el test no comprova res.
 3. **Commit `test:`** amb el test en vermell (`TG-NN test(àmbit): resum`). Abans de comitar, a més de lint i tests, passa la comprovació de tipus sobre els tests (`uv run mypy .` al backend, `pnpm typecheck` al frontend): Jest i pytest no comproven tipus, i un test que no compila no és un vermell vàlid (vegeu les notes de TG-644 i TG-728 a `estat/errors/`). Va **abans** del commit `feat:` o `fix:`.
 4. **VERD:** escriu el codi mínim perquè passi. **No toquis el test per fer-lo passar**; si el test era incorrecte, explica per què i canvia'l en un commit a part.
 5. **Commit `feat:`/`fix:`** amb el codi (el test ja és al commit anterior).
@@ -103,5 +103,6 @@ Tot error que trobis en testing o verificació (vermell per un motiu no previst 
 - Escriure el codi primer i els tests «després» (ADR-0019, substituïda).
 - Tests que passen sempre, assertions buides o snapshots per fer volum de cobertura.
 - Mocks de la lògica de domini; mocks fràgils on val un fake.
+- Fakes sense límit de crides quan alimenten un bucle (worker, despatxador), o validar mutacions a mà sense `timeout`: un mutant sense sortida penja la suite o deixa un procés orfe (TG-81, dos casos).
 - Reintents automàtics per «arreglar» un test inestable (vegeu la quarantena a `convencions/testing.md`).
 - Afegir dependències de test sense preguntar; fer push, merge o PR.

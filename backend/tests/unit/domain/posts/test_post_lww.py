@@ -29,15 +29,16 @@ def test_tg66_a_new_post_was_last_updated_when_it_was_created() -> None:
     assert post.updated_at == post.created_at == NOW
 
 
-def test_tg66_editing_sets_updated_at_and_edited_at_to_the_write_time() -> None:
+def test_tg66_editing_sets_updated_at_to_the_write_time_and_leaves_edited_at() -> None:
     post = _post()
     at = NOW + timedelta(minutes=3)
 
-    edited = post.edit("Ara en són quatre", at=at)
+    edited = post.submit_edit("Ara en són quatre", at=at)
 
     assert edited.text == "Ara en són quatre"
     assert edited.updated_at == at
-    assert edited.edited_at == at
+    # TG-81: edited_at only moves when the new text is published.
+    assert edited.edited_at == post.edited_at
     assert edited.created_at == NOW
 
 
@@ -51,4 +52,5 @@ def test_tg66_a_post_keeps_the_client_id_it_was_created_with() -> None:
     post = _post(client_id=client_id)
 
     assert post.client_id == client_id
-    assert post.edit("Editat", at=NOW + timedelta(minutes=1)).client_id == client_id
+    edited = post.submit_edit("Editat", at=NOW + timedelta(minutes=1))
+    assert edited.client_id == client_id

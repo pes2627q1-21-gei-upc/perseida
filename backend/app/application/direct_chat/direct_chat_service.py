@@ -41,8 +41,8 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
-from app.domain.shared.moderation import CHAT_MESSAGE_REJECTED
-from app.domain.shared.ports import MessageModerator, SendRateLimiter
+from app.domain.shared.moderation import ModerationStatus
+from app.domain.shared.ports import SendRateLimiter
 
 # Namespace of the idempotency keys of the minigame messages: one message per
 # challenge and kind, whatever the retries.
@@ -65,7 +65,6 @@ class DirectChatService:
         blocks: UserBlockRepository,
         users: ChatUserDirectory,
         limiter: SendRateLimiter,
-        moderator: MessageModerator,
         broadcaster: DirectMessageBroadcaster,
         push: PushNotifier,
     ) -> None:
@@ -74,7 +73,6 @@ class DirectChatService:
         self._blocks = blocks
         self._users = users
         self._limiter = limiter
-        self._moderator = moderator
         self._broadcaster = broadcaster
         self._push = push
 
@@ -107,7 +105,8 @@ class DirectChatService:
         """Validate and accept a message and its delivery intent atomically.
 
         Order: participant, blocks (both ways), text validation, idempotency, rate
-        limit, moderation, then atomically store the message and delivery intent.
+        limit, then atomically store the message (pending), its delivery intent and
+        its moderation queue item. It is not moderated here (TG-81).
         A retry with the same ``client_message_id`` returns the stored message;
         the outbox worker retries pending delivery independently.
 
@@ -121,7 +120,6 @@ class DirectChatService:
             ConflictError: DIRECT_IDEMPOTENCY_CONFLICT if the key was used with
                 another conversation or text.
             RateLimitedError: RATE_LIMITED if the sender sent too much.
-            BusinessRuleViolation: CHAT_MESSAGE_REJECTED if moderation refuses it.
             ExternalServiceError: if the limiter or a store is unavailable.
         """
         conversation = await self._participant_conversation(user_id, conversation_id)
@@ -154,7 +152,8 @@ class DirectChatService:
     ) -> DirectMessage | None:
         """Post a minigame message (TG-97) in the conversation of the two users.
 
-        The server writes the text, so it skips the rate limit and the moderation.
+        The server writes the text, so it skips the rate limit and the moderation:
+        it is stored approved (TG-81) and delivered at once.
         One message per ``(challenge_id, kind)`` makes it idempotent: a retry returns
         the stored message. Its ``client_message_id`` is random, so no message a
         client sends can take its place (review of PR #279). Delivery and push go
@@ -178,7 +177,7 @@ class DirectChatService:
             client_message_id=uuid.uuid7(),
             kind=kind,
             minigame_challenge_id=challenge_id,
-        )
+        ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
         try:
             await self._ensure_not_blocked(sender_id, recipient_id)
             return await self._messages.add(message, origin=None)
@@ -220,8 +219,6 @@ class DirectChatService:
         # Fail closed: a limiter that is down propagates before anything is stored.
         if not await self._limiter.hit(message.sender_id):
             raise RateLimitedError(RATE_LIMITED)
-        if not (await self._moderator.moderate(message.text)).approved:
-            raise BusinessRuleViolation(CHAT_MESSAGE_REJECTED)
         return await self._messages.add(message, origin=origin)
 
     async def list_conversations(
@@ -258,6 +255,7 @@ class DirectChatService:
             last_message_hidden=last is not None and last.hidden,
             last_message_at=last.sent_at if last else None,
             last_message_sender_id=last.sender_id if last else None,
+            last_message_moderation_status=last.moderation_status if last else None,
             unread_count=summary.unread_count,
             blocked_by_me=other_id in blocked,
             created_at=conversation.created_at,
@@ -290,7 +288,7 @@ class DirectChatService:
         if before is not None:
             sent_at, id_ = decode_cursor(before, VALIDATION_ERROR)
             cursor = DirectCursor(sent_at=sent_at, id=id_)
-        page = await self._messages.page(conversation_id, cursor, limit)
+        page = await self._messages.page(conversation_id, cursor, limit, user_id)
         next_cursor = page.next_cursor
         return DirectHistoryPage(
             items=page.messages,

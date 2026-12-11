@@ -91,6 +91,7 @@ def test_tg80_c1_the_table_has_the_columns_of_a_report() -> None:
         "reason",
         "details",
         "content_excerpt",
+        "content_image_path",
         "status",
         "created_at",
     }
@@ -100,6 +101,8 @@ def test_tg80_c1_the_table_has_the_columns_of_a_report() -> None:
     # The details and the excerpt are cut at 500 characters (ADR-0023: text + length).
     assert columns["details"] == ("character varying", 500, "YES", None)
     assert columns["content_excerpt"] == ("character varying", 500, "NO", None)
+    # TG-741: same size as posts.image_path; reports of content without image keep NULL.
+    assert columns["content_image_path"] == ("character varying", 255, "YES", None)
     for name in ("content_type", "reason", "status"):
         assert columns[name][0] == "character varying"
         assert columns[name][2] == "NO"

@@ -47,22 +47,28 @@ describe('metro.config.js (expo-sqlite on the web)', () => {
     expect(metroConfig.resolver.sourceExts).toContain('css');
   });
 
-  it('sends COOP same-origin and COEP credentialless from the dev server', async () => {
+  async function serve(url: string): Promise<FakeResponse> {
     const enhance = metroConfig.server.enhanceMiddleware;
     expect(typeof enhance).toBe('function');
 
     const res = fakeResponse();
-    const req: Request = { url: '/', originalUrl: '/', method: 'GET', headers: {} };
+    const req: Request = { url, originalUrl: url, method: 'GET', headers: {} };
     // Metro's own middleware: it must still receive the request, after the headers are set.
-    const served = new Promise<FakeResponse>((resolve, reject) => {
+    return new Promise<FakeResponse>((resolve, reject) => {
       const metroMiddleware: Middleware = (_req, response) => resolve(response);
       enhance!(metroMiddleware, fakeMetroServer())(req, res, (error) =>
         reject(error ?? new Error('Metro did not get the request')),
       );
     });
+  }
 
-    const response = await served;
-    expect(response.headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
-    expect(response.headers['Cross-Origin-Embedder-Policy']).toBe('credentialless');
-  });
+  it.each(['/', '/oauth/callback'])(
+    'sends COOP same-origin and COEP credentialless on %s, so SQLite keeps its isolation (TG-849)',
+    async (url) => {
+      // Google comes back to /oauth/callback in the same tab, not in a popup: no exception needed.
+      const response = await serve(url);
+      expect(response.headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
+      expect(response.headers['Cross-Origin-Embedder-Policy']).toBe('credentialless');
+    },
+  );
 });

@@ -54,7 +54,7 @@ beforeEach(() => {
   mockSocket.listeners.clear();
   mockSocket.send.mockReset().mockResolvedValue({
     type: 'dm.send',
-    payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z' },
+    payload: { id: 'message-2', sent_at: '2026-11-22T12:01:00Z', moderation_status: 'pending' },
   });
   mockSocket.reconnect.mockReset();
   handlers = {
@@ -62,6 +62,7 @@ beforeEach(() => {
     onRevoked: jest.fn(),
     onError: jest.fn(),
     onJoined: jest.fn(),
+    onModerationStatus: jest.fn(),
   };
 });
 afterEach(() => client.clear());
@@ -79,6 +80,7 @@ describe('useDirectTransport (TG-65): canal privat de la conversa directa', () =
       text: 'Hola',
       sent_at: '2026-11-22T12:00:00Z',
       hidden: false,
+      moderation_status: 'approved',
     });
   });
 
@@ -174,5 +176,43 @@ describe('useDirectTransport (TG-65): canal privat de la conversa directa', () =
     expect(result.current.status).toBe('reconnecting');
     result.current.reconnect();
     expect(mockSocket.reconnect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('tg81 useDirectTransport: moderation status (TG-81)', () => {
+  const UPDATE = {
+    content_type: 'direct_message',
+    content_id: 'message-2',
+    moderation_status: 'approved',
+  };
+  let onModerationStatus: jest.Mock;
+  const mountWithModeration = () => {
+    onModerationStatus = jest.fn();
+    return renderHook(
+      () => useDirectTransport({ ...handlers, onModerationStatus }, 0, CONVERSATION),
+      {
+        wrapper,
+      },
+    );
+  };
+
+  it('tg81 moderation status: a moderation.status goes to onModerationStatus, not as a message', async () => {
+    await mountWithModeration();
+
+    await act(async () => emit({ type: 'moderation.status', payload: UPDATE }));
+
+    expect(onModerationStatus).toHaveBeenCalledTimes(1);
+    expect(onModerationStatus).toHaveBeenCalledWith(UPDATE);
+    expect(handlers.onMessage).not.toHaveBeenCalled();
+  });
+
+  it('tg81 moderation status: a moderation.status with an unknown status is ignored', async () => {
+    await mountWithModeration();
+
+    await act(async () =>
+      emit({ type: 'moderation.status', payload: { ...UPDATE, moderation_status: 'rejected' } }),
+    );
+
+    expect(onModerationStatus).not.toHaveBeenCalled();
   });
 });

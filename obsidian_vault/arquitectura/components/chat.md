@@ -2,9 +2,9 @@
 titol: "Component: chat"
 tipus: component
 estat: vigent
-data: "2026-12-02"
-us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668", "TG-101"]
-font: "backend/app/{domain,application,infrastructure}/chat; ADR-0030 i ADR-0033; Taiga: US TG-64 i tasca TG-470; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-668 i ADR-0038 (01/12/2026)"
+data: "2026-12-08"
+us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668", "TG-101", "TG-81"]
+font: "backend/app/{domain,application,infrastructure}/chat; ADR-0030 i ADR-0033; Taiga: US TG-64 i tasca TG-470; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-668 i ADR-0038 (01/12/2026); TG-81 (#712): canal direct-user i trama moderation.status (08/12/2026)"
 etiquetes: [component, chat, websocket, backend, redis, postgres]
 ---
 
@@ -12,7 +12,7 @@ etiquetes: [component, chat, websocket, backend, redis, postgres]
 
 ## Responsabilitat
 
-Xat d'esdeveniment i de sortida: una sala per esdeveniment astronòmic (0..1), només per a qui hi està subscrit, i una per sortida d'observació (0..1), només per als seus participants (TG-668, [[0038-xat-per-sortida-sala-generalitzada-i-participants]]), amb historial a [[postgres]] i difusió en temps real per WebSocket sobre el pub/sub de [[redis]]. Desa, modera i difon cada missatge, de manera idempotent; no modera de debò encara (vegeu [[moderation]]). Decisions i regles a [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]; protocol de frames a [[0030-protocol-websocket-i-revocacio-per-pub-sub]].
+Xat d'esdeveniment i de sortida: una sala per esdeveniment astronòmic (0..1), només per a qui hi està subscrit, i una per sortida d'observació (0..1), només per als seus participants (TG-668, [[0038-xat-per-sortida-sala-generalitzada-i-participants]]), amb historial a [[postgres]] i difusió en temps real per WebSocket sobre el pub/sub de [[redis]]. Desa cada missatge de manera idempotent, `pending` i encuat per moderar en la mateixa transacció (TG-81, [[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]). No es difon en enviar-lo: el difon el worker de moderació quan l'aprova (des de la 5/8, [[moderation]]). Els altres només veuen a l'historial i a la llista de sales els missatges aprovats; l'autora hi veu també els seus pendents i en revisió. Decisions i regles a [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]; protocol de frames a [[0030-protocol-websocket-i-revocacio-per-pub-sub]].
 
 ## Tecnologia i versió
 
@@ -20,14 +20,14 @@ Mòdul hexagonal ([[0004-arquitectura-hexagonal-i-tdd-al-domini]]) dins l'únic 
 
 | Capa | Ruta | Contingut |
 |---|---|---|
-| Domini | `app/domain/chat/` | `RoomTarget`, `ChatRoom`, `ChatMessage`, `ChatAuthor`, cursor i pàgines (`models.py`); ports `ChatRepository`, `MessageModerator`, `SendRateLimiter`, `RepublishGuard`, `EventSubscriptions`, `OutingParticipation` (`ports.py`); codis (`errors.py`) |
+| Domini | `app/domain/chat/` | `RoomTarget`, `ChatRoom`, `ChatMessage`, `ChatAuthor`, cursor i pàgines (`models.py`); ports `ChatRepository`, `SendRateLimiter`, `RepublishGuard`, `EventSubscriptions`, `OutingParticipation` (`ports.py`); codis (`errors.py`) |
 | Aplicació | `app/application/chat/` | `ChatService` (`chat_service.py`) |
-| Infraestructura | `app/infrastructure/chat/` | `router.py` (REST), `ws_handler.py` (`ChatWsHandler`, sales `chat:event:<id>` i `chat:outing:<id>`), `repository.py` i `tables.py` (PostgreSQL), `rate_limiter.py` i `republish_guard.py` (Redis), `moderator.py` (provisional), `config.py` i `dependencies.py` |
+| Infraestructura | `app/infrastructure/chat/` | `router.py` (REST), `ws_handler.py` (`ChatWsHandler`, sales `chat:event:<id>` i `chat:outing:<id>`), `repository.py` i `tables.py` (PostgreSQL), `rate_limiter.py` i `republish_guard.py` (Redis), `config.py` i `dependencies.py` |
 
 ## Interfícies
 
 - Qui el crida: l'app, per REST (llistat, sala i historial) i pel WebSocket `/api/ws` (subscriure's i enviar). Tots els endpoints demanen sessió.
-- A qui crida: [[postgres]] (sales i missatges), [[redis]] (límit de freqüència, guarda de republicació i pub/sub) i el moderador (port `MessageModerator`).
+- A qui crida: [[postgres]] (sales i missatges), [[redis]] (límit de freqüència, guarda de republicació i pub/sub). El repositori encua els missatges nous a `moderation_queue` (TG-81).
 
 ### Endpoints REST
 
@@ -40,7 +40,7 @@ Mòdul hexagonal ([[0004-arquitectura-hexagonal-i-tdd-al-domini]]) dins l'únic 
 | `PUT /api/outings/{outing_id}/chat/room` | Com el d'esdeveniment, per a una sortida (TG-668). 403 `FORBIDDEN` si no s'hi participa (l'autora sempre hi participa); 404 `OUTING_NOT_FOUND` |
 | `GET /api/outings/{outing_id}/chat/messages?limit=&before=` | Historial d'una sortida, igual que el d'esdeveniment; cal participar-hi |
 
-Enviar no és REST: va pel WebSocket. Els errors són `application/problem+json` amb `code` estable ([[0018-errors-rfc-9457-amb-codis-estables]]). Cada missatge porta `id`, `room_id`, `author {id, name}`, `text` i `sent_at`; `name` és el del perfil (pot ser `null`) i mai el correu.
+Enviar no és REST: va pel WebSocket. Els errors són `application/problem+json` amb `code` estable ([[0018-errors-rfc-9457-amb-codis-estables]]). Cada missatge porta `id`, `room_id`, `author {id, name}`, `text`, `sent_at` i `moderation_status` (TG-81); `name` és el del perfil (pot ser `null`) i mai el correu.
 
 ### Frames WebSocket
 
@@ -49,7 +49,7 @@ La sala és `chat:event:<event_id>` o, per a una sortida, `chat:outing:<outing_i
 | Frame del client | Resposta |
 |---|---|
 | `subscribe` | Eco amb `payload: {}`; `FORBIDDEN` si no hi ha subscripció |
-| `message` amb `payload {text, client_message_id}` | Ack `{id, sent_at}` del missatge desat; la resta de subscriptors reben el missatge complet. Errors: `VALIDATION_ERROR` (falta text o `client_message_id` canònic), `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT`, `PUBSUB_UNAVAILABLE` |
+| `message` amb `payload {text, client_message_id}` | Ack `{id, sent_at, moderation_status}` del missatge desat (`pending` si és nou, l'estat real en un reintent; TG-81). Un missatge nou no es difon en enviar-lo: quan el worker l'aprova, el difon amb `from: null` a tots els subscriptors de la sala, també a l'autora, i el client el deduplica per `id` (TG-81, 5/8). Un reintent que torna a difondre un missatge aprovat no en fa eco a la sessió emissora. Errors: `VALIDATION_ERROR` (falta text o `client_message_id` canònic), `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_IDEMPOTENCY_CONFLICT`, `PUBSUB_UNAVAILABLE` |
 | `unsubscribe` | Eco |
 
 Un `unsubscribe` enviat pel servidor (sense petició) vol dir que s'ha perdut la sala (baixa de l'esdeveniment o, a una sortida, haver-la deixat: `OutingService.leave` ho anuncia pel canal de revocació de la sessió, [[0030-protocol-websocket-i-revocacio-per-pub-sub]]). Esborrar la sortida no revoca (deute, [[0038-xat-per-sortida-sala-generalitzada-i-participants]]).
@@ -62,7 +62,6 @@ sequenceDiagram
     participant H as ChatWsHandler
     participant S as ChatService
     participant L as Límit (Redis)
-    participant M as MessageModerator
     participant R as SqlChatRepository (PostgreSQL)
     participant P as PubSub (Redis)
     participant O as Altres connexions
@@ -72,19 +71,19 @@ sequenceDiagram
     S->>R: require_target + accés (subscripció o participació)
     S->>R: find_by_client_id
     alt ja desat (reintent)
-        S-->>H: missatge desat (republica si fa més de 10 s)
+        S-->>H: missatge desat (republica si és aprovat, no ocult i fa més de 10 s)
     else nou
         S->>L: hit(user) ratelimit:chat:user
-        S->>M: moderate(text)
-        S->>R: add_message (INSERT ... ON CONFLICT DO NOTHING RETURNING)
-        S->>P: publish room:chat:event:id (o chat:outing:id)
-        P-->>O: frame message (sense client_message_id)
-        S-->>H: missatge desat
+        S->>R: add_message (INSERT ... ON CONFLICT DO NOTHING RETURNING + encua a moderation_queue si insereix, una transacció)
+        S-->>H: missatge desat (pending, sense publicar)
     end
-    H-->>C: ack {id, sent_at}
+    H-->>C: ack {id, sent_at, moderation_status}
+    Note over R,P: més tard, ModerationWorker (allow)
+    R->>P: ChatApprovalListener → ApprovedMessagePublisher: publish room:chat:event:id (o chat:outing:id), from null
+    P-->>O: frame message (sense client_message_id), també a l'autora
 ```
 
-Cada pas s'atura al primer error i el client rep un frame `error` amb el `code`. Si la publicació falla, el missatge ja és desat i l'error és `PUBSUB_UNAVAILABLE`; el reintent amb la mateixa clau el torna a publicar.
+Cada pas s'atura al primer error i el client rep un frame `error` amb el `code`. Un enviament nou ja no publica (TG-81): `PUBSUB_UNAVAILABLE` només el poden donar el reintent d'un missatge aprovat (si falla la guarda de republicació o la publicació) i el límit de freqüència si Redis no respon. La publicació del worker és best effort: si falla, es registra sense contingut, el missatge queda a l'historial i un reintent del client el torna a publicar. El client descarta els duplicats per `id`.
 
 ## Configuració
 
@@ -98,17 +97,19 @@ Claus i canals de Redis a [[redis]]; taules a [[postgres]] i [[model-de-domini#P
 
 ## Xat de sortida (TG-668)
 
-La sala és la mateixa entitat (`ChatRoom`) i la mateixa taula (`chat_rooms`) que la d'esdeveniment: `RoomTarget` (`kind`, `ref_id`) diu de què penja, i `ChatService` hi aplica les mateixes regles (idempotència, límit, moderació, historial, difusió). L'**accés** depèn del tipus: subscripció per als esdeveniments, participació (`outing_participants`, port `OutingParticipation`) per a les sortides. Una participant que deixa la sortida perd l'accés a l'historial i la sala es tanca als seus sockets oberts. Model, migracions i deute (excepció d'import-linter, esborrat sense revocació, `downgrade`) a [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; taules a [[postgres]]; participació a [[api#Sortides d'observació (TG-629)]]; client a [[frontend#Xat de sortida i participació (TG-668)]].
+La sala és la mateixa entitat (`ChatRoom`) i la mateixa taula (`chat_rooms`) que la d'esdeveniment: `RoomTarget` (`kind`, `ref_id`) diu de què penja, i `ChatService` hi aplica les mateixes regles (idempotència, límit, encuament per moderar, historial, difusió en aprovar). L'**accés** depèn del tipus: subscripció per als esdeveniments, participació (`outing_participants`, port `OutingParticipation`) per a les sortides. Una participant que deixa la sortida perd l'accés a l'historial i la sala es tanca als seus sockets oberts. Model, migracions i deute (excepció d'import-linter, esborrat sense revocació, `downgrade`) a [[0038-xat-per-sortida-sala-generalitzada-i-participants]]; taules a [[postgres]]; participació a [[api#Sortides d'observació (TG-629)]]; client a [[frontend#Xat de sortida i participació (TG-668)]].
 
 ## Xat directe (TG-65, en curs)
 
-El xat directe té mòdul propi `app/{domain,application,infrastructure}/direct_chat/`; les consultes i els endpoints són a [[api#Xat directe (TG-65)]] i el model a [[model-de-domini#Xat directe (domini implementat)]]. El moderador provisional aprova tot; el push el fa `FcmPushNotifier` (TG-73, [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]).
+El xat directe té mòdul propi `app/{domain,application,infrastructure}/direct_chat/`; les consultes i els endpoints són a [[api#Xat directe (TG-65)]] i el model a [[model-de-domini#Xat directe (domini implementat)]]. No hi ha moderació síncrona (TG-81): el missatge es desa `pending` i s'encua; el push el fa `FcmPushNotifier` (TG-73, [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]).
 
-L'enviament valida participant, bloqueig, text, idempotència, límit i moderació; desa missatge i outbox en una transacció. Un despachador en el cicle de vida de l'app publica i reintenta; l'ack significa acceptació durable, no entrega. El consumidor deduplica per id perquè es pot publicar més d'una vegada. Si el bloqueig es completa abans del despatx, no es publica el missatge pendent. Vegeu [[0034-outbox-xat-directe]] (acceptada).
+L'enviament valida participant, bloqueig, text, idempotència i límit; desa missatge, outbox i fila de la cua de moderació en una transacció. Un despachador en el cicle de vida de l'app publica i reintenta; l'ack significa acceptació durable, no entrega. Des de la 5/8 de TG-81 l'outbox espera el veredicte: les entrades de missatges `pending` no entren al lot, només es lliura i es notifica l'aprovat, i un missatge `in_review` es tanca com a lliurat sense lliurar ni push (com un ocult). L'historial, la previsualització i els no llegits de la llista de converses mostren als altres només l'aprovat. El consumidor deduplica per id perquè es pot publicar més d'una vegada. Si el bloqueig es completa abans del despatx, no es publica el missatge pendent. Vegeu [[0034-outbox-xat-directe]] (acceptada).
 
 Redis `PUBLISH` dona el nombre de subscripcions al canal intern del destinatari en aquell instant; només si és zero es crida `FcmPushNotifier` (push FCM, TG-73), en mode best effort. És una instantània, no una confirmació que el dispositiu hagi rebut el missatge. Si una publicació falla o supera el timeout del socket Redis, l'entrada queda pendent per reintentar; un resultat desconegut pot produir duplicats. El canal del remitent es publica separadament i s'exclou l'eco de la connexió d'origen.
 
-`dm.typing` (a l'abast de TG-65 per acceptació del PO) s'autoritza a `DirectChatService.typing_recipient` (participant i bloqueig en tots dos sentits) i es difon només al destinatari pel canal `direct-user:<user_id>`; té un límit de freqüència propi i és efímer: no forma part de l'historial. El backend de TG-65 és a la pila de PR (PR 151 per a l'API i el WebSocket); la disponibilitat del client s'ha de verificar amb la seva pila.
+`dm.typing` (a l'abast de TG-65 per acceptació del PO) s'autoritza a `DirectChatService.typing_recipient` (participant i bloqueig en tots dos sentits) i es difon només al destinatari pel canal `direct-user:<user_id>`; té un límit de freqüència propi i és efímer: no forma part de l'historial.
+
+Des de la 6/8 de TG-81, `direct-user:<user_id>` ja no és només del directe: és el canal privat de la persona. Hi arriba també la trama `moderation.status`, que avisa l'autora del veredicte dels seus missatges (xat d'esdeveniment, de sortida i directe) i publicacions. Com que cada socket ja hi està subscrit en autenticar-se, l'avís arriba sigui on sigui de l'app. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]] i qui l'envia a [[moderation#Avís del veredicte a l'autora (TG-81, tasca 6/8)]]. El backend de TG-65 és a la pila de PR (PR 151 per a l'API i el WebSocket); la disponibilitat del client s'ha de verificar amb la seva pila.
 
 ## Decisions relacionades
 
@@ -138,7 +139,7 @@ Redis `PUBLISH` dona el nombre de subscripcions al canal intern del destinatari 
 
 ## Estat d'implementació
 
-en curs: backend implementat (REST, WebSocket, persistència, límit de freqüència, idempotència), amb un moderador provisional que aprova tot fins que #81 el substitueixi. El client és a [[frontend#Xat d'esdeveniment: API i hooks (TG-64)]].
+en curs: backend implementat (REST, WebSocket, persistència, límit de freqüència, idempotència). Des de TG-81 no hi ha moderació síncrona: el missatge es desa `pending` i s'encua, el worker l'avalua (4/8) i només es difon i es mostra als altres l'aprovat (5/8). Des de la 6/8, el REST, els acks i les trames porten `moderation_status`, i l'autora rep `moderation.status` en cada veredicte. El client és a [[frontend#Xat d'esdeveniment: API i hooks (TG-64)]].
 
 ## Enllaços
 

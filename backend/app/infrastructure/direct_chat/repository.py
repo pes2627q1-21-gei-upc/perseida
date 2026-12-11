@@ -2,7 +2,18 @@ import uuid
 from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import case, delete, exists, func, or_, select, text, true, update
+from sqlalchemy import (
+    ColumnElement,
+    case,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    text,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col, tuple_
@@ -22,7 +33,9 @@ from app.domain.direct_chat.models import (
     DirectMessagePage,
     UserBlock,
 )
+from app.domain.moderation.models import ContentKind
 from app.domain.shared.errors import NotFoundError, ValidationError
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.direct_chat.tables import (
     DirectConversationRow,
     DirectMessageOutboxRow,
@@ -32,6 +45,7 @@ from app.infrastructure.direct_chat.tables import (
 from app.infrastructure.follows.tables import FollowRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.persistence.locks import lock_pair
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.users.tables import UserRow
 
 
@@ -47,6 +61,14 @@ def _message(row: DirectMessageRow) -> DirectMessage:
 def _aware(value: datetime | None) -> None:
     if value is not None and (value.tzinfo is None or value.utcoffset() is None):
         raise ValidationError(VALIDATION_ERROR, "The time must have a time zone")
+
+
+def _visible_to(reader_id: uuid.UUID) -> ColumnElement[bool]:
+    # TG-81: the others see only the approved messages; the sender, all of hers.
+    return or_(
+        col(DirectMessageRow.moderation_status) == ModerationStatus.APPROVED,
+        col(DirectMessageRow.sender_id) == reader_id,
+    )
 
 
 class SqlDirectConversationRepository:
@@ -149,7 +171,8 @@ class SqlDirectConversationRepository:
         last = (
             select(DirectMessageRow)
             .where(
-                col(DirectMessageRow.conversation_id) == col(DirectConversationRow.id)
+                col(DirectMessageRow.conversation_id) == col(DirectConversationRow.id),
+                _visible_to(user_id),
             )
             .order_by(
                 col(DirectMessageRow.sent_at).desc(), col(DirectMessageRow.id).desc()
@@ -170,6 +193,7 @@ class SqlDirectConversationRepository:
             .where(
                 col(DirectMessageRow.conversation_id) == col(DirectConversationRow.id),
                 col(DirectMessageRow.sender_id) != user_id,
+                col(DirectMessageRow.moderation_status) == ModerationStatus.APPROVED,
                 or_(mark.is_(None), col(DirectMessageRow.sent_at) > mark),
             )
             .correlate(DirectConversationRow)
@@ -228,6 +252,7 @@ class SqlDirectConversationRepository:
                     hidden=row.hidden_at is not None,
                     kind=row.kind,
                     minigame_challenge_id=row.minigame_challenge_id,
+                    moderation_status=ModerationStatus(row.moderation_status),
                 ),
                 unread_count=row.unread,
                 other_display_name=row.other_display_name,
@@ -308,7 +333,8 @@ class SqlDirectMessageRepository:
                         update={"sent_at": latest + timedelta(microseconds=1)}
                     )
                 values = insert(DirectMessageRow).values(
-                    **message.model_dump(exclude={"hidden"})
+                    **message.model_dump(exclude={"hidden"}),
+                    moderation_status=message.moderation_status,
                 )
                 if minigame:
                     values = values.on_conflict_do_nothing(
@@ -327,16 +353,28 @@ class SqlDirectMessageRepository:
                     session.add(
                         DirectMessageOutboxRow(message_id=row.id, origin=origin)
                     )
+                    # Same transaction: the stored message is queued (TG-81). A
+                    # minigame message (TG-97) is written by the server and comes
+                    # approved: there is nothing to moderate.
+                    if message.moderation_status is ModerationStatus.PENDING:
+                        await session.execute(
+                            enqueue_statement(ContentKind.DIRECT_MESSAGE, message.id, 1)
+                        )
                 await session.commit()
         return _message(row)
 
     async def page(
-        self, conversation_id: uuid.UUID, before: DirectCursor | None, limit: int
+        self,
+        conversation_id: uuid.UUID,
+        before: DirectCursor | None,
+        limit: int,
+        reader_id: uuid.UUID,
     ) -> DirectMessagePage:
         if limit < 1:
             raise ValueError("limit must be >= 1")
         statement = select(DirectMessageRow).where(
-            col(DirectMessageRow.conversation_id) == conversation_id
+            col(DirectMessageRow.conversation_id) == conversation_id,
+            _visible_to(reader_id),
         )
         if before is not None:
             statement = statement.where(
@@ -367,6 +405,8 @@ class SqlDirectMessageRepository:
             .where(
                 col(DirectMessageRow.conversation_id) == conversation_id,
                 col(DirectMessageRow.sender_id) != user_id,
+                # Only approved content counts, like ``summaries_of`` (TG-81).
+                col(DirectMessageRow.moderation_status) == ModerationStatus.APPROVED,
             )
         )
         if since is not None:

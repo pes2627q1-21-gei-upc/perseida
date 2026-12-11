@@ -118,6 +118,7 @@
     "reports": {
       "detailsLabel": "Comentari del denunciant: {{details}}",
       "empty": "No hi ha denúncies amb aquests filtres.",
+      "image": "Imatge de la publicació denunciada",
       "list": {
         "label": "Llista de denúncies"
       },
@@ -312,6 +313,7 @@
   },
   "auth": {
     "continueWithGoogle": "Continua amb Google",
+    "signingIn": "S'està iniciant la sessió…",
     "testLogin": "Inicia la sessió de prova",
     "logout": "Tanca la sessió",
     "logoutHint": "Tanca la sessió d'aquest dispositiu i torna a la pantalla d'inici de sessió",
@@ -412,7 +414,6 @@
     "CHAT_ROOM_NOT_FOUND": "Aquesta sala de xat ja no existeix.",
     "CHAT_MESSAGE_EMPTY": "El missatge no pot estar buit.",
     "CHAT_MESSAGE_TOO_LONG": "El missatge és massa llarg (màxim 1000 caràcters).",
-    "CHAT_MESSAGE_REJECTED": "Aquest missatge no es pot publicar perquè no compleix les normes de la comunitat.",
     "CHAT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
     "DATABASE_UNAVAILABLE": "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
     "EMAIL_ALREADY_REGISTERED": "Aquest correu ja està associat a un altre compte.",
@@ -505,7 +506,8 @@
     "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
     "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
     "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
-    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella."
+    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella.",
+    "STORY_NOT_FOUND": "Aquesta foto ja no està disponible."
   },
   "events": {
     "category": {
@@ -1012,6 +1014,13 @@
     "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
   },
+  "moderation": {
+    "status": {
+      "pending": "S'està avaluant",
+      "in_review": "En revisió"
+    },
+    "onlyYou": "Només tu el veus fins que s'aprovi"
+  },
   "reports": {
     "dialog": {
       "cancel": "Cancel·la",
@@ -1088,6 +1097,38 @@
       "longitude": "Longitud",
       "useCoordinates": "Tria aquestes coordenades",
       "invalidCoordinates": "La latitud ha d'estar entre −90 i 90, i la longitud entre −180 i 180."
+    }
+  },
+  "stories": {
+    "viewer": {
+      "close": "Tanca",
+      "closeLabel": "Tanca la foto",
+      "inReview": "S’està revisant: només la veus tu.",
+      "delete": "Esborra",
+      "deleteHint": "Demana confirmació abans d’esborrar la foto",
+      "cancel": "Cancel·la",
+      "confirmTitle": "Esborrar la foto",
+      "confirmDelete": "Vols esborrar aquesta foto? No es pot desfer."
+    },
+    "row": {
+      "title": "Fotos de les últimes 24 h",
+      "add": "Afegeix",
+      "addLabel": "Afegeix una foto",
+      "loading": "Carregant les fotos",
+      "empty": "Encara no hi ha fotos. Comparteix la primera!",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar les fotos",
+      "sent": "Foto enviada. S’està revisant.",
+      "inReview": "En revisió",
+      "photo": "Foto de {{author}} de l’esdeveniment",
+      "photoInReview": "{{label}}, en revisió",
+      "photoUnseen": "{{label}}, sense veure"
+    },
+    "timeLeft": {
+      "hours_one": "Queda {{count}} h",
+      "hours_other": "Queden {{count}} h",
+      "minutes_one": "Queda {{count}} min",
+      "minutes_other": "Queden {{count}} min"
     }
   }
 }

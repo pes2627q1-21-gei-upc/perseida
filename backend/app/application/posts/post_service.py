@@ -155,6 +155,7 @@ class PostService:
         *,
         cursor: str | None = None,
         limit: int = 20,
+        reader_id: uuid.UUID,
     ) -> PostPage:
         """List posts of an event, sorted newest first, cursor-paginated."""
         if not await self._events.exists(event_id):
@@ -162,7 +163,7 @@ class PostService:
         clamped_limit = max(1, min(limit, 50))
         decoded_cursor = _decode_cursor(cursor) if cursor is not None else None
         repo_page = await self._posts.list_by_event(
-            event_id, before=decoded_cursor, limit=clamped_limit
+            event_id, before=decoded_cursor, limit=clamped_limit, reader_id=reader_id
         )
         next_cursor = (
             _encode_cursor(repo_page.next_cursor)
@@ -179,7 +180,10 @@ class PostService:
         *,
         client_updated_at: datetime | None = None,
     ) -> Post:
-        """Update the text of an existing post. Only the author is allowed.
+        """Submit a new text of a post for moderation. Only the author is allowed.
+
+        An approved post keeps showing its text until the new one is approved;
+        resubmitting the latest text saves nothing (TG-81).
 
         Last-write-wins (TG-66): the edit is stamped with ``client_updated_at``
         (capped at now; now if not given) and is applied only if the stored post
@@ -189,7 +193,8 @@ class PostService:
             RateLimitedError: too many writes of the author.
             NotFoundError: the post does not exist.
             ForbiddenError: the post is not of ``author_id``.
-            StaleWriteError: the stored post is newer than the edit.
+            StaleWriteError: the stored post is newer than the edit or was edited
+                after it was read.
         """
         await self._check_write_rate(author_id)
         post = await self._posts.get_by_id(post_id)
@@ -197,11 +202,14 @@ class PostService:
             raise NotFoundError("POST_NOT_FOUND", f"Post {post_id} does not exist")
         if post.author.id != author_id:
             raise ForbiddenError("POST_FORBIDDEN", "Only the author can edit this post")
-        updated = post.edit(
+        updated = post.submit_edit(
             new_text,
             at=effective_write_time(client_updated_at, datetime.now(UTC)),
         )
-        return await self._posts.update(updated)
+        if updated is post:
+            return post
+        # Saved only if nobody saved another edit since this one was read (TG-81).
+        return await self._posts.update(updated, expected_version=post.version)
 
     async def delete_post(
         self,

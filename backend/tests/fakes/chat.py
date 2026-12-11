@@ -12,7 +12,7 @@ from app.domain.chat.models import (
     RoomTarget,
 )
 from app.domain.shared.errors import NotFoundError
-from app.domain.shared.moderation import ModerationResult
+from app.domain.shared.moderation import ModerationStatus
 
 
 class ChatFakes:
@@ -31,7 +31,6 @@ class ChatFakes:
         self.published: list[str] = []
         self.subscribed = True
         self.allowed = True
-        self.approved = True
         self.fail_save = False
         self.race_winner: ChatMessage | None = None
         # TG-654: (author, client_message_id) published less than the cooldown ago
@@ -41,6 +40,9 @@ class ChatFakes:
         self.fail_publish = False
         self.missing = False
         self.channels: list[str] = []
+        # TG-81 (#711): find_approved hides the messages of a hidden outing (TG-740)
+        self.outing_hidden = False
+        self.approved_lookups: list[uuid.UUID] = []
 
     async def is_subscribed(self, user_id: uuid.UUID, event_id: uuid.UUID) -> bool:
         self.calls.append("subscription")
@@ -70,10 +72,6 @@ class ChatFakes:
     async def hit(self, user_id: uuid.UUID) -> bool:
         self.calls.append("rate")
         return self.allowed
-
-    async def moderate(self, text: str) -> ModerationResult:
-        self.calls.append("moderate")
-        return ModerationResult(approved=self.approved)
 
     def subscribe(
         self, channel: str
@@ -109,6 +107,26 @@ class ChatFakes:
             raise ExternalServiceError("REDIS_DOWN")
         self.recent.add((author_id, client_message_id))
 
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        """The stored message and the target of its room if it is approved, not
+        hidden and its room is not the one of a hidden outing (TG-81, #711)."""
+        self.calls.append("find_approved")
+        self.approved_lookups.append(message_id)
+        message = next((m for m in self.messages if m.id == message_id), None)
+        if (
+            message is None
+            or message.moderation_status is not ModerationStatus.APPROVED
+            or message.hidden
+        ):
+            return None
+        if message.room_id == self.room.id:
+            return message, RoomTarget.event(self.event)
+        if message.room_id == self.outing_room.id and not self.outing_hidden:
+            return message, RoomTarget.outing(self.outing)
+        return None
+
     async def add_message(self, message: ChatMessage) -> ChatMessage:
         self.calls.append("save")
         if self.fail_save:
@@ -126,10 +144,24 @@ class ChatFakes:
         self.published.append(message)
 
     async def page(
-        self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
+        self,
+        room_id: uuid.UUID,
+        before: ChatCursor | None,
+        limit: int,
+        reader_id: uuid.UUID | None = None,
     ) -> ChatRepositoryPage:
+        # TG-81 (#711): the reader sees the approved messages and her own ones.
         messages = sorted(
-            (m for m in self.messages if m.room_id == room_id),
+            (
+                m
+                for m in self.messages
+                if m.room_id == room_id
+                and (
+                    reader_id is None
+                    or m.moderation_status is ModerationStatus.APPROVED
+                    or m.author.id == reader_id
+                )
+            ),
             key=lambda m: (m.sent_at, m.id),
             reverse=True,
         )

@@ -1,6 +1,9 @@
 """Helpers of the report tests (TG-80): accounts through the real login and rows of
 the reportable contents written with plain SQL, so the tests do not depend on the
 repositories of chat, outings and posts.
+
+TG-81 (#711): a message or a post is reported only once it is ``approved`` (until
+then nobody else sees it), so the helpers store that state unless told otherwise.
 """
 
 import uuid
@@ -86,6 +89,7 @@ async def insert_chat_message(
     message: str,
     *,
     readers: Sequence[uuid.UUID] = (),
+    status: str = "approved",
 ) -> uuid.UUID:
     """A message in the room of a new event; ``readers`` are subscribed to it."""
     event_id = await insert_event(connection)
@@ -101,7 +105,9 @@ async def insert_chat_message(
         text("INSERT INTO chat_rooms (event_id) VALUES (:event) RETURNING id"),
         {"event": event_id},
     )
-    return await _insert_room_message(connection, room.scalar_one(), author_id, message)
+    return await _insert_room_message(
+        connection, room.scalar_one(), author_id, message, status
+    )
 
 
 async def insert_outing_chat_message(
@@ -110,6 +116,7 @@ async def insert_outing_chat_message(
     message: str,
     *,
     participants: Sequence[uuid.UUID] = (),
+    status: str = "approved",
 ) -> uuid.UUID:
     """A message in the room of a new outing; ``participants`` take part in it."""
     outing_id = await insert_outing(connection, author_id, "Sortida")
@@ -125,7 +132,9 @@ async def insert_outing_chat_message(
         text("INSERT INTO chat_rooms (outing_id) VALUES (:outing) RETURNING id"),
         {"outing": outing_id},
     )
-    return await _insert_room_message(connection, room.scalar_one(), author_id, message)
+    return await _insert_room_message(
+        connection, room.scalar_one(), author_id, message, status
+    )
 
 
 async def _insert_room_message(
@@ -133,17 +142,20 @@ async def _insert_room_message(
     room_id: uuid.UUID,
     author_id: uuid.UUID,
     message: str,
+    status: str,
 ) -> uuid.UUID:
     result = await connection.execute(
         text(
-            "INSERT INTO chat_messages (room_id, author_id, text, client_message_id)"
-            " VALUES (:room, :author, :text, :client) RETURNING id"
+            "INSERT INTO chat_messages"
+            " (room_id, author_id, text, client_message_id, moderation_status)"
+            " VALUES (:room, :author, :text, :client, :status) RETURNING id"
         ),
         {
             "room": room_id,
             "author": author_id,
             "text": message,
             "client": uuid.uuid4(),
+            "status": status,
         },
     )
     message_id: uuid.UUID = result.scalar_one()
@@ -155,6 +167,8 @@ async def insert_direct_message(
     sender_id: uuid.UUID,
     recipient_id: uuid.UUID,
     message: str,
+    *,
+    status: str = "approved",
 ) -> uuid.UUID:
     user_a, user_b = sorted((sender_id, recipient_id))  # the pair is stored ordered
     conversation = await connection.execute(
@@ -167,14 +181,15 @@ async def insert_direct_message(
     result = await connection.execute(
         text(
             "INSERT INTO direct_messages"
-            " (conversation_id, sender_id, text, client_message_id)"
-            " VALUES (:conversation, :sender, :text, :client) RETURNING id"
+            " (conversation_id, sender_id, text, client_message_id, moderation_status)"
+            " VALUES (:conversation, :sender, :text, :client, :status) RETURNING id"
         ),
         {
             "conversation": conversation.scalar_one(),
             "sender": sender_id,
             "text": message,
             "client": uuid.uuid4(),
+            "status": status,
         },
     )
     message_id: uuid.UUID = result.scalar_one()
@@ -207,15 +222,26 @@ async def insert_outing(
 
 
 async def insert_post(
-    connection: AsyncConnection, user_id: uuid.UUID, message: str
+    connection: AsyncConnection,
+    user_id: uuid.UUID,
+    message: str,
+    image_path: str | None = None,
+    *,
+    status: str = "approved",
 ) -> uuid.UUID:
     event_id = await insert_event(connection)
     result = await connection.execute(
         text(
-            "INSERT INTO posts (event_id, user_id, text)"
-            " VALUES (:event, :user, :text) RETURNING id"
+            "INSERT INTO posts (event_id, user_id, text, image_path, moderation_status)"
+            " VALUES (:event, :user, :text, :image, :status) RETURNING id"
         ),
-        {"event": event_id, "user": user_id, "text": message},
+        {
+            "event": event_id,
+            "user": user_id,
+            "text": message,
+            "image": image_path,
+            "status": status,
+        },
     )
     post_id: uuid.UUID = result.scalar_one()
     return post_id

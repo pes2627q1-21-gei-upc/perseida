@@ -56,7 +56,8 @@ async def test_tg66_an_edit_made_offline_keeps_the_client_time() -> None:
     )
 
     assert updated.updated_at == client_time
-    assert updated.edited_at == client_time
+    # TG-81: edited_at only moves when the new text is published.
+    assert updated.edited_at == post.edited_at
     assert repository.posts[post.id].text == "Editat sense connexió"
     assert repository.posts[post.id].updated_at == client_time
 

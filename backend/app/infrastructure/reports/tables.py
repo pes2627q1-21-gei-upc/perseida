@@ -81,6 +81,10 @@ class ContentReportRow(SQLModel, table=True):
     content_excerpt: str = Field(
         sa_column=Column(String(REPORT_EXCERPT_MAX_LENGTH), nullable=False)
     )
+    # Path of the image of the reported post (TG-741), same size as posts.image_path.
+    content_image_path: str | None = Field(
+        default=None, sa_column=Column(String(255), nullable=True)
+    )
     status: str = Field(sa_column=Column(String(_CLOSED_VALUE_LENGTH), nullable=False))
     created_at: datetime = Field(
         sa_column=Column(
