@@ -16,8 +16,9 @@ from app.application.shared.error_codes import (
     RATE_LIMITED,
 )
 from app.domain.shared.images import IMAGE_MAX_BYTES, IMAGE_TOO_LARGE, INVALID_IMAGE
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.stories.errors import STORY_NOT_FOUND
-from app.domain.stories.models import EventStory, StoryAuthor, StoryStatus
+from app.domain.stories.models import EventStory, StoryAuthor
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
 from app.infrastructure.stories.dependencies import StoryServiceDep
@@ -78,10 +79,11 @@ class StoryResponse(BaseModel):
     expires_at: AwareDatetime = Field(
         ..., description="Moment en què deixa de ser visible (24 h després)"
     )
-    status: StoryStatus = Field(
+    status: ModerationStatus = Field(
         ...,
         description=(
-            "Estat de moderació: `pending` només el veu l'autora; `approved`, tothom."
+            "Estat de moderació: `pending` i `in_review` només els veu l'autora; "
+            "`approved`, tothom."
         ),
     )
 

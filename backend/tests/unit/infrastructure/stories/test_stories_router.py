@@ -21,8 +21,9 @@ from app.application.stories.story_service import StoryService
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
 from app.domain.shared.images import IMAGE_MAX_BYTES, IMAGE_TOO_LARGE, INVALID_IMAGE
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.stories.errors import STORY_LIFETIME, STORY_NOT_FOUND
-from app.domain.stories.models import EventStory, StoryAuthor, StoryStatus
+from app.domain.stories.models import EventStory, StoryAuthor
 from app.domain.users.models import User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
@@ -90,7 +91,7 @@ def _story(
     author: User,
     *,
     hours_ago: float = 0,
-    status: StoryStatus = StoryStatus.PENDING,
+    status: ModerationStatus = ModerationStatus.PENDING,
 ) -> EventStory:
     story = EventStory.create(
         event_id=EVENT_ID,
@@ -383,11 +384,11 @@ async def test_tg841_an_image_part_sent_twice_is_422_like_posts(
 async def test_tg841_list_stories_is_an_object_with_the_visible_ones_newest_first() -> (
     None
 ):
-    oldest_approved = _story(OTHER, hours_ago=3, status=StoryStatus.APPROVED)
+    oldest_approved = _story(OTHER, hours_ago=3, status=ModerationStatus.APPROVED)
     own_pending = _story(ME, hours_ago=2)
-    newest_approved = _story(OTHER, hours_ago=1, status=StoryStatus.APPROVED)
+    newest_approved = _story(OTHER, hours_ago=1, status=ModerationStatus.APPROVED)
     others_pending = _story(OTHER, hours_ago=0.5)
-    expired = _story(OTHER, hours_ago=25, status=StoryStatus.APPROVED)
+    expired = _story(OTHER, hours_ago=25, status=ModerationStatus.APPROVED)
     ports = Ports(
         [oldest_approved, own_pending, newest_approved, others_pending, expired]
     )
@@ -406,7 +407,7 @@ async def test_tg841_list_stories_is_an_object_with_the_visible_ones_newest_firs
 
 
 async def test_tg841_list_stories_returns_the_contract_fields() -> None:
-    story = _story(OTHER, status=StoryStatus.APPROVED)
+    story = _story(OTHER, status=ModerationStatus.APPROVED)
     async for client, auth in _client(Ports([story])):
         response = await client.get(STORIES_OF_EVENT, headers=auth)
 
@@ -455,7 +456,7 @@ async def test_tg841_delete_own_story_is_204_and_removes_its_image() -> None:
 
 
 async def test_tg841_delete_a_story_of_another_user_is_403() -> None:
-    story = _story(OTHER, status=StoryStatus.APPROVED)
+    story = _story(OTHER, status=ModerationStatus.APPROVED)
     ports = Ports([story])
     async for client, auth in _client(ports):
         response = await client.delete(f"/api/stories/{story.id}", headers=auth)

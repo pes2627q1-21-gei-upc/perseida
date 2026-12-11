@@ -34,6 +34,7 @@ from app.infrastructure.stories.repository import SqlStoryRepository
 from app.infrastructure.users.repository import SqlUserRepository
 from tests.fakes.stories import FakeStoryRateLimiter
 from tests.integration.isolation import row_counts
+from tests.integration.moderation_queue_cleanup import queued_rows_removed
 from tests.integration.test_alembic import _alembic_config
 
 pytestmark = pytest.mark.skipif(
@@ -107,7 +108,9 @@ async def session_factory(
         async with factory() as session:
             await session.execute(text("TRUNCATE event_stories CASCADE"))
             await session.commit()
-        yield factory
+        # Saving a story queues it for moderation (TG-839): its rows go by hand.
+        async with queued_rows_removed("story"):
+            yield factory
     finally:
         async with factory() as session:
             for statement in DELETE_OWN_ROWS:

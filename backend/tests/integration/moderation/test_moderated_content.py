@@ -59,6 +59,9 @@ POST = ContentKind.POST
 CHAT = ContentKind.CHAT_MESSAGE
 DIRECT = ContentKind.DIRECT_MESSAGE
 MESSAGES = (CHAT, DIRECT)
+# The kinds these tests know how to create; the stories have their own module
+# (tests/integration/test_story_moderation.py, TG-839).
+KINDS = (POST, *MESSAGES)
 PENDING = ModerationStatus.PENDING
 APPROVED = ModerationStatus.APPROVED
 IN_REVIEW = ModerationStatus.IN_REVIEW
@@ -417,7 +420,7 @@ async def test_tg81_c7_load_of_a_missing_content_is_none(
     assert await env.content().load(_item(kind, uuid.uuid7())) is None
 
 
-@pytest.mark.parametrize("kind", list(ContentKind))
+@pytest.mark.parametrize("kind", KINDS)
 async def test_tg81_c4_hidden_content_is_still_loaded(
     kind: ContentKind, env: Env
 ) -> None:
@@ -627,7 +630,7 @@ async def test_tg81_c5_apply_resolves_a_hidden_message(
 
 
 @pytest.mark.parametrize("verdict", list(Verdict))
-@pytest.mark.parametrize("kind", list(ContentKind))
+@pytest.mark.parametrize("kind", KINDS)
 async def test_tg81_c7_apply_to_a_deleted_content_does_nothing(
     kind: ContentKind, verdict: Verdict, env: Env
 ) -> None:
@@ -649,7 +652,7 @@ async def test_tg81_c7_apply_to_a_deleted_content_does_nothing(
         assert await env.message_row(kind, content_id) is None
 
 
-@pytest.mark.parametrize("kind", list(ContentKind))
+@pytest.mark.parametrize("kind", KINDS)
 async def test_tg81_c14_apply_leaves_the_queue_to_the_worker(
     kind: ContentKind, env: Env
 ) -> None:
