@@ -79,6 +79,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0046-xat-a-la-cua-persistent-del-client|ADR-0046 Xat a la cua persistent del client]]
 - [[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent|ADR-0047 Seguiment d'usuaris]]
 - [[0048-cua-persistent-de-moderacio-amb-un-sol-worker|ADR-0048 Cua persistent de moderació amb un sol worker]]
+- [[0049-revisio-humana-de-moderacio-i-estat-rebutjat|ADR-0049 Revisió humana de moderació i estat rebutjat]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 
