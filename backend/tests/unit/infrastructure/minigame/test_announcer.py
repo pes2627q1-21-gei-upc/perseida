@@ -46,7 +46,6 @@ def _announcer(
         env.blocks,
         env.users,
         env.chat,
-        env.chat,
         env.broadcaster,
         env.push,
     )
