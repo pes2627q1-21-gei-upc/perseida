@@ -233,13 +233,15 @@ describe('a section that is open follows the change of language (TG-95 criteris 
 
   it('TG-812 Criteri 8: moderation queue, with title, type, edit tag, approve and date', async () => {
     const flagged = '2026-12-10T10:00:00Z';
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-      jsonResponse(
-        makeModerationReviewPage([
-          makeModerationReview(1, { content_type: 'post', is_edit: true, flagged_at: flagged }),
-        ]),
-      ),
-    );
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        jsonResponse(
+          makeModerationReviewPage([
+            makeModerationReview(1, { content_type: 'post', is_edit: true, flagged_at: flagged }),
+          ]),
+        ),
+      );
     const texts = {
       ca: { title: 'Revisió de moderació', type: 'Publicació', edit: 'Edició', approve: 'Aprova' },
       es: {
