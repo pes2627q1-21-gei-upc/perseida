@@ -457,6 +457,7 @@
     "REPORT_DETAILS_TOO_LONG": "Details cannot be longer than 500 characters.",
     "MODERATION_REVIEW_CONFLICT": "This content is no longer awaiting review: it was resolved, deleted or edited.",
     "MODERATION_REVIEW_NOT_FOUND": "This content is no longer in the review queue. Reload the list.",
+    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it.",
     "SESSION_UNAVAILABLE": "We can't check your session right now. Please try again in a while.",
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",

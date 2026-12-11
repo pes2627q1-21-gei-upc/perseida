@@ -11,9 +11,16 @@ import { PostForm } from './PostForm';
 import { PostItem } from './PostItem';
 import { PostModerationListener } from './PostModerationListener';
 
-/** The post, or an edit of it, waits for the verdict of the moderation (TG-81). */
+function isWaiting(status: string): boolean {
+  return status === 'pending' || status === 'in_review';
+}
+
+/** The post, or an edit of it, waits for the verdict of the moderation (TG-81, TG-812). */
 function waitsForVerdict(post: Post): boolean {
-  return post.moderation_status !== 'approved' || post.pending_revision !== null;
+  return (
+    isWaiting(post.moderation_status) ||
+    (post.pending_revision != null && isWaiting(post.pending_revision.status))
+  );
 }
 
 /**
