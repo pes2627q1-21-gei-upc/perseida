@@ -18,6 +18,7 @@ jest.mock('phosphor-react-native', () => {
     ...jest.requireActual('phosphor-react-native'),
     HourglassMedium: icon('HourglassMedium'),
     Eye: icon('Eye'),
+    Prohibit: icon('Prohibit'),
   };
 });
 
@@ -25,7 +26,9 @@ const SENT_AT = '2026-11-17T10:00:00Z';
 const TIME = new Intl.DateTimeFormat('ca', { timeStyle: 'short' }).format(new Date(SENT_AT));
 const PENDING = "S'està avaluant";
 const IN_REVIEW = 'En revisió';
+const REJECTED = 'Rebutjat';
 const ONLY_YOU = "Només tu el veus fins que s'aprovi";
+const ONLY_YOU_REJECTED = 'Només tu el veus';
 const HIDDEN = { includeHiddenElements: true };
 
 function messageItem(status: ModerationStatus, mine: boolean): MessageItem {
@@ -84,6 +87,20 @@ describe('tg81 MessageBubble: the author sees the moderation status of her messa
       );
     },
   );
+
+  it('tg812 bubble: mine rejected says «Rebutjat» with Prohibit and is read as only she sees it', async () => {
+    const item = messageItem('rejected', true);
+    await render(<MessageBubble item={item} />);
+
+    expect(screen.getByText(REJECTED, HIDDEN)).toBeTruthy();
+    expect(icons('Prohibit')).toHaveLength(1);
+    expect(icons('HourglassMedium')).toHaveLength(0);
+    expect(icons('Eye')).toHaveLength(0);
+    expect(bubble(item.key)).toHaveProp(
+      'accessibilityLabel',
+      `Tu, ${TIME}: Missatge 1. ${REJECTED}. ${ONLY_YOU_REJECTED}`,
+    );
+  });
 
   it('tg81 bubble: mine approved shows no status and is read as before', async () => {
     const item = messageItem('approved', true);
