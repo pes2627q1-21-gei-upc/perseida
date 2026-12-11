@@ -1,6 +1,6 @@
 """Migration of the human review of moderation against PostgreSQL (TG-812, cycle C).
 
-The revision after ``a7c41e9b3d52`` lets the content tables and the pending revision
+The revision after ``fb3bfbf37a59`` lets the content tables and the pending revision
 of a post be ``rejected`` and adds ``moderation_review``: one row per content
 version that a moderator has to decide (no foreign key to the content, like
 ``moderation_queue``; only ``resolved_by`` points at ``users``). The content that is
@@ -41,7 +41,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 NEW_REVISION = "c5e8a1f3d927"
-PREVIOUS_HEAD = "a7c41e9b3d52"
+PREVIOUS_HEAD = "fb3bfbf37a59"
 
 CONTENT_TYPES = ("chat_message", "direct_message", "post")
 CONTENT_A = "00000000-0000-4000-8000-0000000812aa"
