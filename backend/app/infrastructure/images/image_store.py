@@ -1,5 +1,7 @@
-"""Images of the posts on the local media volume (TG-96, ADR-0009).
+"""Images of the posts (TG-96) and of the 24-hour stories (TG-68) on the local media
+volume (ADR-0009).
 
+Each store keeps its files in its own folder of the volume (``posts``, ``stories``).
 nginx-proxy-manager serves the volume at ``/media/``; the API only writes to it.
 Every upload is decoded and encoded again, so what is stored is always a plain
 JPEG or PNG made here: no metadata (EXIF, GPS) and no bytes of the original.
@@ -8,6 +10,7 @@ JPEG or PNG made here: no metadata (EXIF, GPS) and no bytes of the original.
 import asyncio
 import os
 import uuid
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -16,14 +19,13 @@ from PIL import Image, ImageOps
 
 from app.application.shared.error_codes import MEDIA_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
-from app.domain.posts.errors import INVALID_IMAGE, POST_IMAGE_MAX_SIDE
 from app.domain.shared.errors import ValidationError
+from app.domain.shared.images import IMAGE_MAX_SIDE, INVALID_IMAGE
 
 _FORMATS = ("JPEG", "PNG", "WEBP")
 # Far above any photo of a phone (50 MP); refuses decompression bombs before decoding.
 _MAX_PIXELS = 60_000_000
 _JPEG_QUALITY = 85
-_FOLDER = "posts"
 _OPAQUE = 255
 
 
@@ -50,7 +52,7 @@ def _reencode(data: bytes) -> tuple[bytes, str]:
             upload.load()
             # The photo is turned as the camera said before its EXIF is dropped.
             image = ImageOps.exif_transpose(upload)
-            image.thumbnail((POST_IMAGE_MAX_SIDE, POST_IMAGE_MAX_SIDE))
+            image.thumbnail((IMAGE_MAX_SIDE, IMAGE_MAX_SIDE))
             out = BytesIO()
             if _is_transparent(image):
                 image.convert("RGBA").save(out, format="PNG", optimize=True)
@@ -72,15 +74,32 @@ def _write(target: Path, data: bytes) -> None:
     os.replace(partial, target)
 
 
-class LocalImageStore:
-    """PostImageStore on a folder of the server: the ``media_data`` volume."""
+def _list_older_than(root: Path, folder: str, cutoff: datetime) -> list[str]:
+    directory = root / folder
+    if not directory.exists():
+        return []
+    limit = cutoff.timestamp()
+    return [
+        f"{folder}/{entry.name}"
+        for entry in directory.iterdir()
+        # ``.part`` files are uploads still being written.
+        if entry.suffix != ".part" and entry.is_file() and entry.stat().st_mtime < limit
+    ]
 
-    def __init__(self, root: Path) -> None:
+
+class LocalImageStore:
+    """PostImageStore and StoryImageStore on the ``media_data`` volume.
+
+    The files go under ``folder`` inside ``root``.
+    """
+
+    def __init__(self, root: Path, folder: str = "posts") -> None:
         self._root = root
+        self._folder = folder
 
     async def save(self, data: bytes) -> str:
         encoded, extension = await asyncio.to_thread(_reencode, data)
-        path = f"{_FOLDER}/{uuid.uuid7()}.{extension}"
+        path = f"{self._folder}/{uuid.uuid7()}.{extension}"
         try:
             await asyncio.to_thread(_write, self._root / path, encoded)
         except OSError as exc:
@@ -108,5 +127,13 @@ class LocalImageStore:
             return await asyncio.to_thread(target.read_bytes)
         except FileNotFoundError:
             return None
+        except OSError as exc:
+            raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc
+
+    async def list_older_than(self, cutoff: datetime) -> list[str]:
+        try:
+            return await asyncio.to_thread(
+                _list_older_than, self._root, self._folder, cutoff
+            )
         except OSError as exc:
             raise ExternalServiceError(MEDIA_UNAVAILABLE) from exc

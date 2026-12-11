@@ -152,6 +152,7 @@ APScheduler (`AsyncIOScheduler`) s'executa dins del procés de l'API: s'inicia a
 | `SCHEDULER_ENABLED` | `true` | amb `false` no s'inicia el planificador ni apareix a `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | fus horari IANA del planificador |
 | `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | segons entre execucions de la tasca de recordatoris d'esdeveniments (> 0) |
+| `STORIES_PURGE_INTERVAL_SECONDS` | `900` | segons entre execucions de la purga de les publicacions de 24 h caducades (> 0) |
 
 **Registrar una tasca** (l'únic lloc): afegeix una línia a `register_jobs` de `app/infrastructure/scheduler/jobs.py`, amb el port `JobScheduler` (`app/domain/scheduler/ports.py`):
 
@@ -367,6 +368,8 @@ La tasca `event-notifications` (registrada a `register_jobs`, `app/infrastructur
 - **Una vegada:** cada avís es reclama a `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) abans d'enviar-lo; un enviament fallit, o que no arriba a cap dispositiu, es marca `failed` i no es reintenta.
 - **Esdeveniments:** la tasca els llegeix amb `EventService.upcoming(7)`, amb el mateix cache de Redis i TTL que l'API (no crida les fonts més sovint).
 - **Endpoint de prova:** `POST /api/admin/events/{event_id}/push-test` (rol admin) envia l'avís només als dispositius de l'administrador que crida, en el seu idioma i amb l'antelació que toca ara (o 1 dia), i no registra res. Respon 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
+
+La tasca `stories-purge` executa `StoryService.purge_expired()` cada `STORIES_PURGE_INTERVAL_SECONDS` segons (`900` per defecte, ha de ser > 0): esborra les publicacions de 24 h caducades, sigui quin sigui el seu estat, i la seva imatge; si la imatge no es pot esborrar, la publicació es conserva i la propera execució ho torna a provar (TG-68).
 
 ## Quiz diari
 

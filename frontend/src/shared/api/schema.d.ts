@@ -918,6 +918,50 @@ export interface paths {
     patch: operations['update_post'];
     trace?: never;
   };
+  '/api/events/{event_id}/stories': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Publicacions de 24 hores d'un esdeveniment
+     * @description Llista les publicacions no caducades de l'esdeveniment que la usuària pot veure (les aprovades i les seves pendents), de la més nova a la més antiga.
+     */
+    get: operations['list_event_stories'];
+    put?: never;
+    /**
+     * Publica una imatge de 24 hores en un esdeveniment
+     * @description Crea una publicació efímera de la usuària de la sessió amb la imatge del camp `image` (`multipart/form-data`), que el servidor redimensiona i torna a codificar sense metadades. Queda pendent de moderació (només la veu l'autora) i caduca 24 hores després.
+     */
+    post: operations['create_event_story'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/stories/{story_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Esborra una publicació de 24 hores pròpia
+     * @description Esborra la publicació i la seva imatge. Només ho pot fer l'autora, i només mentre no ha caducat. Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
+     */
+    delete: operations['delete_story'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/reports': {
     parameters: {
       query?: never;
@@ -3352,6 +3396,65 @@ export interface components {
      * @enum {string}
      */
     SpaceType: 'library' | 'cafe' | 'other';
+    /** StoryAuthorResponse */
+    StoryAuthorResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'autora
+       */
+      id: string;
+      /**
+       * Name
+       * @description Nom del perfil de l'autora; `null` si no en té. Mai és el correu: l'app hi posa un nom genèric.
+       */
+      name: string | null;
+    };
+    /** StoryListResponse */
+    StoryListResponse: {
+      /**
+       * Stories
+       * @description Les visibles ara, de la més nova a la més antiga
+       */
+      stories: components['schemas']['StoryResponse'][];
+    };
+    /** StoryResponse */
+    StoryResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de la publicació
+       */
+      id: string;
+      /**
+       * Image Url
+       * @description Ruta de la imatge (`/media/stories/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini.
+       */
+      image_url: string;
+      author: components['schemas']['StoryAuthorResponse'];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Expires At
+       * Format: date-time
+       * @description Moment en què deixa de ser visible (24 h després)
+       */
+      expires_at: string;
+      /** @description Estat de moderació: `pending` només el veu l'autora; `approved`, tothom. */
+      status: components['schemas']['StoryStatus'];
+    };
+    /**
+     * StoryStatus
+     * @description Moderation state of a story.
+     *
+     *     Provisional: it will be replaced by a shared ``ModerationStatus`` when the
+     *     moderation of TG-81 provides one.
+     * @enum {string}
+     */
+    StoryStatus: 'pending' | 'approved' | 'in_review';
     /** StreakResponse */
     StreakResponse: {
       /**
@@ -6721,6 +6824,251 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_event_stories: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les publicacions visibles. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoryListResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador d'esdeveniment invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions: més de 600 peticions per minut entre tots els clients (`RATE_LIMITED`, comptador compartit del proxy), amb una ràfega de 100; la capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  create_event_story: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description Imatge: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image: string;
+        };
+      };
+    };
+    responses: {
+      /** @description La publicació creada. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoryResponse'];
+        };
+      };
+      /** @description El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La imatge passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`), o el formulari no porta només el fitxer `image` (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa publicacions (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `STORIES_CREATE_RATE_LIMIT` i `STORIES_CREATE_RATE_LIMIT_WINDOW_SECONDS`), o bé més de 600 peticions per minut entre tots els clients (`RATE_LIMITED`, comptador compartit del proxy), amb una ràfega de 100; la capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  delete_story: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        story_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Publicació esborrada. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`), o la publicació no és de la usuària de la sessió (`FORBIDDEN`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació no existeix o ha caducat (`STORY_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador de publicació invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté. */
       503: {
         headers: {
           [name: string]: unknown;

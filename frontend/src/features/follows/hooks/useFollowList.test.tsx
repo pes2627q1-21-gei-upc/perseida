@@ -105,7 +105,10 @@ describe('useFollowList (TG-62)', () => {
     });
 
     expect(requests()).toEqual(['/api/users/u1/followers?', '/api/users/u1/followers?c2']);
-    expect(result.current.items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+    // The page is waited for: under load the request may end before the page is shown.
+    await waitFor(() =>
+      expect(result.current.items.map((item) => item.id)).toEqual(['a', 'b', 'c']),
+    );
     expect(result.current.hasNextPage).toBe(true);
   });
 

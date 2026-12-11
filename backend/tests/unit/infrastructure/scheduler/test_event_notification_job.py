@@ -12,6 +12,7 @@ from app.application.notifications.event_notification_service import (
     EventNotificationService,
     RunSummary,
 )
+from app.application.stories.story_service import StoryService
 from app.infrastructure.scheduler.config import SchedulerSettings
 from app.infrastructure.scheduler.jobs import register_jobs
 
@@ -77,10 +78,12 @@ async def test_tg75_register_jobs_adds_the_event_notifications_job() -> None:
     register_jobs(
         scheduler,
         cast(EventNotificationService, notifications),
+        cast(StoryService, object()),
         interval_seconds=90,
+        stories_purge_interval_seconds=900,
     )
 
-    assert [(name, seconds) for name, _, seconds in scheduler.jobs] == [
+    assert [(name, seconds) for name, _, seconds in scheduler.jobs][:1] == [
         ("event-notifications", 90)
     ]
     assert notifications.runs == 0
