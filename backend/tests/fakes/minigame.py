@@ -4,7 +4,8 @@ from collections.abc import Iterable, Sequence
 from app.application.shared.error_codes import DATABASE_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.minigame.models import Challenge, MinigameQuestion, MinigameTopic, Play
-from app.domain.minigame.ports import MinigameStats
+from app.domain.minigame.ports import FinishedPlay, MinigameStats
+from app.domain.minigame.rules import beats_record
 
 
 class FakeQuestionBank:
@@ -49,16 +50,19 @@ class InMemoryChallengeRepository:
         return play
 
     async def finish_play(
-        self, challenge_id: uuid.UUID, play: Play, *, record_beaten: bool
-    ) -> bool:
+        self, challenge_id: uuid.UUID, play: Play
+    ) -> FinishedPlay | None:
         challenge = self.challenges[challenge_id]
         stored = challenge.play_of(play.user_id)
         if stored is None or stored.finished:
-            return False
+            return None
+        # Like the real one: the record is read when the play is stored.
+        previous_best = (await self.stats(play.user_id)).best_score
+        record_beaten = beats_record(previous_best, play.score or 0)
         plays = tuple(play if p.user_id == play.user_id else p for p in challenge.plays)
         self.challenges[challenge_id] = challenge.model_copy(update={"plays": plays})
         self.records_beaten[(challenge_id, play.user_id)] = record_beaten
-        return True
+        return FinishedPlay(previous_best=previous_best, record_beaten=record_beaten)
 
     async def stats(self, user_id: uuid.UUID) -> MinigameStats:
         scores: list[int] = []
