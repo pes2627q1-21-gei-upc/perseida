@@ -76,7 +76,7 @@ function rowStyles({ spacing, colors, typography, radii }: Theme, wide: boolean)
       borderColor: colors.surface.glassBorder,
       backgroundColor: colors.surface.glassSolid,
     },
-    kind: { minWidth: wide ? 150 : undefined, gap: spacing.xs },
+    kind: { flexBasis: wide ? spacing.xxl * 4 : undefined, gap: spacing.xs },
     body: { flex: wide ? 1 : undefined, gap: spacing.xs },
     date: { ...typography.caption, color: colors.text.secondary },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
