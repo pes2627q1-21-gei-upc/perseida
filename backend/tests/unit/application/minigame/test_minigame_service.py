@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app.application.shared.errors import ExternalServiceError
 from app.application.minigame.minigame_service import (
     MINIGAME_CHALLENGE_SENT,
     MINIGAME_NO_CONVERSATION,
@@ -16,6 +15,7 @@ from app.application.minigame.minigame_service import (
     ChallengeStatus,
     MinigameService,
 )
+from app.application.shared.errors import ExternalServiceError
 from app.domain.minigame.models import (
     CHALLENGE_TTL,
     MINIGAME_ALREADY_PLAYED,

@@ -292,13 +292,19 @@ async def test_c4_the_record_is_decided_when_the_play_is_stored(
         None,
         False,
     )
-    assert lower is not None and (lower.previous_best, lower.record_beaten) == (6, False)
-    assert higher is not None and (higher.previous_best, higher.record_beaten) == (6, True)
+    assert lower is not None and (lower.previous_best, lower.record_beaten) == (
+        6,
+        False,
+    )
+    assert higher is not None and (higher.previous_best, higher.record_beaten) == (
+        6,
+        True,
+    )
 
 
-
-
-async def test_c4_two_plays_of_a_player_at_once_never_both_beat_the_old_record() -> None:
+async def test_c4_two_plays_of_a_player_at_once_never_both_beat_the_old_record() -> (
+    None
+):
     # Review of PR #279: separate connections that commit, so the two plays really
     # race; without the lock both compared with the old record and both beat it.
     engine = create_async_engine(DatabaseSettings().database_url)

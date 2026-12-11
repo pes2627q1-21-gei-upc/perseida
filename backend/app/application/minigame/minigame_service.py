@@ -231,7 +231,9 @@ class MinigameService:
         if stored is None:
             raise ConflictError(MINIGAME_ALREADY_PLAYED, "Already played")
         score = play.score or 0
-        best = score if stored.previous_best is None else max(stored.previous_best, score)
+        best = (
+            score if stored.previous_best is None else max(stored.previous_best, score)
+        )
         # Stored: from here on nothing fails the request. Read again: the other
         # player may have finished at the same time.
         current = await self._reread(finished)
