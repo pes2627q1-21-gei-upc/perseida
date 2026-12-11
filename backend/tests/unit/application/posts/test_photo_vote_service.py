@@ -190,7 +190,9 @@ async def test_tg67_a_best_photo_deleted_between_the_two_reads_gives_none() -> N
     assert posts.posts  # the votes still point to a post the other read found
 
 
-@pytest.mark.parametrize("status", [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW])
+@pytest.mark.parametrize(
+    "status", [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+)
 async def test_tg67_a_photo_moderation_has_not_approved_cannot_be_voted_nor_counts(
     status: ModerationStatus,
 ) -> None:

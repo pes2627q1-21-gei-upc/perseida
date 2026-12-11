@@ -906,7 +906,7 @@ export interface paths {
     post?: never;
     /**
      * Esborra una publicació pròpia
-     * @description Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
+     * @description Esborra la publicació, la seva imatge i els seus vots. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
      */
     delete: operations['delete_post'];
     options?: never;
@@ -957,6 +957,50 @@ export interface paths {
      * @description Esborra la publicació i la seva imatge. Només ho pot fer l'autora, i només mentre no ha caducat. Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
      */
     delete: operations['delete_story'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/events/{event_id}/photo-vote': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Vota la millor foto d'un esdeveniment
+     * @description Desa el vot de la usuària de la sessió. Té un vot per esdeveniment: si ja n'havia votat una altra, el vot s'hi mou. Tornar a votar la mateixa foto no canvia res.
+     */
+    put: operations['vote_event_photo'];
+    post?: never;
+    /**
+     * Retira el vot de la millor foto
+     * @description Treu el vot de la usuària en l'esdeveniment; si no en tenia, no fa res.
+     */
+    delete: operations['withdraw_event_photo_vote'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/events/{event_id}/best-photo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Millor foto d'un esdeveniment
+     * @description La foto amb més vots; si n'hi ha diverses empatades, la més antiga. Les publicacions ocultes per moderació no compten.
+     */
+    get: operations['get_event_best_photo'];
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1673,6 +1717,11 @@ export interface components {
        * @description Aproximacions dels propers 10 anys a 0,2 ua o menys
        */
       approaches: components['schemas']['CloseApproachResponse'][];
+    };
+    /** BestPhotoResponse */
+    BestPhotoResponse: {
+      /** @description La publicació amb la foto més votada (la més antiga si hi ha empat), amb els seus vots; `null` si cap foto no té vots. */
+      post: components['schemas']['PostResponse'] | null;
     };
     /** ChallengeRequest */
     ChallengeRequest: {
@@ -2828,6 +2877,15 @@ export interface components {
        */
       client_updated_at?: string | null;
     };
+    /** PhotoVoteRequest */
+    PhotoVoteRequest: {
+      /**
+       * Post Id
+       * Format: uuid
+       * @description Publicació amb foto que es vota
+       */
+      post_id: string;
+    };
     /**
      * Platform
      * @description Operating system of the device that receives the push notifications.
@@ -2895,6 +2953,16 @@ export interface components {
        * @description Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96).
        */
       image_url: string | null;
+      /**
+       * Votes Count
+       * @description Vots per a la millor foto de l'esdeveniment (TG-67); 0 sense foto
+       */
+      votes_count: number;
+      /**
+       * Voted By Me
+       * @description La usuària de la sessió ha votat aquesta foto (TG-67)
+       */
+      voted_by_me: boolean;
       /** @description Estat de moderació de `text` (TG-81) */
       moderation_status: components['schemas']['ModerationStatus'];
       /** @description Edició d'una publicació aprovada encara no publicada; només la rep l'autora, per a la resta sempre `null` (TG-81). */
@@ -7095,6 +7163,216 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  vote_event_photo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PhotoVoteRequest'];
+      };
+    };
+    responses: {
+      /** @description Vot desat. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`), o la publicació no existeix o està oculta (`POST_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació és d'un altre esdeveniment (`PHOTO_VOTE_WRONG_EVENT`), no té foto (`PHOTO_VOTE_NO_IMAGE`) o és de la usuària (`PHOTO_VOTE_OWN_POST`), o el cos és mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  withdraw_event_photo_vote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Vot retirat. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_event_best_photo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La millor foto, o `null`. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BestPhotoResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;

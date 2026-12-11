@@ -97,9 +97,9 @@ from app.infrastructure.observation_zones.router import (
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
-from app.infrastructure.posts.photo_votes_router import router as photo_votes_router
 from app.infrastructure.posts.config import PostsSettings
 from app.infrastructure.posts.moderated_content import SqlModeratedPosts
+from app.infrastructure.posts.photo_votes_router import router as photo_votes_router
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
