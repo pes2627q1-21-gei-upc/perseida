@@ -211,4 +211,33 @@ describe('ModerationQueue (TG-812 criteris 2, 3, 4 i 8)', () => {
     ).toBeTruthy();
     expect(screen.getByText('Contingut en revisió 1')).toBeTruthy();
   });
+
+  it('does not offer retry on non-retryable 403 load error', async () => {
+    mockApi(() => problemResponse(403, 'INSUFFICIENT_ROLE'));
+
+    await renderQueue();
+
+    expect(await screen.findByText('El teu rol no permet fer aquesta acció.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+  });
+
+  it('shows 404 error on resolve and clears resolution feedback when changing filter', async () => {
+    mockApi((call) => {
+      if (call.method === 'GET') {
+        return jsonResponse(makeModerationReviewPage([makeModerationReview(1)]));
+      }
+      return problemResponse(404, 'MODERATION_REVIEW_NOT_FOUND');
+    });
+
+    await renderQueue();
+    await screen.findByText('Contingut en revisió 1');
+
+    await fireEvent.press(screen.getByRole('button', { name: APPROVE }));
+    const notFoundText =
+      'Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista.';
+    expect(await screen.findByText(notFoundText)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Publicació' }));
+    await waitFor(() => expect(screen.queryByText(notFoundText)).toBeNull());
+  });
 });

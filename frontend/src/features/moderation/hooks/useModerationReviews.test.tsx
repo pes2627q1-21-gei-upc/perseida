@@ -94,6 +94,22 @@ describe('useModerationReviews (TG-812 criteri 2)', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(calls).toBe(2);
+
+    calls = 0;
+    mockFetch(() => {
+      calls += 1;
+      return problemResponse(403, 'INSUFFICIENT_ROLE');
+    });
+
+    const { result: forbidden } = await renderHook(
+      () => useModerationReviews({ contentType: 'post' }),
+      {
+        wrapper,
+      },
+    );
+
+    await waitFor(() => expect(forbidden.current.isError).toBe(true));
+    expect(calls).toBe(1);
   });
 });
 
