@@ -27,6 +27,7 @@ Criteri 3 de TG-68: la foto nova entra a la cua de TG-81 i s'avalua només per l
 
 - Substituir ara `StoryStatus` per `ModerationStatus` (opció «a», aprovada per la persona responsable).
 - No fer l'avís en directe a l'app: la trama `moderation.status` de tipus `story` s'envia, però l'app la descarta i l'estat es veu en recarregar.
+- Review de la PR #299: amb la moderació apagada a producció, les fotos s'aproven sense avaluar. Risc acceptat per la persona responsable (opció «A»): es tracten igual que les publicacions; queda anotat a [[model-de-domini#Publicacions de 24 h (implementat al backend)]].
 - Cap ADR nova: s'han seguit els passos de [[0048-cua-persistent-de-moderacio-amb-un-sol-worker]], que s'ha actualitzat.
 
 ## Canvis al vault
