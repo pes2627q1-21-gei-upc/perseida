@@ -8,6 +8,13 @@ describe('PANEL_SECTIONS (TG-78 TG-691)', () => {
       roles: ['admin'],
     });
   });
+
+  it('registers the moderation review section for moderators and admins (TG-812)', () => {
+    expect(PANEL_SECTIONS).toContainEqual({
+      href: '/panel/moderation',
+      titleKey: 'admin.moderation.title',
+    });
+  });
 });
 
 describe('sectionsFor (TG-78 TG-691)', () => {
