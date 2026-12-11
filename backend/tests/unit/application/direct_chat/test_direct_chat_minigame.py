@@ -29,7 +29,6 @@ def service(env: DirectChatHarness) -> DirectChatService:
         env.blocks,
         env.users,
         env.chat,
-        env.chat,
         env.broadcaster,
         env.push,
     )
@@ -62,7 +61,6 @@ async def test_tg97_the_server_text_skips_the_rate_limit_and_the_moderation(
     env: DirectChatHarness, service: DirectChatService
 ) -> None:
     env.chat.allowed = False
-    env.chat.approved = False
 
     message = await service.post_minigame_message(
         ALICE,
@@ -73,8 +71,8 @@ async def test_tg97_the_server_text_skips_the_rate_limit_and_the_moderation(
     )
 
     assert message is not None
+    assert message.moderation_status is ModerationStatus.APPROVED
     assert "rate" not in env.log
-    assert "moderate" not in env.log
 
 
 async def test_tg97_a_retry_does_not_post_the_message_twice(
