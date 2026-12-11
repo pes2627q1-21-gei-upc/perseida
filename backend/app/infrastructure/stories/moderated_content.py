@@ -8,7 +8,12 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
+from app.domain.moderation.models import (
+    ContentOutcome,
+    ModeratedRef,
+    ModerationTarget,
+    QueueItem,
+)
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.infrastructure.stories.repository import to_domain
 from app.infrastructure.stories.tables import StoryRow
@@ -70,9 +75,9 @@ class SqlModeratedStories:
                 .execution_options(synchronize_session=False)
             )
 
-    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+    async def outcome(self, ref: ModeratedRef) -> ContentOutcome | None:
         async with self._session_factory() as session:
-            row = await session.get(StoryRow, item.content_id)
+            row = await session.get(StoryRow, ref.content_id)
         if row is None:
             return None
         return ContentOutcome(

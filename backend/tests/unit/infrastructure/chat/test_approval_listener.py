@@ -16,7 +16,11 @@ import pytest
 from app.application.chat.chat_service import ApprovedMessagePublisher
 from app.application.shared.errors import ExternalServiceError
 from app.domain.chat.models import ChatAuthor, ChatMessage
-from app.domain.moderation.models import ContentKind, QueueItem
+
+# The module is imported, not ``ModeratedRef``: while it is missing (TG-812), each
+# test fails on its own instead of breaking the collection.
+from app.domain.moderation import models as moderation_models
+from app.domain.moderation.models import ContentKind
 from app.domain.moderation.ports import ApprovedContentListener
 from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat.approval_listener import ChatApprovalListener
@@ -47,15 +51,9 @@ def _approved(env: ChatFakes) -> ChatMessage:
     return message
 
 
-def _item(kind: ContentKind, content_id: uuid.UUID) -> QueueItem:
-    return QueueItem(
-        id=7,
-        kind=kind,
-        content_id=content_id,
-        version=1,
-        attempts=0,
-        next_attempt_at=datetime.now(UTC),
-    )
+def _item(kind: ContentKind, content_id: uuid.UUID) -> moderation_models.ModeratedRef:
+    # TG-812: the listener is told a ModeratedRef, not the item of the queue.
+    return moderation_models.ModeratedRef(kind=kind, content_id=content_id, version=1)
 
 
 def test_tg81_t5_it_is_an_approved_content_listener(

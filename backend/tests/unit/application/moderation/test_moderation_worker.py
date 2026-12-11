@@ -120,10 +120,10 @@ async def test_tg81_an_allowed_text_is_applied_and_then_completed() -> None:
     # TG-81 (#711): the approval is announced after apply and before complete
     assert setup.log == [
         f"apply:{item.id}:allow",
-        f"approved:{item.id}",
+        f"approved:{item.content_id}",
         f"complete:{item.id}",
     ]
-    assert setup.listener.items == [item]
+    assert setup.listener.refs == [item.ref]
     assert setup.queue.items == {}
 
 
@@ -170,7 +170,7 @@ async def test_tg81_an_allowed_text_takes_the_verdict_of_its_image(
     assert setup.images.read_paths == [IMAGE_PATH]
     assert evaluator.evaluated_images == [IMAGE]
     # TG-81 (#711): only an approval is announced
-    announced = [f"approved:{item.id}"] if expected is Verdict.ALLOW else []
+    announced = [f"approved:{item.content_id}"] if expected is Verdict.ALLOW else []
     assert setup.log == [
         f"apply:{item.id}:{expected.value}",
         *announced,
@@ -308,10 +308,10 @@ async def test_tg81_with_moderation_off_everything_is_allowed_without_reading() 
     # TG-81 (#711): moderation off approves, so the approval is announced too
     assert setup.log == [
         f"apply:{item.id}:allow",
-        f"approved:{item.id}",
+        f"approved:{item.content_id}",
         f"complete:{item.id}",
     ]
-    assert setup.listener.items == [item]
+    assert setup.listener.refs == [item.ref]
 
 
 async def test_tg81_items_are_processed_one_by_one_in_queue_order() -> None:
@@ -439,7 +439,7 @@ async def test_tg81_a_failed_complete_after_the_verdict_loses_nothing() -> None:
 
     assert setup.log == [
         f"apply:{item.id}:allow",
-        f"approved:{item.id}",
+        f"approved:{item.content_id}",
         f"fail:{item.id}",
     ]
     postponed = setup.queue.items[item.id]
@@ -456,7 +456,7 @@ async def test_tg81_a_failed_complete_after_the_verdict_loses_nothing() -> None:
     assert setup.evaluator is not None
     assert setup.evaluator.evaluated_texts == [TEXT]
     # TG-81 (#711): already resolved on the second take, so announced only once
-    assert setup.listener.items == [item]
+    assert setup.listener.refs == [item.ref]
 
 
 @pytest.mark.parametrize("attempts", [LIMIT - 1, LIMIT + 10])
@@ -504,7 +504,12 @@ async def test_tg81_at_the_limit_a_review_that_cannot_be_saved_waits_5_minutes(
         ("apply", ["fail:{id}"]),
         (
             "complete",
-            ["apply:{id}:allow", "approved:{id}", "apply:{id}:flagged", "fail:{id}"],
+            [
+                "apply:{id}:allow",
+                "approved:{content_id}",
+                "apply:{id}:flagged",
+                "fail:{id}",
+            ],
         ),
     ],
 )
@@ -519,7 +524,9 @@ async def test_tg81_an_external_error_outside_the_service_counts_to_the_limit(
     with caplog.at_level(logging.DEBUG):
         assert await setup.worker().process_next() is True
 
-    assert setup.log == [step.format(id=item.id) for step in steps]
+    assert setup.log == [
+        step.format(id=item.id, content_id=item.content_id) for step in steps
+    ]
     assert "postponed" not in caplog.text
     if source != "load":
         postponed = setup.queue.items[item.id]
@@ -595,7 +602,7 @@ async def test_tg81_a_new_worker_finishes_what_the_previous_one_left() -> None:
 
     assert setup.log == [
         f"apply:{item.id}:allow",
-        f"approved:{item.id}",
+        f"approved:{item.content_id}",
         f"complete:{item.id}",
     ]
     assert setup.queue.items == {}
@@ -684,7 +691,7 @@ async def test_tg81_run_sleeps_only_when_there_is_no_progress() -> None:
         await worker.run()
 
     assert len(setup.content.applied) == 2
-    assert len(setup.listener.items) == 2
+    assert len(setup.listener.refs) == 2
     assert sleeper.calls == [POLL]
     assert setup.queue.claims == 3
 
@@ -748,10 +755,10 @@ async def test_tg81_t5_an_approved_item_is_announced_before_it_is_completed(
 
     assert await setup.worker().process_next() is True
 
-    assert setup.listener.items == [item]
+    assert setup.listener.refs == [item.ref]
     assert setup.log == [
         f"apply:{item.id}:allow",
-        f"approved:{item.id}",
+        f"approved:{item.content_id}",
         f"complete:{item.id}",
     ]
 
@@ -791,7 +798,7 @@ async def test_tg81_t5_nothing_but_an_approval_is_announced(case: str) -> None:
 
     assert await setup.worker().process_next() is True
 
-    assert setup.listener.items == []
+    assert setup.listener.refs == []
     assert not any(step.startswith("approved:") for step in setup.log)
 
 
@@ -814,7 +821,7 @@ async def test_tg81_t5_a_failing_listener_never_holds_back_the_item(
 
     assert setup.log == [
         f"apply:{item.id}:allow",
-        f"approved:{item.id}",
+        f"approved:{item.content_id}",
         f"complete:{item.id}",
     ]
     assert setup.queue.items == {}

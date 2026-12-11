@@ -9,11 +9,16 @@ from app.domain.moderation.models import (
     ContentKind,
     ContentOutcome,
     ImageEvaluation,
+    ModeratedRef,
     ModerationTarget,
     QueueItem,
+    ResolvedReview,
+    ReviewCursor,
+    ReviewPage,
     TextEvaluation,
     Verdict,
 )
+from app.domain.shared.moderation import ReviewDecision
 
 
 class ContentEvaluator(Protocol):
@@ -98,10 +103,10 @@ class ModeratedContent(Protocol):
         by the evaluator to a flagged text; None for any other verdict (TG-812)."""
         ...
 
-    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+    async def outcome(self, ref: ModeratedRef) -> ContentOutcome | None:
         """The author of the content and its effective status (that of the pending
         revision of a post, if it has one); None if the content no longer exists or is
-        another version of that item. It lets the author be told the verdict without
+        another version than ``ref``. It lets the author be told the verdict without
         the notifier knowing the tables of any module."""
         ...
 
@@ -119,17 +124,49 @@ class StoredImages(Protocol):
 
 
 class ApprovedContentListener(Protocol):
-    """Told of the content the worker approves (TG-81); best effort."""
+    """Told of the content approved by the worker (TG-81) or by a moderator
+    (TG-812); best effort."""
 
-    async def approved(self, item: QueueItem) -> None:
-        """Content approved by the worker; best effort."""
+    async def approved(self, ref: ModeratedRef) -> None:
+        """Content version approved; best effort."""
         ...
 
 
 class ModerationStatusNotifier(Protocol):
-    """Tells the author the verdict of her content (TG-81); best effort."""
+    """Tells the author the verdict of her content (TG-81, TG-812); best effort."""
 
-    async def resolved(self, item: QueueItem) -> None:
-        """The worker applied a verdict to ``item``; tell its author the
+    async def resolved(self, ref: ModeratedRef) -> None:
+        """A verdict or a decision was applied to ``ref``; tell its author the
         effective status, if any is still to tell."""
+        ...
+
+
+class ModerationReviews(Protocol):
+    """The reviews a moderator decides (TG-812)."""
+
+    async def page(
+        self, kind: ContentKind | None, after: ReviewCursor | None, limit: int
+    ) -> ReviewPage:
+        """Open reviews still in review at their version, oldest first by
+        ``(flagged_at, id)``, of ``kind`` (any if None), after ``after``, at most
+        ``limit``; ``next_cursor`` is None on the last page."""
+        ...
+
+    async def resolve(
+        self,
+        review_id: int,
+        decision: ReviewDecision,
+        *,
+        moderator_id: uuid.UUID,
+        now: AwareDatetime,
+    ) -> ResolvedReview:
+        """Apply ``decision`` to the content and close the review, in one
+        transaction, by ``moderator_id`` at ``now``.
+
+        Raises:
+            NotFoundError: MODERATION_REVIEW_NOT_FOUND if there is no such review.
+            ConflictError: MODERATION_REVIEW_CONFLICT if the review is already
+                resolved, or its content is gone, is of another version or is no
+                longer in review; nothing changes.
+        """
         ...
