@@ -506,7 +506,8 @@
     "INVALID_IMAGE": "La imagen no es válida. Elige una foto JPEG, PNG o WebP.",
     "IMAGE_TOO_LARGE": "La imagen puede ocupar como máximo 5 MB.",
     "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato.",
-    "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa."
+    "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa.",
+    "STORY_NOT_FOUND": "Esta foto ya no está disponible."
   },
   "events": {
     "category": {
@@ -1096,6 +1097,38 @@
       "longitude": "Longitud",
       "useCoordinates": "Elige estas coordenadas",
       "invalidCoordinates": "La latitud debe estar entre −90 y 90, y la longitud entre −180 y 180."
+    }
+  },
+  "stories": {
+    "viewer": {
+      "close": "Cerrar",
+      "closeLabel": "Cerrar la foto",
+      "inReview": "Se está revisando: solo la ves tú.",
+      "delete": "Borrar",
+      "deleteHint": "Pide confirmación antes de borrar la foto",
+      "cancel": "Cancelar",
+      "confirmTitle": "Borrar la foto",
+      "confirmDelete": "¿Quieres borrar esta foto? No se puede deshacer."
+    },
+    "row": {
+      "title": "Fotos de las últimas 24 h",
+      "add": "Añadir",
+      "addLabel": "Añadir una foto",
+      "loading": "Cargando las fotos",
+      "empty": "Todavía no hay fotos. ¡Comparte la primera!",
+      "retry": "Volver a intentarlo",
+      "retryHint": "Vuelve a cargar las fotos",
+      "sent": "Foto enviada. Se está revisando.",
+      "inReview": "En revisión",
+      "photo": "Foto de {{author}} del evento",
+      "photoInReview": "{{label}}, en revisión",
+      "photoUnseen": "{{label}}, sin ver"
+    },
+    "timeLeft": {
+      "hours_one": "Queda {{count}} h",
+      "hours_other": "Quedan {{count}} h",
+      "minutes_one": "Queda {{count}} min",
+      "minutes_other": "Quedan {{count}} min"
     }
   }
 }

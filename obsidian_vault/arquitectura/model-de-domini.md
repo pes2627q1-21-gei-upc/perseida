@@ -494,7 +494,7 @@ Regles:
 - **Fitxers orfes (review de la PR #276):** esborrar un esdeveniment o un compte elimina les files en cascada però no els fitxers. Després de les caducades, la mateixa tasca llista els fitxers de `stories/` més antics que `STORY_LIFETIME` + `ORPHAN_GRACE` (1 h) i esborra els que cap fila no referencia (`existing_image_paths`, en lots de 500). El marge evita esborrar la foto d'una pujada en curs, perquè el fitxer es desa abans que la fila. Un error en un fitxer no atura els altres ni la purga de files, i el log només porta el nombre d'orfes i el codi d'error, mai rutes (ADR-0022). Només cobreix `stories/`.
 - **Aïllament:** `stories` no importa cap altra feature (contracte d'import-linter); l'existència de l'esdeveniment la demana amb el seu propi `EventLookup`.
 
-Endpoints a [[api#Publicacions de 24 h (TG-68)]].
+Endpoints a [[api#Publicacions de 24 h (TG-68)]]. L'app és a [[frontend#Publicacions de 24 h (TG-68)]].
 
 ## Zona d'observació (implementat al backend)
 
