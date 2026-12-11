@@ -21,7 +21,7 @@ from app.domain.minigame.ports import (
     ChallengeRepository,
     MinigameQuestionBank,
 )
-from app.domain.minigame.rules import beats_record, pick_round
+from app.domain.minigame.rules import pick_round
 from app.domain.shared.errors import BusinessRuleViolation, ConflictError, NotFoundError
 from app.domain.shared.language import Language
 from app.domain.shared.ports import ActivityLog
@@ -143,11 +143,9 @@ class MinigameService:
                 MINIGAME_NO_CONVERSATION, "Only users who talk can challenge each other"
             )
         await self._challenges.add(challenge)
-        stats = await self._challenges.stats(challenger_id)
-        await self._activity_log.record(
-            challenger_id, MINIGAME_CHALLENGE_SENT, stats.challenges_sent
-        )
-        await self._announce(self._announcer.challenge_sent(challenge), challenge)
+        # Stored: from here on nothing fails the request (review of PR #279).
+        await self._after_commit(self._record_challenge(challenger_id), challenge)
+        await self._after_commit(self._announcer.challenge_sent(challenge), challenge)
         return self._view(challenge, challenger_id)
 
     async def get(self, user_id: uuid.UUID, challenge_id: uuid.UUID) -> ChallengeView:
@@ -164,9 +162,11 @@ class MinigameService:
         challenge = await self._load(user_id, challenge_id)
         view = self._view(challenge, user_id)
         if view.status is not ChallengeStatus.EXPIRED:
-            await self._announce(self._announcer.challenge_sent(challenge), challenge)
+            await self._after_commit(
+                self._announcer.challenge_sent(challenge), challenge
+            )
         if view.result is not None:
-            await self._announce(
+            await self._after_commit(
                 self._announcer.result_ready(challenge, _last_player(challenge)),
                 challenge,
             )
@@ -225,26 +225,22 @@ class MinigameService:
         questions = self._bank.get_many(challenge.question_ids)
         finished = challenge.finish(user_id, answers, questions, at=self._clock())
         play = _play_of(finished, user_id)
-        before = await self._challenges.stats(user_id)
-        beaten = beats_record(before.best_score, play.score or 0)
-        if not await self._challenges.finish_play(
-            challenge_id, play, record_beaten=beaten
-        ):
+        # The record is decided where the play is stored, one play of the player at
+        # a time (review of PR #279).
+        stored = await self._challenges.finish_play(challenge_id, play)
+        if stored is None:
             raise ConflictError(MINIGAME_ALREADY_PLAYED, "Already played")
-        after = await self._challenges.stats(user_id)
-        await self._activity_log.record(user_id, MINIGAME_PLAYED, after.played)
-        if beaten:
-            await self._activity_log.record(
-                user_id, MINIGAME_RECORD_BEATEN, after.records_beaten
-            )
-        # Read again: the other player may have finished at the same time.
-        current = await self._challenges.get(challenge_id) or finished
+        score = play.score or 0
+        best = score if stored.previous_best is None else max(stored.previous_best, score)
+        # Stored: from here on nothing fails the request. Read again: the other
+        # player may have finished at the same time.
+        current = await self._reread(finished)
         result = current.result()
-        if result is not None and result.winner_id is not None:
-            winner = await self._challenges.stats(result.winner_id)
-            await self._activity_log.record(result.winner_id, MINIGAME_WON, winner.won)
+        await self._after_commit(
+            self._record_play(user_id, stored.record_beaten, result), current
+        )
         if result is not None:
-            await self._announce(
+            await self._after_commit(
                 self._announcer.result_ready(current, _last_player(current)), current
             )
         return PlayOutcome(
@@ -253,8 +249,8 @@ class MinigameService:
             correct_options=tuple(
                 questions[qid].correct_option for qid in challenge.question_ids
             ),
-            best_score=after.best_score,
-            record_beaten=beaten,
+            best_score=best,
+            record_beaten=stored.record_beaten,
             result=result,
         )
 
@@ -262,19 +258,52 @@ class MinigameService:
         """The personal record of ``user_id`` (None before the first play)."""
         return (await self._challenges.stats(user_id)).best_score
 
-    async def _announce(self, post: Awaitable[None], challenge: Challenge) -> None:
-        # The challenge or the play is already stored: a message that cannot be
-        # posted must not fail the request (a retry would create a second challenge
-        # or answer MINIGAME_ALREADY_PLAYED). Reading the challenge posts it again.
+    async def _after_commit(self, step: Awaitable[None], challenge: Challenge) -> None:
+        # The challenge or the play is already stored: what comes after must not fail
+        # the request, or a retry would create a second challenge or answer
+        # MINIGAME_ALREADY_PLAYED. Both are safe to repeat: a message is posted
+        # again when the challenge is read (once each), and the activities carry the
+        # user's totals, so the next one brings the achievements up to date.
         try:
-            await post
+            await step
         except ExternalServiceError:
             logger.warning(
-                "Could not post a message of minigame challenge %s; it is posted "
-                "again when the challenge is read",
+                "A step after storing minigame challenge %s failed; it is done again "
+                "later",
                 challenge.id,
                 exc_info=True,
             )
+
+    async def _reread(self, finished: Challenge) -> Challenge:
+        try:
+            return await self._challenges.get(finished.id) or finished
+        except ExternalServiceError:
+            logger.warning(
+                "Could not read minigame challenge %s again", finished.id, exc_info=True
+            )
+            return finished
+
+    async def _record_challenge(self, challenger_id: uuid.UUID) -> None:
+        stats = await self._challenges.stats(challenger_id)
+        await self._activity_log.record(
+            challenger_id, MINIGAME_CHALLENGE_SENT, stats.challenges_sent
+        )
+
+    async def _record_play(
+        self,
+        user_id: uuid.UUID,
+        record_beaten: bool,
+        result: ChallengeResult | None,
+    ) -> None:
+        stats = await self._challenges.stats(user_id)
+        await self._activity_log.record(user_id, MINIGAME_PLAYED, stats.played)
+        if record_beaten:
+            await self._activity_log.record(
+                user_id, MINIGAME_RECORD_BEATEN, stats.records_beaten
+            )
+        if result is not None and result.winner_id is not None:
+            winner = await self._challenges.stats(result.winner_id)
+            await self._activity_log.record(result.winner_id, MINIGAME_WON, winner.won)
 
     async def _load(self, user_id: uuid.UUID, challenge_id: uuid.UUID) -> Challenge:
         challenge = await self._challenges.get(challenge_id)

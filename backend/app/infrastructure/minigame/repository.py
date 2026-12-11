@@ -1,13 +1,14 @@
 import uuid
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 from sqlmodel import col
 
 from app.domain.minigame.models import Challenge, Play
-from app.domain.minigame.ports import MinigameStats
+from app.domain.minigame.ports import FinishedPlay, MinigameStats
+from app.domain.minigame.rules import beats_record
 from app.infrastructure.minigame.tables import MinigameChallengeRow, MinigamePlayRow
 
 
@@ -86,9 +87,22 @@ class SqlChallengeRepository:
             return _play(stored)
 
     async def finish_play(
-        self, challenge_id: uuid.UUID, play: Play, *, record_beaten: bool
-    ) -> bool:
+        self, challenge_id: uuid.UUID, play: Play
+    ) -> FinishedPlay | None:
         async with self._session_factory() as session:
+            # One play of the player at a time, until the commit: the record read
+            # here cannot change before this play is stored.
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": f"minigame-record:{play.user_id}"},
+            )
+            previous_best = await session.scalar(
+                select(func.max(col(MinigamePlayRow.score))).where(
+                    col(MinigamePlayRow.user_id) == play.user_id,
+                    col(MinigamePlayRow.finished_at).is_not(None),
+                )
+            )
+            record_beaten = beats_record(previous_best, play.score or 0)
             # Only a play that is not finished yet: of two requests at once,
             # the second one updates nothing.
             result = await session.execute(
@@ -109,7 +123,9 @@ class SqlChallengeRepository:
             )
             updated = result.first() is not None
             await session.commit()
-            return updated
+        if not updated:
+            return None
+        return FinishedPlay(previous_best=previous_best, record_beaten=record_beaten)
 
     async def stats(self, user_id: uuid.UUID) -> MinigameStats:
         mine = aliased(MinigamePlayRow)
