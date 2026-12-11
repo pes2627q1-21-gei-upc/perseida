@@ -25,12 +25,12 @@ from app.application.shared.errors import (
 from app.application.stories.story_service import StoryService
 from app.domain.shared.errors import NotFoundError, ValidationError
 from app.domain.shared.images import IMAGE_MAX_BYTES, IMAGE_TOO_LARGE, INVALID_IMAGE
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.stories import (
     STORY_LIFETIME,
     STORY_NOT_FOUND,
     EventStory,
     StoryAuthor,
-    StoryStatus,
 )
 from tests.fakes.stories import (
     FakeEventLookup,
@@ -93,7 +93,7 @@ def _stored(
     *,
     author: StoryAuthor = AUTHOR,
     created_at: datetime = NOW - timedelta(hours=1),
-    status: StoryStatus = StoryStatus.APPROVED,
+    status: ModerationStatus = ModerationStatus.APPROVED,
 ) -> EventStory:
     story = EventStory.create(
         event_id=EVENT_ID,
@@ -123,7 +123,7 @@ async def test_tg68_create_story_saves_a_pending_story_that_lasts_24_hours(
 
     assert story.event_id == EVENT_ID
     assert story.author == AUTHOR
-    assert story.status is StoryStatus.PENDING
+    assert story.status is ModerationStatus.PENDING
     assert story.created_at == NOW
     assert story.expires_at == NOW + timedelta(hours=24)
     assert story.expires_at - story.created_at == STORY_LIFETIME
@@ -298,9 +298,9 @@ async def test_tg68_create_story_keeps_the_original_error_if_the_image_cannot_go
 async def test_tg68_list_stories_asks_the_repository_with_the_injected_clock(
     service: StoryService, stories: FakeStoryRepository
 ) -> None:
-    mine_pending = _stored(status=StoryStatus.PENDING)
+    mine_pending = _stored(status=ModerationStatus.PENDING)
     others_approved = _stored(author=OTHER, created_at=NOW - timedelta(minutes=5))
-    others_pending = _stored(author=OTHER, status=StoryStatus.PENDING)
+    others_pending = _stored(author=OTHER, status=ModerationStatus.PENDING)
     expired = _stored(created_at=NOW - STORY_LIFETIME)
     for story in (mine_pending, others_approved, others_pending, expired):
         stories.stories[story.id] = story
@@ -353,7 +353,7 @@ async def test_tg68_delete_story_removes_the_image_and_then_the_row(
 async def test_tg68_delete_story_works_while_still_pending_moderation(
     service: StoryService, stories: FakeStoryRepository
 ) -> None:
-    story = _stored(status=StoryStatus.PENDING)
+    story = _stored(status=ModerationStatus.PENDING)
     stories.stories[story.id] = story
 
     await service.delete_story(story.id, AUTHOR_ID)
@@ -482,12 +482,12 @@ async def test_tg840_purge_uses_the_injected_clock_and_its_exact_expiry(
     assert images.deleted == [at_expiry.image_path]
 
 
-@pytest.mark.parametrize("status", list(StoryStatus))
+@pytest.mark.parametrize("status", list(ModerationStatus))
 async def test_tg840_purge_removes_expired_stories_whatever_their_status(
     service: StoryService,
     stories: FakeStoryRepository,
     images: FakeStoryImageStore,
-    status: StoryStatus,
+    status: ModerationStatus,
 ) -> None:
     story = _stored(created_at=NOW - STORY_LIFETIME, status=status)
     stories.stories = {story.id: story}

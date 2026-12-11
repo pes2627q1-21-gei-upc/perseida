@@ -6,7 +6,8 @@ from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.domain.stories.models import EventStory, StoryAuthor, StoryStatus
+from app.domain.shared.moderation import ModerationStatus
+from app.domain.stories.models import EventStory, StoryAuthor
 from app.infrastructure.stories.tables import StoryRow
 from app.infrastructure.users.tables import UserRow
 
@@ -19,7 +20,7 @@ def _to_domain(row: StoryRow, author_name: str | None) -> EventStory:
         image_path=row.image_path,
         created_at=row.created_at,
         expires_at=row.expires_at,
-        status=StoryStatus(row.status),
+        status=ModerationStatus(row.status),
     )
 
 
@@ -69,7 +70,7 @@ class SqlStoryRepository:
                 # Expired at its exact instant (EventStory.is_expired uses >=).
                 col(StoryRow.expires_at) > now,
                 or_(
-                    col(StoryRow.status) == StoryStatus.APPROVED.value,
+                    col(StoryRow.status) == ModerationStatus.APPROVED.value,
                     col(StoryRow.user_id) == viewer_id,
                 ),
             )

@@ -1,22 +1,10 @@
 import uuid
-from enum import StrEnum
 from typing import Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.stories.errors import STORY_LIFETIME
-
-
-class StoryStatus(StrEnum):
-    """Moderation state of a story.
-
-    Provisional: it will be replaced by a shared ``ModerationStatus`` when the
-    moderation of TG-81 provides one.
-    """
-
-    PENDING = "pending"
-    APPROVED = "approved"
-    IN_REVIEW = "in_review"
 
 
 class StoryAuthor(BaseModel):
@@ -47,7 +35,7 @@ class EventStory(BaseModel):
     image_path: str
     created_at: AwareDatetime
     expires_at: AwareDatetime
-    status: StoryStatus
+    status: ModerationStatus
 
     @classmethod
     def create(
@@ -67,7 +55,7 @@ class EventStory(BaseModel):
             image_path=image_path,
             created_at=now,
             expires_at=now + STORY_LIFETIME,
-            status=StoryStatus.PENDING,
+            status=ModerationStatus.PENDING,
         )
 
     def is_expired(self, now: AwareDatetime) -> bool:
@@ -86,4 +74,4 @@ class EventStory(BaseModel):
         """
         if self.is_expired(now):
             return False
-        return self.status is StoryStatus.APPROVED or self.is_author(viewer_id)
+        return self.status is ModerationStatus.APPROVED or self.is_author(viewer_id)

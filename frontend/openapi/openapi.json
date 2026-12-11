@@ -11344,7 +11344,7 @@
             "description": "Moment en què deixa de ser visible (24 h després)"
           },
           "status": {
-            "$ref": "#/components/schemas/StoryStatus",
+            "$ref": "#/components/schemas/ModerationStatus",
             "description": "Estat de moderació: `pending` només el veu l'autora; `approved`, tothom."
           }
         },
@@ -11358,16 +11358,6 @@
           "status"
         ],
         "title": "StoryResponse"
-      },
-      "StoryStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "approved",
-          "in_review"
-        ],
-        "title": "StoryStatus",
-        "description": "Moderation state of a story.\n\nProvisional: it will be replaced by a shared ``ModerationStatus`` when the\nmoderation of TG-81 provides one."
       },
       "StreakResponse": {
         "properties": {
