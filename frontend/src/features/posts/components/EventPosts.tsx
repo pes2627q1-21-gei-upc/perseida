@@ -19,7 +19,7 @@ function isWaiting(status: string): boolean {
 function waitsForVerdict(post: Post): boolean {
   return (
     isWaiting(post.moderation_status) ||
-    (post.pending_revision !== null && isWaiting(post.pending_revision.status))
+    (post.pending_revision != null && isWaiting(post.pending_revision.status))
   );
 }
 
