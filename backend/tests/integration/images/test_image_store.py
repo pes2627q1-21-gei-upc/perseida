@@ -1,9 +1,12 @@
-"""LocalImageStore with real files on disk (TG-96 criteria 2, 3 and 5).
+"""LocalImageStore with real files on disk (TG-96 criteria 2, 3 and 5; TG-68).
 
 Pillow builds the uploads in memory; the store writes them under a temporary media
 root, as nginx-proxy-manager would serve them from the `media_data` volume.
 """
 
+import os
+import uuid
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 
@@ -205,3 +208,208 @@ async def test_tg96_a_file_that_cannot_be_removed_is_unavailable(
         await store.delete("posts/stuck.jpg")
 
     assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+# --- Folder of the stories (TG-68, task TG-838) ---
+
+
+def _stored_uuid(path: str, folder: str, extension: str) -> uuid.UUID:
+    prefix, _, name = path.partition("/")
+    stem, _, suffix = name.partition(".")
+    assert (prefix, suffix) == (folder, extension)
+    return uuid.UUID(stem)
+
+
+async def test_tg68_saves_a_jpeg_under_the_folder_it_is_given(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+
+    path = await store.save(_photo_with_gps())
+
+    assert _stored_uuid(path, "stories", "jpg").version == 7
+    assert (tmp_path / path).is_file()
+    assert (tmp_path / path).parent == tmp_path / "stories"
+    assert not (tmp_path / "posts").exists()
+    with _open(tmp_path, path) as saved:
+        assert saved.format == "JPEG"
+
+
+async def test_tg68_saves_a_transparent_png_under_the_folder_it_is_given(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    upload = _encode(Image.new("RGBA", (32, 32), (255, 0, 0, 0)), "PNG")
+
+    path = await store.save(upload)
+
+    _stored_uuid(path, "stories", "png")
+    assert (tmp_path / "stories" / path.removeprefix("stories/")).is_file()
+
+
+async def test_tg68_delete_removes_a_file_of_the_folder_it_is_given(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    path = await store.save(_photo_with_gps())
+
+    await store.delete(path)
+
+    assert not (tmp_path / path).exists()
+
+
+# --- list_older_than (TG-843) ---
+
+CUTOFF = datetime(2026, 12, 13, 21, 0, 0, tzinfo=UTC)
+
+
+def _write_aged(path: Path, modified: datetime) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"image")
+    stamp = modified.timestamp()
+    os.utime(path, (stamp, stamp))
+
+
+async def test_tg843_lists_the_files_of_its_folder_older_than_the_cutoff(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "old.jpg", CUTOFF - timedelta(hours=3))
+    _write_aged(tmp_path / "stories" / "older.png", CUTOFF - timedelta(days=2))
+    _write_aged(tmp_path / "stories" / "new.jpg", CUTOFF + timedelta(minutes=1))
+
+    listed = await store.list_older_than(CUTOFF)
+
+    assert sorted(listed) == ["stories/old.jpg", "stories/older.png"]
+
+
+async def test_tg843_the_cutoff_is_strict(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "edge.jpg", CUTOFF)
+    _write_aged(tmp_path / "stories" / "before.jpg", CUTOFF - timedelta(seconds=1))
+
+    assert await store.list_older_than(CUTOFF) == ["stories/before.jpg"]
+
+
+async def test_tg843_ignores_the_part_files_of_writes_in_progress(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "half.jpg.part", CUTOFF - timedelta(days=2))
+    _write_aged(tmp_path / "stories" / "done.jpg", CUTOFF - timedelta(days=2))
+
+    assert await store.list_older_than(CUTOFF) == ["stories/done.jpg"]
+
+
+async def test_tg843_ignores_subfolders_and_the_other_folders(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    old = CUTOFF - timedelta(days=2)
+    _write_aged(tmp_path / "stories" / "mine.jpg", old)
+    _write_aged(tmp_path / "stories" / "nested" / "deep.jpg", old)
+    _write_aged(tmp_path / "posts" / "other.jpg", old)
+    _write_aged(tmp_path / "root.jpg", old)
+
+    assert await store.list_older_than(CUTOFF) == ["stories/mine.jpg"]
+
+
+async def test_tg843_a_missing_folder_is_an_empty_list(tmp_path: Path) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+
+    assert await store.list_older_than(CUTOFF) == []
+
+
+async def test_tg843_the_listed_paths_can_be_deleted_with_the_same_store(
+    tmp_path: Path,
+) -> None:
+    store = LocalImageStore(tmp_path, folder="stories")
+    _write_aged(tmp_path / "stories" / "old.jpg", CUTOFF - timedelta(days=2))
+
+    [path] = await store.list_older_than(CUTOFF)
+    await store.delete(path)
+
+    assert not (tmp_path / path).exists()
+
+
+async def test_tg843_a_folder_that_cannot_be_listed_is_unavailable(
+    tmp_path: Path,
+) -> None:
+    # The folder is a plain file: listing it fails with something else than "missing".
+    (tmp_path / "stories").write_bytes(b"not a folder")
+    store = LocalImageStore(tmp_path, folder="stories")
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.list_older_than(CUTOFF)
+
+    assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+async def test_tg81_read_returns_the_exact_bytes_of_a_saved_image(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    # TG-81 criteri 5: the moderation worker reads the image of a post to evaluate it.
+    path = await store.save(_photo_with_gps())
+
+    data = await store.read(path)
+
+    assert data is not None
+    assert data == (tmp_path / path).read_bytes()
+
+
+async def test_tg81_reading_a_file_that_is_gone_returns_none(
+    store: LocalImageStore,
+) -> None:
+    # TG-81 criteri 5: a missing image goes to human review, not to a retry.
+    data = await store.read("posts/0190a000-0000-7000-8000-000000000000.jpg")
+
+    assert data is None
+
+
+async def test_tg81_a_file_that_cannot_be_read_is_unavailable(
+    store: LocalImageStore, tmp_path: Path
+) -> None:
+    # TG-81 criteri 6: a folder at the path of the image, so reading it fails with
+    # an error other than "not found" (also as root): the worker retries later.
+    (tmp_path / "posts" / "stuck.jpg").mkdir(parents=True)
+
+    with pytest.raises(ExternalServiceError) as caught:
+        await store.read("posts/stuck.jpg")
+
+    assert caught.value.code == MEDIA_UNAVAILABLE
+
+
+def _outside_the_root(tmp_path: Path, escape: str) -> tuple[LocalImageStore, Path, str]:
+    """A store rooted at ``media`` and a file outside it, reachable by ``escape``."""
+    root = tmp_path / "media"
+    (root / "posts").mkdir(parents=True)
+    outside = tmp_path / "other" / "outside.jpg"
+    outside.parent.mkdir()
+    outside.write_bytes(b"synthetic bytes outside the media root")
+    paths = {
+        "parent": "../other/outside.jpg",
+        "nested-parent": "posts/../../other/outside.jpg",
+        "absolute": str(outside),
+    }
+    return LocalImageStore(root), outside, paths[escape]
+
+
+ESCAPES = ["parent", "nested-parent", "absolute"]
+
+
+@pytest.mark.parametrize("escape", ESCAPES)
+async def test_tg81_a_path_outside_the_media_root_is_read_as_missing(
+    tmp_path: Path, escape: str
+) -> None:
+    # TG-81 criteri 11: defence in depth, only the media volume is ever read.
+    store, _, path = _outside_the_root(tmp_path, escape)
+
+    assert await store.read(path) is None
+
+
+@pytest.mark.parametrize("escape", ESCAPES)
+async def test_tg81_a_path_outside_the_media_root_is_never_deleted(
+    tmp_path: Path, escape: str
+) -> None:
+    # TG-81 criteri 11: defence in depth, only the media volume is ever written.
+    store, outside, path = _outside_the_root(tmp_path, escape)
+
+    await store.delete(path)
+
+    assert outside.read_bytes() == b"synthetic bytes outside the media root"

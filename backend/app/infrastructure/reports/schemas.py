@@ -63,6 +63,14 @@ class ReportResponse(BaseModel):
             "el client no l'ha de renderitzar com a HTML."
         ),
     )
+    content_image_url: str | None = Field(
+        ...,
+        description=(
+            "Adreça de la imatge de la publicació denunciada (`/media/posts/...`) "
+            "en el moment de la denúncia; `null` si no en té. Si l'autora esborra la "
+            "publicació, el fitxer s'esborra i l'adreça deixa de servir res."
+        ),
+    )
     status: ReportStatus = Field(..., description="Estat de revisió")
     created_at: AwareDatetime
 
@@ -76,6 +84,11 @@ class ReportResponse(BaseModel):
             reason=report.reason,
             details=report.details,
             content_excerpt=report.content_excerpt,
+            content_image_url=(
+                None
+                if report.content_image_path is None
+                else f"/media/{report.content_image_path}"
+            ),
             status=report.status,
             created_at=report.created_at,
         )

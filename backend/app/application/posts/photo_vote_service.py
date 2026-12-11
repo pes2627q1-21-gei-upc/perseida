@@ -7,6 +7,7 @@ from app.domain.posts.models import Post
 from app.domain.posts.ports import EventLookup, PhotoVoteRepository, PostRepository
 from app.domain.posts.votes import PhotoTally, PhotoVote, best_photo
 from app.domain.shared.errors import NotFoundError
+from app.domain.shared.moderation import ModerationStatus
 
 
 class BestPhoto(BaseModel):
@@ -39,13 +40,15 @@ class PhotoVoteService:
 
         Raises:
             NotFoundError: ``EVENT_NOT_FOUND``, or ``POST_NOT_FOUND`` if the post does
-                not exist or moderation hid it.
+                not exist, moderation hid it or has not approved it.
             BusinessRuleViolation: the post is of another event, has no photo or is
                 of the voter.
         """
         await self._require_event(event_id)
         post = await self._posts.get_by_id(post_id)
-        if post is None:
+        # Only what everybody can see can be voted: not a post moderation has not
+        # approved (TG-81).
+        if post is None or post.moderation_status is not ModerationStatus.APPROVED:
             raise NotFoundError(POST_NOT_FOUND, f"Post {post_id} does not exist")
         await self._votes.cast(
             PhotoVote.cast(event_id=event_id, voter_id=voter_id, post=post)
@@ -83,5 +86,7 @@ class PhotoVoteService:
         if best is None:
             return None
         post = await self._posts.get_by_id(best.post_id)
-        # Deleted or hidden between the two reads: no best photo this time.
-        return None if post is None else BestPhoto(post=post, tally=best)
+        # Deleted, hidden or no longer approved between the two reads: none this time.
+        if post is None or post.moderation_status is not ModerationStatus.APPROVED:
+            return None
+        return BestPhoto(post=post, tally=best)

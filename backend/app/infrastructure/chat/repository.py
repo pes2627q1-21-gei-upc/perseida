@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import Select, exists, select, true, union_all
+from sqlalchemy import Select, exists, or_, select, true, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -18,8 +18,10 @@ from app.domain.chat.models import (
     RoomTarget,
 )
 from app.domain.events.errors import EVENT_NOT_FOUND
+from app.domain.moderation.models import ContentKind
 from app.domain.outings.errors import OUTING_NOT_FOUND
 from app.domain.shared.errors import NotFoundError
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat.tables import ChatMessageRow, ChatRoomRow
 from app.infrastructure.events.tables import (
     AstronomicalEventRow,
@@ -27,6 +29,7 @@ from app.infrastructure.events.tables import (
 )
 from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.persistence.errors import database_errors
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.users.tables import UserRow
 
 _ROOM_FOREIGN_KEY = "fk_chat_messages_room_id_chat_rooms"
@@ -50,6 +53,7 @@ def _message(row: ChatMessageRow, author_name: str | None) -> ChatMessage:
         sent_at=row.sent_at,
         client_message_id=row.client_message_id,
         hidden=row.hidden_at is not None,
+        moderation_status=ModerationStatus(row.moderation_status),
     )
 
 
@@ -150,6 +154,7 @@ class SqlChatRepository:
                 text=message.text,
                 sent_at=message.sent_at,
                 client_message_id=message.client_message_id,
+                moderation_status=message.moderation_status,
             )
             .on_conflict_do_nothing(index_elements=["author_id", "client_message_id"])
             .returning(ChatMessageRow)
@@ -162,6 +167,12 @@ class SqlChatRepository:
             try:
                 async with self._session_factory() as session:
                     inserted = await session.scalar(statement)
+                    if inserted is not None:
+                        # Same transaction: a stored message is always queued;
+                        # an idempotent resend is not queued again (TG-81).
+                        await session.execute(
+                            enqueue_statement(ContentKind.CHAT_MESSAGE, message.id, 1)
+                        )
                     await session.commit()
                     if inserted is not None:
                         # This call stored it: the caller already has the name.
@@ -179,13 +190,47 @@ class SqlChatRepository:
                     CHAT_ROOM_NOT_FOUND, f"Room {message.room_id} does not exist"
                 ) from None
 
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        statement = (
+            select(ChatMessageRow, col(UserRow.display_name), ChatRoomRow)
+            .join(UserRow, col(UserRow.id) == col(ChatMessageRow.author_id))
+            .join(ChatRoomRow, col(ChatRoomRow.id) == col(ChatMessageRow.room_id))
+            .outerjoin(OutingRow, col(OutingRow.id) == col(ChatRoomRow.outing_id))
+            .where(
+                col(ChatMessageRow.id) == message_id,
+                col(ChatMessageRow.moderation_status) == ModerationStatus.APPROVED,
+                col(ChatMessageRow.hidden_at).is_(None),
+                col(OutingRow.hidden_at).is_(None),
+            )
+        )
+        with database_errors():
+            async with self._session_factory() as session:
+                record = (await session.execute(statement)).one_or_none()
+        if record is None:
+            return None
+        room = _room(record[2])
+        return _message(record[0], record[1]), room.target
+
     async def page(
-        self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
+        self,
+        room_id: uuid.UUID,
+        before: ChatCursor | None,
+        limit: int,
+        reader_id: uuid.UUID,
     ) -> ChatRepositoryPage:
         if limit < 1:
             raise ValueError("limit must be >= 1")
-        # The index (room_id, sent_at DESC, id DESC) serves filter and order.
-        statement = select(ChatMessageRow).where(col(ChatMessageRow.room_id) == room_id)
+        # The index (room_id, sent_at DESC, id DESC) serves the room, the cursor
+        # and the order; the moderation filter (TG-81) is checked on each row read.
+        statement = select(ChatMessageRow).where(
+            col(ChatMessageRow.room_id) == room_id,
+            or_(
+                col(ChatMessageRow.moderation_status) == ModerationStatus.APPROVED,
+                col(ChatMessageRow.author_id) == reader_id,
+            ),
+        )
         if before is not None:
             statement = statement.where(
                 tuple_(col(ChatMessageRow.sent_at), col(ChatMessageRow.id))
@@ -223,7 +268,13 @@ class SqlChatRepository:
         # reads the history index.
         last = (
             select(ChatMessageRow)
-            .where(col(ChatMessageRow.room_id) == col(ChatRoomRow.id))
+            .where(
+                col(ChatMessageRow.room_id) == col(ChatRoomRow.id),
+                or_(
+                    col(ChatMessageRow.moderation_status) == ModerationStatus.APPROVED,
+                    col(ChatMessageRow.author_id) == user_id,
+                ),
+            )
             .order_by(col(ChatMessageRow.sent_at).desc(), col(ChatMessageRow.id).desc())
             .limit(1)
             .lateral("last_message")
@@ -263,6 +314,7 @@ class SqlChatRepository:
                 last.c.sent_at.label("sent_at"),
                 last.c.client_message_id.label("client_message_id"),
                 last.c.hidden_at.label("hidden_at"),
+                last.c.moderation_status.label("moderation_status"),
             )
             .select_from(ChatRoomRow)
             .outerjoin(last, true())
@@ -296,6 +348,7 @@ class SqlChatRepository:
                         sent_at=row.sent_at,
                         client_message_id=row.client_message_id,
                         hidden=row.hidden_at is not None,
+                        moderation_status=ModerationStatus(row.moderation_status),
                     )
                 ),
             )

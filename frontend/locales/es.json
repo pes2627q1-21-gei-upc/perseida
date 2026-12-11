@@ -153,7 +153,8 @@
         "label": "Tipo de contenido",
         "outing": "Salida",
         "post": "Publicación"
-      }
+      },
+      "image": "Imagen de la publicación denunciada"
     },
     "skipToContent": "Salta al contenido",
     "supervision": {
@@ -316,7 +317,8 @@
     "logout": "Cierra la sesión",
     "logoutHint": "Cierra la sesión de este dispositivo y vuelve a la pantalla de inicio de sesión",
     "logoutNotConfirmed": "Se ha cerrado la sesión en este dispositivo, pero no se ha podido confirmar en el servidor.",
-    "tagline": "Mira hacia arriba"
+    "tagline": "Mira hacia arriba",
+    "signingIn": "Iniciando sesión…"
   },
   "chat": {
     "title": "Chat",
@@ -508,7 +510,8 @@
     "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa.",
     "PHOTO_VOTE_OWN_POST": "No puedes votar tu propia foto.",
     "PHOTO_VOTE_NO_IMAGE": "Esta publicación no tiene foto.",
-    "PHOTO_VOTE_WRONG_EVENT": "Esta foto es de otro evento."
+    "PHOTO_VOTE_WRONG_EVENT": "Esta foto es de otro evento.",
+    "STORY_NOT_FOUND": "Esta foto ya no está disponible."
   },
   "events": {
     "category": {
@@ -1153,6 +1156,45 @@
       "result": "Ya hay resultado del reto con {{name}}.",
       "open": "Abre el reto",
       "seeResult": "Mira el resultado"
+    }
+  },
+  "moderation": {
+    "status": {
+      "pending": "Se está evaluando",
+      "in_review": "En revisión"
+    },
+    "onlyYou": "Solo tú lo ves hasta que se apruebe"
+  },
+  "stories": {
+    "viewer": {
+      "close": "Cerrar",
+      "closeLabel": "Cerrar la foto",
+      "inReview": "Se está revisando: solo la ves tú.",
+      "delete": "Borrar",
+      "deleteHint": "Pide confirmación antes de borrar la foto",
+      "cancel": "Cancelar",
+      "confirmTitle": "Borrar la foto",
+      "confirmDelete": "¿Quieres borrar esta foto? No se puede deshacer."
+    },
+    "row": {
+      "title": "Fotos de las últimas 24 h",
+      "add": "Añadir",
+      "addLabel": "Añadir una foto",
+      "loading": "Cargando las fotos",
+      "empty": "Todavía no hay fotos. ¡Comparte la primera!",
+      "retry": "Volver a intentarlo",
+      "retryHint": "Vuelve a cargar las fotos",
+      "sent": "Foto enviada. Se está revisando.",
+      "inReview": "En revisión",
+      "photo": "Foto de {{author}} del evento",
+      "photoInReview": "{{label}}, en revisión",
+      "photoUnseen": "{{label}}, sin ver"
+    },
+    "timeLeft": {
+      "hours_one": "Queda {{count}} h",
+      "hours_other": "Quedan {{count}} h",
+      "minutes_one": "Queda {{count}} min",
+      "minutes_other": "Quedan {{count}} min"
     }
   }
 }

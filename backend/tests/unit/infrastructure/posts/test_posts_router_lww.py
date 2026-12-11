@@ -6,7 +6,7 @@ write of the SQL one); the real auth flow and error handlers.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from httpx import Response
@@ -35,6 +35,9 @@ POST_RESPONSE_FIELDS = {
     "image_url",
     "votes_count",
     "voted_by_me",
+    # TG-81 (#712): the state of the post and, for its author, her pending edit
+    "moderation_status",
+    "pending_revision",
 }
 
 
@@ -68,8 +71,8 @@ async def test_tg66_patch_with_a_newer_client_time_is_applied() -> None:
 
     assert response.status_code == 200, response.text
     assert response.json()["text"] == "Després"
-    edited_at = datetime.fromisoformat(response.json()["edited_at"])
-    assert edited_at == NOW + timedelta(minutes=5)
+    # The edit is not published yet: edited_at moves only when it is (TG-81).
+    assert response.json()["edited_at"] is None
     assert repo.posts[post.id].updated_at == NOW + timedelta(minutes=5)
 
 

@@ -97,6 +97,7 @@ class ReportService:
             reason=reason,
             details=details,
             content_excerpt=content.excerpt,
+            content_image_path=content.image_path,
         )
         return await self._reports.add(report)
 

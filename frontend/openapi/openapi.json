@@ -4239,7 +4239,7 @@
           "posts"
         ],
         "summary": "Edita una publicació pròpia",
-        "description": "Substitueix el text i desa `edited_at`. Només ho pot fer l'autora. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).",
+        "description": "Desa el text nou, que s'avalua abans de publicar-lo. Només ho pot fer l'autora. Una publicació no aprovada canvia el text; una d'aprovada manté el text publicat i porta el nou a `pending_revision` fins al veredicte, que publica el text i desa `edited_at`. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).",
         "operationId": "update_post",
         "security": [
           {
@@ -4366,7 +4366,7 @@
           "posts"
         ],
         "summary": "Esborra una publicació pròpia",
-        "description": "Esborra la publicació, la seva imatge i els seus vots. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.",
+        "description": "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.",
         "operationId": "delete_post",
         "security": [
           {
@@ -4481,14 +4481,14 @@
         }
       }
     },
-    "/api/events/{event_id}/photo-vote": {
-      "put": {
+    "/api/events/{event_id}/stories": {
+      "post": {
         "tags": [
-          "posts"
+          "stories"
         ],
-        "summary": "Vota la millor foto d'un esdeveniment",
-        "description": "Desa el vot de la usuària de la sessió. Té un vot per esdeveniment: si ja n'havia votat una altra, el vot s'hi mou. Tornar a votar la mateixa foto no canvia res.",
-        "operationId": "vote_event_photo",
+        "summary": "Publica una imatge de 24 hores en un esdeveniment",
+        "description": "Crea una publicació efímera de la usuària de la sessió amb la imatge del camp `image` (`multipart/form-data`), que el servidor redimensiona i torna a codificar sense metadades. Queda pendent de moderació (només la veu l'autora) i caduca 24 hores després.",
+        "operationId": "create_event_story",
         "security": [
           {
             "HTTPBearer": []
@@ -4506,19 +4506,16 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PhotoVoteRequest"
+        "responses": {
+          "201": {
+            "description": "La publicació creada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryResponse"
+                }
               }
             }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Vot desat."
           },
           "401": {
             "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
@@ -4541,7 +4538,7 @@
             }
           },
           "503": {
-            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4551,87 +4548,7 @@
             }
           },
           "400": {
-            "description": "El cos de la petició no es pot llegir (codificació no vàlida).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "L'esdeveniment no existeix (`EVENT_NOT_FOUND`), o la publicació no existeix o està oculta (`POST_NOT_FOUND`).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "La publicació és d'un altre esdeveniment (`PHOTO_VOTE_WRONG_EVENT`), no té foto (`PHOTO_VOTE_NO_IMAGE`) o és de la usuària (`PHOTO_VOTE_OWN_POST`), o el cos és mal format (`VALIDATION_ERROR`).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "posts"
-        ],
-        "summary": "Retira el vot de la millor foto",
-        "description": "Treu el vot de la usuària en l'esdeveniment; si no en tenia, no fa res.",
-        "operationId": "withdraw_event_photo_vote",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "event_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Event Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Vot retirat."
-          },
-          "401": {
-            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "description": "El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4650,8 +4567,28 @@
               }
             }
           },
+          "413": {
+            "description": "La imatge passa de 5 MB (`IMAGE_TOO_LARGE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Identificador mal format (`VALIDATION_ERROR`).",
+            "description": "La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`), o el formulari no porta només el fitxer `image` (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa publicacions (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `STORIES_CREATE_RATE_LIMIT` i `STORIES_CREATE_RATE_LIMIT_WINDOW_SECONDS`), o bé més de 600 peticions per minut entre tots els clients (`RATE_LIMITED`, comptador compartit del proxy), amb una ràfega de 100; la capçalera `Retry-After` indica quants segons cal esperar.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4660,17 +4597,36 @@
               }
             }
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "image"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Imatge: JPEG, PNG o WebP de fins a 5 MB."
+                  }
+                }
+              }
+            }
+          }
         }
-      }
-    },
-    "/api/events/{event_id}/best-photo": {
+      },
       "get": {
         "tags": [
-          "posts"
+          "stories"
         ],
-        "summary": "Millor foto d'un esdeveniment",
-        "description": "La foto amb més vots; si n'hi ha diverses empatades, la més antiga. Les publicacions ocultes per moderació no compten.",
-        "operationId": "get_event_best_photo",
+        "summary": "Publicacions de 24 hores d'un esdeveniment",
+        "description": "Llista les publicacions no caducades de l'esdeveniment que la usuària pot veure (les aprovades i les seves pendents), de la més nova a la més antiga.",
+        "operationId": "list_event_stories",
         "security": [
           {
             "HTTPBearer": []
@@ -4690,11 +4646,11 @@
         ],
         "responses": {
           "200": {
-            "description": "La millor foto, o `null`.",
+            "description": "Les publicacions visibles.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BestPhotoResponse"
+                  "$ref": "#/components/schemas/StoryListResponse"
                 }
               }
             }
@@ -4740,7 +4696,99 @@
             }
           },
           "422": {
-            "description": "Identificador mal format (`VALIDATION_ERROR`).",
+            "description": "Identificador d'esdeveniment invàlid (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa peticions: més de 600 peticions per minut entre tots els clients (`RATE_LIMITED`, comptador compartit del proxy), amb una ràfega de 100; la capçalera `Retry-After` indica quants segons cal esperar.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}": {
+      "delete": {
+        "tags": [
+          "stories"
+        ],
+        "summary": "Esborra una publicació de 24 hores pròpia",
+        "description": "Esborra la publicació i la seva imatge. Només ho pot fer l'autora, i només mentre no ha caducat. Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.",
+        "operationId": "delete_story",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Publicació esborrada."
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`), o la publicació no és de la usuària de la sessió (`FORBIDDEN`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La publicació no existeix o ha caducat (`STORY_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador de publicació invàlid (`VALIDATION_ERROR`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7872,26 +7920,6 @@
         ],
         "title": "AsteroidDetailResponse"
       },
-      "BestPhotoResponse": {
-        "properties": {
-          "post": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PostResponse"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "La publicació amb la foto més votada (la més antiga si hi ha empat), amb els seus vots; `null` si cap foto no té vots."
-          }
-        },
-        "type": "object",
-        "required": [
-          "post"
-        ],
-        "title": "BestPhotoResponse"
-      },
       "ChallengeRequest": {
         "properties": {
           "opponent_id": {
@@ -8006,25 +8034,13 @@
             ],
             "title": "Winner Id",
             "description": "Guanyador, o null si empaten"
-          },
-          "challenger_untimed": {
-            "type": "boolean",
-            "title": "Challenger Untimed",
-            "description": "Qui ha reptat ha jugat sense límit de temps"
-          },
-          "opponent_untimed": {
-            "type": "boolean",
-            "title": "Opponent Untimed",
-            "description": "Qui ha estat reptat ha jugat sense límit de temps"
           }
         },
         "type": "object",
         "required": [
           "challenger_score",
           "opponent_score",
-          "winner_id",
-          "challenger_untimed",
-          "opponent_untimed"
+          "winner_id"
         ],
         "title": "ChallengeResultResponse"
       },
@@ -8124,6 +8140,10 @@
             "title": "Sent At",
             "description": "Instant d'enviament (el posa el servidor)."
           },
+          "moderation_status": {
+            "$ref": "#/components/schemas/ModerationStatus",
+            "description": "Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; la resta només rep missatges `approved`."
+          },
           "hidden": {
             "type": "boolean",
             "title": "Hidden",
@@ -8137,7 +8157,8 @@
           "room_id",
           "author",
           "text",
-          "sent_at"
+          "sent_at",
+          "moderation_status"
         ],
         "title": "ChatMessageResponse"
       },
@@ -8356,6 +8377,16 @@
             ],
             "title": "Last Message Sender Id"
           },
+          "last_message_moderation_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModerationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unread_count": {
             "type": "integer",
             "title": "Unread Count"
@@ -8377,6 +8408,7 @@
           "last_message_preview",
           "last_message_at",
           "last_message_sender_id",
+          "last_message_moderation_status",
           "unread_count",
           "blocked_by_me",
           "created_at"
@@ -8502,16 +8534,6 @@
         ],
         "title": "DirectHistoryResponse"
       },
-      "DirectMessageKind": {
-        "type": "string",
-        "enum": [
-          "text",
-          "minigame_challenge",
-          "minigame_result"
-        ],
-        "title": "DirectMessageKind",
-        "description": "What a message is: one written by a user, or one the minigame posts (TG-97)."
-      },
       "DirectMessageResponse": {
         "properties": {
           "id": {
@@ -8538,29 +8560,15 @@
             "format": "date-time",
             "title": "Sent At"
           },
+          "moderation_status": {
+            "$ref": "#/components/schemas/ModerationStatus",
+            "description": "Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; l'altra participant només rep missatges `approved`."
+          },
           "hidden": {
             "type": "boolean",
             "title": "Hidden",
             "description": "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».",
             "default": false
-          },
-          "kind": {
-            "$ref": "#/components/schemas/DirectMessageKind",
-            "description": "`text` (escrit per un usuari) o un missatge del minijoc (TG-97): `minigame_challenge` o `minigame_result`, que l'app mostra com una targeta.",
-            "default": "text"
-          },
-          "minigame_challenge_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Minigame Challenge Id",
-            "description": "El repte d'un missatge del minijoc; null per a un text."
           }
         },
         "type": "object",
@@ -8569,7 +8577,8 @@
           "conversation_id",
           "sender_id",
           "text",
-          "sent_at"
+          "sent_at",
+          "moderation_status"
         ],
         "title": "DirectMessageResponse"
       },
@@ -9573,6 +9582,15 @@
         ],
         "title": "MeteorShowerTechnicalDataResponse"
       },
+      "ModerationStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "in_review"
+        ],
+        "title": "ModerationStatus"
+      },
       "NotificationCategory": {
         "type": "string",
         "enum": [
@@ -10129,22 +10147,6 @@
         "title": "OutingUpdate",
         "description": "Only the fields sent change. ``event_id: null`` unlinks the event and\n``place: null`` clears the place; the other fields may be left out but never be\nnull."
       },
-      "PhotoVoteRequest": {
-        "properties": {
-          "post_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Post Id",
-            "description": "Publicació amb foto que es vota"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "post_id"
-        ],
-        "title": "PhotoVoteRequest"
-      },
       "Platform": {
         "type": "string",
         "enum": [
@@ -10267,16 +10269,20 @@
             "title": "Image Url",
             "description": "Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
           },
-          "votes_count": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Votes Count",
-            "description": "Vots per a la millor foto de l'esdeveniment (TG-67); 0 sense foto"
+          "moderation_status": {
+            "$ref": "#/components/schemas/ModerationStatus",
+            "description": "Estat de moderació de `text` (TG-81)"
           },
-          "voted_by_me": {
-            "type": "boolean",
-            "title": "Voted By Me",
-            "description": "La usuària de la sessió ha votat aquesta foto (TG-67)"
+          "pending_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostRevisionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Edició d'una publicació aprovada encara no publicada; només la rep l'autora, per a la resta sempre `null` (TG-81)."
           }
         },
         "type": "object",
@@ -10287,10 +10293,34 @@
           "created_at",
           "edited_at",
           "image_url",
-          "votes_count",
-          "voted_by_me"
+          "moderation_status",
+          "pending_revision"
         ],
         "title": "PostResponse"
+      },
+      "PostRevisionResponse": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Text nou, encara no publicat"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_review"
+            ],
+            "title": "Status",
+            "description": "`pending` mentre s'avalua; `in_review` si la revisa una persona"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "status"
+        ],
+        "title": "PostRevisionResponse"
       },
       "PostStaleWriteProblem": {
         "properties": {
@@ -10900,6 +10930,18 @@
             "title": "Content Excerpt",
             "description": "Còpia del text denunciat (fins a 500 caràcters) en el moment de la denúncia: es manté encara que l'autora l'editi o l'esborri. Text pla; el client no l'ha de renderitzar com a HTML."
           },
+          "content_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Image Url",
+            "description": "Adreça de la imatge de la publicació denunciada (`/media/posts/...`) en el moment de la denúncia; `null` si no en té. Si l'autora esborra la publicació, el fitxer s'esborra i l'adreça deixa de servir res."
+          },
           "status": {
             "$ref": "#/components/schemas/ReportStatus",
             "description": "Estat de revisió"
@@ -10919,6 +10961,7 @@
           "reason",
           "details",
           "content_excerpt",
+          "content_image_url",
           "status",
           "created_at"
         ],
@@ -11227,6 +11270,104 @@
           "other"
         ],
         "title": "SpaceType"
+      },
+      "StoryAuthorResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador de l'autora"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Nom del perfil de l'autora; `null` si no en té. Mai és el correu: l'app hi posa un nom genèric."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "StoryAuthorResponse"
+      },
+      "StoryListResponse": {
+        "properties": {
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/StoryResponse"
+            },
+            "type": "array",
+            "title": "Stories",
+            "description": "Les visibles ara, de la més nova a la més antiga"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stories"
+        ],
+        "title": "StoryListResponse"
+      },
+      "StoryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Identificador de la publicació"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url",
+            "description": "Ruta de la imatge (`/media/stories/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini."
+          },
+          "author": {
+            "$ref": "#/components/schemas/StoryAuthorResponse"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "Moment en què deixa de ser visible (24 h després)"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StoryStatus",
+            "description": "Estat de moderació: `pending` només el veu l'autora; `approved`, tothom."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "image_url",
+          "author",
+          "created_at",
+          "expires_at",
+          "status"
+        ],
+        "title": "StoryResponse"
+      },
+      "StoryStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "in_review"
+        ],
+        "title": "StoryStatus",
+        "description": "Moderation state of a story.\n\nProvisional: it will be replaced by a shared ``ModerationStatus`` when the\nmoderation of TG-81 provides one."
       },
       "StreakResponse": {
         "properties": {

@@ -153,7 +153,8 @@
         "label": "Content type",
         "outing": "Outing",
         "post": "Post"
-      }
+      },
+      "image": "Image of the reported post"
     },
     "skipToContent": "Skip to content",
     "supervision": {
@@ -316,7 +317,8 @@
     "logout": "Sign out",
     "logoutHint": "Signs out of this device and goes back to the sign-in screen",
     "logoutNotConfirmed": "You have been signed out on this device, but the server could not confirm it.",
-    "tagline": "Look up"
+    "tagline": "Look up",
+    "signingIn": "Signing in…"
   },
   "chat": {
     "title": "Chat",
@@ -508,7 +510,8 @@
     "STALE_WRITE": "The server has a newer version, and that one was kept.",
     "PHOTO_VOTE_OWN_POST": "You can't vote for your own photo.",
     "PHOTO_VOTE_NO_IMAGE": "This post has no photo.",
-    "PHOTO_VOTE_WRONG_EVENT": "This photo is from another event."
+    "PHOTO_VOTE_WRONG_EVENT": "This photo is from another event.",
+    "STORY_NOT_FOUND": "This photo is no longer available."
   },
   "events": {
     "category": {
@@ -1153,6 +1156,45 @@
       "result": "The challenge with {{name}} has a result.",
       "open": "Open challenge",
       "seeResult": "See result"
+    }
+  },
+  "moderation": {
+    "status": {
+      "pending": "Being checked",
+      "in_review": "Under review"
+    },
+    "onlyYou": "Only you can see it until it is approved"
+  },
+  "stories": {
+    "viewer": {
+      "close": "Close",
+      "closeLabel": "Close the photo",
+      "inReview": "It is being reviewed: only you can see it.",
+      "delete": "Delete",
+      "deleteHint": "Asks for confirmation before deleting the photo",
+      "cancel": "Cancel",
+      "confirmTitle": "Delete the photo",
+      "confirmDelete": "Delete this photo? This cannot be undone."
+    },
+    "row": {
+      "title": "Photos from the last 24 h",
+      "add": "Add",
+      "addLabel": "Add a photo",
+      "loading": "Loading the photos",
+      "empty": "No photos yet. Share the first one!",
+      "retry": "Try again",
+      "retryHint": "Loads the photos again",
+      "sent": "Photo sent. It is being reviewed.",
+      "inReview": "In review",
+      "photo": "Photo of the event by {{author}}",
+      "photoInReview": "{{label}}, in review",
+      "photoUnseen": "{{label}}, not seen"
+    },
+    "timeLeft": {
+      "hours_one": "{{count}} h left",
+      "hours_other": "{{count}} h left",
+      "minutes_one": "{{count}} min left",
+      "minutes_other": "{{count}} min left"
     }
   }
 }

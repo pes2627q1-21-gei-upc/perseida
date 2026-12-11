@@ -153,4 +153,4 @@ async def get_event_best_photo(
     best = await votes.best_photo(event_id, user.id)
     if best is None:
         return BestPhotoResponse(post=None)
-    return BestPhotoResponse(post=PostResponse.build(best.post, best.tally))
+    return BestPhotoResponse(post=PostResponse.build(best.post, user.id, best.tally))

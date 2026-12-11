@@ -9,8 +9,9 @@ import pytest
 from app.application.posts.photo_vote_service import BestPhoto, PhotoVoteService
 from app.domain.posts.errors import PHOTO_VOTE_OWN_POST, POST_NOT_FOUND
 from app.domain.posts.models import Post, PostAuthor
-from app.domain.posts.votes import PhotoTally
+from app.domain.posts.votes import PhotoTally, PhotoVote
 from app.domain.shared.errors import BusinessRuleViolation, NotFoundError
+from app.domain.shared.moderation import ModerationStatus
 from tests.factories.events import make_event
 from tests.fakes.events import FakeEventRepository
 from tests.fakes.posts import FakePhotoVoteRepository, FakePostRepository
@@ -23,14 +24,18 @@ ME = uuid.uuid7()
 OTHER = uuid.uuid7()
 
 
-def _photo(author: PostAuthor, minutes: int = 0) -> Post:
+def _photo(
+    author: PostAuthor,
+    minutes: int = 0,
+    status: ModerationStatus = ModerationStatus.APPROVED,
+) -> Post:
     return Post.create(
         event_id=EVENT.id,
         author=author,
         text="Perseids",
         image_path=f"posts/{uuid.uuid7()}.jpg",
         now=NOW + timedelta(minutes=minutes),
-    )
+    ).model_copy(update={"moderation_status": status})
 
 
 FIRST = _photo(LAIA)
@@ -183,3 +188,23 @@ async def test_tg67_a_best_photo_deleted_between_the_two_reads_gives_none() -> N
 
     assert await racing.best_photo(EVENT.id, ME) is None
     assert posts.posts  # the votes still point to a post the other read found
+
+
+@pytest.mark.parametrize("status", [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW])
+async def test_tg67_a_photo_moderation_has_not_approved_cannot_be_voted_nor_counts(
+    status: ModerationStatus,
+) -> None:
+    unapproved = _photo(PAU, minutes=9, status=status)
+    posts = FakePostRepository([FIRST, unapproved])
+    votes = FakePhotoVoteRepository(posts)
+    service = PhotoVoteService(posts, FakeEventRepository([EVENT]), votes)
+    await votes.cast(
+        PhotoVote(event_id=EVENT.id, user_id=OTHER, post_id=unapproved.id, voted_at=NOW)
+    )
+
+    with pytest.raises(NotFoundError) as error:
+        await service.vote(EVENT.id, ME, unapproved.id)
+
+    assert error.value.code == POST_NOT_FOUND
+    assert await service.tallies(EVENT.id, ME) == {}
+    assert await service.best_photo(EVENT.id, ME) is None

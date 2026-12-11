@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.domain.reports.models import ReportedContent, ReportedContentType
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat.tables import ChatMessageRow, ChatRoomRow
 from app.infrastructure.direct_chat.tables import (
     DirectConversationRow,
@@ -16,7 +17,8 @@ from app.infrastructure.outings.tables import OutingParticipantRow, OutingRow
 from app.infrastructure.persistence.errors import database_errors
 from app.infrastructure.posts.tables import PostRow
 
-# Every statement selects the author first and then the texts of the excerpt.
+# Every statement selects the author first and then the texts of the excerpt; a
+# post adds its image path last (TG-741).
 _Lookup = Select[*tuple[Any, ...]]
 
 
@@ -70,9 +72,9 @@ def _outing(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
 
 
 def _post(content_id: uuid.UUID, reporter_id: uuid.UUID) -> _Lookup:
-    return select(col(PostRow.user_id), col(PostRow.text)).where(
-        col(PostRow.id) == content_id
-    )
+    return select(
+        col(PostRow.user_id), col(PostRow.text), col(PostRow.image_path)
+    ).where(col(PostRow.id) == content_id)
 
 
 _LOOKUPS = {
@@ -80,6 +82,12 @@ _LOOKUPS = {
     ReportedContentType.direct_message: _direct_message,
     ReportedContentType.outing: _outing,
     ReportedContentType.post: _post,
+}
+
+_MODERATED = {
+    ReportedContentType.chat_message,
+    ReportedContentType.direct_message,
+    ReportedContentType.post,
 }
 
 _TABLES: dict[ReportedContentType, Any] = {
@@ -121,18 +129,28 @@ class SqlReportableContent:
         content_id: uuid.UUID,
         reporter_id: uuid.UUID,
     ) -> ReportedContent | None:
-        # A content already hidden (TG-740) is not reported again.
+        # A content already hidden (TG-740) is not reported again, and one not
+        # approved yet is seen by no one else (TG-81).
         table = _TABLES[content_type]
         statement = _LOOKUPS[content_type](content_id, reporter_id).where(
             col(table.hidden_at).is_(None)
         )
+        if content_type in _MODERATED:
+            statement = statement.where(
+                col(table.moderation_status) == ModerationStatus.APPROVED
+            )
         with database_errors():
             async with self._session_factory() as session:
                 record = (await session.execute(statement)).one_or_none()
         if record is None:
             return None
         author_id, *texts = tuple(record)
+        image_path = None
+        if content_type is ReportedContentType.post:
+            *texts, image_path = texts
         # An outing has a title and maybe a description (empty if it has none).
         return ReportedContent(
-            author_id=author_id, excerpt="\n\n".join(text for text in texts if text)
+            author_id=author_id,
+            excerpt="\n\n".join(text for text in texts if text),
+            image_path=image_path,
         )

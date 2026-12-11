@@ -16,7 +16,7 @@ import type { ServerFrame, SocketStatus } from '../../../shared/realtime';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { clearSession } from '../../auth/session';
 import type { ChatHistory, ChatRoom } from '../api/chat';
-import type { ChatHistoryData } from '../chatCache';
+import { addMessage, type ChatHistoryData } from '../chatCache';
 import type { ChatListItem } from '../chatItems';
 import type { ChatSocketHandlers } from './useChatSocket';
 import {
@@ -287,6 +287,18 @@ describe('useLiveConversation (TG-65): nucli genèric', () => {
     });
   });
 
+  it('TG-81 el missatge confirmat queda pendent de moderació', async () => {
+    const { result } = await mount();
+
+    await act(async () => result.current.send('Hola'));
+
+    const sent = client
+      .getQueryData<ChatHistoryData>(HISTORY_KEY)
+      ?.pages[0]?.messages.find((m) => m.id === 'ack-1');
+    expect(sent).toBeDefined();
+    expect(sent?.moderation_status).toBe('pending');
+  });
+
   it('exposa l’estat i la reconnexió del transport', async () => {
     mockSocket.status = 'reconnecting';
     const { result } = await mount();
@@ -490,5 +502,297 @@ describe('useLiveConversation (TG-65): nucli genèric', () => {
         expect(sent).toMatchObject({ room_id: 'c-9', text: 'Hola' });
       });
     });
+  });
+});
+
+describe('tg81 moderation status (TG-81): what the author sees of her own message', () => {
+  const statusIn = (items: ChatListItem[], id: string) =>
+    items.flatMap((item) =>
+      item.kind === 'message' && item.message.id === id ? [item.message.moderation_status] : [],
+    );
+  const cachedStatus = (id: string) =>
+    client
+      .getQueryData<ChatHistoryData>(HISTORY_KEY)
+      ?.pages.flatMap((page) => page.messages)
+      .filter((message) => message.id === id)
+      .map((message) => message.moderation_status);
+
+  /** Sends «Hola» and the server acknowledges it with `status` (``undefined``: none). */
+  async function sendAcknowledgedAs(status: unknown) {
+    registerOutboxExecutors();
+    mockSocket.send.mockResolvedValueOnce({
+      type: 'message',
+      payload: {
+        id: 'ack-1',
+        sent_at: ACK_AT,
+        ...(status === undefined ? {} : { moderation_status: status }),
+      },
+    });
+    const hook = await mount();
+    await act(async () => hook.result.current.send('Hola'));
+    // The outbox confirms it afterwards (TG-792): the bubble is the confirmed message.
+    await waitFor(() => expect(statusIn(hook.result.current.items, 'ack-1')).toHaveLength(1));
+    return hook;
+  }
+
+  it.each([
+    ['without moderation_status', undefined],
+    ['with an unknown moderation_status', 'rejected'],
+  ])('tg81 moderation status: an ack %s gives a pending message', async (_case, status) => {
+    const { result } = await sendAcknowledgedAs(status);
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['pending']);
+  });
+
+  it('tg81 moderation status: the confirmed message takes the status of the ack (in_review on a retry)', async () => {
+    const { result } = await sendAcknowledgedAs('in_review');
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['in_review']);
+    expect(cachedStatus('ack-1')).toEqual(['in_review']);
+  });
+
+  it('tg81 moderation status: the approved broadcast with the same id moves it from pending to approved, once', async () => {
+    const { result } = await sendAcknowledgedAs('pending');
+    const mine = result.current.items.find(
+      (item) => item.kind === 'message' && item.message.id === 'ack-1',
+    );
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['pending']);
+
+    await act(async () =>
+      mockSocket.handlers?.onMessage({
+        ...(mine?.kind === 'message' ? mine.message : makeMessage(9)),
+        moderation_status: 'approved',
+      }),
+    );
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['approved']);
+    expect(cachedStatus('ack-1')).toEqual(['approved']);
+    expect(ids(result.current.items)).toEqual(['ack-1', makeMessage(2).id]);
+  });
+
+  it.each(['chat_message', 'direct_message'] as const)(
+    'tg81 moderation status: a moderation.status (%s) of my message gives it the new status',
+    async (contentType) => {
+      const { result } = await sendAcknowledgedAs('pending');
+
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: contentType,
+          content_id: 'ack-1',
+          moderation_status: 'in_review',
+        }),
+      );
+
+      expect(statusIn(result.current.items, 'ack-1')).toEqual(['in_review']);
+      expect(cachedStatus('ack-1')).toEqual(['in_review']);
+      expect(ids(result.current.items)).toEqual(['ack-1', makeMessage(2).id]);
+    },
+  );
+
+  it('tg81 moderation status: a moderation.status of a message of the history gives it the new status', async () => {
+    fetchHistory = jest.fn(
+      async () => makePage([makeMessage(2, { moderation_status: 'pending' })]) as ChatHistory,
+    );
+    const { result } = await mount();
+
+    await act(async () =>
+      mockSocket.handlers?.onModerationStatus?.({
+        content_type: 'chat_message',
+        content_id: makeMessage(2).id,
+        moderation_status: 'approved',
+      }),
+    );
+
+    expect(statusIn(result.current.items, makeMessage(2).id)).toEqual(['approved']);
+    expect(cachedStatus(makeMessage(2).id)).toEqual(['approved']);
+  });
+
+  it.each([
+    ['a post with the id of my message', 'post', 'ack-1'],
+    ['an id it does not have', 'chat_message', 'unknown-id'],
+  ] as const)(
+    'tg81 moderation status: %s changes nothing',
+    async (_case, contentType, contentId) => {
+      const { result } = await sendAcknowledgedAs('pending');
+      const cached = client.getQueryData<ChatHistoryData>(HISTORY_KEY);
+      const items = result.current.items;
+
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: contentType,
+          content_id: contentId,
+          moderation_status: 'approved',
+        }),
+      );
+
+      expect(statusIn(result.current.items, 'ack-1')).toEqual(['pending']);
+      expect(client.getQueryData<ChatHistoryData>(HISTORY_KEY)).toBe(cached);
+      expect(result.current.items).toBe(items);
+    },
+  );
+
+  // The socket is not typed (TG-81, review of #274): like the history (withStatusOf), a message
+  // that arrives live takes no status the client does not know. A new one, here one of mine sent
+  // from another device, is shown as approved: the only status that is broadcast.
+  it.each([
+    ['without a status', undefined],
+    ['with an unknown status', 'rejected'],
+    ['with a status that is not a string', 1],
+  ])(
+    'tg81 moderation status: a broadcast %s of a new message of mine shows no status it does not know',
+    async (_case, status) => {
+      const { result } = await mount();
+      const mine = makeMessage(7, { author: { id: ME.id, name: ME.display_name } });
+
+      await act(async () =>
+        mockSocket.handlers?.onMessage({
+          ...mine,
+          moderation_status: status,
+        } as unknown as Parameters<ChatSocketHandlers['onMessage']>[0]),
+      );
+
+      expect(statusIn(result.current.items, mine.id)).toEqual(['approved']);
+    },
+  );
+
+  // A request of the history that read the database before the verdict answers after it (TG-81,
+  // review of #274): a message only moves forward (pending, in_review, approved), so what it says
+  // does not take back a verdict that already arrived.
+  it.each([
+    ['the approved broadcast', 'broadcast', 'pending', 'approved'],
+    ['a moderation.status in_review', 'frame', 'pending', 'in_review'],
+    ['a moderation.status approved', 'frame', 'pending', 'approved'],
+    ['the approval, after in_review,', 'frame', 'in_review', 'approved'],
+  ] as const)(
+    'tg81 moderation status: an old answer of the history does not take back %s of my message',
+    async (_case, how, before, verdict) => {
+      const { result } = await sendAcknowledgedAs(before);
+      const mine = result.current.items.find(
+        (item) => item.kind === 'message' && item.message.id === 'ack-1',
+      );
+      const sent = mine?.kind === 'message' ? mine.message : makeMessage(9);
+      // The answer was read before the verdict.
+      let answer: (page: ChatHistory) => void = () => undefined;
+      fetchHistory = jest.fn(
+        () =>
+          new Promise<ChatHistory>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      await act(async () => mockSocket.handlers?.onJoined?.());
+      await waitFor(() => expect(fetchHistory).toHaveBeenCalled());
+
+      await act(async () => {
+        if (how === 'broadcast') {
+          mockSocket.handlers?.onMessage({ ...sent, moderation_status: verdict });
+        } else {
+          mockSocket.handlers?.onModerationStatus?.({
+            content_type: 'chat_message',
+            content_id: 'ack-1',
+            moderation_status: verdict,
+          });
+        }
+      });
+      await act(async () =>
+        answer(
+          makePage([
+            { ...sent, moderation_status: before },
+            makeMessage(2, { author: PAU }),
+          ]) as ChatHistory,
+        ),
+      );
+
+      // The old answer is in the cache, with nothing more on its way.
+      await waitFor(() => expect(client.isFetching({ queryKey: HISTORY_KEY })).toBe(0));
+      await waitFor(() =>
+        expect(
+          client
+            .getQueryData<ChatHistoryData>(HISTORY_KEY)
+            ?.pages[0]?.messages.find((message) => message.id === 'ack-1')?.moderation_status,
+        ).toBe(before),
+      );
+      // The hook renders with that cache after the observers are told.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(statusIn(result.current.items, 'ack-1')).toEqual([verdict]);
+    },
+  );
+
+  // The direct chat reads its first page again to mark it as read, outside the query: it is not
+  // seen as fetching, and an old answer goes into the cache with `addMessage` (TG-81, review of
+  // #274).
+  it.each([
+    ['pending', 'in_review'],
+    ['pending', 'approved'],
+    ['in_review', 'approved'],
+  ] as const)(
+    'tg81 moderation status: an old copy written into the cache does not take it back from %s after %s',
+    async (before, verdict) => {
+      const { result } = await sendAcknowledgedAs(before);
+      const mine = result.current.items.find(
+        (item) => item.kind === 'message' && item.message.id === 'ack-1',
+      );
+      const sent = mine?.kind === 'message' ? mine.message : makeMessage(9);
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: 'direct_message',
+          content_id: 'ack-1',
+          moderation_status: verdict,
+        }),
+      );
+      // The hook renders with the verdict in the cache before the old copy arrives.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      await act(async () => {
+        client.setQueryData<ChatHistoryData>(HISTORY_KEY, (cached) =>
+          addMessage(cached, { ...sent, moderation_status: before }),
+        );
+      });
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(cachedStatus('ack-1')).toEqual([before]);
+      expect(statusIn(result.current.items, 'ack-1')).toEqual([verdict]);
+    },
+  );
+
+  // Between frames the last one wins, even if it goes back (decision of the person responsible).
+  it('tg81 moderation status: of two moderation.status frames the last one wins', async () => {
+    const { result } = await sendAcknowledgedAs('pending');
+
+    for (const status of ['approved', 'in_review'] as const) {
+      await act(async () =>
+        mockSocket.handlers?.onModerationStatus?.({
+          content_type: 'chat_message',
+          content_id: 'ack-1',
+          moderation_status: status,
+        }),
+      );
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    }
+
+    expect(statusIn(result.current.items, 'ack-1')).toEqual(['in_review']);
+    expect(cachedStatus('ack-1')).toEqual(['in_review']);
+  });
+
+  it('tg81 moderation status: a newer answer of the history that has moved on is shown', async () => {
+    const { result } = await sendAcknowledgedAs('pending');
+    const mine = result.current.items.find(
+      (item) => item.kind === 'message' && item.message.id === 'ack-1',
+    );
+    const sent = mine?.kind === 'message' ? mine.message : makeMessage(9);
+    await act(async () =>
+      mockSocket.handlers?.onModerationStatus?.({
+        content_type: 'chat_message',
+        content_id: 'ack-1',
+        moderation_status: 'in_review',
+      }),
+    );
+    // Later the review approves it and only a read of the history brings it.
+    fetchHistory = jest.fn(
+      async () => makePage([{ ...sent, moderation_status: 'approved' }]) as ChatHistory,
+    );
+
+    await act(async () => mockSocket.handlers?.onJoined?.());
+
+    await waitFor(() => expect(statusIn(result.current.items, 'ack-1')).toEqual(['approved']));
   });
 });

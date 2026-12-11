@@ -152,6 +152,7 @@ APScheduler (`AsyncIOScheduler`) se ejecuta dentro del proceso de la API: se ini
 | `SCHEDULER_ENABLED` | `true` | con `false` no se inicia el planificador ni aparece en `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | zona horaria IANA del planificador |
 | `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | segundos entre ejecuciones de la tarea de recordatorios de eventos (> 0) |
+| `STORIES_PURGE_INTERVAL_SECONDS` | `900` | segundos entre ejecuciones de la purga de las publicaciones de 24 h caducadas (> 0) |
 
 **Registrar una tarea** (el único lugar): añade una línea a `register_jobs` de `app/infrastructure/scheduler/jobs.py`, con el puerto `JobScheduler` (`app/domain/scheduler/ports.py`):
 
@@ -297,6 +298,16 @@ La API no arranca sin `NASA_API_KEY`. En producción viene del secret de GitHub 
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise solo sirve HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Tiempo de espera de cada petición (el que recomienda Spotwise) |
 
+## Worker y cliente de moderación (TG-81, TG-101)
+
+La API arranca un worker de moderación (`app/application/moderation/worker.py`) como tarea del `lifespan`. Saca la cola `moderation_queue` de uno en uno, por orden de llegada, y aplica el veredicto del servicio interno `moderation` (cliente en `app/infrastructure/moderation`). Con `MODERATION_ENABLED=false` (por defecto, y en producción hasta que exista la cola de revisión humana) aprueba el contenido encolado sin llamar al servicio. Encendido, es fail-closed: nada se aprueba sin veredicto. Los logs no llevan contenido. Contrato y comportamiento: `obsidian_vault/arquitectura/components/moderation.md` y `obsidian_vault/arquitectura/model-de-domini.md`.
+
+| Variable | Por defecto | Significado |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | URL base `http` o `https`. Se rechazan al cargar los ajustes: puerto o host inválido, puerto 0, query, fragmento, credenciales o un espacio inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Plazo total de una petición, sin la espera del turno. Positivo y finito; el valor aún no está validado |
+| `MODERATION_ENABLED` | `false` | `true` evalúa el contenido encolado con el servicio `moderation`; `false` lo aprueba sin llamar al servicio |
+
 ## Evaluación de la moderación de texto (TG-101)
 
 `scripts/evaluate_moderation.py` envía de una en una las frases de `tests/moderation_dataset/text.jsonl` al servicio `moderation` y escribe un informe en Markdown con las detecciones y los falsos positivos por idioma y grupo. Se ejecuta a mano, nunca en la CI, con el servicio en marcha.
@@ -357,6 +368,8 @@ La tarea `event-notifications` (registrada en `register_jobs`, `app/infrastructu
 - **Una vez:** cada aviso se reclama en `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) antes de enviarlo; un envío fallido, o que no llega a ningún dispositivo, se marca `failed` y no se reintenta.
 - **Eventos:** la tarea los lee con `EventService.upcoming(7)`, con la misma caché de Redis y TTL que la API (no llama a las fuentes más a menudo).
 - **Endpoint de prueba:** `POST /api/admin/events/{event_id}/push-test` (rol admin) envía el aviso solo a los dispositivos del administrador que llama, en su idioma y con la antelación que toca ahora (o 1 día), y no registra nada. Responde 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
+
+La tarea `stories-purge` ejecuta `StoryService.purge_expired()` cada `STORIES_PURGE_INTERVAL_SECONDS` segundos (`900` por defecto, debe ser > 0): borra las publicaciones de 24 h caducadas, sea cual sea su estado, y su imagen; si la imagen no se puede borrar, la publicación se conserva y la próxima ejecución lo vuelve a intentar (TG-68).
 
 ## Quiz diario
 
@@ -474,7 +487,7 @@ Chat por evento astronómico ([ADR-0033](../obsidian_vault/decisions/0033-xat-pe
 
 Cada mensaje tiene `id`, `room_id`, `author {id, name}`, `text` (ya limpio por el servidor) y `sent_at`; `author.name` es el nombre del perfil (puede ser `null`) y nunca el correo.
 
-**Sala del WebSocket.** `chat:event:<event_id>` (el UUID en forma canónica), en el canal de Redis `room:chat:event:<event_id>`. El cliente envía `subscribe` y después `message` con `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canónico, generado una sola vez por mensaje y reutilizado en cada reintento) es obligatorio. El servidor responde con el ack `{id, sent_at}` del mensaje guardado y envía el mensaje completo al resto de suscriptores de la sala (el emisor no lo recibe otra vez). Errores: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (máximo 1000 caracteres una vez limpio), `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT` (la misma clave con otra sala u otro texto) y `PUBSUB_UNAVAILABLE` (el mensaje está guardado pero no se pudo publicar; reintentar con la misma clave lo publica de nuevo). Cuando la usuaria se da de baja del evento, el servidor envía un frame `unsubscribe` de la sala.
+**Sala del WebSocket.** `chat:event:<event_id>` (el UUID en forma canónica), en el canal de Redis `room:chat:event:<event_id>`. El cliente envía `subscribe` y después `message` con `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canónico, generado una sola vez por mensaje y reutilizado en cada reintento) es obligatorio. El servidor responde con el ack `{id, sent_at}` del mensaje guardado y envía el mensaje completo al resto de suscriptores de la sala (el emisor no lo recibe otra vez). Errores: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (máximo 1000 caracteres una vez limpio), `CHAT_IDEMPOTENCY_CONFLICT` (la misma clave con otra sala u otro texto) y `PUBSUB_UNAVAILABLE` (el mensaje está guardado pero no se pudo publicar; reintentar con la misma clave lo publica de nuevo). Cuando la usuaria se da de baja del evento, el servidor envía un frame `unsubscribe` de la sala.
 
 **Flujo de un mensaje.** Comprobación del evento y de la suscripción, limpieza del texto, comprobación de idempotencia, límite de frecuencia, moderación, guardado, publicación y ack; se detiene en el primer error. El moderador es provisional (lo aprueba todo) hasta #81.
 

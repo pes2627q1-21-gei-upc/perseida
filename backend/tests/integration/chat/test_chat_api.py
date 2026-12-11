@@ -81,10 +81,13 @@ INSERT_ROOM = text(
     "INSERT INTO chat_rooms (id, event_id, created_at)"
     " VALUES (:id, :event_id, :created_at)"
 )
+# The seeded messages carry their moderation state (TG-81, #711): the others read a
+# message only once it is approved.
 INSERT_MESSAGE = text(
     "INSERT INTO chat_messages"
-    " (id, room_id, author_id, client_message_id, text, sent_at)"
-    " VALUES (:id, :room_id, :author_id, :client_message_id, :body, :sent_at)"
+    " (id, room_id, author_id, client_message_id, text, sent_at, moderation_status)"
+    " VALUES (:id, :room_id, :author_id, :client_message_id, :body, :sent_at,"
+    " :status)"
 )
 COUNT_ROOMS_OF_EVENT = text(
     "SELECT count(*) FROM chat_rooms WHERE event_id = :event_id"
@@ -248,7 +251,9 @@ async def seed_message(
     author_id: uuid.UUID,
     sent_at: datetime,
     body: str = "Hola",
+    status: str = "approved",
 ) -> uuid.UUID:
+    """A stored message, approved unless told otherwise (TG-81, #711)."""
     message_id = uuid.uuid7()
     await connection.execute(
         INSERT_MESSAGE,
@@ -259,6 +264,7 @@ async def seed_message(
             "client_message_id": uuid.uuid4(),
             "body": body,
             "sent_at": sent_at,
+            "status": status,
         },
     )
     return message_id
@@ -276,7 +282,7 @@ async def subscribed_event(
 async def seed_history(
     connection: AsyncConnection, room_id: uuid.UUID, author_id: uuid.UUID, size: int
 ) -> list[uuid.UUID]:
-    """``size`` messages, three per second; returns the ids newest first."""
+    """``size`` approved messages, three per second; returns the ids newest first."""
     rows: list[dict[str, Any]] = [
         {
             "id": uuid.uuid7(),
@@ -285,6 +291,7 @@ async def seed_history(
             "client_message_id": uuid.uuid4(),
             "body": f"m{index}",
             "sent_at": NOW + timedelta(seconds=index // 3),
+            "status": "approved",
         }
         for index in range(size)
     ]
@@ -1015,3 +1022,236 @@ async def test_tg740_the_rooms_show_a_hidden_last_message_without_its_text(
         assert last["id"] == str(hidden)
         assert (last["hidden"], last["text"]) == (True, "")
     assert "insult" not in rooms.text + room.text
+
+
+# --- TG-81 (#711): the others read only approved messages; the author, all hers ---
+
+
+async def _two_readers_of_a_room(
+    client: AsyncClient, connection: AsyncConnection
+) -> tuple[dict[str, str], dict[str, str], uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]:
+    """Ana and Bob, both subscribed to an event whose room exists."""
+    ana, bob = await login_headers(client), await login_headers(client)
+    ana_id, bob_id = await user_id_of(client, ana), await user_id_of(client, bob)
+    event_id = await seed_event(connection)
+    for user_id in (ana_id, bob_id):
+        await subscribe(connection, user_id, event_id)
+    room_id = await seed_room(connection, event_id)
+    return ana, bob, ana_id, bob_id, event_id, room_id
+
+
+async def test_tg81_t5_history_shows_each_reader_the_approved_and_her_own_messages(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    ana, bob, ana_id, bob_id, event_id, room_id = await _two_readers_of_a_room(
+        client, connection
+    )
+    seeded = {}
+    for second, (author, status) in enumerate(
+        [
+            (ana_id, "approved"),
+            (ana_id, "pending"),
+            (ana_id, "in_review"),
+            (bob_id, "approved"),
+            (bob_id, "pending"),
+            (bob_id, "in_review"),
+        ]
+    ):
+        name = f"{'ana' if author == ana_id else 'bob'}-{status}"
+        seeded[name] = str(
+            await seed_message(
+                connection,
+                room_id,
+                author,
+                NOW + timedelta(seconds=second),
+                name,
+                status,
+            )
+        )
+
+    for_bob = await client.get(messages_of(event_id), headers=bob)
+    for_ana = await client.get(messages_of(event_id), headers=ana)
+
+    assert for_bob.status_code == for_ana.status_code == 200
+    assert ids(for_bob.json()["messages"]) == [
+        seeded["bob-in_review"],
+        seeded["bob-pending"],
+        seeded["bob-approved"],
+        seeded["ana-approved"],
+    ]
+    assert ids(for_ana.json()["messages"]) == [
+        seeded["bob-approved"],
+        seeded["ana-in_review"],
+        seeded["ana-pending"],
+        seeded["ana-approved"],
+    ]
+    assert "ana-pending" not in for_bob.text
+    assert "ana-in_review" not in for_bob.text
+
+
+async def test_tg81_t5_a_message_waiting_for_the_moderator_takes_no_place_in_a_page(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    ana, bob, ana_id, _, event_id, room_id = await _two_readers_of_a_room(
+        client, connection
+    )
+    oldest = await seed_message(connection, room_id, ana_id, NOW, "1")
+    await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(seconds=1), "2", "pending"
+    )
+    newest = await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(seconds=2), "3"
+    )
+
+    first = await client.get(messages_of(event_id), params={"limit": 1}, headers=bob)
+    second = await client.get(
+        messages_of(event_id),
+        params={"limit": 1, "before": first.json()["next_cursor"]},
+        headers=bob,
+    )
+
+    assert ids(first.json()["messages"]) == [str(newest)]
+    assert ids(second.json()["messages"]) == [str(oldest)]
+    assert second.json()["next_cursor"] is None
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_put_room_gives_the_others_the_last_approved_message(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob, ana_id, _, event_id, room_id = await _two_readers_of_a_room(
+        client, connection
+    )
+    approved = await seed_message(connection, room_id, ana_id, NOW, "aprovat")
+    waiting = await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(minutes=1), "esperant", status
+    )
+
+    for_bob = await client.put(room_of(event_id), headers=bob)
+    for_ana = await client.put(room_of(event_id), headers=ana)
+
+    assert for_bob.json()["last_message"]["id"] == str(approved)
+    assert "esperant" not in for_bob.text
+    assert for_ana.json()["last_message"]["id"] == str(waiting)
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_rooms_give_the_others_the_last_approved_message(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob, ana_id, _, _, room_id = await _two_readers_of_a_room(client, connection)
+    approved = await seed_message(connection, room_id, ana_id, NOW, "aprovat")
+    waiting = await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(minutes=1), "esperant", status
+    )
+
+    [for_bob] = (await client.get(ROOMS, headers=bob)).json()
+    [for_ana] = (await client.get(ROOMS, headers=ana)).json()
+
+    assert for_bob["last_message"]["id"] == str(approved)
+    assert for_ana["last_message"]["id"] == str(waiting)
+
+
+# --- TG-81 (#712): every message tells its moderation state ----------------------
+
+STATUSES = {"pending", "in_review", "approved"}
+
+
+def _statuses(messages: list[dict[str, Any]]) -> dict[str, str]:
+    return {message["id"]: message["moderation_status"] for message in messages}
+
+
+async def test_tg81_t6_history_tells_the_author_the_state_of_each_of_her_messages(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    ana, bob, ana_id, bob_id, event_id, room_id = await _two_readers_of_a_room(
+        client, connection
+    )
+    seeded: dict[str, str] = {}
+    for second, (author, status) in enumerate(
+        [
+            (ana_id, "approved"),
+            (ana_id, "pending"),
+            (ana_id, "in_review"),
+            (bob_id, "approved"),
+        ]
+    ):
+        seeded[f"{author}-{status}"] = str(
+            await seed_message(
+                connection,
+                room_id,
+                author,
+                NOW + timedelta(seconds=second),
+                status,
+                status,
+            )
+        )
+
+    for_ana = await client.get(messages_of(event_id), headers=ana)
+    for_bob = await client.get(messages_of(event_id), headers=bob)
+
+    assert for_ana.status_code == for_bob.status_code == 200
+    assert _statuses(for_ana.json()["messages"]) == {
+        seeded[f"{ana_id}-approved"]: "approved",
+        seeded[f"{ana_id}-pending"]: "pending",
+        seeded[f"{ana_id}-in_review"]: "in_review",
+        seeded[f"{bob_id}-approved"]: "approved",
+    }
+    assert _statuses(for_bob.json()["messages"]) == {
+        seeded[f"{ana_id}-approved"]: "approved",
+        seeded[f"{bob_id}-approved"]: "approved",
+    }
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t6_put_room_gives_the_state_of_the_last_message(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob, ana_id, _, event_id, room_id = await _two_readers_of_a_room(
+        client, connection
+    )
+    await seed_message(connection, room_id, ana_id, NOW, "aprovat")
+    await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(minutes=1), "esperant", status
+    )
+
+    for_ana = await client.put(room_of(event_id), headers=ana)
+    for_bob = await client.put(room_of(event_id), headers=bob)
+
+    assert for_ana.json()["last_message"]["moderation_status"] == status
+    assert for_bob.json()["last_message"]["moderation_status"] == "approved"
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t6_rooms_give_the_state_of_the_last_message(
+    client: AsyncClient, connection: AsyncConnection, status: str
+) -> None:
+    ana, bob, ana_id, _, _, room_id = await _two_readers_of_a_room(client, connection)
+    await seed_message(connection, room_id, ana_id, NOW, "aprovat")
+    await seed_message(
+        connection, room_id, ana_id, NOW + timedelta(minutes=1), "esperant", status
+    )
+
+    [for_ana] = (await client.get(ROOMS, headers=ana)).json()
+    [for_bob] = (await client.get(ROOMS, headers=bob)).json()
+
+    assert for_ana["last_message"]["moderation_status"] == status
+    assert for_bob["last_message"]["moderation_status"] == "approved"
+
+
+def _enum_of(schema: dict[str, Any], components: dict[str, Any]) -> set[str]:
+    """The values of an enum property, inline or behind a ``$ref``."""
+    if "$ref" in schema:
+        schema = components[schema["$ref"].rsplit("/", 1)[-1]]
+    return set(schema["enum"])
+
+
+async def test_tg81_t6_the_openapi_message_schema_requires_the_moderation_status(
+    client: AsyncClient,
+) -> None:
+    response = await client.get("/api/openapi.json")
+
+    components = response.json()["components"]["schemas"]
+    schema = components["ChatMessageResponse"]
+    assert "moderation_status" in schema["required"]
+    assert _enum_of(schema["properties"]["moderation_status"], components) == STATUSES

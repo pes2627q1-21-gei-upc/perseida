@@ -16,6 +16,7 @@ from alembic import command
 from app.domain.events.models import EventCategory, EventDraft, EventSourceName
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.posts.votes import PhotoTally, PhotoVote
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.persistence.config import DatabaseSettings
@@ -119,7 +120,7 @@ async def _photo(
         text="Perseids",
         image_path=f"posts/{uuid.uuid4()}.jpg" if image else None,
         now=NOW + timedelta(minutes=minutes),
-    )
+    ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
     return await SqlPostRepository(factory).create(post)
 
 

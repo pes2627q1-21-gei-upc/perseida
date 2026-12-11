@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col, select
 
 from app.domain.posts.votes import PhotoTally, PhotoVote
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.posts.tables import PhotoVoteRow, PostRow
 
 
@@ -58,6 +59,8 @@ class SqlPhotoVoteRepository:
             .where(
                 col(PhotoVoteRow.event_id) == event_id,
                 col(PostRow.hidden_at).is_(None),
+                # Only approved posts are seen by everybody (TG-81).
+                col(PostRow.moderation_status) == ModerationStatus.APPROVED,
                 col(PostRow.image_path).is_not(None),
             )
             .group_by(col(PhotoVoteRow.post_id), col(PostRow.created_at))

@@ -6,6 +6,7 @@ from typing import Self
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from app.domain.direct_chat.models import DirectMessageKind
+from app.domain.shared.moderation import ModerationStatus
 
 
 class OpenDirectConversationRequest(BaseModel):
@@ -25,6 +26,12 @@ class DirectMessageResponse(BaseModel):
     sender_id: uuid.UUID
     text: str
     sent_at: AwareDatetime
+    moderation_status: ModerationStatus = Field(
+        description=(
+            "Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als "
+            "seus; l'altra participant només rep missatges `approved`."
+        )
+    )
 
     hidden: bool = Field(
         default=False,

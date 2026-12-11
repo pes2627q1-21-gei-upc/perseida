@@ -1,8 +1,15 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Self
+from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.domain.posts.errors import (
     POST_MAX_LENGTH,
@@ -10,6 +17,7 @@ from app.domain.posts.errors import (
     POST_TEXT_TOO_LONG,
 )
 from app.domain.shared.errors import ValidationError
+from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.domain.shared.text import clean_user_text, has_visible_text
 
 
@@ -25,6 +33,18 @@ class PostAuthor(BaseModel):
 
     id: uuid.UUID
     name: str | None
+
+
+class PostRevision(BaseModel):
+    """An edit of an approved post that is not published yet.
+
+    Its text is not validated again: ``Post.submit_edit`` builds it already clean.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    text: str
+    status: Literal[ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
 
 
 class Post(BaseModel):
@@ -48,6 +68,20 @@ class Post(BaseModel):
     updated_at: AwareDatetime
     client_id: uuid.UUID | None = None
     image_path: str | None = None
+    # Excluded from dumps so they reach neither responses nor inserts: the
+    # repository saves and reads them explicitly (TG-81).
+    moderation_status: ModerationStatus = Field(
+        default=ModerationStatus.PENDING, exclude=True
+    )
+    version: int = Field(default=1, ge=1, exclude=True)
+    pending_revision: PostRevision | None = Field(default=None, exclude=True)
+
+    @model_validator(mode="after")
+    def _only_approved_has_revision(self) -> Self:
+        approved = self.moderation_status is ModerationStatus.APPROVED
+        if self.pending_revision is not None and not approved:
+            raise ValueError("only an approved post can have a pending revision")
+        return self
 
     @field_validator("text")
     @classmethod
@@ -90,21 +124,74 @@ class Post(BaseModel):
             image_path=image_path,
         )
 
-    def edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
-        """Return a copy with ``new_text``, edited and last updated ``at`` (now if
-        not given)."""
-        written_at = at or datetime.now(UTC)
-        return self.__class__(
-            id=self.id,
-            event_id=self.event_id,
-            author=self.author,
-            text=new_text,
-            created_at=self.created_at,
-            edited_at=written_at,
-            updated_at=written_at,
-            client_id=self.client_id,
-            image_path=self.image_path,
-        )
+    @property
+    def awaiting_verdict(self) -> bool:
+        """Whether the post itself or its revision waits for a moderation verdict."""
+        revision = self.pending_revision
+        if revision is not None:
+            return revision.status is ModerationStatus.PENDING
+        return self.moderation_status is ModerationStatus.PENDING
+
+    def submit_edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
+        """Return a copy with the author's new text, waiting for moderation.
+
+        A never approved post replaces its text. An approved one keeps showing it and
+        holds the new text as a pending revision, dropped if the author goes back to
+        the approved text. Each change is a new version; resubmitting the latest text
+        changes nothing. ``edited_at`` only moves when a new text gets published;
+        ``updated_at`` is the instant of the write, ``at`` (now if not given), for
+        the last-write-wins of TG-66.
+        """
+        # model_copy does not validate, so the text validator is called here.
+        text = self._validate_text(new_text)
+        revision = self.pending_revision
+        if text == (revision.text if revision else self.text):
+            return self
+
+        changes: dict[str, object] = {
+            "version": self.version + 1,
+            "updated_at": at or datetime.now(UTC),
+        }
+        if self.moderation_status is not ModerationStatus.APPROVED:
+            changes["text"] = text
+            changes["moderation_status"] = ModerationStatus.PENDING
+        elif text == self.text:
+            changes["pending_revision"] = None
+        else:
+            changes["pending_revision"] = PostRevision(
+                text=text, status=ModerationStatus.PENDING
+            )
+        return self.model_copy(update=changes)
+
+    def apply_verdict(
+        self, version: int, verdict: Verdict, *, now: AwareDatetime | None = None
+    ) -> Self:
+        """Return a copy with the verdict of ``version`` applied.
+
+        It resolves the pending revision if there is one, otherwise the post itself.
+        An allowed revision becomes the text, edited at ``now``; a flagged one waits
+        for review. Verdicts of other versions or of already resolved content are
+        ignored.
+        """
+        if version != self.version:
+            return self
+
+        revision = self.pending_revision
+        if revision is None:
+            status = self.moderation_status.after(verdict)
+            return self.model_copy(update={"moderation_status": status})
+        if revision.status is not ModerationStatus.PENDING:
+            return self
+        if revision.status.after(verdict) is ModerationStatus.APPROVED:
+            return self.model_copy(
+                update={
+                    "text": revision.text,
+                    "edited_at": now or datetime.now(UTC),
+                    "pending_revision": None,
+                }
+            )
+        flagged = PostRevision(text=revision.text, status=ModerationStatus.IN_REVIEW)
+        return self.model_copy(update={"pending_revision": flagged})
 
 
 class PostCursor(BaseModel):

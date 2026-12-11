@@ -42,13 +42,13 @@ def test_tg97_minigame_migration_follows_user_suspension() -> None:
     assert migration.down_revision == "b7d2e5f8a031"
 
 
-def test_tg97_minigame_messages_migration_follows_the_lww_columns() -> None:
-    # TG-96 also hung from 73b992c432d4: two heads once develop was merged.
+def test_tg97_minigame_messages_migration_follows_the_head_of_develop() -> None:
+    # Every merge of develop moves it after the newest head: one head only.
     script = ScriptDirectory.from_config(_alembic_config())
     migration = script.get_revision("d8f2a6c3e914")
 
     assert migration is not None
-    assert migration.down_revision == "a7d2f4c8b913"
+    assert migration.down_revision == "a7c41e9b3d52"
 
 
 def test_tg96_image_migration_follows_event_technical_data() -> None:
@@ -59,6 +59,15 @@ def test_tg96_image_migration_follows_event_technical_data() -> None:
 
     assert migration is not None
     assert migration.down_revision == "73b992c432d4"
+
+
+def test_tg741_report_image_migration_follows_follows() -> None:
+    # TG-741 (#281) and TG-62 (#287) both hung from f3c6a9d2e481: two heads.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("a4d81c6e7f20")
+
+    assert migration is not None
+    assert migration.down_revision == "a7d2f4c8b913"
 
 
 def test_tg67_photo_votes_migration_follows_the_minigame_messages() -> None:

@@ -5,9 +5,8 @@ from app.domain.chat.ports import (
     ChatRepository,
     EventSubscriptions,
 )
-from app.domain.shared.ports import MessageModerator, SendRateLimiter
+from app.domain.shared.ports import SendRateLimiter
 from tests.unit.domain.chat.fakes import (
-    ApprovingModerator,
     CountingRateLimiter,
     InMemoryChatRepository,
     StaticSubscriptions,
@@ -45,11 +44,15 @@ async def test_history_pages_are_newest_first_without_gaps_or_repeats() -> None:
     for message in sent:
         await repository.add_message(message)
 
-    first = await repository.page(room.id, before=None, limit=2)
+    first = await repository.page(room.id, before=None, limit=2, reader_id=USER_ID)
     assert first.next_cursor is not None
-    second = await repository.page(room.id, before=first.next_cursor, limit=2)
+    second = await repository.page(
+        room.id, before=first.next_cursor, limit=2, reader_id=USER_ID
+    )
     assert second.next_cursor is not None
-    third = await repository.page(room.id, before=second.next_cursor, limit=2)
+    third = await repository.page(
+        room.id, before=second.next_cursor, limit=2, reader_id=USER_ID
+    )
 
     seen = [*first.messages, *second.messages, *third.messages]
     assert [m.id for m in seen] == [m.id for m in reversed(sent)]
@@ -60,7 +63,7 @@ async def test_an_empty_room_has_an_empty_history() -> None:
     repository: ChatRepository = InMemoryChatRepository()
     room = await repository.get_or_create_room(RoomTarget.event(EVENT_ID))
 
-    page = await repository.page(room.id, before=None, limit=50)
+    page = await repository.page(room.id, before=None, limit=50, reader_id=USER_ID)
 
     assert page.messages == []
     assert page.next_cursor is None
@@ -88,13 +91,6 @@ async def test_the_room_list_carries_the_latest_message() -> None:
     summaries = await repository.list_rooms_of(USER_ID)
 
     assert [s.last_message for s in summaries] == [newer]
-
-
-async def test_moderator_approves_everything() -> None:
-    # TG-64 criteri 6
-    moderator: MessageModerator = ApprovingModerator()
-
-    assert (await moderator.moderate("hola")).approved is True
 
 
 async def test_rate_limiter_refuses_after_the_limit() -> None:

@@ -113,7 +113,11 @@ beforeEach(async () => {
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockSocket.status = 'open';
   mockSocket.reconnect.mockReset();
-  mockSocket.send.mockReset().mockResolvedValue({ id: 'm-1', sent_at: '2026-11-18T21:05:00Z' });
+  mockSocket.send.mockReset().mockResolvedValue({
+    id: 'm-1',
+    sent_at: '2026-11-18T21:05:00Z',
+    moderation_status: 'pending',
+  });
   mockSocket.handlers = undefined;
   mockSocket.joinAttempts = [];
   calls = [];
@@ -295,7 +299,11 @@ describe('useRoomLive: joining the live room again (TG-469, review of PR D)', ()
     await settle();
     expect(attempts()).toEqual([0, 1]);
 
-    mockSocket.send.mockResolvedValueOnce({ id: 'm-2', sent_at: '2026-11-18T21:06:00Z' });
+    mockSocket.send.mockResolvedValueOnce({
+      id: 'm-2',
+      sent_at: '2026-11-18T21:06:00Z',
+      moderation_status: 'pending',
+    });
     await act(async () => {
       await result.current.send('Ara sí');
     });

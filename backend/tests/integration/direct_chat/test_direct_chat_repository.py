@@ -45,6 +45,7 @@ from app.domain.shared.errors import (
     BusinessRuleViolation,
     NotFoundError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.direct_chat.repository import (
     SqlDirectConversationRepository,
@@ -187,6 +188,11 @@ def _message(
     )
 
 
+def _approved(message: DirectMessage) -> DirectMessage:
+    """The other participant reads a message only once approved (TG-81, #711)."""
+    return message.model_copy(update={"moderation_status": ModerationStatus.APPROVED})
+
+
 async def _count(engine: AsyncEngine, statement: Any, **params: uuid.UUID) -> int:
     async with engine.connect() as connection:
         return int(await connection.scalar(statement, params) or 0)
@@ -204,7 +210,8 @@ async def _conversation_with_history(
     count: int,
     tie: int = 1,
 ) -> tuple[DirectConversation, list[DirectMessage]]:
-    """A conversation and ``count`` messages stored out of order (``tie`` per time)."""
+    """A conversation and ``count`` messages stored out of order (``tie`` per time),
+    approved: both participants read the whole history (TG-81, #711)."""
     one, other = await _pair(sessions)
     conversation, _ = await conversations.get_or_create(one.id, other.id)
     history = [
@@ -213,14 +220,19 @@ async def _conversation_with_history(
             (one.id, other.id)[index % 2],
             NOW + timedelta(seconds=index // tie),
             f"m{index}",
-        )
+        ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
         for index in range(count)
     ]
     # Direct inserts preserve timestamp ties to exercise the keyset cursor even
     # though normal repository writes assign strictly increasing timestamps.
     async with sessions() as session:
         for message in random.Random(65).sample(history, k=len(history)):
-            session.add(DirectMessageRow(**message.model_dump()))
+            session.add(
+                DirectMessageRow(
+                    **message.model_dump(),
+                    moderation_status=ModerationStatus.APPROVED,
+                )
+            )
         await session.commit()
     return conversation, history
 
@@ -425,7 +437,7 @@ async def test_tg65_c3_an_added_message_is_persisted_and_readable(
     stored = await messages.add(message)
 
     assert stored == message
-    page = await messages.page(conversation.id, None, 50)
+    page = await messages.page(conversation.id, None, 50, ada.id)
     assert page.messages == [message]
     assert page.next_cursor is None
 
@@ -444,7 +456,7 @@ async def test_tg65_c3_history_is_newest_first_by_cursor_without_gaps_or_repeats
     pages = []
     cursor: DirectCursor | None = None
     while True:
-        page = await messages.page(conversation.id, cursor, 50)
+        page = await messages.page(conversation.id, cursor, 50, conversation.user_a_id)
         pages.append(page)
         if page.next_cursor is None:
             break
@@ -469,7 +481,10 @@ async def test_tg65_c3_the_cursor_is_exclusive(
     oldest, middle, newest = history
 
     page = await messages.page(
-        conversation.id, DirectCursor(sent_at=middle.sent_at, id=middle.id), 50
+        conversation.id,
+        DirectCursor(sent_at=middle.sent_at, id=middle.id),
+        50,
+        conversation.user_a_id,
     )
 
     assert page.messages == [oldest]
@@ -488,8 +503,8 @@ async def test_tg65_c3_a_page_ends_at_the_limit_and_only_then_has_a_next_cursor(
         conversations, messages, sessions, count=6
     )
 
-    assert (await messages.page(exact.id, None, 5)).next_cursor is None
-    page = await messages.page(more.id, None, 5)
+    assert (await messages.page(exact.id, None, 5, exact.user_a_id)).next_cursor is None
+    page = await messages.page(more.id, None, 5, more.user_a_id)
     assert len(page.messages) == 5
     assert page.next_cursor == DirectCursor(
         sent_at=page.messages[-1].sent_at, id=page.messages[-1].id
@@ -509,8 +524,8 @@ async def test_tg65_c3_history_only_has_the_messages_of_its_conversation(
     await messages.add(mine_message)
     await messages.add(_message(other, ada.id, NOW + timedelta(seconds=1)))
 
-    assert (await messages.page(mine.id, None, 50)).messages == [mine_message]
-    assert (await messages.page(uuid.uuid7(), None, 50)).messages == []
+    assert (await messages.page(mine.id, None, 50, ada.id)).messages == [mine_message]
+    assert (await messages.page(uuid.uuid7(), None, 50, ada.id)).messages == []
 
 
 async def test_tg65_c4_a_retry_with_the_same_client_id_stores_one_message(
@@ -595,10 +610,13 @@ async def test_tg65_c5_unread_counts_only_the_other_participant_after_since(
 ) -> None:
     ada, grace = await _pair(sessions)
     conversation, _ = await conversations.get_or_create(ada.id, grace.id)
-    # Grace writes at +1, +3 and +5 minutes; Ada at +2 and +4.
+    # Grace writes at +1, +3 and +5 minutes; Ada at +2 and +4. Approved: only the
+    # approved ones count as unread (TG-81, #711).
     for minutes, sender in ((1, grace), (2, ada), (3, grace), (4, ada), (5, grace)):
         await messages.add(
-            _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+            _approved(
+                _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+            )
         )
 
     def unread(user: User, since: datetime | None) -> Awaitable[int]:
@@ -612,6 +630,34 @@ async def test_tg65_c5_unread_counts_only_the_other_participant_after_since(
     assert await unread(ada, NOW + timedelta(minutes=3)) == 1
     assert await unread(ada, NOW + timedelta(minutes=5)) == 0
     assert await unread(grace, NOW + timedelta(minutes=3)) == 1
+
+
+async def test_tg81_t5_count_unread_counts_only_the_approved_messages_of_the_other(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    # TG-81 (#711): com la previsualitzacio (summaries_of), el comptador de no
+    # llegits no revela els missatges pendents ni en revisio de l'altre
+    ada, grace = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ada.id, grace.id)
+    statuses = (
+        ModerationStatus.PENDING,
+        ModerationStatus.IN_REVIEW,
+        ModerationStatus.APPROVED,
+        ModerationStatus.PENDING,
+        ModerationStatus.APPROVED,
+    )
+    for seconds, status in enumerate(statuses, start=1):
+        message = _message(conversation, grace.id, NOW + timedelta(seconds=seconds))
+        await messages.add(message.model_copy(update={"moderation_status": status}))
+
+    assert await messages.count_unread(conversation.id, ada.id, None) == 2
+    assert await messages.count_unread(conversation.id, ada.id, NOW) == 2
+    assert (
+        await messages.count_unread(conversation.id, ada.id, NOW + timedelta(seconds=3))
+        == 1
+    )
 
 
 # --- mark_read through a persisted message ----------------------------------
@@ -721,9 +767,11 @@ async def test_tg65_c7_summaries_are_by_last_message_with_preview_and_unread(
     with_old, _ = await conversations.get_or_create(me.id, old.id)
     with_recent, _ = await conversations.get_or_create(recent.id, me.id)
     with_middle, _ = await conversations.get_or_create(me.id, middle.id)
-    last_of_old = _message(with_old, old.id, NOW, "Hola?")
+    last_of_old = _approved(_message(with_old, old.id, NOW, "Hola?"))
     last_of_recent = _message(with_recent, me.id, NOW + timedelta(hours=2), "Fet")
-    last_of_middle = _message(with_middle, middle.id, NOW + timedelta(hours=1), "Ei")
+    last_of_middle = _approved(
+        _message(with_middle, middle.id, NOW + timedelta(hours=1), "Ei")
+    )
     for message in (last_of_old, last_of_recent, last_of_middle):
         await messages.add(message)
 
@@ -758,7 +806,9 @@ async def test_tg65_c7_unread_counts_only_messages_of_the_other_after_my_mark(
     markers = {}
     for minutes, sender in ((1, other), (2, me), (3, other), (4, me), (5, other)):
         markers[minutes] = await messages.add(
-            _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+            _approved(
+                _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+            )
         )
     # A conversation where I wrote last: nothing unread; and an empty one.
     mine_only, _ = await conversations.get_or_create(me.id, quiet.id)
@@ -843,7 +893,9 @@ async def test_tg65_c7_summaries_take_the_same_statements_whatever_the_count(
         conversation, _ = await conversations.get_or_create(me.id, other.id)
         for minutes, sender in ((1, other), (2, me), (3, other)):
             await messages.add(
-                _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+                _approved(
+                    _message(conversation, sender.id, NOW + timedelta(minutes=minutes))
+                )
             )
     captured_sql.clear()
 
@@ -989,7 +1041,7 @@ async def test_tg65_c10_the_other_adapters_map_an_unreachable_database() -> None
     calls: list[Awaitable[object]] = [
         SqlDirectMessageRepository(factory).add(stored),
         SqlDirectMessageRepository(factory).find_by_client_id(one, uuid.uuid4()),
-        SqlDirectMessageRepository(factory).page(uuid.uuid7(), None, 10),
+        SqlDirectMessageRepository(factory).page(uuid.uuid7(), None, 10, one),
         SqlDirectMessageRepository(factory).count_unread(uuid.uuid7(), one, None),
         SqlUserBlockRepository(factory).block(UserBlock.create(one, two)),
         SqlUserBlockRepository(factory).unblock(one, two),
@@ -1025,17 +1077,17 @@ async def test_tg65_read_does_not_hide_a_send_waiting_for_the_pair_lock(
     messages: DirectMessageRepository,
     sessions: async_sessionmaker[AsyncSession],
 ) -> None:
-    from app.infrastructure.direct_chat.repository import lock_pair
+    from app.infrastructure.persistence.locks import lock_pair
 
     ada, grace = await _pair(sessions)
     conversation, _ = await conversations.get_or_create(ada.id, grace.id)
     first = await messages.add(
-        _message(conversation, grace.id, NOW + timedelta(hours=1), "loaded")
+        _approved(_message(conversation, grace.id, NOW + timedelta(hours=1), "loaded"))
     )
     async with sessions() as blocker:
         await lock_pair(blocker, ada.id, grace.id)
         pending = asyncio.create_task(
-            messages.add(_message(conversation, grace.id, NOW, "not loaded"))
+            messages.add(_approved(_message(conversation, grace.id, NOW, "not loaded")))
         )
         try:
             with pytest.raises(TimeoutError):
@@ -1046,6 +1098,140 @@ async def test_tg65_read_does_not_hide_a_send_waiting_for_the_pair_lock(
         second = await pending
     assert second.sent_at > first.sent_at
     assert (await conversations.summaries_of(ada.id))[0].unread_count == 1
+
+
+# --- TG-81 (#711): the other participant reads only what is approved -------------
+
+NOT_APPROVED = [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+
+
+def _with_status(
+    conversation: DirectConversation,
+    sender: User,
+    seconds: int,
+    status: ModerationStatus,
+) -> DirectMessage:
+    message = _message(conversation, sender.id, NOW + timedelta(seconds=seconds))
+    return message.model_copy(
+        update={"moderation_status": status, "text": f"{status.value} {seconds}"}
+    )
+
+
+async def test_tg81_t5_page_shows_the_reader_the_approved_and_her_own_messages(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    ana, bob = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ana.id, bob.id)
+    sent = [
+        await messages.add(_with_status(conversation, sender, second, status))
+        for second, (sender, status) in enumerate(
+            [
+                (ana, ModerationStatus.APPROVED),
+                (ana, ModerationStatus.PENDING),
+                (ana, ModerationStatus.IN_REVIEW),
+                (bob, ModerationStatus.APPROVED),
+                (bob, ModerationStatus.PENDING),
+                (bob, ModerationStatus.IN_REVIEW),
+            ]
+        )
+    ]
+    ana_ok, ana_pending, ana_review, bob_ok, bob_pending, bob_review = sent
+
+    for_bob = await messages.page(conversation.id, None, 50, bob.id)
+    for_ana = await messages.page(conversation.id, None, 50, ana.id)
+
+    assert for_bob.messages == [bob_review, bob_pending, bob_ok, ana_ok]
+    assert for_ana.messages == [bob_ok, ana_review, ana_pending, ana_ok]
+
+
+async def test_tg81_t5_a_message_hidden_from_the_reader_takes_no_place_in_the_page(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    ana, bob = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ana.id, bob.id)
+    oldest = await messages.add(
+        _with_status(conversation, ana, 1, ModerationStatus.APPROVED)
+    )
+    await messages.add(_with_status(conversation, ana, 2, ModerationStatus.PENDING))
+    middle = await messages.add(
+        _with_status(conversation, ana, 3, ModerationStatus.APPROVED)
+    )
+    await messages.add(_with_status(conversation, ana, 4, ModerationStatus.IN_REVIEW))
+    newest = await messages.add(
+        _with_status(conversation, ana, 5, ModerationStatus.APPROVED)
+    )
+
+    first = await messages.page(conversation.id, None, 2, bob.id)
+    assert first.next_cursor is not None
+    second = await messages.page(conversation.id, first.next_cursor, 2, bob.id)
+
+    assert first.messages == [newest, middle]
+    assert first.next_cursor == DirectCursor(sent_at=middle.sent_at, id=middle.id)
+    assert second.messages == [oldest]
+    assert second.next_cursor is None
+
+
+@pytest.mark.parametrize("status", NOT_APPROVED)
+async def test_tg81_t5_the_summary_shows_the_recipient_the_last_approved_message(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    status: ModerationStatus,
+) -> None:
+    ana, bob = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ana.id, bob.id)
+    approved = await messages.add(
+        _with_status(conversation, ana, 1, ModerationStatus.APPROVED)
+    )
+    waiting = await messages.add(_with_status(conversation, ana, 2, status))
+
+    [for_bob] = await conversations.summaries_of(bob.id)
+    [for_ana] = await conversations.summaries_of(ana.id)
+
+    # The whole message, its state included: the summary carries a DirectMessage.
+    assert for_bob.last_message == approved
+    assert for_bob.unread_count == 1
+    assert for_ana.last_message == waiting
+    assert for_ana.unread_count == 0
+
+
+@pytest.mark.parametrize("status", NOT_APPROVED)
+async def test_tg81_t5_unread_counts_only_the_approved_messages_of_the_other(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+    status: ModerationStatus,
+) -> None:
+    ana, bob = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ana.id, bob.id)
+    for second in range(3):
+        await messages.add(_with_status(conversation, ana, second, status))
+    await messages.add(_with_status(conversation, ana, 9, ModerationStatus.APPROVED))
+
+    [for_bob] = await conversations.summaries_of(bob.id)
+
+    assert for_bob.unread_count == 1
+
+
+async def test_tg81_t5_a_conversation_with_only_unapproved_messages_has_no_last(
+    conversations: DirectConversationRepository,
+    messages: DirectMessageRepository,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    # Ordered as a conversation without messages: by its creation.
+    ana, bob = await _pair(sessions)
+    conversation, _ = await conversations.get_or_create(ana.id, bob.id)
+    await messages.add(_with_status(conversation, ana, 1, ModerationStatus.PENDING))
+
+    [summary] = await conversations.summaries_of(bob.id)
+
+    assert summary.conversation == conversation
+    assert summary.last_message is None
+    assert summary.unread_count == 0
 
 
 # --- TG-97: minigame messages ----------------------------------------------------
@@ -1070,11 +1256,13 @@ async def test_tg97_a_minigame_message_keeps_its_kind_and_challenge(
         update={
             "kind": DirectMessageKind.MINIGAME_CHALLENGE,
             "minigame_challenge_id": challenge_id,
+            # Written by the server, it comes approved (TG-81).
+            "moderation_status": ModerationStatus.APPROVED,
         }
     )
 
     stored = await messages.add(message)
-    page = await messages.page(conversation.id, None, 10)
+    page = await messages.page(conversation.id, None, 10, grace.id)
     [summary] = await conversations.summaries_of(grace.id)
 
     assert stored.kind is DirectMessageKind.MINIGAME_CHALLENGE
@@ -1141,12 +1329,13 @@ async def test_tg97_a_minigame_message_is_unique_by_challenge_and_kind(
                 "client_message_id": key,
                 "kind": DirectMessageKind.MINIGAME_RESULT,
                 "minigame_challenge_id": challenge_id,
+                "moderation_status": ModerationStatus.APPROVED,
             }
         )
 
     stored = await messages.add(result(uuid.uuid7()))
     again = await messages.add(result(uuid.uuid7()))
-    page = await messages.page(conversation.id, None, 10)
+    page = await messages.page(conversation.id, None, 10, ada.id)
 
     assert again == stored
     assert stored.kind is DirectMessageKind.MINIGAME_RESULT

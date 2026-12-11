@@ -1,6 +1,6 @@
 import json
 import uuid
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -27,6 +27,7 @@ from app.domain.posts.errors import (
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.posts.votes import PhotoTally
 from app.domain.shared.errors import StaleWriteError
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.api.stale_write import (
@@ -131,6 +132,14 @@ class PostAuthorResponse(BaseModel):
     )
 
 
+class PostRevisionResponse(BaseModel):
+    text: str = Field(..., description="Text nou, encara no publicat")
+    status: Literal["pending", "in_review"] = Field(
+        ...,
+        description="`pending` mentre s'avalua; `in_review` si la revisa una persona",
+    )
+
+
 class PostResponse(BaseModel):
     id: uuid.UUID = Field(..., description="Identificador de la publicació")
     author: PostAuthorResponse
@@ -155,8 +164,23 @@ class PostResponse(BaseModel):
         ..., description="La usuària de la sessió ha votat aquesta foto (TG-67)"
     )
 
+    moderation_status: ModerationStatus = Field(
+        ..., description="Estat de moderació de `text` (TG-81)"
+    )
+    pending_revision: PostRevisionResponse | None = Field(
+        ...,
+        description=(
+            "Edició d'una publicació aprovada encara no publicada; només la rep "
+            "l'autora, per a la resta sempre `null` (TG-81)."
+        ),
+    )
+
     @classmethod
-    def build(cls, post: Post, tally: PhotoTally | None = None) -> Self:
+    def build(
+        cls, post: Post, reader_id: uuid.UUID, tally: PhotoTally | None = None
+    ) -> Self:
+        revision = post.pending_revision
+        shown = revision if revision and reader_id == post.author.id else None
         return cls(
             id=post.id,
             author=PostAuthorResponse(id=post.author.id, name=post.author.name),
@@ -164,6 +188,12 @@ class PostResponse(BaseModel):
             created_at=post.created_at,
             edited_at=post.edited_at,
             image_url=None if post.image_path is None else f"/media/{post.image_path}",
+            moderation_status=post.moderation_status,
+            pending_revision=(
+                None
+                if shown is None
+                else PostRevisionResponse(text=shown.text, status=shown.status.value)
+            ),
             votes_count=0 if tally is None else tally.votes,
             voted_by_me=tally is not None and tally.voted_by_me,
         )
@@ -339,7 +369,7 @@ async def create_event_post(
     post = await posts.create_post(
         event_id, _author(user), text, image, client_id=client_id
     )
-    return PostResponse.build(post)
+    return PostResponse.build(post, user.id)
 
 
 @router.get(
@@ -380,10 +410,12 @@ async def list_event_posts(
 ) -> PostPageResponse:
     """Llista una pàgina de publicacions de l'esdeveniment."""
     user = await users.get_profile(session.sub)
-    page = await posts.list_posts(event_id, cursor=cursor, limit=limit)
+    page = await posts.list_posts(
+        event_id, cursor=cursor, limit=limit, reader_id=user.id
+    )
     tallies = await votes.tallies(event_id, user.id)
     return PostPageResponse(
-        items=[PostResponse.build(p, tallies.get(p.id)) for p in page.posts],
+        items=[PostResponse.build(p, user.id, tallies.get(p.id)) for p in page.posts],
         next_cursor=page.next_cursor,
     )
 
@@ -395,7 +427,10 @@ async def list_event_posts(
     status_code=status.HTTP_200_OK,
     summary="Edita una publicació pròpia",
     description=(
-        "Substitueix el text i desa `edited_at`. Només ho pot fer l'autora. Amb "
+        "Desa el text nou, que s'avalua abans de publicar-lo. Només ho pot fer "
+        "l'autora. Una publicació no aprovada canvia el text; una d'aprovada "
+        "manté el text publicat i porta el nou a `pending_revision` fins al "
+        "veredicte, que publica el text i desa `edited_at`. Amb "
         "`client_updated_at`, només s'aplica si la publicació no s'ha canviat "
         "després (last-write-wins)."
     ),
@@ -421,7 +456,7 @@ async def update_post(
 
     async def with_votes(post: Post) -> PostResponse:
         tallies = await votes.tallies(post.event_id, user.id)
-        return PostResponse.build(post, tallies.get(post.id))
+        return PostResponse.build(post, user.id, tallies.get(post.id))
 
     try:
         post = await posts.update_post(
@@ -478,5 +513,5 @@ async def delete_post(
         current = error.current
         tallies = await votes.tallies(current.event_id, user.id)
         raise with_current(
-            error, PostResponse.build(current, tallies.get(current.id))
+            error, PostResponse.build(current, user.id, tallies.get(current.id))
         ) from None

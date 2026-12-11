@@ -206,6 +206,28 @@ async def test_create_report_stores_a_pending_report_with_the_content_excerpt(
     assert report.content_excerpt == EXCERPT
 
 
+async def test_tg741_create_report_keeps_the_image_path_of_the_content(
+    repo: FakeContentReportRepository,
+) -> None:
+    content = FakeReportableContent(
+        {
+            (ReportedContentType.post, CONTENT_ID): ReportedContent(
+                author_id=AUTHOR_ID, excerpt=EXCERPT, image_path="posts/abc.jpg"
+            )
+        }
+    )
+    service = ReportService(
+        repo, content, FakeReportRateLimiter(), retry_after_seconds=60
+    )
+
+    report = await service.create_report(
+        REPORTER_ID, ReportedContentType.post, CONTENT_ID, ReportReason.spam
+    )
+
+    assert report.content_image_path == "posts/abc.jpg"
+    assert repo.reports[report.id].content_image_path == "posts/abc.jpg"
+
+
 async def test_create_report_without_details_stores_none(
     service: ReportService,
 ) -> None:

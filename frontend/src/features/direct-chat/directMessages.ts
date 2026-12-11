@@ -26,6 +26,8 @@ export function directEvent(value: Record<string, unknown> | undefined): DirectM
     hidden: false,
     kind: minigame ? (value.kind as 'minigame_challenge' | 'minigame_result') : 'text',
     minigame_challenge_id: minigame ? (value.minigame_challenge_id as string) : null,
+    // Only approved messages are delivered live (TG-81).
+    moderation_status: 'approved',
   };
 }
 
@@ -38,6 +40,7 @@ export function asChatMessage(message: DirectMessage, name: string | null = null
     text: message.text,
     sent_at: message.sent_at,
     hidden: message.hidden,
+    moderation_status: message.moderation_status,
     // Only the minigame ones carry it (TG-97): a text message stays as it was.
     ...(message.kind !== 'text' &&
       message.minigame_challenge_id && {

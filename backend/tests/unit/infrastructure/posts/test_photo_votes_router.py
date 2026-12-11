@@ -16,6 +16,7 @@ from app.domain.posts.errors import (
 )
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.posts.votes import PhotoVote
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from tests.fakes.posts import FakePhotoVoteRepository, FakePostRepository
 from tests.unit.infrastructure.posts.test_posts_router import (
@@ -31,13 +32,14 @@ PROBLEM_JSON = "application/problem+json"
 
 
 def _photo(author: User, minutes: int = 0, image: bool = True) -> Post:
+    # Approved by moderation (TG-81): everybody sees it.
     return Post.create(
         event_id=EVENT.id,
         author=PostAuthor(id=author.id, name=author.display_name),
         text="Perseids",
         image_path=f"posts/{uuid.uuid7()}.jpg" if image else None,
         now=NOW + timedelta(minutes=minutes),
-    )
+    ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
 
 
 def _assert_problem(response: Response, status: int, code: str) -> None:

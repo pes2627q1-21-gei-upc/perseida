@@ -5,6 +5,8 @@ from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
+from app.domain.shared.moderation import ModerationStatus
+
 
 class ChatAuthorResponse(BaseModel):
     id: uuid.UUID = Field(description="Identificador de l'autora.")
@@ -23,6 +25,12 @@ class ChatMessageResponse(BaseModel):
     text: str = Field(description="Text del missatge, ja netejat pel servidor.")
     sent_at: AwareDatetime = Field(
         description="Instant d'enviament (el posa el servidor)."
+    )
+    moderation_status: ModerationStatus = Field(
+        description=(
+            "Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als "
+            "seus; la resta només rep missatges `approved`."
+        )
     )
 
     hidden: bool = Field(

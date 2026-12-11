@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -15,8 +15,10 @@ from app.application.shared.errors import (
     UnauthorizedError,
 )
 from app.application.users.user_service import UserService
+from app.domain.chat.models import ChatAuthor, ChatMessage
 from app.domain.shared.account import AccountStatus
 from app.domain.shared.errors import ConflictError, NotFoundError, ValidationError
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.chat.ws_handler import CHAT_ROOM_PREFIX, ChatWsHandler
 from tests.fakes.chat import ChatFakes
@@ -37,7 +39,7 @@ def accounts(env: ChatFakes) -> InMemoryUserRepository:
 
 @pytest.fixture
 def handler(env: ChatFakes, accounts: InMemoryUserRepository) -> ChatWsHandler:
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    service = ChatService(env, env, env, env, env, outing_participants=env)
     users = UserService(accounts)
     return ChatWsHandler(lambda: service, lambda: users)
 
@@ -212,19 +214,41 @@ async def test_unsubscribing_needs_no_permission_and_touches_nothing(
 # --- message -------------------------------------------------------------------
 
 
+def _approved(env: ChatFakes) -> ChatMessage:
+    """A message of ``env.user`` in the room of the event, already approved by the
+    worker (TG-81, #711) and not published in the cooldown."""
+    message = ChatMessage(
+        id=uuid.uuid7(),
+        room_id=env.room.id,
+        author=ChatAuthor(id=env.user, name=None),
+        client_message_id=uuid.uuid4(),
+        text="hola",
+        sent_at=datetime.now(UTC) - timedelta(minutes=1),
+        moderation_status=ModerationStatus.APPROVED,
+    )
+    env.messages.append(message)
+    return message
+
+
 async def test_a_message_is_sent_with_the_connection_as_origin(
     handler: ChatWsHandler, env: ChatFakes
 ) -> None:
-    ack = await handler.message(request(env, conn="conn-5"), _payload(" hola "))
+    # TG-81 (#711): at send, only the retry of an approved message is published
+    approved = _approved(env)
+
+    ack = await handler.message(
+        request(env, conn="conn-5"), _payload(" hola ", approved.client_message_id)
+    )
 
     [stored] = env.messages
-    assert stored.text == "hola"
+    assert stored == approved
     assert stored.author.id == env.user
     envelope = json.loads(env.published[0])
     assert envelope["from"] == "conn-5"
-    assert envelope["frame"]["payload"] == stored.model_dump(
-        mode="json", exclude={"client_message_id", "hidden"}
-    )
+    assert envelope["frame"]["payload"] == {
+        **stored.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        "moderation_status": "approved",
+    }
     assert "client_message_id" not in envelope["frame"]["payload"]
     assert env.channels == [f"room:{CHAT_ROOM_PREFIX}{env.event}"]
     assert ack  # see the next test for its content
@@ -235,8 +259,15 @@ async def test_the_ack_is_the_id_and_the_timestamp_of_the_stored_message(
 ) -> None:
     ack = await handler.message(request(env), _payload("hola"))
 
-    dto = json.loads(env.published[0])["frame"]["payload"]
-    assert ack == {"id": dto["id"], "sent_at": dto["sent_at"]}
+    # TG-81 (#711): a new message is not published; the ack is the stored one
+    [stored] = env.messages
+    dto = stored.model_dump(mode="json")
+    assert ack == {
+        "id": dto["id"],
+        "sent_at": dto["sent_at"],
+        "moderation_status": "pending",
+    }
+    assert env.published == []
 
 
 @pytest.mark.parametrize(
@@ -299,10 +330,12 @@ async def test_an_unavailable_database_is_not_hidden(
 async def test_a_pubsub_failure_is_pubsub_unavailable_and_the_message_is_kept(
     handler: ChatWsHandler, env: ChatFakes
 ) -> None:
+    # TG-81 (#711): the publish at send is the one of the retry of an approved one
+    key = _approved(env).client_message_id
     env.fail_publish = True
 
     with pytest.raises(ExternalServiceError) as exc:
-        await handler.message(request(env), _payload("hola"))
+        await handler.message(request(env), _payload("hola", key))
 
     assert exc.value.code == "PUBSUB_UNAVAILABLE"
     assert len(env.messages) == 1
@@ -391,7 +424,7 @@ async def test_tg469_the_message_passes_the_profile_display_name_as_author_name(
     accounts.users[SUB] = account(env.user, SUB).model_copy(
         update={"display_name": display_name}
     )
-    service = ChatService(env, env, env, env, env, env, outing_participants=env)
+    service = ChatService(env, env, env, env, env, outing_participants=env)
     users = UserService(accounts)
     handler = ChatWsHandler(lambda: service, lambda: users)
 
@@ -400,3 +433,40 @@ async def test_tg469_the_message_passes_the_profile_display_name_as_author_name(
     [stored] = env.messages
     assert stored.author.id == env.user
     assert stored.author.name == display_name
+
+
+# --- TG-81 (#712): the ack carries the moderation status of the message ----------
+
+
+async def test_tg81_ws_the_ack_of_a_new_message_is_pending(
+    handler: ChatWsHandler, env: ChatFakes
+) -> None:
+    ack = await handler.message(request(env), _payload("hola"))
+
+    [stored] = env.messages
+    dto = stored.model_dump(mode="json")
+    assert ack["moderation_status"] == "pending"
+    assert ack == {
+        "id": dto["id"],
+        "sent_at": dto["sent_at"],
+        "moderation_status": "pending",
+    }
+
+
+@pytest.mark.parametrize(
+    "status", [ModerationStatus.APPROVED, ModerationStatus.IN_REVIEW]
+)
+async def test_tg81_ws_the_ack_of_a_retry_is_the_real_status_of_the_stored_message(
+    handler: ChatWsHandler, env: ChatFakes, status: ModerationStatus
+) -> None:
+    # the worker resolved it between the first send and the retry
+    stored = _approved(env).model_copy(update={"moderation_status": status})
+    env.messages[:] = [stored]
+
+    ack = await handler.message(
+        request(env), _payload("hola", stored.client_message_id)
+    )
+
+    assert ack["moderation_status"] == status.value
+    assert ack["id"] == str(stored.id)
+    assert len(env.messages) == 1

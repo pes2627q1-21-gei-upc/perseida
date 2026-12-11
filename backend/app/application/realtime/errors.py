@@ -16,7 +16,6 @@ from app.domain.direct_chat.errors import (
     USER_BLOCKED,
 )
 from app.domain.realtime.models import Frame, FrameType
-from app.domain.shared.moderation import CHAT_MESSAGE_REJECTED as CHAT_MESSAGE_REJECTED
 
 VALIDATION_ERROR = "VALIDATION_ERROR"
 UNKNOWN_FRAME_TYPE = "UNKNOWN_FRAME_TYPE"
@@ -49,7 +48,6 @@ _STATUS = {
     RATE_LIMITED: 429,
     CHAT_MESSAGE_EMPTY: 422,
     CHAT_MESSAGE_TOO_LONG: 422,
-    CHAT_MESSAGE_REJECTED: 422,
     CHAT_IDEMPOTENCY_CONFLICT: 409,
     CHAT_ROOM_NOT_FOUND: 404,
     EVENT_NOT_FOUND: 404,

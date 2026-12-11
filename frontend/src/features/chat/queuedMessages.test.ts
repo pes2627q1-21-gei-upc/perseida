@@ -47,7 +47,6 @@ describe('the bubble of a queued message (TG-792, PR 4)', () => {
   );
 
   it.each([
-    'CHAT_MESSAGE_REJECTED',
     'CHAT_MESSAGE_TOO_LONG',
     'CHAT_IDEMPOTENCY_CONFLICT',
     'VALIDATION_ERROR',
