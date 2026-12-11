@@ -1924,7 +1924,7 @@ export interface components {
      * @description Kind of content that waits in the moderation queue.
      * @enum {string}
      */
-    ContentKind: 'chat_message' | 'direct_message' | 'post';
+    ContentKind: 'chat_message' | 'direct_message' | 'post' | 'story';
     /**
      * ConversationOverview
      * @description One row of the conversation list of a user.

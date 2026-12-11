@@ -92,7 +92,7 @@ async def test_tg839_an_unavailable_service_never_approves_a_story() -> None:
     await setup.worker().process_next()
 
     assert setup.content.applied == []
-    assert setup.listener.items == []
+    assert setup.listener.refs == []
     retried = setup.queue.items[item.id]
     assert retried.attempts == 1
     assert retried.next_attempt_at == NOW + retry_delay(0)

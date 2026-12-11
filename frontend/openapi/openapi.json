@@ -8555,7 +8555,8 @@
         "enum": [
           "chat_message",
           "direct_message",
-          "post"
+          "post",
+          "story"
         ],
         "title": "ContentKind",
         "description": "Kind of content that waits in the moderation queue."
