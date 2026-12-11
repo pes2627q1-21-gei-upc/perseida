@@ -15,10 +15,21 @@ import { isAccountBlocked } from '../../auth/accountBlocked';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { clearSession } from '../../auth/session';
 import type { ChatMessage, ChatRoom } from '../api/chat';
-import { addMessage, type ChatHistoryData, flattenMessages } from '../chatCache';
+import {
+  addMessage,
+  type ChatHistoryData,
+  flattenMessages,
+  withModerationStatus,
+  withVerdicts,
+} from '../chatCache';
 import { buildChatItems, type ChatListItem } from '../chatItems';
 import { eventKeys } from '../../events/hooks/useEvents';
 import { outingKeys } from '../../outings/hooks/useOutings';
+import {
+  isModerationStatus,
+  type ModerationStatus,
+  type ModerationStatusUpdate,
+} from '../../../shared/moderation/moderationStatus';
 import { textOf, UNKNOWN_FAILURE } from '../queuedMessages';
 import { chatKeys } from './useChat';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
@@ -150,24 +161,68 @@ export function useLiveConversation({
   // by id and keeps the order), so no render lacks a message that already arrived and its key
   // does not change: it is not shown as new a second time.
   const [arrived, setArrived] = useState<ChatMessage[]>([]);
+  // The last verdict that arrived for each message (TG-81): a read of the history from before the
+  // verdict may answer after it and take it back (withVerdicts). It is kept as long as the
+  // conversation is open: the direct chat also reads it outside the query (to mark it as read),
+  // and there is no way to know that no old answer is on its way.
+  const [verdicts, setVerdicts] = useState<ReadonlyMap<string, ModerationStatus>>(() => new Map());
+  const remember = useCallback((id: string, status: ModerationStatus) => {
+    if (status === 'pending') return;
+    setVerdicts((current) =>
+      current.get(id) === status ? current : new Map(current).set(id, status),
+    );
+  }, []);
+  // The socket is not typed (TG-81): a copy with a status the client does not know changes no
+  // message that is already here and does not go into the history, where it would replace the copy
+  // kept live once pruned. A new one is shown as approved, the only status that is broadcast.
   const addLive = useCallback(
     (message: ChatMessage) => {
-      queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) =>
-        addMessage(cached, message),
-      );
+      const known = isModerationStatus(message.moderation_status);
+      if (known) {
+        queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) =>
+          addMessage(cached, message),
+        );
+        remember(message.id, message.moderation_status);
+      }
+      setArrived((current) => {
+        if (!current.some((kept) => kept.id === message.id)) {
+          return [...current, known ? message : { ...message, moderation_status: 'approved' }];
+        }
+        return known
+          ? withModerationStatus(current, message.id, message.moderation_status)
+          : current;
+      });
+    },
+    [historyKey, queryClient, remember],
+  );
+  // The verdict on a message of this conversation that is already here (TG-81); a post, or a
+  // message it does not have, changes nothing.
+  const onModerationStatus = useCallback(
+    (update: ModerationStatusUpdate) => {
+      if (update.content_type === 'post') return;
+      remember(update.content_id, update.moderation_status);
+      queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) => {
+        const known = flattenMessages(cached).find((message) => message.id === update.content_id);
+        return known
+          ? addMessage(cached, { ...known, moderation_status: update.moderation_status })
+          : cached;
+      });
       setArrived((current) =>
-        current.some((kept) => kept.id === message.id) ? current : [...current, message],
+        withModerationStatus(current, update.content_id, update.moderation_status),
       );
     },
-    [historyKey, queryClient],
+    [historyKey, queryClient, remember],
   );
   const merged = useMemo(
     () =>
-      arrived.reduce<ChatHistoryData | undefined>(
-        (data, message) => addMessage(data, message),
-        history.data,
+      withVerdicts(
+        arrived.reduce<ChatHistoryData | undefined>(
+          (data, message) => addMessage(data, message),
+          history.data,
+        ),
+        verdicts,
       ),
-    [arrived, history.data],
+    [arrived, history.data, verdicts],
   );
   // What the history already has leaves what is kept, with nothing to see. Not while a request is
   // on its way: it may be one that read the history before the message. It is done while
@@ -207,6 +262,7 @@ export function useLiveConversation({
         else setSocketError(error);
       },
       onJoined,
+      onModerationStatus,
     },
     joinAttempt,
     transportTarget,
@@ -269,8 +325,8 @@ export function useLiveConversation({
         text: textOf(entry),
         sent_at: ack.sent_at,
         hidden: false,
-        // A new message always waits for its moderation verdict (TG-81).
-        moderation_status: 'pending',
+        // Pending when new; a retry of a stored one says where it is (TG-81).
+        moderation_status: ack.moderation_status,
       });
       void haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     });

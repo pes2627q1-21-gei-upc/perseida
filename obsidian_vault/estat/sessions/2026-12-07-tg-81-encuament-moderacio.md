@@ -18,7 +18,7 @@ Que el contingut nou (publicacions, missatges del xat d'esdeveniment i de sortid
 
 - Tres cicles TDD (`test:` abans de `feat:`): publicacions, xat i xat directe.
 - `Post.awaiting_verdict`. `PostService.update_post` fa servir `submit_edit()` i, si el text no canvia, no escriu res. S'ha esborrat `Post.edit()`.
-- `enqueue_statement` (`infrastructure/moderation/queue_repository.py`), compartida per `SqlModerationQueue` i pels repositoris de publicacions (`create`/`update`), xat (`add_message`) i directe (`add`, amb l'outbox).
+- `enqueue_statement` (`infrastructure/moderation/queue_repository.py`; des de la segona review, `infrastructure/persistence/moderation_queue.py`), compartida per `SqlModerationQueue` i pels repositoris de publicacions (`create`/`update`), xat (`add_message`) i directe (`add`, amb l'outbox).
 - `ChatService` i `DirectChatService` ja no tenen moderador. S'han esborrat `ApproveAllModerator` i `CHAT_MESSAGE_REJECTED` (backend, README i catàleg de `gestio-errors`).
 - Tests d'integració amb neteja comuna de la cua (`tests/integration/moderation_queue_cleanup.py`, fixtures autouse) i `moderation_queue` a `isolation.py`.
 - Després de la review: tests de rollback (si falla l'encuament no queda ni contingut ni outbox). També s'han tret els tests que només comprovaven absències i el fake mort del moderador.

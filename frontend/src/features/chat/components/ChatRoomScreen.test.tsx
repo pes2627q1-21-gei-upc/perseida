@@ -349,10 +349,6 @@ describe('ChatRoomScreen: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
 
   it.each([
     ['RATE_LIMITED', 'Hi ha molta activitat ara mateix. Espera una mica i torna-ho a provar.'],
-    [
-      'CHAT_MESSAGE_REJECTED',
-      'Aquest missatge no es pot publicar perquè no compleix les normes de la comunitat.',
-    ],
     ['CHAT_MESSAGE_TOO_LONG', 'El missatge és massa llarg (màxim 1000 caràcters).'],
   ])(
     // Contract change (review of PR D): the field no longer keeps the text of a refused send and
@@ -392,7 +388,7 @@ describe('ChatRoomScreen: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
             clientMessageId: 'client-1',
             text: 'Hola',
             status: 'failed',
-            error: { code: 'CHAT_MESSAGE_REJECTED', retryable: false },
+            error: { code: 'CHAT_MESSAGE_TOO_LONG', retryable: false },
           },
         ],
       ),
@@ -419,7 +415,7 @@ describe('ChatRoomScreen: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
             clientMessageId: 'client-1',
             text: 'Hola',
             status: 'failed',
-            error: { code: 'CHAT_MESSAGE_REJECTED', retryable: false },
+            error: { code: 'CHAT_MESSAGE_TOO_LONG', retryable: false },
           },
         ],
       ),

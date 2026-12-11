@@ -3,6 +3,7 @@
 import { AppError } from '../../shared/errors';
 import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox';
 import { getSocketState, send as sendFrame } from '../../shared/realtime/socketClient';
+import { ackedStatus } from '../../shared/moderation/moderationStatus';
 import { directChatKeys } from './keys';
 
 /** How many attempts a retryable failure gets before the message is failed (TG-792). */
@@ -12,6 +13,8 @@ const MAX_ATTEMPTS = 3;
 interface DmAck {
   id: string;
   sent_at: string;
+  /** Where its moderation stands, if the server says (TG-81). */
+  moderation_status?: unknown;
 }
 
 function isDmAck(payload: unknown): payload is DmAck {
@@ -49,7 +52,12 @@ export function registerDirectChatExecutors(): void {
       if (!isDmAck(frame.payload)) {
         throw new AppError({ kind: 'http', code: 'INVALID_RESPONSE', retryable: false });
       }
-      return { id: frame.payload.id, sent_at: frame.payload.sent_at };
+      // A new message waits for its verdict; a retry of a stored one may already have one (TG-81).
+      return {
+        id: frame.payload.id,
+        sent_at: frame.payload.sent_at,
+        moderation_status: ackedStatus(frame.payload.moderation_status),
+      };
     },
     // The conversations carry the last message and its time: they are read again.
     invalidates: () => [directChatKeys.conversations],

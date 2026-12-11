@@ -91,6 +91,7 @@ const MESSAGES_PATH = `/api/events/${EVENT_ID}/chat/messages`;
 const ACK: SentChatMessage = {
   id: '01a1bd9a-0000-7000-8000-0000000000f1',
   sent_at: '2026-11-18T21:05:00Z',
+  moderation_status: 'pending',
 };
 
 const fromPau = (n: number) => makeMessage(n, { author: PAU });
@@ -153,9 +154,9 @@ const rateLimited = () =>
   new AppError({ kind: 'http', code: 'RATE_LIMITED', status: 429, retryable: true });
 const sendUncertain = () =>
   new AppError({ kind: 'network', code: 'SEND_UNCERTAIN', retryable: true });
-/** A moderation refusal: it cannot be retried, so the outbox leaves the bubble failed (TG-792). */
+/** A refusal the server will not change: it cannot be retried, so the outbox leaves the bubble failed (TG-792). */
 const refused = () =>
-  new AppError({ kind: 'http', code: 'CHAT_MESSAGE_REJECTED', status: 422, retryable: false });
+  new AppError({ kind: 'http', code: 'CHAT_MESSAGE_TOO_LONG', status: 422, retryable: false });
 
 beforeEach(async () => {
   // TG-792: the outbox starts empty.
@@ -404,7 +405,6 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
   // for the composer; the reason stays in the bubble, which is where the person retries it.
   // TG-792: only a refusal that cannot be retried leaves the bubble failed; the others are sent again.
   it.each([
-    ['CHAT_MESSAGE_REJECTED', 422, false],
     ['CHAT_MESSAGE_TOO_LONG', 422, false],
     ['VALIDATION_ERROR', 422, false],
     ['CHAT_IDEMPOTENCY_CONFLICT', 409, false],
@@ -559,7 +559,7 @@ describe('useRoomLive: sending (TG-469, US TG-64 criteris 14 i 16)', () => {
     const { result } = await mountRoom();
     await startSending(result.current.send, 'Hola');
     expect(result.current.items[0]).toMatchObject({
-      error: { code: 'CHAT_MESSAGE_REJECTED' },
+      error: { code: 'CHAT_MESSAGE_TOO_LONG' },
     });
 
     await act(async () => {

@@ -5,6 +5,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
+import { ModerationNote } from '../../../shared/moderation/ModerationNote';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import { ContentMenu } from '../../reports/components/ContentMenu';
@@ -58,6 +59,12 @@ export function PostItem({ eventId, post, own }: Props) {
   const update = useUpdatePost(eventId);
   const remove = useDeletePost(eventId);
 
+  // The author sees her edit not published yet and its status; the others, the published text
+  // (TG-81).
+  const revision = own ? post.pending_revision : null;
+  const text = revision?.text ?? post.text;
+  const moderation = own ? (revision?.status ?? post.moderation_status) : 'approved';
+
   const photoUrl = mediaUrl(post.image_url);
   const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
 
@@ -103,21 +110,22 @@ export function PostItem({ eventId, post, own }: Props) {
             </Text>
           );
         })}
+        <ModerationNote status={moderation} color={colors.text.secondary} />
       </View>
 
       {mode === 'edit' ? (
         <PostForm
           mode="edit"
-          initialText={post.text}
-          onSubmit={async (text) => {
-            await update.mutateAsync({ postId: post.id, text });
+          initialText={text}
+          onSubmit={async (newText) => {
+            await update.mutateAsync({ postId: post.id, text: newText });
             setMode('view');
           }}
           onCancel={() => setMode('view')}
         />
       ) : (
         <Text selectable style={[typography.body, { color: colors.text.primary }]}>
-          {post.text}
+          {text}
         </Text>
       )}
 
