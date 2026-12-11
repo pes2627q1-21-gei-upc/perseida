@@ -52,8 +52,10 @@ async function renderItem(post: Post, own: boolean | undefined) {
 function expectNoStatus() {
   expect(screen.queryByText(PENDING, HIDDEN)).toBeNull();
   expect(screen.queryByText(IN_REVIEW, HIDDEN)).toBeNull();
+  expect(screen.queryByText(REJECTED, HIDDEN)).toBeNull();
   expect(icons('HourglassMedium')).toHaveLength(0);
   expect(icons('Eye')).toHaveLength(0);
+  expect(icons('Prohibit')).toHaveLength(0);
 }
 
 beforeEach(() => {
@@ -174,6 +176,7 @@ describe('tg812 PostItem: rejected post and rejected revision (TG-812)', () => {
     expect(screen.getByText('Text nou')).toBeTruthy();
     expect(screen.getByText(REJECTED, HIDDEN)).toBeTruthy();
     expect(screen.getByLabelText(`${REJECTED}. ${ONLY_YOU_REJECTED}`)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Edita' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edita' }));
+    expect(screen.getByLabelText('La teva publicació').props.value).toBe('Text nou');
   });
 });
