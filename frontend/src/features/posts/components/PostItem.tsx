@@ -63,6 +63,7 @@ export function PostItem({ eventId, post, own }: Props) {
   const revision = own ? post.pending_revision : null;
   const text = revision?.text ?? post.text;
   const moderation = own ? (revision?.status ?? post.moderation_status) : 'approved';
+  const canEdit = post.moderation_status !== 'rejected';
 
   const photoUrl = mediaUrl(post.image_url);
   const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
@@ -147,11 +148,13 @@ export function PostItem({ eventId, post, own }: Props) {
 
       {own && mode === 'view' && (
         <View style={[styles.actions, { gap: spacing.md }]}>
-          <QuietButton
-            label={t('posts.item.edit')}
-            accessibilityHint={t('posts.item.editHint')}
-            onPress={() => setMode('edit')}
-          />
+          {canEdit && (
+            <QuietButton
+              label={t('posts.item.edit')}
+              accessibilityHint={t('posts.item.editHint')}
+              onPress={() => setMode('edit')}
+            />
+          )}
           <QuietButton
             label={t('posts.item.delete')}
             accessibilityHint={t('posts.item.deleteHint')}
