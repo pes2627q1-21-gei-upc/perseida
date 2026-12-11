@@ -178,32 +178,6 @@ describe('Minigame screen (TG-97)', () => {
     expect(screen.queryByText('Quan Laia jugui, veuràs el resultat aquí i al xat.')).toBeNull();
   });
 
-  it('sends what is answered when the minute is over', async () => {
-    const start = Date.parse('2026-12-09T10:00:00Z');
-    jest.useFakeTimers({ now: start, advanceTimers: true });
-    const spy = mockApi({
-      challenge: [() => jsonResponse(toPlay)],
-      round: [() => jsonResponse(round('2026-12-09T10:01:00Z'))],
-      answers: [() => jsonResponse({ ...outcome, score: 0, timed_out: false })],
-    });
-    await renderScreen();
-    await fireEvent.press(await screen.findByRole('button', { name: 'Comença' }));
-    await screen.findByText('Pregunta 1?');
-
-    expect(screen.getByLabelText(/Queden \d+ segons/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('radio', { name: 'B1' }));
-    await act(async () => {
-      jest.advanceTimersByTime(61_000);
-    });
-
-    await waitFor(async () =>
-      expect(await bodiesTo(spy, '/answers')).toEqual([
-        { answers: [1, null, null, null, null, null, null, null, null, null] },
-      ]),
-    );
-    expect(await screen.findByText('Has encertat 0 de 10')).toBeTruthy();
-  });
-
   it('keeps the answers after a failed send and sends them again', async () => {
     const spy = mockApi({
       challenge: [() => jsonResponse(toPlay)],
@@ -361,5 +335,31 @@ describe('Minigame screen (TG-97)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Torna al xat' }));
 
     expect(mockRouter.replace).toHaveBeenCalledWith('/chat/direct');
+  });
+  // Last: its fake timers must not reach the other tests (Stryker runs them in one go).
+  it('sends what is answered when the minute is over', async () => {
+    const start = Date.parse('2026-12-09T10:00:00Z');
+    jest.useFakeTimers({ now: start, advanceTimers: true });
+    const spy = mockApi({
+      challenge: [() => jsonResponse(toPlay)],
+      round: [() => jsonResponse(round('2026-12-09T10:01:00Z'))],
+      answers: [() => jsonResponse({ ...outcome, score: 0, timed_out: false })],
+    });
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Comença' }));
+    await screen.findByText('Pregunta 1?');
+
+    expect(screen.getByLabelText(/Queden \d+ segons/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'B1' }));
+    await act(async () => {
+      jest.advanceTimersByTime(61_000);
+    });
+
+    await waitFor(async () =>
+      expect(await bodiesTo(spy, '/answers')).toEqual([
+        { answers: [1, null, null, null, null, null, null, null, null, null] },
+      ]),
+    );
+    expect(await screen.findByText('Has encertat 0 de 10')).toBeTruthy();
   });
 });
