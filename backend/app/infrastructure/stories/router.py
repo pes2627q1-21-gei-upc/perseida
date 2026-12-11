@@ -82,7 +82,8 @@ class StoryResponse(BaseModel):
     status: ModerationStatus = Field(
         ...,
         description=(
-            "Estat de moderació: `pending` només el veu l'autora; `approved`, tothom."
+            "Estat de moderació: `pending` i `in_review` només els veu l'autora; "
+            "`approved`, tothom."
         ),
     )
 

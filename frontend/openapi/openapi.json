@@ -11345,7 +11345,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/ModerationStatus",
-            "description": "Estat de moderació: `pending` només el veu l'autora; `approved`, tothom."
+            "description": "Estat de moderació: `pending` i `in_review` només els veu l'autora; `approved`, tothom."
           }
         },
         "type": "object",

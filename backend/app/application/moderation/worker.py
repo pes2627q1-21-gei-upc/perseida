@@ -147,9 +147,13 @@ class ModerationWorker:
         if evaluator is None:
             return Verdict.ALLOW
         try:
-            text = await evaluator.evaluate_text(target.text)
-            if text.verdict is Verdict.FLAGGED or target.image_path is None:
-                return text.verdict
+            if target.text is not None:
+                text = await evaluator.evaluate_text(target.text)
+                if text.verdict is Verdict.FLAGGED or target.image_path is None:
+                    return text.verdict
+            if target.image_path is None:
+                # Unreachable: a target always has a text or an image.
+                return Verdict.FLAGGED
             image = await self._images.read(target.image_path)
             if image is None:
                 # Its file is gone: a person decides, it is never approved unseen.

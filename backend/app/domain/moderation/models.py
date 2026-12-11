@@ -4,7 +4,7 @@ import uuid
 from datetime import timedelta
 from enum import StrEnum
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.shared.moderation import ModerationStatus
 from app.domain.shared.moderation import Verdict as Verdict
@@ -34,6 +34,8 @@ class ContentKind(StrEnum):
     CHAT_MESSAGE = "chat_message"
     DIRECT_MESSAGE = "direct_message"
     POST = "post"
+    # A 24-hour story: an image with no text (TG-68).
+    STORY = "story"
 
 
 class QueueItem(BaseModel):
@@ -52,12 +54,19 @@ class QueueItem(BaseModel):
 
 class ModerationTarget(BaseModel):
     """What the worker evaluates of a queued content: its text and, for a post, the
-    path of its image (TG-96), relative to the media root."""
+    path of its image (TG-96), relative to the media root. A story has an image and
+    no text (TG-68); there is always one of the two."""
 
     model_config = ConfigDict(frozen=True)
 
-    text: str
+    text: str | None = None
     image_path: str | None = None
+
+    @model_validator(mode="after")
+    def _has_something_to_evaluate(self) -> ModerationTarget:
+        if self.text is None and self.image_path is None:
+            raise ValueError("A moderation target needs a text or an image")
+        return self
 
 
 RETRY_BASE_DELAY = timedelta(seconds=5)

@@ -3443,7 +3443,7 @@ export interface components {
        * @description Moment en què deixa de ser visible (24 h després)
        */
       expires_at: string;
-      /** @description Estat de moderació: `pending` només el veu l'autora; `approved`, tothom. */
+      /** @description Estat de moderació: `pending` i `in_review` només els veu l'autora; `approved`, tothom. */
       status: components['schemas']['ModerationStatus'];
     };
     /** StreakResponse */

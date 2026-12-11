@@ -6,13 +6,15 @@ from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
+from app.domain.moderation.models import ContentKind
 from app.domain.shared.moderation import ModerationStatus
 from app.domain.stories.models import EventStory, StoryAuthor
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.stories.tables import StoryRow
 from app.infrastructure.users.tables import UserRow
 
 
-def _to_domain(row: StoryRow, author_name: str | None) -> EventStory:
+def to_domain(row: StoryRow, author_name: str | None) -> EventStory:
     return EventStory(
         id=row.id,
         event_id=row.event_id,
@@ -49,6 +51,9 @@ class SqlStoryRepository:
         )
         async with self._session_factory() as session, session.begin():
             session.add(row)
+            # Queued in the same transaction (TG-81): a saved story always waits
+            # for its verdict. Stories are never edited, so it is version 1.
+            await session.execute(enqueue_statement(ContentKind.STORY, story.id, 1))
         return story
 
     async def get_by_id(self, story_id: uuid.UUID) -> EventStory | None:
@@ -58,7 +63,7 @@ class SqlStoryRepository:
         if record is None:
             return None
         row, display_name = record
-        return _to_domain(row, display_name)
+        return to_domain(row, display_name)
 
     async def list_visible(
         self, event_id: uuid.UUID, viewer_id: uuid.UUID, now: datetime
@@ -105,4 +110,4 @@ class SqlStoryRepository:
     async def _fetch(self, stmt: Select[StoryRow, str | None]) -> list[EventStory]:
         async with self._session_factory() as session:
             records = (await session.execute(stmt)).all()
-        return [_to_domain(row, display_name) for row, display_name in records]
+        return [to_domain(row, display_name) for row, display_name in records]

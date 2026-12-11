@@ -3,7 +3,7 @@ from typing import Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
-from app.domain.shared.moderation import ModerationStatus
+from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.domain.stories.errors import STORY_LIFETIME
 
 
@@ -65,6 +65,16 @@ class EventStory(BaseModel):
     def is_author(self, user_id: uuid.UUID) -> bool:
         """Return whether ``user_id`` published the story."""
         return self.author.id == user_id
+
+    def apply_verdict(self, verdict: Verdict, *, now: AwareDatetime) -> Self:
+        """The story once the moderation ``verdict`` arrives at ``now`` (TG-839).
+
+        Only a pending story is resolved; one that expired before its evaluation
+        ignores the verdict, since nobody will see it again.
+        """
+        if self.is_expired(now):
+            return self
+        return self.model_copy(update={"status": self.status.after(verdict)})
 
     def is_visible_to(self, viewer_id: uuid.UUID, now: AwareDatetime) -> bool:
         """Return whether ``viewer_id`` can see the story at ``now``.
