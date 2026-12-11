@@ -66,7 +66,7 @@ const PAU = { id: '01a1bd9a-0000-7000-8000-0000000000bb', name: 'Pau' };
  * fields.
  */
 function mockApi(
-  statusOfRead: (read: number) => 'pending' | 'in_review' | 'approved',
+  statusOfRead: (read: number) => 'pending' | 'in_review' | 'approved' | 'rejected',
   fields: Record<string, unknown> = {},
 ) {
   let reads = 0;
@@ -223,6 +223,47 @@ describe('tg81 EventPosts: the connection only while a post of hers waits (TG-81
     expect(mockSocket.listeners.size).toBe(1);
 
     await act(async () => emit(verdictOnPost()));
+
+    await waitFor(() => expect(mockSocket.listeners.size).toBe(0));
+  });
+
+  it('tg812 event posts: a rejected post of hers does not open the connection', async () => {
+    mockApi(() => 'rejected');
+    await renderPosts();
+    expect(await ownerKnown()).toBeTruthy();
+
+    expect(mockSocket.uses).toBe(0);
+    expect(mockSocket.listeners.size).toBe(0);
+  });
+
+  it('tg812 event posts: an approved post with a rejected revision does not open the connection', async () => {
+    mockApi(() => 'approved', {
+      pending_revision: { text: 'Text nou', status: 'rejected' },
+    });
+    await renderPosts();
+    expect(await ownerKnown()).toBeTruthy();
+
+    expect(mockSocket.uses).toBe(0);
+    expect(mockSocket.listeners.size).toBe(0);
+  });
+
+  it('tg812 event posts: once her post is rejected the connection is let go', async () => {
+    const reads = mockApi((read) => (read <= READS_ONCE_LISTENING ? 'in_review' : 'rejected'));
+    await renderPosts();
+    expect(await ownerKnown()).toBeTruthy();
+    await waitFor(() => expect(reads()).toBe(READS_ONCE_LISTENING));
+    expect(mockSocket.listeners.size).toBe(1);
+
+    await act(async () =>
+      emit({
+        type: 'moderation.status',
+        payload: {
+          content_type: 'post',
+          content_id: makePost(1).id,
+          moderation_status: 'rejected',
+        },
+      }),
+    );
 
     await waitFor(() => expect(mockSocket.listeners.size).toBe(0));
   });
