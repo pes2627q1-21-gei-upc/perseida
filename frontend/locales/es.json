@@ -1017,9 +1017,11 @@
   "moderation": {
     "status": {
       "pending": "Se está evaluando",
-      "in_review": "En revisión"
+      "in_review": "En revisión",
+      "rejected": "Rechazado"
     },
-    "onlyYou": "Solo tú lo ves hasta que se apruebe"
+    "onlyYou": "Solo tú lo ves hasta que se apruebe",
+    "onlyYouRejected": "Solo tú lo ves"
   },
   "reports": {
     "dialog": {

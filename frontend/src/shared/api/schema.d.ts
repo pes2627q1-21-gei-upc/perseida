@@ -2495,7 +2495,7 @@ export interface components {
      * ModerationStatus
      * @enum {string}
      */
-    ModerationStatus: 'pending' | 'approved' | 'in_review';
+    ModerationStatus: 'pending' | 'approved' | 'in_review' | 'rejected';
     /**
      * NotificationCategory
      * @description Kinds of event a user can be notified about. Same values as
@@ -2883,10 +2883,10 @@ export interface components {
       text: string;
       /**
        * Status
-       * @description `pending` mentre s'avalua; `in_review` si la revisa una persona
+       * @description `pending` mentre s'avalua; `in_review` si la revisa una persona; `rejected` si una persona l'ha rebutjada (TG-812)
        * @enum {string}
        */
-      status: 'pending' | 'in_review';
+      status: 'pending' | 'in_review' | 'rejected';
     };
     /**
      * PostStaleWriteProblem
@@ -6787,13 +6787,15 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. O bé la publicació és rebutjada i no es pot editar (`POST_REJECTED`). */
       409: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['PostStaleWriteProblem'];
+          'application/problem+json':
+            | components['schemas']['PostStaleWriteProblem']
+            | components['schemas']['ProblemDetails'];
         };
       };
       /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */

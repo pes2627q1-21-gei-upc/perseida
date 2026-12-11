@@ -383,7 +383,9 @@ def test_tg81_c1_the_status_check_accepts_the_three_states(
 
 
 @pytest.mark.parametrize("table", CONTENT_TABLES)
-@pytest.mark.parametrize("status", ["rejected", "", "APPROVED", "hidden"])
+# ``rejected`` arrives with the next revision (TG-812): see
+# test_moderation_review_migration.py.
+@pytest.mark.parametrize("status", ["", "APPROVED", "hidden"])
 def test_tg81_c1_the_status_check_rejects_an_invalid_state(
     table: str, status: str
 ) -> None:
@@ -441,7 +443,8 @@ def test_tg81_c2_a_revision_needs_both_its_text_and_its_status() -> None:
     assert _attempt(only_status) == "CheckViolationError"
 
 
-@pytest.mark.parametrize("status", ["approved", "rejected", ""])
+# ``rejected`` arrives with the next revision (TG-812).
+@pytest.mark.parametrize("status", ["approved", ""])
 def test_tg81_c2_the_revision_status_is_pending_or_in_review(status: str) -> None:
     _upgraded()
 

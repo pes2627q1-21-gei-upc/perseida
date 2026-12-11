@@ -23,6 +23,7 @@ from app.domain.posts.errors import (
     POST_FORBIDDEN,
     POST_IMAGE_MAX_BYTES,
     POST_NOT_FOUND,
+    POST_REJECTED,
     POST_TEXT_EMPTY,
     POST_TEXT_TOO_LONG,
 )
@@ -794,6 +795,62 @@ def test_tg81_t6_the_openapi_post_schema_has_the_state_and_the_revision() -> Non
     status = post["properties"]["moderation_status"]
     if "$ref" in status:
         status = components[status["$ref"].rsplit("/", 1)[-1]]
-    assert set(status["enum"]) == {"pending", "in_review", "approved"}
+    # TG-812 criteri 4: l'autora veu la seva publicacio rebutjada
+    assert set(status["enum"]) == {"pending", "in_review", "approved", "rejected"}
     options = post["properties"]["pending_revision"]["anyOf"]
     assert {"type": "null"} in options
+
+
+async def test_tg812_the_author_sees_her_rejected_revision() -> None:
+    # TG-812 criteri 4: the rejected edit stays, rejected, until she edits again;
+    # the other readers keep seeing only the approved text.
+    post = _with_revision(_approved(ME), "Text nou", ModerationStatus.REJECTED)
+    repo = FakePostRepository([post])
+    async for client, auth in _client(repo):
+        mine = await client.get(POSTS_OF_EVENT, headers=auth)
+    async for client, auth in _client(repo, me=READER):
+        theirs = await client.get(POSTS_OF_EVENT, headers=auth)
+
+    assert mine.status_code == 200
+    [item] = mine.json()["items"]
+    assert (item["text"], item["moderation_status"]) == ("Aprovada", "approved")
+    assert item["pending_revision"] == {"text": "Text nou", "status": "rejected"}
+    assert theirs.status_code == 200
+    [other] = theirs.json()["items"]
+    assert other["pending_revision"] is None
+
+
+def test_tg812_the_openapi_revision_status_admits_rejected() -> None:
+    components = create_app().openapi()["components"]["schemas"]
+    revision = components["PostRevisionResponse"]
+
+    assert set(revision["properties"]["status"]["enum"]) == {
+        "pending",
+        "in_review",
+        "rejected",
+    }
+
+
+async def test_tg812_d_editing_a_rejected_post_is_409() -> None:
+    # TG-812: a rejected post cannot be edited; its text stays as it was.
+    post = _post(ME, "Rebutjada").model_copy(
+        update={"moderation_status": ModerationStatus.REJECTED}
+    )
+    repo = FakePostRepository([post])
+    async for client, auth in _client(repo):
+        response = await client.patch(
+            f"/api/posts/{post.id}", json={"text": "Text nou"}, headers=auth
+        )
+
+    _assert_problem(response, 409, POST_REJECTED)
+    assert repo.posts[post.id] == post
+
+
+def test_tg812_d_the_edit_documents_the_409_of_a_rejected_post() -> None:
+    paths = create_app().openapi()["paths"]["/api/posts/{post_id}"]
+    responses = paths["patch"]["responses"]
+
+    assert set(responses["409"]["content"]) == {PROBLEM_JSON}
+    assert f"`{POST_REJECTED}`" in responses["409"]["description"]
+    # The delete has its own 409 (the stale write of TG-66), never this one.
+    assert POST_REJECTED not in paths["delete"]["responses"]["409"]["description"]

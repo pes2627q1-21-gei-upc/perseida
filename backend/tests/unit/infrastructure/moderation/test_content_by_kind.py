@@ -30,7 +30,14 @@ class RecordingContent:
     async def load(self, item: QueueItem) -> ModerationTarget | None:
         return ModerationTarget(text=self.text)
 
-    async def apply(self, item: QueueItem, verdict: Verdict, *, now: datetime) -> None:
+    async def apply(
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: datetime,
+        category: str | None = None,
+    ) -> None:
         self.applied.append((item, verdict))
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:

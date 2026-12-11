@@ -75,8 +75,16 @@ function withStatusOf(history: ChatHistoryData, message: ChatMessage): ChatHisto
     : history;
 }
 
-/** How far each status is in the moderation of a message (TG-81). */
-const PROGRESS: Record<ModerationStatus, number> = { pending: 0, in_review: 1, approved: 2 };
+/**
+ * How far each status is in the moderation of a message (TG-81). Approved and rejected are both
+ * final (TG-812): neither takes the other's place.
+ */
+const PROGRESS: Record<ModerationStatus, number> = {
+  pending: 0,
+  in_review: 1,
+  approved: 2,
+  rejected: 2,
+};
 
 /**
  * The history where a message that is behind the verdict that already arrived for it takes that

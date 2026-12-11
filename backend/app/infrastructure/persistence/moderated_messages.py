@@ -17,10 +17,11 @@ from sqlmodel import col
 
 from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
 from app.domain.shared.moderation import ModerationStatus, Verdict
+from app.infrastructure.persistence.moderation_review import open_review_statement
 
 # Messages are never edited: they are queued with version 1 (task 3/8).
 _MESSAGE_VERSION = 1
-_PENDING = ModerationStatus.PENDING.value
+_PENDING = ModerationStatus.PENDING
 
 
 # The mapped class of a message table; both have ``id``, ``text`` and
@@ -51,26 +52,34 @@ class SqlModeratedMessages:
             return None
         statement = select(col(self._table.text)).where(
             col(self._table.id) == item.content_id,
-            col(self._table.moderation_status) == _PENDING,
+            col(self._table.moderation_status) == _PENDING.value,
         )
         async with self._session_factory() as session:
             text = await session.scalar(statement)
         return None if text is None else ModerationTarget(text=text)
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
-        status = ModerationStatus.PENDING.after(verdict).value
+        status = _PENDING.after(verdict)
         content_id: uuid.UUID = item.content_id
         async with self._session_factory() as session, session.begin():
-            await session.execute(
+            resolved = await session.scalar(
                 update(self._table)
                 .where(
                     col(self._table.id) == content_id,
-                    col(self._table.moderation_status) == _PENDING,
+                    col(self._table.moderation_status) == _PENDING.value,
                 )
-                .values(moderation_status=status)
+                .values(moderation_status=status.value)
+                .returning(col(self._table.id))
             )
+            if resolved is not None and status is ModerationStatus.IN_REVIEW:
+                await session.execute(open_review_statement(item, now, category))
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:
         statement = select(col(self._author), col(self._table.moderation_status)).where(

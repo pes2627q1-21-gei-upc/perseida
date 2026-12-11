@@ -24,7 +24,7 @@ class PostRow(SQLModel, table=True):
     __tablename__ = "posts"
     __table_args__ = (
         CheckConstraint(
-            "moderation_status IN ('pending', 'approved', 'in_review')",
+            "moderation_status IN ('pending', 'approved', 'in_review', 'rejected')",
             name="moderation_status",
         ),
         CheckConstraint(
@@ -36,7 +36,7 @@ class PostRow(SQLModel, table=True):
             name="post_pending_revision_pair",
         ),
         CheckConstraint(
-            "pending_revision_status IN ('pending', 'in_review')",
+            "pending_revision_status IN ('pending', 'in_review', 'rejected')",
             name="post_pending_revision_status",
         ),
         CheckConstraint(

@@ -7,6 +7,7 @@ from sqlmodel import col
 
 from app.domain.moderation.models import ContentOutcome, ModerationTarget, QueueItem
 from app.domain.shared.moderation import Verdict
+from app.infrastructure.persistence.moderation_review import open_review_statement
 from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
 from app.infrastructure.posts.tables import PostRow
 
@@ -35,7 +36,12 @@ class SqlModeratedPosts:
         return ModerationTarget(text=post.text, image_path=post.image_path)
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
         async with self._session_factory() as session, session.begin():
             # Read again under lock: an edit made after ``load`` is never undone.
@@ -48,9 +54,8 @@ class SqlModeratedPosts:
             ).scalar_one_or_none()
             if row is None:
                 return
-            post = to_domain(row, author_name=None).apply_verdict(
-                item.version, verdict, now=now
-            )
+            before = to_domain(row, author_name=None)
+            post = before.apply_verdict(item.version, verdict, now=now)
             # The version condition repeats what the lock already guarantees
             # (decision of the review of task 3/8).
             await session.execute(
@@ -68,6 +73,9 @@ class SqlModeratedPosts:
                 )
                 .execution_options(synchronize_session=False)
             )
+            # Only a version that waited and now waits for a moderator.
+            if before.awaiting_verdict and post.awaiting_review:
+                await session.execute(open_review_statement(item, now, category))
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:
         async with self._session_factory() as session:
