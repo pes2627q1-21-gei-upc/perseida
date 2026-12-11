@@ -79,8 +79,11 @@ def test_tg812_ref_accepts_version_one() -> None:
 
 
 def test_tg812_two_refs_of_the_same_version_are_equal() -> None:
-    assert _ref() == _ref()
-    assert _ref() != _ref(version=4)
+    first = _ref()
+    second = _ref()
+
+    assert first == second
+    assert first != _ref(version=4)
 
 
 def test_tg812_queue_item_ref_is_its_kind_id_and_version() -> None:
