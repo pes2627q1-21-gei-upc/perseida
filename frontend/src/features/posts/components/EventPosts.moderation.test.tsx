@@ -165,8 +165,8 @@ describe('tg81 EventPosts: the verdict on a post of the author arrives live (TG-
 });
 
 describe('tg81 EventPosts: the connection only while a post of hers waits (TG-81)', () => {
-  /** Her own posts show their actions once the session owner is known. */
-  const ownerKnown = () => screen.findByRole('button', { name: 'Edita' });
+  /** Her own posts show Delete once the session owner is known (Edit is hidden when rejected). */
+  const ownerKnown = () => screen.findByRole('button', { name: 'Esborra' });
 
   it('tg81 event posts: with her posts approved the connection is not opened', async () => {
     mockApi(() => 'approved');
