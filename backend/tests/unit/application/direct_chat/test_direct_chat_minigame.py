@@ -6,6 +6,7 @@ import pytest
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.domain.direct_chat.models import DirectMessageKind, UserBlock
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.direct_chat import DirectChatHarness
 
 ALICE = uuid.uuid7()
@@ -193,3 +194,19 @@ async def test_tg97_the_key_of_a_minigame_message_cannot_be_guessed(
     assert first is not None and other is not None
     assert first.client_message_id != other.client_message_id
     assert first.client_message_id.version == 7
+
+
+async def test_tg97_a_minigame_message_comes_approved_and_is_not_moderated(
+    service: DirectChatService,
+) -> None:
+    # TG-81: the server wrote it, so it is delivered at once like an approved one.
+    message = await service.post_minigame_message(
+        ALICE,
+        BOB,
+        kind=DirectMessageKind.MINIGAME_CHALLENGE,
+        challenge_id=CHALLENGE,
+        text="Repte",
+    )
+
+    assert message is not None
+    assert message.moderation_status is ModerationStatus.APPROVED

@@ -33,6 +33,8 @@ class DirectMessagePubSubBroadcaster:
         # (TG-97) carry their kind and challenge.
         if message.kind is DirectMessageKind.TEXT:
             del data["kind"], data["minigame_challenge_id"]
+        # TG-81: only an approved message is delivered; the dump excludes the status
+        data["moderation_status"] = message.moderation_status.value
         frame = Frame(type=FrameType.DM_MESSAGE, payload=data)
         envelope = json.dumps(
             {"from": origin, "frame": frame.model_dump(mode="json", exclude_none=True)}

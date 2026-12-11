@@ -5,12 +5,15 @@ from contextlib import asynccontextmanager, suppress
 import httpx
 from fastapi import FastAPI
 from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.application.chat.chat_service import ApprovedMessagePublisher
 from app.application.devices.device_service import DeviceService, PushService
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
+from app.domain.moderation.models import ContentKind
+from app.domain.moderation.ports import ApprovedContentListener, ModeratedContent
 from app.infrastructure.achievements.router import router as achievements_router
 from app.infrastructure.api.correlation import CorrelationIdMiddleware
 from app.infrastructure.api.cors import add_cors
@@ -32,12 +35,16 @@ from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_cache import RedisCache
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
+from app.infrastructure.chat.approval_listener import ChatApprovalListener
+from app.infrastructure.chat.moderated_content import chat_moderated_content
+from app.infrastructure.chat.repository import SqlChatRepository
 from app.infrastructure.chat.router import router as chat_router
 from app.infrastructure.devices.repository import SqlDeviceRegistry
 from app.infrastructure.devices.router import admin_router as devices_admin_router
 from app.infrastructure.devices.router import router as devices_router
 from app.infrastructure.direct_chat.broadcaster import DirectMessagePubSubBroadcaster
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
+from app.infrastructure.direct_chat.moderated_content import direct_moderated_content
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.router import router as direct_chat_router
 from app.infrastructure.e2e.config import E2ESettings
@@ -69,6 +76,13 @@ from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.router import router as meeting_points_router
 from app.infrastructure.minigame.bank import JsonMinigameQuestionBank
 from app.infrastructure.minigame.router import router as minigame_router
+from app.infrastructure.moderation.client import build_moderation_http
+from app.infrastructure.moderation.config import ModerationSettings
+from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
+from app.infrastructure.moderation.dependencies import build_moderation_worker
+from app.infrastructure.moderation.status_notifier import (
+    PubSubModerationStatusNotifier,
+)
 from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
 from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
 from app.infrastructure.notifications.router import router as notifications_router
@@ -83,6 +97,8 @@ from app.infrastructure.observation_zones.router import (
 from app.infrastructure.outings.router import router as outings_router
 from app.infrastructure.persistence import models  # noqa: F401  (naming convention)
 from app.infrastructure.persistence.config import DatabaseSettings
+from app.infrastructure.posts.config import PostsSettings
+from app.infrastructure.posts.moderated_content import SqlModeratedPosts
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
@@ -97,6 +113,11 @@ from app.infrastructure.scheduler.dependencies import (
     get_scheduler_settings,
 )
 from app.infrastructure.scheduler.jobs import register_jobs
+from app.infrastructure.stories.dependencies import (
+    build_story_service,
+    get_stories_settings,
+)
+from app.infrastructure.stories.router import router as stories_router
 from app.infrastructure.streaks.router import router as streaks_router
 from app.infrastructure.supervision.router import router as supervision_router
 from app.infrastructure.users.account_gateway import UserAccountGateway
@@ -110,8 +131,34 @@ from app.infrastructure.users.router import router as users_router
 GOOGLE_HTTP_TIMEOUT_SECONDS = 5.0
 
 
+def build_moderated_content(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> ModeratedContent:
+    """The content the moderation worker evaluates, one adapter per kind. Composed
+    here, the only place that knows the content modules (ADR-0016)."""
+    return ModeratedContentByKind(
+        {
+            ContentKind.POST: SqlModeratedPosts(session_factory),
+            ContentKind.CHAT_MESSAGE: chat_moderated_content(session_factory),
+            ContentKind.DIRECT_MESSAGE: direct_moderated_content(session_factory),
+        }
+    )
+
+
+def build_approval_listener(
+    session_factory: async_sessionmaker[AsyncSession], redis: Redis
+) -> ApprovedContentListener:
+    """What happens once the worker approves content: the chat messages go out
+    (TG-81). Composed here for the same reason as the content (ADR-0016)."""
+    return ChatApprovalListener(
+        ApprovedMessagePublisher(SqlChatRepository(session_factory), RedisPubSub(redis))
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    moderation_settings = ModerationSettings()
+    posts_settings = PostsSettings()
     redis_settings = RedisSettings()
     auth_settings = AuthSettings()
     settings = DatabaseSettings()
@@ -149,7 +196,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with httpx.AsyncClient(
             timeout=GOOGLE_HTTP_TIMEOUT_SECONDS, transport=e2e_transport(e2e_mode)
         ) as client:
-            engine = create_async_engine(settings.database_url)
+            engine = create_async_engine(settings.database_url, hide_parameters=True)
             try:
                 session_factory = async_sessionmaker(
                     engine,
@@ -214,6 +261,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         timeout=jpl_timeout(jpl_settings),
                         transport=e2e_transport(e2e_mode),
                     ) as jpl_http,
+                    build_moderation_http(e2e_transport(e2e_mode)) as moderation_http,
                 ):
                     # Spotwise without a token: its example answer (TG-352).
                     app.state.space_search = build_space_search(
@@ -281,18 +329,41 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         build_push_notifier(push_service, session_factory),
                     )
                     outbox_task = asyncio.create_task(dispatcher.run())
+                    moderated_content = build_moderated_content(session_factory)
+                    moderation_worker = build_moderation_worker(
+                        moderation_settings,
+                        session_factory,
+                        moderation_http,
+                        posts_settings.media_root,
+                        content=moderated_content,
+                        listener=build_approval_listener(session_factory, redis),
+                        notifier=PubSubModerationStatusNotifier(
+                            moderated_content, RedisPubSub(redis)
+                        ),
+                    )
+                    moderation_task = asyncio.create_task(moderation_worker.run())
                     try:
                         if scheduler:
                             register_jobs(
                                 scheduler,
                                 event_notifications,
+                                # The purge of the expired stories (TG-68).
+                                build_story_service(
+                                    session_factory, redis, get_stories_settings()
+                                ),
                                 interval_seconds=(
                                     scheduler_settings.event_notifications_interval_seconds
+                                ),
+                                stories_purge_interval_seconds=(
+                                    scheduler_settings.stories_purge_interval_seconds
                                 ),
                             )
                             scheduler.start()
                         yield
                     finally:
+                        moderation_task.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await moderation_task
                         outbox_task.cancel()
                         with suppress(asyncio.CancelledError):
                             await outbox_task
@@ -348,6 +419,7 @@ def create_app() -> FastAPI:
     app.include_router(achievements_router, prefix="/api")
     app.include_router(outings_router, prefix="/api")
     app.include_router(posts_router, prefix="/api")
+    app.include_router(stories_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
     app.include_router(reports_admin_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")

@@ -1,33 +1,25 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Select, delete, select, tuple_, update
+from sqlalchemy import Select, delete, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
+from app.domain.moderation.models import ContentKind
 from app.domain.posts.errors import POST_NOT_FOUND
-from app.domain.posts.models import Post, PostAuthor, PostCursor, PostRepositoryPage
+from app.domain.posts.models import (
+    Post,
+    PostCursor,
+    PostRepositoryPage,
+)
 from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE
+from app.domain.shared.moderation import ModerationStatus
+from app.infrastructure.persistence.moderation_queue import enqueue_statement
+from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
 from app.infrastructure.posts.tables import PostRow
 from app.infrastructure.users.tables import UserRow
-
-
-def _to_domain(row: PostRow, author_name: str | None) -> Post:
-    return Post(
-        id=row.id,
-        event_id=row.event_id,
-        author=PostAuthor(id=row.user_id, name=author_name),
-        text=row.text,
-        created_at=row.created_at,
-        edited_at=row.edited_at,
-        # NOT NULL in the table; a row built without it gets the value the
-        # migration gave the stored posts, COALESCE(edited_at, created_at).
-        updated_at=row.updated_at or row.edited_at or row.created_at,
-        client_id=row.client_id,
-        image_path=row.image_path,
-    )
 
 
 def _with_author_name() -> Select[PostRow, str | None]:
@@ -56,8 +48,16 @@ async def _not_written(session: AsyncSession, post_id: uuid.UUID) -> Exception:
     return StaleWriteError(
         STALE_WRITE,
         "The post was changed after this write",
-        current=_to_domain(record[0], record[1]),
+        current=to_domain(record[0], record[1]),
     )
+
+
+async def _enqueue_if_awaiting(session: AsyncSession, post: Post) -> None:
+    # Same transaction as the post: saved content is never left out of the queue.
+    if post.awaiting_verdict:
+        await session.execute(
+            enqueue_statement(ContentKind.POST, post.id, post.version)
+        )
 
 
 class SqlPostRepository:
@@ -81,19 +81,25 @@ class SqlPostRepository:
                 updated_at=post.updated_at,
                 client_id=post.client_id,
                 image_path=post.image_path,
+                moderation_status=post.moderation_status,
+                version=post.version,
+                pending_revision_text=revision_text(post),
+                pending_revision_status=revision_status(post),
             )
             .on_conflict_do_nothing(index_elements=["user_id", "client_id"])
             .returning(col(PostRow.id))
         )
         async with self._session_factory() as session, session.begin():
             inserted = await session.scalar(statement)
+            if inserted is not None:
+                await _enqueue_if_awaiting(session, post)
             if inserted is not None or post.client_id is None:
                 return post
             # Conflict: a resend or a concurrent create stored it first.
             stored = (
                 await session.execute(_by_client_id(post.author.id, post.client_id))
             ).one()
-        return _to_domain(stored[0], stored[1])
+        return to_domain(stored[0], stored[1])
 
     async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
         stmt = _with_author_name().where(
@@ -105,27 +111,36 @@ class SqlPostRepository:
             if record is None:
                 return None
             row, display_name = record
-            return _to_domain(row, display_name)
+            return to_domain(row, display_name)
 
-    async def update(self, post: Post) -> Post:
-        # Last-write-wins inside the UPDATE (TG-66): a concurrent write waits for
-        # the row lock and then checks the condition against the new row.
+    async def update(self, post: Post, *, expected_version: int) -> Post:
+        # Last-write-wins (TG-66) and compare-and-swap on the version the edit was
+        # made from (TG-81), both inside the UPDATE: a concurrent write waits for
+        # the row lock and then checks the conditions against the new row. Without
+        # the version, two edits of version v would both write v + 1 and the queue
+        # would keep one item for two texts.
         statement = (
             update(PostRow)
             .where(
                 col(PostRow.id) == post.id,
                 col(PostRow.updated_at) <= post.updated_at,
+                col(PostRow.version) == expected_version,
             )
             .values(
                 text=post.text,
                 edited_at=post.edited_at,
                 updated_at=post.updated_at,
+                moderation_status=post.moderation_status,
+                version=post.version,
+                pending_revision_text=revision_text(post),
+                pending_revision_status=revision_status(post),
             )
             .returning(col(PostRow.id))
         )
         async with self._session_factory() as session, session.begin():
             if await session.scalar(statement) is None:
                 raise await _not_written(session, post.id)
+            await _enqueue_if_awaiting(session, post)
         return post
 
     async def delete(self, post_id: uuid.UUID, *, at: datetime | None = None) -> None:
@@ -148,10 +163,17 @@ class SqlPostRepository:
         *,
         before: PostCursor | None = None,
         limit: int = 20,
+        reader_id: uuid.UUID,
     ) -> PostRepositoryPage:
-        # A hidden post (TG-740) leaves the list of its event.
+        # A hidden post (TG-740) leaves the list of its event; the others only see
+        # the approved ones (TG-81).
         stmt = _with_author_name().where(
-            col(PostRow.event_id) == event_id, col(PostRow.hidden_at).is_(None)
+            col(PostRow.event_id) == event_id,
+            col(PostRow.hidden_at).is_(None),
+            or_(
+                col(PostRow.moderation_status) == ModerationStatus.APPROVED,
+                col(PostRow.user_id) == reader_id,
+            ),
         )
         if before is not None:
             # Row comparison: PostgreSQL uses it as an index condition on
@@ -170,7 +192,7 @@ class SqlPostRepository:
 
         has_more = len(records) > limit
         slice_records = records[:limit]
-        posts = [_to_domain(rec[0], rec[1]) for rec in slice_records]
+        posts = [to_domain(rec[0], rec[1]) for rec in slice_records]
         next_cursor = None
         if has_more and posts:
             last = posts[-1]

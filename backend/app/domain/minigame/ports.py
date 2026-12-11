@@ -19,6 +19,16 @@ class MinigameStats(BaseModel):
     best_score: int | None = None
 
 
+class FinishedPlay(BaseModel):
+    """What storing a play decided: the record it was compared with, and whether
+    it beats it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    previous_best: int | None
+    record_beaten: bool
+
+
 class MinigameQuestionBank(Protocol):
     """The bank of questions, versioned in the repository (read only)."""
 
@@ -57,11 +67,17 @@ class ChallengeRepository(Protocol):
         ...
 
     async def finish_play(
-        self, challenge_id: uuid.UUID, play: Play, *, record_beaten: bool
-    ) -> bool:
-        """Store the answers and the score of a started play.
+        self, challenge_id: uuid.UUID, play: Play
+    ) -> FinishedPlay | None:
+        """Store the answers and the score of a started play, and whether it beats
+        the record of the player (``beats_record`` against the plays already
+        stored).
 
-        Returns False if the play was already finished (another request won).
+        The record is read and the play stored one at a time per player, so two
+        plays of the same player that finish at once never both beat the old record
+        (review of PR #279).
+
+        Returns None if the play was already finished (another request won).
         """
         ...
 

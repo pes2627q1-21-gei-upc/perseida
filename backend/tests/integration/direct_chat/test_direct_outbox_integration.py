@@ -5,6 +5,10 @@ the message and a row in ``direct_message_outbox`` with ``message_id`` and
 nullable ``delivered_at``. ``DirectOutboxDispatcher(factory, broadcaster)``
 exposes ``dispatch_once()`` and removes or marks completed/cancelled entries.
 Imports deliberately fail until that adapter exists; this is a TDD draft.
+
+TG-81 (task 5/8, #711): the outbox delivers only approved content. ``make_message``
+builds an approved message by default, because these tests are about delivery; the
+tests of moderation pass the status they need.
 """
 
 import asyncio
@@ -27,7 +31,7 @@ from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.application.shared.error_codes import PUBSUB_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.direct_chat.models import DirectMessage, UserBlock
-from app.infrastructure.chat.moderator import ApproveAllModerator
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.push_notifier import NoopPushNotifier
@@ -69,7 +73,12 @@ class RecordingBroadcaster:
         return 1
 
 
-async def make_message(factory: async_sessionmaker[AsyncSession]) -> DirectMessage:
+async def make_message(
+    factory: async_sessionmaker[AsyncSession],
+    status: ModerationStatus = ModerationStatus.APPROVED,
+) -> DirectMessage:
+    # Approved by default (TG-81, 5/8): only approved content leaves the outbox, and
+    # the repository stores the status of the message it is given.
     sender, recipient = await _pair(factory)
     conversation, _ = await SqlDirectConversationRepository(factory).get_or_create(
         sender.id, recipient.id
@@ -81,7 +90,26 @@ async def make_message(factory: async_sessionmaker[AsyncSession]) -> DirectMessa
         text="hello",
         sent_at=datetime.now(UTC),
         client_message_id=uuid.uuid4(),
+        moderation_status=status,
     )
+
+
+async def set_moderation_status(
+    connection: AsyncConnection, message_id: uuid.UUID, status: ModerationStatus
+) -> None:
+    """The verdict of the moderation worker, written as it leaves it in the row."""
+    await connection.execute(
+        text("UPDATE direct_messages SET moderation_status = :status WHERE id = :id"),
+        {"status": status.value, "id": message_id},
+    )
+
+
+async def attempts(connection: AsyncConnection, message_id: uuid.UUID) -> int:
+    result = await connection.execute(
+        text("SELECT attempts FROM direct_message_outbox WHERE message_id = :id"),
+        {"id": message_id},
+    )
+    return int(result.scalar_one())
 
 
 async def pending(connection: AsyncConnection, message_id: uuid.UUID) -> int:
@@ -110,7 +138,6 @@ async def test_tg65_unavailable_redis_limiter_does_not_store_or_publish(
         SqlUserBlockRepository(factory),
         SqlChatUserDirectory(factory),
         RedisSendRateLimiter(unavailable),
-        ApproveAllModerator(),
         broadcaster,
         NoopPushNotifier(),
     )

@@ -4,6 +4,7 @@ Everything runs inside one transaction that is rolled back, so the database is
 left as it was found.
 """
 
+import asyncio
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -132,15 +133,11 @@ async def _play(
     challenge: Challenge,
     user_id: uuid.UUID,
     score: int,
-    *,
-    record_beaten: bool = False,
 ) -> None:
     await repo.start_play(
         challenge.id, Play(user_id=user_id, started_at=AT, untimed=False)
     )
-    assert await repo.finish_play(
-        challenge.id, _finished(user_id, score), record_beaten=record_beaten
-    )
+    assert await repo.finish_play(challenge.id, _finished(user_id, score))
 
 
 async def test_a_challenge_is_stored_with_its_round_and_no_plays(
@@ -182,10 +179,10 @@ async def test_c2_the_answers_are_stored_once(
     await repo.start_play(challenge.id, Play(user_id=bru, started_at=AT, untimed=False))
     finished = _finished(bru, 6)
 
-    first = await repo.finish_play(challenge.id, finished, record_beaten=False)
-    second = await repo.finish_play(challenge.id, _finished(bru, 9), record_beaten=True)
+    first = await repo.finish_play(challenge.id, finished)
+    second = await repo.finish_play(challenge.id, _finished(bru, 9))
 
-    assert first and not second
+    assert first is not None and second is None
     reloaded = await repo.get(challenge.id)
     assert reloaded is not None
     assert reloaded.play_of(bru) == finished
@@ -197,9 +194,7 @@ async def test_answers_of_a_play_that_was_not_started_are_not_stored(
     ana, bru = await _user(connection), await _user(connection)
     challenge = await _challenge(repo, ana, bru)
 
-    assert not await repo.finish_play(
-        challenge.id, _finished(bru, 6), record_beaten=False
-    )
+    assert await repo.finish_play(challenge.id, _finished(bru, 6)) is None
 
 
 async def test_c3_c4_c5_the_totals_of_a_user(
@@ -213,10 +208,10 @@ async def test_c3_c4_c5_the_totals_of_a_user(
     await _play(repo, won, ana, 8)
     await _play(repo, won, bru, 5)
     await _play(repo, lost, ana, 3)
-    await _play(repo, lost, bru, 9, record_beaten=True)
+    await _play(repo, lost, bru, 9)
     await _play(repo, draw, ana, 6)
     await _play(repo, draw, bru, 6)
-    await _play(repo, waiting, ana, 10, record_beaten=True)
+    await _play(repo, waiting, ana, 10)
     # A round given but not answered does not count.
     unanswered = await _challenge(repo, ana, bru)
     await repo.start_play(
@@ -272,3 +267,72 @@ async def test_c1_only_users_with_a_conversation_and_no_block_can_be_challenged(
 
     assert not await audience.can_challenge(ana, bru)
     assert not await audience.can_challenge(bru, ana)
+
+
+async def test_c4_the_record_is_decided_when_the_play_is_stored(
+    connection: AsyncConnection, repo: SqlChallengeRepository
+) -> None:
+    ana, bru = await _user(connection), await _user(connection)
+    first, second, third = (
+        await _challenge(repo, ana, bru),
+        await _challenge(repo, ana, bru),
+        await _challenge(repo, ana, bru),
+    )
+    for challenge in (first, second, third):
+        await repo.start_play(
+            challenge.id, Play(user_id=ana, started_at=AT, untimed=False)
+        )
+
+    opening = await repo.finish_play(first.id, _finished(ana, 6))
+    lower = await repo.finish_play(second.id, _finished(ana, 4))
+    higher = await repo.finish_play(third.id, _finished(ana, 8))
+
+    # The first play sets the record but does not beat it.
+    assert opening is not None and (opening.previous_best, opening.record_beaten) == (
+        None,
+        False,
+    )
+    assert lower is not None and (lower.previous_best, lower.record_beaten) == (6, False)
+    assert higher is not None and (higher.previous_best, higher.record_beaten) == (6, True)
+
+
+
+
+async def test_c4_two_plays_of_a_player_at_once_never_both_beat_the_old_record() -> None:
+    # Review of PR #279: separate connections that commit, so the two plays really
+    # race; without the lock both compared with the old record and both beat it.
+    engine = create_async_engine(DatabaseSettings().database_url)
+    repo = SqlChallengeRepository(async_sessionmaker(engine, expire_on_commit=False))
+    tag = f"{PREFIX}-race-{uuid.uuid4().hex}"
+    try:
+        async with engine.begin() as setup:
+            ana = (
+                await setup.execute(INSERT_USER, {"email": f"{tag}-ana@example.test"})
+            ).scalar_one()
+            bru = (
+                await setup.execute(INSERT_USER, {"email": f"{tag}-bru@example.test"})
+            ).scalar_one()
+        opening, first, second = (
+            await _challenge(repo, ana, bru),
+            await _challenge(repo, ana, bru),
+            await _challenge(repo, ana, bru),
+        )
+        for challenge in (opening, first, second):
+            await repo.start_play(
+                challenge.id, Play(user_id=ana, started_at=AT, untimed=False)
+            )
+        await repo.finish_play(opening.id, _finished(ana, 5))
+
+        results = await asyncio.gather(
+            repo.finish_play(first.id, _finished(ana, 7)),
+            repo.finish_play(second.id, _finished(ana, 7)),
+        )
+
+        assert [r.record_beaten for r in results if r is not None].count(True) == 1
+        assert (await repo.stats(ana)).records_beaten == 1
+    finally:
+        async with engine.begin() as cleanup:
+            await cleanup.execute(
+                text("DELETE FROM users WHERE email LIKE :tag"), {"tag": f"{tag}-%"}
+            )
+        await engine.dispose()

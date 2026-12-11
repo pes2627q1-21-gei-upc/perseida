@@ -24,6 +24,7 @@ class FrameType(StrEnum):
     DM_SEND = "dm.send"
     DM_MESSAGE = "dm.message"
     DM_TYPING = "dm.typing"
+    MODERATION_STATUS = "moderation.status"
 
 
 class Frame(BaseModel):

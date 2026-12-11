@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.moderation.models import ImageEvaluation, TextEvaluation, Verdict
+from app.domain.shared import moderation as shared_moderation
 
 
 def test_tg101_the_verdicts_are_those_of_the_service() -> None:
@@ -11,6 +12,13 @@ def test_tg101_the_verdicts_are_those_of_the_service() -> None:
         "ALLOW": "allow",
         "FLAGGED": "flagged",
     }
+
+
+def test_tg81_the_verdict_is_shared_and_replaces_the_moderation_result() -> None:
+    # TG-81 criteri 9: un sol Verdict, a shared i reexportat pel modul de moderacio
+    assert shared_moderation.Verdict is Verdict
+    assert Verdict.__module__ == shared_moderation.__name__
+    assert not hasattr(shared_moderation, "ModerationResult")
 
 
 @pytest.mark.parametrize("category", ["spam", None])

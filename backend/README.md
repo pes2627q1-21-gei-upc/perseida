@@ -173,6 +173,7 @@ APScheduler (`AsyncIOScheduler`) runs inside the API process: it starts in the F
 | `SCHEDULER_ENABLED` | `true` | `false` neither starts the scheduler nor reports it in `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | IANA time zone of the scheduler |
 | `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | seconds between runs of the event reminders job (> 0) |
+| `STORIES_PURGE_INTERVAL_SECONDS` | `900` | seconds between runs of the purge of the expired 24-hour stories (> 0) |
 
 **Registering a job** (the only place): add a line to `register_jobs` in `app/infrastructure/scheduler/jobs.py`, using the `JobScheduler` port (`app/domain/scheduler/ports.py`):
 
@@ -343,14 +344,15 @@ The API does not start without `NASA_API_KEY`. In production it comes from the `
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | Spotwise base URL (Spotwise serves HTTP only) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Timeout of each request (recommended by Spotwise) |
 
-## Moderation client (TG-101)
+## Moderation worker and client (TG-81, TG-101)
 
-Client of the internal `moderation` service (`app/infrastructure/moderation`). Nothing uses it yet (TG-81 will connect it). Contract and behaviour: `obsidian_vault/arquitectura/components/moderation.md`.
+The API starts one moderation worker (`app/application/moderation/worker.py`) as a task of its `lifespan`. It takes the `moderation_queue` one item at a time, in arrival order, and applies the verdict of the internal `moderation` service (client in `app/infrastructure/moderation`). With `MODERATION_ENABLED=false` (default, and production until the human review queue exists) it approves queued content without calling the service. When enabled it is fail-closed: nothing is approved without a verdict. Logs carry no content. Contract and behaviour: `obsidian_vault/arquitectura/components/moderation.md` and `obsidian_vault/arquitectura/model-de-domini.md`.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MODERATION_URL` | `http://moderation:8000` | `http` or `https` base URL. Invalid port or host, port 0, query, fragment, credentials or a leading space are rejected when the settings are loaded |
 | `MODERATION_TIMEOUT_SECONDS` | `10` | Total deadline of a request, without the wait for its turn. Positive and finite; the value is not validated yet |
+| `MODERATION_ENABLED` | `false` | `true` evaluates queued content with the `moderation` service; `false` approves it without calling the service |
 
 ## Text moderation evaluation (TG-101)
 
@@ -412,6 +414,8 @@ The `event-notifications` job (registered in `register_jobs`, `app/infrastructur
 - **Once:** every reminder is claimed in `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) before it is sent; a failed send, or one that reaches no device, is marked `failed` and not retried.
 - **Events:** the job reads them with `EventService.upcoming(7)`, with the same Redis cache and TTL as the API (it does not call the sources more often).
 - **Test endpoint:** `POST /api/admin/events/{event_id}/push-test` (admin role) sends the reminder to the calling admin's devices only, in their language and with the lead time that is due now (or 1 day), and records nothing. Answers 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
+
+The `stories-purge` job runs `StoryService.purge_expired()` every `STORIES_PURGE_INTERVAL_SECONDS` seconds (`900` by default, must be > 0): it deletes the expired 24-hour stories, whatever their status, and their image; if an image cannot be removed, the story is kept and the next run retries it (TG-68).
 
 ## Daily quiz
 
@@ -529,7 +533,7 @@ Chat per astronomical event ([ADR-0033](../obsidian_vault/decisions/0033-xat-per
 
 Every message has `id`, `room_id`, `author {id, name}`, `text` (already cleaned by the server) and `sent_at`; `author.name` is the profile name (it may be `null`) and never the email.
 
-**WebSocket room.** `chat:event:<event_id>` (the UUID in canonical form), on Redis channel `room:chat:event:<event_id>`. The client sends `subscribe` and then `message` with `payload {"text": "...", "client_message_id": "<UUID>"}`; the `client_message_id` (canonical UUID, generated once per message and reused in every retry) is required. The server answers with the ack `{id, sent_at}` of the stored message and sends the full message to the other subscribers of the room (the sender does not receive it again). Errors: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (max 1000 characters once cleaned), `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT` (same key with another room or text) and `PUBSUB_UNAVAILABLE` (the message is stored but could not be published; retrying with the same key publishes it again). When the user unsubscribes from the event, the server sends an `unsubscribe` frame for the room.
+**WebSocket room.** `chat:event:<event_id>` (the UUID in canonical form), on Redis channel `room:chat:event:<event_id>`. The client sends `subscribe` and then `message` with `payload {"text": "...", "client_message_id": "<UUID>"}`; the `client_message_id` (canonical UUID, generated once per message and reused in every retry) is required. The server answers with the ack `{id, sent_at}` of the stored message and sends the full message to the other subscribers of the room (the sender does not receive it again). Errors: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (max 1000 characters once cleaned), `CHAT_IDEMPOTENCY_CONFLICT` (same key with another room or text) and `PUBSUB_UNAVAILABLE` (the message is stored but could not be published; retrying with the same key publishes it again). When the user unsubscribes from the event, the server sends an `unsubscribe` frame for the room.
 
 **Flow of a message.** Event and subscription check, text cleaning, idempotency check, rate limit, moderation, storage, publication, ack; it stops at the first failure. The moderator is provisional (it approves everything) until #81.
 

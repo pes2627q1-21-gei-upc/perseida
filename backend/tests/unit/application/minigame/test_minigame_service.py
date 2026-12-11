@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from app.application.shared.errors import ExternalServiceError
 from app.application.minigame.minigame_service import (
     MINIGAME_CHALLENGE_SENT,
     MINIGAME_NO_CONVERSATION,
@@ -383,8 +384,8 @@ async def test_c2_answers_sent_twice_at_once_count_once(
     challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
     await service.start(OPPONENT_ID, challenge_id, language=Language.CA, untimed=False)
 
-    async def finished_by_another_request(*_: object, **__: object) -> bool:
-        return False
+    async def finished_by_another_request(*_: object, **__: object) -> None:
+        return None
 
     repo.finish_play = finished_by_another_request  # type: ignore[method-assign]
     log.records.clear()
@@ -513,3 +514,64 @@ async def test_c1_an_expired_challenge_is_not_posted_late(
 
     assert back.sent == []
     assert back.results == []
+
+
+# --- Steps after storing (review of PR #279) -------------------------------------
+
+
+async def test_c1_a_challenge_is_created_once_even_if_the_activity_fails(
+    repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    down = _with_announcer(
+        RecordingAnnouncer(),
+        repo,
+        FakeActivityLog(ExternalServiceError("DATABASE_UNAVAILABLE")),
+        clock,
+    )
+
+    view = await down.challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    assert list(repo.challenges) == [view.challenge.id]
+
+
+async def test_c2_a_play_is_answered_even_if_the_activity_fails(
+    repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    down = _with_announcer(
+        RecordingAnnouncer(),
+        repo,
+        FakeActivityLog(ExternalServiceError("DATABASE_UNAVAILABLE")),
+        clock,
+    )
+    challenge_id = (await down.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await down.start(OPPONENT_ID, challenge_id, language=Language.CA, untimed=False)
+
+    outcome = await down.answer(OPPONENT_ID, challenge_id, _answers(6))
+
+    assert outcome.play.score == 6
+    assert outcome.best_score == 6
+
+
+async def test_c4_the_record_comes_from_where_the_play_is_stored(
+    service: MinigameService, repo: InMemoryChallengeRepository, log: FakeActivityLog
+) -> None:
+    # Another play of the same player was stored in between: the service does not
+    # compare with a record it read before.
+    first = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    second = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(service, OPPONENT_ID, first, 5)
+    await service.start(OPPONENT_ID, second, language=Language.CA, untimed=False)
+    real_finish = repo.finish_play
+
+    async def finish_with_a_play_in_between(*args: object, **kwargs: object) -> object:
+        repo.finish_play = real_finish  # type: ignore[method-assign]
+        third = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+        await _play(service, OPPONENT_ID, third, 9)
+        return await real_finish(*args, **kwargs)  # type: ignore[arg-type]
+
+    repo.finish_play = finish_with_a_play_in_between  # type: ignore[assignment]
+
+    outcome = await service.answer(OPPONENT_ID, second, _answers(7))
+
+    assert not outcome.record_beaten
+    assert outcome.best_score == 9

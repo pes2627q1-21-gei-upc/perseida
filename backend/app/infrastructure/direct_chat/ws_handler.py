@@ -68,6 +68,8 @@ class DirectWsHandler:
         return {
             "id": str(message.id),
             "sent_at": message.model_dump(mode="json")["sent_at"],
+            # TG-81: excluded from the dump; on a retry it is the real one
+            "moderation_status": message.moderation_status.value,
         }
 
     async def typing(self, sub: str, payload: dict[str, Any]) -> None:

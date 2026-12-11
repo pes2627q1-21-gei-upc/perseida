@@ -9,6 +9,7 @@ import os
 import uuid
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
 from app.domain.reports.models import ReportedContent, ReportedContentType
@@ -73,6 +74,21 @@ async def test_a_post_is_found_with_its_author_and_text(
     found = await content.find(ReportedContentType.post, post_id, reporter)
 
     assert found == ReportedContent(author_id=author, excerpt="Foto de les Perseides")
+
+
+async def test_a_post_with_an_image_is_found_with_the_path_of_its_image(
+    content: SqlReportableContent, connection: AsyncConnection
+) -> None:
+    # TG-741: the moderator sees the image that was reported
+    author = await insert_user(connection)
+    reporter = await insert_user(connection)
+    post_id = await insert_post(connection, author, "Foto", image_path="posts/abc.jpg")
+
+    found = await content.find(ReportedContentType.post, post_id, reporter)
+
+    assert found == ReportedContent(
+        author_id=author, excerpt="Foto", image_path="posts/abc.jpg"
+    )
 
 
 async def test_an_outing_without_description_has_the_title_as_excerpt(
@@ -243,3 +259,86 @@ async def test_hiding_a_direct_message_looks_like_an_id_that_does_not_exist(
 
     assert hidden is None
     assert hidden == missing
+
+
+# --- TG-81 (#711): only an approved content is reported --------------------------
+# Until the moderator approves it, nobody but its author sees a message or a post:
+# for the reporter it does not exist (the same answer as an id never used).
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_a_chat_message_not_approved_yet_is_none(
+    content: SqlReportableContent, connection: AsyncConnection, status: str
+) -> None:
+    author = await insert_user(connection)
+    reporter = await insert_user(connection)
+    message_id = await insert_chat_message(
+        connection, author, "Encara no", readers=[reporter], status=status
+    )
+
+    found = await content.find(ReportedContentType.chat_message, message_id, reporter)
+
+    assert found is None
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_a_message_of_an_outing_chat_not_approved_yet_is_none(
+    content: SqlReportableContent, connection: AsyncConnection, status: str
+) -> None:
+    author = await insert_user(connection)
+    reporter = await insert_user(connection)
+    message_id = await insert_outing_chat_message(
+        connection, author, "Encara no", participants=[reporter], status=status
+    )
+
+    found = await content.find(ReportedContentType.chat_message, message_id, reporter)
+
+    assert found is None
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_a_direct_message_not_approved_yet_is_none_for_the_recipient(
+    content: SqlReportableContent, connection: AsyncConnection, status: str
+) -> None:
+    sender = await insert_user(connection)
+    recipient = await insert_user(connection)
+    message_id = await insert_direct_message(
+        connection, sender, recipient, "Encara no", status=status
+    )
+
+    found = await content.find(
+        ReportedContentType.direct_message, message_id, recipient
+    )
+
+    assert found is None
+
+
+@pytest.mark.parametrize("status", ["pending", "in_review"])
+async def test_tg81_t5_a_post_not_approved_yet_is_none(
+    content: SqlReportableContent, connection: AsyncConnection, status: str
+) -> None:
+    author = await insert_user(connection)
+    reporter = await insert_user(connection)
+    post_id = await insert_post(connection, author, "Encara no", status=status)
+
+    assert await content.find(ReportedContentType.post, post_id, reporter) is None
+
+
+async def test_tg81_t5_an_approved_post_with_a_revision_in_review_is_still_found(
+    content: SqlReportableContent, connection: AsyncConnection
+) -> None:
+    # The post stays approved while its edit waits: its approved text is reported.
+    author = await insert_user(connection)
+    reporter = await insert_user(connection)
+    post_id = await insert_post(connection, author, "Text aprovat")
+    await connection.execute(
+        text(
+            "UPDATE posts SET pending_revision_text = 'Text nou',"
+            " pending_revision_status = 'in_review' WHERE id = :id"
+        ),
+        {"id": post_id},
+    )
+
+    found = await content.find(ReportedContentType.post, post_id, reporter)
+
+    assert found == ReportedContent(author_id=author, excerpt="Text aprovat")

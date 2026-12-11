@@ -5,10 +5,12 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
+import { ModerationNote } from '../../../shared/moderation/ModerationNote';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import { ContentMenu } from '../../reports/components/ContentMenu';
 import type { Post } from '../api/posts';
+import { authorName } from '../authorName';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { mediaUrl } from '../postImage';
 import { PostForm } from './PostForm';
@@ -25,8 +27,6 @@ interface Props {
 
 type Mode = 'view' | 'edit' | 'confirmDelete';
 
-/** Characters of the author id that tell apart two authors without a profile name. */
-const TAG_LENGTH = 6;
 /** Frame of a photo while it loads (TG-96). */
 const PHOTO_RATIO = 4 / 3;
 /** The photo never takes more than this height, whatever its proportion. */
@@ -58,14 +58,17 @@ export function PostItem({ eventId, post, own }: Props) {
   const update = useUpdatePost(eventId);
   const remove = useDeletePost(eventId);
 
+  // The author sees her edit not published yet and its status; the others, the published text
+  // (TG-81).
+  const revision = own ? post.pending_revision : null;
+  const text = revision?.text ?? post.text;
+  const moderation = own ? (revision?.status ?? post.moderation_status) : 'approved';
+
   const photoUrl = mediaUrl(post.image_url);
   const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
 
   const meta = [
-    // Without a profile name: a generic name plus the end of the id (random in a UUIDv7),
-    // never the email, which is personal data.
-    post.author.name ??
-      t('posts.item.anonymous', { tag: post.author.id.replaceAll('-', '').slice(-TAG_LENGTH) }),
+    authorName(post.author, t),
     formatEventDateTime(post.created_at, i18n.language),
     post.edited_at ? t('posts.item.edited') : null,
   ];
@@ -103,21 +106,22 @@ export function PostItem({ eventId, post, own }: Props) {
             </Text>
           );
         })}
+        <ModerationNote status={moderation} color={colors.text.secondary} />
       </View>
 
       {mode === 'edit' ? (
         <PostForm
           mode="edit"
-          initialText={post.text}
-          onSubmit={async (text) => {
-            await update.mutateAsync({ postId: post.id, text });
+          initialText={text}
+          onSubmit={async (newText) => {
+            await update.mutateAsync({ postId: post.id, text: newText });
             setMode('view');
           }}
           onCancel={() => setMode('view')}
         />
       ) : (
         <Text selectable style={[typography.body, { color: colors.text.primary }]}>
-          {post.text}
+          {text}
         </Text>
       )}
 

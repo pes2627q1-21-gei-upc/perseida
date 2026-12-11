@@ -67,6 +67,7 @@ function mockEventsApi({ held = false } = {}) {
     if (held) await gate;
     if (pathname === '/api/outings') return jsonResponse(outingPage([]));
     if (pathname.endsWith('/posts')) return jsonResponse({ items: [], next_cursor: null });
+    if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
     if (pathname === '/api/events/active') return jsonResponse([meteorShowerEvent]);
     if (pathname === '/api/events/upcoming') return jsonResponse([launchEvent, lunarEvent]);
     // The sheet shows the star of the event with the subscriptions of the user (issue #666).
@@ -240,6 +241,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
       // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
       if (pathname.endsWith('/posts')) {
         return jsonResponse({ items: [], next_cursor: null });
       }
@@ -269,6 +271,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
       // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
       if (pathname.endsWith('/posts')) {
         return jsonResponse({ items: [], next_cursor: null });
       }
@@ -299,6 +302,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
       // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
+      if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
       if (pathname.endsWith('/posts')) return jsonResponse({ items: [], next_cursor: null });
       return problemResponse(503, 'INTERNAL_ERROR');
     });

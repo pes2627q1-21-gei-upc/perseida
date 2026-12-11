@@ -152,6 +152,7 @@ APScheduler (`AsyncIOScheduler`) s'executa dins del procés de l'API: s'inicia a
 | `SCHEDULER_ENABLED` | `true` | amb `false` no s'inicia el planificador ni apareix a `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | fus horari IANA del planificador |
 | `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | segons entre execucions de la tasca de recordatoris d'esdeveniments (> 0) |
+| `STORIES_PURGE_INTERVAL_SECONDS` | `900` | segons entre execucions de la purga de les publicacions de 24 h caducades (> 0) |
 
 **Registrar una tasca** (l'únic lloc): afegeix una línia a `register_jobs` de `app/infrastructure/scheduler/jobs.py`, amb el port `JobScheduler` (`app/domain/scheduler/ports.py`):
 
@@ -297,6 +298,16 @@ L'API no arrenca sense `NASA_API_KEY`. En producció ve del secret de GitHub `NA
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise només serveix HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Temps d'espera de cada petició (el que recomana Spotwise) |
 
+## Worker i client de moderació (TG-81, TG-101)
+
+L'API arrenca un worker de moderació (`app/application/moderation/worker.py`) com a tasca del `lifespan`. Treu la cua `moderation_queue` d'un en un, per ordre d'arribada, i aplica el veredicte del servei intern `moderation` (client a `app/infrastructure/moderation`). Amb `MODERATION_ENABLED=false` (per defecte, i a producció fins que hi hagi la cua de revisió humana) aprova el contingut encuat sense cridar el servei. Encès, és fail-closed: res no s'aprova sense veredicte. Els logs no porten contingut. Contracte i comportament: `obsidian_vault/arquitectura/components/moderation.md` i `obsidian_vault/arquitectura/model-de-domini.md`.
+
+| Variable | Per defecte | Significat |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | URL base `http` o `https`. Es rebutgen en carregar els ajustos: port o host invàlid, port 0, query, fragment, credencials o un espai inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Termini total d'una petició, sense l'espera del torn. Positiu i finit; el valor encara no està validat |
+| `MODERATION_ENABLED` | `false` | `true` avalua el contingut encuat amb el servei `moderation`; `false` l'aprova sense cridar el servei |
+
 ## Avaluació de la moderació de text (TG-101)
 
 `scripts/evaluate_moderation.py` envia d'una en una les frases de `tests/moderation_dataset/text.jsonl` al servei `moderation` i escriu un informe en Markdown amb les deteccions i els falsos positius per idioma i grup. S'executa a mà, mai a la CI, amb el servei en marxa.
@@ -357,6 +368,8 @@ La tasca `event-notifications` (registrada a `register_jobs`, `app/infrastructur
 - **Una vegada:** cada avís es reclama a `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) abans d'enviar-lo; un enviament fallit, o que no arriba a cap dispositiu, es marca `failed` i no es reintenta.
 - **Esdeveniments:** la tasca els llegeix amb `EventService.upcoming(7)`, amb el mateix cache de Redis i TTL que l'API (no crida les fonts més sovint).
 - **Endpoint de prova:** `POST /api/admin/events/{event_id}/push-test` (rol admin) envia l'avís només als dispositius de l'administrador que crida, en el seu idioma i amb l'antelació que toca ara (o 1 dia), i no registra res. Respon 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
+
+La tasca `stories-purge` executa `StoryService.purge_expired()` cada `STORIES_PURGE_INTERVAL_SECONDS` segons (`900` per defecte, ha de ser > 0): esborra les publicacions de 24 h caducades, sigui quin sigui el seu estat, i la seva imatge; si la imatge no es pot esborrar, la publicació es conserva i la propera execució ho torna a provar (TG-68).
 
 ## Quiz diari
 
@@ -473,7 +486,7 @@ Xat per esdeveniment astronòmic ([ADR-0033](../obsidian_vault/decisions/0033-xa
 
 Cada missatge té `id`, `room_id`, `author {id, name}`, `text` (ja net pel servidor) i `sent_at`; `author.name` és el nom del perfil (pot ser `null`) i mai el correu.
 
-**Sala del WebSocket.** `chat:event:<event_id>` (l'UUID en forma canònica), al canal de Redis `room:chat:event:<event_id>`. El client envia `subscribe` i després `message` amb `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canònic, generat una sola vegada per missatge i reutilitzat en cada reintent) és obligatori. El servidor respon amb l'ack `{id, sent_at}` del missatge desat i envia el missatge complet a la resta de subscriptors de la sala (l'emissor no el rep una altra vegada). Errors: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (màxim 1000 caràcters un cop net), `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT` (la mateixa clau amb una altra sala o un altre text) i `PUBSUB_UNAVAILABLE` (el missatge és desat però no s'ha pogut publicar; reintentar amb la mateixa clau el publica de nou). Quan la usuària es dona de baixa de l'esdeveniment, el servidor envia un frame `unsubscribe` de la sala.
+**Sala del WebSocket.** `chat:event:<event_id>` (l'UUID en forma canònica), al canal de Redis `room:chat:event:<event_id>`. El client envia `subscribe` i després `message` amb `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canònic, generat una sola vegada per missatge i reutilitzat en cada reintent) és obligatori. El servidor respon amb l'ack `{id, sent_at}` del missatge desat i envia el missatge complet a la resta de subscriptors de la sala (l'emissor no el rep una altra vegada). Errors: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (màxim 1000 caràcters un cop net), `CHAT_IDEMPOTENCY_CONFLICT` (la mateixa clau amb una altra sala o un altre text) i `PUBSUB_UNAVAILABLE` (el missatge és desat però no s'ha pogut publicar; reintentar amb la mateixa clau el publica de nou). Quan la usuària es dona de baixa de l'esdeveniment, el servidor envia un frame `unsubscribe` de la sala.
 
 **Flux d'un missatge.** Comprovació de l'esdeveniment i de la subscripció, neteja del text, comprovació d'idempotència, límit de freqüència, moderació, desat, publicació i ack; s'atura al primer error. El moderador és provisional (ho aprova tot) fins a #81.
 

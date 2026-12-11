@@ -112,10 +112,12 @@ def test_tg65_c2_messages_belong_to_a_conversation_and_a_sender_without_cascades
         # one idempotency key per sender (like the event chat, TG-654)
         ("u", ["sender_id", "client_message_id"], None, None),
     ]
+    # TG-97: the kind of a message and its minigame challenge go together; the
+    # moderation state (TG-81) adds its own CHECK.
     assert sorted(str(name) for name, _ in _checks("direct_messages")) == [
-        # TG-97: the kind of a message and its minigame challenge go together.
         "ck_direct_messages_kind",
         "ck_direct_messages_minigame_challenge",
+        "ck_direct_messages_moderation_status",
         "ck_direct_messages_text_not_empty",
     ]
     # The repository tests verify what each constraint rejects.

@@ -43,7 +43,6 @@ Missatges genèrics (TG-91, clau `errors.<CODE>` a `frontend/locales/`): els err
 | `CHAT_ROOM_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta sala de xat ja no existeix. | Esta sala de chat ya no existe. | This chat room no longer exists. | application/chat (`add_message` amb una sala inexistent; TG-455) |
 | `CHAT_MESSAGE_EMPTY` | 422 | `ValidationError` | Sí | El missatge no pot estar buit. | El mensaje no puede estar vacío. | The message can't be empty. | domain/chat (TG-453, TG-455) |
 | `CHAT_MESSAGE_TOO_LONG` | 422 | `ValidationError` | Sí | El missatge és massa llarg (màxim 1000 caràcters). | El mensaje es demasiado largo (máximo 1000 caracteres). | The message is too long (1000 characters max). | application/chat (TG-453, TG-455) |
-| `CHAT_MESSAGE_REJECTED` | 422 | `BusinessRuleViolation` | Sí | Aquest missatge no es pot publicar perquè no compleix les normes de la comunitat. | Este mensaje no se puede publicar porque no cumple las normas de la comunidad. | This message can't be posted because it doesn't follow the community guidelines. | application/chat (moderació, ADR-0007; TG-453, TG-455) |
 | `USER_EMAIL_EMPTY` | 422 | `ValidationError` | Sí | (pendent, preguntar) | (pendent) | (pendent) | domain/users |
 | `USER_EMAIL_INVALID` | 422 | `ValidationError` | Sí | (pendent, preguntar) | (pendent) | (pendent) | domain/users (correu massa llarg o amb espais o caràcters de control) |
 | `APOD_MEDIA_URL_INVALID` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | domain/apod (l'URL del mitjà no és https) |
@@ -98,7 +97,7 @@ Textos aprovats per Raquel (17/11/2026). Textos de `RATE_LIMITED`, `CHAT_INVALID
 | `PUBSUB_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | El xat no està disponible ara mateix. Torna-ho a provar. | El chat no está disponible ahora mismo. Inténtalo de nuevo. | Chat is unavailable right now. Please try again. | infrastructure/cache |
 | `UNKNOWN_FRAME_TYPE` | 422 | frame `error` del WebSocket | Sí | No entenem aquest missatge. | No entendemos este mensaje. | We don't understand this message. | application/realtime (TG-63) |
 | `NOT_SUBSCRIBED` | 409 | frame `error` del WebSocket | No | Primer t'has d'unir a la sala. | Primero debes unirte a la sala. | You need to join the room first. | application/realtime (TG-63) |
-| `FORBIDDEN` | 403 | frame `error` del WebSocket | No | No tens permís per fer això. | No tienes permiso para hacer esto. | You don't have permission to do that. | application/realtime (TG-63; l'emeten #64 i #65) |
+| `FORBIDDEN` | 403 | frame `error` del WebSocket | No | No tens permís per fer això. | No tienes permiso para hacer esto. | You don't have permission to do that. | application/realtime (TG-63; l'emeten #64 i #65) i application/stories (TG-68, REST: esborrar la publicació de 24 h d'una altra persona; `ForbiddenError`) |
 | `RATE_LIMITED` | 429 | `RateLimitedError` (REST) i frame `error` del WebSocket | Sí | Hi ha molta activitat ara mateix. Espera una mica i torna-ho a provar. | Hay mucha actividad ahora mismo. Espera un poco y vuelve a intentarlo. | There is a lot of activity right now. Please wait a moment and try again. | application/realtime (TG-63; límit de sales) i application/chat (TG-442; límit d'enviament per REST) |
 | `CHAT_INVALID_CURSOR` | 422 | `ValidationError` | No | No s'ha pogut carregar l'historial. Torna a obrir la sala. | No se ha podido cargar el historial. Vuelve a abrir la sala. | We couldn't load the history. Please reopen the room. | application/chat (TG-442) |
 | `CHAT_INVALID_LIMIT` | 422 | `ValidationError` | No | No s'ha pogut carregar l'historial. Torna a obrir la sala. | No se ha podido cargar el historial. Vuelve a abrir la sala. | We couldn't load the history. Please reopen the room. | application/chat (TG-442) |
@@ -153,6 +152,14 @@ Codi aprovat per Raquel (04/12/2026, TG-66) i textos ca/es/en, els dels locales,
 | Code | Status | Classe | Recuperable | ca | es | en | Origen |
 |---|---|---|---|---|---|---|---|
 | `STALE_WRITE` | 409 | `StaleWriteError` (`ConflictError`, amb `current`) | No | Hi ha una versió més nova al servidor i s'ha conservat aquella. | Hay una versión más reciente en el servidor y se ha conservado esa. | The server has a newer version, and that one was kept. | domain/shared (`last_write_wins`); el llancen els repositoris de posts i outings en un `PATCH` o `DELETE` amb `client_updated_at` més antic que l'`updated_at` desat |
+
+## Codis de les publicacions de 24 h (TG-68)
+
+Textos de `STORY_NOT_FOUND` aprovats per la persona responsable (08/12/2026). Les publicacions de 24 h reutilitzen `EVENT_NOT_FOUND`, `INVALID_IMAGE`, `IMAGE_TOO_LARGE` i `MEDIA_UNAVAILABLE` (secció de TG-628), `RATE_LIMITED` i `FORBIDDEN`, sense codis nous.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `STORY_NOT_FOUND` | 404 | `NotFoundError` | No | Aquesta foto ja no està disponible. | Esta foto ya no está disponible. | This photo is no longer available. | application/stories (no existeix o ja ha caducat) |
 
 ## Codis de les subscripcions a esdeveniments (TG-53)
 

@@ -78,7 +78,8 @@ describe('the executor of dm.message (TG-792, PR 4)', () => {
       },
       { attempts: 1 },
     );
-    expect(ack).toEqual({ id: 'dm-1', sent_at: ACK_AT });
+    // A message the server stored now waits for its verdict (TG-81).
+    expect(ack).toEqual({ id: 'dm-1', sent_at: ACK_AT, moderation_status: 'pending' });
   });
 
   it.each([

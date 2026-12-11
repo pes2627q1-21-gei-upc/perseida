@@ -21,6 +21,19 @@ The rate limit window is set to a few seconds (``CHAT_RATE_LIMIT_WINDOW_SECONDS`
 so that the test that waits for it to pass is short; that wait polls the Redis key
 of the limiter instead of sleeping a fixed time.
 
+TG-81 task 5/8 (#711): a new message is stored pending and is NOT broadcast at
+send; the moderation worker broadcasts it once it approves it, with ``from``
+None, so every socket of the room (the sender's too) receives it. The worker the
+lifespan builds (``app.main`` calls ``build_moderation_worker`` with its real
+arguments) is wrapped by ``SteppedWorker``: it does not run by itself and a test
+takes its steps with ``Harness.moderate()``, so what goes out at send and what at
+approval can be told apart. Moderation is off here (``MODERATION_ENABLED`` false,
+the default), so each step approves. One test (``live_harness``) keeps the real
+loop of the lifespan to check that it broadcasts by itself.
+
+TG-81 task 6/8 (#712): the author also gets a frame ``moderation.status`` with each
+verdict; the sockets of ``Harness.connect`` drop it (see ``_hide_verdicts``).
+
 Error codes fixed by these tests for the WebSocket (as frames ``error`` whose
 ``payload.code`` is the domain code unchanged): ``CHAT_MESSAGE_EMPTY``,
 ``CHAT_MESSAGE_TOO_LONG``, ``FORBIDDEN``, ``RATE_LIMITED``, ``PUBSUB_UNAVAILABLE``
@@ -33,10 +46,11 @@ import os
 import time
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import uuid4
 
 import pytest
@@ -47,8 +61,10 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.testclient import WebSocketTestSession
 
+import app.main as app_main
 from alembic import command
 from app.application.auth.auth_service import AuthService, SessionDurations
+from app.application.moderation.worker import ModerationWorker
 from app.application.realtime.realtime_session import RealtimeConfig
 from app.domain.auth.models import GoogleIdentity
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
@@ -57,6 +73,7 @@ from app.infrastructure.cache.config import RedisSettings
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.chat.dependencies import get_chat_settings
+from app.infrastructure.moderation.dependencies import build_moderation_worker
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.scheduler.dependencies import get_scheduler_settings
 from app.infrastructure.users.account_gateway import UserAccountGateway
@@ -75,8 +92,14 @@ JWT_SECRET = "s" * 40
 SOCKET_TIMEOUT_SECONDS = 1.0
 RATE_LIMIT_WINDOW_SECONDS = 3
 RATE_LIMIT_MESSAGES = 10
-MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at"}
+MESSAGE_KEYS = {"id", "room_id", "author", "text", "sent_at", "moderation_status"}
 SET_DISPLAY_NAME = text("UPDATE users SET display_name = :name WHERE id = :id")
+# A broadcast is waited for this long at most, so that a missing one fails the
+# test instead of hanging it (the real loop of the worker polls every second).
+BROADCAST_TIMEOUT_SECONDS = 5.0
+# More steps than any test queues: a queue that never empties fails the test.
+MODERATION_MAX_STEPS = 50
+VERDICT_FRAME = "moderation.status"
 
 INSERT_EVENT = text(
     "INSERT INTO astronomical_events"
@@ -162,12 +185,70 @@ def sql(statement: Any, params: dict[str, Any] | list[dict[str, Any]]) -> list[A
     return asyncio.run(run())
 
 
+class SteppedWorker:
+    """Stands in for the moderation worker of the lifespan (TG-81, #711).
+
+    ``build`` replaces ``app.main.build_moderation_worker``: it builds the worker
+    as in production, with the arguments the lifespan passes, and keeps it; the
+    loop it gives to the lifespan never takes a step by itself.
+    """
+
+    def __init__(self) -> None:
+        self.worker: ModerationWorker | None = None
+
+    def build(self, *args: Any, **kwargs: Any) -> SteppedWorker:
+        self.worker = BUILD_MODERATION_WORKER(*args, **kwargs)
+        return self
+
+    async def run(self) -> None:
+        await asyncio.Event().wait()  # cancelled when the lifespan ends
+
+
+BUILD_MODERATION_WORKER = build_moderation_worker
+
+
+def _hide_verdicts(ws: WebSocketTestSession) -> None:
+    """TG-81 (#712): the author gets a frame ``moderation.status`` for each verdict
+    of her content, on a channel of its own, so in no fixed order with the frames
+    these tests wait for. They are not about it (that frame is checked in
+    ``test_moderation_status_ws.py``): the sockets of the harness drop it."""
+    receive = ws.receive_json
+
+    def receive_json(mode: Literal["text", "binary"] = "text") -> Any:
+        while True:
+            frame = receive(mode)
+            if not (isinstance(frame, dict) and frame.get("type") == VERDICT_FRAME):
+                return frame
+
+    ws.receive_json = receive_json  # type: ignore[method-assign]
+
+
+def receive_within(
+    ws: WebSocketTestSession, seconds: float = BROADCAST_TIMEOUT_SECONDS
+) -> dict[str, Any]:
+    """The next frame of ``ws``; fails the test if none arrives in ``seconds``."""
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        frame: dict[str, Any] = pool.submit(ws.receive_json).result(timeout=seconds)
+    except TimeoutError:
+        pytest.fail(f"no frame arrived in {seconds} s")
+    finally:
+        pool.shutdown(wait=False)
+    return frame
+
+
 class Harness:
     """The app with its real lifespan plus helpers to log in, seed and connect."""
 
-    def __init__(self, client: TestClient, proxy: TcpProxy) -> None:
+    def __init__(
+        self,
+        client: TestClient,
+        proxy: TcpProxy,
+        stepped: SteppedWorker | None = None,
+    ) -> None:
         self.client = client
         self.proxy = proxy
+        self.stepped = stepped
         self.state = client.app.state  # type: ignore[attr-defined]
         self.subs: list[str] = []
         self.events: list[uuid.UUID] = []
@@ -206,6 +287,16 @@ class Harness:
 
     def call(self, func: Any, *args: Any) -> Any:
         return self.client.portal.call(func, *args)  # type: ignore[union-attr]
+
+    def moderate(self) -> None:
+        """Steps of the moderation worker until nothing queued is due (TG-81)."""
+        assert self.stepped is not None and self.stepped.worker is not None, (
+            "the lifespan did not build the moderation worker"
+        )
+        for _ in range(MODERATION_MAX_STEPS):
+            if not self.call(self.stepped.worker.process_next):
+                return
+        pytest.fail("the moderation queue never emptied")
 
     def login(self, name: str) -> str:
         """Create (or reuse) the user ``name``; return its access token."""
@@ -252,6 +343,7 @@ class Harness:
         ws = stack.enter_context(self.client.websocket_connect(URL))
         ws.send_json({"type": "auth", "token": self.tokens[name]})
         assert ws.receive_json() == {"type": "auth", "payload": {}}
+        _hide_verdicts(ws)
         return ws
 
     @staticmethod
@@ -325,8 +417,37 @@ class Harness:
                 sql(DELETE_USERS, {"ids": ids})
 
 
+@pytest.fixture(autouse=True)
+def stepped(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> SteppedWorker | None:
+    """Autouse here and where it is imported (the chat modules): the worker of
+    the lifespan only steps on ``Harness.moderate()``. Modules that import only
+    ``harness`` (the direct chat, whose outbox waits for the approval) keep the
+    real loop, and so does a test that asks for ``live_harness``."""
+    if "live_harness" in request.fixturenames:
+        return None
+    worker = SteppedWorker()
+    monkeypatch.setattr(app_main, "build_moderation_worker", worker.build)
+    return worker
+
+
 @pytest.fixture
-def harness(proxy: TcpProxy) -> Iterator[Harness]:
+def harness(proxy: TcpProxy, request: pytest.FixtureRequest) -> Iterator[Harness]:
+    stepped: SteppedWorker | None = None
+    if "stepped" in request.fixturenames:
+        stepped = request.getfixturevalue("stepped")
+    with TestClient(create_app()) as client:
+        env = Harness(client, proxy, stepped)
+        try:
+            yield env
+        finally:
+            env.cleanup()
+
+
+@pytest.fixture
+def live_harness(proxy: TcpProxy) -> Iterator[Harness]:
+    """The harness with the moderation worker of the lifespan running by itself."""
     with TestClient(create_app()) as client:
         env = Harness(client, proxy)
         try:
@@ -366,7 +487,9 @@ def test_tg457_a_message_reaches_the_other_subscriber_and_the_sender_gets_an_ack
         harness.join(listener, room)
 
         ack = harness.send(sender, room, {"text": "Hola, cel clar!"}, "m1")
-        received = listener.receive_json()
+        harness.assert_alive(listener)  # TG-81 (#711): pending, not broadcast yet
+        harness.moderate()
+        received = receive_within(listener)
 
         assert received["type"] == "message"
         assert received["room"] == room
@@ -383,7 +506,10 @@ def test_tg457_a_message_reaches_the_other_subscriber_and_the_sender_gets_an_ack
         assert ack["room"] == room
         assert ack["payload"]["id"] == dto["id"]
         assert ack["payload"]["sent_at"] == dto["sent_at"]
-        harness.assert_alive(sender)  # no echo of its own message after the ack
+        # TG-81 (#711): the worker's broadcast has no origin: the sender gets it
+        # too, the same frame (the app deduplicates by id)
+        assert receive_within(sender) == received
+        harness.assert_alive(sender)  # once
         harness.assert_alive(listener)  # and no duplicate for the listener
 
 
@@ -401,9 +527,10 @@ def test_tg457_the_text_is_cleaned_and_the_limit_is_1000_characters(
         harness.join(listener, room)
 
         harness.send(sender, room, {"text": "  hola  "}, "m1")
-        cleaned = listener.receive_json()
         harness.send(sender, room, {"text": "x" * 1000}, "m2")
-        longest = listener.receive_json()
+        harness.moderate()
+        cleaned = receive_within(listener)
+        longest = receive_within(listener)
 
         assert cleaned["payload"]["text"] == "hola"
         assert longest["payload"]["text"] == "x" * 1000
@@ -427,9 +554,10 @@ def test_tg457_a_client_in_the_room_of_another_event_receives_nothing(
         harness.join(outsider, room_of(other_event))
 
         harness.send(sender, room, {"text": "nomes per a l'esdeveniment"}, "m1")
+        harness.moderate()
 
         assert (
-            listener.receive_json()["payload"]["text"] == "nomes per a l'esdeveniment"
+            receive_within(listener)["payload"]["text"] == "nomes per a l'esdeveniment"
         )
         harness.assert_alive(outsider)  # a message for it would arrive first
 
@@ -472,8 +600,9 @@ def test_tg457_a_forbidden_client_gets_no_messages_even_after_trying_to_join(
         assert_error(intruder.receive_json(), "FORBIDDEN", "s1", room)
 
         harness.send(sender, room, {"text": "privat"}, "m1")
+        harness.moderate()
 
-        assert listener.receive_json()["payload"]["text"] == "privat"
+        assert receive_within(listener)["payload"]["text"] == "privat"
         harness.assert_alive(intruder)  # nothing was delivered to it
 
 
@@ -539,8 +668,11 @@ def test_tg459_leaving_the_event_by_rest_drops_the_room_of_the_open_sockets(
         harness.join(leaver, other_room)
         sent = harness.send(sender, room, {"text": "abans"}, "m1")
         assert sent["type"] == "message"
-        assert leaver.receive_json()["payload"]["text"] == "abans"
-        assert stayer.receive_json()["payload"]["text"] == "abans"
+        harness.assert_alive(stayer)  # TG-81 (#711): pending, not broadcast yet
+        harness.moderate()
+        assert receive_within(leaver)["payload"]["text"] == "abans"
+        assert receive_within(stayer)["payload"]["text"] == "abans"
+        assert receive_within(sender)["payload"]["text"] == "abans"  # no origin
 
         response = harness.client.delete(
             f"/api/events/{event_id}/subscription",
@@ -554,7 +686,9 @@ def test_tg459_leaving_the_event_by_rest_drops_the_room_of_the_open_sockets(
             "payload": {},
         }
         harness.send(sender, room, {"text": "despres"}, "m2")
-        assert stayer.receive_json()["payload"]["text"] == "despres"  # others: yes
+        harness.moderate()
+        assert receive_within(stayer)["payload"]["text"] == "despres"  # others: yes
+        assert receive_within(sender)["payload"]["text"] == "despres"
         harness.assert_alive(leaver)  # the socket lives and got nothing else
         harness.assert_alive(sender)
         # no longer a subscriber of the event: the handler refuses before
@@ -650,11 +784,15 @@ def test_tg457_the_eleventh_message_in_the_window_is_rate_limited_and_it_recover
         for index in range(RATE_LIMIT_MESSAGES):
             ack = harness.send(sender, room, {"text": f"m{index}"}, f"m{index}")
             assert ack["type"] == "message"
-            assert listener.receive_json()["payload"]["text"] == f"m{index}"
         limited = harness.send(sender, room, {"text": "una de massa"}, "m10")
 
         assert_error(limited, "RATE_LIMITED", "m10", room)
         harness.assert_alive(sender)  # the connection stays open
+        # TG-81 (#711): broadcast when approved, in the order they were sent
+        harness.moderate()
+        for index in range(RATE_LIMIT_MESSAGES):
+            assert receive_within(listener)["payload"]["text"] == f"m{index}"
+            assert receive_within(sender)["payload"]["text"] == f"m{index}"
         harness.assert_alive(listener)  # the eleventh was not delivered
         assert len(harness.history("ana", event_id)) == RATE_LIMIT_MESSAGES
 
@@ -663,7 +801,8 @@ def test_tg457_the_eleventh_message_in_the_window_is_rate_limited_and_it_recover
 
         assert again["type"] == "message"
         assert again["id"] == "m11"
-        assert listener.receive_json()["payload"]["text"] == "ja puc"
+        harness.moderate()
+        assert receive_within(listener)["payload"]["text"] == "ja puc"
 
 
 # --- history -------------------------------------------------------------------
@@ -681,6 +820,8 @@ def test_tg457_a_message_sent_over_the_websocket_appears_in_the_rest_history(
         harness.join(sender, room)
 
         ack = harness.send(sender, room, {"text": "per a l'historic"}, "m1")
+        # TG-81 (#711): the others read it once the worker approves it
+        harness.moderate()
 
         # even a user who was not connected reads it
         stored = harness.history("bob", event_id)
@@ -706,19 +847,37 @@ def test_tg457_with_pubsub_down_the_error_is_controlled_and_the_message_is_store
         harness.join(sender, room)
         harness.join(listener, room)
 
+        key = str(uuid4())
         harness.proxy.drop_publish = True
-        reply = harness.send(sender, room, {"text": "es desa igualment"}, "m1")
+        # TG-81 (#711): a new message is not published at send, so pub/sub down
+        # does not stop it: it is acked and stored, pending
+        reply = harness.send(
+            sender, room, {"text": "es desa igualment", "client_message_id": key}, "m1"
+        )
 
-        assert_error(reply, "PUBSUB_UNAVAILABLE", "m1", room)
+        assert reply["type"] == "message"
+        assert reply["id"] == "m1"
         harness.assert_alive(sender)  # the connection is not closed
+        harness.assert_alive(listener)
+        harness.proxy.drop_publish = False
+        harness.moderate()
+        assert receive_within(listener)["payload"]["text"] == "es desa igualment"
+        assert receive_within(sender)["payload"]["text"] == "es desa igualment"
+
+        # the retry of the approved message is republished at send: with pub/sub
+        # down that publish fails with a controlled error and nothing is stored
+        harness.proxy.drop_publish = True
+        retry = harness.send(
+            sender, room, {"text": "es desa igualment", "client_message_id": key}, "m2"
+        )
+
+        assert_error(retry, "PUBSUB_UNAVAILABLE", "m2", room)
+        harness.assert_alive(sender)
         harness.assert_alive(listener)
         harness.proxy.drop_publish = False
         assert [m["text"] for m in harness.history("ana", event_id)] == [
             "es desa igualment"
         ]
-
-        harness.send(sender, room, {"text": "ja torna"}, "m2")
-        assert listener.receive_json()["payload"]["text"] == "ja torna"
 
 
 # --- isolation between clients ---------------------------------------------------
@@ -747,12 +906,14 @@ def test_tg457_an_error_of_one_client_does_not_affect_the_others(
         intruder.send_json({"type": "subscribe", "room": room, "id": "e2"})
         assert_error(intruder.receive_json(), "FORBIDDEN", "e2", room)
         harness.send(sender, room, {"text": "tot be"}, "m1")
+        harness.moderate()
 
-        assert listener.receive_json()["payload"]["text"] == "tot be"
-        assert clumsy.receive_json()["payload"]["text"] == "tot be"
+        assert receive_within(listener)["payload"]["text"] == "tot be"
+        assert receive_within(clumsy)["payload"]["text"] == "tot be"
         harness.assert_alive(clumsy)  # the clumsy client can still talk
         harness.send(clumsy, room, {"text": "ara be"}, "m2")
-        assert listener.receive_json()["payload"]["text"] == "ara be"
+        harness.moderate()
+        assert receive_within(listener)["payload"]["text"] == "ara be"
         harness.assert_alive(intruder)
 
 
@@ -776,24 +937,37 @@ def test_tg654_an_identical_retry_gets_the_same_ack_and_is_stored_once(
         first = harness.send(
             sender, room, {"text": "Hola", "client_message_id": key}, "m1"
         )
-        original = listener.receive_json()
-        retry = harness.send(
+        pending = harness.send(
             sender, room, {"text": " Hola ", "client_message_id": key}, "m2"
         )
 
-        assert first["type"] == retry["type"] == "message"
-        assert retry["id"] == "m2"
-        assert retry["payload"] == first["payload"]  # same id and sent_at
+        assert first["type"] == pending["type"] == "message"
+        assert pending["id"] == "m2"
+        assert pending["payload"] == first["payload"]  # same id and sent_at
+        # TG-81 (#711): a retry of a pending message is not published either
+        harness.assert_alive(listener)
+        harness.moderate()
+        original = receive_within(listener)
+        assert receive_within(sender) == original
+        # approved and never marked as published (the worker does not mark it):
+        # the retry is published again, because the others may have missed it
+        retry = harness.send(
+            sender, room, {"text": " Hola ", "client_message_id": key}, "m3"
+        )
+        # TG-81 (#712): the retry acks the real status, approved by now
+        assert retry["payload"] == {**first["payload"], "moderation_status": "approved"}
+        assert receive_within(listener)["payload"] == original["payload"]
         # TG-654 (approved contract change): in the cooldown the retry is not published
-        # again (the listener only has the first publish).
+        # again (the listener only has the publish of the previous retry).
+        harness.send(sender, room, {"text": "Hola", "client_message_id": key}, "m4")
         harness.assert_alive(listener)
         # when the key is not marked (first publish failed; here the mark is deleted)
         # the retry is published again, because the others may have missed the broadcast
         harness.call(
             harness.direct.delete, f"chat:republished:{harness.users['ana']}:{key}"
         )
-        harness.send(sender, room, {"text": "Hola", "client_message_id": key}, "m3")
-        republished = listener.receive_json()
+        harness.send(sender, room, {"text": "Hola", "client_message_id": key}, "m5")
+        republished = receive_within(listener)
         assert republished["payload"] == original["payload"]
         harness.assert_alive(sender)
         harness.assert_alive(listener)
@@ -825,8 +999,11 @@ def test_tg654_an_identical_retry_does_not_count_towards_the_rate_limit(
 
         assert {r["type"] for r in replies} == {"message"}
         assert {r["payload"]["id"] for r in replies} == {replies[0]["payload"]["id"]}
-        # TG-654: the 24 retries are inside the cooldown: only one message is published
-        assert listener.receive_json()["payload"]["id"] == replies[0]["payload"]["id"]
+        # TG-81 (#711): the retries of the pending message are not published: only
+        # the worker's broadcast, once approved
+        harness.assert_alive(listener)
+        harness.moderate()
+        assert receive_within(listener)["payload"]["id"] == replies[0]["payload"]["id"]
         harness.assert_alive(listener)
 
 
@@ -921,7 +1098,8 @@ def test_tg469_the_broadcast_message_carries_the_author_id_and_name(
         harness.join(listener, room)
 
         harness.send(sender, room, {"text": "Hola!"}, "m1")
-        received = listener.receive_json()
+        harness.moderate()
+        received = receive_within(listener)
 
         dto = received["payload"]
         assert dto["author"] == {
@@ -946,7 +1124,8 @@ def test_tg469_the_broadcast_author_name_is_null_without_display_name_and_no_ema
         harness.join(listener, room)
 
         ack = harness.send(sender, room, {"text": "Hola!"}, "m1")
-        received = listener.receive_json()
+        harness.moderate()
+        received = receive_within(listener)
 
         assert received["payload"]["author"] == {
             "id": str(harness.users["ana"]),
@@ -969,7 +1148,115 @@ def test_tg469_the_history_of_a_message_sent_over_ws_has_the_author_name(
         harness.join(sender, room)
 
         harness.send(sender, room, {"text": "per a l'historic"}, "m1")
+        harness.moderate()  # TG-81 (#711): bob reads it once approved
 
         [stored] = harness.history("bob", event_id)
         assert stored["author"] == {"id": str(harness.users["ana"]), "name": "Ada"}
         assert "author_id" not in stored
+
+
+# --- TG-81 task 5/8 (#711): broadcast when the worker approves it ----------------
+
+
+def test_tg81_t5_a_message_is_broadcast_when_the_worker_approves_it_not_at_send(
+    harness: Harness,
+) -> None:
+    harness.login("ana")
+    harness.login("bob")
+    event_id = harness.event("ana", "bob")
+    room = room_of(event_id)
+    with ExitStack() as stack:
+        sender = harness.connect("ana", stack)
+        listener = harness.connect("bob", stack)
+        harness.join(sender, room)
+        harness.join(listener, room)
+
+        ack = harness.send(sender, room, {"text": "Pluja d'estels"}, "m1")
+
+        # stored and acked, pending: nobody receives it yet
+        assert ack["type"] == "message"
+        harness.assert_alive(listener)
+        harness.assert_alive(sender)
+
+        harness.moderate()  # one step of the worker of the app: it approves it
+        received = receive_within(listener)
+
+        # the frame of a broadcast (no id of a client frame), with the DTO
+        assert received == {
+            "type": "message",
+            "room": room,
+            "payload": received["payload"],
+        }
+        assert set(received["payload"]) == MESSAGE_KEYS
+        assert received["payload"]["id"] == ack["payload"]["id"]
+        assert received["payload"]["sent_at"] == ack["payload"]["sent_at"]
+        assert received["payload"]["text"] == "Pluja d'estels"
+        # no origin: the sender's own socket receives it as well, once
+        assert receive_within(sender) == received
+        harness.assert_alive(sender)
+        harness.assert_alive(listener)
+        # nothing is left to approve, so nothing more is broadcast
+        harness.moderate()
+        harness.assert_alive(listener)
+
+
+def test_tg81_t5_the_worker_of_the_lifespan_broadcasts_an_approval_by_itself(
+    live_harness: Harness,
+) -> None:
+    # the real loop of the lifespan (polls every second), not the stepped one
+    harness = live_harness
+    harness.login("ana")
+    harness.login("bob")
+    event_id = harness.event("ana", "bob")
+    room = room_of(event_id)
+    with ExitStack() as stack:
+        sender = harness.connect("ana", stack)
+        listener = harness.connect("bob", stack)
+        harness.join(sender, room)
+        harness.join(listener, room)
+
+        ack = harness.send(sender, room, {"text": "Ja aprovat"}, "m1")
+        received = receive_within(listener)
+
+        assert received["type"] == "message"
+        assert received["payload"]["id"] == ack["payload"]["id"]
+        assert receive_within(sender)["payload"]["id"] == ack["payload"]["id"]
+
+
+# --- TG-81 (#712): the moderation status in the ack and in the broadcast ----------
+
+
+def test_tg81_ws_the_ack_is_pending_and_the_broadcast_and_the_retry_are_approved(
+    harness: Harness,
+) -> None:
+    harness.login("ana")
+    harness.login("bob")
+    event_id = harness.event("ana", "bob")
+    room = room_of(event_id)
+    key = str(uuid4())
+    with ExitStack() as stack:
+        sender = harness.connect("ana", stack)
+        listener = harness.connect("bob", stack)
+        harness.join(sender, room)
+        harness.join(listener, room)
+
+        ack = harness.send(
+            sender, room, {"text": "Estat", "client_message_id": key}, "m1"
+        )
+        assert ack["type"] == "message"
+        assert ack["payload"]["moderation_status"] == "pending"
+
+        harness.moderate()
+        received = receive_within(listener)
+        assert received["payload"]["id"] == ack["payload"]["id"]
+        assert received["payload"]["moderation_status"] == "approved"
+        assert receive_within(sender) == received
+
+        # a retry after the approval: the ack is the real status of the stored one
+        retry = harness.send(
+            sender, room, {"text": "Estat", "client_message_id": key}, "m2"
+        )
+        assert retry["id"] == "m2"
+        assert retry["payload"]["id"] == ack["payload"]["id"]
+        assert retry["payload"]["moderation_status"] == "approved"
+        assert receive_within(listener)["payload"]["moderation_status"] == "approved"

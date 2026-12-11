@@ -8,6 +8,7 @@ const message = {
   sent_at: '2026-12-03T10:00:00Z',
   hidden: true,
   kind: 'text' as const,
+  moderation_status: 'approved' as const,
 };
 
 describe('direct messages as chat messages (TG-740)', () => {
@@ -19,6 +20,7 @@ describe('direct messages as chat messages (TG-740)', () => {
       text: '',
       sent_at: '2026-12-03T10:00:00Z',
       hidden: true,
+      moderation_status: 'approved',
     });
   });
 
@@ -77,4 +79,22 @@ describe('direct messages as chat messages (TG-740)', () => {
       minigame_challenge_id: null,
     });
   });
+
+  it('TG-81 reads a live message as approved by moderation', () => {
+    const frame = { id: 'm2', conversation_id: 'c1', sender_id: 'u1', text: 'hola', sent_at: '' };
+
+    const live = directEvent(frame);
+
+    expect(live).toBeDefined();
+    expect(live?.moderation_status).toBe('approved');
+  });
+
+  it.each(['pending', 'in_review', 'approved'] as const)(
+    'TG-81 keeps the moderation status %s in the chat core',
+    (status) => {
+      const chat = asChatMessage({ ...message, moderation_status: status }, 'Bob');
+
+      expect(chat.moderation_status).toBe(status);
+    },
+  );
 });

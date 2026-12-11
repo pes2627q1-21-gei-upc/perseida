@@ -337,4 +337,22 @@ describe('locales', () => {
     expect(details.perigee).toBe(perigee);
     expect(details.apogee).toBe(apogee);
   });
+
+  // TG-81: the status of a message or a post of the author while it is moderated, shared by
+  // the bubble of the chats and the post. The parity test only compares the languages.
+  it.each([
+    ['ca', ca, "S'està avaluant", 'En revisió', "Només tu el veus fins que s'aprovi"],
+    ['es', es, 'Se está evaluando', 'En revisión', 'Solo tú lo ves hasta que se apruebe'],
+    ['en', en, 'Being checked', 'Under review', 'Only you can see it until it is approved'],
+  ])(
+    'tg81 locales: %s has the texts of the moderation status (TG-81)',
+    (_language, locale, pending, inReview, onlyYou) => {
+      const moderation = (locale as unknown as { moderation?: Record<string, unknown> }).moderation;
+
+      expect(moderation).toMatchObject({
+        status: { pending, in_review: inReview },
+        onlyYou,
+      });
+    },
+  );
 });

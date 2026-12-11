@@ -2,9 +2,9 @@
 titol: "Component: api"
 tipus: component
 estat: vigent
-data: "2026-12-05"
-us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66"]
-font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026)"
+data: "2026-12-08"
+us: ["TG-76", "TG-85", "TG-36", "TG-37", "TG-39", "TG-40", "TG-41", "TG-44", "TG-45", "TG-46", "TG-88", "TG-304", "TG-38", "TG-63", "TG-60", "TG-628", "TG-629", "TG-363", "TG-49", "TG-53", "TG-51", "TG-64", "TG-470", "TG-65", "TG-352", "TG-599", "TG-73", "TG-669", "TG-668", "TG-80", "TG-786", "TG-75", "TG-101", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66", "TG-81", "TG-68"]
+font: "infra/README.md, backend/Dockerfile, .github/workflows/backend-docker.yml, backend/README.md, memòria §3.4.1, .env.example; Taiga: US TG-44; Taiga: US TG-628; backend/app/infrastructure/api/cors.py (TG-363); Taiga: US TG-53; Taiga: US TG-51; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); backend/app/infrastructure/api/error_handlers.py (issue TG-599); TG-73 i backend/app/infrastructure/devices (30/11/2026); TG-669 i backend/app/infrastructure/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-786 i backend/app/infrastructure/reports (03/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/infrastructure/users/admin_router.py (04/12/2026); TG-740 i backend/app/infrastructure/reports (03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (03/12/2026); TG-81 (#712): DTO, acks, trama moderation.status i frontend/openapi/openapi.json (08/12/2026); TG-81 (#713): client de l'estat de moderació (08/12/2026); TG-68, tasques #836 a #841 i decisions de la persona responsable (07/12/2026), branca feature/TG-68-Publicacions-de-24-hores-backend"
 etiquetes: [component, api, fastapi, backend, docker, ghcr]
 ---
 
@@ -12,7 +12,7 @@ etiquetes: [component, api, fastapi, backend, docker, ghcr]
 
 ## Responsabilitat
 
-Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat com els posts de 24 h). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat (TG-81). No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
+Un únic procés FastAPI que fa tres coses: atén l'API REST de l'app i del panell d'admin, gestiona el xat en temps real per WebSocket (amb pub/sub de Redis) i executa un planificador APScheduler in-process (notificacions programades, reinici de ràtxes diàries, purga de contingut caducat, com les publicacions de 24 h caducades, TG-68). La moderació de publicacions i missatges amb [[moderation]] serà asíncrona, amb cua persistent i revisió humana ([[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]]); el client és fet (TG-101) però encara no el fa servir cap funcionalitat. Des de la 3/8 de TG-81, publicacions i missatges es desen `pending` i s'encuen en la mateixa transacció, sense moderació síncrona ([[model-de-domini#Encuament en la mateixa transacció (TG-81, tasca 3/8)]]); des de la 5/8 només es difon i es mostra als altres el contingut aprovat (l'autora veu el seu en qualsevol estat), i des de la 6/8 l'API n'exposa l'estat ([[#Estat de moderació a l'API (TG-81, tasca 6/8)]]). No serveix media ni TLS (és feina de [[nginx-proxy-manager]]) i no guarda res essencial a Redis.
 
 ## Tecnologia i versió
 
@@ -179,13 +179,23 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 | Endpoint | Què fa |
 |---|---|
 | `POST /api/events/{event_id}/posts` | Crea una publicació de l'usuària de la sessió: `multipart/form-data` (`text` i `image` opcional, TG-96) o JSON (`{text}`, el que envien les versions de l'app ja instal·lades). 201 amb `image_url`, 404 `EVENT_NOT_FOUND`, 413 `IMAGE_TOO_LARGE`, 422 `POST_TEXT_EMPTY`, `POST_TEXT_TOO_LONG`, `INVALID_IMAGE` o `VALIDATION_ERROR` (també una part de més al formulari), 503 `MEDIA_UNAVAILABLE` |
-| `GET /api/events/{event_id}/posts` | Llista paginada per cursor, de la més nova a la més antiga. 404 `EVENT_NOT_FOUND`, 422 `INVALID_CURSOR` |
-| `PATCH /api/posts/{post_id}` | Edita el text (només l'autora). 403 `POST_FORBIDDEN`, 404 `POST_NOT_FOUND`, 422, 429 `RATE_LIMITED` |
+| `GET /api/events/{event_id}/posts` | Llista paginada per cursor, de la més nova a la més antiga; de les altres persones, només les publicacions aprovades (TG-81). 404 `EVENT_NOT_FOUND`, 422 `INVALID_CURSOR` |
+| `PATCH /api/posts/{post_id}` | Edita el text (només l'autora). Una publicació aprovada manté el text publicat i porta el nou a `pending_revision` fins al veredicte (TG-81). 403 `POST_FORBIDDEN`, 404 `POST_NOT_FOUND`, 422, 429 `RATE_LIMITED` |
 | `DELETE /api/posts/{post_id}` | Esborra (només l'autora) la publicació i la seva imatge. 204, 403, 404, 422 si l'identificador no és vàlid, 429 `RATE_LIMITED`, 503 `MEDIA_UNAVAILABLE` si la imatge no es pot esborrar (la publicació es manté) |
 
 Tots demanen sessió (`CurrentSessionDep`) i tots els errors són `application/problem+json`. Els dos de `/api/events/{event_id}/posts` també poden rebre el 429 `RATE_LIMITED` del proxy (el bloc `/api/events/` de `rate-limit.conf`); `PATCH` i `DELETE` de `/api/posts/` tenen un límit per usuària a l'API (TG-645): 10 edicions o esborrats per finestra fixa de 60 s, amb un sol comptador per a tots dos (`POSTS_WRITE_RATE_LIMIT`, `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). `PostService` el comprova abans de buscar la publicació, amb el port `PostWriteRateLimiter` i el `RedisSendRateLimiter` del xat (clau `ratelimit:posts:{user_id}`), i respon 429 `RATE_LIMITED`. No va al proxy perquè el NAT de la UPC amaga la IP del client i un límit per IP hi seria global (TG-643). Si [[redis]] no respon, deixa passar la petició i en registra un avís ([[0005-redis-nomes-com-a-cache-lazy]]). `RateLimitedError` i el codi `RATE_LIMITED` són a `app.application.shared` perquè els comparteixen el xat i les publicacions. Regles, taula i cursor a [[model-de-domini#Publicacions d'esdeveniment (implementat)]].
 
 **Imatges de les publicacions (TG-96, [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]):** totes les respostes de publicacions porten `image_url`: `/media/posts/<uuid>.jpg` o `.png`, relativa al mateix domini, o `null`. La serveix [[nginx-proxy-manager]] des del volum `media_data`, que l'API munta a `/app/media` (`MEDIA_ROOT`, per defecte `media`). El router llegeix el cos a mà (`_read_new_post`): *multipart* si el `Content-Type` ho diu, si no JSON amb els mateixos errors de validació que abans. L'OpenAPI descriu els dos tipus de cos amb `openapi_extra`. Del formulari només es llegeixen 5 MB + 1 byte de la imatge. El proxy talla els cossos de més de 6 MB amb 413.
+
+## Publicacions de 24 h (TG-68)
+
+| Ruta | Què fa |
+|---|---|
+| `POST /api/events/{event_id}/stories` | Publica una foto: `multipart/form-data` amb només `image` (cap altra part; un cos JSON dona 422 al camp `image`). 201 amb `id`, `image_url` (`/media/stories/<uuid>.jpg` o `.png`), `author {id, name}`, `created_at`, `expires_at` (+24 h) i `status` (`pending`). 404 `EVENT_NOT_FOUND`, 413 `IMAGE_TOO_LARGE`, 422 `INVALID_IMAGE` o `VALIDATION_ERROR`, 429 `RATE_LIMITED`, 503 `MEDIA_UNAVAILABLE` |
+| `GET /api/events/{event_id}/stories` | `200` `{"stories": [...]}`: les visibles per a qui mira (aprovades i no caducades, més les pròpies pendents o en revisió), de la més nova a la més antiga, sense paginació. 404 `EVENT_NOT_FOUND` |
+| `DELETE /api/stories/{story_id}` | Esborra (només l'autora) la publicació i el seu fitxer. 204, 403 `FORBIDDEN`, 404 `STORY_NOT_FOUND` (també si ha caducat), 422 si l'identificador no és vàlid, 503 `MEDIA_UNAVAILABLE` |
+
+Tots demanen sessió i tots els errors són `application/problem+json`. El límit de creació per usuària és a l'API (10 cada 60 s, `STORIES_CREATE_RATE_LIMIT` i `STORIES_CREATE_RATE_LIMIT_WINDOW_SECONDS`, *fail-open* com a les publicacions); les rutes sota `/api/events/` també tenen el límit del proxy. El proxy no necessita canvis: talla els cossos de més de 6 MB i serveix tot `/media/`. Les caducades les esborra la tasca `stories-purge` del planificador (`STORIES_PURGE_INTERVAL_SECONDS`, 900 per defecte). Regles i taula a [[model-de-domini#Publicacions de 24 h (implementat al backend)]].
 
 ## Fitxa d'un esdeveniment (TG-55)
 
@@ -234,8 +244,8 @@ Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`). Només subscripto
 | `PUT /api/outings/{outing_id}/chat/room` | Obre (o crea) la sala d'una sortida; idempotent, 200. `403 FORBIDDEN` si no s'hi participa; `404 OUTING_NOT_FOUND` |
 | `GET /api/outings/{outing_id}/chat/messages` | Historial paginat d'una sortida (`before`, `limit` 1 a 50); cal participar-hi. Mateixos 422 que el d'esdeveniment |
 | `PUT /api/events/{event_id}/chat/room` | Obre (o crea) la sala; idempotent, 200. 404 `EVENT_NOT_FOUND` |
-| `GET /api/events/{event_id}/chat/messages` | Historial paginat per cursor opac (`before`, `limit` 1 a 50). 422 `CHAT_INVALID_LIMIT` o `CHAT_INVALID_CURSOR` |
-| `WS /api/ws`, sala `chat:event:<event_id>` o `chat:outing:<outing_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` |
+| `GET /api/events/{event_id}/chat/messages` | Historial paginat per cursor opac (`before`, `limit` 1 a 50); dels altres, només els missatges aprovats, i de qui llegeix, tots els seus (TG-81). 422 `CHAT_INVALID_LIMIT` o `CHAT_INVALID_CURSOR` |
+| `WS /api/ws`, sala `chat:event:<event_id>` o `chat:outing:<outing_id>` | Subscripció i enviament de missatges (`client_message_id` obligatori); errors `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG`, `CHAT_IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PUBSUB_UNAVAILABLE` (només en reintentar un missatge aprovat: un missatge nou el difon el worker en aprovar-lo, TG-81) |
 
 Variables opcionals: `CHAT_RATE_LIMIT_MESSAGES`, `CHAT_RATE_LIMIT_WINDOW_SECONDS` i `CHAT_MESSAGE_MAX_LENGTH` (vegeu [[chat]]).
 
@@ -262,12 +272,48 @@ Els endpoints del xat directe (TG-65) són privats i requereixen sessió. Errors
 | Endpoint | Funció |
 |---|---|
 | `POST /api/direct-conversations` | Cos `{user_id}`; crea (201) o recupera (200) la conversa de la parella |
-| `GET /api/direct-conversations` | Converses amb perfil de l'altre usuari, vista prèvia i no llegits |
-| `GET /api/direct-conversations/{id}/messages` | Historial amb `before` i `limit` (50 per defecte) |
+| `GET /api/direct-conversations` | Converses amb perfil de l'altre usuari, vista prèvia i no llegits (dels altres, només l'aprovat; TG-81) |
+| `GET /api/direct-conversations/{id}/messages` | Historial amb `before` i `limit` (50 per defecte); de l'altre, només els aprovats (TG-81) |
 | `POST /api/direct-conversations/{id}/read` | Cos `{last_message_id}`; avança la marca del participant fins al missatge carregat (204); un missatge aliè o inexistent retorna 404 |
 | `PUT` / `DELETE /api/users/{id}/block` | Bloqueig i desbloqueig idempotents (204) |
 
-A `/api/ws`, `dm.send` porta `conversation_id`, `text` i `client_message_id`; l'ack correlacionat retorna `id` i `sent_at` i confirma acceptació durable, no entrega. `dm.message` comunica el missatge; `dm.typing` és efímer i no es desa. Les connexions autenticades escolten un canal intern per usuari, no una sala subscrita arbitràriament pel client. Flux i límits a [[chat]] i [[0034-outbox-xat-directe]].
+A `/api/ws`, `dm.send` porta `conversation_id`, `text` i `client_message_id`; l'ack correlacionat retorna `id`, `sent_at` i `moderation_status` (TG-81) i confirma acceptació durable, no entrega. `dm.message` comunica el missatge; `dm.typing` és efímer i no es desa. Les connexions autenticades escolten un canal intern per usuari, no una sala subscrita arbitràriament pel client. Flux i límits a [[chat]] i [[0034-outbox-xat-directe]].
+
+## Estat de moderació a l'API (TG-81, tasca 6/8)
+
+L'autora pot saber si el seu contingut s'està avaluant o està en revisió. Decisions de la persona responsable al pla de la tasca #712; model a [[model-de-domini#Estats de moderació del contingut (TG-81)]] i worker a [[moderation#Avís del veredicte a l'autora (TG-81, tasca 6/8)]].
+
+**REST.** `moderation_status` (`pending`, `in_review` o `approved`) és obligatori a:
+
+- `ChatMessageResponse`: historials del xat d'esdeveniment i de sortida i darrer missatge de `GET /api/chat/rooms`.
+- `DirectMessageResponse`: historial del directe.
+- `PostResponse`: `POST`, llistat i `PATCH` de publicacions.
+
+Els altres només reben contingut aprovat (filtre de la 5/8), així que per a ells sempre és `approved`. A `GET /api/direct-conversations`, `last_message_moderation_status` és `null` si la conversa no té missatges.
+
+**Edició d'una publicació aprovada.** `PostResponse.pending_revision` és obligatori i nul·lable: `{text, status}` (`status`: `pending` o `in_review`) només si qui llegeix és l'autora i hi ha una edició pendent; per als altres, sempre `null`. El `text` de la publicació és l'aprovat fins al veredicte.
+
+**WebSocket** (`/api/ws`, [[0030-protocol-websocket-i-revocacio-per-pub-sub]]):
+
+- Els acks de `message` i `dm.send` porten `moderation_status`: `pending` en un enviament nou i l'estat real en un reintent idempotent.
+- Les trames `message` i `dm.message` porten `moderation_status`, que sempre és `approved` (només es difon l'aprovat).
+- **Trama nova `moderation.status`**, només del servidor cap al client, pel canal privat `direct-user:<user_id>` de l'autora ([[chat#Xat directe (TG-65, en curs)]]). No porta `id` ni `room`:
+
+```json
+{"from": null, "frame": {"type": "moderation.status", "payload": {"content_type": "chat_message", "content_id": "<uuid>", "moderation_status": "approved"}}}
+```
+
+`content_type` és `chat_message`, `direct_message` o `post` (els valors de `ContentKind`). Si un client envia aquesta trama, rep `VALIDATION_ERROR`, com amb `dm.message`. És *best effort* i no es desa: si l'autora no està connectada, veu l'estat en recarregar, perquè el REST ja el porta.
+
+**Contracte.** `frontend/openapi/openapi.json` i `frontend/src/shared/api/schema.d.ts` regenerats (`test_openapi_copy`). Els acks i les trames del WebSocket no són a l'OpenAPI.
+
+> [!success] Client fet (TG-81, tasca 7/8)
+> El frontend fa servir `moderation_status` de l'ack, actualitza l'estat quan arriba la difusió aprovada d'un missatge amb el mateix `id`, consumeix `moderation.status` pel canal privat i mostra a l'autora «s'està avaluant» o «en revisió» a les bombolles i a les publicacions (amb el text de `pending_revision`). Detall a [[frontend#Estat de moderació al client (TG-81, tasca 7/8)]].
+>
+> A la 6/8 el frontend només es va tocar perquè compilés amb el camp obligatori (desviació aprovada per la persona). La previsualització de `last_message_moderation_status` a la llista de converses no es fa servir al client.
+
+> [!warning] Limitació coneguda
+> La imatge d'una publicació pendent continua accessible per `/media/` si se'n coneix la URL. Està fora de l'abast de TG-81.
 
 - **Missatges del minijoc (TG-97):** cada missatge té `kind` (`text`, `minigame_challenge` o `minigame_result`) i, si és del minijoc, `minigame_challenge_id`; l'historial els retorna i el frame `dm.message` els porta només als del minijoc (els de text no canvien). Els publica el servidor (`DirectChatService.post_minigame_message`): sense límit d'enviament ni moderació, idempotents per repte i tipus, i amb lliurament i push per l'outbox com qualsevol missatge. Si un dels dos ha bloquejat l'altre, no es publica res.
 
@@ -293,8 +339,8 @@ Qualsevol sessió pot denunciar; la cua només la veuen `admin` i `moderator` (`
 
 | Endpoint | Funció |
 |---|---|
-| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida, o contingut ja ocultat per moderació, TG-740), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
-| `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut. 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
+| `POST /api/reports` | Cos `{content_type, content_id, reason, details?}` (`content_type`: `chat_message`, `direct_message`, `outing` o `post`; `reason`: `spam`, `harassment`, `offensive` o `other`; `details` fins a 500 caràcters). 201 amb la denúncia (`pending`). 404 `REPORTED_CONTENT_NOT_FOUND` (inexistent, missatge directe d'una conversa aliena o missatge de xat d'una sala sense subscripció a l'esdeveniment ni participació a la sortida, o contingut ja ocultat per moderació, TG-740, o encara no aprovat, TG-81), 409 `ALREADY_REPORTED`, 422 `CANNOT_REPORT_OWN_CONTENT`, `REPORT_DETAILS_TOO_LONG` o `VALIDATION_ERROR` (també `content_type=event`), 429 `RATE_LIMITED` amb `Retry-After` (TG-786) |
+| `GET /api/admin/reports` | Paràmetres `status` (per defecte `pending`), `content_type`, `cursor` i `limit` (1 a 50). Cua de la més antiga a la més nova, amb l'extracte del contingut i, si és una publicació amb imatge, `content_image_url` (`/media/posts/...`, `null` als altres; TG-741). 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
 | `PATCH /api/admin/reports/{report_id}` | Cos `{status}` (`reviewed` o `dismissed`; `pending` és 422 `VALIDATION_ERROR`). 200 amb la denúncia; 404 `REPORT_NOT_FOUND`, 409 `REPORT_ALREADY_RESOLVED`. `reviewed` oculta el contingut denunciat (TG-740) |
 
 - **Resolució concurrent:** de dues resolucions simultànies, la segona rep 409.
@@ -380,6 +426,7 @@ Router a `app/infrastructure/events/router.py` (`operation_id` `get_event_calend
 - TG-75 (recordatoris d'esdeveniments amb el planificador; absorbeix TG-94)
 - TG-55 (fitxa tècnica i explicació d'un esdeveniment)
 - TG-76 (exportació d'un esdeveniment al calendari en format iCalendar)
+- TG-81 (moderació asíncrona: estat de moderació a l'API i trama `moderation.status`)
 
 ## Estat d'implementació
 

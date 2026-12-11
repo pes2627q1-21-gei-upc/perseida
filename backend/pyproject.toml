@@ -463,6 +463,60 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+# TG-68: the stories ask whether an event exists through their own port (EventLookup)
+# and share the image rules with the posts through app.domain.shared.images.
+name = "The stories do not import other features"
+type = "forbidden"
+source_modules = ["app.domain.stories", "app.application.stories"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.asteroids",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.minigame",
+    "app.domain.moderation",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.reports",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.supervision",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.asteroids",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.minigame",
+    "app.application.moderation",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.reports",
+    "app.application.streaks",
+    "app.application.supervision",
+    "app.application.users",
+]
+
+[[tool.importlinter.contracts]]
 # TG-400: the direct chat only knows user ids; nothing is imported from the chat
 # of the events or from users.
 name = "The direct chat does not import other features"
@@ -685,3 +739,33 @@ forbidden_modules = [
     "app.application.supervision",
     "app.application.users",
 ]
+
+[[tool.importlinter.contracts]]
+# ADR-0016: the modules of a layer do not import each other. The chat, the direct chat
+# and the posts enqueue their content for moderation inside their own transaction
+# through the queue table of app.infrastructure.persistence, not through the moderation
+# module (TG-81, review of the PR of task 3/8).
+name = "The content infrastructure does not import the moderation one"
+type = "forbidden"
+source_modules = [
+    "app.infrastructure.chat",
+    "app.infrastructure.direct_chat",
+    "app.infrastructure.posts",
+]
+forbidden_modules = ["app.infrastructure.moderation"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+# ADR-0016: the modules of a layer do not import each other. The moderation worker
+# reaches the chat, the direct chat and the posts through ports (ModeratedContent),
+# whose adapters live in each module and are composed in app.main (TG-81, second
+# review of the PR of task 4/8).
+name = "The moderation infrastructure does not import the content ones"
+type = "forbidden"
+source_modules = ["app.infrastructure.moderation"]
+forbidden_modules = [
+    "app.infrastructure.chat",
+    "app.infrastructure.direct_chat",
+    "app.infrastructure.posts",
+]
+allow_indirect_imports = true

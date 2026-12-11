@@ -1,4 +1,9 @@
-"""TG-65: offline push is attempted by the dispatcher after commit."""
+"""TG-65: offline push is attempted by the dispatcher after commit.
+
+TG-81 (task 5/8, #711): the dispatcher delivers and pushes approved messages only. A
+pending one waits for its verdict (outbox row open, attempts untouched); one in review
+is closed as delivered without delivery nor push, like a hidden one (TG-740).
+"""
 
 import os
 import uuid
@@ -8,12 +13,15 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
 from app.domain.direct_chat.models import DirectMessage
+from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.direct_chat.outbox import DirectOutboxDispatcher
 from app.infrastructure.direct_chat.repository import SqlDirectMessageRepository
 from tests.integration.direct_chat.test_direct_outbox_integration import (
     RecordingBroadcaster,
+    attempts,
     make_message,
     pending,
+    set_moderation_status,
 )
 from tests.integration.direct_chat.test_direct_outbox_integration import (
     _preexisting_data_is_kept as _preexisting_data_is_kept,
@@ -82,6 +90,64 @@ async def test_tg740_a_pending_message_hidden_before_dispatch_is_not_delivered(
         text("UPDATE direct_messages SET hidden_at = now() WHERE id = :id"),
         {"id": message.id},
     )
+    broadcaster = OfflineBroadcaster()
+    push = RecordingPush()
+
+    await DirectOutboxDispatcher(factory, broadcaster, push).dispatch_once()
+
+    assert broadcaster.delivered == []
+    assert push.sent == []
+    assert await pending(connection, message.id) == 0
+
+
+async def test_tg81_t5_a_pending_message_is_neither_delivered_nor_pushed(
+    connection: AsyncConnection, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-81 (#711): el text no surt del servidor fins al veredicte; l'outbox espera
+    message = await make_message(factory, ModerationStatus.PENDING)
+    await SqlDirectMessageRepository(factory).add(message)
+    broadcaster = OfflineBroadcaster()
+    push = RecordingPush()
+
+    progressed = await DirectOutboxDispatcher(
+        factory, broadcaster, push
+    ).dispatch_once()
+
+    assert broadcaster.delivered == []
+    assert push.sent == []
+    assert progressed == 0
+    assert await pending(connection, message.id) == 1
+    assert await attempts(connection, message.id) == 0
+
+
+async def test_tg81_t5_a_pending_message_is_delivered_and_pushed_once_approved(
+    connection: AsyncConnection, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-81 (#711): aprovat pel worker, la passada seguent el lliura com fins ara
+    message = await make_message(factory, ModerationStatus.PENDING)
+    await SqlDirectMessageRepository(factory).add(message)
+    broadcaster = OfflineBroadcaster()
+    push = RecordingPush()
+    dispatcher = DirectOutboxDispatcher(factory, broadcaster, push)
+    await dispatcher.dispatch_once()
+    assert broadcaster.delivered == []
+
+    await set_moderation_status(connection, message.id, ModerationStatus.APPROVED)
+    await dispatcher.dispatch_once()
+
+    assert [item.id for item in broadcaster.delivered] == [message.id]
+    assert [item.id for _, item in push.sent] == [message.id]
+    assert await pending(connection, message.id) == 0
+
+
+async def test_tg81_t5_a_message_in_review_is_closed_without_delivery_nor_push(
+    connection: AsyncConnection, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    # TG-81 (#711): en revisio humana no arriba mai al destinatari; es tanca com un
+    # missatge ocult (TG-740) perque no torni a la cua
+    message = await make_message(factory, ModerationStatus.PENDING)
+    await SqlDirectMessageRepository(factory).add(message)
+    await set_moderation_status(connection, message.id, ModerationStatus.IN_REVIEW)
     broadcaster = OfflineBroadcaster()
     push = RecordingPush()
 
