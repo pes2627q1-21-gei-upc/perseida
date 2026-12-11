@@ -45,7 +45,15 @@ async def _payload(message: DirectMessage) -> dict[str, Any]:
 async def test_a_text_message_keeps_the_frame_it_always_had() -> None:
     payload = await _payload(_message())
 
-    assert set(payload) == {"id", "conversation_id", "sender_id", "text", "sent_at"}
+    # Without the minigame fields (TG-97); with the moderation status (TG-81).
+    assert set(payload) == {
+        "id",
+        "conversation_id",
+        "sender_id",
+        "text",
+        "sent_at",
+        "moderation_status",
+    }
 
 
 async def test_tg97_a_minigame_message_carries_its_kind_and_challenge() -> None:

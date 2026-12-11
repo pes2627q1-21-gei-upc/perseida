@@ -469,7 +469,7 @@ async def test_c1_a_challenge_is_created_once_even_if_the_chat_is_down(
     view = await down.challenge(CHALLENGER_ID, OPPONENT_ID)
 
     assert await repo.get(view.challenge.id) == view.challenge
-    assert "posted again when the challenge is read" in caplog.text
+    assert "it is done again later" in caplog.text
 
 
 async def test_c3_a_play_is_scored_even_if_the_result_cannot_be_posted(
