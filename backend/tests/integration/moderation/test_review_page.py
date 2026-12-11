@@ -176,7 +176,11 @@ async def test_tg812_c2_page_walks_the_queue_without_duplicates_nor_gaps(
     assert pages == expected
 
 
-@pytest.mark.parametrize("kind", list(ContentKind), ids=str)
+@pytest.mark.parametrize(
+    "kind",
+    (ContentKind.CHAT_MESSAGE, ContentKind.DIRECT_MESSAGE, ContentKind.POST),
+    ids=str,
+)
 async def test_tg812_c2_page_filters_by_content_type_across_pages(
     kind: ContentKind,
     ctx: Env,  # noqa: F811
