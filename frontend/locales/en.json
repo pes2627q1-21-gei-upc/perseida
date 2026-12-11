@@ -414,7 +414,6 @@
     "CHAT_ROOM_NOT_FOUND": "This chat room no longer exists.",
     "CHAT_MESSAGE_EMPTY": "The message can't be empty.",
     "CHAT_MESSAGE_TOO_LONG": "The message is too long (1000 characters max).",
-    "CHAT_MESSAGE_REJECTED": "This message can't be posted because it doesn't follow the community guidelines.",
     "CHAT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
     "DATABASE_UNAVAILABLE": "The service isn't available right now. Please try again in a while.",
     "EMAIL_ALREADY_REGISTERED": "This email is already linked to another account.",
@@ -1014,6 +1013,13 @@
     "saving": "Saving…",
     "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now."
+  },
+  "moderation": {
+    "status": {
+      "pending": "Being checked",
+      "in_review": "Under review"
+    },
+    "onlyYou": "Only you can see it until it is approved"
   },
   "reports": {
     "dialog": {

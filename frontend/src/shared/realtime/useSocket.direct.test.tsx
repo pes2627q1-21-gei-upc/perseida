@@ -118,3 +118,30 @@ describe('roomless direct chat frames (TG-65 criterion 5)', () => {
     stop();
   });
 });
+
+describe('tg81 roomless moderation.status frame (TG-81)', () => {
+  const update = {
+    content_type: 'chat_message',
+    content_id: message.id,
+    moderation_status: 'approved',
+  };
+
+  it('tg81 moderation status: delivers a moderation.status frame to each private listener, once', async () => {
+    const { result } = await connected();
+    const first = jest.fn();
+    const second = jest.fn();
+    const stopFirst = result.current.subscribePrivate(first);
+    const stopSecond = result.current.subscribePrivate(second);
+
+    await act(async () => {
+      lastSocket().serverSend({ type: 'moderation.status', payload: update });
+    });
+
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(first).toHaveBeenCalledWith({ type: 'moderation.status', payload: update });
+    expect(second).toHaveBeenCalledWith({ type: 'moderation.status', payload: update });
+    expect(lastSocket().sentOfType('subscribe')).toHaveLength(0);
+    stopFirst();
+    stopSecond();
+  });
+});

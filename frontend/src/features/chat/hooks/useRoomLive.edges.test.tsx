@@ -64,6 +64,7 @@ const MESSAGES_PATH = `/api/events/${EVENT_ID}/chat/messages`;
 const ACK: SentChatMessage = {
   id: '01a1bd9a-0000-7000-8000-0000000000f1',
   sent_at: '2026-11-18T21:05:00Z',
+  moderation_status: 'pending',
 };
 
 let client: QueryClient;
@@ -140,7 +141,7 @@ describe('useRoomLive: several messages on their way (TG-469, US TG-64 criteri 1
     const second = deferred<SentChatMessage>();
     const refusal = new AppError({
       kind: 'http',
-      code: 'CHAT_MESSAGE_REJECTED',
+      code: 'CHAT_MESSAGE_TOO_LONG',
       status: 422,
       retryable: false,
     });

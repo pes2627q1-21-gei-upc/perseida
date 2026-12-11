@@ -199,6 +199,9 @@ function armDeadTimer(): void {
   }, DEAD_AFTER_MS);
 }
 
+/** The frames of the user's private channel, without `id` or room (TG-65, TG-81). */
+const PRIVATE_FRAMES = new Set(['dm.message', 'dm.typing', 'moderation.status']);
+
 function handleFrame(data: unknown): void {
   let frame: ServerFrame;
   try {
@@ -230,7 +233,7 @@ function handleFrame(data: unknown): void {
     return;
   }
 
-  if (!frame.id && !frame.room && (frame.type === 'dm.message' || frame.type === 'dm.typing')) {
+  if (!frame.id && !frame.room && PRIVATE_FRAMES.has(frame.type)) {
     privateListeners.forEach(({ handler }) => handler(frame));
     return;
   }

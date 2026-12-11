@@ -14,8 +14,7 @@ const pending = (overrides: Partial<PendingItem>): PendingItem => ({
   ...overrides,
 });
 
-const REJECTED =
-  'Aquest missatge no es pot publicar perquè no compleix les normes de la comunitat.';
+const TOO_LONG = 'El missatge és massa llarg (màxim 1000 caràcters).';
 const RATE_LIMITED = 'Hi ha molta activitat ara mateix. Espera una mica i torna-ho a provar.';
 
 afterEach(() => jest.restoreAllMocks());
@@ -26,13 +25,13 @@ describe('MessageBubble, a refused message (TG-469, US TG-64 criteri 16)', () =>
   it('says why it was refused, with no retry when retrying cannot work', async () => {
     await render(
       <MessageBubble
-        item={pending({ error: { code: 'CHAT_MESSAGE_REJECTED', retryable: false } })}
+        item={pending({ error: { code: 'CHAT_MESSAGE_TOO_LONG', retryable: false } })}
         onRetry={jest.fn()}
         onDiscard={jest.fn()}
       />,
     );
 
-    expect(screen.getByText(REJECTED)).toHaveProp('accessibilityLiveRegion', 'polite');
+    expect(screen.getByText(TOO_LONG)).toHaveProp('accessibilityLiveRegion', 'polite');
     expect(screen.queryByText("No s'ha pogut enviar el missatge.")).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reintenta' })).toBeNull();
   });
@@ -53,7 +52,7 @@ describe('MessageBubble, a refused message (TG-469, US TG-64 criteri 16)', () =>
   });
 
   it.each([
-    ['CHAT_MESSAGE_REJECTED', false],
+    ['CHAT_MESSAGE_TOO_LONG', false],
     ['RATE_LIMITED', true],
   ])('lets the person discard a refused message (%s)', async (code, retryable) => {
     const onDiscard = jest.fn();
@@ -88,12 +87,12 @@ describe('MessageBubble, a refused message (TG-469, US TG-64 criteri 16)', () =>
 
     await render(
       <MessageBubble
-        item={pending({ error: { code: 'CHAT_MESSAGE_REJECTED', retryable: false } })}
+        item={pending({ error: { code: 'CHAT_MESSAGE_TOO_LONG', retryable: false } })}
         onDiscard={jest.fn()}
       />,
     );
 
-    expect(announce).toHaveBeenCalledWith(REJECTED);
+    expect(announce).toHaveBeenCalledWith(TOO_LONG);
   });
 });
 
@@ -102,7 +101,7 @@ describe('MessageList, a refused message (TG-469)', () => {
     const onDiscard = jest.fn();
     await render(
       <MessageList
-        items={[pending({ error: { code: 'CHAT_MESSAGE_REJECTED', retryable: false } })]}
+        items={[pending({ error: { code: 'CHAT_MESSAGE_TOO_LONG', retryable: false } })]}
         hasMore={false}
         isFetchingMore={false}
         onLoadOlder={jest.fn()}

@@ -78,6 +78,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0045-configuracio-avancada-de-npm-desplegada-pel-cd|ADR-0045 Configuració avançada del proxy host desplegada pel CD]]
 - [[0046-xat-a-la-cua-persistent-del-client|ADR-0046 Xat a la cua persistent del client]]
 - [[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent|ADR-0047 Seguiment d'usuaris]]
+- [[0048-cua-persistent-de-moderacio-amb-un-sol-worker|ADR-0048 Cua persistent de moderació amb un sol worker]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 
