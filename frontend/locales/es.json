@@ -111,6 +111,35 @@
     "main": {
       "label": "Contenido del panel"
     },
+    "moderation": {
+      "anonymous": "Anónimo",
+      "categoryLabel": "Categoría: {{category}}",
+      "editTag": "Edición",
+      "empty": "No hay contenido pendiente de revisión.",
+      "list": {
+        "label": "Lista de revisión de moderación"
+      },
+      "loading": "Cargando la cola de revisión",
+      "more": "Cargar más",
+      "resolve": {
+        "approve": "Aprueba",
+        "name": "{{action}}: {{type}} de {{author}}",
+        "reject": "Rechaza"
+      },
+      "resolved": {
+        "approve": "Contenido aprobado y publicado.",
+        "reject": "Contenido rechazado."
+      },
+      "retry": "Volver a intentarlo",
+      "retryHint": "Volver a cargar la cola de revisión",
+      "title": "Revisión de moderación",
+      "type": {
+        "chat_message": "Chat de evento",
+        "direct_message": "Mensaje directo",
+        "label": "Tipo de contenido",
+        "post": "Publicación"
+      }
+    },
     "noAccess": {
       "message": "Tu cuenta no tiene permiso para entrar al panel de administración.",
       "title": "Sin acceso"

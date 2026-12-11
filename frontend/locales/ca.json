@@ -111,6 +111,35 @@
     "main": {
       "label": "Contingut del panell"
     },
+    "moderation": {
+      "anonymous": "Anònim",
+      "categoryLabel": "Categoria: {{category}}",
+      "editTag": "Edició",
+      "empty": "No hi ha contingut pendent de revisió.",
+      "list": {
+        "label": "Llista de revisió de moderació"
+      },
+      "loading": "Carregant la cua de revisió",
+      "more": "Carrega'n més",
+      "resolve": {
+        "approve": "Aprova",
+        "name": "{{action}}: {{type}} de {{author}}",
+        "reject": "Rebutja"
+      },
+      "resolved": {
+        "approve": "Contingut aprovat i publicat.",
+        "reject": "Contingut rebutjat."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la cua de revisió",
+      "title": "Revisió de moderació",
+      "type": {
+        "chat_message": "Xat d'esdeveniment",
+        "direct_message": "Missatge directe",
+        "label": "Tipus de contingut",
+        "post": "Publicació"
+      }
+    },
     "noAccess": {
       "message": "El teu compte no té permís per entrar al panell d'administració.",
       "title": "Sense accés"
