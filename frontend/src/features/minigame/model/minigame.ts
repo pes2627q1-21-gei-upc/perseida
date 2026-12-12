@@ -31,12 +31,15 @@ export function resultFor(
   };
 }
 
-/** Whole seconds left until `deadline` at `now`, never below zero. */
-export function secondsLeft(deadline: string, now: number = Date.now()): number {
-  return Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000));
+/** Whole seconds left until `deadlineAt` (local ms) at `now`, never below zero. */
+export function secondsLeft(deadlineAt: number, now: number = Date.now()): number {
+  return Math.max(0, Math.ceil((deadlineAt - now) / 1000));
 }
 
-/** How many answers match the right option, for the summary after a play. */
-export function rightAnswers(answers: (number | null)[], correct: number[]): number {
-  return correct.filter((option, index) => answers[index] === option).length;
+/**
+ * The local instant when the minute ends: the seconds the server gave, counted from when the
+ * round arrived. The clock of the phone may be wrong (review of PR #285).
+ */
+export function localDeadline(secondsLeftOnServer: number, receivedAt: number): number {
+  return receivedAt + secondsLeftOnServer * 1000;
 }

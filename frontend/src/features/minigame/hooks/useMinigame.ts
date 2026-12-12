@@ -43,9 +43,15 @@ export function useCreateChallenge() {
   });
 }
 
+/** A round with the local instant it arrived, from which its countdown runs (review of PR #285). */
+export type StartedRound = Round & { receivedAt: number };
+
 export function useStartRound(challengeId: string, lang: Language) {
-  return useMutation<Round, AppError, { untimed: boolean }>({
-    mutationFn: ({ untimed }) => startRound(challengeId, lang, untimed),
+  return useMutation<StartedRound, AppError, { untimed: boolean }>({
+    mutationFn: async ({ untimed }) => ({
+      ...(await startRound(challengeId, lang, untimed)),
+      receivedAt: Date.now(),
+    }),
   });
 }
 

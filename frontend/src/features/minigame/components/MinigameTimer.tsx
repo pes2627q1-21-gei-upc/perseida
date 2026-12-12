@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { useTheme } from '../../../shared/theme';
 import { secondsLeft } from '../model/minigame';
 
 interface Props {
-  /** ISO instant when the answers stop counting. */
-  deadline: string;
+  /** Local instant (ms) when the answers stop counting, from the seconds the server gave. */
+  deadlineAt: number;
   /** Called once when the time is over. */
   onTimeUp: () => void;
 }
@@ -15,11 +16,11 @@ interface Props {
 /** Seconds read aloud only at these marks, not every second (WCAG 4.1.3 without noise). */
 const ANNOUNCED = new Set([30, 10]);
 
-/** The countdown of a timed play, from the deadline the server gave (TG-97). */
-export function MinigameTimer({ deadline, onTimeUp }: Props) {
+/** The countdown of a timed play, from the seconds the server gave (TG-97). */
+export function MinigameTimer({ deadlineAt, onTimeUp }: Props) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const [left, setLeft] = useState(() => secondsLeft(deadline));
+  const [left, setLeft] = useState(() => secondsLeft(deadlineAt));
   const onTimeUpRef = useRef(onTimeUp);
   useEffect(() => {
     onTimeUpRef.current = onTimeUp;
@@ -28,7 +29,7 @@ export function MinigameTimer({ deadline, onTimeUp }: Props) {
   useEffect(() => {
     let fired = false;
     const tick = () => {
-      const now = secondsLeft(deadline);
+      const now = secondsLeft(deadlineAt);
       setLeft(now);
       if (now === 0 && !fired) {
         fired = true;
@@ -38,9 +39,12 @@ export function MinigameTimer({ deadline, onTimeUp }: Props) {
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [deadline]);
+  }, [deadlineAt]);
 
   const label = t('minigame.round.timeLeft', { count: left });
+  const announced = ANNOUNCED.has(left);
+  // Android reads the live region; iOS needs the announcement (WCAG 4.1.3).
+  useAnnounceOnIos(announced ? label : undefined);
   return (
     <View>
       <Text
@@ -50,7 +54,7 @@ export function MinigameTimer({ deadline, onTimeUp }: Props) {
       >
         {`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
       </Text>
-      {ANNOUNCED.has(left) ? (
+      {announced ? (
         <Text
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"

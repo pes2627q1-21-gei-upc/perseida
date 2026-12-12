@@ -6,11 +6,12 @@ import { useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel } from '../../../shared/ui';
 import { QuizOption } from '../../quiz/components/QuizOption';
 import { QuizAlert, QuizPage } from '../../quiz/components/QuizPage';
-import type { Round } from '../api/minigame';
+import type { StartedRound } from '../hooks/useMinigame';
+import { localDeadline } from '../model/minigame';
 import { MinigameTimer } from './MinigameTimer';
 
 interface Props {
-  round: Round;
+  round: StartedRound;
   /** The answers are on their way: nothing can be changed. */
   sending: boolean;
   onSubmit: (answers: (number | null)[]) => void;
@@ -53,8 +54,11 @@ export function MinigameRound({ round, sending, onSubmit, topInset, error }: Pro
 
   return (
     <QuizPage topInset={topInset}>
-      {round.deadline ? (
-        <MinigameTimer deadline={round.deadline} onTimeUp={finish} />
+      {round.seconds_left !== null ? (
+        <MinigameTimer
+          deadlineAt={localDeadline(round.seconds_left, round.receivedAt)}
+          onTimeUp={finish}
+        />
       ) : (
         <Text style={[typography.caption, { color: colors.text.primary, textAlign: 'center' }]}>
           {t('minigame.round.untimed')}

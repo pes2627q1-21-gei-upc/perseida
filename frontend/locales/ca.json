@@ -416,7 +416,6 @@
     "CHAT_ROOM_NOT_FOUND": "Aquesta sala de xat ja no existeix.",
     "CHAT_MESSAGE_EMPTY": "El missatge no pot estar buit.",
     "CHAT_MESSAGE_TOO_LONG": "El missatge és massa llarg (màxim 1000 caràcters).",
-    "CHAT_MESSAGE_REJECTED": "Aquest missatge no es pot publicar perquè no compleix les normes de la comunitat.",
     "CHAT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
     "DATABASE_UNAVAILABLE": "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
     "EMAIL_ALREADY_REGISTERED": "Aquest correu ja està associat a un altre compte.",
@@ -1124,7 +1123,7 @@
     },
     "outcome": {
       "score": "Has encertat {{score}} de {{total}}",
-      "timedOut": "Les respostes han arribat fora de temps i la partida compta 0 (n'havies encertat {{right}}).",
+      "timedOut": "Les respostes han arribat fora de temps i la partida compta 0.",
       "record": "Nou rècord personal!",
       "best": "El teu rècord: {{score}} de {{total}}",
       "waiting": "Quan {{name}} jugui, veuràs el resultat aquí i al xat.",
