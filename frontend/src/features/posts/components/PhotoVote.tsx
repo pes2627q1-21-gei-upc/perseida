@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { errorMessage } from '../../../shared/errors';
-import { useTheme } from '../../../shared/theme';
+import { type Theme, useTheme } from '../../../shared/theme';
 import { GelChip } from '../../../shared/ui';
 import type { Post } from '../api/posts';
 import { useVotePhoto } from '../hooks/usePhotoVotes';
@@ -20,14 +20,12 @@ interface Props {
  */
 export function PhotoVote({ eventId, post, own }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, typography } = useTheme();
+  const styles = createStyles(useTheme());
   const vote = useVotePhoto(eventId);
 
   return (
-    <View style={{ gap: spacing.xs }}>
-      <View
-        style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm }}
-      >
+    <View style={styles.column}>
+      <View style={styles.row}>
         {!own && (
           <GelChip
             label={t('posts.vote.label')}
@@ -37,15 +35,26 @@ export function PhotoVote({ eventId, post, own }: Props) {
             testID={`photo-vote-${post.id}`}
           />
         )}
-        <Text style={[typography.caption, { color: colors.text.secondary }]}>
-          {t('posts.vote.count', { count: post.votes_count })}
-        </Text>
+        <Text style={styles.count}>{t('posts.vote.count', { count: post.votes_count })}</Text>
       </View>
       {vote.error && (
-        <Text accessibilityRole="alert" style={[typography.body, { color: colors.state.danger }]}>
+        <Text accessibilityRole="alert" style={styles.error}>
           {errorMessage(t, vote.error.code, vote.error.retryable)}
         </Text>
       )}
     </View>
   );
 }
+
+// Purely visual styles, all from theme tokens: left out of mutation testing on purpose
+// (convencions/testing.md, «Mutation testing»).
+// Stryker disable all
+function createStyles({ colors, spacing, typography }: Theme) {
+  return StyleSheet.create({
+    column: { gap: spacing.xs },
+    row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+    count: { ...typography.caption, color: colors.text.secondary },
+    error: { ...typography.body, color: colors.state.danger },
+  });
+}
+// Stryker restore all

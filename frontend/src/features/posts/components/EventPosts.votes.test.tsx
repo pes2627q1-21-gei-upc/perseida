@@ -188,6 +188,15 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
     expect(screen.getAllByLabelText('Foto de la publicació de Bru')).toHaveLength(2);
   });
 
+  it('names a best photo without profile name as the post does, never with the email', async () => {
+    const nameless = { id: '01a1bd9a-0000-7000-8000-0000000000cc', name: null };
+    const best = makePost(5, { author: nameless, image_url: PHOTO, votes_count: 1 });
+    mockApi({ posts: () => page(best), best: () => jsonResponse({ post: best }) });
+    await renderPosts();
+
+    expect(await screen.findByText('De Usuari/a #0000cc · 1 vot')).toBeTruthy();
+  });
+
   it('shows no best photo while no photo has votes', async () => {
     mockApi({ posts: () => page(makePost(2, { author: BRU, image_url: PHOTO })) });
     await renderPosts();

@@ -1,14 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '../../../shared/theme';
+import { type Theme, useTheme } from '../../../shared/theme';
 import { useBestPhoto } from '../hooks/usePhotoVotes';
 import { mediaUrl } from '../postImage';
 
 /** Characters of the author id in the generic name, as in PostItem. */
 const TAG_LENGTH = 6;
-/** The photo keeps this frame: the best photo is a highlight, not the full post. */
-const RATIO = 4 / 3;
 
 /**
  * The most voted photo of the event, highlighted above the posts (TG-67). Nothing while it
@@ -16,7 +14,7 @@ const RATIO = 4 / 3;
  */
 export function BestPhoto({ eventId }: { eventId: string }) {
   const { t } = useTranslation();
-  const { colors, radii, spacing, typography } = useTheme();
+  const styles = createStyles(useTheme());
   const best = useBestPhoto(eventId);
   const post = best.data?.post;
   const url = mediaUrl(post?.image_url ?? null);
@@ -27,31 +25,42 @@ export function BestPhoto({ eventId }: { eventId: string }) {
     post.author.name ??
     t('posts.item.anonymous', { tag: post.author.id.replaceAll('-', '').slice(-TAG_LENGTH) });
   return (
-    <View
-      testID="best-photo"
-      style={[
-        styles.card,
-        { gap: spacing.sm, padding: spacing.md, borderRadius: radii.md },
-        { borderColor: colors.surface.glassBorder },
-      ]}
-    >
-      <Text accessibilityRole="header" style={[typography.title, { color: colors.text.primary }]}>
+    <View testID="best-photo" style={styles.card}>
+      <Text accessibilityRole="header" style={styles.title}>
         {t('posts.best.title')}
       </Text>
       <Image
         source={{ uri: url }}
         accessibilityLabel={t('posts.item.photo', { author })}
         resizeMode="cover"
-        style={[styles.photo, { borderRadius: radii.md }]}
+        style={styles.photo}
       />
-      <Text style={[typography.body, { color: colors.text.primary }]}>
+      <Text style={styles.caption}>
         {t('posts.best.caption', { author, count: post.votes_count })}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  card: { borderWidth: 1 },
-  photo: { width: '100%', aspectRatio: RATIO },
-});
+// Purely visual styles, all from theme tokens: left out of mutation testing on purpose,
+// (convencions/testing.md, «Mutation testing»).
+// Stryker disable all
+
+/** The photo keeps this frame: the best photo is a highlight, not the full post. */
+const RATIO = 4 / 3;
+
+function createStyles({ colors, radii, spacing, typography }: Theme) {
+  return StyleSheet.create({
+    card: {
+      borderWidth: 1,
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: radii.md,
+      borderColor: colors.surface.glassBorder,
+    },
+    title: { ...typography.title, color: colors.text.primary },
+    photo: { width: '100%', aspectRatio: RATIO, borderRadius: radii.md },
+    caption: { ...typography.body, color: colors.text.primary },
+  });
+}
+// Stryker restore all
