@@ -205,6 +205,14 @@ Ruta `/(app)/quiz` (de moment, accés des de l'inici temporal; a la pestanya de 
 - **Components compartits:** `StatusPanel` (`src/shared/ui`), el panell de càrrega i d'error amb reintent; l'APOD (`ApodStatus`) i el quiz (`QuizStatus`) només hi posen els seus textos.
 - **Errors:** càrrega amb missatge per codi i reintent si és transitori; si falla l'enviament, es conserva l'opció; `QUIZ_EXPIRED` i `QUIZ_QUESTION_MISMATCH` recarreguen la pregunta i mostren un avís; `QUIZ_ALREADY_ANSWERED` recarrega i mostra el resultat. Si la recàrrega falla, es mostra l'error amb reintent encara que hi hagi una pregunta anterior en memòria cau.
 
+## Minijoc amb reptes (TG-97)
+
+Ruta amagada `/(app)/minigame/[challengeId]` (paràmetre opcional `name`, el nom de l'altra persona; sense, «l'altra persona»). Codi a `src/features/minigame/`; dades de `/api/minigame/*` (vegeu [[api#Minijoc amb reptes (TG-97)]]).
+
+- **Entrada:** botó «Repta» al xat directe (no hi és si he bloquejat l'altra persona). Crea el repte, el desa a la memòria cau i obre el joc. Els missatges `minigame_challenge` i `minigame_result` del xat es dibuixen com una targeta (`MinigameChallengeCard`) amb el text en l'idioma de l'app i des del costat de qui llegeix; el text del servidor queda per a la notificació. El nucli del xat no en sap res: `asChatMessage` hi afegeix `minigame` i `MessageList` accepta `renderMessage`.
+- **Pantalla:** segons `status`: `to_play` mostra les regles i l'opció de jugar sense límit de temps (`Switch`, WCAG 2.2.1); `waiting`, la meva puntuació; `complete`, qui ha guanyat, les puntuacions i si l'altra persona ha jugat sense límit; `expired`, un avís. La ronda va pregunta a pregunta (reutilitza `QuizOption` i `QuizPage`), amb compte enrere des del `deadline` del servidor; s'anuncia als 30 i als 10 segons, no cada segon. En acabar el temps s'envia el que hi hagi respost (el servidor posa 0 a les respostes tardanes de totes maneres).
+- **Errors:** si falla l'enviament es conserven les respostes i es poden tornar a enviar; `MINIGAME_ALREADY_PLAYED`, `MINIGAME_CHALLENGE_EXPIRED` i `MINIGAME_NOT_STARTED` tornen a llegir el repte.
+
 ## Fites: targetes de progrés al perfil (TG-57)
 
 Codi a `src/features/achievements/`; dades de `GET /api/users/me/achievements` (TG-58), que retorna tot el catàleg amb el progrés de la sessió. L'app només llegeix les fites: el registre de l'activitat es fa al servidor (TG-58).

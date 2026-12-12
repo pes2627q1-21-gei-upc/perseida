@@ -118,7 +118,6 @@
     "reports": {
       "detailsLabel": "Comentari del denunciant: {{details}}",
       "empty": "No hi ha denúncies amb aquests filtres.",
-      "image": "Imatge de la publicació denunciada",
       "list": {
         "label": "Llista de denúncies"
       },
@@ -154,7 +153,8 @@
         "label": "Tipus de contingut",
         "outing": "Sortida",
         "post": "Publicació"
-      }
+      },
+      "image": "Imatge de la publicació denunciada"
     },
     "skipToContent": "Salta al contingut",
     "supervision": {
@@ -313,12 +313,12 @@
   },
   "auth": {
     "continueWithGoogle": "Continua amb Google",
-    "signingIn": "S'està iniciant la sessió…",
     "testLogin": "Inicia la sessió de prova",
     "logout": "Tanca la sessió",
     "logoutHint": "Tanca la sessió d'aquest dispositiu i torna a la pantalla d'inici de sessió",
     "logoutNotConfirmed": "S'ha tancat la sessió en aquest dispositiu, però no s'ha pogut confirmar al servidor.",
-    "tagline": "Mira cap amunt"
+    "tagline": "Mira cap amunt",
+    "signingIn": "S'està iniciant la sessió…"
   },
   "chat": {
     "title": "Xat",
@@ -1016,13 +1016,6 @@
     "title": "Notificacions",
     "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
   },
-  "moderation": {
-    "status": {
-      "pending": "S'està avaluant",
-      "in_review": "En revisió"
-    },
-    "onlyYou": "Només tu el veus fins que s'aprovi"
-  },
   "reports": {
     "dialog": {
       "cancel": "Cancel·la",
@@ -1100,6 +1093,65 @@
       "useCoordinates": "Tria aquestes coordenades",
       "invalidCoordinates": "La latitud ha d'estar entre −90 i 90, i la longitud entre −180 i 180."
     }
+  },
+  "minigame": {
+    "title": "Repte d'astronomia",
+    "loadingLabel": "Carregant el repte",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar el repte",
+    "opponentFallback": "l'altra persona",
+    "challenge": "Repta",
+    "challengeHint": "Repta {{name}} a 10 preguntes d'astronomia",
+    "intro": {
+      "rules": "10 preguntes d'astronomia. Qui n'encerti més, guanya.",
+      "timeLimit": "Tens 1 minut per respondre-les totes.",
+      "noLimit": "Jugaràs sense compte enrere.",
+      "expires": "Pots jugar fins al {{date}}.",
+      "untimed": "Juga sense límit de temps",
+      "untimedHint": "La partida no tindrà compte enrere. Al resultat es veurà que has jugat sense límit.",
+      "start": "Comença"
+    },
+    "round": {
+      "progress": "Pregunta {{current}} de {{total}}",
+      "optionsLabel": "Opcions de resposta",
+      "next": "Següent",
+      "finish": "Envia les respostes",
+      "resend": "Torna a enviar",
+      "untimed": "Sense límit de temps",
+      "timeLeft_one": "Queda {{count}} segon",
+      "timeLeft_other": "Queden {{count}} segons"
+    },
+    "outcome": {
+      "score": "Has encertat {{score}} de {{total}}",
+      "timedOut": "Les respostes han arribat fora de temps i la partida compta 0.",
+      "record": "Nou rècord personal!",
+      "best": "El teu rècord: {{score}} de {{total}}",
+      "waiting": "Quan {{name}} jugui, veuràs el resultat aquí i al xat.",
+      "waitingScore": "Has fet {{score}} de {{total}}. Quan {{name}} jugui, veuràs el resultat aquí i al xat."
+    },
+    "result": {
+      "won": "Has guanyat!",
+      "lost": "Ha guanyat {{name}}",
+      "draw": "Empat!",
+      "scores": "Tu {{mine}} de {{total}} · {{name}} {{other}} de {{total}}",
+      "otherUntimed": "{{name}} ha jugat sense límit de temps."
+    },
+    "expired": "Aquest repte ha caducat abans que hi juguéssiu tots dos.",
+    "backToChat": "Torna al xat",
+    "card": {
+      "challengeMine": "Has reptat {{name}} al minijoc d'astronomia.",
+      "challengeTheirs": "{{name}} t'ha reptat al minijoc d'astronomia.",
+      "result": "Ja hi ha resultat del repte amb {{name}}.",
+      "open": "Obre el repte",
+      "seeResult": "Mira el resultat"
+    }
+  },
+  "moderation": {
+    "status": {
+      "pending": "S'està avaluant",
+      "in_review": "En revisió"
+    },
+    "onlyYou": "Només tu el veus fins que s'aprovi"
   },
   "stories": {
     "viewer": {

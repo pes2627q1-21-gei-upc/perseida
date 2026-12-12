@@ -118,7 +118,6 @@
     "reports": {
       "detailsLabel": "Comentario de quien denuncia: {{details}}",
       "empty": "No hay denuncias con estos filtros.",
-      "image": "Imagen de la publicación denunciada",
       "list": {
         "label": "Lista de denuncias"
       },
@@ -154,7 +153,8 @@
         "label": "Tipo de contenido",
         "outing": "Salida",
         "post": "Publicación"
-      }
+      },
+      "image": "Imagen de la publicación denunciada"
     },
     "skipToContent": "Salta al contenido",
     "supervision": {
@@ -313,12 +313,12 @@
   },
   "auth": {
     "continueWithGoogle": "Continúa con Google",
-    "signingIn": "Iniciando sesión…",
     "testLogin": "Inicia la sesión de prueba",
     "logout": "Cierra la sesión",
     "logoutHint": "Cierra la sesión de este dispositivo y vuelve a la pantalla de inicio de sesión",
     "logoutNotConfirmed": "Se ha cerrado la sesión en este dispositivo, pero no se ha podido confirmar en el servidor.",
-    "tagline": "Mira hacia arriba"
+    "tagline": "Mira hacia arriba",
+    "signingIn": "Iniciando sesión…"
   },
   "chat": {
     "title": "Chat",
@@ -1016,13 +1016,6 @@
     "title": "Notificaciones",
     "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo."
   },
-  "moderation": {
-    "status": {
-      "pending": "Se está evaluando",
-      "in_review": "En revisión"
-    },
-    "onlyYou": "Solo tú lo ves hasta que se apruebe"
-  },
   "reports": {
     "dialog": {
       "cancel": "Cancelar",
@@ -1100,6 +1093,65 @@
       "useCoordinates": "Elige estas coordenadas",
       "invalidCoordinates": "La latitud debe estar entre −90 y 90, y la longitud entre −180 y 180."
     }
+  },
+  "minigame": {
+    "title": "Reto de astronomía",
+    "loadingLabel": "Cargando el reto",
+    "retry": "Vuelve a intentarlo",
+    "retryHint": "Vuelve a cargar el reto",
+    "opponentFallback": "la otra persona",
+    "challenge": "Reta",
+    "challengeHint": "Reta a {{name}} a 10 preguntas de astronomía",
+    "intro": {
+      "rules": "10 preguntas de astronomía. Quien acierte más, gana.",
+      "timeLimit": "Tienes 1 minuto para responderlas todas.",
+      "noLimit": "Jugarás sin cuenta atrás.",
+      "expires": "Puedes jugar hasta el {{date}}.",
+      "untimed": "Juega sin límite de tiempo",
+      "untimedHint": "La partida no tendrá cuenta atrás. En el resultado se verá que has jugado sin límite.",
+      "start": "Empezar"
+    },
+    "round": {
+      "progress": "Pregunta {{current}} de {{total}}",
+      "optionsLabel": "Opciones de respuesta",
+      "next": "Siguiente",
+      "finish": "Envía las respuestas",
+      "resend": "Vuelve a enviar",
+      "untimed": "Sin límite de tiempo",
+      "timeLeft_one": "Queda {{count}} segundo",
+      "timeLeft_other": "Quedan {{count}} segundos"
+    },
+    "outcome": {
+      "score": "Has acertado {{score}} de {{total}}",
+      "timedOut": "Las respuestas han llegado fuera de tiempo y la partida cuenta 0.",
+      "record": "¡Nuevo récord personal!",
+      "best": "Tu récord: {{score}} de {{total}}",
+      "waiting": "Cuando {{name}} juegue, verás el resultado aquí y en el chat.",
+      "waitingScore": "Has hecho {{score}} de {{total}}. Cuando {{name}} juegue, verás el resultado aquí y en el chat."
+    },
+    "result": {
+      "won": "¡Has ganado!",
+      "lost": "Ha ganado {{name}}",
+      "draw": "¡Empate!",
+      "scores": "Tú {{mine}} de {{total}} · {{name}} {{other}} de {{total}}",
+      "otherUntimed": "{{name}} ha jugado sin límite de tiempo."
+    },
+    "expired": "Este reto ha caducado antes de que jugarais los dos.",
+    "backToChat": "Vuelve al chat",
+    "card": {
+      "challengeMine": "Has retado a {{name}} al minijuego de astronomía.",
+      "challengeTheirs": "{{name}} te ha retado al minijuego de astronomía.",
+      "result": "Ya hay resultado del reto con {{name}}.",
+      "open": "Abre el reto",
+      "seeResult": "Mira el resultado"
+    }
+  },
+  "moderation": {
+    "status": {
+      "pending": "Se está evaluando",
+      "in_review": "En revisión"
+    },
+    "onlyYou": "Solo tú lo ves hasta que se apruebe"
   },
   "stories": {
     "viewer": {

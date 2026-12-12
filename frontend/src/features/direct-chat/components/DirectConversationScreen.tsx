@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -27,6 +28,8 @@ import { MessageComposer } from '../../chat/components/MessageComposer';
 import { MessageList } from '../../chat/components/MessageList';
 import { ActionSurface } from '../../chat/components/ActionSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
+import { MinigameChallengeCard, MinigameResultCard, useCreateChallenge } from '../../minigame';
+import type { MessageItem } from '../../chat/chatItems';
 import { useBlockUser, useUnblockUser } from '../hooks/useDirectChat';
 import type { DirectMessage } from '../api/directChat';
 import { useDirectConversation } from '../hooks/useDirectConversation';
@@ -81,6 +84,7 @@ export function DirectConversationScreen({
 }: Props) {
   const { t } = useTranslation();
   const { openUserCard } = useUserQuickCard();
+  const router = useRouter();
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
@@ -88,7 +92,8 @@ export function DirectConversationScreen({
   const typing = useDirectTyping(conversationId);
   const block = useBlockUser();
   const unblock = useUnblockUser();
-  const [blockError, setBlockError] = useState<AppError | null>(null);
+  const challenge = useCreateChallenge();
+  const [actionError, setActionError] = useState<AppError | null>(null);
   const [barBottom, setBarBottom] = useState(0);
   const keyboardShown = useKeyboardShown();
   const keyboardInset = useKeyboardInset();
@@ -106,12 +111,52 @@ export function DirectConversationScreen({
     retry: t('chat.retry'),
     retryHint: t('chat.room.retryHint'),
   };
+  function openChallenge(challengeId: string) {
+    router.push({
+      pathname: '/minigame/[challengeId]',
+      params: { challengeId, name: otherUser.displayName },
+    });
+  }
+
+  /** Challenges the other participant to the minigame and opens the game (TG-97). */
+  function sendChallenge() {
+    if (challenge.isPending) return;
+    setActionError(null);
+    challenge.mutate(otherUser.id, {
+      onSuccess: (created) => openChallenge(created.id),
+      onError: setActionError,
+    });
+  }
+
+  /** The minigame messages are cards that open the challenge; the rest stay as bubbles. */
+  function renderMessage(item: MessageItem) {
+    const minigame = item.message.minigame;
+    if (!minigame) return null;
+    if (minigame.kind === 'result')
+      return (
+        <MinigameResultCard
+          challengeId={minigame.challengeId}
+          otherUserId={otherUser.id}
+          name={otherUser.displayName}
+          onOpen={() => openChallenge(minigame.challengeId)}
+        />
+      );
+    return (
+      <MinigameChallengeCard
+        kind={minigame.kind}
+        mine={item.mine}
+        name={otherUser.displayName}
+        onOpen={() => openChallenge(minigame.challengeId)}
+      />
+    );
+  }
+
   async function changeBlock() {
-    setBlockError(null);
+    setActionError(null);
     try {
       await (blockedByMe ? unblock : block).mutateAsync(otherUser.id);
     } catch (error) {
-      setBlockError(error as AppError);
+      setActionError(error as AppError);
     }
   }
 
@@ -145,6 +190,7 @@ export function DirectConversationScreen({
         onRetry={(id) => void live.retry(id)}
         onDiscard={live.discard}
         reportType="direct_message"
+        renderMessage={renderMessage}
       />
     );
   }
@@ -169,6 +215,16 @@ export function DirectConversationScreen({
           },
         ]}
       >
+        {!blockedByMe && (
+          <ActionSurface>
+            <QuietButton
+              label={t('minigame.challenge')}
+              accessibilityHint={t('minigame.challengeHint', { name: otherUser.displayName })}
+              onPress={sendChallenge}
+              busy={challenge.isPending}
+            />
+          </ActionSurface>
+        )}
         <ActionSurface>
           <QuietButton
             label={t(blockedByMe ? 'directChat.room.unblock' : 'directChat.room.block')}
@@ -193,10 +249,10 @@ export function DirectConversationScreen({
             </Text>
           </GlassPanel>
         )}
-        {blockError && (
+        {actionError && (
           <GlassPanel>
             <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.text}>
-              {errorMessage(t, blockError.code, blockError.retryable)}
+              {errorMessage(t, actionError.code, actionError.retryable)}
             </Text>
           </GlassPanel>
         )}
