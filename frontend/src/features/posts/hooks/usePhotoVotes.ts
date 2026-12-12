@@ -12,7 +12,7 @@ import { withVote } from '../photoVotes';
 import { changePosts, postKeys } from './usePosts';
 
 export const photoVoteKeys = {
-  best: (eventId: string) => [...postKeys.all, 'best', eventId] as const,
+  best: postKeys.best,
 };
 
 /** The most voted photo of the event (TG-67). Online only. */
@@ -34,6 +34,9 @@ export function useVotePhoto(eventId: string) {
   const listKey = postKeys.list(eventId);
   return useMutation<void, AppError, string | null, { before?: InfiniteData<PostPage> }>({
     networkMode: 'always',
+    // One queue per event for every chip: two votes in a row reach the server in order, so the
+    // one kept is the last the person chose (review of PR #286).
+    scope: { id: `photo-vote:${eventId}` },
     mutationFn: (postId) =>
       postId === null ? withdrawPhotoVote(eventId) : votePhoto(eventId, postId),
     onMutate: async (postId) => {

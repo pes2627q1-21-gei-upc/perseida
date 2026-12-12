@@ -918,7 +918,8 @@
     "best": {
       "title": "Best photo",
       "caption_one": "By {{author}} · {{count}} vote",
-      "caption_other": "By {{author}} · {{count}} votes"
+      "caption_other": "By {{author}} · {{count}} votes",
+      "error": "The best photo could not be loaded."
     }
   },
   "quiz": {

@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { type Theme, useTheme } from '../../../shared/theme';
+import { QuietButton } from '../../../shared/ui';
 import { useBestPhoto } from '../hooks/usePhotoVotes';
 import { mediaUrl } from '../postImage';
 
@@ -10,14 +12,28 @@ const TAG_LENGTH = 6;
 
 /**
  * The most voted photo of the event, highlighted above the posts (TG-67). Nothing while it
- * loads, if it fails or if no photo has votes yet: the posts are still there.
+ * loads or if no photo has votes yet; if it cannot be read, an accessible notice with a retry
+ * (review of PR #286). The posts are still there.
  */
 export function BestPhoto({ eventId }: { eventId: string }) {
   const { t } = useTranslation();
   const styles = createStyles(useTheme());
   const best = useBestPhoto(eventId);
+  const failed = best.isError && !best.data;
+  const errorText = failed ? t('posts.best.error') : undefined;
+  // Android reads the live region; iOS needs the announcement.
+  useAnnounceOnIos(errorText);
   const post = best.data?.post;
   const url = mediaUrl(post?.image_url ?? null);
+  if (failed)
+    return (
+      <View testID="best-photo-error" style={styles.card}>
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.caption}>
+          {errorText}
+        </Text>
+        <QuietButton label={t('posts.list.retry')} onPress={() => void best.refetch()} />
+      </View>
+    );
   if (!post || !url) return null;
 
   // Without a profile name, the same generic name as in the post (never the email).

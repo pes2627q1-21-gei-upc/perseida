@@ -213,9 +213,7 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
       posts: () => page(best),
       best: () => {
         asked += 1;
-        return asked === 1
-          ? problemResponse(404, 'EVENT_NOT_FOUND')
-          : jsonResponse({ post: best });
+        return asked === 1 ? problemResponse(404, 'EVENT_NOT_FOUND') : jsonResponse({ post: best });
       },
     });
     await renderPosts();
@@ -256,4 +254,3 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
     ]);
   });
 });
-
