@@ -353,7 +353,7 @@ Cua del contingut marcat per la moderació automàtica ([[0049-revisio-humana-de
 
 | Endpoint | Funció |
 |---|---|
-| `GET /api/admin/moderation-reviews` | Paràmetres `content_type` (`chat_message`, `direct_message`, `post`), `cursor` i `limit` (1 a 50). Cua ordenada per `(flagged_at, id)` ascendent, filtrada per versió actual i estat `in_review`. 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
+| `GET /api/admin/moderation-reviews` | Paràmetres `content_type` (`ReviewableKind`: `chat_message`, `direct_message`, `post`; `story` retorna 422 `VALIDATION_ERROR`), `cursor` i `limit` (1 a 50). Cua ordenada per `(flagged_at, id)` ascendent, filtrada per versió actual i estat `in_review`, amb `image_url` (`/media/posts/...` en publicacions noves amb imatge, `null` en edicions i xats). 200 `{items, next_cursor}`; 422 `INVALID_CURSOR` o `VALIDATION_ERROR` |
 | `PATCH /api/admin/moderation-reviews/{review_id}` | Cos `{decision}` (`approve` o `reject`). Bloqueig `FOR UPDATE` de la revisió i del contingut: 200 `ResolvedReviewResponse` (`{id, content_type, content_id, version, moderation_status}`) en resoldre (en aprovar, difon al xat o reobre l'outbox del xat directe respectant bloquejos i `hidden_at`, i avisa l'autora); 404 `MODERATION_REVIEW_NOT_FOUND`, 409 `MODERATION_REVIEW_CONFLICT` (ja resolta, esborrada o editada) |
 
 ## Supervisió del panell (TG-79)
