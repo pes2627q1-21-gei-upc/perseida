@@ -12,12 +12,12 @@ from hypothesis import strategies as st
 from pydantic import ValidationError as PydanticValidationError
 
 import app.domain.stories as stories_package
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.stories import (
     STORY_LIFETIME,
     STORY_NOT_FOUND,
     EventStory,
     StoryAuthor,
-    StoryStatus,
 )
 
 NOW = datetime(2026, 12, 7, 21, 0, tzinfo=UTC)
@@ -32,7 +32,9 @@ def _author() -> StoryAuthor:
     return StoryAuthor(id=AUTHOR_ID, name="Estel Observadora")
 
 
-def _story(*, now: datetime = NOW, status: StoryStatus | None = None) -> EventStory:
+def _story(
+    *, now: datetime = NOW, status: ModerationStatus | None = None
+) -> EventStory:
     story = EventStory.create(
         event_id=EVENT_ID, author=_author(), image_path=IMAGE_PATH, now=now
     )
@@ -50,7 +52,6 @@ def test_tg68_public_api_is_exported_by_the_package() -> None:
         "STORY_NOT_FOUND",
         "EventStory",
         "StoryAuthor",
-        "StoryStatus",
         "StoryRepository",
         "EventLookup",
         "StoryImageStore",
@@ -63,13 +64,6 @@ def test_tg68_public_api_is_exported_by_the_package() -> None:
 def test_tg68_error_code_and_lifetime_constants() -> None:
     assert STORY_NOT_FOUND == "STORY_NOT_FOUND"
     assert timedelta(hours=24) == STORY_LIFETIME
-
-
-def test_tg68_story_status_values_are_stable() -> None:
-    assert StoryStatus.PENDING.value == "pending"
-    assert StoryStatus.APPROVED.value == "approved"
-    assert StoryStatus.IN_REVIEW.value == "in_review"
-    assert len(StoryStatus) == 3
 
 
 # --- Creació ---
@@ -86,7 +80,7 @@ def test_tg68_create_sets_all_fields_and_starts_pending() -> None:
     assert story.author.name == "Estel Observadora"
     assert story.image_path == IMAGE_PATH
     assert story.created_at == NOW
-    assert story.status is StoryStatus.PENDING
+    assert story.status is ModerationStatus.PENDING
 
 
 def test_tg68_create_expires_exactly_24_hours_after_now() -> None:
@@ -133,7 +127,7 @@ def test_tg68_story_is_frozen() -> None:
     story = _story()
 
     with pytest.raises(PydanticValidationError):
-        story.status = StoryStatus.APPROVED  # type: ignore[misc]
+        story.status = ModerationStatus.APPROVED  # type: ignore[misc]
 
 
 def test_tg68_story_author_is_frozen_and_name_is_optional() -> None:
@@ -192,22 +186,22 @@ def test_tg68_is_author_only_for_the_author() -> None:
 @pytest.mark.parametrize(
     ("status", "viewer_is_author", "expired", "visible"),
     [
-        (StoryStatus.APPROVED, False, False, True),
-        (StoryStatus.APPROVED, True, False, True),
-        (StoryStatus.PENDING, False, False, False),
-        (StoryStatus.PENDING, True, False, True),
-        (StoryStatus.IN_REVIEW, False, False, False),
-        (StoryStatus.IN_REVIEW, True, False, True),
-        (StoryStatus.APPROVED, False, True, False),
-        (StoryStatus.APPROVED, True, True, False),
-        (StoryStatus.PENDING, False, True, False),
-        (StoryStatus.PENDING, True, True, False),
-        (StoryStatus.IN_REVIEW, False, True, False),
-        (StoryStatus.IN_REVIEW, True, True, False),
+        (ModerationStatus.APPROVED, False, False, True),
+        (ModerationStatus.APPROVED, True, False, True),
+        (ModerationStatus.PENDING, False, False, False),
+        (ModerationStatus.PENDING, True, False, True),
+        (ModerationStatus.IN_REVIEW, False, False, False),
+        (ModerationStatus.IN_REVIEW, True, False, True),
+        (ModerationStatus.APPROVED, False, True, False),
+        (ModerationStatus.APPROVED, True, True, False),
+        (ModerationStatus.PENDING, False, True, False),
+        (ModerationStatus.PENDING, True, True, False),
+        (ModerationStatus.IN_REVIEW, False, True, False),
+        (ModerationStatus.IN_REVIEW, True, True, False),
     ],
 )
 def test_tg68_visibility_by_status_viewer_and_expiry(
-    status: StoryStatus,
+    status: ModerationStatus,
     viewer_is_author: bool,
     expired: bool,
     visible: bool,
