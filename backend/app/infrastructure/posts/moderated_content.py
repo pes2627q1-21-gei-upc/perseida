@@ -5,7 +5,7 @@ import uuid
 from typing import Any
 
 from pydantic import AwareDatetime
-from sqlalchemy import Select, and_, func, or_, select, update
+from sqlalchemy import Select, and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
@@ -131,6 +131,10 @@ class ReviewablePosts:
             ),
             col(PostRow.user_id).label("author_id"),
             col(PostRow.pending_revision_text).is_not(None).label("is_edit"),
+            case(
+                (col(PostRow.pending_revision_text).is_(None), col(PostRow.image_path)),
+                else_=None,
+            ).label("image_path"),
         ).where(
             or_(
                 col(PostRow.pending_revision_status) == in_review,

@@ -141,6 +141,7 @@ def test_tg812_c2_review_item_keeps_its_values() -> None:
         "author_name": "Ada",
         "flagged_at": NOW,
         "is_edit": True,
+        "image_path": None,
     }
 
 

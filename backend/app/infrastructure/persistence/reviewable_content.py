@@ -17,7 +17,7 @@ class ReviewableContent(Protocol):
 
     def in_review(self) -> Select[*tuple[Any, ...]]:
         """The versions in review: ``content_id``, ``version``, ``content_text``,
-        ``author_id`` and ``is_edit``."""
+        ``author_id``, ``is_edit`` and ``image_path``."""
         ...
 
     async def decide(

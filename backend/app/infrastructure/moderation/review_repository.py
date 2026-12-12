@@ -40,15 +40,16 @@ class SqlModerationReviews:
     async def page(
         self, kind: ContentKind | None, after: ReviewCursor | None, limit: int
     ) -> ReviewPage:
-        current = union_all(
-            *(
-                content.in_review().add_columns(
-                    literal(of_kind.value).label("content_type")
-                )
-                for of_kind, content in self._content.items()
-                if kind is None or of_kind is kind
+        selects = [
+            content.in_review().add_columns(
+                literal(of_kind.value).label("content_type")
             )
-        ).subquery("in_review")
+            for of_kind, content in self._content.items()
+            if kind is None or of_kind is kind
+        ]
+        if not selects:
+            return ReviewPage(items=[], next_cursor=None)
+        current = union_all(*selects).subquery("in_review")
         review = ModerationReviewRow
         # The join leaves out the reviews whose content is gone, is of another
         # version or is no longer in review.
@@ -58,6 +59,7 @@ class SqlModerationReviews:
                 current.c.content_text,
                 current.c.author_id,
                 current.c.is_edit,
+                current.c.image_path,
                 col(UserRow.display_name),
             )
             .join(
@@ -93,8 +95,16 @@ class SqlModerationReviews:
                 author_name=author_name,
                 flagged_at=row.flagged_at,
                 is_edit=is_edit,
+                image_path=image_path,
             )
-            for row, content_text, author_id, is_edit, author_name in records[:limit]
+            for (
+                row,
+                content_text,
+                author_id,
+                is_edit,
+                image_path,
+                author_name,
+            ) in records[:limit]
         ]
         next_cursor = None
         if len(records) > limit:

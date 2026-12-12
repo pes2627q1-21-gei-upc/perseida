@@ -13,7 +13,7 @@ from app.application.shared.error_codes import (
     INVALID_SESSION,
 )
 from app.domain.moderation.errors import INVALID_CURSOR, MODERATION_REVIEW_NOT_FOUND
-from app.domain.moderation.models import ContentKind
+from app.domain.moderation.models import ContentKind, ReviewableKind
 from app.domain.shared.moderation import MODERATION_REVIEW_CONFLICT
 from app.domain.users.models import Role, User
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
@@ -78,7 +78,7 @@ async def list_moderation_reviews(
     _staff: Annotated[User, _MODERATOR_OR_ADMIN],
     reviews: ModerationReviewServiceDep,
     content_type: Annotated[
-        ContentKind | None,
+        ReviewableKind | None,
         Query(description="Només el contingut d'aquest tipus"),
     ] = None,
     cursor: Annotated[
@@ -92,7 +92,11 @@ async def list_moderation_reviews(
 ) -> ModerationReviewPageResponse:
     """Llista una pàgina de la cua de revisió."""
     page = await reviews.list_reviews(
-        content_type=content_type, cursor=cursor, limit=limit
+        content_type=ContentKind(content_type.value)
+        if content_type is not None
+        else None,
+        cursor=cursor,
+        limit=limit,
     )
     return ModerationReviewPageResponse(
         items=[ModerationReviewResponse.build(item) for item in page.items],

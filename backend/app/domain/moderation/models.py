@@ -38,6 +38,14 @@ class ContentKind(StrEnum):
     STORY = "story"
 
 
+class ReviewableKind(StrEnum):
+    """Kind of content that can appear in the human review queue (TG-812)."""
+
+    CHAT_MESSAGE = ContentKind.CHAT_MESSAGE.value
+    DIRECT_MESSAGE = ContentKind.DIRECT_MESSAGE.value
+    POST = ContentKind.POST.value
+
+
 class ModeratedRef(BaseModel):
     """One version of a content, as the listener and the notifier are told of it
     (TG-812): from the worker and from the human review alike."""
@@ -113,6 +121,7 @@ class ReviewItem(BaseModel):
     author_name: str | None
     flagged_at: AwareDatetime
     is_edit: bool
+    image_path: str | None = None
 
 
 class ReviewPage(BaseModel):

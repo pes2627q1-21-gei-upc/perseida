@@ -32,6 +32,9 @@ class ModerationReviewResponse(BaseModel):
     author: ReviewAuthorResponse
     flagged_at: AwareDatetime = Field(..., description="Quan ha entrat a revisió")
     is_edit: bool = Field(..., description="És l'edició d'una publicació ja aprovada")
+    image_url: str | None = Field(
+        ..., description="URL relativa de la imatge en revisió; `null` si no en té"
+    )
 
     @classmethod
     def build(cls, item: ReviewItem) -> Self:
@@ -47,6 +50,7 @@ class ModerationReviewResponse(BaseModel):
             ),
             flagged_at=item.flagged_at,
             is_edit=item.is_edit,
+            image_url=None if item.image_path is None else f"/media/{item.image_path}",
         )
 
 

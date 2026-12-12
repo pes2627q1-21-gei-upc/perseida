@@ -11,7 +11,7 @@ import uuid
 from typing import Any
 
 from pydantic import AwareDatetime
-from sqlalchemy import Select, false, literal, select, update
+from sqlalchemy import Select, String, false, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
@@ -117,6 +117,7 @@ class SqlReviewedMessages:
             col(self._table.text).label("content_text"),
             col(self._author).label("author_id"),
             false().label("is_edit"),
+            literal(None).cast(String).label("image_path"),
         ).where(col(self._table.moderation_status) == ModerationStatus.IN_REVIEW.value)
 
     async def decide(
