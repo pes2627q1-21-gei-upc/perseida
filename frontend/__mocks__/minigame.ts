@@ -49,6 +49,7 @@ export function round(deadline: string | null) {
     untimed: deadline === null,
     time_limit_seconds: deadline === null ? null : 60,
     deadline,
+    seconds_left: deadline === null ? null : 60,
   };
 }
 

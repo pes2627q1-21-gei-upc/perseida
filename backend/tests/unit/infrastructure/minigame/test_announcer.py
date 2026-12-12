@@ -4,8 +4,11 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
+from app.application.shared.error_codes import DATABASE_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
 from app.domain.direct_chat.models import DirectMessageKind, UserBlock
 from app.domain.minigame.models import ROUND_SIZE, Challenge, Play
 from app.domain.shared.language import Language
@@ -155,3 +158,31 @@ async def test_a_user_that_is_gone_reads_the_message_in_catalan(
     await chat.challenge_sent(make_challenge())
 
     assert env.messages.messages[0].text == "T'he reptat al minijoc d'astronomia!"
+
+
+class _UnreachableUsers:
+    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+        raise OperationalError("SELECT", {}, OSError("connection refused"))
+
+
+async def test_an_unreachable_database_reaches_the_service_as_unavailable(
+    env: DirectChatHarness,
+) -> None:
+    # Review of PR #279: after storing, the service only lets ExternalServiceError
+    # pass, so the language read maps the real driver error (ADR-0018).
+    chat = DirectChatService(
+        env.conversations,
+        env.messages,
+        env.blocks,
+        env.users,
+        env.chat,
+        env.broadcaster,
+        env.push,
+    )
+    announcer = DirectChatChallengeAnnouncer(chat, _UnreachableUsers())
+
+    with pytest.raises(ExternalServiceError) as error:
+        await announcer.challenge_sent(make_challenge())
+
+    assert error.value.code == DATABASE_UNAVAILABLE
+    assert env.messages.messages == []

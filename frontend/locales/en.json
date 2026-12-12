@@ -398,7 +398,9 @@
       "userId": "User ID",
       "open": "Start conversation",
       "empty": "You have no conversations yet",
-      "unknownUser": "User"
+      "unknownUser": "User",
+      "minigameChallenge": "Astronomy minigame challenge",
+      "minigameResult": "Astronomy minigame result"
     },
     "room": {
       "loading": "Loading conversation",
@@ -414,7 +416,6 @@
     "CHAT_ROOM_NOT_FOUND": "This chat room no longer exists.",
     "CHAT_MESSAGE_EMPTY": "The message can't be empty.",
     "CHAT_MESSAGE_TOO_LONG": "The message is too long (1000 characters max).",
-    "CHAT_MESSAGE_REJECTED": "This message can't be posted because it doesn't follow the community guidelines.",
     "CHAT_IDEMPOTENCY_CONFLICT": "This message already exists with different content.",
     "DATABASE_UNAVAILABLE": "The service isn't available right now. Please try again in a while.",
     "EMAIL_ALREADY_REGISTERED": "This email is already linked to another account.",
@@ -1135,7 +1136,7 @@
     },
     "outcome": {
       "score": "You got {{score}} of {{total}} right",
-      "timedOut": "Your answers arrived too late and the game counts as 0 (you had {{right}} right).",
+      "timedOut": "Your answers arrived too late and the game counts as 0.",
       "record": "New personal best!",
       "best": "Your best: {{score}} of {{total}}",
       "waiting": "When {{name}} plays, you'll see the result here and in the chat.",

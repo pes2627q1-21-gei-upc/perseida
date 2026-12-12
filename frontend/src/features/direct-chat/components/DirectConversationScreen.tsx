@@ -28,7 +28,7 @@ import { MessageComposer } from '../../chat/components/MessageComposer';
 import { MessageList } from '../../chat/components/MessageList';
 import { ActionSurface } from '../../chat/components/ActionSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
-import { MinigameChallengeCard, useCreateChallenge } from '../../minigame';
+import { MinigameChallengeCard, MinigameResultCard, useCreateChallenge } from '../../minigame';
 import type { MessageItem } from '../../chat/chatItems';
 import { useBlockUser, useUnblockUser } from '../hooks/useDirectChat';
 import type { DirectMessage } from '../api/directChat';
@@ -132,6 +132,15 @@ export function DirectConversationScreen({
   function renderMessage(item: MessageItem) {
     const minigame = item.message.minigame;
     if (!minigame) return null;
+    if (minigame.kind === 'result')
+      return (
+        <MinigameResultCard
+          challengeId={minigame.challengeId}
+          otherUserId={otherUser.id}
+          name={otherUser.displayName}
+          onOpen={() => openChallenge(minigame.challengeId)}
+        />
+      );
     return (
       <MinigameChallengeCard
         kind={minigame.kind}

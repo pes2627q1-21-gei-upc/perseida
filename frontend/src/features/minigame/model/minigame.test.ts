@@ -1,5 +1,5 @@
 import { complete, finalResult, ME, OTHER } from '../../../../__mocks__/minigame';
-import { resultFor, rightAnswers, secondsLeft } from './minigame';
+import { localDeadline, resultFor, secondsLeft } from './minigame';
 
 describe('resultFor (TG-97)', () => {
   it('reads the result from the side of the opponent who won', () => {
@@ -28,22 +28,25 @@ describe('resultFor (TG-97)', () => {
 });
 
 describe('secondsLeft', () => {
-  const deadline = '2026-12-09T10:01:00Z';
   const at = (iso: string) => Date.parse(iso);
+  const deadlineAt = at('2026-12-09T10:01:00Z');
 
   it('rounds the seconds up, so 0 means the time is over', () => {
-    expect(secondsLeft(deadline, at('2026-12-09T10:00:00Z'))).toBe(60);
-    expect(secondsLeft(deadline, at('2026-12-09T10:00:59.200Z'))).toBe(1);
-    expect(secondsLeft(deadline, at('2026-12-09T10:01:00Z'))).toBe(0);
+    expect(secondsLeft(deadlineAt, at('2026-12-09T10:00:00Z'))).toBe(60);
+    expect(secondsLeft(deadlineAt, at('2026-12-09T10:00:59.200Z'))).toBe(1);
+    expect(secondsLeft(deadlineAt, at('2026-12-09T10:01:00Z'))).toBe(0);
   });
 
   it('never goes below zero', () => {
-    expect(secondsLeft(deadline, at('2026-12-09T10:05:00Z'))).toBe(0);
+    expect(secondsLeft(deadlineAt, at('2026-12-09T10:05:00Z'))).toBe(0);
   });
 });
 
-describe('rightAnswers', () => {
-  it('counts the answers that match the right option; unanswered ones do not count', () => {
-    expect(rightAnswers([0, 1, null, 3], [0, 2, 2, 3])).toBe(2);
+describe('localDeadline (review of PR #285)', () => {
+  it('ends the minute by the seconds the server gave, whatever the clock of the phone says', () => {
+    // A phone two hours behind still gets its 45 seconds.
+    const receivedAt = Date.parse('2026-12-09T08:00:00Z');
+
+    expect(localDeadline(45, receivedAt)).toBe(receivedAt + 45_000);
   });
 });

@@ -1969,6 +1969,7 @@ export interface components {
       /** Last Message Sender Id */
       last_message_sender_id: string | null;
       last_message_moderation_status: components['schemas']['ModerationStatus'] | null;
+      last_message_kind: components['schemas']['DirectMessageKind'] | null;
       /** Unread Count */
       unread_count: number;
       /** Blocked By Me */
@@ -3429,6 +3430,11 @@ export interface components {
        * @description Fins quan compten les respostes (UTC), o null sense límit
        */
       deadline: string | null;
+      /**
+       * Seconds Left
+       * @description Segons que queden pel rellotge del servidor, d'on l'app compta enrere (el del mòbil pot anar desajustat), o null sense límit
+       */
+      seconds_left: number | null;
     };
     /**
      * SilenceLevel
@@ -8611,6 +8617,15 @@ export interface operations {
       };
       /** @description Un mateix (`MINIGAME_CANNOT_CHALLENGE_SELF`), sense conversa o amb un bloqueig (`MINIGAME_NO_CONVERSATION`), o dades mal formades (`VALIDATION_ERROR`). */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa reptes seguits (`RATE_LIMITED`): més de 5 cada 10 minuts per usuari. */
+      429: {
         headers: {
           [name: string]: unknown;
         };

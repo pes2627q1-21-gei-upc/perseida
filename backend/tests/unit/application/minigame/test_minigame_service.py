@@ -15,7 +15,8 @@ from app.application.minigame.minigame_service import (
     ChallengeStatus,
     MinigameService,
 )
-from app.application.shared.errors import ExternalServiceError
+from app.application.shared.error_codes import RATE_LIMITED
+from app.application.shared.errors import ExternalServiceError, RateLimitedError
 from app.domain.minigame.models import (
     CHALLENGE_TTL,
     MINIGAME_ALREADY_PLAYED,
@@ -45,6 +46,7 @@ from tests.fakes.minigame import (
     InMemoryChallengeRepository,
     RecordingAnnouncer,
 )
+from tests.fakes.posts import FakeRateLimiter
 
 STRANGER_ID = question_id(999)
 WRONG = (CORRECT_OPTION + 1) % 4
@@ -263,6 +265,29 @@ async def test_c2_asking_for_the_round_again_keeps_the_same_start(
     assert again.language == Language.EN
 
 
+async def test_c2_the_round_says_the_seconds_left_by_the_server_clock(
+    service: MinigameService, clock: Clock
+) -> None:
+    # Review of PR #285: the app counts down from these seconds, not from the clock
+    # of the phone, which may be wrong.
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    first = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+    clock.now = CREATED_AT + timedelta(seconds=45)
+    again = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+    clock.now = CREATED_AT + timedelta(seconds=90)
+    late = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+
+    assert first.seconds_left == 60
+    assert again.seconds_left == 15
+    assert late.seconds_left == 0
+
+
 async def test_c2_a_round_started_at_once_by_two_requests_keeps_the_first(
     service: MinigameService, repo: InMemoryChallengeRepository, clock: Clock
 ) -> None:
@@ -298,6 +323,7 @@ async def test_c6_without_time_limit_the_round_has_no_deadline(
 
     assert round_.untimed
     assert round_.deadline is None
+    assert round_.seconds_left is None
 
 
 # --- Answers --------------------------------------------------------------------
@@ -575,3 +601,98 @@ async def test_c4_the_record_comes_from_where_the_play_is_stored(
 
     assert not outcome.record_beaten
     assert outcome.best_score == 9
+
+
+# --- Achievements brought up to date and challenge limit (review of PR #279) -----
+
+
+async def test_c5_reading_a_challenge_brings_the_lost_achievements_up_to_date(
+    repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    log = FakeActivityLog(ExternalServiceError("DATABASE_UNAVAILABLE"))
+    down = _with_announcer(RecordingAnnouncer(), repo, log, clock)
+    challenge_id = (await down.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    await _play(down, CHALLENGER_ID, challenge_id, 4)
+    await _play(down, OPPONENT_ID, challenge_id, 7)
+    log.error = None
+
+    await down.get(OPPONENT_ID, challenge_id)
+    await down.get(CHALLENGER_ID, challenge_id)
+
+    assert (OPPONENT_ID, MINIGAME_PLAYED, 1) in log.records
+    assert (OPPONENT_ID, MINIGAME_WON, 1) in log.records
+    assert (CHALLENGER_ID, MINIGAME_PLAYED, 1) in log.records
+    assert (CHALLENGER_ID, MINIGAME_CHALLENGE_SENT, 1) in log.records
+    # A total of zero unlocks nothing: it is not reported.
+    assert all(value > 0 for _, _, value in log.records)
+
+
+async def test_c5_reading_a_challenge_does_not_fail_if_the_achievements_are_down(
+    service: MinigameService, log: FakeActivityLog
+) -> None:
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    log.error = ExternalServiceError("DATABASE_UNAVAILABLE")
+
+    view = await service.get(OPPONENT_ID, challenge_id)
+
+    assert view.status == ChallengeStatus.TO_PLAY
+
+
+def _limited(
+    repo: InMemoryChallengeRepository, clock: Clock, limiter: FakeRateLimiter
+) -> MinigameService:
+    return MinigameService(
+        BANK,
+        repo,
+        FakeChallengeAudience((CHALLENGER_ID, OPPONENT_ID)),
+        FakeActivityLog(),
+        announcer=RecordingAnnouncer(),
+        clock=clock,
+        rng=random.Random(7),
+        limiter=limiter,
+    )
+
+
+async def test_c1_too_many_challenges_in_a_row_are_refused(
+    repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    limiter = FakeRateLimiter(allowed=False)
+
+    with pytest.raises(RateLimitedError) as error:
+        await _limited(repo, clock, limiter).challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    assert error.value.code == RATE_LIMITED
+    assert limiter.hits == [CHALLENGER_ID]
+    assert repo.challenges == {}
+
+
+async def test_c1_a_challenge_counts_for_the_limit_of_its_challenger(
+    repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    limiter = FakeRateLimiter()
+
+    view = await _limited(repo, clock, limiter).challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    assert limiter.hits == [CHALLENGER_ID]
+    assert list(repo.challenges) == [view.challenge.id]
+
+
+async def test_c1_a_challenge_to_someone_unreachable_does_not_count(
+    repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    limiter = FakeRateLimiter()
+
+    with pytest.raises(BusinessRuleViolation):
+        await _limited(repo, clock, limiter).challenge(CHALLENGER_ID, STRANGER_ID)
+
+    assert limiter.hits == []
+
+
+async def test_c1_a_challenge_is_created_if_the_limit_counter_is_down(
+    repo: InMemoryChallengeRepository, clock: Clock
+) -> None:
+    limiter = FakeRateLimiter(fails=True)
+
+    view = await _limited(repo, clock, limiter).challenge(CHALLENGER_ID, OPPONENT_ID)
+
+    assert list(repo.challenges) == [view.challenge.id]

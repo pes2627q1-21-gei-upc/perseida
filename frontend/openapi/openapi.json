@@ -6893,6 +6893,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Massa reptes seguits (`RATE_LIMITED`): més de 5 cada 10 minuts per usuari.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8690,6 +8700,16 @@
               }
             ]
           },
+          "last_message_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectMessageKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unread_count": {
             "type": "integer",
             "title": "Unread Count"
@@ -8712,6 +8732,7 @@
           "last_message_at",
           "last_message_sender_id",
           "last_message_moderation_status",
+          "last_message_kind",
           "unread_count",
           "blocked_by_me",
           "created_at"
@@ -11465,6 +11486,18 @@
             ],
             "title": "Deadline",
             "description": "Fins quan compten les respostes (UTC), o null sense límit"
+          },
+          "seconds_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Left",
+            "description": "Segons que queden pel rellotge del servidor, d'on l'app compta enrere (el del mòbil pot anar desajustat), o null sense límit"
           }
         },
         "type": "object",
@@ -11475,7 +11508,8 @@
           "started_at",
           "untimed",
           "time_limit_seconds",
-          "deadline"
+          "deadline",
+          "seconds_left"
         ],
         "title": "RoundResponse"
       },

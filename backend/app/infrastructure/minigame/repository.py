@@ -10,6 +10,7 @@ from app.domain.minigame.models import Challenge, Play
 from app.domain.minigame.ports import FinishedPlay, MinigameStats
 from app.domain.minigame.rules import beats_record
 from app.infrastructure.minigame.tables import MinigameChallengeRow, MinigamePlayRow
+from app.infrastructure.persistence.errors import database_session
 
 
 def _play(row: MinigamePlayRow) -> Play:
@@ -31,7 +32,7 @@ class SqlChallengeRepository:
         self._session_factory = session_factory
 
     async def add(self, challenge: Challenge) -> None:
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             session.add(
                 MinigameChallengeRow(
                     id=challenge.id,
@@ -44,7 +45,7 @@ class SqlChallengeRepository:
             await session.commit()
 
     async def get(self, challenge_id: uuid.UUID) -> Challenge | None:
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             row = await session.get(MinigameChallengeRow, challenge_id)
             if row is None:
                 return None
@@ -63,7 +64,7 @@ class SqlChallengeRepository:
             )
 
     async def start_play(self, challenge_id: uuid.UUID, play: Play) -> Play:
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             # ON CONFLICT DO NOTHING: of two requests at once, the first one wins
             # and both read the play that is stored.
             await session.execute(
@@ -89,7 +90,7 @@ class SqlChallengeRepository:
     async def finish_play(
         self, challenge_id: uuid.UUID, play: Play
     ) -> FinishedPlay | None:
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             # One play of the player at a time, until the commit: the record read
             # here cannot change before this play is stored.
             await session.execute(
@@ -131,7 +132,7 @@ class SqlChallengeRepository:
         mine = aliased(MinigamePlayRow)
         other = aliased(MinigamePlayRow)
         finished = col(mine.finished_at).is_not(None)
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             played, best, beaten = (
                 await session.execute(
                     select(
