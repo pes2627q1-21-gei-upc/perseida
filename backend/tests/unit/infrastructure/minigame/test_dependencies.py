@@ -41,9 +41,7 @@ class _UnreachableAchievements:
         raise OperationalError("SELECT", {}, OSError("connection refused"))
 
 
-async def test_the_achievements_report_an_unreachable_database_as_unavailable() -> (
-    None
-):
+async def test_the_achievements_report_an_unreachable_database_as_unavailable() -> None:
     # Review of PR #279: after storing, the service only lets ExternalServiceError
     # pass, so the achievements repositories' driver errors are mapped (ADR-0018).
     log = DatabaseErrorsActivityLog(_UnreachableAchievements())
