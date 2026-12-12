@@ -116,6 +116,7 @@
       "categoryLabel": "Categoría: {{category}}",
       "editTag": "Edición",
       "empty": "No hay contenido pendiente de revisión.",
+      "image": "Imagen de la publicación en revisión",
       "list": {
         "label": "Lista de revisión de moderación"
       },

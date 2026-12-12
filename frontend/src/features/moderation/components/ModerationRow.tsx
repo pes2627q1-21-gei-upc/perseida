@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
+import { mediaUrl } from '../../posts/postImage';
 import type { ModerationReview, ReviewDecision } from '../api/moderationReviews';
 
 interface Props {
@@ -27,6 +28,7 @@ export function ModerationRow({ review, wide, busy, onResolve }: Props) {
   const author = review.author.display_name ?? t('admin.moderation.anonymous');
   const resolveName = (action: string) =>
     t('admin.moderation.resolve.name', { action, type, author });
+  const photoUrl = mediaUrl(review.image_url);
 
   return (
     <View testID="moderation-row" role="listitem" style={styles.row}>
@@ -37,6 +39,16 @@ export function ModerationRow({ review, wide, busy, onResolve }: Props) {
       </View>
       <View style={styles.body}>
         <Text style={styles.primary}>{review.text}</Text>
+        {photoUrl ? (
+          <Image
+            source={{ uri: photoUrl }}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={t('admin.moderation.image')}
+            resizeMode="contain"
+            style={styles.image}
+          />
+        ) : null}
         {review.category !== null && (
           <Text style={styles.secondary}>
             {t('admin.moderation.categoryLabel', { category: review.category })}
@@ -83,6 +95,7 @@ function rowStyles({ spacing, colors, typography, radii }: Theme, wide: boolean)
     strong: { ...typography.bodyStrong, color: colors.text.primary },
     primary: { ...typography.body, color: colors.text.primary },
     secondary: { ...typography.caption, color: colors.text.secondary },
+    image: { width: '100%', maxWidth: spacing.xxl * 8, aspectRatio: 4 / 3, borderRadius: radii.md },
   } as const;
 }
 // Stryker restore all

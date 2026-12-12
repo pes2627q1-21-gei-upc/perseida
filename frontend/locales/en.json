@@ -116,6 +116,7 @@
       "categoryLabel": "Category: {{category}}",
       "editTag": "Edit",
       "empty": "No content awaiting review.",
+      "image": "Image of the post under review",
       "list": {
         "label": "Moderation review list"
       },

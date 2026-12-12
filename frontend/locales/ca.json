@@ -116,6 +116,7 @@
       "categoryLabel": "Categoria: {{category}}",
       "editTag": "Edició",
       "empty": "No hi ha contingut pendent de revisió.",
+      "image": "Imatge de la publicació en revisió",
       "list": {
         "label": "Llista de revisió de moderació"
       },
