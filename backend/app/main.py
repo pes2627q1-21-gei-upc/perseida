@@ -117,6 +117,7 @@ from app.infrastructure.stories.dependencies import (
     build_story_service,
     get_stories_settings,
 )
+from app.infrastructure.stories.moderated_content import SqlModeratedStories
 from app.infrastructure.stories.router import router as stories_router
 from app.infrastructure.streaks.router import router as streaks_router
 from app.infrastructure.supervision.router import router as supervision_router
@@ -139,6 +140,7 @@ def build_moderated_content(
     return ModeratedContentByKind(
         {
             ContentKind.POST: SqlModeratedPosts(session_factory),
+            ContentKind.STORY: SqlModeratedStories(session_factory),
             ContentKind.CHAT_MESSAGE: chat_moderated_content(session_factory),
             ContentKind.DIRECT_MESSAGE: direct_moderated_content(session_factory),
         }
