@@ -247,6 +247,15 @@ describe('tg81 EventPosts: the connection only while a post of hers waits (TG-81
     expect(mockSocket.listeners.size).toBe(0);
   });
 
+  it('tg812 event posts: an approved post with pending_revision undefined does not open the connection', async () => {
+    mockApi(() => 'approved', { pending_revision: undefined });
+    await renderPosts();
+    expect(await ownerKnown()).toBeTruthy();
+
+    expect(mockSocket.uses).toBe(0);
+    expect(mockSocket.listeners.size).toBe(0);
+  });
+
   it('tg812 event posts: once her post is rejected the connection is let go', async () => {
     const reads = mockApi((read) => (read <= READS_ONCE_LISTENING ? 'in_review' : 'rejected'));
     await renderPosts();
