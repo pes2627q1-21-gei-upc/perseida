@@ -14,6 +14,7 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from app.application.auth.auth_service import AuthService, SessionDurations
 from app.application.auth.errors import INVALID_SESSION
+from app.application.posts.photo_vote_service import PhotoVoteService
 from app.application.posts.post_service import PostService
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
@@ -31,7 +32,11 @@ from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
-from app.infrastructure.posts.dependencies import get_post_service
+from app.infrastructure.posts.dependencies import (
+    get_photo_vote_service,
+    get_post_service,
+)
+from app.infrastructure.posts.photo_votes_router import router as votes_router
 from app.infrastructure.posts.router import router
 from app.infrastructure.users.dependencies import get_user_service
 from app.main import create_app
@@ -43,7 +48,12 @@ from tests.fakes.auth import (
     InMemorySessionStore,
 )
 from tests.fakes.events import FakeEventRepository
-from tests.fakes.posts import FakeImageStore, FakePostRepository, FakeRateLimiter
+from tests.fakes.posts import (
+    FakeImageStore,
+    FakePhotoVoteRepository,
+    FakePostRepository,
+    FakeRateLimiter,
+)
 from tests.fakes.users import InMemoryUserRepository
 
 PROBLEM_JSON = "application/problem+json"
@@ -77,6 +87,7 @@ async def _client(
     me: User = ME,
     limiter: FakeRateLimiter | None = None,
     images: FakeImageStore | None = None,
+    votes: FakePhotoVoteRepository | None = None,
 ) -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
     auth = AuthService(
         FakeGoogleTokenVerifier(IDENTITY),
@@ -87,6 +98,7 @@ async def _client(
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
+    app.include_router(votes_router, prefix="/api")
     register_error_handlers(app)
     app.dependency_overrides[get_auth_service] = lambda: auth
     app.dependency_overrides[get_user_service] = lambda: UserService(
@@ -97,6 +109,11 @@ async def _client(
         FakeEventRepository([EVENT]),
         limiter or FakeRateLimiter(),
         images or FakeImageStore(),
+    )
+    app.dependency_overrides[get_photo_vote_service] = lambda: PhotoVoteService(
+        posts,
+        FakeEventRepository([EVENT]),
+        votes or FakePhotoVoteRepository(posts),
     )
     tokens = await auth.login("google-id-token")
     async with AsyncClient(
@@ -165,9 +182,13 @@ async def test_create_post_returns_201_with_the_trimmed_post_of_the_session_user
         "created_at",
         "edited_at",
         "image_url",
+        "votes_count",
+        "voted_by_me",
         "moderation_status",
         "pending_revision",
     }
+    # TG-67: a new post has no votes yet.
+    assert (body["votes_count"], body["voted_by_me"]) == (0, False)
     assert [str(p.id) for p in repo.posts.values()] == [body["id"]]
 
 
@@ -264,6 +285,8 @@ async def test_list_posts_returns_the_contract_fields() -> None:
             "created_at": "2026-11-17T10:00:00Z",
             "edited_at": None,
             "image_url": None,
+            "votes_count": 0,
+            "voted_by_me": False,
             "moderation_status": "approved",
             "pending_revision": None,
         }

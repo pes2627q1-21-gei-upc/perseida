@@ -7,6 +7,7 @@ import { QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Post } from '../api/posts';
 import { useCreatePost, useEventPosts } from '../hooks/usePosts';
+import { BestPhoto } from './BestPhoto';
 import { PostForm } from './PostForm';
 import { PostItem } from './PostItem';
 import { PostModerationListener } from './PostModerationListener';
@@ -40,6 +41,8 @@ export function EventPosts({ eventId }: { eventId: string }) {
       <Text accessibilityRole="header" style={[typography.title, { color: colors.text.primary }]}>
         {t('posts.list.title')}
       </Text>
+
+      <BestPhoto eventId={eventId} />
 
       <PostForm mode="create" onSubmit={(text, image) => create.mutateAsync({ text, image })} />
 

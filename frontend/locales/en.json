@@ -509,6 +509,9 @@
     "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
     "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while.",
     "STALE_WRITE": "The server has a newer version, and that one was kept.",
+    "PHOTO_VOTE_OWN_POST": "You can't vote for your own photo.",
+    "PHOTO_VOTE_NO_IMAGE": "This post has no photo.",
+    "PHOTO_VOTE_WRONG_EVENT": "This photo is from another event.",
     "STORY_NOT_FOUND": "This photo is no longer available."
   },
   "events": {
@@ -906,6 +909,17 @@
       "retry": "Try again",
       "retryHint": "Loads the posts again",
       "title": "Posts"
+    },
+    "vote": {
+      "label": "Vote",
+      "count_one": "{{count}} vote",
+      "count_other": "{{count}} votes"
+    },
+    "best": {
+      "title": "Best photo",
+      "caption_one": "By {{author}} · {{count}} vote",
+      "caption_other": "By {{author}} · {{count}} votes",
+      "error": "The best photo could not be loaded."
     }
   },
   "quiz": {

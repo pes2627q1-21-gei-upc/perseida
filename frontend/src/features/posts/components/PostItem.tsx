@@ -13,6 +13,7 @@ import type { Post } from '../api/posts';
 import { authorName } from '../authorName';
 import { useDeletePost, useUpdatePost } from '../hooks/usePosts';
 import { mediaUrl } from '../postImage';
+import { PhotoVote } from './PhotoVote';
 import { PostForm } from './PostForm';
 
 interface Props {
@@ -138,6 +139,9 @@ export function PostItem({ eventId, post, own }: Props) {
           style={[styles.photo, { aspectRatio: photoRatio, borderRadius: radii.md }]}
         />
       )}
+
+      {/* The vote for the best photo (TG-67), once it is known whose the post is. */}
+      {photoUrl && own !== undefined && <PhotoVote eventId={eventId} post={post} own={own} />}
 
       {own === false && (
         <View style={styles.report}>

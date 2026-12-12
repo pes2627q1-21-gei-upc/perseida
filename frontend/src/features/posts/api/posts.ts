@@ -95,3 +95,38 @@ export async function deletePost(postId: string, clientUpdatedAt?: string): Prom
     }),
   );
 }
+
+export type BestPhoto = components['schemas']['BestPhotoResponse'];
+
+/** Votes the photo of `postId` as the best of the event; a vote the session had moves (TG-67). */
+export async function votePhoto(eventId: string, postId: string): Promise<void> {
+  await withSession((headers) =>
+    api.PUT('/api/events/{event_id}/photo-vote', {
+      params: { path: { event_id: eventId } },
+      body: { post_id: postId },
+      headers,
+    }),
+  );
+}
+
+/** Removes the vote of the session in the event, if it had one (TG-67). */
+export async function withdrawPhotoVote(eventId: string): Promise<void> {
+  await withSession((headers) =>
+    api.DELETE('/api/events/{event_id}/photo-vote', {
+      params: { path: { event_id: eventId } },
+      headers,
+    }),
+  );
+}
+
+/** The most voted photo of the event, or `post: null` if none has votes (TG-67). */
+export async function getBestPhoto(eventId: string): Promise<BestPhoto> {
+  return withSession(async (headers) => {
+    const { data, response } = await api.GET('/api/events/{event_id}/best-photo', {
+      params: { path: { event_id: eventId } },
+      headers,
+    });
+    if (!data) throw invalidResponse(response.status);
+    return data;
+  });
+}

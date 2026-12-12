@@ -1,10 +1,12 @@
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 
 from app.application.shared.error_codes import MEDIA_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.posts.errors import INVALID_IMAGE, POST_NOT_FOUND
 from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
+from app.domain.posts.votes import PhotoTally, PhotoVote, best_photo
 from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
 from app.domain.shared.moderation import ModerationStatus
 
@@ -148,3 +150,59 @@ class FakeImageStore:
         if self.fails_read:
             raise ExternalServiceError(MEDIA_UNAVAILABLE)
         return self.files.get(path)
+
+
+class FakePhotoVoteRepository:
+    """PhotoVoteRepository fake over a FakePostRepository (TG-67): one vote per
+    (event, user); like the SQL one, posts that are gone, hidden or without a photo
+    do not count."""
+
+    def __init__(
+        self, posts: FakePostRepository, hidden: set[uuid.UUID] | None = None
+    ) -> None:
+        self.posts = posts
+        self.hidden = hidden or set()
+        self.votes: dict[tuple[uuid.UUID, uuid.UUID], PhotoVote] = {}
+
+    async def cast(self, vote: PhotoVote) -> None:
+        self.votes[(vote.event_id, vote.user_id)] = vote
+
+    async def withdraw(self, event_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        self.votes.pop((event_id, user_id), None)
+
+    async def tallies(
+        self,
+        event_id: uuid.UUID,
+        viewer_id: uuid.UUID,
+        post_ids: Collection[uuid.UUID],
+    ) -> list[PhotoTally]:
+        wanted = set(post_ids)
+        return [t for t in self._all(event_id, viewer_id) if t.post_id in wanted]
+
+    async def best(
+        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> PhotoTally | None:
+        return best_photo(self._all(event_id, viewer_id))
+
+    def _all(self, event_id: uuid.UUID, viewer_id: uuid.UUID) -> list[PhotoTally]:
+        counts: dict[uuid.UUID, PhotoTally] = {}
+        for vote in self.votes.values():
+            post = self.posts.posts.get(vote.post_id)
+            if (
+                vote.event_id != event_id
+                or post is None
+                or post.image_path is None
+                or post.id in self.hidden
+                or post.moderation_status is not ModerationStatus.APPROVED
+            ):
+                continue
+            tally = counts.get(post.id) or PhotoTally(
+                post_id=post.id, created_at=post.created_at, votes=0
+            )
+            counts[post.id] = tally.model_copy(
+                update={
+                    "votes": tally.votes + 1,
+                    "voted_by_me": tally.voted_by_me or vote.user_id == viewer_id,
+                }
+            )
+        return list(counts.values())

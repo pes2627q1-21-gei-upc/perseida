@@ -70,6 +70,15 @@ def test_tg741_report_image_migration_follows_follows() -> None:
     assert migration.down_revision == "a7d2f4c8b913"
 
 
+def test_tg67_photo_votes_migration_follows_the_minigame_messages() -> None:
+    # Stacked on TG-97 (PR #285): one head.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("a7e3c9b5d214")
+
+    assert migration is not None
+    assert migration.down_revision == "d8f2a6c3e914"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",

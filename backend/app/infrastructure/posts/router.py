@@ -25,6 +25,7 @@ from app.domain.posts.errors import (
     POST_TEXT_TOO_LONG,
 )
 from app.domain.posts.models import Post, PostAuthor
+from app.domain.posts.votes import PhotoTally
 from app.domain.shared.errors import StaleWriteError
 from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
@@ -36,7 +37,7 @@ from app.infrastructure.api.stale_write import (
     with_current,
 )
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.posts.dependencies import PostServiceDep
+from app.infrastructure.posts.dependencies import PhotoVoteServiceDep, PostServiceDep
 from app.infrastructure.users.dependencies import UserServiceDep
 
 # Community text posts under an event (TG-628). Every endpoint needs a session.
@@ -154,6 +155,15 @@ class PostResponse(BaseModel):
             "nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
         ),
     )
+    votes_count: int = Field(
+        ...,
+        ge=0,
+        description="Vots per a la millor foto de l'esdeveniment (TG-67); 0 sense foto",
+    )
+    voted_by_me: bool = Field(
+        ..., description="La usuària de la sessió ha votat aquesta foto (TG-67)"
+    )
+
     moderation_status: ModerationStatus = Field(
         ..., description="Estat de moderació de `text` (TG-81)"
     )
@@ -166,7 +176,9 @@ class PostResponse(BaseModel):
     )
 
     @classmethod
-    def build(cls, post: Post, reader_id: uuid.UUID) -> Self:
+    def build(
+        cls, post: Post, reader_id: uuid.UUID, tally: PhotoTally | None = None
+    ) -> Self:
         revision = post.pending_revision
         shown = revision if revision and reader_id == post.author.id else None
         return cls(
@@ -182,6 +194,8 @@ class PostResponse(BaseModel):
                 if shown is None
                 else PostRevisionResponse(text=shown.text, status=shown.status.value)
             ),
+            votes_count=0 if tally is None else tally.votes,
+            voted_by_me=tally is not None and tally.voted_by_me,
         )
 
 
@@ -385,6 +399,7 @@ async def list_event_posts(
     session: CurrentSessionDep,
     users: UserServiceDep,
     posts: PostServiceDep,
+    votes: PhotoVoteServiceDep,
     cursor: Annotated[
         str | None,
         Query(max_length=256, description="`next_cursor` de la pàgina anterior"),
@@ -398,8 +413,9 @@ async def list_event_posts(
     page = await posts.list_posts(
         event_id, cursor=cursor, limit=limit, reader_id=user.id
     )
+    tallies = await votes.tallies(event_id, user.id, [p.id for p in page.posts])
     return PostPageResponse(
-        items=[PostResponse.build(p, user.id) for p in page.posts],
+        items=[PostResponse.build(p, user.id, tallies.get(p.id)) for p in page.posts],
         next_cursor=page.next_cursor,
     )
 
@@ -433,16 +449,22 @@ async def update_post(
     session: CurrentSessionDep,
     users: UserServiceDep,
     posts: PostServiceDep,
+    votes: PhotoVoteServiceDep,
 ) -> PostResponse:
     """Edita el text d'una publicació de la usuària."""
     user = await users.get_profile(session.sub)
+
+    async def with_votes(post: Post) -> PostResponse:
+        tallies = await votes.tallies(post.event_id, user.id, [post.id])
+        return PostResponse.build(post, user.id, tallies.get(post.id))
+
     try:
         post = await posts.update_post(
             post_id, user.id, body.text, client_updated_at=body.client_updated_at
         )
     except StaleWriteError as error:
-        raise with_current(error, PostResponse.build(error.current, user.id)) from None
-    return PostResponse.build(post, user.id)
+        raise with_current(error, await with_votes(error.current)) from None
+    return await with_votes(post)
 
 
 @router.delete(
@@ -451,7 +473,8 @@ async def update_post(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Esborra una publicació pròpia",
     description=(
-        "Esborra la publicació i la seva imatge. Només ho pot fer l'autora. Amb "
+        "Esborra la publicació, la seva imatge i els seus vots. Només ho pot fer "
+        "l'autora. Amb "
         "`client_updated_at`, només s'esborra si la publicació no s'ha canviat "
         "després (last-write-wins). Si la imatge no es pot esborrar, la publicació "
         "es manté i es pot tornar a provar."
@@ -477,13 +500,18 @@ async def delete_post(
     session: CurrentSessionDep,
     users: UserServiceDep,
     posts: PostServiceDep,
+    votes: PhotoVoteServiceDep,
     client_updated_at: Annotated[
         AwareDatetime | None, Query(description=CLIENT_UPDATED_AT_DESCRIPTION)
     ] = None,
 ) -> None:
-    """Esborra una publicació de la usuària."""
+    """Esborra una publicació de la usuària i els seus vots."""
     user = await users.get_profile(session.sub)
     try:
         await posts.delete_post(post_id, user.id, client_updated_at=client_updated_at)
     except StaleWriteError as error:
-        raise with_current(error, PostResponse.build(error.current, user.id)) from None
+        current = error.current
+        tallies = await votes.tallies(current.event_id, user.id, [current.id])
+        raise with_current(
+            error, PostResponse.build(current, user.id, tallies.get(current.id))
+        ) from None
