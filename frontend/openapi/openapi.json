@@ -5203,7 +5203,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/ContentKind"
+                  "$ref": "#/components/schemas/ReviewableKind"
                 },
                 {
                   "type": "null"
@@ -9922,6 +9922,18 @@
             "type": "boolean",
             "title": "Is Edit",
             "description": "És l'edició d'una publicació ja aprovada"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "URL relativa de la imatge en revisió; `null` si no en té"
           }
         },
         "type": "object",
@@ -9934,7 +9946,8 @@
           "category",
           "author",
           "flagged_at",
-          "is_edit"
+          "is_edit",
+          "image_url"
         ],
         "title": "ModerationReviewResponse"
       },
@@ -11452,6 +11465,16 @@
         ],
         "title": "ReviewDecision",
         "description": "What a moderator decides about content in review (TG-812)."
+      },
+      "ReviewableKind": {
+        "type": "string",
+        "enum": [
+          "chat_message",
+          "direct_message",
+          "post"
+        ],
+        "title": "ReviewableKind",
+        "description": "Kind of content that can appear in the human review queue (TG-812)."
       },
       "Role": {
         "type": "string",

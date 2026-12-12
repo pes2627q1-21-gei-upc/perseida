@@ -2592,6 +2592,11 @@ export interface components {
        * @description És l'edició d'una publicació ja aprovada
        */
       is_edit: boolean;
+      /**
+       * Image Url
+       * @description URL relativa de la imatge en revisió; `null` si no en té
+       */
+      image_url: string | null;
     };
     /**
      * ModerationStatus
@@ -3436,6 +3441,12 @@ export interface components {
      * @enum {string}
      */
     ReviewDecision: 'approve' | 'reject';
+    /**
+     * ReviewableKind
+     * @description Kind of content that can appear in the human review queue (TG-812).
+     * @enum {string}
+     */
+    ReviewableKind: 'chat_message' | 'direct_message' | 'post';
     /**
      * Role
      * @enum {string}
@@ -7478,7 +7489,7 @@ export interface operations {
     parameters: {
       query?: {
         /** @description Només el contingut d'aquest tipus */
-        content_type?: components['schemas']['ContentKind'] | null;
+        content_type?: components['schemas']['ReviewableKind'] | null;
         /** @description `next_cursor` de la pàgina anterior */
         cursor?: string | null;
         /** @description Revisions per pàgina */
