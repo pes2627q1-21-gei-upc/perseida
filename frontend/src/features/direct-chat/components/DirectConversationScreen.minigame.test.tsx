@@ -41,11 +41,14 @@ type Callbacks = {
   onError?: (error: AppError) => void;
 };
 const mockMutate = jest.fn<void, [string, Callbacks]>();
+const mockChallenge: { current: unknown } = { current: undefined };
 jest.mock('../../minigame/hooks/useMinigame', () => ({
   useCreateChallenge: () => ({ mutate: mockMutate, isPending: false }),
+  useChallenge: () => ({ data: mockChallenge.current }),
 }));
 
 const OTHER = '01900000-0000-7000-8000-000000000002';
+const ME = '01900000-0000-7000-8000-000000000001';
 
 function minigameItem(kind: 'challenge' | 'result', mine: boolean): ChatListItem {
   const message = {
@@ -78,6 +81,7 @@ beforeEach(async () => {
   mockPush.mockClear();
   mockMutate.mockReset();
   mockItems.current = [];
+  mockChallenge.current = undefined;
   await i18n.changeLanguage('ca');
 });
 
@@ -141,5 +145,26 @@ describe('DirectConversationScreen: minigame (TG-97)', () => {
     await renderScreen();
 
     expect(screen.getByRole('button', { name: /^Mira el resultat/ })).toBeTruthy();
+  });
+
+  it('shows the winner and the scores on the result card (criterion 3)', async () => {
+    mockChallenge.current = {
+      id: 'ch-1',
+      challenger_id: OTHER,
+      opponent_id: ME,
+      status: 'complete',
+      result: {
+        challenger_score: 5,
+        opponent_score: 7,
+        winner_id: ME,
+        challenger_untimed: false,
+        opponent_untimed: false,
+      },
+    };
+    mockItems.current = [minigameItem('result', false)];
+    await renderScreen();
+
+    expect(screen.getByText('Has guanyat!')).toBeTruthy();
+    expect(screen.getByText('Tu 7 de 10 · Laia 5 de 10')).toBeTruthy();
   });
 });

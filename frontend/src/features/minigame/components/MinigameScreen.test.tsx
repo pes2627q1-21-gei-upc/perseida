@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -23,6 +24,7 @@ const mockParams: { challengeId: string; name?: string } = { challengeId: '', na
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => true,
 }));
 
 jest.mock('expo-secure-store', () => {
@@ -146,10 +148,18 @@ describe('Minigame screen (TG-97)', () => {
     await screen.findByText('Pregunta 1?');
 
     expect(screen.getByRole('button', { name: 'Següent' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'C1' }));
+    expect(screen.getByRole('radio', { name: 'C1' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'A1' })).not.toBeChecked();
+    // jest-expo already mocks it: spying on it keeps the calls of earlier tests.
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
     await playAll();
 
     expect(await screen.findByText('Has encertat 7 de 10')).toBeTruthy();
     expect(screen.getByText('Nou rècord personal!')).toBeTruthy();
+    // Read out on iOS too (WCAG 4.1.3); Android reads the live region.
+    expect(announce).toHaveBeenCalledWith('Has encertat 7 de 10. Nou rècord personal!');
     expect(screen.getByText('Quan Laia jugui, veuràs el resultat aquí i al xat.')).toBeTruthy();
     expect(await bodiesTo(spy, '/answers')).toEqual([{ answers: Array(10).fill(0) }]);
   });
@@ -244,7 +254,7 @@ describe('Minigame screen (TG-97)', () => {
     expect(screen.getByText('Tu 7 de 10 · Laia 7 de 10')).toBeTruthy();
   });
 
-  it('tells how many were right when the answers arrived too late, without a record', async () => {
+  it('says the answers arrived too late, without counting them in the app, nor a record', async () => {
     mockApi({
       challenge: [() => jsonResponse(toPlay), () => jsonResponse(waiting)],
       round: [() => jsonResponse(round(null))],
@@ -265,9 +275,7 @@ describe('Minigame screen (TG-97)', () => {
     await playAll();
 
     expect(
-      await screen.findByText(
-        "Les respostes han arribat fora de temps i la partida compta 0 (n'havies encertat 7).",
-      ),
+      await screen.findByText('Les respostes han arribat fora de temps i la partida compta 0.'),
     ).toBeTruthy();
     expect(screen.queryByText(/El teu rècord/)).toBeNull();
   });
@@ -361,5 +369,19 @@ describe('Minigame screen (TG-97)', () => {
       ]),
     );
     expect(await screen.findByText('Has encertat 0 de 10')).toBeTruthy();
+  });
+
+  it('counts down from the seconds the server gave, not from the clock of the phone', async () => {
+    // Review of PR #285: this phone is two hours behind the server.
+    jest.useFakeTimers({ now: Date.parse('2026-12-09T08:00:00Z'), advanceTimers: true });
+    mockApi({
+      challenge: [() => jsonResponse(toPlay)],
+      round: [() => jsonResponse({ ...round('2026-12-09T10:01:00Z'), seconds_left: 45 })],
+    });
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Comença' }));
+    await screen.findByText('Pregunta 1?');
+
+    expect(screen.getByLabelText('Queden 45 segons')).toBeTruthy();
   });
 });
