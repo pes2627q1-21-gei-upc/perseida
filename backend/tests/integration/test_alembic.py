@@ -48,7 +48,7 @@ def test_tg97_minigame_messages_migration_follows_the_head_of_develop() -> None:
     migration = script.get_revision("d8f2a6c3e914")
 
     assert migration is not None
-    assert migration.down_revision == "a7c41e9b3d52"
+    assert migration.down_revision == "fb3bfbf37a59"
 
 
 def test_tg96_image_migration_follows_event_technical_data() -> None:

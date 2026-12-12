@@ -29,7 +29,7 @@ class ModerationQueueRow(SQLModel, table=True):
     __tablename__ = "moderation_queue"
     __table_args__ = (
         CheckConstraint(
-            "content_type IN ('chat_message', 'direct_message', 'post')",
+            "content_type IN ('chat_message', 'direct_message', 'post', 'story')",
             name="content_type",
         ),
         CheckConstraint("version >= 1", name="version"),

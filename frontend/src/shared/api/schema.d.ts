@@ -3537,18 +3537,9 @@ export interface components {
        * @description Moment en què deixa de ser visible (24 h després)
        */
       expires_at: string;
-      /** @description Estat de moderació: `pending` només el veu l'autora; `approved`, tothom. */
-      status: components['schemas']['StoryStatus'];
+      /** @description Estat de moderació: `pending` i `in_review` només els veu l'autora; `approved`, tothom. */
+      status: components['schemas']['ModerationStatus'];
     };
-    /**
-     * StoryStatus
-     * @description Moderation state of a story.
-     *
-     *     Provisional: it will be replaced by a shared ``ModerationStatus`` when the
-     *     moderation of TG-81 provides one.
-     * @enum {string}
-     */
-    StoryStatus: 'pending' | 'approved' | 'in_review';
     /** StreakResponse */
     StreakResponse: {
       /**

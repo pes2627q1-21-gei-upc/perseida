@@ -24,11 +24,13 @@ def _item(**changes: Any) -> QueueItem:
     return QueueItem(**{**values, **changes})
 
 
-def test_tg81_cua_content_kind_has_exactly_the_three_kinds() -> None:
+def test_tg81_cua_content_kind_has_exactly_the_known_kinds() -> None:
+    # TG-839: the 24-hour stories join the queue
     assert {kind.name: kind.value for kind in ContentKind} == {
         "CHAT_MESSAGE": "chat_message",
         "DIRECT_MESSAGE": "direct_message",
         "POST": "post",
+        "STORY": "story",
     }
 
 

@@ -14,13 +14,15 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from alembic import command
-from app.domain.stories.models import EventStory, StoryAuthor, StoryStatus
+from app.domain.shared.moderation import ModerationStatus
+from app.domain.stories.models import EventStory, StoryAuthor
 from app.domain.stories.ports import StoryRepository
 from app.domain.users.models import User
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.stories.repository import SqlStoryRepository
 from app.infrastructure.users.repository import SqlUserRepository
 from tests.integration.isolation import row_counts
+from tests.integration.moderation_queue_cleanup import queued_rows_removed
 from tests.integration.test_alembic import _alembic_config
 
 pytestmark = pytest.mark.skipif(
@@ -70,7 +72,9 @@ async def session_factory(
         async with factory() as session:
             await session.execute(text("TRUNCATE event_stories CASCADE"))
             await session.commit()
-        yield factory
+        # Saving a story queues it for moderation (TG-839): its rows go by hand.
+        async with queued_rows_removed("story"):
+            yield factory
     finally:
         # Leave no users behind: other modules count every row of ``users``.
         async with factory() as session:
@@ -124,7 +128,7 @@ def _story(
     author: StoryAuthor,
     *,
     created_at: datetime = NOW,
-    status: StoryStatus = StoryStatus.APPROVED,
+    status: ModerationStatus = ModerationStatus.APPROVED,
     image_path: str = "stories/lluna.jpg",
 ) -> EventStory:
     """A stored story as it would be read back: rehydrated with its own status."""
@@ -166,7 +170,7 @@ async def test_tg68_a_created_story_is_read_back_with_every_field(
     assert created == story
     assert fetched == story
     assert fetched is not None
-    assert fetched.status is StoryStatus.PENDING
+    assert fetched.status is ModerationStatus.PENDING
     assert fetched.author == StoryAuthor(id=author.id, name="Laia")
     assert fetched.expires_at == NOW + timedelta(hours=24)
 
@@ -291,7 +295,7 @@ async def test_tg68_the_author_sees_her_pending_and_in_review_stories(
                 status=status,
             )
         )
-        for n, status in enumerate(StoryStatus)
+        for n, status in enumerate(ModerationStatus)
     ]
 
     visible = await story_repo.list_visible(event_id, author.id, NOW)
@@ -308,9 +312,9 @@ async def test_tg68_another_person_only_sees_the_approved_stories(
     viewer = await _user(user_repo, "Joan")
     event_id = await _event(session_factory)
     approved = await story_repo.create(
-        _story(event_id, author, status=StoryStatus.APPROVED)
+        _story(event_id, author, status=ModerationStatus.APPROVED)
     )
-    for status in (StoryStatus.PENDING, StoryStatus.IN_REVIEW):
+    for status in (ModerationStatus.PENDING, ModerationStatus.IN_REVIEW):
         await story_repo.create(
             _story(
                 event_id, author, created_at=NOW - timedelta(minutes=1), status=status
@@ -334,7 +338,7 @@ async def test_tg68_an_expired_story_of_the_author_is_not_listed_to_her_either(
             event_id,
             author,
             created_at=NOW - timedelta(hours=30),
-            status=StoryStatus.PENDING,
+            status=ModerationStatus.PENDING,
         )
     )
 
@@ -416,9 +420,9 @@ async def test_tg68_list_expired_returns_every_expired_story_and_no_alive_one(
         )
         for n, (ev, status) in enumerate(
             (
-                (event_id, StoryStatus.PENDING),
-                (event_id, StoryStatus.APPROVED),
-                (other_event_id, StoryStatus.IN_REVIEW),
+                (event_id, ModerationStatus.PENDING),
+                (event_id, ModerationStatus.APPROVED),
+                (other_event_id, ModerationStatus.IN_REVIEW),
             )
         )
     ]
@@ -550,7 +554,7 @@ async def test_tg843_existing_image_paths_finds_rows_whatever_their_status_or_ex
             event_id,
             author,
             created_at=NOW - timedelta(days=3),
-            status=StoryStatus.IN_REVIEW,
+            status=ModerationStatus.IN_REVIEW,
             image_path="stories/old-in-review.jpg",
         )
     )
