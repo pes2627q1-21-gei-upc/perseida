@@ -204,4 +204,56 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
 
     expect(screen.queryByTestId('best-photo')).toBeNull();
   });
+
+  it('says when the best photo cannot be read and reads it again on request', async () => {
+    // Review of PR #286: the error is not hidden; the posts are still there.
+    const best = makePost(2, { author: BRU, image_url: PHOTO, votes_count: 3 });
+    let asked = 0;
+    mockApi({
+      posts: () => page(best),
+      best: () => {
+        asked += 1;
+        return asked === 1
+          ? problemResponse(404, 'EVENT_NOT_FOUND')
+          : jsonResponse({ post: best });
+      },
+    });
+    await renderPosts();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/millor foto/i);
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByRole('header', { name: 'Millor foto' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sends two votes in a row in order, so the last one is the one kept', async () => {
+    // Review of PR #286: each chip has its mutation; they share one queue per event.
+    const first = deferredResponse();
+    const votes = mockApi({
+      posts: () =>
+        page(
+          makePost(2, { author: BRU, image_url: PHOTO }),
+          makePost(4, { author: BRU, image_url: PHOTO }),
+        ),
+      vote: () => (votes.length === 1 ? first.response : new Response(null, { status: 204 })),
+    });
+    await renderPosts();
+    await waitFor(() => expect(chip(4)).toBeTruthy());
+
+    await fireEvent.press(chip(2));
+    await waitFor(() => expect(votes).toHaveLength(1));
+    await fireEvent.press(chip(4));
+
+    // The second waits for the first to be answered.
+    expect(votes).toHaveLength(1);
+    first.answer(new Response(null, { status: 204 }));
+    await waitFor(() => expect(votes).toHaveLength(2));
+    expect(votes.map((vote) => vote.body)).toEqual([
+      { post_id: makePost(2).id },
+      { post_id: makePost(4).id },
+    ]);
+  });
 });
+

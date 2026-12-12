@@ -189,6 +189,8 @@ describe('post mutations', () => {
     expect(calls[0]?.url.pathname).toBe(`/api/posts/${POST_ID}`);
     expect(calls[0]?.auth).toBe('Bearer access-1');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: postKeys.list(EVENT_ID) });
+    // The deleted post may be the best photo (review of PR #286).
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: postKeys.best(EVENT_ID) });
   });
 
   it('rejects with the AppError of the server and keeps the list as it was (403)', async () => {
