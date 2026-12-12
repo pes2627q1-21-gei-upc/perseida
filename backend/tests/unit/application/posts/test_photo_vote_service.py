@@ -40,6 +40,8 @@ def _photo(
 
 FIRST = _photo(LAIA)
 SECOND = _photo(PAU, minutes=5)
+# The posts on the page the tallies are asked for (review of PR #286).
+PAGE = [FIRST.id, SECOND.id]
 
 
 def _service(
@@ -55,13 +57,13 @@ async def test_tg67_a_vote_counts_for_its_photo_and_marks_mine() -> None:
 
     await service.vote(EVENT.id, ME, FIRST.id)
 
-    tallies = await service.tallies(EVENT.id, ME)
+    tallies = await service.tallies(EVENT.id, ME, PAGE)
     assert tallies == {
         FIRST.id: PhotoTally(
             post_id=FIRST.id, created_at=FIRST.created_at, votes=1, voted_by_me=True
         )
     }
-    assert (await service.tallies(EVENT.id, OTHER))[FIRST.id].voted_by_me is False
+    assert (await service.tallies(EVENT.id, OTHER, PAGE))[FIRST.id].voted_by_me is False
 
 
 async def test_tg67_voting_another_photo_moves_the_vote() -> None:
@@ -70,7 +72,7 @@ async def test_tg67_voting_another_photo_moves_the_vote() -> None:
     await service.vote(EVENT.id, ME, FIRST.id)
     await service.vote(EVENT.id, ME, SECOND.id)
 
-    tallies = await service.tallies(EVENT.id, ME)
+    tallies = await service.tallies(EVENT.id, ME, PAGE)
     assert set(tallies) == {SECOND.id}
     assert tallies[SECOND.id].votes == 1
 
@@ -81,7 +83,7 @@ async def test_tg67_voting_the_same_photo_twice_counts_once() -> None:
     await service.vote(EVENT.id, ME, FIRST.id)
     await service.vote(EVENT.id, ME, FIRST.id)
 
-    assert (await service.tallies(EVENT.id, ME))[FIRST.id].votes == 1
+    assert (await service.tallies(EVENT.id, ME, PAGE))[FIRST.id].votes == 1
 
 
 async def test_tg67_a_withdrawn_vote_no_longer_counts_even_withdrawn_twice() -> None:
@@ -91,7 +93,7 @@ async def test_tg67_a_withdrawn_vote_no_longer_counts_even_withdrawn_twice() -> 
     await service.withdraw(EVENT.id, ME)
     await service.withdraw(EVENT.id, ME)
 
-    assert await service.tallies(EVENT.id, ME) == {}
+    assert await service.tallies(EVENT.id, ME, PAGE) == {}
 
 
 async def test_tg67_nobody_can_vote_their_own_photo() -> None:
@@ -173,7 +175,7 @@ async def test_tg67_a_hidden_photo_does_not_count() -> None:
 
     assert best is not None
     assert best.post == FIRST
-    assert SECOND.id not in await service.tallies(EVENT.id, ME)
+    assert SECOND.id not in await service.tallies(EVENT.id, ME, PAGE)
 
 
 async def test_tg67_a_best_photo_deleted_between_the_two_reads_gives_none() -> None:
@@ -208,5 +210,17 @@ async def test_tg67_a_photo_moderation_has_not_approved_cannot_be_voted_nor_coun
         await service.vote(EVENT.id, ME, unapproved.id)
 
     assert error.value.code == POST_NOT_FOUND
-    assert await service.tallies(EVENT.id, ME) == {}
+    assert await service.tallies(EVENT.id, ME, [FIRST.id, unapproved.id]) == {}
     assert await service.best_photo(EVENT.id, ME) is None
+
+
+async def test_tg67_only_the_posts_asked_for_are_tallied() -> None:
+    # Review of PR #286: a page, or a single post, does not count the whole event.
+    service, _, _ = _service()
+    await service.vote(EVENT.id, ME, FIRST.id)
+    await service.vote(EVENT.id, OTHER, SECOND.id)
+
+    tallies = await service.tallies(EVENT.id, ME, [SECOND.id])
+
+    assert list(tallies) == [SECOND.id]
+    assert await service.tallies(EVENT.id, ME, []) == {}

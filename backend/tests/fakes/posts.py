@@ -1,11 +1,12 @@
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 
 from app.application.shared.error_codes import MEDIA_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.posts.errors import INVALID_IMAGE, POST_NOT_FOUND
 from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
-from app.domain.posts.votes import PhotoTally, PhotoVote
+from app.domain.posts.votes import PhotoTally, PhotoVote, best_photo
 from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
 from app.domain.shared.moderation import ModerationStatus
 
@@ -170,8 +171,20 @@ class FakePhotoVoteRepository:
         self.votes.pop((event_id, user_id), None)
 
     async def tallies(
-        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+        self,
+        event_id: uuid.UUID,
+        viewer_id: uuid.UUID,
+        post_ids: Collection[uuid.UUID],
     ) -> list[PhotoTally]:
+        wanted = set(post_ids)
+        return [t for t in self._all(event_id, viewer_id) if t.post_id in wanted]
+
+    async def best(
+        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> PhotoTally | None:
+        return best_photo(self._all(event_id, viewer_id))
+
+    def _all(self, event_id: uuid.UUID, viewer_id: uuid.UUID) -> list[PhotoTally]:
         counts: dict[uuid.UUID, PhotoTally] = {}
         for vote in self.votes.values():
             post = self.posts.posts.get(vote.post_id)

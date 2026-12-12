@@ -13,9 +13,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from alembic import command
+from app.application.shared.error_codes import DATABASE_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
 from app.domain.events.models import EventCategory, EventDraft, EventSourceName
+from app.domain.posts.errors import POST_NOT_FOUND
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.posts.votes import PhotoTally, PhotoVote
+from app.domain.shared.errors import NotFoundError
 from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.events.repository import SqlEventRepository
@@ -140,7 +144,7 @@ async def test_tg67_a_new_vote_replaces_the_old_one_of_the_same_person(
     await votes.cast(_vote(event_id, me, first))
     await votes.cast(_vote(event_id, me, second))
 
-    assert await votes.tallies(event_id, me.id) == [
+    assert await votes.tallies(event_id, me.id, [first.id, second.id]) == [
         PhotoTally(
             post_id=second.id, created_at=second.created_at, votes=1, voted_by_me=True
         )
@@ -161,8 +165,8 @@ async def test_tg67_tallies_count_every_vote_and_mark_the_viewers(
     await votes.cast(_vote(event_id, me, photo))
     await votes.cast(_vote(event_id, pau, photo))
 
-    [mine] = await votes.tallies(event_id, me.id)
-    [lauras] = await votes.tallies(event_id, laia.id)
+    [mine] = await votes.tallies(event_id, me.id, [photo.id])
+    [lauras] = await votes.tallies(event_id, laia.id, [photo.id])
 
     assert (mine.votes, mine.voted_by_me) == (2, True)
     assert (lauras.votes, lauras.voted_by_me) == (2, False)
@@ -185,7 +189,7 @@ async def test_tg67_withdrawing_removes_only_that_vote(
     await votes.withdraw(event_id, me.id)
     await votes.withdraw(event_id, me.id)
 
-    [tally] = await votes.tallies(event_id, me.id)
+    [tally] = await votes.tallies(event_id, me.id, [photo.id])
     assert (tally.votes, tally.voted_by_me) == (1, False)
 
 
@@ -211,7 +215,8 @@ async def test_tg67_hidden_posts_do_not_count_and_deleted_posts_lose_their_votes
         await session.commit()
     await SqlPostRepository(factory).delete(deleted.id)
 
-    assert await votes.tallies(event_id, me.id) == []
+    assert await votes.tallies(event_id, me.id, [hidden.id, deleted.id]) == []
+    assert await votes.best(event_id, me.id) is None
     async with factory() as session:
         left = (
             await session.execute(
@@ -231,4 +236,91 @@ async def test_tg67_votes_of_another_event_do_not_count(
     votes = SqlPhotoVoteRepository(factory)
     await votes.cast(_vote(other_event, me, photo))
 
-    assert await votes.tallies(event_id, me.id) == []
+    assert await votes.tallies(event_id, me.id, [photo.id]) == []
+    assert await votes.best(event_id, me.id) is None
+
+
+# --- Review of PR #286 -------------------------------------------------------------
+
+
+async def test_tg67_only_the_posts_asked_for_are_tallied(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    event_id = await _event_id(factory)
+    laia, me = await _user(factory, "Laia"), await _user(factory, "Jo")
+    on_page = await _photo(factory, event_id, laia)
+    elsewhere = await _photo(factory, event_id, laia, minutes=5)
+    votes = SqlPhotoVoteRepository(factory)
+    await votes.cast(_vote(event_id, me, elsewhere))
+    await votes.cast(_vote(event_id, laia, on_page))
+
+    [tally] = await votes.tallies(event_id, me.id, [on_page.id])
+
+    assert tally.post_id == on_page.id
+    assert await votes.tallies(event_id, me.id, []) == []
+
+
+async def test_tg67_the_best_photo_is_chosen_in_the_query(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    event_id = await _event_id(factory)
+    laia, me, pau, anna = (
+        await _user(factory, "Laia"),
+        await _user(factory, "Jo"),
+        await _user(factory, "Pau"),
+        await _user(factory, "Anna"),
+    )
+    oldest = await _photo(factory, event_id, laia)
+    tied = await _photo(factory, event_id, laia, minutes=5)
+    most = await _photo(factory, event_id, laia, minutes=10)
+    votes = SqlPhotoVoteRepository(factory)
+    await votes.cast(_vote(event_id, me, oldest))
+    await votes.cast(_vote(event_id, pau, tied))
+
+    # A tie goes to the oldest photo.
+    tie = await votes.best(event_id, me.id)
+    assert tie == PhotoTally(
+        post_id=oldest.id, created_at=oldest.created_at, votes=1, voted_by_me=True
+    )
+
+    await votes.cast(_vote(event_id, anna, most))
+    await votes.cast(_vote(event_id, me, most))
+
+    best = await votes.best(event_id, pau.id)
+    assert best == PhotoTally(
+        post_id=most.id, created_at=most.created_at, votes=2, voted_by_me=False
+    )
+
+
+async def test_tg67_voting_a_photo_deleted_meanwhile_is_post_not_found(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    event_id = await _event_id(factory)
+    laia, me = await _user(factory, "Laia"), await _user(factory, "Jo")
+    photo = await _photo(factory, event_id, laia)
+    await SqlPostRepository(factory).delete(photo.id)
+
+    with pytest.raises(NotFoundError) as error:
+        await SqlPhotoVoteRepository(factory).cast(_vote(event_id, me, photo))
+
+    assert error.value.code == POST_NOT_FOUND
+
+
+async def test_tg67_an_unreachable_database_is_reported_as_unavailable() -> None:
+    dead = create_async_engine("postgresql+asyncpg://u:p@127.0.0.1:1/none")
+    votes = SqlPhotoVoteRepository(async_sessionmaker(dead, expire_on_commit=False))
+    one, event_id, post_id = uuid.uuid7(), uuid.uuid7(), uuid.uuid7()
+    vote = PhotoVote(event_id=event_id, user_id=one, post_id=post_id, voted_at=NOW)
+    calls = [
+        votes.cast(vote),
+        votes.withdraw(event_id, one),
+        votes.tallies(event_id, one, [post_id]),
+        votes.best(event_id, one),
+    ]
+    try:
+        for call in calls:
+            with pytest.raises(ExternalServiceError) as error:
+                await call
+            assert error.value.code == DATABASE_UNAVAILABLE
+    finally:
+        await dead.dispose()
