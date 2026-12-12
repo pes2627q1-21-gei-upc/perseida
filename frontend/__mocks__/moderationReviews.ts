@@ -25,6 +25,7 @@ export function makeModerationReview(
     },
     flagged_at: `2026-12-10T10:${padded}:00Z`,
     is_edit: false,
+    image_url: null,
     ...overrides,
   };
 }

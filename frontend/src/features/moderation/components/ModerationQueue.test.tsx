@@ -10,6 +10,7 @@ import {
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { saveTokens } from '../../auth/tokenStorage';
 import { formatEventDateTime } from '../../events/formatEvent';
+import { mediaUrl } from '../../posts/postImage';
 import { ModerationQueue } from './ModerationQueue';
 
 jest.mock('expo-secure-store', () => {
@@ -239,5 +240,26 @@ describe('ModerationQueue (TG-812 criteris 2, 3, 4 i 8)', () => {
 
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Publicació' }));
     await waitFor(() => expect(screen.queryByText(notFoundText)).toBeNull());
+  });
+
+  it('renders an accessible image only for items with a safe media image_url', async () => {
+    const items = [
+      makeModerationReview(1, { image_url: '/media/posts/flagged.jpg' }),
+      makeModerationReview(2, { image_url: null }),
+      makeModerationReview(3, { image_url: 'https://evil.test/flagged.jpg' }),
+    ];
+    mockApi(() => jsonResponse(makeModerationReviewPage(items)));
+
+    await renderQueue();
+
+    const rows = await screen.findAllByTestId('moderation-row');
+    expect(rows).toHaveLength(3);
+
+    const photo = within(rows[0]!).getByRole('image');
+    expect(photo.props.source).toEqual({ uri: mediaUrl('/media/posts/flagged.jpg') });
+    expect(photo.props.accessibilityLabel).toBeTruthy();
+
+    expect(within(rows[1]!).queryByRole('image')).toBeNull();
+    expect(within(rows[2]!).queryByRole('image')).toBeNull();
   });
 });
