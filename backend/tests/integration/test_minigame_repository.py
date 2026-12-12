@@ -23,6 +23,8 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from alembic import command
+from app.application.shared.error_codes import DATABASE_UNAVAILABLE
+from app.application.shared.errors import ExternalServiceError
 from app.domain.minigame.models import ROUND_SIZE, Challenge, Play
 from app.domain.minigame.ports import MinigameStats
 from app.infrastructure.minigame.audience import SqlChallengeAudience
@@ -342,3 +344,35 @@ async def test_c4_two_plays_of_a_player_at_once_never_both_beat_the_old_record()
                 text("DELETE FROM users WHERE email LIKE :tag"), {"tag": f"{tag}-%"}
             )
         await engine.dispose()
+
+
+async def test_the_minigame_adapters_map_an_unreachable_database() -> None:
+    # Review of PR #279: the service only lets ExternalServiceError pass after
+    # storing, so the adapters must map the real driver errors (ADR-0018).
+    dead = create_async_engine("postgresql+asyncpg://u:p@127.0.0.1:1/none")
+    factory = async_sessionmaker(dead, expire_on_commit=False)
+    one, two = uuid.uuid7(), uuid.uuid7()
+    challenge = Challenge.create(
+        challenge_id=uuid.uuid7(),
+        challenger_id=one,
+        opponent_id=two,
+        question_ids=ROUND,
+        at=AT,
+    )
+    play = Play(user_id=one, started_at=AT, untimed=False)
+    repository = SqlChallengeRepository(factory)
+    calls = [
+        repository.add(challenge),
+        repository.get(challenge.id),
+        repository.start_play(challenge.id, play),
+        repository.finish_play(challenge.id, play),
+        repository.stats(one),
+        SqlChallengeAudience(factory).can_challenge(one, two),
+    ]
+    try:
+        for call in calls:
+            with pytest.raises(ExternalServiceError) as error:
+                await call
+            assert error.value.code == DATABASE_UNAVAILABLE
+    finally:
+        await dead.dispose()

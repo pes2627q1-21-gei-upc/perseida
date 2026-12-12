@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from app.application.shared.errors import ExternalServiceError
+from app.application.shared.error_codes import RATE_LIMITED
+from app.application.shared.errors import ExternalServiceError, RateLimitedError
 from app.domain.minigame.models import (
     MINIGAME_ALREADY_PLAYED,
     MINIGAME_CHALLENGE_NOT_FOUND,
@@ -24,7 +25,7 @@ from app.domain.minigame.ports import (
 from app.domain.minigame.rules import pick_round
 from app.domain.shared.errors import BusinessRuleViolation, ConflictError, NotFoundError
 from app.domain.shared.language import Language
-from app.domain.shared.ports import ActivityLog
+from app.domain.shared.ports import ActivityLog, SendRateLimiter
 
 MINIGAME_NO_CONVERSATION = "MINIGAME_NO_CONVERSATION"
 
@@ -108,6 +109,7 @@ class MinigameService:
         activity_log: ActivityLog,
         *,
         announcer: ChallengeAnnouncer,
+        limiter: SendRateLimiter | None = None,
         clock: Callable[[], datetime] = _utc_now,
         rng: random.Random | None = None,
         new_id: Callable[[], uuid.UUID] = uuid.uuid7,
@@ -117,6 +119,7 @@ class MinigameService:
         self._audience = audience
         self._activity_log = activity_log
         self._announcer = announcer
+        self._limiter = limiter
         self._clock = clock
         self._rng = rng or random.SystemRandom()
         self._new_id = new_id
@@ -130,6 +133,7 @@ class MinigameService:
             BusinessRuleViolation: MINIGAME_CANNOT_CHALLENGE_SELF for oneself;
                 MINIGAME_NO_CONVERSATION without a direct conversation between
                 them, or if one blocked the other.
+            RateLimitedError: RATE_LIMITED after too many challenges in a row.
         """
         challenge = Challenge.create(
             challenge_id=self._new_id(),
@@ -142,6 +146,7 @@ class MinigameService:
             raise BusinessRuleViolation(
                 MINIGAME_NO_CONVERSATION, "Only users who talk can challenge each other"
             )
+        await self._check_challenge_rate(challenger_id)
         await self._challenges.add(challenge)
         # Stored: from here on nothing fails the request (review of PR #279).
         await self._after_commit(self._record_challenge(challenger_id), challenge)
@@ -153,7 +158,8 @@ class MinigameService:
 
         Its messages in the chat are posted again (each one only once): one that
         could not be posted when the challenge was created or finished gets there
-        now (review of PR #279).
+        now. The achievements of ``user_id`` are brought up to date too, in case
+        reporting them failed then (review of PR #279).
 
         Raises:
             NotFoundError: MINIGAME_CHALLENGE_NOT_FOUND if it does not exist or
@@ -170,6 +176,7 @@ class MinigameService:
                 self._announcer.result_ready(challenge, _last_player(challenge)),
                 challenge,
             )
+        await self._after_commit(self._catch_up(user_id), challenge)
         return view
 
     async def start(
@@ -284,6 +291,36 @@ class MinigameService:
                 "Could not read minigame challenge %s again", finished.id, exc_info=True
             )
             return finished
+
+    async def _check_challenge_rate(self, challenger_id: uuid.UUID) -> None:
+        # Each challenge posts a message and sends a push (review of PR #279). Fail
+        # open, as the post writes: Redis is only a cache (ADR-0005).
+        if self._limiter is None:
+            return
+        try:
+            allowed = await self._limiter.hit(challenger_id)
+        except ExternalServiceError:
+            logger.warning(
+                "Minigame challenge rate limiter unavailable; allowing the challenge",
+                exc_info=True,
+            )
+            return
+        if not allowed:
+            raise RateLimitedError(RATE_LIMITED)
+
+    async def _catch_up(self, user_id: uuid.UUID) -> None:
+        # The activities carry the user's totals, so reporting them again unlocks
+        # only what a failed report missed. A total of zero unlocks nothing.
+        stats = await self._challenges.stats(user_id)
+        totals = (
+            (MINIGAME_CHALLENGE_SENT, stats.challenges_sent),
+            (MINIGAME_PLAYED, stats.played),
+            (MINIGAME_RECORD_BEATEN, stats.records_beaten),
+            (MINIGAME_WON, stats.won),
+        )
+        for activity, total in totals:
+            if total > 0:
+                await self._activity_log.record(user_id, activity, total)
 
     async def _record_challenge(self, challenger_id: uuid.UUID) -> None:
         stats = await self._challenges.stats(challenger_id)

@@ -33,7 +33,11 @@ from app.domain.minigame.models import (
 from app.domain.shared.language import Language
 from app.infrastructure.api.schemas import ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.minigame.dependencies import MinigameServiceDep
+from app.infrastructure.minigame.dependencies import (
+    CHALLENGE_RATE_LIMIT,
+    CHALLENGE_RATE_WINDOW_SECONDS,
+    MinigameServiceDep,
+)
 from app.infrastructure.users.dependencies import UserServiceDep
 
 router = APIRouter(prefix="/minigame", tags=["minigame"])
@@ -262,6 +266,10 @@ class RecordResponse(BaseModel):
             f"Un mateix (`{MINIGAME_CANNOT_CHALLENGE_SELF}`), sense conversa o amb un "
             f"bloqueig (`{MINIGAME_NO_CONVERSATION}`), o dades mal formades "
             "(`VALIDATION_ERROR`)."
+        ),
+        429: _problem(
+            f"Massa reptes seguits (`RATE_LIMITED`): més de {CHALLENGE_RATE_LIMIT} "
+            f"cada {CHALLENGE_RATE_WINDOW_SECONDS // 60} minuts per usuari."
         ),
     },
 )
