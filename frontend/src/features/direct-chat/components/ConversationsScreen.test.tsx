@@ -114,6 +114,34 @@ describe('ConversationsScreen (TG-65 criteria 10, 11, 15, 16)', () => {
     expect(screen.getByText('Tu: Hola')).toBeOnTheScreen();
   });
 
+  it('TG-97 writes the preview of a minigame message in the language of the app', async () => {
+    // The message is stored in the language of whoever receives it.
+    mockList.mockReturnValue({
+      data: [
+        {
+          ...overview,
+          last_message_sender_id: 'me',
+          last_message_preview: '¡Te he retado al minijuego de astronomía!',
+          last_message_kind: 'minigame_challenge',
+        },
+        {
+          ...overview,
+          conversation_id: OTHER,
+          last_message_preview: 'Challenge over: me 9, you 4.',
+          last_message_kind: 'minigame_result',
+        },
+      ],
+      isPending: false,
+      error: null,
+      refetch: mockRefresh,
+    });
+    await renderScreen();
+
+    expect(screen.getByText("Tu: Repte al minijoc d'astronomia")).toBeOnTheScreen();
+    expect(screen.getByText("Resultat del minijoc d'astronomia")).toBeOnTheScreen();
+    expect(screen.queryByText('¡Te he retado al minijuego de astronomía!', { exact: false })).toBeNull();
+  });
+
   it('TG-740 says the latest message was hidden by moderation', async () => {
     mockList.mockReturnValue({
       data: [{ ...overview, last_message_preview: '', last_message_hidden: true }],
