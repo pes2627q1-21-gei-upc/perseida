@@ -76,7 +76,7 @@ describe('MinigameTimer (TG-97)', () => {
     const onTimeUp = jest.fn();
     const view = await render(<MinigameTimer deadlineAt={DEADLINE_AT} onTimeUp={onTimeUp} />);
 
-    view.unmount();
+    await view.unmount();
     await advance(61_000);
 
     expect(onTimeUp).not.toHaveBeenCalled();
