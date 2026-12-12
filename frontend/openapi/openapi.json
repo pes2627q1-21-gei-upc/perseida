@@ -11166,6 +11166,18 @@
             ],
             "title": "Deadline",
             "description": "Fins quan compten les respostes (UTC), o null sense límit"
+          },
+          "seconds_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Left",
+            "description": "Segons que queden pel rellotge del servidor, d'on l'app compta enrere (el del mòbil pot anar desajustat), o null sense límit"
           }
         },
         "type": "object",
@@ -11176,7 +11188,8 @@
           "started_at",
           "untimed",
           "time_limit_seconds",
-          "deadline"
+          "deadline",
+          "seconds_left"
         ],
         "title": "RoundResponse"
       },

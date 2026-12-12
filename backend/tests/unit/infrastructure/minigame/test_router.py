@@ -294,6 +294,7 @@ async def test_c2_c6_the_round_has_ten_questions_in_the_language_without_answers
         "untimed",
         "time_limit_seconds",
         "deadline",
+        "seconds_left",
     }
     assert body["language"] == "es"
     assert len(body["questions"]) == ROUND_SIZE
@@ -302,6 +303,7 @@ async def test_c2_c6_the_round_has_ten_questions_in_the_language_without_answers
     assert len(body["questions"][0]["options"]) == 4
     assert body["time_limit_seconds"] == 60
     assert body["deadline"].startswith("2026-12-04T18:01:00")
+    assert body["seconds_left"] == 60
 
 
 async def test_c6_the_round_follows_the_language_of_the_user_by_default(
@@ -325,6 +327,7 @@ async def test_c6_the_round_can_be_played_without_time_limit(
     assert body["untimed"] is True
     assert body["time_limit_seconds"] is None
     assert body["deadline"] is None
+    assert body["seconds_left"] is None
 
 
 async def test_c3_an_expired_challenge_cannot_be_played(

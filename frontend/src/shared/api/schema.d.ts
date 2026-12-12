@@ -3362,6 +3362,11 @@ export interface components {
        * @description Fins quan compten les respostes (UTC), o null sense límit
        */
       deadline: string | null;
+      /**
+       * Seconds Left
+       * @description Segons que queden pel rellotge del servidor, d'on l'app compta enrere (el del mòbil pot anar desajustat), o null sense límit
+       */
+      seconds_left: number | null;
     };
     /**
      * SilenceLevel
