@@ -4,7 +4,7 @@ import uuid
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
-from app.domain.direct_chat.models import DirectMessage
+from app.domain.direct_chat.models import DirectMessage, DirectMessageKind
 from app.domain.shared.moderation import ModerationStatus
 
 
@@ -25,6 +25,9 @@ class ConversationOverview(BaseModel):
     last_message_sender_id: uuid.UUID | None
     # TG-81: null without messages; the others only ever read `approved`.
     last_message_moderation_status: ModerationStatus | None
+    # TG-97: null without messages. A minigame message is written in the language
+    # of whoever receives it, so the app writes its preview from the kind.
+    last_message_kind: DirectMessageKind | None
     unread_count: int
     blocked_by_me: bool
     created_at: AwareDatetime

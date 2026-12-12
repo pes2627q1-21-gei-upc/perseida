@@ -5,6 +5,7 @@ from typing import Self
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
+from app.domain.direct_chat.models import DirectMessageKind
 from app.domain.shared.moderation import ModerationStatus
 
 
@@ -38,6 +39,19 @@ class DirectMessageResponse(BaseModel):
             "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; "
             "l'app hi escriu «Missatge ocultat per moderació»."
         ),
+    )
+
+    kind: DirectMessageKind = Field(
+        default=DirectMessageKind.TEXT,
+        description=(
+            "`text` (escrit per un usuari) o un missatge del minijoc (TG-97): "
+            "`minigame_challenge` o `minigame_result`, que l'app mostra com una "
+            "targeta."
+        ),
+    )
+    minigame_challenge_id: uuid.UUID | None = Field(
+        default=None,
+        description="El repte d'un missatge del minijoc; null per a un text.",
     )
 
     @model_validator(mode="after")

@@ -20,6 +20,8 @@ const message = (id: string) => ({
   text: 'Hola',
   sent_at: '2026-11-22T12:00:00Z',
   hidden: false,
+  kind: 'text' as const,
+  minigame_challenge_id: null,
   moderation_status: 'approved' as const,
 });
 const first = { messages: [message('new')], next_cursor: 'cursor-1' };

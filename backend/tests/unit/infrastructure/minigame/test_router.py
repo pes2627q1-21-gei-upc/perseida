@@ -58,6 +58,7 @@ from tests.fakes.minigame import (
     FakeChallengeAudience,
     FakeQuestionBank,
     InMemoryChallengeRepository,
+    RecordingAnnouncer,
 )
 from tests.fakes.users import InMemoryUserRepository
 
@@ -98,6 +99,7 @@ class World:
             self.repo,
             FakeChallengeAudience((CHALLENGER_ID, OPPONENT_ID)),
             self.log,
+            announcer=RecordingAnnouncer(),
             clock=lambda: self.now,
             rng=random.Random(5),
         )
@@ -292,6 +294,7 @@ async def test_c2_c6_the_round_has_ten_questions_in_the_language_without_answers
         "untimed",
         "time_limit_seconds",
         "deadline",
+        "seconds_left",
     }
     assert body["language"] == "es"
     assert len(body["questions"]) == ROUND_SIZE
@@ -300,6 +303,7 @@ async def test_c2_c6_the_round_has_ten_questions_in_the_language_without_answers
     assert len(body["questions"][0]["options"]) == 4
     assert body["time_limit_seconds"] == 60
     assert body["deadline"].startswith("2026-12-04T18:01:00")
+    assert body["seconds_left"] == 60
 
 
 async def test_c6_the_round_follows_the_language_of_the_user_by_default(
@@ -323,6 +327,7 @@ async def test_c6_the_round_can_be_played_without_time_limit(
     assert body["untimed"] is True
     assert body["time_limit_seconds"] is None
     assert body["deadline"] is None
+    assert body["seconds_left"] is None
 
 
 async def test_c3_an_expired_challenge_cannot_be_played(
@@ -374,7 +379,7 @@ async def test_c3_once_both_have_played_the_result_comes_back(
                 Play(
                     user_id=OPPONENT_ID,
                     started_at=CREATED_AT,
-                    untimed=False,
+                    untimed=True,
                     answers=(CORRECT_OPTION,) * 4 + (0,) * 6,
                     score=4,
                     finished_at=CREATED_AT,
@@ -390,12 +395,15 @@ async def test_c3_once_both_have_played_the_result_comes_back(
         "challenger_score": ROUND_SIZE,
         "opponent_score": 4,
         "winner_id": str(CHALLENGER_ID),
+        "challenger_untimed": False,
+        "opponent_untimed": True,
     }
     client, headers = api
     view = (await client.get(f"{CHALLENGES}/{challenge['id']}", headers=headers)).json()
     assert view["status"] == "complete"
     assert view["my_score"] == ROUND_SIZE
     assert view["result"]["winner_id"] == str(CHALLENGER_ID)
+    assert view["result"]["opponent_untimed"] is True
 
 
 async def test_c2_answers_without_the_round_are_409(

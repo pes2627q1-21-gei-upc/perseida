@@ -6622,6 +6622,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Massa reptes seguits (`RATE_LIMITED`): més de 5 cada 10 minuts per usuari.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8034,13 +8044,25 @@
             ],
             "title": "Winner Id",
             "description": "Guanyador, o null si empaten"
+          },
+          "challenger_untimed": {
+            "type": "boolean",
+            "title": "Challenger Untimed",
+            "description": "Qui ha reptat ha jugat sense límit de temps"
+          },
+          "opponent_untimed": {
+            "type": "boolean",
+            "title": "Opponent Untimed",
+            "description": "Qui ha estat reptat ha jugat sense límit de temps"
           }
         },
         "type": "object",
         "required": [
           "challenger_score",
           "opponent_score",
-          "winner_id"
+          "winner_id",
+          "challenger_untimed",
+          "opponent_untimed"
         ],
         "title": "ChallengeResultResponse"
       },
@@ -8387,6 +8409,16 @@
               }
             ]
           },
+          "last_message_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectMessageKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unread_count": {
             "type": "integer",
             "title": "Unread Count"
@@ -8409,6 +8441,7 @@
           "last_message_at",
           "last_message_sender_id",
           "last_message_moderation_status",
+          "last_message_kind",
           "unread_count",
           "blocked_by_me",
           "created_at"
@@ -8534,6 +8567,16 @@
         ],
         "title": "DirectHistoryResponse"
       },
+      "DirectMessageKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "minigame_challenge",
+          "minigame_result"
+        ],
+        "title": "DirectMessageKind",
+        "description": "What a message is: one written by a user, or one the minigame posts (TG-97)."
+      },
       "DirectMessageResponse": {
         "properties": {
           "id": {
@@ -8569,6 +8612,24 @@
             "title": "Hidden",
             "description": "Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».",
             "default": false
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DirectMessageKind",
+            "description": "`text` (escrit per un usuari) o un missatge del minijoc (TG-97): `minigame_challenge` o `minigame_result`, que l'app mostra com una targeta.",
+            "default": "text"
+          },
+          "minigame_challenge_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minigame Challenge Id",
+            "description": "El repte d'un missatge del minijoc; null per a un text."
           }
         },
         "type": "object",
@@ -11105,6 +11166,18 @@
             ],
             "title": "Deadline",
             "description": "Fins quan compten les respostes (UTC), o null sense límit"
+          },
+          "seconds_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Left",
+            "description": "Segons que queden pel rellotge del servidor, d'on l'app compta enrere (el del mòbil pot anar desajustat), o null sense límit"
           }
         },
         "type": "object",
@@ -11115,7 +11188,8 @@
           "started_at",
           "untimed",
           "time_limit_seconds",
-          "deadline"
+          "deadline",
+          "seconds_left"
         ],
         "title": "RoundResponse"
       },

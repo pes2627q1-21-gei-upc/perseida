@@ -1,14 +1,16 @@
 import uuid
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 from sqlmodel import col
 
 from app.domain.minigame.models import Challenge, Play
-from app.domain.minigame.ports import MinigameStats
+from app.domain.minigame.ports import FinishedPlay, MinigameStats
+from app.domain.minigame.rules import beats_record
 from app.infrastructure.minigame.tables import MinigameChallengeRow, MinigamePlayRow
+from app.infrastructure.persistence.errors import database_session
 
 
 def _play(row: MinigamePlayRow) -> Play:
@@ -30,7 +32,7 @@ class SqlChallengeRepository:
         self._session_factory = session_factory
 
     async def add(self, challenge: Challenge) -> None:
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             session.add(
                 MinigameChallengeRow(
                     id=challenge.id,
@@ -43,7 +45,7 @@ class SqlChallengeRepository:
             await session.commit()
 
     async def get(self, challenge_id: uuid.UUID) -> Challenge | None:
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             row = await session.get(MinigameChallengeRow, challenge_id)
             if row is None:
                 return None
@@ -62,7 +64,7 @@ class SqlChallengeRepository:
             )
 
     async def start_play(self, challenge_id: uuid.UUID, play: Play) -> Play:
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             # ON CONFLICT DO NOTHING: of two requests at once, the first one wins
             # and both read the play that is stored.
             await session.execute(
@@ -86,9 +88,22 @@ class SqlChallengeRepository:
             return _play(stored)
 
     async def finish_play(
-        self, challenge_id: uuid.UUID, play: Play, *, record_beaten: bool
-    ) -> bool:
-        async with self._session_factory() as session:
+        self, challenge_id: uuid.UUID, play: Play
+    ) -> FinishedPlay | None:
+        async with database_session(self._session_factory) as session:
+            # One play of the player at a time, until the commit: the record read
+            # here cannot change before this play is stored.
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": f"minigame-record:{play.user_id}"},
+            )
+            previous_best = await session.scalar(
+                select(func.max(col(MinigamePlayRow.score))).where(
+                    col(MinigamePlayRow.user_id) == play.user_id,
+                    col(MinigamePlayRow.finished_at).is_not(None),
+                )
+            )
+            record_beaten = beats_record(previous_best, play.score or 0)
             # Only a play that is not finished yet: of two requests at once,
             # the second one updates nothing.
             result = await session.execute(
@@ -109,13 +124,15 @@ class SqlChallengeRepository:
             )
             updated = result.first() is not None
             await session.commit()
-            return updated
+        if not updated:
+            return None
+        return FinishedPlay(previous_best=previous_best, record_beaten=record_beaten)
 
     async def stats(self, user_id: uuid.UUID) -> MinigameStats:
         mine = aliased(MinigamePlayRow)
         other = aliased(MinigamePlayRow)
         finished = col(mine.finished_at).is_not(None)
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             played, best, beaten = (
                 await session.execute(
                     select(

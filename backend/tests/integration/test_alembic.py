@@ -42,6 +42,15 @@ def test_tg97_minigame_migration_follows_user_suspension() -> None:
     assert migration.down_revision == "b7d2e5f8a031"
 
 
+def test_tg97_minigame_messages_migration_follows_the_head_of_develop() -> None:
+    # Every merge of develop moves it after the newest head: one head only.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("d8f2a6c3e914")
+
+    assert migration is not None
+    assert migration.down_revision == "fb3bfbf37a59"
+
+
 def test_tg96_image_migration_follows_event_technical_data() -> None:
     # TG-96 hung first from e5a2c8f1b7d3 (like TG-740) and then from
     # c4d7e2a9f740 (like TG-55): each time, two heads.
