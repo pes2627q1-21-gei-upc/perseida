@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 from typing import Protocol
 
@@ -133,9 +134,19 @@ class PhotoVoteRepository(Protocol):
         ...
 
     async def tallies(
-        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+        self,
+        event_id: uuid.UUID,
+        viewer_id: uuid.UUID,
+        post_ids: Collection[uuid.UUID],
     ) -> list[PhotoTally]:
-        """The votes of each photo of the event that has any, and whether
-        ``viewer_id`` voted it. Posts hidden by moderation, not approved yet or
-        without a photo do not count."""
+        """The votes of each of ``post_ids`` that has any, and whether ``viewer_id``
+        voted it. Posts hidden by moderation, not approved yet or without a photo do
+        not count."""
+        ...
+
+    async def best(
+        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+    ) -> PhotoTally | None:
+        """The photo of the event with the most votes (the oldest on a tie, then the
+        lowest id), counted as in ``tallies``; None if no photo has votes."""
         ...

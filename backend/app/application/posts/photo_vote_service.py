@@ -1,11 +1,12 @@
 import uuid
+from collections.abc import Collection
 
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.posts.errors import POST_NOT_FOUND
 from app.domain.posts.models import Post
 from app.domain.posts.ports import EventLookup, PhotoVoteRepository, PostRepository
-from app.domain.posts.votes import PhotoTally, PhotoVote, best_photo
+from app.domain.posts.votes import PhotoTally, PhotoVote
 from app.domain.shared.errors import NotFoundError
 from app.domain.shared.moderation import ModerationStatus
 
@@ -64,13 +65,18 @@ class PhotoVoteService:
         await self._votes.withdraw(event_id, voter_id)
 
     async def tallies(
-        self, event_id: uuid.UUID, viewer_id: uuid.UUID
+        self,
+        event_id: uuid.UUID,
+        viewer_id: uuid.UUID,
+        post_ids: Collection[uuid.UUID],
     ) -> dict[uuid.UUID, PhotoTally]:
-        """The votes of the photos of the event, by post; a post that is not there
-        has none."""
+        """The votes of ``post_ids`` (a page, or one post), by post; a post that is
+        not there has none. Only those posts are counted (review of PR #286)."""
+        if not post_ids:
+            return {}
         return {
             tally.post_id: tally
-            for tally in await self._votes.tallies(event_id, viewer_id)
+            for tally in await self._votes.tallies(event_id, viewer_id, post_ids)
         }
 
     async def best_photo(
@@ -82,7 +88,8 @@ class PhotoVoteService:
             NotFoundError: ``EVENT_NOT_FOUND``.
         """
         await self._require_event(event_id)
-        best = best_photo(await self._votes.tallies(event_id, viewer_id))
+        # Chosen by the storage, without reading every tally (review of PR #286).
+        best = await self._votes.best(event_id, viewer_id)
         if best is None:
             return None
         post = await self._posts.get_by_id(best.post_id)
