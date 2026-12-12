@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Select, delete, or_, select, tuple_, update
+from sqlalchemy import ColumnElement, Select, and_, delete, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
@@ -119,12 +119,26 @@ class SqlPostRepository:
         # the row lock and then checks the conditions against the new row. Without
         # the version, two edits of version v would both write v + 1 and the queue
         # would keep one item for two texts.
+        # Concurrent moderation resolution (TG-812) changes moderation_status (or
+        # promotes pending_revision_text into text) without bumping version or
+        # updated_at, so we guard against that too.
+        status_guard: ColumnElement[bool]
+        if post.moderation_status is ModerationStatus.PENDING:
+            status_guard = col(PostRow.moderation_status).in_(
+                (ModerationStatus.PENDING.value, ModerationStatus.IN_REVIEW.value)
+            )
+        else:
+            status_guard = and_(
+                col(PostRow.moderation_status) == post.moderation_status.value,
+                col(PostRow.text) == post.text,
+            )
         statement = (
             update(PostRow)
             .where(
                 col(PostRow.id) == post.id,
                 col(PostRow.updated_at) <= post.updated_at,
                 col(PostRow.version) == expected_version,
+                status_guard,
             )
             .values(
                 text=post.text,
