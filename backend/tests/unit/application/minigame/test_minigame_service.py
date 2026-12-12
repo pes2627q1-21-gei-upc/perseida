@@ -40,13 +40,13 @@ from tests.factories.minigame import (
     question_id,
 )
 from tests.fakes.activity_log import FakeActivityLog
-from tests.fakes.posts import FakeRateLimiter
 from tests.fakes.minigame import (
     FakeChallengeAudience,
     FakeQuestionBank,
     InMemoryChallengeRepository,
     RecordingAnnouncer,
 )
+from tests.fakes.posts import FakeRateLimiter
 
 STRANGER_ID = question_id(999)
 WRONG = (CORRECT_OPTION + 1) % 4
