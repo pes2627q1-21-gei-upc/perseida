@@ -265,6 +265,29 @@ async def test_c2_asking_for_the_round_again_keeps_the_same_start(
     assert again.language == Language.EN
 
 
+async def test_c2_the_round_says_the_seconds_left_by_the_server_clock(
+    service: MinigameService, clock: Clock
+) -> None:
+    # Review of PR #285: the app counts down from these seconds, not from the clock
+    # of the phone, which may be wrong.
+    challenge_id = (await service.challenge(CHALLENGER_ID, OPPONENT_ID)).challenge.id
+    first = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+    clock.now = CREATED_AT + timedelta(seconds=45)
+    again = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+    clock.now = CREATED_AT + timedelta(seconds=90)
+    late = await service.start(
+        OPPONENT_ID, challenge_id, language=Language.CA, untimed=False
+    )
+
+    assert first.seconds_left == 60
+    assert again.seconds_left == 15
+    assert late.seconds_left == 0
+
+
 async def test_c2_a_round_started_at_once_by_two_requests_keeps_the_first(
     service: MinigameService, repo: InMemoryChallengeRepository, clock: Clock
 ) -> None:
@@ -300,6 +323,7 @@ async def test_c6_without_time_limit_the_round_has_no_deadline(
 
     assert round_.untimed
     assert round_.deadline is None
+    assert round_.seconds_left is None
 
 
 # --- Answers --------------------------------------------------------------------
