@@ -184,6 +184,13 @@ class RoundResponse(BaseModel):
     deadline: dt.datetime | None = Field(
         ..., description="Fins quan compten les respostes (UTC), o null sense límit"
     )
+    seconds_left: float | None = Field(
+        ...,
+        description=(
+            "Segons que queden pel rellotge del servidor, d'on l'app compta enrere "
+            "(el del mòbil pot anar desajustat), o null sense límit"
+        ),
+    )
 
     @classmethod
     def build(cls, round_: Round) -> Self:
@@ -202,6 +209,7 @@ class RoundResponse(BaseModel):
                 None if round_.untimed else int(TIME_LIMIT.total_seconds())
             ),
             deadline=round_.deadline,
+            seconds_left=round_.seconds_left,
         )
 
 

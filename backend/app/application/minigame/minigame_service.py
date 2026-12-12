@@ -68,11 +68,21 @@ class Round:
     questions: list[RoundQuestion]
     started_at: datetime
     untimed: bool
+    # When the server gave the round: the app counts down from ``seconds_left``,
+    # not from the clock of the phone, which may be wrong (review of PR #285).
+    served_at: datetime
 
     @property
     def deadline(self) -> datetime | None:
         """When the minute of a timed play ends; None without time limit."""
         return None if self.untimed else self.started_at + TIME_LIMIT
+
+    @property
+    def seconds_left(self) -> float | None:
+        """Seconds of the minute left when the round was served; None untimed."""
+        if self.deadline is None:
+            return None
+        return max(0.0, (self.deadline - self.served_at).total_seconds())
 
 
 @dataclass(frozen=True)
@@ -196,7 +206,8 @@ class MinigameService:
             ConflictError: MINIGAME_ALREADY_PLAYED or MINIGAME_CHALLENGE_EXPIRED.
         """
         challenge = await self._load(user_id, challenge_id)
-        started = challenge.start(user_id, at=self._clock(), untimed=untimed)
+        now = self._clock()
+        started = challenge.start(user_id, at=now, untimed=untimed)
         play = _play_of(started, user_id)
         if challenge.play_of(user_id) is None:
             play = await self._challenges.start_play(challenge_id, play)
@@ -213,6 +224,7 @@ class MinigameService:
             ],
             started_at=play.started_at,
             untimed=play.untimed,
+            served_at=now,
         )
 
     async def answer(
