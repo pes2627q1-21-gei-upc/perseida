@@ -5,7 +5,7 @@ import { authHeaders } from '../../auth/authHeaders';
 
 export type ModerationReview = components['schemas']['ModerationReviewResponse'];
 export type ModerationReviewPage = components['schemas']['ModerationReviewPageResponse'];
-export type ModerationContentKind = components['schemas']['ContentKind'];
+export type ModerationContentKind = components['schemas']['ReviewableKind'];
 export type ReviewDecision = components['schemas']['ReviewDecision'];
 
 export interface ListModerationReviewsParams {
