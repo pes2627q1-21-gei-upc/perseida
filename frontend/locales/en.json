@@ -919,7 +919,8 @@
       "title": "Best photo",
       "caption_one": "By {{author}} · {{count}} vote",
       "caption_other": "By {{author}} · {{count}} votes",
-      "error": "The best photo could not be loaded."
+      "error": "The best photo could not be loaded.",
+      "retry": "Load the best photo again"
     }
   },
   "quiz": {

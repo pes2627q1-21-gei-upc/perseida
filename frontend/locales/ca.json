@@ -919,7 +919,8 @@
       "title": "Millor foto",
       "caption_one": "De {{author}} · {{count}} vot",
       "caption_other": "De {{author}} · {{count}} vots",
-      "error": "No s'ha pogut carregar la millor foto."
+      "error": "No s'ha pogut carregar la millor foto.",
+      "retry": "Torna a carregar la millor foto"
     }
   },
   "quiz": {

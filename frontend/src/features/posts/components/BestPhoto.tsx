@@ -28,10 +28,16 @@ export function BestPhoto({ eventId }: { eventId: string }) {
   if (failed)
     return (
       <View testID="best-photo-error" style={styles.card}>
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.caption}>
+        {/* A polite live region, not an alert: it must not take over the alerts of the screen
+            around it (the event sheet). */}
+        <Text accessibilityLiveRegion="polite" style={styles.caption}>
           {errorText}
         </Text>
-        <QuietButton label={t('posts.list.retry')} onPress={() => void best.refetch()} />
+        <QuietButton
+          label={t('posts.list.retry')}
+          accessibilityLabel={t('posts.best.retry')}
+          onPress={() => void best.refetch()}
+        />
       </View>
     );
   if (!post || !url) return null;

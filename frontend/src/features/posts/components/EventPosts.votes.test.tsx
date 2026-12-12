@@ -218,12 +218,12 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
     });
     await renderPosts();
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/millor foto/i);
-    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+    expect(await screen.findByText("No s'ha pogut carregar la millor foto.")).toBeTruthy();
+    // Its own name: the screen around it may have a retry of its own.
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna a carregar la millor foto' }));
 
     expect(await screen.findByRole('header', { name: 'Millor foto' })).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText("No s'ha pogut carregar la millor foto.")).toBeNull();
   });
 
   it('sends two votes in a row in order, so the last one is the one kept', async () => {
