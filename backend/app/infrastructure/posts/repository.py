@@ -121,25 +121,33 @@ class SqlPostRepository:
         # would keep one item for two texts.
         # Concurrent moderation resolution (TG-812) changes moderation_status (or
         # promotes pending_revision_text into text) without bumping version or
-        # updated_at, so we guard against that too.
-        status_guard: ColumnElement[bool]
-        if post.moderation_status is ModerationStatus.PENDING:
-            status_guard = col(PostRow.moderation_status).in_(
-                (ModerationStatus.PENDING.value, ModerationStatus.IN_REVIEW.value)
-            )
-        else:
-            status_guard = and_(
-                col(PostRow.moderation_status) == post.moderation_status.value,
-                col(PostRow.text) == post.text,
-            )
+        # updated_at, so edits (version > expected_version) guard against that too;
+        # verdict writes on the same version do not.
+        conditions: list[ColumnElement[bool]] = [
+            col(PostRow.id) == post.id,
+            col(PostRow.updated_at) <= post.updated_at,
+            col(PostRow.version) == expected_version,
+        ]
+        if post.version > expected_version:
+            if post.moderation_status is ModerationStatus.PENDING:
+                conditions.append(
+                    col(PostRow.moderation_status).in_(
+                        (
+                            ModerationStatus.PENDING.value,
+                            ModerationStatus.IN_REVIEW.value,
+                        )
+                    )
+                )
+            else:
+                conditions.append(
+                    and_(
+                        col(PostRow.moderation_status) == post.moderation_status.value,
+                        col(PostRow.text) == post.text,
+                    )
+                )
         statement = (
             update(PostRow)
-            .where(
-                col(PostRow.id) == post.id,
-                col(PostRow.updated_at) <= post.updated_at,
-                col(PostRow.version) == expected_version,
-                status_guard,
-            )
+            .where(*conditions)
             .values(
                 text=post.text,
                 edited_at=post.edited_at,
