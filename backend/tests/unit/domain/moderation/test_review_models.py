@@ -152,6 +152,14 @@ def test_tg812_c2_review_item_may_have_no_category_nor_author_name() -> None:
     assert review.is_edit is False
 
 
+def test_tg812_c2_review_item_carries_optional_image_path() -> None:
+    with_image = _review(is_edit=False, image_path="posts/abc.jpg")
+    without_image = _review(is_edit=False, image_path=None)
+
+    assert with_image.image_path == "posts/abc.jpg"
+    assert without_image.image_path is None
+
+
 @pytest.mark.parametrize("version", [0, -1])
 def test_tg812_c2_review_item_rejects_a_version_below_one(version: int) -> None:
     with pytest.raises(pydantic.ValidationError):

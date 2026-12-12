@@ -245,6 +245,7 @@ def _item(flagged: InReview, display_name: str | None = "Ada") -> dict[str, Any]
         "author": {"id": str(flagged.author_id), "display_name": display_name},
         "flagged_at": flagged.flagged_at.isoformat().replace("+00:00", "Z"),
         "is_edit": flagged.target == "revision",
+        "image_url": (f"/media/{flagged.image_path}" if flagged.image_path else None),
     }
 
 
@@ -404,9 +405,17 @@ async def test_tg812_c2_a_page_has_20_reviews_by_default_and_up_to_50(
         {"limit": "51"},
         {"limit": "deu"},
         {"content_type": "outing"},
+        {"content_type": "story"},
         {"cursor": "c" * 257},
     ],
-    ids=["limit_0", "limit_51", "limit_text", "content_type", "cursor_too_long"],
+    ids=[
+        "limit_0",
+        "limit_51",
+        "limit_text",
+        "content_type",
+        "content_type_story",
+        "cursor_too_long",
+    ],
 )
 async def test_tg812_c2_a_parameter_out_of_range_is_a_422(
     api: Api, params: dict[str, str]
@@ -433,6 +442,36 @@ async def test_tg812_c2_a_cursor_the_api_did_not_give_is_a_422(
     )
 
     assert_problem(response, 422, INVALID_CURSOR)
+
+
+async def test_tg812_c2_the_queue_exposes_image_url_only_for_new_posts_with_image(
+    api: Api,
+) -> None:
+    post_with_image = await in_review(
+        api.context, "post", at=FLAGGED_AT, image_path="posts/abc.jpg"
+    )
+    edit_with_image = await in_review(
+        api.context, "revision", at=FLAGGED_AT + timedelta(minutes=1)
+    )
+    post_without_image = await in_review(
+        api.context, "post", at=FLAGGED_AT + timedelta(minutes=2)
+    )
+    chat_message = await in_review(
+        api.context, "chat_message", at=FLAGGED_AT + timedelta(minutes=3)
+    )
+
+    page = await api.listed(await api.staff())
+
+    assert page["items"] == [
+        _item(post_with_image),
+        _item(edit_with_image),
+        _item(post_without_image),
+        _item(chat_message),
+    ]
+    assert page["items"][0]["image_url"] == "/media/posts/abc.jpg"
+    assert page["items"][1]["image_url"] is None
+    assert page["items"][2]["image_url"] is None
+    assert page["items"][3]["image_url"] is None
 
 
 # --- deciding: criteris 3 i 6 --------------------------------------------------
@@ -731,6 +770,7 @@ def test_tg812_the_openapi_describes_the_queue_and_the_decision() -> None:
         "author",
         "flagged_at",
         "is_edit",
+        "image_url",
     }
     author = _schema_of(spec, item["properties"]["author"])
     assert set(author["required"]) == {"id", "display_name"}

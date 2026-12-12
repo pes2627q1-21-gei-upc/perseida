@@ -178,7 +178,12 @@ async def test_tg812_c2_page_walks_the_queue_without_duplicates_nor_gaps(
 
 @pytest.mark.parametrize(
     "kind",
-    (ContentKind.CHAT_MESSAGE, ContentKind.DIRECT_MESSAGE, ContentKind.POST),
+    (
+        ContentKind.CHAT_MESSAGE,
+        ContentKind.DIRECT_MESSAGE,
+        ContentKind.POST,
+        ContentKind.STORY,
+    ),
     ids=str,
 )
 async def test_tg812_c2_page_filters_by_content_type_across_pages(
@@ -286,3 +291,34 @@ async def test_tg812_c2_page_shows_the_newest_text_of_a_re_edited_revision(
     assert page.items == [current.item]
     assert current.item.text == "Segona edició de la publicació"
     assert current.item.is_edit is True
+
+
+async def test_tg812_c2_page_includes_image_path_only_for_new_post_with_image(
+    ctx: Env,  # noqa: F811
+) -> None:
+    post_with_image = await in_review(
+        ctx, "post", at=FLAGGED_AT, image_path="posts/abc.jpg"
+    )
+    edit_with_image = await in_review(
+        ctx, "revision", at=FLAGGED_AT + timedelta(minutes=1)
+    )
+    post_without_image = await in_review(
+        ctx, "post", at=FLAGGED_AT + timedelta(minutes=2)
+    )
+    chat_message = await in_review(
+        ctx, "chat_message", at=FLAGGED_AT + timedelta(minutes=3)
+    )
+
+    page = await reviews_of(ctx).page(None, START, 20)
+
+    assert page.items == [
+        post_with_image.item,
+        edit_with_image.item,
+        post_without_image.item,
+        chat_message.item,
+    ]
+    assert page.items[0].image_path == "posts/abc.jpg"
+    assert page.items[1].is_edit is True
+    assert page.items[1].image_path is None
+    assert page.items[2].image_path is None
+    assert page.items[3].image_path is None

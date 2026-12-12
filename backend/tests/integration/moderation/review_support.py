@@ -114,6 +114,7 @@ class InReview:
     text: str
     flagged_at: datetime
     category: str | None
+    image_path: str | None = None
 
     @property
     def item(self) -> ReviewItem:
@@ -129,6 +130,7 @@ class InReview:
             author_name="Ada",
             flagged_at=self.flagged_at,
             is_edit=self.target == "revision",
+            image_path=self.image_path,
         )
 
     @property
@@ -149,10 +151,12 @@ class InReview:
         )
 
 
-async def waiting(context: Env, target: str) -> uuid.UUID:
+async def waiting(
+    context: Env, target: str, *, image_path: str | None = None
+) -> uuid.UUID:
     """A content (or revision) waiting for the verdict of the worker."""
     if target == "post":
-        return (await _post(context)).id
+        return (await _post(context, image_path=image_path)).id
     if target == "revision":
         return (await _with_revision(context)).id
     return await _message(context, KIND[target], PENDING)
@@ -166,6 +170,7 @@ async def flag(
     at: datetime = FLAGGED_AT,
     category: str | None = CATEGORY,
     version: int | None = None,
+    image_path: str | None = None,
 ) -> InReview:
     """The worker flags the waiting version."""
     kind = KIND[target]
@@ -191,6 +196,7 @@ async def flag(
         text=content_text,
         flagged_at=at,
         category=category,
+        image_path=image_path if target == "post" else None,
     )
 
 
@@ -200,11 +206,19 @@ async def in_review(
     *,
     at: datetime = FLAGGED_AT,
     category: str | None = CATEGORY,
+    image_path: str | None = None,
 ) -> InReview:
     """A content in review; the outbox entry of a direct message is already closed,
     as the dispatcher leaves it."""
-    content_id = await waiting(context, target)
-    flagged = await flag(context, target, content_id, at=at, category=category)
+    content_id = await waiting(context, target, image_path=image_path)
+    flagged = await flag(
+        context,
+        target,
+        content_id,
+        at=at,
+        category=category,
+        image_path=image_path,
+    )
     if target == "direct_message":
         await context.execute(CLOSE_OUTBOX, at=CLOSED_AT, origin=ORIGIN, id=content_id)
     return flagged
