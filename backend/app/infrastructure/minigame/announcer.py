@@ -6,12 +6,14 @@ push notification reads well. The app draws them as cards from their kind.
 """
 
 import uuid
+from typing import Protocol
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.domain.direct_chat.models import DirectMessageKind
 from app.domain.minigame.models import Challenge
 from app.domain.shared.language import Language
-from app.domain.users.ports import UserRepository
+from app.domain.users.models import User
+from app.infrastructure.persistence.errors import database_errors
 
 CHALLENGE_TEXT = {
     Language.CA: "T'he reptat al minijoc d'astronomia!",
@@ -43,10 +45,16 @@ UNTIMED_TEXT = {
 }
 
 
+class UserReader(Protocol):
+    """Where the language of each player is read (the users repository)."""
+
+    async def get_by_id(self, user_id: uuid.UUID) -> User | None: ...
+
+
 class DirectChatChallengeAnnouncer:
     """``ChallengeAnnouncer`` that posts in the direct chat."""
 
-    def __init__(self, chat: DirectChatService, users: UserRepository) -> None:
+    def __init__(self, chat: DirectChatService, users: UserReader) -> None:
         self._chat = chat
         self._users = users
 
@@ -89,5 +97,9 @@ class DirectChatChallengeAnnouncer:
         )
 
     async def _language(self, user_id: uuid.UUID) -> Language:
-        user = await self._users.get_by_id(user_id)
+        # The service lets only ExternalServiceError pass once the challenge is
+        # stored, so the driver errors of the users repository are mapped here
+        # (review of PR #279, ADR-0018).
+        with database_errors():
+            user = await self._users.get_by_id(user_id)
         return user.preferred_language if user is not None else Language.CA

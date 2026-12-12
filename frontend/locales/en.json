@@ -398,7 +398,9 @@
       "userId": "User ID",
       "open": "Start conversation",
       "empty": "You have no conversations yet",
-      "unknownUser": "User"
+      "unknownUser": "User",
+      "minigameChallenge": "Astronomy minigame challenge",
+      "minigameResult": "Astronomy minigame result"
     },
     "room": {
       "loading": "Loading conversation",

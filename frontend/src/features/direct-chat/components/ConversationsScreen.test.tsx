@@ -139,7 +139,9 @@ describe('ConversationsScreen (TG-65 criteria 10, 11, 15, 16)', () => {
 
     expect(screen.getByText("Tu: Repte al minijoc d'astronomia")).toBeOnTheScreen();
     expect(screen.getByText("Resultat del minijoc d'astronomia")).toBeOnTheScreen();
-    expect(screen.queryByText('¡Te he retado al minijuego de astronomía!', { exact: false })).toBeNull();
+    expect(
+      screen.queryByText('¡Te he retado al minijuego de astronomía!', { exact: false }),
+    ).toBeNull();
   });
 
   it('TG-740 says the latest message was hidden by moderation', async () => {

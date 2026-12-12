@@ -398,7 +398,9 @@
       "userId": "Identificador de usuario",
       "open": "Iniciar conversación",
       "empty": "Aún no tienes conversaciones",
-      "unknownUser": "Usuario"
+      "unknownUser": "Usuario",
+      "minigameChallenge": "Reto en el minijuego de astronomía",
+      "minigameResult": "Resultado del minijuego de astronomía"
     },
     "room": {
       "loading": "Cargando conversación",

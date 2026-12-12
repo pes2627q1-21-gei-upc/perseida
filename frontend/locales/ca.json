@@ -398,7 +398,9 @@
       "userId": "Identificador d'usuari",
       "open": "Inicia conversa",
       "empty": "Encara no tens converses",
-      "unknownUser": "Usuari"
+      "unknownUser": "Usuari",
+      "minigameChallenge": "Repte al minijoc d'astronomia",
+      "minigameResult": "Resultat del minijoc d'astronomia"
     },
     "room": {
       "loading": "Carregant conversa",
