@@ -6,6 +6,7 @@ its own kind and the dispatcher, built in ``app.main``, picks by ``item.kind``.
 
 import uuid
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -17,6 +18,10 @@ from app.domain.moderation.models import (
 )
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.infrastructure.moderation.content_by_kind import ModeratedContentByKind
+
+if TYPE_CHECKING:
+    # Only in annotations (lazy in Python 3.14), as in ``tests/fakes/moderation``.
+    from app.domain.moderation.models import ModeratedRef
 
 NOW = datetime(2026, 12, 9, 18, 0, tzinfo=UTC)
 
@@ -40,7 +45,7 @@ class RecordingContent:
     ) -> None:
         self.applied.append((item, verdict))
 
-    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
+    async def outcome(self, ref: ModeratedRef) -> ContentOutcome | None:
         return ContentOutcome(author_id=self.author, status=ModerationStatus.APPROVED)
 
 
@@ -95,7 +100,7 @@ async def test_tg81_t6_outcome_goes_to_the_adapter_of_the_kind(
     # TG-81 (#712): who wrote the content and its effective status, by kind
     content, adapters = _by_kind()
 
-    outcome = await content.outcome(_item(kind))
+    outcome = await content.outcome(_item(kind).ref)
 
     assert outcome == ContentOutcome(
         author_id=adapters[kind].author, status=ModerationStatus.APPROVED

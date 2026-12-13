@@ -12,6 +12,7 @@ from pydantic import AwareDatetime
 from app.domain.moderation.models import (
     ContentKind,
     ContentOutcome,
+    ModeratedRef,
     ModerationTarget,
     QueueItem,
 )
@@ -40,5 +41,5 @@ class ModeratedContentByKind:
     ) -> None:
         await self._adapters[item.kind].apply(item, verdict, now=now, category=category)
 
-    async def outcome(self, item: QueueItem) -> ContentOutcome | None:
-        return await self._adapters[item.kind].outcome(item)
+    async def outcome(self, ref: ModeratedRef) -> ContentOutcome | None:
+        return await self._adapters[ref.kind].outcome(ref)

@@ -455,6 +455,8 @@
     "REPORTED_CONTENT_NOT_FOUND": "Este contenido ya no existe.",
     "CANNOT_REPORT_OWN_CONTENT": "No puedes denunciar tu propio contenido.",
     "REPORT_DETAILS_TOO_LONG": "Los detalles no pueden superar los 500 caracteres.",
+    "MODERATION_REVIEW_CONFLICT": "Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado.",
+    "MODERATION_REVIEW_NOT_FOUND": "Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista.",
     "SESSION_UNAVAILABLE": "No podemos comprobar tu sesión ahora mismo. Vuelve a intentarlo en un rato.",
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",

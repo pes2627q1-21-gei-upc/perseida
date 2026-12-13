@@ -95,7 +95,7 @@ class ModerationWorker:
 
     async def _tell_approved(self, item: QueueItem) -> None:
         try:
-            await self._listener.approved(item)
+            await self._listener.approved(item.ref)
         except Exception as error:
             logger.warning(
                 "approved content not announced: kind=%s content_id=%s error=%s",
@@ -106,7 +106,7 @@ class ModerationWorker:
 
     async def _tell_author(self, item: QueueItem) -> None:
         try:
-            await self._notifier.resolved(item)
+            await self._notifier.resolved(item.ref)
         except Exception as error:
             logger.warning(
                 "moderation status not told: kind=%s content_id=%s error=%s",
