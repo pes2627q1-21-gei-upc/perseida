@@ -103,7 +103,7 @@
     "title": "Your next achievements",
     "trophy": {
       "openHint": "Opens the description",
-      "pending": "Pending achievement"
+      "locked": "Locked badge: {{name}}. {{description}} {{current}} of {{goal}}"
     }
   },
   "admin": {

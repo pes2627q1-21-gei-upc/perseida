@@ -103,7 +103,7 @@
     "title": "Les teves properes fites",
     "trophy": {
       "openHint": "Obre la descripció",
-      "pending": "Fita pendent"
+      "locked": "Insígnia bloquejada: {{name}}. {{description}} {{current}} de {{goal}}"
     }
   },
   "admin": {

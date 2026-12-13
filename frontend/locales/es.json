@@ -103,7 +103,7 @@
     "title": "Tus próximos logros",
     "trophy": {
       "openHint": "Abre la descripción",
-      "pending": "Logro pendiente"
+      "locked": "Insignia bloqueada: {{name}}. {{description}} {{current}} de {{goal}}"
     }
   },
   "admin": {

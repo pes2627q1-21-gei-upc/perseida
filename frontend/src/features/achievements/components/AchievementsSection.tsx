@@ -3,17 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
-import { type Theme, touch, useTheme } from '../../../shared/theme';
+import { type Theme, useTheme } from '../../../shared/theme';
 import { GlassPanel, StatusPanel } from '../../../shared/ui';
 import type { Achievement } from '../api/getMyAchievements';
 import { useMyAchievements } from '../hooks/useMyAchievements';
+import { ACHIEVEMENT_CATEGORIES } from '../model/categoryProgress';
 import { AchievementDialog } from './AchievementDialog';
 import { AchievementTrophy } from './AchievementTrophy';
 
 /**
- * The badges of the profile (TG-59): a grid with one trophy per achievement of the catalogue,
- * in colour the ones the user has unlocked and as a grey padlock the ones still pending.
- * Pressing an unlocked trophy opens its window, where it can be shared. It only reads the
+ * The badges of the «Fites» tab (TG-59, TG-861): a list of the whole catalogue grouped by
+ * category, in colour the ones the user has unlocked and as a grey padlock the locked ones.
+ * Pressing an unlocked badge opens its window, where it can be shared. It only reads the
  * achievements; the progress is computed by the server (TG-58).
  */
 export function AchievementsSection() {
@@ -44,12 +45,27 @@ export function AchievementsSection() {
     content = (
       // On glass, not on the sky: the names stay legible over the orange of the sunset.
       <GlassPanel>
-        <View style={styles.grid}>
-          {data.map((achievement) => (
-            <View key={achievement.code} style={styles.cell}>
-              <AchievementTrophy achievement={achievement} onPress={setSelected} />
-            </View>
-          ))}
+        <View style={styles.list}>
+          {ACHIEVEMENT_CATEGORIES.map((category) => {
+            const ofCategory = data
+              .filter((item) => item.category === category)
+              .sort((a, b) => a.position - b.position);
+            if (ofCategory.length === 0) return null;
+            return (
+              <View key={category} style={styles.group}>
+                <Text accessibilityRole="header" style={styles.category}>
+                  {t(`achievements.category.${category}`)}
+                </Text>
+                {ofCategory.map((achievement) => (
+                  <AchievementTrophy
+                    key={achievement.code}
+                    achievement={achievement}
+                    onPress={setSelected}
+                  />
+                ))}
+              </View>
+            );
+          })}
         </View>
       </GlassPanel>
     );
@@ -73,8 +89,9 @@ function createStyles({ colors, spacing, typography }: Theme) {
   return StyleSheet.create({
     section: { width: '100%', gap: spacing.md },
     title: { ...typography.title, alignSelf: 'flex-start', color: colors.text.primary },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
-    cell: { width: touch.min * 2, alignItems: 'center' },
+    list: { gap: spacing.lg },
+    group: { gap: spacing.sm },
+    category: { ...typography.bodyStrong, color: colors.text.primary },
   });
 }
 // Stryker restore all
