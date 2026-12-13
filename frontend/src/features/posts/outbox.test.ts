@@ -131,7 +131,7 @@ describe('registerPostExecutors (TG-66)', () => {
     expect(error).toMatchObject({ code: 'POST_FORBIDDEN' });
   });
 
-  it.each(['post.create', 'post.update', 'post.delete'])(
+  it.each(['post.create', 'post.update'])(
     '%s invalidates the list of the posts of its event, like the hooks',
     (kind) => {
       const keys = executor(kind).invalidates(entry(kind, POST.id, { event_id: EVENT_ID }));
@@ -139,6 +139,14 @@ describe('registerPostExecutors (TG-66)', () => {
       expect(keys).toEqual([postKeys.list(EVENT_ID)]);
     },
   );
+
+  it('post.delete also reads the best photo of its event again, like the hook (TG-857)', () => {
+    const keys = executor('post.delete').invalidates(
+      entry('post.delete', POST.id, { event_id: EVENT_ID }),
+    );
+
+    expect(keys).toEqual([postKeys.list(EVENT_ID), postKeys.best(EVENT_ID)]);
+  });
 
   it.each(['post.update', 'post.delete'])(
     '%s puts the post as it is now on the server in the list of its event after a STALE_WRITE',
