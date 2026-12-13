@@ -2,7 +2,7 @@
 
 import json
 
-from app.domain.moderation.models import QueueItem
+from app.domain.moderation.models import ModeratedRef
 from app.domain.moderation.ports import ModeratedContent
 from app.domain.realtime.models import Frame, FrameType, direct_user_channel
 from app.domain.shared.moderation import ModerationStatus
@@ -22,15 +22,15 @@ class PubSubModerationStatusNotifier:
         self._content = content
         self._pubsub = pubsub
 
-    async def resolved(self, item: QueueItem) -> None:
-        outcome = await self._content.outcome(item)
+    async def resolved(self, ref: ModeratedRef) -> None:
+        outcome = await self._content.outcome(ref)
         if outcome is None or outcome.status is ModerationStatus.PENDING:
             return
         frame = Frame(
             type=FrameType.MODERATION_STATUS,
             payload={
-                "content_type": item.kind.value,
-                "content_id": str(item.content_id),
+                "content_type": ref.kind.value,
+                "content_id": str(ref.content_id),
                 "moderation_status": outcome.status.value,
             },
         )

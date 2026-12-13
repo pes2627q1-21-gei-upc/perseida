@@ -295,7 +295,13 @@ async def test_tg68_the_author_sees_her_pending_and_in_review_stories(
                 status=status,
             )
         )
-        for n, status in enumerate(ModerationStatus)
+        for n, status in enumerate(
+            (
+                ModerationStatus.PENDING,
+                ModerationStatus.IN_REVIEW,
+                ModerationStatus.APPROVED,
+            )
+        )
     ]
 
     visible = await story_repo.list_visible(event_id, author.id, NOW)

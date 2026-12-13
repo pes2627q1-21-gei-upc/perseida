@@ -176,7 +176,7 @@ async def test_tg839_a_deleted_story_has_nothing_to_moderate(
 
     assert await content.load(_item(story.id)) is None
     await content.apply(_item(story.id), Verdict.ALLOW, now=datetime.now(UTC))
-    assert await content.outcome(_item(story.id)) is None
+    assert await content.outcome(_item(story.id).ref) is None
 
 
 async def test_tg839_an_expired_story_is_not_evaluated_nor_resolved(
@@ -214,7 +214,7 @@ async def test_tg839_the_verdict_is_written_and_told_to_the_author(
     await content.apply(_item(story.id), verdict, now=datetime.now(UTC))
 
     assert await _status(factory, story.id) == expected.value
-    outcome = await content.outcome(_item(story.id))
+    outcome = await content.outcome(_item(story.id).ref)
     assert outcome is not None
     assert (outcome.author_id, outcome.status) == (story.author.id, expected)
     # Ja resolta: el worker no la torna a avaluar
@@ -254,7 +254,7 @@ async def test_tg839_a_pending_story_is_told_as_pending(
 ) -> None:
     story = await _story(factory)
 
-    outcome = await build_moderated_content(factory).outcome(_item(story.id))
+    outcome = await build_moderated_content(factory).outcome(_item(story.id).ref)
 
     assert outcome is not None
     assert outcome.status is ModerationStatus.PENDING

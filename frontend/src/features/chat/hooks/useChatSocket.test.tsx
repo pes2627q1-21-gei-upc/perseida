@@ -576,7 +576,7 @@ describe('tg81 useChatSocket: moderation status (TG-81)', () => {
   it.each([
     ['without content_id', { ...UPDATE, content_id: undefined }],
     ['with an unknown content_type', { ...UPDATE, content_type: 'event' }],
-    ['with an unknown status', { ...UPDATE, moderation_status: 'rejected' }],
+    ['with an unknown status', { ...UPDATE, moderation_status: 'archived' }],
   ])('tg81 moderation status: a moderation.status %s is ignored', async (_case, payload) => {
     await mountWithModeration();
 

@@ -11,6 +11,8 @@ POST_TEXT_EMPTY = "POST_TEXT_EMPTY"
 POST_TEXT_TOO_LONG = "POST_TEXT_TOO_LONG"
 POST_NOT_FOUND = "POST_NOT_FOUND"
 POST_FORBIDDEN = "POST_FORBIDDEN"
+# ConflictError (409): a rejected post can only be deleted (TG-812).
+POST_REJECTED = "POST_REJECTED"
 
 # Optional image of a post (TG-96); the rules are shared with the stories (TG-68).
 POST_IMAGE_MAX_BYTES = IMAGE_MAX_BYTES

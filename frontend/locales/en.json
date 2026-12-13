@@ -300,6 +300,36 @@
         "reactivated": "{{name}}'s account has been reactivated.",
         "reactivated_consonant": "{{name}}'s account has been reactivated."
       }
+    },
+    "moderation": {
+      "anonymous": "Anonymous",
+      "categoryLabel": "Category: {{category}}",
+      "editTag": "Edit",
+      "empty": "No content awaiting review.",
+      "image": "Image of the post under review",
+      "list": {
+        "label": "Moderation review list"
+      },
+      "loading": "Loading the review queue",
+      "more": "Load more",
+      "resolve": {
+        "approve": "Approve",
+        "name": "{{action}}: {{type}} by {{author}}",
+        "reject": "Reject"
+      },
+      "resolved": {
+        "approve": "Content approved and published.",
+        "reject": "Content rejected."
+      },
+      "retry": "Try again",
+      "retryHint": "Reload the review queue",
+      "title": "Moderation review",
+      "type": {
+        "chat_message": "Event chat",
+        "direct_message": "Direct message",
+        "label": "Content type",
+        "post": "Post"
+      }
     }
   },
   "apod": {
@@ -512,7 +542,10 @@
     "PHOTO_VOTE_OWN_POST": "You can't vote for your own photo.",
     "PHOTO_VOTE_NO_IMAGE": "This post has no photo.",
     "PHOTO_VOTE_WRONG_EVENT": "This photo is from another event.",
-    "STORY_NOT_FOUND": "This photo is no longer available."
+    "STORY_NOT_FOUND": "This photo is no longer available.",
+    "MODERATION_REVIEW_CONFLICT": "This content is no longer awaiting review: it was resolved, deleted or edited.",
+    "MODERATION_REVIEW_NOT_FOUND": "This content is no longer in the review queue. Reload the list.",
+    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it."
   },
   "events": {
     "category": {
@@ -1164,9 +1197,11 @@
   "moderation": {
     "status": {
       "pending": "Being checked",
-      "in_review": "Under review"
+      "in_review": "Under review",
+      "rejected": "Rejected"
     },
-    "onlyYou": "Only you can see it until it is approved"
+    "onlyYou": "Only you can see it until it is approved",
+    "onlyYouRejected": "Only you can see it"
   },
   "stories": {
     "viewer": {
