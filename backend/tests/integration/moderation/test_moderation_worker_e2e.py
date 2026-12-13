@@ -50,7 +50,10 @@ from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
 from app.main import build_approval_listener, build_moderated_content
 from tests.factories.events import make_event
-from tests.integration.moderation_queue_cleanup import queued_rows_removed
+from tests.integration.moderation_queue_cleanup import (
+    queued_rows_removed,
+    reviewed_rows_removed,
+)
 from tests.integration.test_post_repository import (  # noqa: F401
     _migrated,
     _preexisting_data_is_kept,
@@ -184,6 +187,7 @@ async def env(_migrated: None, tmp_path: Path) -> AsyncIterator[Env]:  # noqa: F
         )
         async with (
             queued_rows_removed(ContentKind.POST.value),
+            reviewed_rows_removed(),
             build_moderation_http() as http,
         ):
             yield Env(engine, http, tmp_path, redis)

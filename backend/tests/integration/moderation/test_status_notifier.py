@@ -1,11 +1,12 @@
 """The adapter that tells the author the verdict of her content (TG-81, 6/8, #712).
 
-``resolved(item)`` reads, once the worker has applied a verdict, the author and the
-effective status of the content (that of its pending revision, if it has one) and
-publishes the frame ``moderation.status`` on the internal channel of the author,
-``direct-user:<author id>``, with ``from`` None. It publishes nothing if the content
-no longer exists or if its effective status is ``pending`` again (the verdict was of
-an older version: the author edited it in between).
+``resolved(ref)`` (a ``ModeratedRef`` since TG-812) reads, once the worker has
+applied a verdict, the author and the effective status of the content (that of its
+pending revision, if it has one) and publishes the frame ``moderation.status`` on
+the internal channel of the author, ``direct-user:<author id>``, with ``from`` None.
+It publishes nothing if the content no longer exists or if its effective status is
+``pending`` again (the verdict was of an older version: the author edited it in
+between).
 
 Real PostgreSQL; the bus is the in-memory ``FakePubSub`` (the frame over a real
 WebSocket and Redis is checked in
@@ -127,7 +128,7 @@ async def test_tg81_status_a_resolved_message_is_told_to_its_author(
     message_id, author = await _message(env, kind, status)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(kind, message_id))
+    await _notifier(env, pubsub).resolved(_item(kind, message_id).ref)
 
     _assert_told(pubsub, author, kind, message_id, status)
 
@@ -140,7 +141,7 @@ async def test_tg81_status_a_resolved_post_is_told_to_its_author(
     post = await _post(env, moderation_status=status)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(POST, post.id))
+    await _notifier(env, pubsub).resolved(_item(POST, post.id).ref)
 
     _assert_told(pubsub, post.author.id, POST, post.id, status)
 
@@ -153,7 +154,7 @@ async def test_tg81_status_a_flagged_revision_tells_the_status_of_the_revision(
     post = await _with_revision(env, IN_REVIEW)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(POST, post.id, 2))
+    await _notifier(env, pubsub).resolved(_item(POST, post.id, 2).ref)
 
     _assert_told(pubsub, post.author.id, POST, post.id, IN_REVIEW)
 
@@ -163,7 +164,7 @@ async def test_tg81_status_an_allowed_revision_tells_approved(env: Env) -> None:
     post = await _post(env, moderation_status=APPROVED, version=2)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(POST, post.id, 2))
+    await _notifier(env, pubsub).resolved(_item(POST, post.id, 2).ref)
 
     _assert_told(pubsub, post.author.id, POST, post.id, APPROVED)
 
@@ -183,7 +184,7 @@ async def test_tg81_status_a_deleted_content_is_told_to_nobody(
     await env.execute(DELETE_CONTENT[kind], id=content_id)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(kind, content_id))
+    await _notifier(env, pubsub).resolved(_item(kind, content_id).ref)
 
     assert pubsub.published == []
 
@@ -193,7 +194,7 @@ async def test_tg81_status_an_unknown_content_is_told_to_nobody(env: Env) -> Non
     pubsub = FakePubSub()
 
     for kind in (POST, CHAT, DIRECT):
-        await _notifier(env, pubsub).resolved(_item(kind, uuid.uuid7()))
+        await _notifier(env, pubsub).resolved(_item(kind, uuid.uuid7()).ref)
 
     assert pubsub.published == []
 
@@ -206,7 +207,7 @@ async def test_tg81_status_a_verdict_of_an_older_post_version_is_told_to_nobody(
     post = await _post(env, version=2)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(POST, post.id, 1))
+    await _notifier(env, pubsub).resolved(_item(POST, post.id, 1).ref)
 
     assert pubsub.published == []
 
@@ -219,7 +220,7 @@ async def test_tg81_status_a_verdict_of_an_older_revision_is_told_to_nobody(
     post = await _with_revision(env, PENDING)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(POST, post.id, 1))
+    await _notifier(env, pubsub).resolved(_item(POST, post.id, 1).ref)
 
     assert pubsub.published == []
 
@@ -237,7 +238,7 @@ async def test_tg81_status_an_old_verdict_of_a_resolved_post_is_told_to_nobody(
         post = await _with_revision(env, IN_REVIEW)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(POST, post.id, 1))
+    await _notifier(env, pubsub).resolved(_item(POST, post.id, 1).ref)
 
     assert pubsub.published == []
 
@@ -250,7 +251,7 @@ async def test_tg81_status_a_pending_message_is_told_to_nobody(
     message_id, _ = await _message(env, kind, PENDING)
     pubsub = FakePubSub()
 
-    await _notifier(env, pubsub).resolved(_item(kind, message_id))
+    await _notifier(env, pubsub).resolved(_item(kind, message_id).ref)
 
     assert pubsub.published == []
 
@@ -265,7 +266,7 @@ async def test_tg81_t6_outcome_of_a_message_is_its_author_and_status(
 ) -> None:
     message_id, author = await _message(env, kind, status)
 
-    outcome = await env.content().outcome(_item(kind, message_id))
+    outcome = await env.content().outcome(_item(kind, message_id).ref)
 
     assert outcome == ContentOutcome(author_id=author, status=status)
 
@@ -276,7 +277,7 @@ async def test_tg81_t6_outcome_of_a_post_is_its_author_and_status(
 ) -> None:
     post = await _post(env, moderation_status=status)
 
-    outcome = await env.content().outcome(_item(POST, post.id))
+    outcome = await env.content().outcome(_item(POST, post.id).ref)
 
     assert outcome == ContentOutcome(author_id=post.author.id, status=status)
 
@@ -287,7 +288,7 @@ async def test_tg81_t6_outcome_of_a_post_with_a_revision_is_that_of_the_revision
     # the post stays approved; what was resolved is its edit
     post = await _with_revision(env, IN_REVIEW)
 
-    outcome = await env.content().outcome(_item(POST, post.id, 2))
+    outcome = await env.content().outcome(_item(POST, post.id, 2).ref)
 
     assert outcome == ContentOutcome(author_id=post.author.id, status=IN_REVIEW)
 
@@ -296,4 +297,4 @@ async def test_tg81_t6_outcome_of_a_post_with_a_revision_is_that_of_the_revision
 async def test_tg81_t6_outcome_of_a_content_that_does_not_exist_is_none(
     kind: ContentKind, env: Env
 ) -> None:
-    assert await env.content().outcome(_item(kind, uuid.uuid7())) is None
+    assert await env.content().outcome(_item(kind, uuid.uuid7()).ref) is None

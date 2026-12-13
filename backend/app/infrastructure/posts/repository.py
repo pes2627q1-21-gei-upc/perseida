@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Select, delete, or_, select, tuple_, update
+from sqlalchemy import ColumnElement, Select, and_, delete, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
@@ -119,13 +119,35 @@ class SqlPostRepository:
         # the row lock and then checks the conditions against the new row. Without
         # the version, two edits of version v would both write v + 1 and the queue
         # would keep one item for two texts.
+        # Concurrent moderation resolution (TG-812) changes moderation_status (or
+        # promotes pending_revision_text into text) without bumping version or
+        # updated_at, so edits (version > expected_version) guard against that too;
+        # verdict writes on the same version do not.
+        conditions: list[ColumnElement[bool]] = [
+            col(PostRow.id) == post.id,
+            col(PostRow.updated_at) <= post.updated_at,
+            col(PostRow.version) == expected_version,
+        ]
+        if post.version > expected_version:
+            if post.moderation_status is ModerationStatus.PENDING:
+                conditions.append(
+                    col(PostRow.moderation_status).in_(
+                        (
+                            ModerationStatus.PENDING.value,
+                            ModerationStatus.IN_REVIEW.value,
+                        )
+                    )
+                )
+            else:
+                conditions.append(
+                    and_(
+                        col(PostRow.moderation_status) == post.moderation_status.value,
+                        col(PostRow.text) == post.text,
+                    )
+                )
         statement = (
             update(PostRow)
-            .where(
-                col(PostRow.id) == post.id,
-                col(PostRow.updated_at) <= post.updated_at,
-                col(PostRow.version) == expected_version,
-            )
+            .where(*conditions)
             .values(
                 text=post.text,
                 edited_at=post.edited_at,

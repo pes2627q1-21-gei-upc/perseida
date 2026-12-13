@@ -300,6 +300,36 @@
         "reactivated": "Se ha reactivado la cuenta de {{name}}.",
         "reactivated_consonant": "Se ha reactivado la cuenta de {{name}}."
       }
+    },
+    "moderation": {
+      "anonymous": "Anónimo",
+      "categoryLabel": "Categoría: {{category}}",
+      "editTag": "Edición",
+      "empty": "No hay contenido pendiente de revisión.",
+      "image": "Imagen de la publicación en revisión",
+      "list": {
+        "label": "Lista de revisión de moderación"
+      },
+      "loading": "Cargando la cola de revisión",
+      "more": "Cargar más",
+      "resolve": {
+        "approve": "Aprueba",
+        "name": "{{action}}: {{type}} de {{author}}",
+        "reject": "Rechaza"
+      },
+      "resolved": {
+        "approve": "Contenido aprobado y publicado.",
+        "reject": "Contenido rechazado."
+      },
+      "retry": "Volver a intentarlo",
+      "retryHint": "Volver a cargar la cola de revisión",
+      "title": "Revisión de moderación",
+      "type": {
+        "chat_message": "Chat de evento",
+        "direct_message": "Mensaje directo",
+        "label": "Tipo de contenido",
+        "post": "Publicación"
+      }
     }
   },
   "apod": {
@@ -509,7 +539,10 @@
     "IMAGE_TOO_LARGE": "La imagen puede ocupar como máximo 5 MB.",
     "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato.",
     "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa.",
-    "STORY_NOT_FOUND": "Esta foto ya no está disponible."
+    "STORY_NOT_FOUND": "Esta foto ya no está disponible.",
+    "MODERATION_REVIEW_CONFLICT": "Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado.",
+    "MODERATION_REVIEW_NOT_FOUND": "Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista.",
+    "POST_REJECTED": "Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla."
   },
   "events": {
     "category": {
@@ -1149,9 +1182,11 @@
   "moderation": {
     "status": {
       "pending": "Se está evaluando",
-      "in_review": "En revisión"
+      "in_review": "En revisión",
+      "rejected": "Rechazado"
     },
-    "onlyYou": "Solo tú lo ves hasta que se apruebe"
+    "onlyYou": "Solo tú lo ves hasta que se apruebe",
+    "onlyYouRejected": "Solo tú lo ves"
   },
   "stories": {
     "viewer": {

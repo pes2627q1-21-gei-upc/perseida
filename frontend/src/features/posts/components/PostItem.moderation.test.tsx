@@ -28,12 +28,15 @@ jest.mock('phosphor-react-native', () => {
     ...jest.requireActual('phosphor-react-native'),
     HourglassMedium: icon('HourglassMedium'),
     Eye: icon('Eye'),
+    Prohibit: icon('Prohibit'),
   };
 });
 
 const PENDING = "S'està avaluant";
 const IN_REVIEW = 'En revisió';
+const REJECTED = 'Rebutjat';
 const ONLY_YOU = "Només tu el veus fins que s'aprovi";
+const ONLY_YOU_REJECTED = 'Només tu el veus';
 const HIDDEN = { includeHiddenElements: true };
 const icons = (name: string) => screen.queryAllByTestId(`icon-${name}`, HIDDEN);
 
@@ -49,8 +52,10 @@ async function renderItem(post: Post, own: boolean | undefined) {
 function expectNoStatus() {
   expect(screen.queryByText(PENDING, HIDDEN)).toBeNull();
   expect(screen.queryByText(IN_REVIEW, HIDDEN)).toBeNull();
+  expect(screen.queryByText(REJECTED, HIDDEN)).toBeNull();
   expect(icons('HourglassMedium')).toHaveLength(0);
   expect(icons('Eye')).toHaveLength(0);
+  expect(icons('Prohibit')).toHaveLength(0);
 }
 
 beforeEach(() => {
@@ -148,4 +153,30 @@ describe('tg81 PostItem: the status of her post is an element of its own (TG-81)
       expect(notes[0]).toHaveProp('accessible', true);
     },
   );
+});
+
+describe('tg812 PostItem: rejected post and rejected revision (TG-812)', () => {
+  it('tg812 post: her own rejected post shows «Rebutjat», hides Edit, and keeps Delete', async () => {
+    await renderItem(makePost(1, { moderation_status: 'rejected' }), true);
+
+    expect(screen.getByText(REJECTED, HIDDEN)).toBeTruthy();
+    expect(icons('Prohibit')).toHaveLength(1);
+    expect(screen.getByLabelText(`${REJECTED}. ${ONLY_YOU_REJECTED}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edita' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Esborra' })).toBeTruthy();
+  });
+
+  it('tg812 post: her own approved post with a rejected revision shows «Rebutjat» and keeps Edit', async () => {
+    const post = makePost(1, {
+      edited_at: '2026-11-18T10:00:00Z',
+      pending_revision: { text: 'Text nou', status: 'rejected' },
+    });
+    await renderItem(post, true);
+
+    expect(screen.getByText('Text nou')).toBeTruthy();
+    expect(screen.getByText(REJECTED, HIDDEN)).toBeTruthy();
+    expect(screen.getByLabelText(`${REJECTED}. ${ONLY_YOU_REJECTED}`)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edita' }));
+    expect(screen.getByLabelText('La teva publicació').props.value).toBe('Text nou');
+  });
 });
