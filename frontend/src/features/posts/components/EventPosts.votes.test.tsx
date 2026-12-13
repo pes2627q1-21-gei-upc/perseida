@@ -179,6 +179,23 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
     expect(screen.getByText('0 vots')).toBeTruthy();
   });
 
+  it('reads a refused vote out on Android and iOS too (TG-858)', async () => {
+    mockApi({
+      posts: () => page(makePost(2, { author: BRU, image_url: PHOTO })),
+      vote: () => problemResponse(422, 'PHOTO_VOTE_NO_IMAGE'),
+    });
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await renderPosts();
+    await waitFor(() => expect(chip(2)).toBeTruthy());
+
+    await fireEvent.press(chip(2));
+
+    const error = await screen.findByText('Aquesta publicació no té foto.');
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(announce).toHaveBeenCalledWith('Aquesta publicació no té foto.');
+  });
+
   it('highlights the best photo with its author and votes', async () => {
     const best = makePost(2, { author: BRU, image_url: PHOTO, votes_count: 3 });
     mockApi({ posts: () => page(best), best: () => jsonResponse({ post: best }) });

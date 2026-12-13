@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
@@ -184,6 +184,21 @@ describe('PostItem', () => {
         name: 'Només qui ha escrit aquesta publicació la pot editar o esborrar.',
       }),
     ).toBeOnTheScreen();
+  });
+
+  it('reads a failed delete out on Android and iOS too (TG-858)', async () => {
+    mockFetch(() => problemResponse(403, 'POST_FORBIDDEN'));
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await renderItem(makePost(1), true);
+    const message = 'Només qui ha escrit aquesta publicació la pot editar o esborrar.';
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Esborra' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Esborra' }));
+
+    const error = await screen.findByText(message);
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(announce).toHaveBeenCalledWith(message);
   });
 
   it('explains what edit and delete do to screen reader users (WCAG 2.5.3, 3.3.2)', async () => {

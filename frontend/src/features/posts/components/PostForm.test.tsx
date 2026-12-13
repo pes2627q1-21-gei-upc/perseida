@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { AppError } from '../../../shared/errors';
 import { POST_MAX_LENGTH, PostForm } from './PostForm';
@@ -124,6 +125,20 @@ describe('PostForm (create)', () => {
       'Aquest esdeveniment ja no existeix.',
     );
     expect(field().props.value).toBe('Hola');
+  });
+
+  it('reads a failure out on Android and iOS too (TG-858)', async () => {
+    const onSubmit = jest.fn().mockRejectedValue(serverError('EVENT_NOT_FOUND', 404));
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await render(<PostForm mode="create" onSubmit={onSubmit} />);
+    await type('Hola');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    const error = await screen.findByText('Aquest esdeveniment ja no existeix.');
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(announce).toHaveBeenCalledWith('Aquest esdeveniment ja no existeix.');
   });
 
   it('shows a too long text from the server next to the field, not as an alert', async () => {
