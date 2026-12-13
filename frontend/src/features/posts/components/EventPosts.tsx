@@ -104,6 +104,7 @@ export function EventPosts({ eventId }: { eventId: string }) {
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
+          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual
           style={[typography.body, { color: colors.state.danger }]}
         >
           {nextPageError}

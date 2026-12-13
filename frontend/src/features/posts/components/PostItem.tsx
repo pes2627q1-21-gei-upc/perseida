@@ -200,6 +200,7 @@ export function PostItem({ eventId, post, own }: Props) {
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
+          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual
           style={[typography.body, { color: colors.state.danger }]}
         >
           {removeError}
