@@ -357,7 +357,7 @@ describe('ProfileScreen (TG-385 #517)', () => {
     expect(screen.queryByText('fr')).not.toBeOnTheScreen();
   });
 
-  it('shows the achievement cards (TG-57) and the trophies (TG-59), and no «coming soon» slot is left (TG-62)', async () => {
+  it('TG-861: leaves the achievements and the badges to «Fites», with no «coming soon» slot (TG-62)', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
 
     await renderProfile();
@@ -366,9 +366,9 @@ describe('ProfileScreen (TG-385 #517)', () => {
       expect(screen.getByText('Àlex García')).toBeOnTheScreen();
     });
 
-    expect(screen.getByText('achievement-progress-section')).toBeOnTheScreen();
+    expect(screen.queryByText('achievement-progress-section')).not.toBeOnTheScreen();
     expect(screen.queryByRole('header', { name: "Ratxa d'observació" })).not.toBeOnTheScreen();
-    expect(screen.getByText('achievements-section')).toBeOnTheScreen();
+    expect(screen.queryByText('achievements-section')).not.toBeOnTheScreen();
     expect(screen.queryByText(/fites i assoliments/i)).not.toBeOnTheScreen();
     // The followers slot is real now (TG-62): no header of a slot and no «coming soon» badge.
     expect(screen.queryByRole('header', { name: 'Seguidors' })).not.toBeOnTheScreen();
