@@ -36,6 +36,16 @@ class FollowAccounts(Protocol):
         ...
 
 
+class FollowerNotifier(Protocol):
+    """Tells a user that someone started following them (TG-876)."""
+
+    async def new_follower(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> None:
+        """Best effort: never raises."""
+        ...
+
+
 class FollowRepository(Protocol):
     """Durable storage of the follows (PostgreSQL).
 
