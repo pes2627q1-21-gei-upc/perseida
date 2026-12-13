@@ -111,6 +111,36 @@
     "main": {
       "label": "Contingut del panell"
     },
+    "moderation": {
+      "anonymous": "Anònim",
+      "categoryLabel": "Categoria: {{category}}",
+      "editTag": "Edició",
+      "empty": "No hi ha contingut pendent de revisió.",
+      "image": "Imatge de la publicació en revisió",
+      "list": {
+        "label": "Llista de revisió de moderació"
+      },
+      "loading": "Carregant la cua de revisió",
+      "more": "Carrega'n més",
+      "resolve": {
+        "approve": "Aprova",
+        "name": "{{action}}: {{type}} de {{author}}",
+        "reject": "Rebutja"
+      },
+      "resolved": {
+        "approve": "Contingut aprovat i publicat.",
+        "reject": "Contingut rebutjat."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la cua de revisió",
+      "title": "Revisió de moderació",
+      "type": {
+        "chat_message": "Xat d'esdeveniment",
+        "direct_message": "Missatge directe",
+        "label": "Tipus de contingut",
+        "post": "Publicació"
+      }
+    },
     "noAccess": {
       "message": "El teu compte no té permís per entrar al panell d'administració.",
       "title": "Sense accés"
@@ -457,6 +487,9 @@
     "REPORTED_CONTENT_NOT_FOUND": "Aquest contingut ja no existeix.",
     "CANNOT_REPORT_OWN_CONTENT": "No pots denunciar el teu propi contingut.",
     "REPORT_DETAILS_TOO_LONG": "Els detalls no poden passar de 500 caràcters.",
+    "MODERATION_REVIEW_CONFLICT": "Aquest contingut ja no està pendent de revisió: s'ha resolt, esborrat o editat.",
+    "MODERATION_REVIEW_NOT_FOUND": "Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista.",
+    "POST_REJECTED": "Aquesta publicació s'ha rebutjat i no es pot editar; només la pots esborrar.",
     "SESSION_UNAVAILABLE": "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.",
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
@@ -1019,9 +1052,11 @@
   "moderation": {
     "status": {
       "pending": "S'està avaluant",
-      "in_review": "En revisió"
+      "in_review": "En revisió",
+      "rejected": "Rebutjat"
     },
-    "onlyYou": "Només tu el veus fins que s'aprovi"
+    "onlyYou": "Només tu el veus fins que s'aprovi",
+    "onlyYouRejected": "Només tu el veus"
   },
   "reports": {
     "dialog": {

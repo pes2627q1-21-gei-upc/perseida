@@ -21,14 +21,20 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from app.domain.moderation.models import ContentKind, QueueItem
 from app.domain.posts.errors import POST_NOT_FOUND
 from app.domain.posts.models import Post, PostAuthor
 from app.domain.shared.errors import NotFoundError, StaleWriteError
+from app.domain.shared.moderation import ModerationStatus, ReviewDecision, Verdict
 from app.domain.users.models import User
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
-from tests.integration.moderation_queue_cleanup import queued_rows_removed
+from app.main import build_moderated_content, build_moderation_reviews
+from tests.integration.moderation_queue_cleanup import (
+    queued_rows_removed,
+    reviewed_rows_removed,
+)
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
@@ -379,3 +385,75 @@ async def test_tg66_posts_without_client_id_never_collide(
 
     assert first.id != second.id
     assert await repo.get_by_id(second.id) is not None
+
+
+@pytest.mark.parametrize(
+    ("decision", "expected_status"),
+    [
+        (ReviewDecision.REJECT, ModerationStatus.REJECTED),
+        (ReviewDecision.APPROVE, ModerationStatus.APPROVED),
+    ],
+    ids=["reject", "approve"],
+)
+async def test_tg812_update_rejects_stale_edit_after_moderation_review_resolves(
+    repo: SqlPostRepository,
+    stored: Post,
+    engine: AsyncEngine,
+    sessions: async_sessionmaker[AsyncSession],
+    decision: ReviewDecision,
+    expected_status: ModerationStatus,
+) -> None:
+    # 1. Put the stored post (v1) into in_review and read it for editing.
+    moderator = await _author(sessions)
+    async with reviewed_rows_removed():
+        await build_moderated_content(sessions).apply(
+            QueueItem(
+                id=1,
+                kind=ContentKind.POST,
+                content_id=stored.id,
+                version=stored.version,
+                attempts=0,
+                next_attempt_at=NOW,
+            ),
+            Verdict.FLAGGED,
+            now=NOW,
+        )
+        async with engine.connect() as connection:
+            review_id = await connection.scalar(
+                text(
+                    "SELECT id FROM moderation_review"
+                    " WHERE content_id = :id AND version = :version"
+                ),
+                {"id": stored.id, "version": stored.version},
+            )
+        assert review_id is not None
+
+        post = await repo.get_by_id(stored.id)
+        assert post is not None
+        assert post.moderation_status is ModerationStatus.IN_REVIEW
+        assert post.version == 1
+        updated = post.submit_edit(
+            "Edició concurrent sobre versió en revisió",
+            at=NOW + timedelta(minutes=1),
+        )
+
+        # 2. Before repo.update runs, the moderator resolves the review
+        #    (changes moderation_status without changing version or updated_at).
+        await build_moderation_reviews(sessions).resolve(
+            review_id,
+            decision,
+            moderator_id=moderator.id,
+            now=NOW + timedelta(minutes=2),
+        )
+
+        # 3. Updating from expected_version=1 must fail with StaleWriteError and
+        #    preserve the resolved status in the database.
+        with pytest.raises(StaleWriteError) as error:
+            await repo.update(updated, expected_version=1)
+
+        assert error.value.code == "STALE_WRITE"
+        current = await repo.get_by_id(stored.id)
+        assert current is not None
+        assert current.moderation_status is expected_status
+        assert current.version == 1
+        assert current.text == stored.text

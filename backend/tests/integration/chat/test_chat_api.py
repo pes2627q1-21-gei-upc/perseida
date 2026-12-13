@@ -1154,7 +1154,8 @@ async def test_tg81_t5_rooms_give_the_others_the_last_approved_message(
 
 # --- TG-81 (#712): every message tells its moderation state ----------------------
 
-STATUSES = {"pending", "in_review", "approved"}
+# TG-812: a moderator can reject what is in review.
+STATUSES = {"pending", "in_review", "approved", "rejected"}
 
 
 def _statuses(messages: list[dict[str, Any]]) -> dict[str, str]:

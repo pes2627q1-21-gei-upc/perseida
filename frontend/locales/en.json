@@ -111,6 +111,36 @@
     "main": {
       "label": "Panel content"
     },
+    "moderation": {
+      "anonymous": "Anonymous",
+      "categoryLabel": "Category: {{category}}",
+      "editTag": "Edit",
+      "empty": "No content awaiting review.",
+      "image": "Image of the post under review",
+      "list": {
+        "label": "Moderation review list"
+      },
+      "loading": "Loading the review queue",
+      "more": "Load more",
+      "resolve": {
+        "approve": "Approve",
+        "name": "{{action}}: {{type}} by {{author}}",
+        "reject": "Reject"
+      },
+      "resolved": {
+        "approve": "Content approved and published.",
+        "reject": "Content rejected."
+      },
+      "retry": "Try again",
+      "retryHint": "Reload the review queue",
+      "title": "Moderation review",
+      "type": {
+        "chat_message": "Event chat",
+        "direct_message": "Direct message",
+        "label": "Content type",
+        "post": "Post"
+      }
+    },
     "noAccess": {
       "message": "Your account doesn't have permission to open the admin panel.",
       "title": "No access"
@@ -457,6 +487,9 @@
     "REPORTED_CONTENT_NOT_FOUND": "This content no longer exists.",
     "CANNOT_REPORT_OWN_CONTENT": "You cannot report your own content.",
     "REPORT_DETAILS_TOO_LONG": "Details cannot be longer than 500 characters.",
+    "MODERATION_REVIEW_CONFLICT": "This content is no longer awaiting review: it was resolved, deleted or edited.",
+    "MODERATION_REVIEW_NOT_FOUND": "This content is no longer in the review queue. Reload the list.",
+    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it.",
     "SESSION_UNAVAILABLE": "We can't check your session right now. Please try again in a while.",
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
@@ -1019,9 +1052,11 @@
   "moderation": {
     "status": {
       "pending": "Being checked",
-      "in_review": "Under review"
+      "in_review": "Under review",
+      "rejected": "Rejected"
     },
-    "onlyYou": "Only you can see it until it is approved"
+    "onlyYou": "Only you can see it until it is approved",
+    "onlyYouRejected": "Only you can see it"
   },
   "reports": {
     "dialog": {

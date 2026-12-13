@@ -1,11 +1,15 @@
-"""Wiring of the moderation worker (TG-81)."""
+"""Wiring of the moderation worker (TG-81) and of the human review (TG-812)."""
 
 import logging
 from pathlib import Path
+from typing import Annotated
 
 import httpx
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.requests import HTTPConnection
 
+from app.application.moderation.review_service import ModerationReviewService
 from app.application.moderation.worker import ModerationWorker
 from app.domain.moderation.ports import (
     ApprovedContentListener,
@@ -49,3 +53,14 @@ def build_moderation_worker(
         listener=listener,
         notifier=notifier,
     )
+
+
+def get_moderation_review_service(conn: HTTPConnection) -> ModerationReviewService:
+    # Built in the lifespan, with the listener and the notifier of the worker.
+    service: ModerationReviewService = conn.app.state.moderation_review_service
+    return service
+
+
+ModerationReviewServiceDep = Annotated[
+    ModerationReviewService, Depends(get_moderation_review_service)
+]

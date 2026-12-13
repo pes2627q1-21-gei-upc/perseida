@@ -111,6 +111,36 @@
     "main": {
       "label": "Contenido del panel"
     },
+    "moderation": {
+      "anonymous": "Anónimo",
+      "categoryLabel": "Categoría: {{category}}",
+      "editTag": "Edición",
+      "empty": "No hay contenido pendiente de revisión.",
+      "image": "Imagen de la publicación en revisión",
+      "list": {
+        "label": "Lista de revisión de moderación"
+      },
+      "loading": "Cargando la cola de revisión",
+      "more": "Cargar más",
+      "resolve": {
+        "approve": "Aprueba",
+        "name": "{{action}}: {{type}} de {{author}}",
+        "reject": "Rechaza"
+      },
+      "resolved": {
+        "approve": "Contenido aprobado y publicado.",
+        "reject": "Contenido rechazado."
+      },
+      "retry": "Volver a intentarlo",
+      "retryHint": "Volver a cargar la cola de revisión",
+      "title": "Revisión de moderación",
+      "type": {
+        "chat_message": "Chat de evento",
+        "direct_message": "Mensaje directo",
+        "label": "Tipo de contenido",
+        "post": "Publicación"
+      }
+    },
     "noAccess": {
       "message": "Tu cuenta no tiene permiso para entrar al panel de administración.",
       "title": "Sin acceso"
@@ -457,6 +487,9 @@
     "REPORTED_CONTENT_NOT_FOUND": "Este contenido ya no existe.",
     "CANNOT_REPORT_OWN_CONTENT": "No puedes denunciar tu propio contenido.",
     "REPORT_DETAILS_TOO_LONG": "Los detalles no pueden superar los 500 caracteres.",
+    "MODERATION_REVIEW_CONFLICT": "Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado.",
+    "MODERATION_REVIEW_NOT_FOUND": "Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista.",
+    "POST_REJECTED": "Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla.",
     "SESSION_UNAVAILABLE": "No podemos comprobar tu sesión ahora mismo. Vuelve a intentarlo en un rato.",
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
@@ -1019,9 +1052,11 @@
   "moderation": {
     "status": {
       "pending": "Se está evaluando",
-      "in_review": "En revisión"
+      "in_review": "En revisión",
+      "rejected": "Rechazado"
     },
-    "onlyYou": "Solo tú lo ves hasta que se apruebe"
+    "onlyYou": "Solo tú lo ves hasta que se apruebe",
+    "onlyYouRejected": "Solo tú lo ves"
   },
   "reports": {
     "dialog": {
