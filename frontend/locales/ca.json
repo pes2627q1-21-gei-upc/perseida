@@ -539,6 +539,9 @@
     "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
     "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
     "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella.",
+    "PHOTO_VOTE_OWN_POST": "No pots votar la teva pròpia foto.",
+    "PHOTO_VOTE_NO_IMAGE": "Aquesta publicació no té foto.",
+    "PHOTO_VOTE_WRONG_EVENT": "Aquesta foto és d'un altre esdeveniment.",
     "STORY_NOT_FOUND": "Aquesta foto ja no està disponible.",
     "MODERATION_REVIEW_CONFLICT": "Aquest contingut ja no està pendent de revisió: s'ha resolt, esborrat o editat.",
     "MODERATION_REVIEW_NOT_FOUND": "Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista.",
@@ -939,6 +942,18 @@
       "retry": "Torna-ho a provar",
       "retryHint": "Torna a carregar les publicacions",
       "title": "Publicacions"
+    },
+    "vote": {
+      "label": "Vota",
+      "count_one": "{{count}} vot",
+      "count_other": "{{count}} vots"
+    },
+    "best": {
+      "title": "Millor foto",
+      "caption_one": "De {{author}} · {{count}} vot",
+      "caption_other": "De {{author}} · {{count}} vots",
+      "error": "No s'ha pogut carregar la millor foto.",
+      "retry": "Torna a carregar la millor foto"
     }
   },
   "quiz": {

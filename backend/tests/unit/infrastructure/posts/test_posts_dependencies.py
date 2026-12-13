@@ -9,10 +9,15 @@ from unittest.mock import MagicMock
 import pytest
 from starlette.requests import HTTPConnection
 
+from app.application.posts.photo_vote_service import PhotoVoteService
 from app.application.posts.post_service import PostService
 from app.application.shared.errors import RateLimitedError
 from app.infrastructure.posts.config import PostsSettings
-from app.infrastructure.posts.dependencies import get_post_service, get_posts_settings
+from app.infrastructure.posts.dependencies import (
+    get_photo_vote_service,
+    get_post_service,
+    get_posts_settings,
+)
 
 
 class RecordingRedis:
@@ -65,3 +70,9 @@ async def test_tg645_service_limits_writes_with_the_posts_counter() -> None:
 def test_tg96_images_are_kept_in_the_media_folder_of_the_api_by_default() -> None:
     # The Compose mounts the media_data volume at /app/media, the API working dir.
     assert PostsSettings(_env_file=None).media_root == Path("media")
+
+
+def test_tg67_the_photo_vote_service_is_built_over_the_session_factory() -> None:
+    service = get_photo_vote_service(_conn(RecordingRedis(count=0)))
+
+    assert isinstance(service, PhotoVoteService)

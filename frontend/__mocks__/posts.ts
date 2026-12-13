@@ -12,6 +12,9 @@ export function makePost(n: number, overrides: Record<string, unknown> = {}) {
     image_url: null,
     moderation_status: 'approved' as const,
     pending_revision: null,
+    // Vote for the best photo (TG-67).
+    votes_count: 0,
+    voted_by_me: false,
     ...overrides,
   };
 }

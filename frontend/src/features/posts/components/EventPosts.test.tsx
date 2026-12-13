@@ -50,6 +50,8 @@ function mockApi(posts: (call: Call) => Response | Promise<Response>) {
       body: text ? JSON.parse(text) : undefined,
     };
     if (call.url.pathname === '/api/users/me') return jsonResponse(ME);
+    // The best photo (TG-67) has its own tests: here no photo has votes.
+    if (call.url.pathname.endsWith('/best-photo')) return jsonResponse({ post: null });
     calls.push(call);
     return posts(call);
   });

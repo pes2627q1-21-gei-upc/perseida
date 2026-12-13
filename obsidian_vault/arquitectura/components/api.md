@@ -185,6 +185,16 @@ APOD (TG-46): `NASA_API_KEY` (obligatòria, secret; sense ella l'API no arrenca;
 
 Tots demanen sessió (`CurrentSessionDep`) i tots els errors són `application/problem+json`. Els dos de `/api/events/{event_id}/posts` també poden rebre el 429 `RATE_LIMITED` del proxy (el bloc `/api/events/` de `rate-limit.conf`); `PATCH` i `DELETE` de `/api/posts/` tenen un límit per usuària a l'API (TG-645): 10 edicions o esborrats per finestra fixa de 60 s, amb un sol comptador per a tots dos (`POSTS_WRITE_RATE_LIMIT`, `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). `PostService` el comprova abans de buscar la publicació, amb el port `PostWriteRateLimiter` i el `RedisSendRateLimiter` del xat (clau `ratelimit:posts:{user_id}`), i respon 429 `RATE_LIMITED`. No va al proxy perquè el NAT de la UPC amaga la IP del client i un límit per IP hi seria global (TG-643). Si [[redis]] no respon, deixa passar la petició i en registra un avís ([[0005-redis-nomes-com-a-cache-lazy]]). `RateLimitedError` i el codi `RATE_LIMITED` són a `app.application.shared` perquè els comparteixen el xat i les publicacions. Regles, taula i cursor a [[model-de-domini#Publicacions d'esdeveniment (implementat)]].
 
+**Vot de la millor foto (TG-67):** cada persona té un vot per esdeveniment entre les publicacions amb foto, i totes les respostes de publicacions porten `votes_count` i `voted_by_me` (també el `current` dels 409).
+
+| Endpoint | Comportament |
+|---|---|
+| `PUT /api/events/{event_id}/photo-vote` | Cos `{post_id}`. Desa el vot de la sessió; si en tenia un altre en l'esdeveniment, s'hi mou. 204, 404 `EVENT_NOT_FOUND` o `POST_NOT_FOUND` (també una publicació oculta), 422 `PHOTO_VOTE_OWN_POST`, `PHOTO_VOTE_NO_IMAGE` o `PHOTO_VOTE_WRONG_EVENT` |
+| `DELETE /api/events/{event_id}/photo-vote` | Retira el vot; si no n'hi havia, no fa res. 204, 404 `EVENT_NOT_FOUND` |
+| `GET /api/events/{event_id}/best-photo` | `{post}` amb la foto més votada (la més antiga si hi ha empat) i els seus vots, o `{post: null}` si cap no en té. 404 `EVENT_NOT_FOUND` |
+
+Taula `photo_votes` amb clau primària (esdeveniment, usuari), de manera que un vot nou substitueix l'anterior en una sola sentència (`ON CONFLICT DO UPDATE`). Esborrar la publicació, l'esdeveniment o l'usuari n'esborra els vots (`ON DELETE CASCADE`); les publicacions ocultes per moderació conserven les files però no compten. `PhotoVoteService` i `SqlPhotoVoteRepository` són dins del mòdul de publicacions.
+
 **Imatges de les publicacions (TG-96, [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]):** totes les respostes de publicacions porten `image_url`: `/media/posts/<uuid>.jpg` o `.png`, relativa al mateix domini, o `null`. La serveix [[nginx-proxy-manager]] des del volum `media_data`, que l'API munta a `/app/media` (`MEDIA_ROOT`, per defecte `media`). El router llegeix el cos a mà (`_read_new_post`): *multipart* si el `Content-Type` ho diu, si no JSON amb els mateixos errors de validació que abans. L'OpenAPI descriu els dos tipus de cos amb `openapi_extra`. Del formulari només es llegeixen 5 MB + 1 byte de la imatge. El proxy talla els cossos de més de 6 MB amb 413.
 
 ## Publicacions de 24 h (TG-68)

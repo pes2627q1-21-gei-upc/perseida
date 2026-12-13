@@ -539,6 +539,9 @@
     "IMAGE_TOO_LARGE": "La imagen puede ocupar como máximo 5 MB.",
     "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato.",
     "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa.",
+    "PHOTO_VOTE_OWN_POST": "No puedes votar tu propia foto.",
+    "PHOTO_VOTE_NO_IMAGE": "Esta publicación no tiene foto.",
+    "PHOTO_VOTE_WRONG_EVENT": "Esta foto es de otro evento.",
     "STORY_NOT_FOUND": "Esta foto ya no está disponible.",
     "MODERATION_REVIEW_CONFLICT": "Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado.",
     "MODERATION_REVIEW_NOT_FOUND": "Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista.",
@@ -939,6 +942,18 @@
       "retry": "Reintentar",
       "retryHint": "Vuelve a cargar las publicaciones",
       "title": "Publicaciones"
+    },
+    "vote": {
+      "label": "Vota",
+      "count_one": "{{count}} voto",
+      "count_other": "{{count}} votos"
+    },
+    "best": {
+      "title": "Mejor foto",
+      "caption_one": "De {{author}} · {{count}} voto",
+      "caption_other": "De {{author}} · {{count}} votos",
+      "error": "No se ha podido cargar la mejor foto.",
+      "retry": "Vuelve a cargar la mejor foto"
     }
   },
   "quiz": {

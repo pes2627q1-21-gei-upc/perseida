@@ -23,6 +23,8 @@ import {
 export const postKeys = {
   all: ['posts'] as const,
   list: (eventId: string) => [...postKeys.all, 'list', eventId] as const,
+  /** The most voted photo of the event (TG-67). */
+  best: (eventId: string) => [...postKeys.all, 'best', eventId] as const,
 };
 
 // One retry, and only when the error is transient (network, 408, 429, 5xx).
@@ -151,6 +153,9 @@ export function useDeletePost(eventId: string) {
         changePosts(client, eventId, (items) => items.filter((post) => post.id !== postId));
       return deleted;
     },
-    onSuccess: whenSent(invalidate),
+    // The deleted post may be the best photo of the event (review of PR #286).
+    onSuccess: whenSent(() =>
+      Promise.all([invalidate(), client.invalidateQueries({ queryKey: postKeys.best(eventId) })]),
+    ),
   });
 }

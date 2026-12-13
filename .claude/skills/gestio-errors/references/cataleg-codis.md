@@ -148,6 +148,16 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 
 Textos de `POST_REJECTED` (TG-812) aprovats per la persona responsable (08/12/2026).
 
+## Codis del vot de la millor foto (TG-67)
+
+Proposta pendent d'aprovació a la review. `EVENT_NOT_FOUND` i `POST_NOT_FOUND` són els de les publicacions.
+
+| Code | Status | Classe | Recuperable | ca | es | en | Origen |
+|---|---|---|---|---|---|---|---|
+| `PHOTO_VOTE_OWN_POST` | 422 | `BusinessRuleViolation` | No | No pots votar la teva pròpia foto. | No puedes votar tu propia foto. | You can't vote for your own photo. | domain/posts |
+| `PHOTO_VOTE_NO_IMAGE` | 422 | `BusinessRuleViolation` | No | Aquesta publicació no té foto. | Esta publicación no tiene foto. | This post has no photo. | domain/posts |
+| `PHOTO_VOTE_WRONG_EVENT` | 422 | `BusinessRuleViolation` | No | Aquesta foto és d'un altre esdeveniment. | Esta foto es de otro evento. | This photo is from another event. | domain/posts |
+
 ## Codis de les escriptures sense connexió (TG-66)
 
 Codi aprovat per Raquel (04/12/2026, TG-66) i textos ca/es/en, els dels locales, el 08/12/2026 (review de la PR #272: l'error també pot sortir amb connexió). El problem+json porta l'extensió `current`: el recurs tal com és ara, amb el mateix esquema que la resposta del GET (`PostStaleWriteProblem`, `OutingStaleWriteProblem` a l'OpenAPI).

@@ -113,6 +113,7 @@ from app.infrastructure.posts.moderated_content import (
     ReviewablePosts,
     SqlModeratedPosts,
 )
+from app.infrastructure.posts.photo_votes_router import router as photo_votes_router
 from app.infrastructure.posts.router import router as posts_router
 from app.infrastructure.push.config import PushSettings
 from app.infrastructure.push.dependencies import build_push_sender, close_push_sender
@@ -459,6 +460,7 @@ def create_app() -> FastAPI:
     app.include_router(outings_router, prefix="/api")
     app.include_router(posts_router, prefix="/api")
     app.include_router(stories_router, prefix="/api")
+    app.include_router(photo_votes_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
     app.include_router(reports_admin_router, prefix="/api")
     app.include_router(moderation_reviews_admin_router, prefix="/api")
