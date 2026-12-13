@@ -13,15 +13,35 @@ _NEW_FOLLOWER = {
     Language.EN: ("New follower", "{name} started following you.", "Someone"),
 }
 
+_PHOTO_VOTE = {
+    Language.CA: ("Nou vot", "{name} ha votat la teva foto.", "Algú"),
+    Language.ES: ("Nuevo voto", "{name} ha votado tu foto.", "Alguien"),
+    Language.EN: ("New vote", "{name} voted for your photo.", "Someone"),
+}
+
+
+def _notice(
+    texts: tuple[str, str, str], name: str | None, data: dict[str, str]
+) -> PushNotification:
+    title, body, someone = texts
+    return PushNotification(
+        title=title,
+        body=body.format(name=(name or "").strip() or someone),
+        data=data,
+    )
+
 
 def build_new_follower(
     follower_id: uuid.UUID, follower_name: str | None, language: Language
 ) -> PushNotification:
     """The push of a new follower; tapping it opens the follower's profile."""
-    title, body, someone = _NEW_FOLLOWER[language]
-    name = (follower_name or "").strip() or someone
-    return PushNotification(
-        title=title,
-        body=body.format(name=name),
-        data={"type": "new_follower", "user_id": str(follower_id)},
-    )
+    data = {"type": "new_follower", "user_id": str(follower_id)}
+    return _notice(_NEW_FOLLOWER[language], follower_name, data)
+
+
+def build_photo_vote(
+    event_id: uuid.UUID, voter_name: str | None, language: Language
+) -> PushNotification:
+    """The push of a vote to a photo; tapping it opens the event of the photo."""
+    data = {"type": "photo_vote", "event_id": str(event_id)}
+    return _notice(_PHOTO_VOTE[language], voter_name, data)

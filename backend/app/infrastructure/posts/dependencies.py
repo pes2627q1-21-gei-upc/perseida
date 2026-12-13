@@ -6,12 +6,18 @@ from starlette.requests import HTTPConnection
 
 from app.application.posts.photo_vote_service import PhotoVoteService
 from app.application.posts.post_service import PostService
+from app.domain.posts.ports import PhotoVoteNotifier
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.images.image_store import LocalImageStore
+from app.infrastructure.notifications.repository import (
+    SqlNotificationPreferenceRepository,
+)
 from app.infrastructure.posts.config import PostsSettings
 from app.infrastructure.posts.photo_vote_repository import SqlPhotoVoteRepository
+from app.infrastructure.posts.push_notifier import FcmPhotoVoteNotifier
 from app.infrastructure.posts.repository import SqlPostRepository
+from app.infrastructure.users.repository import SqlUserRepository
 
 
 @lru_cache
@@ -52,3 +58,21 @@ def get_photo_vote_service(conn: HTTPConnection) -> PhotoVoteService:
 
 
 PhotoVoteServiceDep = Annotated[PhotoVoteService, Depends(get_photo_vote_service)]
+
+
+def get_photo_vote_notifier(conn: HTTPConnection) -> PhotoVoteNotifier | None:
+    # Without a push service (an app built without its lifespan) nobody is told.
+    push_service = getattr(conn.app.state, "push_service", None)
+    if push_service is None:
+        return None
+    factory = conn.app.state.session_factory
+    return FcmPhotoVoteNotifier(
+        push_service,
+        SqlUserRepository(factory),
+        SqlNotificationPreferenceRepository(factory),
+    )
+
+
+PhotoVoteNotifierDep = Annotated[
+    PhotoVoteNotifier | None, Depends(get_photo_vote_notifier)
+]

@@ -118,6 +118,16 @@ class PostImageStore(Protocol):
         ...
 
 
+class PhotoVoteNotifier(Protocol):
+    """Tells the author of a photo that someone voted for it (TG-877)."""
+
+    async def new_vote(
+        self, voter_id: uuid.UUID, author_id: uuid.UUID, event_id: uuid.UUID
+    ) -> None:
+        """Best effort: never raises."""
+        ...
+
+
 class PhotoVoteRepository(Protocol):
     """Storage of the votes for the best photo of each event (TG-67).
 
@@ -125,8 +135,9 @@ class PhotoVoteRepository(Protocol):
     Deleting a post deletes its votes.
     """
 
-    async def cast(self, vote: PhotoVote) -> None:
-        """Store the vote, replacing the one the person had in that event."""
+    async def cast(self, vote: PhotoVote) -> bool:
+        """Store the vote, replacing the one the person had in that event. False
+        when the vote was already for that photo, and nothing changes."""
         ...
 
     async def withdraw(self, event_id: uuid.UUID, user_id: uuid.UUID) -> None:
