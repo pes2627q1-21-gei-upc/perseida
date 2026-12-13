@@ -1,3 +1,6 @@
+import { makeRedirectUri } from 'expo-auth-session';
+import { Platform } from 'react-native';
+
 import { getGoogleClientId, getGoogleClientIds, getGoogleRedirectUri } from './googleConfig';
 
 jest.mock('expo-auth-session', () => {
@@ -66,5 +69,22 @@ describe('googleConfig', () => {
     const redirectUri = getGoogleRedirectUri();
     expect(redirectUri).toBe('app.perseida:/oauth/callback');
     delete process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_SCHEME;
+  });
+
+  it('TG-705: on web, includes the base path the SPA is served under', () => {
+    const savedBaseUrl = process.env.EXPO_BASE_URL;
+    process.env.EXPO_BASE_URL = '/admin';
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    // Same as the real web implementation: the path is resolved against the origin only.
+    jest
+      .mocked(makeRedirectUri)
+      .mockImplementationOnce((options) =>
+        new URL(options?.path ?? '', 'https://perseida.duckdns.org:40431').toString(),
+      );
+
+    expect(getGoogleRedirectUri()).toBe('https://perseida.duckdns.org:40431/admin/oauth/callback');
+
+    platform.restore();
+    process.env.EXPO_BASE_URL = savedBaseUrl;
   });
 });
