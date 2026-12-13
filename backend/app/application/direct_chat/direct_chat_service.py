@@ -24,6 +24,7 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     UserBlock,
 )
 from app.domain.direct_chat.ports import (
@@ -40,8 +41,11 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from app.domain.shared.ports import SendRateLimiter
 
+# Namespace of the idempotency keys of the minigame messages: one message per
+# challenge and kind, whatever the retries.
 PREVIEW_MAX_LENGTH = 100
 HISTORY_DEFAULT_LIMIT = 50
 HISTORY_MAX_LIMIT = 50
@@ -137,6 +141,50 @@ class DirectChatService:
             raise ConflictError(DIRECT_IDEMPOTENCY_CONFLICT)
         return stored
 
+    async def post_minigame_message(
+        self,
+        sender_id: uuid.UUID,
+        recipient_id: uuid.UUID,
+        *,
+        kind: DirectMessageKind,
+        challenge_id: uuid.UUID,
+        text: str,
+    ) -> DirectMessage | None:
+        """Post a minigame message (TG-97) in the conversation of the two users.
+
+        The server writes the text, so it skips the rate limit and the moderation:
+        it is stored approved (TG-81) and delivered at once.
+        One message per ``(challenge_id, kind)`` makes it idempotent: a retry returns
+        the stored message. Its ``client_message_id`` is random, so no message a
+        client sends can take its place (review of PR #279). Delivery and push go
+        through the outbox, as any message.
+
+        Returns None, posting nothing, if either user blocks the other.
+
+        Raises:
+            ValueError: for a ``kind`` that is not a minigame one.
+            ExternalServiceError: if a store is unavailable.
+        """
+        if kind is DirectMessageKind.TEXT:
+            raise ValueError("A minigame message needs a minigame kind")
+        conversation, _ = await self._conversations.get_or_create(
+            sender_id, recipient_id
+        )
+        message = DirectMessage.create(
+            conversation_id=conversation.id,
+            sender_id=sender_id,
+            text=text,
+            client_message_id=uuid.uuid7(),
+            kind=kind,
+            minigame_challenge_id=challenge_id,
+        ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
+        try:
+            await self._ensure_not_blocked(sender_id, recipient_id)
+            return await self._messages.add(message, origin=None)
+        except ForbiddenError:
+            # A block (also one that races with the post): nothing is posted.
+            return None
+
     async def typing_recipient(
         self, user_id: uuid.UUID, conversation_id: uuid.UUID
     ) -> uuid.UUID:
@@ -208,6 +256,7 @@ class DirectChatService:
             last_message_at=last.sent_at if last else None,
             last_message_sender_id=last.sender_id if last else None,
             last_message_moderation_status=last.moderation_status if last else None,
+            last_message_kind=last.kind if last else None,
             unread_count=summary.unread_count,
             blocked_by_me=other_id in blocked,
             created_at=conversation.created_at,

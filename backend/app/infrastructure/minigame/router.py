@@ -33,7 +33,11 @@ from app.domain.minigame.models import (
 from app.domain.shared.language import Language
 from app.infrastructure.api.schemas import ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.minigame.dependencies import MinigameServiceDep
+from app.infrastructure.minigame.dependencies import (
+    CHALLENGE_RATE_LIMIT,
+    CHALLENGE_RATE_WINDOW_SECONDS,
+    MinigameServiceDep,
+)
 from app.infrastructure.users.dependencies import UserServiceDep
 
 router = APIRouter(prefix="/minigame", tags=["minigame"])
@@ -89,6 +93,12 @@ class ChallengeResultResponse(BaseModel):
     challenger_score: int = Field(..., ge=0, le=ROUND_SIZE)
     opponent_score: int = Field(..., ge=0, le=ROUND_SIZE)
     winner_id: uuid.UUID | None = Field(..., description="Guanyador, o null si empaten")
+    challenger_untimed: bool = Field(
+        ..., description="Qui ha reptat ha jugat sense límit de temps"
+    )
+    opponent_untimed: bool = Field(
+        ..., description="Qui ha estat reptat ha jugat sense límit de temps"
+    )
 
 
 def _result(
@@ -96,10 +106,13 @@ def _result(
 ) -> ChallengeResultResponse | None:
     if result is None:
         return None
+    untimed = {play.user_id for play in challenge.plays if play.untimed}
     return ChallengeResultResponse(
         challenger_score=result.scores[challenge.challenger_id],
         opponent_score=result.scores[challenge.opponent_id],
         winner_id=result.winner_id,
+        challenger_untimed=challenge.challenger_id in untimed,
+        opponent_untimed=challenge.opponent_id in untimed,
     )
 
 
@@ -171,6 +184,13 @@ class RoundResponse(BaseModel):
     deadline: dt.datetime | None = Field(
         ..., description="Fins quan compten les respostes (UTC), o null sense límit"
     )
+    seconds_left: float | None = Field(
+        ...,
+        description=(
+            "Segons que queden pel rellotge del servidor, d'on l'app compta enrere "
+            "(el del mòbil pot anar desajustat), o null sense límit"
+        ),
+    )
 
     @classmethod
     def build(cls, round_: Round) -> Self:
@@ -189,6 +209,7 @@ class RoundResponse(BaseModel):
                 None if round_.untimed else int(TIME_LIMIT.total_seconds())
             ),
             deadline=round_.deadline,
+            seconds_left=round_.seconds_left,
         )
 
 
@@ -253,6 +274,10 @@ class RecordResponse(BaseModel):
             f"Un mateix (`{MINIGAME_CANNOT_CHALLENGE_SELF}`), sense conversa o amb un "
             f"bloqueig (`{MINIGAME_NO_CONVERSATION}`), o dades mal formades "
             "(`VALIDATION_ERROR`)."
+        ),
+        429: _problem(
+            f"Massa reptes seguits (`RATE_LIMITED`): més de {CHALLENGE_RATE_LIMIT} "
+            f"cada {CHALLENGE_RATE_WINDOW_SECONDS // 60} minuts per usuari."
         ),
     },
 )

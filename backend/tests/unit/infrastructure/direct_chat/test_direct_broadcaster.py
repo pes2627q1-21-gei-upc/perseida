@@ -50,6 +50,15 @@ async def test_tg81_ws_the_dm_message_frame_carries_the_approved_status() -> Non
         assert frame["payload"]["moderation_status"] == "approved"
         # the explicit status does not bring back the excluded fields
         assert frame["payload"] == {
-            **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+            # A text message carries no minigame fields (TG-97).
+            **message.model_dump(
+                mode="json",
+                exclude={
+                    "client_message_id",
+                    "hidden",
+                    "kind",
+                    "minigame_challenge_id",
+                },
+            ),
             "moderation_status": "approved",
         }

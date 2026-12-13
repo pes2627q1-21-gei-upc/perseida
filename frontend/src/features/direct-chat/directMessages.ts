@@ -12,6 +12,10 @@ export function directEvent(value: Record<string, unknown> | undefined): DirectM
     typeof value.sent_at !== 'string'
   )
     return undefined;
+  // A minigame message (TG-97) carries its kind and challenge; anything else is a text one.
+  const minigame =
+    (value.kind === 'minigame_challenge' || value.kind === 'minigame_result') &&
+    typeof value.minigame_challenge_id === 'string';
   return {
     id: value.id,
     conversation_id: value.conversation_id,
@@ -20,6 +24,8 @@ export function directEvent(value: Record<string, unknown> | undefined): DirectM
     sent_at: value.sent_at,
     // A live message is never hidden: moderation hides it later (TG-740).
     hidden: false,
+    kind: minigame ? (value.kind as 'minigame_challenge' | 'minigame_result') : 'text',
+    minigame_challenge_id: minigame ? (value.minigame_challenge_id as string) : null,
     // Only approved messages are delivered live (TG-81).
     moderation_status: 'approved',
   };

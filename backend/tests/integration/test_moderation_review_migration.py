@@ -212,7 +212,9 @@ def test_tg812_c_the_review_revision_is_the_single_head_after_the_state_one() ->
 
     assert migration is not None
     assert migration.down_revision == PREVIOUS_HEAD
-    assert script.get_heads() == [NEW_REVISION]
+    # One head; later migrations (the minigame messages of TG-97) go after this one.
+    [head] = script.get_heads()
+    assert NEW_REVISION in {r.revision for r in script.iterate_revisions(head, "base")}
 
 
 # --- rejected in the content tables ------------------------------

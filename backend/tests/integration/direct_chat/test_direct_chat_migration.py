@@ -112,13 +112,15 @@ def test_tg65_c2_messages_belong_to_a_conversation_and_a_sender_without_cascades
         # one idempotency key per sender (like the event chat, TG-654)
         ("u", ["sender_id", "client_message_id"], None, None),
     ]
-    # The moderation state (TG-81) adds its own CHECK next to the text one.
-    names = [name for name, _definition in _checks("direct_messages")]
-    assert names == [
+    # TG-97: the kind of a message and its minigame challenge go together; the
+    # moderation state (TG-81) adds its own CHECK.
+    assert sorted(str(name) for name, _ in _checks("direct_messages")) == [
+        "ck_direct_messages_kind",
+        "ck_direct_messages_minigame_challenge",
         "ck_direct_messages_moderation_status",
         "ck_direct_messages_text_not_empty",
     ]
-    # The repository test verifies that the text constraint rejects empty text.
+    # The repository tests verify what each constraint rejects.
 
 
 def test_tg65_c3_blocks_are_keyed_by_the_pair_and_not_by_oneself() -> None:
@@ -146,6 +148,21 @@ def test_tg65_c4_history_index_is_by_conversation_then_newest_first() -> None:
         "(conversation_id, sent_at DESC, id DESC)"
         in indexes["ix_direct_messages_conversation_id_sent_at_id"]
     )
+
+
+def test_tg97_minigame_messages_are_unique_by_challenge_and_kind() -> None:
+    # Review of PR #279: apart from the key of the clients.
+    command.upgrade(_alembic_config(), "head")
+
+    indexes = {
+        str(name): str(definition)
+        for name, definition in asyncio.run(_fetch(MESSAGE_INDEXES))
+    }
+
+    definition = indexes["ix_direct_messages_minigame"]
+    assert "UNIQUE" in definition
+    assert "(minigame_challenge_id, kind)" in definition
+    assert "WHERE" in definition
 
 
 def test_tg65_c5_columns_follow_the_conventions_of_adr_0023() -> None:

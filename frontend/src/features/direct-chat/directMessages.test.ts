@@ -7,6 +7,7 @@ const message = {
   text: '',
   sent_at: '2026-12-03T10:00:00Z',
   hidden: true,
+  kind: 'text' as const,
   moderation_status: 'approved' as const,
 };
 
@@ -27,6 +28,37 @@ describe('direct messages as chat messages (TG-740)', () => {
     const frame = { id: 'm2', conversation_id: 'c1', sender_id: 'u1', text: 'hola', sent_at: '' };
 
     expect(directEvent(frame)?.hidden).toBe(false);
+  });
+
+  it('TG-97 keeps the kind and the challenge of a live minigame message', () => {
+    const frame = {
+      id: 'm3',
+      conversation_id: 'c1',
+      sender_id: 'u1',
+      text: 'Repte',
+      sent_at: '',
+      kind: 'minigame_challenge',
+      minigame_challenge_id: 'ch1',
+    };
+
+    expect(directEvent(frame)).toMatchObject({
+      kind: 'minigame_challenge',
+      minigame_challenge_id: 'ch1',
+    });
+  });
+
+  it('TG-97 reads a frame without a kind, or with an unknown one, as a text message', () => {
+    const base = { id: 'm4', conversation_id: 'c1', sender_id: 'u1', text: 'hola', sent_at: '' };
+
+    expect(directEvent(base)).toMatchObject({ kind: 'text', minigame_challenge_id: null });
+    expect(directEvent({ ...base, kind: 'poll', minigame_challenge_id: 'ch1' })).toMatchObject({
+      kind: 'text',
+      minigame_challenge_id: null,
+    });
+    expect(directEvent({ ...base, kind: 'minigame_result' })).toMatchObject({
+      kind: 'text',
+      minigame_challenge_id: null,
+    });
   });
 
   it('TG-81 reads a live message as approved by moderation', () => {

@@ -155,7 +155,7 @@ Entitats a `app/domain/direct_chat/models.py`, ports a `ports.py` i codis a `err
 | Entitat | Camps | Notes |
 |---|---|---|
 | `DirectConversation` | `id` (UUIDv7), `user_a_id`, `user_b_id`, `created_at`, `user_a_read_at`, `user_b_read_at` | exactament 2 participants; immutable |
-| `DirectMessage` | `id` (UUIDv7), `conversation_id`, `sender_id`, `text`, `sent_at`, `client_message_id` | immutable; el servidor assigna `id` i `sent_at` (UTC); `client_message_id` és la clau d'idempotència, com al xat d'esdeveniment ([[0030-protocol-websocket-i-revocacio-per-pub-sub]]) |
+| `DirectMessage` | `id` (UUIDv7), `conversation_id`, `sender_id`, `text`, `sent_at`, `client_message_id`, `kind` (`text` o un missatge del minijoc, TG-97), `minigame_challenge_id` (només als del minijoc) | immutable; el servidor assigna `id` i `sent_at` (UTC); `client_message_id` és la clau d'idempotència, com al xat d'esdeveniment ([[0030-protocol-websocket-i-revocacio-per-pub-sub]]) |
 | `UserBlock` | `blocker_id`, `blocked_id`, `created_at` | direccional: que A bloquegi B no implica que B bloquegi A |
 
 - **Una conversa per parella:** la parella es desa ordenada (`user_a_id < user_b_id`), de manera que (A, B) i (B, A) són la mateixa clau. `DirectConversation.create(a, b)` ordena els ids; el constructor rebutja una parella desordenada. La base de dades reforça la regla amb una restricció única sobre la parella ordenada.

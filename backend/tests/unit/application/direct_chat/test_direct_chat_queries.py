@@ -14,7 +14,11 @@ from app.domain.direct_chat.errors import (
     USER_BLOCKED,
     VALIDATION_ERROR,
 )
-from app.domain.direct_chat.models import DirectConversation, DirectMessage
+from app.domain.direct_chat.models import (
+    DirectConversation,
+    DirectMessage,
+    DirectMessageKind,
+)
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     NotFoundError,
@@ -219,6 +223,43 @@ async def test_tg65_list_own_messages_do_not_count_as_unread(
     assert his.unread_count == 2
 
 
+async def test_tg97_the_list_says_the_kind_of_the_last_message(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    # Review of PR #279: a minigame message is written in the language of whoever
+    # receives it, so the app writes the preview of both players from its kind.
+    conversation = await _conversation(env, ALICE, BOB)
+    challenge = DirectMessage(
+        id=uuid.uuid7(),
+        conversation_id=conversation.id,
+        sender_id=ALICE,
+        text="¡Te he retado al minijuego de astronomía!",
+        sent_at=T0,
+        client_message_id=uuid.uuid7(),
+        moderation_status=ModerationStatus.APPROVED,
+        kind=DirectMessageKind.MINIGAME_CHALLENGE,
+        minigame_challenge_id=uuid.uuid7(),
+    )
+    await env.messages.add(challenge)
+
+    (mine,) = await service.list_conversations(ALICE)
+    (his,) = await service.list_conversations(BOB)
+
+    assert mine.last_message_kind == DirectMessageKind.MINIGAME_CHALLENGE
+    assert his.last_message_kind == DirectMessageKind.MINIGAME_CHALLENGE
+
+
+async def test_tg97_a_text_last_message_has_the_text_kind(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    await _say(env, conversation, BOB, 1, "hola")
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_kind == DirectMessageKind.TEXT
+
+
 async def test_tg65_list_conversations_without_messages_go_by_created_at(
     env: DirectChatHarness, service: DirectChatService
 ) -> None:
@@ -230,6 +271,7 @@ async def test_tg65_list_conversations_without_messages_go_by_created_at(
     assert [o.conversation_id for o in overview] == [new.id, old.id]
     for item in overview:
         assert item.last_message_preview is None
+        assert item.last_message_kind is None
         assert item.last_message_at is None
         assert item.last_message_sender_id is None
         assert item.unread_count == 0

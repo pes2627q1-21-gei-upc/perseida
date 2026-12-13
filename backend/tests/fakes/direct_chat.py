@@ -11,6 +11,7 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     DirectMessagePage,
     UserBlock,
 )
@@ -125,14 +126,33 @@ class InMemoryDirectMessageRepository:
             None,
         )
 
+    def _minigame_twin(self, message: DirectMessage) -> DirectMessage | None:
+        """Like the real repository: one minigame message per challenge and kind."""
+        if message.kind is DirectMessageKind.TEXT:
+            return None
+        return next(
+            (
+                m
+                for m in self.messages
+                if m.minigame_challenge_id == message.minigame_challenge_id
+                and m.kind is message.kind
+            ),
+            None,
+        )
+
     async def add(
         self, message: DirectMessage, *, origin: str | None = None
     ) -> DirectMessage:
-        existing = await self.find_by_client_id(
-            message.sender_id, message.client_message_id
-        )
-        if existing is not None:
-            return existing
+        if message.kind is not DirectMessageKind.TEXT:
+            twin = self._minigame_twin(message)
+            if twin is not None:
+                return twin
+        else:
+            existing = await self.find_by_client_id(
+                message.sender_id, message.client_message_id
+            )
+            if existing is not None:
+                return existing
         # Like the real repository: ``sent_at`` is strictly increasing per conversation.
         latest = max(
             (
@@ -277,12 +297,15 @@ class _LoggedMessages(InMemoryDirectMessageRepository):
         self, message: DirectMessage, *, origin: str | None = None
     ) -> DirectMessage:
         self.log.append("save")
+        twin = self._minigame_twin(message)
+        if twin is not None:
+            return twin
         # The base ``add`` would go through the overridden ``find_by_client_id``
         # and log a second "find": call the base lookup explicitly.
         existing = await InMemoryDirectMessageRepository.find_by_client_id(
             self, message.sender_id, message.client_message_id
         )
-        if existing is not None:
+        if existing is not None and message.kind is DirectMessageKind.TEXT:
             return existing
         self.messages.append(message)
         self.outbox.append((message, origin))

@@ -10,6 +10,7 @@ from sqlalchemy import (
     func,
     or_,
     select,
+    text,
     true,
     update,
 )
@@ -28,6 +29,7 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     DirectMessagePage,
     UserBlock,
 )
@@ -248,6 +250,8 @@ class SqlDirectConversationRepository:
                     sent_at=row.sent_at,
                     client_message_id=row.client_message_id,
                     hidden=row.hidden_at is not None,
+                    kind=row.kind,
+                    minigame_challenge_id=row.minigame_challenge_id,
                     moderation_status=ModerationStatus(row.moderation_status),
                 ),
                 unread_count=row.unread,
@@ -277,10 +281,19 @@ class SqlDirectMessageRepository:
     async def add(
         self, message: DirectMessage, *, origin: str | None = None
     ) -> DirectMessage:
-        find = select(DirectMessageRow).where(
-            col(DirectMessageRow.sender_id) == message.sender_id,
-            col(DirectMessageRow.client_message_id) == message.client_message_id,
-        )
+        minigame = message.kind is not DirectMessageKind.TEXT
+        if minigame:
+            # TG-97: a minigame message is unique by its challenge and kind.
+            find = select(DirectMessageRow).where(
+                col(DirectMessageRow.minigame_challenge_id)
+                == message.minigame_challenge_id,
+                col(DirectMessageRow.kind) == message.kind,
+            )
+        else:
+            find = select(DirectMessageRow).where(
+                col(DirectMessageRow.sender_id) == message.sender_id,
+                col(DirectMessageRow.client_message_id) == message.client_message_id,
+            )
         with database_errors():
             async with self._session_factory() as session:
                 conversation = await session.get_one(
@@ -319,17 +332,20 @@ class SqlDirectMessageRepository:
                     message = message.model_copy(
                         update={"sent_at": latest + timedelta(microseconds=1)}
                     )
-                statement = (
-                    insert(DirectMessageRow)
-                    .values(
-                        **message.model_dump(exclude={"hidden"}),
-                        moderation_status=message.moderation_status,
+                values = insert(DirectMessageRow).values(
+                    **message.model_dump(exclude={"hidden"}),
+                    moderation_status=message.moderation_status,
+                )
+                if minigame:
+                    values = values.on_conflict_do_nothing(
+                        index_elements=["minigame_challenge_id", "kind"],
+                        index_where=text("kind <> 'text'"),
                     )
-                    .on_conflict_do_nothing(
+                else:
+                    values = values.on_conflict_do_nothing(
                         index_elements=["sender_id", "client_message_id"]
                     )
-                    .returning(DirectMessageRow)
-                )
+                statement = values.returning(DirectMessageRow)
                 row = await session.scalar(statement)
                 if row is None:
                     row = (await session.scalars(find)).one()
@@ -337,10 +353,13 @@ class SqlDirectMessageRepository:
                     session.add(
                         DirectMessageOutboxRow(message_id=row.id, origin=origin)
                     )
-                    # Same transaction: the stored message is queued (TG-81).
-                    await session.execute(
-                        enqueue_statement(ContentKind.DIRECT_MESSAGE, message.id, 1)
-                    )
+                    # Same transaction: the stored message is queued (TG-81). A
+                    # minigame message (TG-97) is written by the server and comes
+                    # approved: there is nothing to moderate.
+                    if message.moderation_status is ModerationStatus.PENDING:
+                        await session.execute(
+                            enqueue_statement(ContentKind.DIRECT_MESSAGE, message.id, 1)
+                        )
                 await session.commit()
         return _message(row)
 

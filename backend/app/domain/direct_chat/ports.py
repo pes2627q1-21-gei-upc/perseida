@@ -88,7 +88,9 @@ class DirectMessageRepository(Protocol):
         """Store ``message`` and its delivery intent atomically.
 
         If the sender already stored a message with the same ``client_message_id``
-        (a concurrent retry), nothing is inserted and that one is returned.
+        (a concurrent retry), nothing is inserted and that one is returned. A
+        minigame message (TG-97) is unique by ``(minigame_challenge_id, kind)``
+        instead, never by the key a client chooses.
 
         The returned message may differ from ``message`` in ``sent_at``: the
         repository keeps it strictly increasing per conversation, so a message

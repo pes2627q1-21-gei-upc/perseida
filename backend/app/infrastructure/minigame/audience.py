@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
 from app.infrastructure.direct_chat.tables import DirectConversationRow, UserBlockRow
+from app.infrastructure.persistence.errors import database_session
 
 
 class SqlChallengeAudience:
@@ -35,6 +36,6 @@ class SqlChallengeAudience:
                 & (col(UserBlockRow.blocked_id) == challenger_id)
             )
         )
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             allowed = await session.scalar(select(conversation & ~blocked))
         return bool(allowed)

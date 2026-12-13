@@ -315,6 +315,8 @@ Els altres només reben contingut aprovat (filtre de la 5/8), així que per a el
 > [!warning] Limitació coneguda
 > La imatge d'una publicació pendent continua accessible per `/media/` si se'n coneix la URL. Està fora de l'abast de TG-81.
 
+- **Missatges del minijoc (TG-97):** cada missatge té `kind` (`text`, `minigame_challenge` o `minigame_result`) i, si és del minijoc, `minigame_challenge_id`; l'historial els retorna i el frame `dm.message` els porta només als del minijoc (els de text no canvien). Els publica el servidor (`DirectChatService.post_minigame_message`): sense límit d'enviament ni moderació, idempotents per repte i tipus, i amb lliurament i push per l'outbox com qualsevol missatge. Si un dels dos ha bloquejat l'altre, no es publica res.
+
 ## Dispositius i notificacions push (TG-73)
 
 Registre dels dispositius Android perquè rebin notificacions push (FCM). Decisió a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]; model a [[model-de-domini#Dispositiu registrat per a push (implementat)]]; proveïdor a [[serveis-externs#FCM]]. Són les rutes definitives, que substitueixen les «provisionals» de la US. Errors RFC 9457: 401 `INVALID_SESSION`, 422 `VALIDATION_ERROR`.
@@ -375,9 +377,9 @@ Reptes entre dos usuaris amb una conversa directa ([[model-de-domini#Minijoc amb
 
 | Endpoint | Funció |
 |---|---|
-| `POST /api/minigame/challenges` | Cos `{opponent_id}`. Crea el repte amb una ronda de 10 preguntes. 201; 422 `MINIGAME_CANNOT_CHALLENGE_SELF` o `MINIGAME_NO_CONVERSATION` (sense conversa o amb un bloqueig) |
-| `GET /api/minigame/challenges/{id}` | Estat per a la sessió (`to_play`, `waiting`, `complete`, `expired`), la seva puntuació i, si hi han jugat tots dos, el resultat. 404 `MINIGAME_CHALLENGE_NOT_FOUND` també si la sessió no hi juga |
-| `POST /api/minigame/challenges/{id}/round` | Cos opcional `{untimed}`, `lang` opcional. Dona la ronda sense les respostes i fixa l'inici; tornar-la a demanar retorna la mateixa amb el mateix inici. 409 `MINIGAME_ALREADY_PLAYED` o `MINIGAME_CHALLENGE_EXPIRED` |
+| `POST /api/minigame/challenges` | Cos `{opponent_id}`. Crea el repte amb una ronda de 10 preguntes. 201; 422 `MINIGAME_CANNOT_CHALLENGE_SELF` o `MINIGAME_NO_CONVERSATION` (sense conversa o amb un bloqueig); 429 `RATE_LIMITED` després de 5 reptes en 10 minuts (fail-open si Redis no respon) |
+| `GET /api/minigame/challenges/{id}` | Estat per a la sessió (`to_play`, `waiting`, `complete`, `expired`), la seva puntuació i, si hi han jugat tots dos, el resultat. Torna a publicar els missatges que faltin i posa al dia les fites de la sessió (vegeu més avall). 404 `MINIGAME_CHALLENGE_NOT_FOUND` també si la sessió no hi juga |
+| `POST /api/minigame/challenges/{id}/round` | Cos opcional `{untimed}`, `lang` opcional. Dona la ronda sense les respostes i fixa l'inici; tornar-la a demanar retorna la mateixa amb el mateix inici. `seconds_left` diu els segons que queden pel rellotge del servidor (`null` sense límit). 409 `MINIGAME_ALREADY_PLAYED` o `MINIGAME_CHALLENGE_EXPIRED` |
 | `POST /api/minigame/challenges/{id}/answers` | Cos `{answers}` (una opció 0-3 o `null` per pregunta). Puntuació, respostes correctes, rècord i, si escau, resultat. 409 `MINIGAME_NOT_STARTED` o `MINIGAME_ALREADY_PLAYED`; 422 `MINIGAME_ANSWERS_INVALID` |
 | `GET /api/minigame/record` | `{best_score}` de la sessió (`null` sense partides) |
 
@@ -386,7 +388,11 @@ Reptes entre dos usuaris amb una conversa directa ([[model-de-domini#Minijoc amb
 - **Banc de preguntes:** `app/infrastructure/minigame/questions.json` (45 preguntes, 15 per tema, en ca/es/en), versionat al repo i carregat un cop al lifespan (`app.state.minigame_bank`). No és a la base de dades perquè només es llegeix; els reptes en guarden els ids, de manera que una pregunta no es treu ni canvia d'id.
 - **Concurrència:** una partida per jugador i repte (clau primària); de dues peticions alhora, la primera fixa l'inici i només una desa les respostes.
 - **Fites:** `minigame_challenge_sent`, `minigame_played`, `minigame_record_beaten` i `minigame_won` (al guanyador, quan acaba el segon jugador), amb el total de l'usuari.
-- **Fora d'aquest PR:** els missatges de repte i de resultat al xat directe i l'app (PR 2 i 3 de TG-97).
+- **Missatges al xat directe (PR 2):** en crear el repte, el qui repta n'envia el missatge (`minigame_challenge`); quan acaba el segon jugador, aquest envia el resultat (`minigame_result`), amb les dues puntuacions i qui ha jugat sense límit de temps. El text va en l'idioma de qui el rep, perquè la notificació push s'entengui; l'app el mostra com una targeta. El resultat del repte (`result`) diu també `challenger_untimed` i `opponent_untimed`.
+- **Després de desar (reviews de la PR #279):** un cop desat el repte o la partida, res no fa fallar la petició. Els errors de la base de dades del minijoc, de les fites i de la lectura d'usuaris es mapegen a `ExternalServiceError` (ADR-0018), queden al log i es reprenen: els missatges es tornen a publicar i les fites es tornen a enviar (amb els totals) quan la sessió llegeix el repte. Aquest `GET` té doncs efectes d'escriptura idempotents.
+- **Rècord:** `finish_play` el decideix amb un bloqueig consultiu per jugador, dins la transacció que desa la partida.
+- **Llista de converses:** `last_message_kind` (`text`, `minigame_challenge`, `minigame_result` o `null`) perquè l'app tradueixi la previsualització dels missatges del minijoc.
+- **Fora d'aquest PR:** l'app (PR 3 de TG-97).
 
 ## Recordatoris d'esdeveniments (TG-75)
 

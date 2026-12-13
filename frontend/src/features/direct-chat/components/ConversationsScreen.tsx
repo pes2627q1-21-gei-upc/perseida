@@ -22,6 +22,13 @@ import { useConversations, useOpenConversation } from '../hooks/useDirectChat';
 import { ConversationRow } from './ConversationRow';
 import { UnreadBadge } from './UnreadBadge';
 
+// A minigame message is stored in the language of whoever receives it (TG-97):
+// the app writes its preview in the language of the session.
+const MINIGAME_PREVIEW = {
+  minigame_challenge: 'directChat.list.minigameChallenge',
+  minigame_result: 'directChat.list.minigameResult',
+} as const;
+
 /** The route decides where a selected conversation opens. */
 export function ConversationsScreen({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation();
@@ -155,7 +162,10 @@ export function ConversationsScreen({ onOpen }: { onOpen: (id: string) => void }
             const lastMessage =
               row.last_message_preview !== null && row.last_message_at !== null
                 ? {
-                    preview: row.last_message_preview,
+                    preview:
+                      row.last_message_kind && row.last_message_kind !== 'text'
+                        ? t(MINIGAME_PREVIEW[row.last_message_kind])
+                        : row.last_message_preview,
                     sentAt: row.last_message_at,
                     fromMe: row.last_message_sender_id === currentUser.data?.id,
                     hidden: row.last_message_hidden,
