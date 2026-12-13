@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { AppError } from '../../../shared/errors';
 import { POST_MAX_LENGTH, PostForm } from './PostForm';
@@ -124,6 +125,43 @@ describe('PostForm (create)', () => {
       'Aquest esdeveniment ja no existeix.',
     );
     expect(field().props.value).toBe('Hola');
+  });
+
+  it('reads a failure out on Android and iOS too (TG-858)', async () => {
+    const onSubmit = jest.fn().mockRejectedValue(serverError('EVENT_NOT_FOUND', 404));
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await render(<PostForm mode="create" onSubmit={onSubmit} />);
+    await type('Hola');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    const error = await screen.findByText('Aquest esdeveniment ja no existeix.');
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(announce).toHaveBeenCalledWith('Aquest esdeveniment ja no existeix.');
+  });
+
+  it('reads a text error out on iOS as soon as the text is too long (TG-858)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    await type('a'.repeat(POST_MAX_LENGTH + 1));
+
+    expect(announce).toHaveBeenCalledWith('El text pot tenir com a màxim 1.000 caràcters.');
+  });
+
+  it('reads a text error from the server out on iOS (TG-858)', async () => {
+    const onSubmit = jest.fn().mockRejectedValue(serverError('POST_TEXT_EMPTY', 422));
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await render(<PostForm mode="create" onSubmit={onSubmit} />);
+    await type('​');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    await screen.findByText('Escriu alguna cosa abans de publicar.');
+    expect(announce).toHaveBeenCalledWith('Escriu alguna cosa abans de publicar.');
   });
 
   it('shows a too long text from the server next to the field, not as an alert', async () => {
