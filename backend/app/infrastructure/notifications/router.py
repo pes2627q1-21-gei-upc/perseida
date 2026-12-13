@@ -12,10 +12,7 @@ from app.domain.notifications.errors import (
     NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED,
     NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED,
     NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED,
-    NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE,
-    NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE,
 )
-from app.domain.shared.location import Location
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
 from app.infrastructure.notifications.dependencies import (
@@ -51,10 +48,8 @@ _COMMON: dict[int | str, dict[str, Any]] = {
 _INVALID = _problem(
     "Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa "
     f"de seguretat del domini, `{NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED}`, "
-    f"`{NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED}`, "
-    f"`{NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED}`, "
-    f"`{NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE}` o "
-    f"`{NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE}`."
+    f"`{NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED}` o "
+    f"`{NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED}`."
 )
 
 
@@ -67,7 +62,7 @@ _INVALID = _problem(
     description=(
         "Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, "
         "retorna els valors per defecte (totes les categories, 1 dia abans i "
-        "sense ubicació) sense crear res."
+        "tots els avisos activats) sense crear res."
     ),
     response_description="Les preferències de notificació.",
     responses=_COMMON,
@@ -106,16 +101,13 @@ async def replace_notification_preferences(
     service: NotificationPreferenceServiceDep,
 ) -> NotificationPreferenceResponse:
     user = await users.get_profile(session.sub)
-    location = payload.location
     preference = await service.replace(
         user.id,
         categories=payload.categories,
         lead_times=payload.lead_times,
-        location=(
-            Location(latitude=location.latitude, longitude=location.longitude)
-            if location
-            else None
-        ),
-        radius_km=location.radius_km if location else None,
+        new_followers=payload.new_followers,
+        photo_votes=payload.photo_votes,
+        daily_image=payload.daily_image,
+        direct_messages=payload.direct_messages,
     )
     return NotificationPreferenceResponse.of(preference)
