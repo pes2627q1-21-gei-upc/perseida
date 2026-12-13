@@ -87,4 +87,24 @@ describe('googleConfig', () => {
     platform.restore();
     process.env.EXPO_BASE_URL = savedBaseUrl;
   });
+
+  it('TG-705: in development, leaves the base path out because the router does not strip it', () => {
+    const savedBaseUrl = process.env.EXPO_BASE_URL;
+    const env = process.env as Record<string, string | undefined>;
+    const savedNodeEnv = env.NODE_ENV;
+    env.EXPO_BASE_URL = '/admin';
+    env.NODE_ENV = 'development';
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    jest
+      .mocked(makeRedirectUri)
+      .mockImplementationOnce((options) =>
+        new URL(options?.path ?? '', 'http://localhost:8081').toString(),
+      );
+
+    expect(getGoogleRedirectUri()).toBe('http://localhost:8081/oauth/callback');
+
+    platform.restore();
+    env.EXPO_BASE_URL = savedBaseUrl;
+    env.NODE_ENV = savedNodeEnv;
+  });
 });
