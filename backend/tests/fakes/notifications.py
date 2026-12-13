@@ -1,14 +1,12 @@
 import uuid
 
 from app.domain.notifications.models import NotificationCategory, NotificationPreference
-from app.domain.shared.location import Location
 
 
 class FakeNotificationPreferenceRepository:
     """In-memory NotificationPreferenceRepository (TG-74), one preference per user.
 
-    Records every ``save`` in ``saved``. ``list_matching`` filters only by
-    category: the proximity is the job of the SQL adapter and is tested there.
+    Records every ``save`` in ``saved``.
     """
 
     def __init__(self, *preferences: NotificationPreference) -> None:
@@ -25,6 +23,6 @@ class FakeNotificationPreferenceRepository:
         self.saved.append(preference)
 
     async def list_matching(
-        self, category: NotificationCategory, location: Location | None
+        self, category: NotificationCategory
     ) -> list[NotificationPreference]:
         return [p for p in self.preferences.values() if category in p.categories]

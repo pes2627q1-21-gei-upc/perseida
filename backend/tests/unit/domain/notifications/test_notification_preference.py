@@ -11,8 +11,6 @@ from app.domain.notifications.errors import (
     NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED,
     NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED,
     NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED,
-    NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE,
-    NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE,
 )
 from app.domain.notifications.models import (
     LeadTime,
@@ -20,12 +18,11 @@ from app.domain.notifications.models import (
     NotificationPreference,
 )
 from app.domain.shared.errors import ValidationError
-from app.domain.shared.location import Location
 
 NOW = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
 LATER = NOW + timedelta(hours=2)
 USER_ID = uuid.uuid7()
-MONTSEC = Location(latitude=42.0517, longitude=0.7296)
+SWITCHES = ("new_followers", "photo_votes", "daily_image", "direct_messages")
 ALL_CATEGORIES = {
     NotificationCategory.LUNAR,
     NotificationCategory.SOLAR,
@@ -38,8 +35,6 @@ def _fields(**overrides: Any) -> dict[str, Any]:
     fields: dict[str, Any] = {
         "categories": [NotificationCategory.LUNAR, NotificationCategory.SOLAR],
         "lead_times": [LeadTime.ONE_DAY],
-        "location": None,
-        "radius_km": None,
     }
     fields.update(overrides)
     return fields
@@ -74,7 +69,7 @@ def test_category_and_lead_time_values() -> None:
 # --- default --------------------------------------------------------------------
 
 
-def test_default_has_all_categories_one_day_and_no_location() -> None:
+def test_default_has_all_categories_and_one_day() -> None:
     # TG-74: sense configuració, les 4 categories amb 1 dia d'antelació
     preference = NotificationPreference.default(USER_ID, now=NOW)
 
@@ -82,8 +77,6 @@ def test_default_has_all_categories_one_day_and_no_location() -> None:
     assert set(preference.categories) == ALL_CATEGORIES
     assert len(preference.categories) == 4
     assert set(preference.lead_times) == {LeadTime.ONE_DAY}
-    assert preference.location is None
-    assert preference.radius_km is None
     assert preference.created_at == NOW
     assert preference.updated_at == NOW
     assert isinstance(preference.id, uuid.UUID)
@@ -97,15 +90,11 @@ def test_create_keeps_the_fields_and_sets_identity_and_dates() -> None:
     preference = _create(
         categories=[NotificationCategory.LAUNCH],
         lead_times=[LeadTime.ONE_HOUR, LeadTime.SEVEN_DAYS],
-        location=MONTSEC,
-        radius_km=50,
     )
 
     assert preference.user_id == USER_ID
     assert set(preference.categories) == {NotificationCategory.LAUNCH}
     assert set(preference.lead_times) == {LeadTime.ONE_HOUR, LeadTime.SEVEN_DAYS}
-    assert preference.location == MONTSEC
-    assert preference.radius_km == 50
     assert preference.created_at == NOW
     assert preference.updated_at == NOW
     assert preference.id.version == 7
@@ -115,7 +104,7 @@ def test_preference_is_immutable() -> None:
     preference = _create()
 
     with pytest.raises(PydanticValidationError):
-        preference.radius_km = 10  # type: ignore[misc]
+        preference.photo_votes = False  # type: ignore[misc]
 
 
 # --- invariants: duplicates -----------------------------------------------------
@@ -159,63 +148,48 @@ def test_no_categories_is_allowed_with_empty_lead_times() -> None:
     assert list(preference.lead_times) == []
 
 
-# --- invariants: location and radius together -----------------------------------
+# --- TG-875: a switch per kind of notice ----------------------------------------
 
 
-def test_location_without_radius_is_rejected() -> None:
-    with pytest.raises(ValidationError) as error:
-        _create(location=MONTSEC, radius_km=None)
-
-    assert error.value.code == NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE
-
-
-def test_radius_without_location_is_rejected() -> None:
-    with pytest.raises(ValidationError) as error:
-        _create(location=None, radius_km=50)
-
-    assert error.value.code == NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE
+@pytest.mark.parametrize("switch", SWITCHES)
+def test_tg875_every_switch_is_on_by_default(switch: str) -> None:
+    assert getattr(NotificationPreference.default(USER_ID, now=NOW), switch) is True
+    assert getattr(_create(), switch) is True
 
 
-def test_neither_location_nor_radius_is_accepted() -> None:
-    preference = _create(location=None, radius_km=None)
+@pytest.mark.parametrize("switch", SWITCHES)
+def test_tg875_create_turns_off_only_the_switch_given(switch: str) -> None:
+    preference = _create(**{switch: False})
 
-    assert preference.location is None
-    assert preference.radius_km is None
-
-
-# --- ranges ---------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("radius_km", [1, 20000])
-def test_radius_limits_are_accepted(radius_km: int) -> None:
-    assert _create(location=MONTSEC, radius_km=radius_km).radius_km == radius_km
+    assert {name: getattr(preference, name) for name in SWITCHES} == {
+        name: name != switch for name in SWITCHES
+    }
 
 
-@pytest.mark.parametrize("radius_km", [0, -1, 20001])
-def test_radius_out_of_range_is_rejected(radius_km: int) -> None:
-    with pytest.raises(ValidationError) as error:
-        _create(location=MONTSEC, radius_km=radius_km)
-
-    assert error.value.code == NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE
+def test_tg875_a_preference_has_no_place_nor_radius() -> None:
+    assert {"location", "radius_km"}.isdisjoint(NotificationPreference.model_fields)
 
 
-@pytest.mark.parametrize(
-    ("latitude", "longitude"),
-    [(-90.0, -180.0), (90.0, 180.0), (0.0, 0.0)],
-)
-def test_location_limits_are_accepted(latitude: float, longitude: float) -> None:
-    location = Location(latitude=latitude, longitude=longitude)
+@pytest.mark.parametrize("switch", SWITCHES)
+def test_tg875_replace_changes_the_switch_given(switch: str) -> None:
+    replaced = _replace(_create(), **{switch: False})
 
-    assert _create(location=location, radius_km=10).location == location
+    assert getattr(replaced, switch) is False
 
 
-@pytest.mark.parametrize(
-    ("latitude", "longitude"),
-    [(-90.01, 0.0), (90.01, 0.0), (0.0, -180.01), (0.0, 180.01)],
-)
-def test_location_out_of_range_is_rejected(latitude: float, longitude: float) -> None:
-    with pytest.raises(PydanticValidationError):
-        _create(location={"latitude": latitude, "longitude": longitude}, radius_km=10)
+@pytest.mark.parametrize("switch", SWITCHES)
+def test_tg875_replace_keeps_a_switch_that_is_not_given(switch: str) -> None:
+    # An app not updated yet does not send the switches: they stay as they were.
+    original = _create(**{switch: False})
+
+    assert getattr(_replace(original), switch) is False
+
+
+@pytest.mark.parametrize("switch", SWITCHES)
+def test_tg875_replace_can_turn_a_switch_on_again(switch: str) -> None:
+    original = _create(**{switch: False})
+
+    assert getattr(_replace(original, **{switch: True}), switch) is True
 
 
 # --- replace --------------------------------------------------------------------
@@ -240,8 +214,6 @@ def test_replace_keeps_id_user_and_created_at_and_updates_updated_at() -> None:
     replaced = _replace(
         original,
         lead_times=[LeadTime.ONE_HOUR],
-        location=MONTSEC,
-        radius_km=25,
     )
 
     assert replaced.id == original.id
@@ -249,17 +221,6 @@ def test_replace_keeps_id_user_and_created_at_and_updates_updated_at() -> None:
     assert replaced.created_at == NOW
     assert replaced.updated_at == LATER
     assert set(replaced.lead_times) == {LeadTime.ONE_HOUR}
-    assert replaced.location == MONTSEC
-    assert replaced.radius_km == 25
-
-
-def test_replace_can_clear_the_location() -> None:
-    original = _create(location=MONTSEC, radius_km=25)
-
-    replaced = _replace(original, location=None, radius_km=None)
-
-    assert replaced.location is None
-    assert replaced.radius_km is None
 
 
 def test_replace_applies_the_invariants() -> None:
@@ -269,9 +230,3 @@ def test_replace_applies_the_invariants() -> None:
         _replace(original, lead_times=[])
 
     assert error.value.code == NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED
-    with pytest.raises(ValidationError) as error:
-        _replace(original, location=MONTSEC, radius_km=None)
-    assert error.value.code == NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE
-    with pytest.raises(ValidationError) as error:
-        _replace(original, location=MONTSEC, radius_km=0)
-    assert error.value.code == NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE
