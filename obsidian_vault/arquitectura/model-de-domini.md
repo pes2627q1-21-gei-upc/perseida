@@ -568,6 +568,18 @@ Endpoints (privats, amb sessió; l'usuari surt de la sessió com a `GET /api/use
 
 L'app els fa servir des de la pestanya Esdeveniments i el mapa: l'estrella de cada fila i de la fitxa de l'esdeveniment, i la pestanya «Els meus» (vegeu [[frontend#Subscripcions a esdeveniments (TG-53)]]).
 
+## Preferències de notificació (implementat)
+
+`NotificationPreference` (`app/domain/notifications/models.py`), una per usuari ([[0050-interruptors-per-tipus-d-avis-sense-proximitat]]).
+
+| Camp | Notes |
+|---|---|
+| `categories` | `lunar`, `solar`, `meteor_shower`, `launch`, sense repetits; cap vol dir esdeveniments apagats |
+| `lead_times` | `1h`, `1d`, `7d`, sense repetits; obligatòries si hi ha categories |
+| `new_followers`, `photo_votes`, `daily_image`, `direct_messages` | interruptors, activats per defecte |
+
+Taula `notification_preferences`; els interruptors són `boolean NOT NULL DEFAULT true` (migració `c2d8f4a7b910`). Port `NotificationPreferenceRepository`: `get`, `save` i `list_matching(category)`.
+
 ## Recordatoris d'esdeveniments i registre de lliuraments (implementat)
 
 Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `notifications` (`app/domain/notifications/reminders.py`), cas d'ús a `app/application/notifications/event_notification_service.py` i adaptadors a `app/infrastructure/notifications/` (`delivery_log.py`, `reminder_audience.py`). Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
@@ -580,7 +592,7 @@ Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `noti
 | `select_lead_time(starts_at, lead_times, now, recorded)` | Una antelació ha arribat des de `starts_at - delta` fins que l'esdeveniment comença; s'envia només la més propera arribada i no registrada, i les més llunyanes pendents es salten |
 | `reminder_lead_times(candidate)` | Antelacions de la preferència, 1 dia sense preferència i **cap** si la preferència no té categories (apagat mana sobre la subscripció) |
 | `build_reminder(event, lead_time, language)` | `PushNotification` en ca, es o en; `data = {type, event_id, category, lead_time}` i canal d'Android `event-reminders` |
-| `ReminderAudience` (port) | `candidates_for(event)`: usuaris actius amb dispositiu i subscrits, amb preferència coincident (categoria i radi) o sense preferència |
+| `ReminderAudience` (port) | `candidates_for(event)`: usuaris actius amb dispositiu i subscrits, amb preferència coincident (categoria) o sense preferència |
 | `ReminderDeliveryLog` (port) | `recorded(event_id)`, `claim(user, event, lead_time, status)` (cert només per a qui insereix) i `mark_failed` |
 
 `PushNotification` (TG-73) guanya el camp opcional `android_channel_id`; `FirebasePushSender` el posa a `AndroidConfig`.
@@ -596,7 +608,7 @@ Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `noti
 | `status` | `text`, `CHECK` `sent`, `skipped` o `failed` |
 | `created_at` | `timestamptz`, `now()` per defecte |
 
-`UNIQUE (user_id, event_id, lead_time)` (`uq_event_notification_deliveries_user_id`) fa atòmic el `claim` (`INSERT ... ON CONFLICT DO NOTHING RETURNING id`) i serveix les consultes per usuari. L'expressió de coincidència de preferències (`preference_matches`, categoria i radi) és compartida amb `list_matching` de TG-74.
+`UNIQUE (user_id, event_id, lead_time)` (`uq_event_notification_deliveries_user_id`) fa atòmic el `claim` (`INSERT ... ON CONFLICT DO NOTHING RETURNING id`) i serveix les consultes per usuari. L'expressió de coincidència de preferències (`preference_matches`, categoria) és compartida amb `list_matching` de TG-74.
 
 ## Perfil públic d'un usuari (implementat)
 
