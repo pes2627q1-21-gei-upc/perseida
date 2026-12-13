@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { type Theme, useTheme } from '../../../shared/theme';
 import { GelChip } from '../../../shared/ui';
@@ -22,6 +23,8 @@ export function PhotoVote({ eventId, post, own }: Props) {
   const { t } = useTranslation();
   const styles = createStyles(useTheme());
   const vote = useVotePhoto(eventId);
+  const errorText = vote.error ? errorMessage(t, vote.error.code, vote.error.retryable) : undefined;
+  useAnnounceOnIos(errorText);
 
   return (
     <View style={styles.column}>
@@ -37,9 +40,9 @@ export function PhotoVote({ eventId, post, own }: Props) {
         )}
         <Text style={styles.count}>{t('posts.vote.count', { count: post.votes_count })}</Text>
       </View>
-      {vote.error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {errorMessage(t, vote.error.code, vote.error.retryable)}
+      {errorText && (
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
+          {errorText}
         </Text>
       )}
     </View>
