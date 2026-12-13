@@ -33,11 +33,8 @@ export function BestPhoto({ eventId }: { eventId: string }) {
         <Text accessibilityLiveRegion="polite" style={styles.caption}>
           {errorText}
         </Text>
-        <QuietButton
-          label={t('posts.list.retry')}
-          accessibilityLabel={t('posts.best.retry')}
-          onPress={() => void best.refetch()}
-        />
+        {/* Its own text, which is also its name (WCAG 2.5.3): not the retry of the screen around. */}
+        <QuietButton label={t('posts.best.retry')} onPress={() => void best.refetch()} />
       </View>
     );
   if (!post || !url) return null;
