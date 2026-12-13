@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { deferredResponse } from '../../../../__mocks__/pendingResponses';
@@ -216,11 +217,20 @@ describe('EventPosts: vote for the best photo (TG-67)', () => {
         return asked === 1 ? problemResponse(404, 'EVENT_NOT_FOUND') : jsonResponse({ post: best });
       },
     });
+    // jest-expo already mocks it: spying on it keeps the calls of earlier tests.
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
     await renderPosts();
 
-    expect(await screen.findByText("No s'ha pogut carregar la millor foto.")).toBeTruthy();
-    // Its own name: the screen around it may have a retry of its own.
-    await fireEvent.press(screen.getByRole('button', { name: 'Torna a carregar la millor foto' }));
+    const error = await screen.findByText("No s'ha pogut carregar la millor foto.");
+    // Read out: a polite live region on Android, an announcement on iOS.
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(announce).toHaveBeenCalledWith("No s'ha pogut carregar la millor foto.");
+    // The visible text is the accessible name (WCAG 2.5.3), and it is not the retry of the
+    // screen around it.
+    const retry = screen.getByRole('button', { name: 'Torna a carregar la millor foto' });
+    expect(within(retry).getByText('Torna a carregar la millor foto')).toBeTruthy();
+    await fireEvent.press(retry);
 
     expect(await screen.findByRole('header', { name: 'Millor foto' })).toBeTruthy();
     expect(screen.queryByText("No s'ha pogut carregar la millor foto.")).toBeNull();
