@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { deferredResponse, pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import { saveTokens } from '../../auth/tokenStorage';
 import { EventPosts } from './EventPosts';
@@ -177,6 +178,48 @@ describe('EventPosts', () => {
     );
     expect(screen.getByText('Publicació 2')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+  });
+
+  it('reads a failed next page out on Android and iOS too (TG-858)', async () => {
+    mockApi(({ url }) =>
+      url.searchParams.get('cursor') === 'c1'
+        ? problemResponse(422, 'INVALID_CURSOR')
+        : jsonResponse({ items: [makePost(2)], next_cursor: 'c1' }),
+    );
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await renderPosts();
+
+    await fireEvent.press(await screen.findByRole('button', { name: "Carrega'n més" }));
+
+    const message = "No s'han pogut carregar més resultats. Torna-ho a provar.";
+    const error = await screen.findByText(message);
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(announce).toHaveBeenCalledWith(message);
+  });
+
+  it('reads the next page failure out again when the retry fails too (TG-858)', async () => {
+    const retry = deferredResponse();
+    let attempts = 0;
+    mockApi(({ url }) => {
+      if (url.searchParams.get('cursor') !== 'c1')
+        return jsonResponse({ items: [makePost(2)], next_cursor: 'c1' });
+      attempts += 1;
+      return attempts === 1 ? problemResponse(422, 'INVALID_CURSOR') : retry.response;
+    });
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await renderPosts();
+    const message = "No s'han pogut carregar més resultats. Torna-ho a provar.";
+
+    await fireEvent.press(await screen.findByRole('button', { name: "Carrega'n més" }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: "Carrega'n més" }));
+
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+    retry.answer(problemResponse(422, 'INVALID_CURSOR'));
+
+    await waitFor(() => expect(announce).toHaveBeenCalledTimes(2));
   });
 
   it('lists the posts and offers edit and delete only on the own ones (criteria 2 to 4)', async () => {

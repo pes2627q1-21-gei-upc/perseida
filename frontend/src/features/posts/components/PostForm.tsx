@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { z } from 'zod';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, isAppError } from '../../../shared/errors';
 import { iconSizes, useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
@@ -67,6 +68,9 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
   const tooLong = length > POST_MAX_LENGTH;
   const fieldCode = tooLong ? 'POST_TEXT_TOO_LONG' : formState.errors.text?.message;
   const fieldError = fieldCode ? errorMessage(t, fieldCode, false) : '';
+  const failureText = failure ? errorMessage(t, failure.code, failure.retryable) : undefined;
+  useAnnounceOnIos(failureText);
+  useAnnounceOnIos(fieldError || undefined);
 
   const submit = handleSubmit(async ({ text }) => {
     setFailure(null);
@@ -183,9 +187,14 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
           disabled={length === 0 || tooLong}
         />
       </View>
-      {failure && (
-        <Text accessibilityRole="alert" style={[typography.body, { color: colors.state.danger }]}>
-          {errorMessage(t, failure.code, failure.retryable)}
+      {failureText && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual
+          style={[typography.body, { color: colors.state.danger }]}
+        >
+          {failureText}
         </Text>
       )}
     </View>

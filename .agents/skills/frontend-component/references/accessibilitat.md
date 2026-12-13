@@ -47,6 +47,7 @@ Requisit del projecte: tot el que es fa al frontend (app mòbil i panell d'admin
 ## Checklist d'accessibilitat (WCAG 2.2 AA)
 - [ ] Rol, nom i estat accessibles a cada element interactiu; decoratius amagats; textos per i18n (ca/es/en).
 - [ ] Ordre de lectura i de focus correcte; títols de pantalla; canvis dinàmics anunciats.
+- [ ] Cada missatge que apareix sol (error, estat) s'anuncia a Android **i** a iOS: `accessibilityLiveRegion` i `useAnnounceOnIos`. `accessibilityRole="alert"` sol no n'hi ha prou (TG-352, TG-858).
 - [ ] Text escalable sense retalls; contrast 4.5:1 / 3:1 sobre el fons real; informació no només amb color.
 - [ ] Reduce motion respectat i sense parpelleigs >3 Hz.
 - [ ] Teclat i focus visible (admin web); objectius ≥44 pt; alternativa a l'arrossegament.

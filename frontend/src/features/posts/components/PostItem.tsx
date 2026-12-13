@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
@@ -58,6 +59,10 @@ export function PostItem({ eventId, post, own }: Props) {
   const [mode, setMode] = useState<Mode>('view');
   const update = useUpdatePost(eventId);
   const remove = useDeletePost(eventId);
+  const removeError = remove.error
+    ? errorMessage(t, remove.error.code, remove.error.retryable)
+    : undefined;
+  useAnnounceOnIos(removeError);
 
   // The author sees her edit not published yet and its status; the others, the published text
   // (TG-81).
@@ -191,9 +196,14 @@ export function PostItem({ eventId, post, own }: Props) {
         </View>
       )}
 
-      {remove.error && (
-        <Text accessibilityRole="alert" style={[typography.body, { color: colors.state.danger }]}>
-          {errorMessage(t, remove.error.code, remove.error.retryable)}
+      {removeError && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual
+          style={[typography.body, { color: colors.state.danger }]}
+        >
+          {removeError}
         </Text>
       )}
     </View>
