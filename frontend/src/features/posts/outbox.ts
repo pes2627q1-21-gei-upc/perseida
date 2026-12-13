@@ -59,7 +59,11 @@ export function registerPostExecutors(): void {
   registerExecutor('post.delete', {
     send: ({ resourceKey, payload }) =>
       deletePost(resourceKey!, payload.client_updated_at as string),
-    invalidates,
+    // The deleted post may be the best photo of the event (TG-857).
+    invalidates: (entry) => [
+      ...invalidates(entry),
+      postKeys.best(entry.payload.event_id as string),
+    ],
     onStale: onStaleDelete,
   });
 }
