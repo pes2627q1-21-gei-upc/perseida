@@ -14,12 +14,13 @@ etiquetes: [sessio, frontend, fites, accessibilitat, i18n]
 
 - La pestanya Fites mostra `AchievementsScreen` (accés al quiz, propers assoliments i insígnies) en lloc de «Pròximament».
 - Les insígnies passen a una llista per categoria; les bloquejades mostren nom, descripció i progrés.
-- El perfil ja no mostra assoliments ni insígnies. S'ha esborrat `ComingSoonTab` i les claus `comingSoon.*`.
+- El perfil ja no mostra el progrés; només les insígnies aconseguides. S'ha esborrat `ComingSoonTab` i les claus `comingSoon.*`.
 
 ## Decisions preses (Raquel)
 
 - Llista agrupada per categoria en lloc de quadrícula.
 - Les bloquejades mostren el nom.
+- La pestanya Fites només mostra les insígnies aconseguides; «Veure més» obre la vista de les bloquejades (`/locked-achievements`).
 
 ## Pendent
 
