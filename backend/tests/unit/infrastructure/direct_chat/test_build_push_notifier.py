@@ -6,6 +6,9 @@ from app.infrastructure.direct_chat.fcm_push_notifier import (
     build_push_notifier,
 )
 from app.infrastructure.direct_chat.user_directory import SqlSenderNameLookup
+from app.infrastructure.notifications.repository import (
+    SqlNotificationPreferenceRepository,
+)
 
 
 def test_the_notifier_is_the_fcm_one_over_the_push_service_and_the_names() -> None:
@@ -17,3 +20,4 @@ def test_the_notifier_is_the_fcm_one_over_the_push_service_and_the_names() -> No
     assert isinstance(notifier, FcmPushNotifier)
     assert notifier._push is push_service
     assert isinstance(notifier._names, SqlSenderNameLookup)
+    assert isinstance(notifier._preferences, SqlNotificationPreferenceRepository)
