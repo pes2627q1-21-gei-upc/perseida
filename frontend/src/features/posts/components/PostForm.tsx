@@ -70,6 +70,7 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
   const fieldError = fieldCode ? errorMessage(t, fieldCode, false) : '';
   const failureText = failure ? errorMessage(t, failure.code, failure.retryable) : undefined;
   useAnnounceOnIos(failureText);
+  useAnnounceOnIos(fieldError || undefined);
 
   const submit = handleSubmit(async ({ text }) => {
     setFailure(null);

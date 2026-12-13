@@ -17,6 +17,7 @@ Que el lector de pantalla anunciï els errors de les publicacions.
 ## Què s'ha fet
 
 - Anunci a iOS i regió viva a Android per a quatre errors de `features/posts`, amb els tests abans.
+- Review de la PR 305: s'anuncia a iOS l'error del camp de text de `PostForm`, amb els tests abans.
 
 ## Decisions preses
 
