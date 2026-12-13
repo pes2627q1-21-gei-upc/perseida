@@ -28,14 +28,18 @@ A la web, `makeRedirectUri()` d'`expo-auth-session` resol el camí només contra
 
 ## Correcció
 
-A la web, `getGoogleRedirectUri()` hi afegeix `process.env.EXPO_BASE_URL`. El camí natiu no canvia.
+A la web i fora de desenvolupament, `getGoogleRedirectUri()` hi afegeix `process.env.EXPO_BASE_URL`. El camí natiu no canvia.
 
-Com que `pnpm web` també serveix l'app sota `/admin/`, el client web de Google Cloud ha de tenir autoritzades les URI de redirecció de producció i de local, totes dues acabades en `/admin/oauth/callback`.
+El client web de Google Cloud ha de tenir autoritzades les URI de producció (`/admin/oauth/callback`) i de local (`http://localhost:8081/oauth/callback`).
+
+Una primera correcció (`d327eac5`) afegia el prefix també amb `pnpm web`: Google tornava a `/admin/oauth/callback` i sortia «Unmatched Route», perquè Expo Router només treu `baseUrl` fora de desenvolupament (`stripBaseUrl`). Es va detectar a la prova manual.
 
 ## Test de regressió
 
-`googleConfig.test.ts`: amb `Platform.OS` a `web` i `EXPO_BASE_URL` a `/admin`, el retorn acaba en `/admin/oauth/callback`. El mock de `makeRedirectUri` imita la implementació web (resol contra l'origen). Que Google accepti la URI només es comprova al navegador.
+`googleConfig.test.ts`: amb `Platform.OS` a `web` i `EXPO_BASE_URL` a `/admin`, el retorn acaba en `/admin/oauth/callback`; amb `NODE_ENV` a `development`, en `/oauth/callback`. El mock de `makeRedirectUri` imita la implementació web (resol contra l'origen). Que Google accepti la URI només es comprova al navegador.
 
 ## Lliçó
+
+`experiments.baseUrl` no es comporta igual a `pnpm web` que al paquet exportat: tot canvi que en depengui s'ha de provar en un navegador en tots dos. El primer arreglo es va donar per bo a partir del README, sense executar-lo en desenvolupament.
 
 Cas aïllat, sense canvi de skill: l'únic lloc que construeix un URL absolut amb `makeRedirectUri` és aquest, i ara té test. Els tests existents el mockejaven sense cap cas web.

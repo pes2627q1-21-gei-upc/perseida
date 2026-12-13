@@ -18,6 +18,7 @@ Corregir el bug crític que impedia entrar al panell d'administració web ([[202
 
 - `5cd7716a` (`test:`): test en vermell a `googleConfig.test.ts`.
 - `d327eac5` (`fix:`): `getGoogleRedirectUri()` afegeix `EXPO_BASE_URL` a la web.
+- Prova manual: en desenvolupament sortia «Unmatched Route». Nou `test:` en vermell i correcció perquè el prefix només s'afegeixi fora de desenvolupament.
 
 ## Decisions preses
 
@@ -25,10 +26,11 @@ Cap decisió d'arquitectura. Branca `feature/*` des de `develop` i no `hotfix/*`
 
 ## Verificació
 
-- `pnpm jest src/features/auth --coverage=false`: 31 suites, 317 tests verds.
+- `pnpm jest src/features/auth --coverage=false`: 31 suites, 318 tests verds.
 - ESLint i Prettier sobre els fitxers tocats i `pnpm typecheck`: verds.
 - Export web de producció: el paquet conté `/admin/oauth/callback`.
-- No s'ha executat: suite sencera, mutation testing ni prova del login en un navegador.
+- Export de producció obert a Chrome sense finestra: `/admin/oauth/callback` es reconeix i, amb un token fals, torna al login amb l'avís.
+- No s'ha executat: suite sencera, mutation testing ni un login real complet.
 
 ## Canvis al vault
 
@@ -36,7 +38,7 @@ Cap decisió d'arquitectura. Branca `feature/*` des de `develop` i no `hotfix/*`
 
 ## Pendent / següents passos
 
-- [ ] Autoritzar a Google Cloud (client web) `https://perseida.duckdns.org:40431/admin/oauth/callback` i `http://localhost:8081/admin/oauth/callback`.
+- [ ] Autoritzar a Google Cloud (client web) `https://perseida.duckdns.org:40431/admin/oauth/callback` i `http://localhost:8081/oauth/callback`.
 - [ ] Push, PR cap a `develop`, review d'una altra persona i CI verda.
 - [ ] Provar el login al panell de producció després del desplegament.
 
