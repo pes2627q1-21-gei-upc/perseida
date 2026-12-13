@@ -51,9 +51,16 @@
     },
     "empty": "There are no achievements in this category yet.",
     "gallery": {
-      "title": "Your badges"
+      "none": "You haven't earned any badge yet.",
+      "title": "Your badges",
+      "viewMore": "See more",
+      "viewMoreHint": "Shows the locked badges"
     },
     "loading": "Loading achievements...",
+    "locked": {
+      "none": "You already have every badge.",
+      "title": "Locked badges"
+    },
     "names": {
       "ambaixador_del_cosmos": "Cosmos ambassador",
       "astrofisic": "Astrophysicist",

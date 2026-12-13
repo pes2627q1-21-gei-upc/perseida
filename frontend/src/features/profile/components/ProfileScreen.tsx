@@ -18,6 +18,7 @@ import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
+import { AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
 import { useMyFollowCounts } from '../../follows/hooks/useMyFollowCounts';
 import { LanguageMenu } from '../../language';
@@ -167,6 +168,9 @@ export function ProfileScreen() {
                   </View>
                 </View>
               </GlassPanel>
+
+              {/* Only the badges already unlocked: progress and locked ones are in «Fites» (TG-861). */}
+              <AchievementsSection withViewMore={false} />
 
               {/* The followers and the followed, with the way to their lists (TG-62). */}
               <FollowCountsSection userId={data.id} />

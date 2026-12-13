@@ -51,9 +51,16 @@
     },
     "empty": "Encara no hi ha fites en aquesta categoria.",
     "gallery": {
-      "title": "Les teves insígnies"
+      "none": "Encara no has aconseguit cap insígnia.",
+      "title": "Les teves insígnies",
+      "viewMore": "Veure més",
+      "viewMoreHint": "Mostra les insígnies bloquejades"
     },
     "loading": "Carregant les fites...",
+    "locked": {
+      "none": "Ja tens totes les insígnies.",
+      "title": "Insígnies bloquejades"
+    },
     "names": {
       "ambaixador_del_cosmos": "Ambaixador del cosmos",
       "astrofisic": "Astrofísic",

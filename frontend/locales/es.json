@@ -51,9 +51,16 @@
     },
     "empty": "Todavía no hay logros en esta categoría.",
     "gallery": {
-      "title": "Tus insignias"
+      "none": "Todavía no has conseguido ninguna insignia.",
+      "title": "Tus insignias",
+      "viewMore": "Ver más",
+      "viewMoreHint": "Muestra las insignias bloqueadas"
     },
     "loading": "Cargando los logros...",
+    "locked": {
+      "none": "Ya tienes todas las insignias.",
+      "title": "Insignias bloqueadas"
+    },
     "names": {
       "ambaixador_del_cosmos": "Embajador del cosmos",
       "astrofisic": "Astrofísico",
