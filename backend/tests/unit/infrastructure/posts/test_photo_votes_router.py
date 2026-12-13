@@ -18,6 +18,7 @@ from app.domain.posts.models import Post, PostAuthor
 from app.domain.posts.votes import PhotoVote
 from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
+from app.infrastructure.posts.dependencies import get_photo_vote_notifier
 from tests.fakes.posts import FakePhotoVoteRepository, FakePostRepository
 from tests.unit.infrastructure.posts.test_posts_router import (
     EVENT,
@@ -224,3 +225,34 @@ async def test_tg67_an_edited_photo_keeps_its_votes_in_the_answer() -> None:
     assert response.status_code == 200
     body = response.json()
     assert (body["votes_count"], body["voted_by_me"]) == (1, False)
+
+
+# --- the notice to the author (TG-877) ----------------------------------------------
+
+
+class SpyPhotoVoteNotifier:
+    def __init__(self) -> None:
+        self.calls: list[tuple[uuid.UUID, uuid.UUID, uuid.UUID]] = []
+
+    async def new_vote(
+        self, voter_id: uuid.UUID, author_id: uuid.UUID, event_id: uuid.UUID
+    ) -> None:
+        self.calls.append((voter_id, author_id, event_id))
+
+
+async def test_tg877_a_new_vote_notifies_the_author_once() -> None:
+    photo = _photo(OTHER)
+    notifier = SpyPhotoVoteNotifier()
+    posts = FakePostRepository([photo])
+    async for client, auth in _client(posts, votes=FakePhotoVoteRepository(posts)):
+        app = client._transport.app  # type: ignore[attr-defined]
+        app.dependency_overrides[get_photo_vote_notifier] = lambda: notifier
+        for _ in range(2):
+            response = await client.put(
+                f"/api/events/{EVENT.id}/photo-vote",
+                json={"post_id": str(photo.id)},
+                headers=auth,
+            )
+            assert response.status_code == 204
+
+    assert notifier.calls == [(ME.id, OTHER.id, EVENT.id)]
