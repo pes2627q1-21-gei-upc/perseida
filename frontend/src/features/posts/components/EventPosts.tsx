@@ -42,9 +42,11 @@ export function EventPosts({ eventId }: { eventId: string }) {
   const myId = me.data?.id;
   const listens = items.some((post) => post.author.id === myId && waitsForVerdict(post));
   const textStyle = [typography.body, { color: colors.text.primary }];
-  const nextPageError = posts.isFetchNextPageError
-    ? errorMessage(t, posts.error.code, posts.error.retryable)
-    : undefined;
+  // The query keeps the error while it retries: hide it, so a second failure is read out too.
+  const nextPageError =
+    posts.isFetchNextPageError && !posts.isFetchingNextPage
+      ? errorMessage(t, posts.error.code, posts.error.retryable)
+      : undefined;
   useAnnounceOnIos(nextPageError);
 
   return (
