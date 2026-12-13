@@ -18,7 +18,6 @@ import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
-import { AchievementProgressSection, AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
 import { useMyFollowCounts } from '../../follows/hooks/useMyFollowCounts';
 import { LanguageMenu } from '../../language';
@@ -168,12 +167,6 @@ export function ProfileScreen() {
                   </View>
                 </View>
               </GlassPanel>
-
-              {/* Progress towards the next achievement of each category (TG-57). */}
-              <AchievementProgressSection />
-
-              {/* The badges, unlocked and pending, with the window to share them (TG-59). */}
-              <AchievementsSection />
 
               {/* The followers and the followed, with the way to their lists (TG-62). */}
               <FollowCountsSection userId={data.id} />

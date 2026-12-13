@@ -411,11 +411,6 @@
   "common": {
     "back": "Back"
   },
-  "comingSoon": {
-    "badge": "Coming soon",
-    "gamificationDesc": "Complete daily quizzes, earn achievements, and build your stargazing streak.",
-    "gamificationTitle": "Gamification & challenges"
-  },
   "directChat": {
     "blocked": "Blocked",
     "conversationWith": "Conversation with {{name}}",

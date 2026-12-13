@@ -411,11 +411,6 @@
   "common": {
     "back": "Torna"
   },
-  "comingSoon": {
-    "badge": "Pròximament",
-    "gamificationDesc": "Completa qüestionaris diaris, aconsegueix assoliments i millora la teva ratxa d'observador.",
-    "gamificationTitle": "Gamificació i reptes"
-  },
   "directChat": {
     "blocked": "Bloquejat",
     "conversationWith": "Conversa amb {{name}}",

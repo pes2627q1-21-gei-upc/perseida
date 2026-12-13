@@ -8,8 +8,8 @@ import { categoryProgress } from '../model/categoryProgress';
 import { AchievementCategoryCard } from './AchievementCategoryCard';
 
 /**
- * Progress towards the next achievement of each category, in the space the profile reserves for
- * the streak (TG-385, TG-57). It only reads the achievements; it never records activity.
+ * Progress towards the next achievement of each category, on the «Fites» tab (TG-57, TG-861).
+ * It only reads the achievements; it never records activity.
  */
 export function AchievementProgressSection() {
   const { t } = useTranslation();
