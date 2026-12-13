@@ -41,6 +41,14 @@ export function asChatMessage(message: DirectMessage, name: string | null = null
     sent_at: message.sent_at,
     hidden: message.hidden,
     moderation_status: message.moderation_status,
+    // Only the minigame ones carry it (TG-97): a text message stays as it was.
+    ...(message.kind !== 'text' &&
+      message.minigame_challenge_id && {
+        minigame: {
+          kind: message.kind === 'minigame_challenge' ? 'challenge' : 'result',
+          challengeId: message.minigame_challenge_id,
+        },
+      }),
   };
 }
 

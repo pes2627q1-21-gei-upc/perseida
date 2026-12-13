@@ -19,6 +19,10 @@ jest.mock('../hooks/useDirectChat', () => ({
   useBlockUser: () => ({ mutateAsync: mockBlock, isPending: false }),
   useUnblockUser: () => ({ mutateAsync: mockUnblock, isPending: false }),
 }));
+// The «Repta» button (TG-97) is tested in DirectConversationScreen.minigame.test.tsx.
+jest.mock('../../minigame/hooks/useMinigame', () => ({
+  useCreateChallenge: () => ({ mutate: jest.fn(), isPending: false }),
+}));
 
 const CONVERSATION = '01900000-0000-7000-8000-000000000003';
 const OTHER = '01900000-0000-7000-8000-000000000002';

@@ -3,7 +3,14 @@ import type { components } from '../../../shared/api/schema';
 import { AppError } from '../../../shared/errors';
 import { withSession } from '../../auth/api/authorized';
 
-export type ChatMessage = components['schemas']['ChatMessageResponse'];
+/** A minigame message of a direct chat (TG-97): the screen draws it as a card, not a bubble. */
+export interface MinigameRef {
+  kind: 'challenge' | 'result';
+  challengeId: string;
+}
+export type ChatMessage = components['schemas']['ChatMessageResponse'] & {
+  minigame?: MinigameRef;
+};
 export type ChatRoom = components['schemas']['ChatRoomResponse'];
 export type ChatHistory = components['schemas']['ChatHistoryResponse'];
 

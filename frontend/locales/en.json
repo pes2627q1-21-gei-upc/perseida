@@ -111,36 +111,6 @@
     "main": {
       "label": "Panel content"
     },
-    "moderation": {
-      "anonymous": "Anonymous",
-      "categoryLabel": "Category: {{category}}",
-      "editTag": "Edit",
-      "empty": "No content awaiting review.",
-      "image": "Image of the post under review",
-      "list": {
-        "label": "Moderation review list"
-      },
-      "loading": "Loading the review queue",
-      "more": "Load more",
-      "resolve": {
-        "approve": "Approve",
-        "name": "{{action}}: {{type}} by {{author}}",
-        "reject": "Reject"
-      },
-      "resolved": {
-        "approve": "Content approved and published.",
-        "reject": "Content rejected."
-      },
-      "retry": "Try again",
-      "retryHint": "Reload the review queue",
-      "title": "Moderation review",
-      "type": {
-        "chat_message": "Event chat",
-        "direct_message": "Direct message",
-        "label": "Content type",
-        "post": "Post"
-      }
-    },
     "noAccess": {
       "message": "Your account doesn't have permission to open the admin panel.",
       "title": "No access"
@@ -148,7 +118,6 @@
     "reports": {
       "detailsLabel": "Reporter's comment: {{details}}",
       "empty": "No reports match these filters.",
-      "image": "Image of the reported post",
       "list": {
         "label": "List of reports"
       },
@@ -184,7 +153,8 @@
         "label": "Content type",
         "outing": "Outing",
         "post": "Post"
-      }
+      },
+      "image": "Image of the reported post"
     },
     "skipToContent": "Skip to content",
     "supervision": {
@@ -330,6 +300,36 @@
         "reactivated": "{{name}}'s account has been reactivated.",
         "reactivated_consonant": "{{name}}'s account has been reactivated."
       }
+    },
+    "moderation": {
+      "anonymous": "Anonymous",
+      "categoryLabel": "Category: {{category}}",
+      "editTag": "Edit",
+      "empty": "No content awaiting review.",
+      "image": "Image of the post under review",
+      "list": {
+        "label": "Moderation review list"
+      },
+      "loading": "Loading the review queue",
+      "more": "Load more",
+      "resolve": {
+        "approve": "Approve",
+        "name": "{{action}}: {{type}} by {{author}}",
+        "reject": "Reject"
+      },
+      "resolved": {
+        "approve": "Content approved and published.",
+        "reject": "Content rejected."
+      },
+      "retry": "Try again",
+      "retryHint": "Reload the review queue",
+      "title": "Moderation review",
+      "type": {
+        "chat_message": "Event chat",
+        "direct_message": "Direct message",
+        "label": "Content type",
+        "post": "Post"
+      }
     }
   },
   "apod": {
@@ -343,12 +343,12 @@
   },
   "auth": {
     "continueWithGoogle": "Continue with Google",
-    "signingIn": "Signing in…",
     "testLogin": "Sign in with a test account",
     "logout": "Sign out",
     "logoutHint": "Signs out of this device and goes back to the sign-in screen",
     "logoutNotConfirmed": "You have been signed out on this device, but the server could not confirm it.",
-    "tagline": "Look up"
+    "tagline": "Look up",
+    "signingIn": "Signing in…"
   },
   "chat": {
     "title": "Chat",
@@ -487,9 +487,6 @@
     "REPORTED_CONTENT_NOT_FOUND": "This content no longer exists.",
     "CANNOT_REPORT_OWN_CONTENT": "You cannot report your own content.",
     "REPORT_DETAILS_TOO_LONG": "Details cannot be longer than 500 characters.",
-    "MODERATION_REVIEW_CONFLICT": "This content is no longer awaiting review: it was resolved, deleted or edited.",
-    "MODERATION_REVIEW_NOT_FOUND": "This content is no longer in the review queue. Reload the list.",
-    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it.",
     "SESSION_UNAVAILABLE": "We can't check your session right now. Please try again in a while.",
     "TOO_MANY_CONNECTIONS": "You have too many connections open at once (on other devices or tabs). Close one and try again.",
     "SEND_UNCERTAIN": "We couldn't confirm the message was sent. Please try again.",
@@ -542,7 +539,10 @@
     "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
     "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while.",
     "STALE_WRITE": "The server has a newer version, and that one was kept.",
-    "STORY_NOT_FOUND": "This photo is no longer available."
+    "STORY_NOT_FOUND": "This photo is no longer available.",
+    "MODERATION_REVIEW_CONFLICT": "This content is no longer awaiting review: it was resolved, deleted or edited.",
+    "MODERATION_REVIEW_NOT_FOUND": "This content is no longer in the review queue. Reload the list.",
+    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it."
   },
   "events": {
     "category": {
@@ -1049,15 +1049,6 @@
     "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now."
   },
-  "moderation": {
-    "status": {
-      "pending": "Being checked",
-      "in_review": "Under review",
-      "rejected": "Rejected"
-    },
-    "onlyYou": "Only you can see it until it is approved",
-    "onlyYouRejected": "Only you can see it"
-  },
   "reports": {
     "dialog": {
       "cancel": "Cancel",
@@ -1135,6 +1126,67 @@
       "useCoordinates": "Choose these coordinates",
       "invalidCoordinates": "Latitude must be between −90 and 90, and longitude between −180 and 180."
     }
+  },
+  "minigame": {
+    "title": "Astronomy challenge",
+    "loadingLabel": "Loading the challenge",
+    "retry": "Try again",
+    "retryHint": "Load the challenge again",
+    "opponentFallback": "the other person",
+    "challenge": "Challenge",
+    "challengeHint": "Challenge {{name}} to 10 astronomy questions",
+    "intro": {
+      "rules": "10 astronomy questions. Whoever gets more right wins.",
+      "timeLimit": "You have 1 minute to answer them all.",
+      "noLimit": "You'll play without a countdown.",
+      "expires": "You can play until {{date}}.",
+      "untimed": "Play without a time limit",
+      "untimedHint": "The game won't have a countdown. The result will show you played without a limit.",
+      "start": "Start"
+    },
+    "round": {
+      "progress": "Question {{current}} of {{total}}",
+      "optionsLabel": "Answer options",
+      "next": "Next",
+      "finish": "Send answers",
+      "resend": "Send again",
+      "untimed": "No time limit",
+      "timeLeft_one": "{{count}} second left",
+      "timeLeft_other": "{{count}} seconds left"
+    },
+    "outcome": {
+      "score": "You got {{score}} of {{total}} right",
+      "timedOut": "Your answers arrived too late and the game counts as 0.",
+      "record": "New personal best!",
+      "best": "Your best: {{score}} of {{total}}",
+      "waiting": "When {{name}} plays, you'll see the result here and in the chat.",
+      "waitingScore": "You scored {{score}} of {{total}}. When {{name}} plays, you'll see the result here and in the chat."
+    },
+    "result": {
+      "won": "You won!",
+      "lost": "{{name}} won",
+      "draw": "It's a draw!",
+      "scores": "You {{mine}} of {{total}} · {{name}} {{other}} of {{total}}",
+      "otherUntimed": "{{name}} played without a time limit."
+    },
+    "expired": "This challenge expired before you both played.",
+    "backToChat": "Back to chat",
+    "card": {
+      "challengeMine": "You challenged {{name}} to the astronomy minigame.",
+      "challengeTheirs": "{{name}} challenged you to the astronomy minigame.",
+      "result": "The challenge with {{name}} has a result.",
+      "open": "Open challenge",
+      "seeResult": "See result"
+    }
+  },
+  "moderation": {
+    "status": {
+      "pending": "Being checked",
+      "in_review": "Under review",
+      "rejected": "Rejected"
+    },
+    "onlyYou": "Only you can see it until it is approved",
+    "onlyYouRejected": "Only you can see it"
   },
   "stories": {
     "viewer": {
