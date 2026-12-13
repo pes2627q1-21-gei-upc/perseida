@@ -49,13 +49,15 @@ export function getGoogleClientId(platform: typeof Platform.OS = Platform.OS): s
  * On native devices (iOS/Android), produces `app.perseida:/oauth/callback`: Google only
  * accepts the app package/bundle id as a custom scheme for native clients.
  * EXPO_PUBLIC_GOOGLE_REDIRECT_SCHEME overrides it (e.g. the reversed iOS client ID).
- * On web, resolves to the browser location.
+ * On web, resolves to the browser origin plus the path the SPA is served under (TG-705).
  */
 export function getGoogleRedirectUri(): string {
   const scheme = process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_SCHEME || 'app.perseida';
+  // On web makeRedirectUri resolves against the origin only and drops experiments.baseUrl.
+  const basePath = Platform.OS === 'web' ? (process.env.EXPO_BASE_URL ?? '') : '';
   const uri = makeRedirectUri({
     scheme,
-    path: 'oauth/callback',
+    path: basePath ? `${basePath}/oauth/callback` : 'oauth/callback',
   });
 
   // Google Cloud native OAuth clients for Android/iOS require single-slash format for package schemes (e.g. app.perseida:/oauth/callback)
