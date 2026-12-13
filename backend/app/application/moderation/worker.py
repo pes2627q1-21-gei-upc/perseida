@@ -81,13 +81,13 @@ class ModerationWorker:
             await self._queue.complete(item.id)
             return
         try:
-            verdict = await self._verdict(target)
+            verdict, category = await self._verdict(target)
         except ExternalServiceError as error:
             await self._postpone(item, error.code)
             return
         # Completed only after the verdict: a crash in between takes the item
         # again, and ``load`` then finds nothing to wait for.
-        await self._content.apply(item, verdict, now=self._now())
+        await self._content.apply(item, verdict, now=self._now(), category=category)
         if verdict is Verdict.ALLOW:
             await self._tell_approved(item)
         await self._tell_author(item)
@@ -142,27 +142,30 @@ class ModerationWorker:
             )
             await self._queue.fail(item.id, self._now() + RETRY_MAX_DELAY)
 
-    async def _verdict(self, target: ModerationTarget) -> Verdict:
+    async def _verdict(self, target: ModerationTarget) -> tuple[Verdict, str | None]:
+        """The verdict and, only for a flagged text, its category (TG-812)."""
         evaluator = self._evaluator
         if evaluator is None:
-            return Verdict.ALLOW
+            return Verdict.ALLOW, None
         try:
             if target.text is not None:
                 text = await evaluator.evaluate_text(target.text)
-                if text.verdict is Verdict.FLAGGED or target.image_path is None:
-                    return text.verdict
+                if text.verdict is Verdict.FLAGGED:
+                    return Verdict.FLAGGED, text.category
+                if target.image_path is None:
+                    return text.verdict, None
             if target.image_path is None:
                 # Unreachable: a target always has a text or an image.
-                return Verdict.FLAGGED
+                return Verdict.FLAGGED, None
             image = await self._images.read(target.image_path)
             if image is None:
                 # Its file is gone: a person decides, it is never approved unseen.
-                return Verdict.FLAGGED
-            return (await evaluator.evaluate_image(image)).verdict
+                return Verdict.FLAGGED, None
+            return (await evaluator.evaluate_image(image)).verdict, None
         except ValidationError:
             # MODERATION_REJECTED_INPUT: retrying would not change it, so a person
             # reviews it.
-            return Verdict.FLAGGED
+            return Verdict.FLAGGED, None
 
     async def _postpone(self, item: QueueItem, code: str) -> None:
         logger.warning(

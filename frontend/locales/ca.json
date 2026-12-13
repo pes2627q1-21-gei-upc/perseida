@@ -1017,9 +1017,11 @@
   "moderation": {
     "status": {
       "pending": "S'està avaluant",
-      "in_review": "En revisió"
+      "in_review": "En revisió",
+      "rejected": "Rebutjat"
     },
-    "onlyYou": "Només tu el veus fins que s'aprovi"
+    "onlyYou": "Només tu el veus fins que s'aprovi",
+    "onlyYouRejected": "Només tu el veus"
   },
   "reports": {
     "dialog": {

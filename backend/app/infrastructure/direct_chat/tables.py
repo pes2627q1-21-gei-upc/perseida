@@ -71,7 +71,7 @@ class DirectMessageRow(SQLModel, table=True):
     __table__: ClassVar[Table]
     __table_args__ = (
         CheckConstraint(
-            "moderation_status IN ('pending', 'approved', 'in_review')",
+            "moderation_status IN ('pending', 'approved', 'in_review', 'rejected')",
             name="moderation_status",
         ),
         # Safety net on top of the domain; the maximum is enforced by the column

@@ -31,7 +31,9 @@ class NoContent:
     async def load(self, item: object) -> None:
         return None
 
-    async def apply(self, item: object, verdict: object, *, now: object) -> None:
+    async def apply(
+        self, item: object, verdict: object, *, now: object, category: object = None
+    ) -> None:
         return None
 
     async def outcome(self, item: object) -> None:

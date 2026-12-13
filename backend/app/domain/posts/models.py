@@ -13,11 +13,17 @@ from pydantic import (
 
 from app.domain.posts.errors import (
     POST_MAX_LENGTH,
+    POST_REJECTED,
     POST_TEXT_EMPTY,
     POST_TEXT_TOO_LONG,
 )
-from app.domain.shared.errors import ValidationError
-from app.domain.shared.moderation import ModerationStatus, Verdict
+from app.domain.shared.errors import ConflictError, ValidationError
+from app.domain.shared.moderation import (
+    MODERATION_REVIEW_CONFLICT,
+    ModerationStatus,
+    ReviewDecision,
+    Verdict,
+)
 from app.domain.shared.text import clean_user_text, has_visible_text
 
 
@@ -44,7 +50,9 @@ class PostRevision(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     text: str
-    status: Literal[ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+    status: Literal[
+        ModerationStatus.PENDING, ModerationStatus.IN_REVIEW, ModerationStatus.REJECTED
+    ]
 
 
 class Post(BaseModel):
@@ -132,6 +140,14 @@ class Post(BaseModel):
             return revision.status is ModerationStatus.PENDING
         return self.moderation_status is ModerationStatus.PENDING
 
+    @property
+    def awaiting_review(self) -> bool:
+        """Whether the post itself or its revision waits for a moderator (TG-812)."""
+        revision = self.pending_revision
+        if revision is not None:
+            return revision.status is ModerationStatus.IN_REVIEW
+        return self.moderation_status is ModerationStatus.IN_REVIEW
+
     def submit_edit(self, new_text: str, *, at: AwareDatetime | None = None) -> Self:
         """Return a copy with the author's new text, waiting for moderation.
 
@@ -140,8 +156,10 @@ class Post(BaseModel):
         the approved text. Each change is a new version; resubmitting the latest text
         changes nothing. ``edited_at`` only moves when a new text gets published;
         ``updated_at`` is the instant of the write, ``at`` (now if not given), for
-        the last-write-wins of TG-66.
+        the last-write-wins of TG-66. A rejected post cannot be edited.
         """
+        if self.moderation_status is ModerationStatus.REJECTED:
+            raise ConflictError(POST_REJECTED, "A rejected post cannot be edited")
         # model_copy does not validate, so the text validator is called here.
         text = self._validate_text(new_text)
         revision = self.pending_revision
@@ -192,6 +210,38 @@ class Post(BaseModel):
             )
         flagged = PostRevision(text=revision.text, status=ModerationStatus.IN_REVIEW)
         return self.model_copy(update={"pending_revision": flagged})
+
+    def resolve_review(
+        self, version: int, decision: ReviewDecision, *, now: AwareDatetime
+    ) -> Self:
+        """Return a copy with a moderator's decision on ``version`` applied.
+
+        It resolves the revision in review if there is one, otherwise the post
+        itself. An approved revision becomes the text, edited at ``now``; a rejected
+        one stays, rejected, until the author edits again.
+
+        Raises:
+            ConflictError: MODERATION_REVIEW_CONFLICT if ``version`` is not the
+                current one or nothing is in review.
+        """
+        if version != self.version:
+            raise ConflictError(
+                MODERATION_REVIEW_CONFLICT, "The review is of another version"
+            )
+        revision = self.pending_revision
+        if revision is None:
+            status = self.moderation_status.reviewed(decision)
+            return self.model_copy(update={"moderation_status": status})
+        if revision.status.reviewed(decision) is ModerationStatus.APPROVED:
+            return self.model_copy(
+                update={
+                    "text": revision.text,
+                    "edited_at": now,
+                    "pending_revision": None,
+                }
+            )
+        rejected = PostRevision(text=revision.text, status=ModerationStatus.REJECTED)
+        return self.model_copy(update={"pending_revision": rejected})
 
 
 class PostCursor(BaseModel):

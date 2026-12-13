@@ -105,7 +105,8 @@ class FakeModerationQueue:
 class FakeModeratedContent:
     """ModeratedContent fake: the versions that still wait for a verdict, by
     (kind, content id, version). Applying a verdict resolves the version, so it
-    is not loaded again. ``applied_at`` keeps the ``now`` of each ``apply``.
+    is not loaded again. ``applied_at`` keeps the ``now`` of each ``apply`` and
+    ``applied_categories`` its ``(item id, verdict, category)`` (TG-812).
     ``load_error`` and ``apply_error``, when set, are raised by those calls (an
     ``apply`` that raises changes nothing)."""
 
@@ -115,6 +116,7 @@ class FakeModeratedContent:
         self.loaded: list[int] = []
         self.applied: list[tuple[int, Verdict]] = []
         self.applied_at: list[datetime] = []
+        self.applied_categories: list[tuple[int, Verdict, str | None]] = []
         self.load_error: BaseException | None = None
         self.apply_error: BaseException | None = None
         # TG-81 (#712): author and effective status of the content, by (kind, id)
@@ -133,28 +135,38 @@ class FakeModeratedContent:
         return self.pending.get((item.kind, item.content_id, item.version))
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
         if self.apply_error is not None:
             raise self.apply_error
         self.log.append(f"apply:{item.id}:{verdict.value}")
         self.applied.append((item.id, verdict))
         self.applied_at.append(now)
+        self.applied_categories.append((item.id, verdict, category))
         self.pending.pop((item.kind, item.content_id, item.version), None)
 
 
 class FakeContentEvaluator:
     """ContentEvaluator fake scripted by text and by image: each outcome is an
     evaluation to return or an exception (any ``BaseException``) to raise.
-    Something not scripted fails the test with a KeyError."""
+    Something not scripted fails the test with a KeyError. The category of a
+    text is the one in ``categories`` (also None or one given with an allow,
+    TG-812); without it, ``harassment`` when flagged and None when allowed."""
 
     def __init__(
         self,
         texts: dict[str, Verdict | BaseException] | None = None,
         images: dict[bytes, Verdict | BaseException] | None = None,
+        categories: dict[str, str | None] | None = None,
     ) -> None:
         self.texts = texts or {}
         self.images = images or {}
+        self.categories = categories or {}
         self.evaluated_texts: list[str] = []
         self.evaluated_images: list[bytes] = []
 
@@ -163,7 +175,8 @@ class FakeContentEvaluator:
         outcome = self.texts[text]
         if isinstance(outcome, BaseException):
             raise outcome
-        category = None if outcome is Verdict.ALLOW else "harassment"
+        default = None if outcome is Verdict.ALLOW else "harassment"
+        category = self.categories.get(text, default)
         return TextEvaluation(verdict=outcome, category=category)
 
     async def evaluate_image(self, image: bytes) -> ImageEvaluation:

@@ -31,9 +31,14 @@ class ModeratedContentByKind:
         return await self._adapters[item.kind].load(item)
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
-        await self._adapters[item.kind].apply(item, verdict, now=now)
+        await self._adapters[item.kind].apply(item, verdict, now=now, category=category)
 
     async def outcome(self, item: QueueItem) -> ContentOutcome | None:
         return await self._adapters[item.kind].outcome(item)

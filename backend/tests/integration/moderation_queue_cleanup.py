@@ -50,3 +50,34 @@ async def queued_rows_removed(content_type: str) -> AsyncIterator[None]:
                 )
     finally:
         await engine.dispose()
+
+
+REVIEW_EXISTS = text("SELECT to_regclass('moderation_review') IS NOT NULL")
+LAST_REVIEWED = text("SELECT max(id) FROM moderation_review")
+DELETE_REVIEWED_SINCE = text("DELETE FROM moderation_review WHERE id > :last")
+
+
+@asynccontextmanager
+async def reviewed_rows_removed() -> AsyncIterator[None]:
+    """Remove, on exit, the rows of ``moderation_review`` written inside the block.
+
+    TG-812: like the queue, the review has no FK to the content, so a test that
+    sends content to review removes its rows by hand.
+    """
+    from app.infrastructure.persistence.config import DatabaseSettings
+
+    engine = create_async_engine(DatabaseSettings().database_url, poolclass=NullPool)
+    try:
+        async with engine.connect() as connection:
+            last = (
+                int(await connection.scalar(LAST_REVIEWED) or 0)
+                if await connection.scalar(REVIEW_EXISTS)
+                else None
+            )
+        yield
+        # Same edge case as the queue: no table on entry removes every row.
+        async with engine.begin() as connection:
+            if await connection.scalar(REVIEW_EXISTS):
+                await connection.execute(DELETE_REVIEWED_SINCE, {"last": last or 0})
+    finally:
+        await engine.dispose()

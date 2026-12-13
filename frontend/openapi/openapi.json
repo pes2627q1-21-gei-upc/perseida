@@ -4330,11 +4330,18 @@
             }
           },
           "409": {
-            "description": "L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET.",
+            "description": "L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. O bé la publicació és rebutjada i no es pot editar (`POST_REJECTED`).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PostStaleWriteProblem"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PostStaleWriteProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    }
+                  ]
                 }
               }
             }
@@ -9587,7 +9594,8 @@
         "enum": [
           "pending",
           "approved",
-          "in_review"
+          "in_review",
+          "rejected"
         ],
         "title": "ModerationStatus"
       },
@@ -10309,10 +10317,11 @@
             "type": "string",
             "enum": [
               "pending",
-              "in_review"
+              "in_review",
+              "rejected"
             ],
             "title": "Status",
-            "description": "`pending` mentre s'avalua; `in_review` si la revisa una persona"
+            "description": "`pending` mentre s'avalua; `in_review` si la revisa una persona; `rejected` si una persona l'ha rebutjada (TG-812)"
           }
         },
         "type": "object",

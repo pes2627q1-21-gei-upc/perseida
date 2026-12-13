@@ -44,7 +44,10 @@ from app.infrastructure.posts.repository import SqlPostRepository
 from app.infrastructure.users.repository import SqlUserRepository
 from app.main import build_moderated_content
 from tests.factories.events import make_event
-from tests.integration.moderation_queue_cleanup import queued_rows_removed
+from tests.integration.moderation_queue_cleanup import (
+    queued_rows_removed,
+    reviewed_rows_removed,
+)
 from tests.integration.test_post_repository import (  # noqa: F401
     _migrated,
     _preexisting_data_is_kept,
@@ -169,11 +172,13 @@ class Env:
 async def env(_migrated: None) -> AsyncIterator[Env]:  # noqa: F811
     engine = create_async_engine(DatabaseSettings().database_url)
     try:
-        # The repositories queue what they save (TG-81): its rows go by hand.
+        # The repositories queue what they save (TG-81) and apply sends content to
+        # review (TG-812): those rows have no FK and go by hand.
         async with (
             queued_rows_removed(POST.value),
             queued_rows_removed(CHAT.value),
             queued_rows_removed(DIRECT.value),
+            reviewed_rows_removed(),
         ):
             yield Env(engine)
     finally:

@@ -51,8 +51,19 @@ def test_tg81_a_stored_status_is_restored(status: str) -> None:
     assert message.moderation_status is moderation.ModerationStatus(status)
 
 
-def test_tg81_there_is_no_rejected_status() -> None:
+def test_tg812_c4_a_stored_rejected_status_is_restored() -> None:
+    # TG-812 criteri 4: el rebuig d'una persona es desa (substitueix el test de
+    # TG-81 que deia que no hi havia estat rejected)
     data = {**_message().model_dump(), "moderation_status": "rejected"}
+
+    message = DirectMessage.model_validate(data)
+
+    assert message.moderation_status is moderation.ModerationStatus("rejected")
+
+
+@pytest.mark.parametrize("status", ["", "REJECTED", "hidden"])
+def test_tg812_c4_an_unknown_status_is_refused(status: str) -> None:
+    data = {**_message().model_dump(), "moderation_status": status}
 
     with pytest.raises(PydanticValidationError):
         DirectMessage.model_validate(data)
@@ -75,7 +86,7 @@ def test_tg81_a_verdict_resolves_a_pending_message(
 
 
 @pytest.mark.parametrize("verdict", list(Verdict))
-@pytest.mark.parametrize("status", ["approved", "in_review"])
+@pytest.mark.parametrize("status", ["approved", "in_review", "rejected"])
 def test_tg81_a_late_or_repeated_verdict_is_ignored(
     status: str, verdict: Verdict
 ) -> None:

@@ -1,4 +1,7 @@
-"""Moderation status and pending revision of a community post, TG-81 (task #707)."""
+"""Moderation status and pending revision of a community post.
+
+TG-81 (task #707) and the human review of TG-812 (task #844).
+"""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -17,7 +20,7 @@ from app.domain.posts.errors import (
     POST_TEXT_TOO_LONG,
 )
 from app.domain.shared import moderation
-from app.domain.shared.errors import DomainError, ValidationError
+from app.domain.shared.errors import ConflictError, DomainError, ValidationError
 from app.domain.shared.moderation import Verdict
 
 CREATED_AT = datetime(2026, 8, 12, 21, 0, tzinfo=UTC)
@@ -101,7 +104,7 @@ def test_tg81_a_stored_revision_of_an_approved_post_is_restored() -> None:
 # --- Invariants d'estat, versió i revisió (criteri 7) ---
 
 
-@pytest.mark.parametrize("status", ["pending", "in_review"])
+@pytest.mark.parametrize("status", ["pending", "in_review", "rejected"])
 def test_tg81_only_an_approved_post_can_have_a_revision(status: str) -> None:
     data = {
         **_post().model_dump(),
@@ -322,7 +325,7 @@ def test_tg81_a_verdict_resolves_a_pending_post(
 
 
 @pytest.mark.parametrize("verdict", list(Verdict))
-@pytest.mark.parametrize("status", ["approved", "in_review"])
+@pytest.mark.parametrize("status", ["approved", "in_review", "rejected"])
 def test_tg81_a_repeated_verdict_on_a_resolved_post_is_ignored(
     status: str, verdict: Verdict
 ) -> None:
@@ -422,6 +425,28 @@ def test_tg81_awaiting_verdict_is_never_serialised() -> None:
     assert "awaiting_verdict" not in post.model_dump(mode="json")
 
 
+# --- awaiting_review: espera una moderadora (TG-812, cicle D) ---
+
+
+@pytest.mark.parametrize(
+    ("post", "expected"),
+    [
+        pytest.param(_post(), False, id="nova"),
+        pytest.param(_stored("pending"), False, id="pending"),
+        pytest.param(_stored("approved"), False, id="approved"),
+        pytest.param(_stored("in_review"), True, id="in_review"),
+        pytest.param(_stored("rejected"), False, id="rejected"),
+        pytest.param(_with_revision("pending"), False, id="revisio-pending"),
+        pytest.param(_with_revision("in_review"), True, id="revisio-in_review"),
+        pytest.param(_with_revision("rejected"), False, id="revisio-rejected"),
+    ],
+)
+def test_tg812_d_awaiting_review_only_with_content_in_review(
+    post: models.Post, expected: bool
+) -> None:
+    assert post.awaiting_review is expected
+
+
 # --- Propietat: seqüències d'edicions i veredictes (criteris 3, 4, 5 i 7) ---
 
 # Few texts, so that sequences often resubmit or go back to a previous one.
@@ -480,3 +505,383 @@ def test_tg81_the_approved_text_only_changes_with_an_allow_of_the_current_versio
             else:
                 assert post.pending_revision is not None
                 assert post.pending_revision.text == submitted
+
+
+# --- TG-812: revisió humana (criteris 4, 5 i 6) ---
+
+REVISION = "Eren quatre meteors"
+
+
+def _decision(value: str) -> moderation.ReviewDecision:
+    return moderation.ReviewDecision(value)
+
+
+def test_tg812_c4_a_stored_rejected_revision_is_restored() -> None:
+    data = {
+        **_post().model_dump(),
+        "moderation_status": "approved",
+        "version": 5,
+        "pending_revision": {"text": "Un altre text", "status": "rejected"},
+    }
+
+    post = models.Post.model_validate(data)
+
+    assert post.pending_revision == _revision("Un altre text", "rejected")
+
+
+def test_tg812_c4_a_stored_rejected_post_is_restored() -> None:
+    data = {**_post().model_dump(), "moderation_status": "rejected", "version": 5}
+
+    post = models.Post.model_validate(data)
+
+    assert post.moderation_status is _status("rejected")
+    assert post.pending_revision is None
+
+
+# --- resolve_review: publicació sense revisió ---
+
+
+def test_tg812_c5_approving_a_post_in_review_publishes_it_as_it_is() -> None:
+    post = _stored("in_review")
+
+    result = post.resolve_review(3, _decision("approve"), now=NOW)
+
+    assert result.moderation_status is _status("approved")
+    assert result.text == ORIGINAL
+    assert result.edited_at == EDITED_AT
+    assert result.version == 3
+    assert result.pending_revision is None
+    assert post.moderation_status is _status("in_review")
+
+
+def test_tg812_c4_rejecting_a_post_in_review_rejects_it() -> None:
+    post = _stored("in_review")
+
+    result = post.resolve_review(3, _decision("reject"), now=NOW)
+
+    assert result.moderation_status is _status("rejected")
+    assert result.text == ORIGINAL
+    assert result.edited_at == EDITED_AT
+    assert result.version == 3
+    assert result.pending_revision is None
+    assert post.moderation_status is _status("in_review")
+
+
+# --- resolve_review: revisió d'una publicació aprovada ---
+
+
+def test_tg812_c5_approving_a_revision_in_review_publishes_its_text() -> None:
+    post = _with_revision("in_review")
+
+    result = post.resolve_review(4, _decision("approve"), now=NOW)
+
+    assert result.text == REVISION
+    assert result.edited_at == NOW
+    assert result.pending_revision is None
+    assert result.moderation_status is _status("approved")
+    assert result.version == 4
+    assert post.text == ORIGINAL
+    assert post.pending_revision == _revision(REVISION, "in_review")
+
+
+def test_tg812_c4_rejecting_a_revision_in_review_keeps_the_approved_text() -> None:
+    post = _with_revision("in_review")
+
+    result = post.resolve_review(4, _decision("reject"), now=NOW)
+
+    assert result.text == ORIGINAL
+    assert result.pending_revision == _revision(REVISION, "rejected")
+    assert result.moderation_status is _status("approved")
+    assert result.edited_at == EDITED_AT
+    assert result.version == 4
+    assert post.pending_revision == _revision(REVISION, "in_review")
+
+
+# --- resolve_review: conflictes (criteri 6) ---
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+@pytest.mark.parametrize("offset", [-1, 1])
+@pytest.mark.parametrize("revision", [False, True])
+def test_tg812_c6_a_review_of_another_version_is_a_conflict(
+    revision: bool, offset: int, decision: str
+) -> None:
+    post = _with_revision("in_review") if revision else _stored("in_review")
+
+    with pytest.raises(ConflictError) as error:
+        post.resolve_review(post.version + offset, _decision(decision), now=NOW)
+
+    assert error.value.code == "MODERATION_REVIEW_CONFLICT"
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+@pytest.mark.parametrize("status", ["pending", "approved", "rejected"])
+def test_tg812_c6_a_post_not_in_review_cannot_be_reviewed(
+    status: str, decision: str
+) -> None:
+    post = _stored(status)
+
+    with pytest.raises(ConflictError) as error:
+        post.resolve_review(3, _decision(decision), now=NOW)
+
+    assert error.value.code == "MODERATION_REVIEW_CONFLICT"
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+@pytest.mark.parametrize("status", ["pending", "rejected"])
+def test_tg812_c6_a_revision_not_in_review_cannot_be_reviewed(
+    status: str, decision: str
+) -> None:
+    post = _with_revision(status)
+
+    with pytest.raises(ConflictError) as error:
+        post.resolve_review(4, _decision(decision), now=NOW)
+
+    assert error.value.code == "MODERATION_REVIEW_CONFLICT"
+
+
+@pytest.mark.parametrize("second", ["approve", "reject"])
+@pytest.mark.parametrize("first", ["approve", "reject"])
+@pytest.mark.parametrize("revision", [False, True])
+def test_tg812_c6_a_resolved_review_cannot_be_resolved_again(
+    revision: bool, first: str, second: str
+) -> None:
+    post = _with_revision("in_review") if revision else _stored("in_review")
+    resolved = post.resolve_review(post.version, _decision(first), now=NOW)
+
+    with pytest.raises(ConflictError) as error:
+        resolved.resolve_review(resolved.version, _decision(second), now=NOW)
+
+    assert error.value.code == "MODERATION_REVIEW_CONFLICT"
+
+
+# --- submit_edit: publicació rebutjada (criteri 4) ---
+
+
+@pytest.mark.parametrize("text", ["Text nou", "a" * POST_MAX_LENGTH])
+def test_tg812_c4_a_rejected_post_cannot_be_edited(text: str) -> None:
+    post = _stored("rejected")
+
+    with pytest.raises(ConflictError) as error:
+        post.submit_edit(text)
+
+    assert error.value.code == "POST_REJECTED"
+    assert post.moderation_status is _status("rejected")
+    assert post.text == ORIGINAL
+    assert post.version == 3
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("", id="buit"),
+        pytest.param(" \n\t ", id="nomes-espais"),
+        pytest.param("a" * (POST_MAX_LENGTH + 1), id="1001-caracters"),
+        pytest.param(ORIGINAL, id="mateix-text"),
+        pytest.param(f"  {ORIGINAL}\n", id="mateix-text-amb-espais"),
+    ],
+)
+def test_tg812_c4_a_rejected_post_refuses_any_edit_before_checking_the_text(
+    text: str,
+) -> None:
+    post = _stored("rejected")
+
+    with pytest.raises(ConflictError) as error:
+        post.submit_edit(text)
+
+    assert error.value.code == "POST_REJECTED"
+
+
+def test_tg812_c4_a_post_rejected_in_review_cannot_be_edited() -> None:
+    rejected = _stored("in_review").resolve_review(3, _decision("reject"), now=NOW)
+
+    with pytest.raises(ConflictError) as error:
+        rejected.submit_edit("Text nou")
+
+    assert error.value.code == "POST_REJECTED"
+
+
+# --- submit_edit: revisió rebutjada (criteri 4) ---
+
+
+def test_tg812_c4_a_new_edit_replaces_a_rejected_revision() -> None:
+    post = _with_revision("rejected")
+
+    result = post.submit_edit("Eren cinc meteors")
+
+    assert result.text == ORIGINAL
+    assert result.pending_revision == _revision("Eren cinc meteors", "pending")
+    assert result.moderation_status is _status("approved")
+    assert result.version == 5
+    assert result.edited_at == EDITED_AT
+    assert post.pending_revision == _revision(REVISION, "rejected")
+
+
+def test_tg812_c4_going_back_to_the_approved_text_drops_a_rejected_revision() -> None:
+    post = _with_revision("rejected")
+
+    result = post.submit_edit(f" {ORIGINAL} ")
+
+    assert result.text == ORIGINAL
+    assert result.pending_revision is None
+    assert result.moderation_status is _status("approved")
+    assert result.version == 5
+    assert result.edited_at == EDITED_AT
+
+
+def test_tg812_c4_resubmitting_the_rejected_revision_text_changes_nothing() -> None:
+    post = _with_revision("rejected")
+
+    result = post.submit_edit(f"  {REVISION}  ")
+
+    assert result == post
+    assert result.version == 4
+    assert result.pending_revision == _revision(REVISION, "rejected")
+
+
+# --- apply_verdict i awaiting_verdict amb contingut rebutjat ---
+
+
+@pytest.mark.parametrize("verdict", list(Verdict))
+def test_tg812_c4_a_verdict_on_a_rejected_revision_is_ignored(
+    verdict: Verdict,
+) -> None:
+    post = _with_revision("rejected")
+
+    result = post.apply_verdict(4, verdict, now=NOW)
+
+    assert result == post
+
+
+def test_tg812_c4_a_rejected_post_awaits_no_verdict() -> None:
+    assert _stored("rejected").awaiting_verdict is False
+
+
+def test_tg812_c4_a_rejected_revision_awaits_no_verdict() -> None:
+    assert _with_revision("rejected").awaiting_verdict is False
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+@pytest.mark.parametrize("revision", [False, True])
+def test_tg812_c5_a_resolved_review_awaits_no_verdict(
+    revision: bool, decision: str
+) -> None:
+    post = _with_revision("in_review") if revision else _stored("in_review")
+
+    result = post.resolve_review(post.version, _decision(decision), now=NOW)
+
+    assert result.awaiting_verdict is False
+
+
+def test_tg812_the_review_data_is_never_serialised() -> None:
+    post = _with_revision("in_review").resolve_review(4, _decision("reject"), now=NOW)
+
+    assert "pending_revision" not in post.model_dump()
+    assert REVISION not in post.model_dump_json()
+
+
+# --- Propietat: seqüències d'edicions, veredictes i revisions (criteris 4, 5, 6) ---
+
+# (how many versions behind the current one, decision); mostly the current one.
+_reviews = st.tuples(
+    st.just("review"),
+    st.tuples(
+        st.sampled_from([0, 0, 0, 1, -1]), st.sampled_from(["approve", "reject"])
+    ),
+)
+
+
+def _waiting_for(post: models.Post, status: str) -> bool:
+    """Whether the revision, or the post if it has none, is in ``status``."""
+    revision = post.pending_revision
+    current = revision.status if revision else post.moderation_status
+    return current is _status(status)
+
+
+class _Oracle:
+    """What the author and the reviewers did, independently of the post."""
+
+    def __init__(self) -> None:
+        self.submitted = ORIGINAL  # last text sent by the author, cleaned
+        self.approved: str | None = None  # last published text
+        self.rejected = False  # the post itself was rejected by a person
+
+    def submit(self, before: models.Post, text: str) -> models.Post:
+        if self.rejected:
+            with pytest.raises(ConflictError) as error:
+                before.submit_edit(text)
+            assert error.value.code == "POST_REJECTED"
+            return before
+        post = before.submit_edit(text)
+        changed = text.strip() != self.submitted
+        self.submitted = text.strip()
+        assert post.version == before.version + int(changed)
+        assert post.edited_at == before.edited_at
+        return post
+
+    def verdict(
+        self, before: models.Post, behind: int, verdict: Verdict
+    ) -> models.Post:
+        version = before.version - behind
+        post = before.apply_verdict(version, verdict, now=NOW)
+        assert post.version == before.version
+        if version != before.version:
+            assert post == before
+        elif verdict is Verdict.ALLOW and _waiting_for(before, "pending"):
+            self.approved = self.submitted
+        return post
+
+    def review(self, before: models.Post, behind: int, decision: str) -> models.Post:
+        version = before.version - behind
+        if version != before.version or not _waiting_for(before, "in_review"):
+            with pytest.raises(ConflictError) as error:
+                before.resolve_review(version, _decision(decision), now=NOW)
+            assert error.value.code == "MODERATION_REVIEW_CONFLICT"
+            return before
+        post = before.resolve_review(version, _decision(decision), now=NOW)
+        assert post.version == before.version
+        if decision == "approve":
+            self.approved = self.submitted
+        elif before.pending_revision is None:
+            self.rejected = True
+        else:
+            assert post.pending_revision == _revision(self.submitted, "rejected")
+        return post
+
+    def check(self, post: models.Post) -> None:
+        if self.rejected:
+            assert post.moderation_status is _status("rejected")
+            assert post.text == self.submitted
+            assert post.pending_revision is None
+        elif self.approved is None:
+            assert post.moderation_status is not _status("approved")
+            assert post.text == self.submitted
+            assert post.pending_revision is None
+        else:
+            assert post.moderation_status is _status("approved")
+            assert post.text == self.approved
+            if self.submitted == self.approved:
+                assert post.pending_revision is None
+            else:
+                assert post.pending_revision is not None
+                assert post.pending_revision.text == self.submitted
+
+
+@given(operations=st.lists(st.one_of(_submissions, _verdicts, _reviews), max_size=30))
+def test_tg812_only_an_allow_or_an_approval_of_the_current_version_publishes(
+    operations: list[tuple[str, object]],
+) -> None:
+    post = _post()
+    oracle = _Oracle()
+
+    for kind, argument in operations:
+        if kind == "submit":
+            assert isinstance(argument, str)
+            post = oracle.submit(post, argument)
+        elif kind == "verdict":
+            assert isinstance(argument, tuple)
+            post = oracle.verdict(post, *argument)
+        else:
+            assert isinstance(argument, tuple)
+            post = oracle.review(post, *argument)
+        oracle.check(post)

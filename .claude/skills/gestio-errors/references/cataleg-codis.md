@@ -140,10 +140,13 @@ Textos presentats a la persona responsable a la tasca #634 (17/11/2026). `EVENT_
 | `POST_FORBIDDEN` | 403 | `ForbiddenError` | No | Només qui ha escrit aquesta publicació la pot editar o esborrar. | Solo quien ha escrito esta publicación puede editarla o borrarla. | Only the person who wrote this post can edit or delete it. | application/posts |
 | `POST_TEXT_EMPTY` | 422 | `ValidationError` | No | Escriu alguna cosa abans de publicar. | Escribe algo antes de publicar. | Write something before posting. | domain/posts |
 | `POST_TEXT_TOO_LONG` | 422 | `ValidationError` | No | El text pot tenir com a màxim 1.000 caràcters. | El texto puede tener como máximo 1.000 caracteres. | The text can be at most 1,000 characters long. | domain/posts |
+| `POST_REJECTED` | 409 | `ConflictError` | No | Aquesta publicació s'ha rebutjat i no es pot editar; només la pots esborrar. | Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla. | This post was rejected and can't be edited; you can only delete it. | domain/posts (`Post.submit_edit` d'una publicació rebutjada per una persona, abans de validar el text; TG-812) |
 | `INVALID_CURSOR` | 422 | `ValidationError` | No | No s'han pogut carregar més resultats. Torna-ho a provar. | No se han podido cargar más resultados. Vuelve a intentarlo. | More results could not be loaded. Try again. | application/posts, application/outings (TG-644) |
 | `INVALID_IMAGE` | 422 | `ValidationError` | No | La imatge no és vàlida. Tria una foto JPEG, PNG o WebP. | La imagen no es válida. Elige una foto JPEG, PNG o WebP. | The image is not valid. Choose a JPEG, PNG or WebP photo. | infrastructure/images (`LocalImageStore`: format no admès, fitxer malmès o massa píxels; TG-96) |
 | `IMAGE_TOO_LARGE` | 413 | `PayloadTooLargeError` | No | La imatge pot ocupar com a màxim 5 MB. | La imagen puede ocupar como máximo 5 MB. | The image can be at most 5 MB. | application/posts (TG-96). Per sobre de 6 MB talla el proxy (`security-headers.conf`) amb el mateix 413 en problem+json i aquest `code` |
 | `MEDIA_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona. | No se ha podido guardar la imagen. Vuelve a intentarlo en un rato. | The image could not be saved. Please try again in a while. | infrastructure/images (el volum de media no es pot escriure o un fitxer no es pot esborrar; TG-96) |
+
+Textos de `POST_REJECTED` (TG-812) aprovats per la persona responsable (08/12/2026).
 
 ## Codis de les escriptures sense connexió (TG-66)
 
@@ -244,6 +247,9 @@ Els llança el client del servei `moderation`; cap endpoint no els retorna encar
 |---|---|---|---|---|---|---|---|
 | `MODERATION_UNAVAILABLE` | 503 | `ExternalServiceError` | Sí | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei no respon a temps, no s'hi pot connectar, respon un estat que no és 200, 400, 413 ni 422, o un cos inservible; TG-101) |
 | `MODERATION_REJECTED_INPUT` | 422 | `ValidationError` | No | (pendent, preguntar) | (pendent) | (pendent) | application/moderation (constant; `HttpContentEvaluator` la llança si el servei respon 400, 413 o 422, i també, sense cridar-lo, si el text no es pot codificar en UTF-8; TG-101) |
+| `MODERATION_REVIEW_CONFLICT` | 409 | `ConflictError` | No | Aquest contingut ja no està pendent de revisió: s'ha resolt, esborrat o editat. | Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado. | This content is no longer awaiting review: it was resolved, deleted or edited. | domain/shared (constant a `moderation.py`; `ModerationStatus.reviewed` si el contingut no és `in_review` i `Post.resolve_review` si la versió no és l'actual; TG-812) |
+
+Textos de `MODERATION_REVIEW_CONFLICT` (TG-812) aprovats per la persona responsable (08/12/2026).
 
 ## Taula plantilla
 

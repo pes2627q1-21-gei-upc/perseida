@@ -537,7 +537,7 @@ describe('tg81 moderation status (TG-81): what the author sees of her own messag
 
   it.each([
     ['without moderation_status', undefined],
-    ['with an unknown moderation_status', 'rejected'],
+    ['with an unknown moderation_status', 'archived'],
   ])('tg81 moderation status: an ack %s gives a pending message', async (_case, status) => {
     const { result } = await sendAcknowledgedAs(status);
 
@@ -636,7 +636,7 @@ describe('tg81 moderation status (TG-81): what the author sees of her own messag
   // from another device, is shown as approved: the only status that is broadcast.
   it.each([
     ['without a status', undefined],
-    ['with an unknown status', 'rejected'],
+    ['with an unknown status', 'archived'],
     ['with a status that is not a string', 1],
   ])(
     'tg81 moderation status: a broadcast %s of a new message of mine shows no status it does not know',

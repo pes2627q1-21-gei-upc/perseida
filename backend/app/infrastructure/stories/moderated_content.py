@@ -44,7 +44,12 @@ class SqlModeratedStories:
         return ModerationTarget(image_path=story.image_path)
 
     async def apply(
-        self, item: QueueItem, verdict: Verdict, *, now: AwareDatetime
+        self,
+        item: QueueItem,
+        verdict: Verdict,
+        *,
+        now: AwareDatetime,
+        category: str | None = None,
     ) -> None:
         async with self._session_factory() as session, session.begin():
             # Locked so that a deletion in between waits for the verdict.
