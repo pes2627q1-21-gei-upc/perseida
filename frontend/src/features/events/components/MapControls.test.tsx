@@ -2,8 +2,12 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { readingMaxWidth } from '../../../shared/theme';
 import { MapControls } from './MapControls';
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../../../__mocks__/react-native-reanimated'),
+}));
 
 // An iPhone with a home indicator: safe areas at the bottom and the sides.
 const SAFE_AREA = {
@@ -16,9 +20,10 @@ async function renderControls(
     onFilterChange: jest.Mock;
     outingsWarning: string;
   }> = {},
+  width = SAFE_AREA.frame.width,
 ) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width } }}>
       <MapControls
         filter="all"
         onFilterChange={props.onFilterChange ?? jest.fn()}
@@ -89,19 +94,17 @@ describe('MapControls', () => {
     const bar = StyleSheet.flatten(screen.getByTestId('map-controls').props.style);
     expect(bar).toMatchObject({ paddingBottom: 34 + 8, paddingLeft: 4 + 16, paddingRight: 6 + 16 });
     expect(bar.position).toBeUndefined();
-    const panel = StyleSheet.flatten(screen.getByTestId('map-controls-panel').props.style);
-    expect(panel).toMatchObject({ maxWidth: readingMaxWidth });
   });
 
-  it('aligns the panel to the left, at its own width, with the margin of the screen (TG-647)', async () => {
-    await renderControls();
+  it.each([
+    { name: 'narrow phone', width: 360 },
+    { name: 'wide screen', width: 1280 },
+  ])('TG-867 criterion 2 fills the available width at a $name viewport', async ({ width }) => {
+    await renderControls({}, width);
 
-    const bar = StyleSheet.flatten(screen.getByTestId('map-controls').props.style);
     const panel = StyleSheet.flatten(screen.getByTestId('map-controls-panel').props.style);
-    expect(panel.alignSelf).toBe('flex-start');
-    expect(panel.width).toBeUndefined();
-    expect(bar.alignItems).not.toBe('center');
-    // The left margin is spacing.md (16) beside the safe area.
-    expect(bar.paddingLeft).toBe(4 + 16);
+    expect(panel.width).toBe('100%');
+    expect(panel.maxWidth).toBeUndefined();
+    expect(panel.alignSelf).not.toBe('flex-start');
   });
 });

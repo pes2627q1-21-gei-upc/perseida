@@ -27,6 +27,11 @@ const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
 
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../../../__mocks__/react-native-reanimated'),
+}));
+
 // Phone layout unless a test asks for a wide screen (TG-671).
 let mockWide = false;
 jest.mock('../useIsWide', () => ({ useIsWide: () => mockWide }));
@@ -142,9 +147,12 @@ function grantLocation() {
   position.mockResolvedValue({ coords: BARCELONA, timestamp: 0 } as Location.LocationObject);
 }
 
-async function renderScreen(Screen: () => React.JSX.Element = EventsScreen) {
+async function renderScreen(
+  Screen: () => React.JSX.Element = EventsScreen,
+  width = SAFE_AREA.frame.width,
+) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width } }}>
       <QueryClientProvider client={client}>
         <Screen />
       </QueryClientProvider>
@@ -244,6 +252,44 @@ describe('Events tab: filterable list of events (TG-51)', () => {
         expect(screen.getByRole('checkbox', { name, checked: false })).toBeTruthy();
       }
     });
+
+    it.each([
+      { name: 'narrow phone', width: 360, wide: false },
+      { name: 'wide screen', width: 1280, wide: true },
+    ])(
+      'TG-867 criterion 1 gives every category the same width at a $name viewport',
+      async ({ width, wide }) => {
+        mockWide = wide;
+        await renderScreen(EventsScreen, width);
+
+        const group = screen.getByLabelText(CATEGORIES());
+        const labels = [
+          t('events.category.lunar'),
+          t('events.category.solar'),
+          t('events.category.meteor_shower'),
+          t('events.category.launch'),
+        ];
+        const widthRules = labels.map((label) => {
+          let node = screen.getByRole('checkbox', { name: label });
+          while (node !== group) {
+            const style = StyleSheet.flatten(node.props.style);
+            if (style) {
+              if (style.width !== undefined) return `width:${style.width}`;
+              if (style.flexBasis !== undefined && style.flexBasis !== 'auto') {
+                return `basis:${style.flexBasis}`;
+              }
+              if (style.flex === 1) return 'flex:1';
+            }
+            if (!node.parent) break;
+            node = node.parent;
+          }
+          return null;
+        });
+
+        expect(widthRules.every((rule) => rule !== null)).toBe(true);
+        expect(new Set(widthRules.map((rule) => JSON.stringify(rule))).size).toBe(1);
+      },
+    );
 
     it('asks only for the chosen categories, and shows all of them again when none is left', async () => {
       // With categories the API answers only the full moon; without them, both events.
