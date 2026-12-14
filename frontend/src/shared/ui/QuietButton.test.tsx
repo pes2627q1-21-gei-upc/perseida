@@ -249,3 +249,19 @@ describe('QuietButton with only its icon (TG-905)', () => {
     expect(style?.minWidth).toBeGreaterThanOrEqual(44);
   });
 });
+
+describe('QuietButton in a bar of actions (TG-868)', () => {
+  it('puts the icon above the label, with no rim, with stacked', async () => {
+    await render(<QuietButton label="Xat" onPress={jest.fn()} icon={<Text>i</Text>} stacked />);
+
+    const surface = directSurfaceOf(screen.getByRole('button', { name: 'Xat' }))!;
+    expect(surface).toHaveStyle({ flexDirection: 'column', borderWidth: 0 });
+    expect(screen.getByText('Xat')).toHaveStyle({ fontSize: 12 });
+  });
+
+  it('writes the label in the danger colour with danger', async () => {
+    await render(<QuietButton label="Esborra" onPress={jest.fn()} danger />);
+
+    expect(screen.getByText('Esborra')).toHaveStyle({ color: colors.dia.state.danger });
+  });
+});
