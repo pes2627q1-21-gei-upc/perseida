@@ -175,7 +175,7 @@ Rutes `/(app)/outings` (les meves) i `/(app)/outings?eventId=` (les d'un esdeven
 
 - **Estat buit** (`OutingsStatus`, dins `OutingsScreen`): al mateix panell hi ha la invitació («Crea la teva primera sortida», o la primera sortida de l'esdeveniment) amb `typography.title` i, a sota, un botó rodó amb la icona `Plus` (TG-906, TG-907; disseny de l'autora de la PR, 14/12/2026).
 - **Botó:** `GelIconButton` amb `large`: cercle de `touch.large` = 96 i icona `iconSizes.lg`. El nom accessible continua sent «Crea una sortida». La brillantor del gel s'acaba abans de la icona, de manera que no cal cap excepció de contrast.
-- **Amb sortides**, el botó de crear és el `GelButton` del peu.
+- **Amb sortides**, la llista s'encapçala amb `NewOutingBar`: una barra de vidre, polsable sencera, amb «Crea una sortida» i un cercle amb `+`. Es desplaça amb la llista (capçalera de `OutingList`) i substitueix el botó del peu.
 
 ## Punts de trobada (TG-352)
 

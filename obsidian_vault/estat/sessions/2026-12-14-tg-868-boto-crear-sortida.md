@@ -51,3 +51,4 @@ Traçabilitat: el commit `88aaaa63` porta el prefix TG-907, però també impleme
 
 L'autora de la PR, després de provar-ho al web, va demanar un altre disseny per a l'estat buit: invitació «Crea la teva primera sortida» i un botó rodó gran amb `+`. Substitueix el botó allargat i **deixa sense efecte** el `GelButton` amb `large` i l'excepció de contrast descrits més amunt (tots dos eliminats). Detall a [[frontend]], secció «Sortides: botó de crear i estat buit (TG-868)».
 
+També a petició seva, amb sortides el botó del peu passa a ser una barra al capdamunt de la llista (`NewOutingBar`).

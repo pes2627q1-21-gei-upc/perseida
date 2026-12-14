@@ -4,10 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
-import { useTheme } from '../../../shared/theme';
-import { GelButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { useOutings } from '../hooks/useOutings';
+import { NewOutingBar } from './NewOutingBar';
 import { OutingList } from './OutingList';
 import { OutingsFrame } from './OutingsFrame';
 import { OutingsStatus } from './OutingsStatus';
@@ -20,7 +19,6 @@ import { OutingsStatus } from './OutingsStatus';
 export function OutingsScreen({ eventId }: { eventId?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const me = useCurrentUser();
   const outings = useOutings(eventId ? { eventId } : { mine: true });
@@ -42,6 +40,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
                 label={t('outings.list.label')}
                 currentUserId={me.data?.id}
                 topInset={topInset}
+                header={<NewOutingBar onPress={create} />}
                 onSelect={(id) => router.push(`/outings/${id}`)}
                 onEndReached={() => {
                   if (
@@ -76,17 +75,9 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
               />
             )}
           </View>
-          <UpdatedAt at={outings.dataUpdatedAt} />
-          {rows && rows.length > 0 && (
-            <View
-              style={[
-                styles.actions,
-                { padding: spacing.md, paddingBottom: insets.bottom + spacing.md },
-              ]}
-            >
-              <GelButton label={t('outings.new')} onPress={create} />
-            </View>
-          )}
+          <View style={{ paddingBottom: insets.bottom }}>
+            <UpdatedAt at={outings.dataUpdatedAt} />
+          </View>
         </View>
       )}
     </OutingsFrame>
@@ -95,5 +86,4 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  actions: { alignItems: 'center' },
 });
