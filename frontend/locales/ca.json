@@ -167,7 +167,6 @@
     },
     "skipToContent": "Salta al contingut",
     "supervision": {
-      "backHome": "Torna a l'inici del panell",
       "events": {
         "allCategories": "Totes",
         "categoryLabel": "Categoria",
@@ -220,6 +219,7 @@
       "title": "Supervisió"
     },
     "topBar": {
+      "backHome": "Torna a l'inici del panell",
       "label": "Barra superior del panell"
     },
     "users": {

@@ -1,3 +1,5 @@
+import { usePathname, useRouter } from 'expo-router';
+import { ArrowLeft } from 'phosphor-react-native';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -5,7 +7,7 @@ import { type EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-conte
 
 import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { focusRingShadow, type Theme, useTheme } from '../../../shared/theme';
-import { GlassPanel, SkyBackground } from '../../../shared/ui';
+import { GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { LogoutButton } from '../../auth/components/LogoutButton';
 import { LanguageMenu } from '../../language';
 
@@ -19,6 +21,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  // Every section hangs from the home: only there is there nowhere to go back to (TG-905).
+  const isHome = usePathname() === '/panel';
   const main = useRef<ComponentRef<typeof View>>(null);
   const [skipFocused, setSkipFocused] = useState(false);
   const styles = shellStyles(theme, insets);
@@ -60,6 +65,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
           {/* Not clipped: the status texts of the language menu hang below the bar. */}
           <GlassPanel clip={false}>
             <View style={styles.bar}>
+              {!isHome && (
+                <QuietButton
+                  label={t('admin.topBar.backHome')}
+                  onPress={() => router.push('/panel')}
+                  icon={
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <ArrowLeft size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                    </View>
+                  }
+                />
+              )}
               {/* The name of the app is not translated (US #93). */}
               <Text style={styles.appName}>Perseida</Text>
               <LanguageMenu placement="inline" />
