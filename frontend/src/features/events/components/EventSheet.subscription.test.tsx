@@ -253,7 +253,15 @@ describe('EventSheet: follow the event (issue #666)', () => {
 
     expect(scroll).toBeDefined();
     expect(sendAccessibilityEvent).toHaveBeenCalledWith(expect.anything(), 'focus');
-    const close = screen.getByRole('button', { name: t('events.sheet.close') });
+    const closeLabel = t('events.sheet.close');
+    const close = screen.getByRole('button', { name: closeLabel });
+    expect(within(scroll!).getByRole('button', { name: closeLabel })).toBeTruthy();
+    const buttonLabels = screen
+      .getAllByRole('button')
+      .map((button) => button.props.accessibilityLabel);
+    const followIndex = buttonLabels.indexOf(follow(launchEvent.title));
+    expect(followIndex).toBeGreaterThanOrEqual(0);
+    expect(buttonLabels.indexOf(closeLabel)).toBe(followIndex + 1);
     await fireEvent.press(close);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
