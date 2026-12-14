@@ -229,6 +229,15 @@ describe('Events map screen', () => {
     expect(screen.getByRole('radio', { name: 'Tots', checked: true })).toBeTruthy();
   });
 
+  it('TG-867 only requests filtered results after an advanced filter is applied', async () => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi();
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+
+    expect(searchUrls(spy)).toHaveLength(0);
+  });
+
   it('TG-867 keeps advanced filters collapsed and exposes their expanded state', async () => {
     await renderScreen();
 
