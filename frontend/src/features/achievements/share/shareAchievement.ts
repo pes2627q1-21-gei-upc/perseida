@@ -17,14 +17,15 @@ export async function shareAchievement(
   t: TFunction,
   record?: () => Promise<void>,
 ): Promise<void> {
-  let result: Awaited<ReturnType<typeof Share.share>>;
+  // On the web react-native-web returns navigator.share(), which resolves without a result.
+  let result: Awaited<ReturnType<typeof Share.share>> | undefined;
   try {
     result = await Share.share({ message: t('achievements.shareText', { name }) });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') return;
     throw new AppError({ kind: 'http', code: 'SHARE_FAILED', status: 0, retryable: true });
   }
-  if (result.action === Share.dismissedAction || !record) return;
+  if (result?.action === Share.dismissedAction || !record) return;
   try {
     await record();
   } catch {

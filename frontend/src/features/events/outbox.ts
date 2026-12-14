@@ -1,10 +1,14 @@
 import { registerExecutor } from '../../shared/offline/outbox';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 import { chatKeys } from '../chat/hooks/useChat';
 import { subscribe, unsubscribe } from './api/subscriptions';
 import { eventKeys } from './hooks/useEvents';
 
-/** Like the hook: the subscriptions, and the rooms of the chat (those of the followed events). */
-const invalidates = () => [eventKeys.subscriptions(), chatKeys.rooms];
+/**
+ * Like the hook: the subscriptions, the rooms of the chat (those of the followed events) and the
+ * achievements (TG-862).
+ */
+const invalidates = () => [eventKeys.subscriptions(), chatKeys.rooms, achievementKeys.mine()];
 
 /** TG-66: what the outbox kept of the subscriptions is sent with the same API functions. */
 export function registerSubscriptionExecutors(): void {
