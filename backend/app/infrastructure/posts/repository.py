@@ -1,7 +1,20 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, and_, delete, or_, select, tuple_, update
+from sqlalchemy import (
+    ColumnElement,
+    Row,
+    Select,
+    and_,
+    delete,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    tuple_,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
@@ -9,30 +22,95 @@ from sqlmodel import col
 from app.domain.moderation.models import ContentKind
 from app.domain.posts.errors import POST_NOT_FOUND
 from app.domain.posts.models import (
+    CommentCursor,
+    CommentRepositoryPage,
     Post,
+    PostComment,
     PostCursor,
+    PostEventTag,
+    PostLikeResult,
     PostRepositoryPage,
 )
 from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE
 from app.domain.shared.moderation import ModerationStatus
+from app.infrastructure.events.tables import AstronomicalEventRow
 from app.infrastructure.persistence.moderation_queue import enqueue_statement
-from app.infrastructure.posts.mapping import revision_status, revision_text, to_domain
-from app.infrastructure.posts.tables import PostRow
+from app.infrastructure.posts.mapping import (
+    comment_to_domain,
+    revision_status,
+    revision_text,
+    to_domain,
+)
+from app.infrastructure.posts.tables import PostCommentRow, PostLikeRow, PostRow
 from app.infrastructure.users.tables import UserRow
 
+type _PostRecord = Row[PostRow, str | None, str | None, int, bool, int]
+type _PostSelect = Select[PostRow, str | None, str | None, int, bool, int]
 
-def _with_author_name() -> Select[PostRow, str | None]:
-    return select(PostRow, col(UserRow.display_name)).join(
-        UserRow, col(PostRow.user_id) == col(UserRow.id)
+
+def _likes_count_subquery() -> ColumnElement[int]:
+    return (
+        select(func.count())
+        .select_from(PostLikeRow)
+        .where(col(PostLikeRow.post_id) == col(PostRow.id))
+        .correlate(PostRow)
+        .scalar_subquery()
     )
 
 
-def _by_client_id(
-    author_id: uuid.UUID, client_id: uuid.UUID
-) -> Select[PostRow, str | None]:
+def _liked_by_me_subquery(reader_id: uuid.UUID) -> ColumnElement[bool]:
+    return exists().where(
+        col(PostLikeRow.post_id) == col(PostRow.id),
+        col(PostLikeRow.user_id) == reader_id,
+    )
+
+
+def _comments_count_subquery() -> ColumnElement[int]:
+    return (
+        select(func.count())
+        .select_from(PostCommentRow)
+        .where(col(PostCommentRow.post_id) == col(PostRow.id))
+        .correlate(PostRow)
+        .scalar_subquery()
+    )
+
+
+def _with_details(*, reader_id: uuid.UUID | None = None) -> _PostSelect:
+    liked_expr: ColumnElement[bool] = (
+        _liked_by_me_subquery(reader_id) if reader_id is not None else literal(False)
+    )
+    return (
+        select(
+            PostRow,
+            col(UserRow.display_name),
+            col(AstronomicalEventRow.title),
+            _likes_count_subquery().label("likes_count"),
+            liked_expr.label("liked_by_me"),
+            _comments_count_subquery().label("comments_count"),
+        )
+        .join(UserRow, col(PostRow.user_id) == col(UserRow.id))
+        .outerjoin(
+            AstronomicalEventRow,
+            col(PostRow.event_id) == col(AstronomicalEventRow.id),
+        )
+    )
+
+
+def _record_to_domain(record: _PostRecord) -> Post:
+    return to_domain(
+        record[0],
+        record[1],
+        event_title=record[2],
+        likes_count=int(record[3]),
+        liked_by_me=bool(record[4]),
+        comments_count=int(record[5]),
+    )
+
+
+def _by_client_id(author_id: uuid.UUID, client_id: uuid.UUID) -> _PostSelect:
     # Served by the unique (user_id, client_id).
-    return _with_author_name().where(
+    return _with_details().where(
         col(PostRow.user_id) == author_id, col(PostRow.client_id) == client_id
     )
 
@@ -41,14 +119,14 @@ async def _not_written(session: AsyncSession, post_id: uuid.UUID) -> Exception:
     """The error of a conditional write that touched no row: the post is newer
     (with its stored state) or it does not exist."""
     record = (
-        await session.execute(_with_author_name().where(col(PostRow.id) == post_id))
+        await session.execute(_with_details().where(col(PostRow.id) == post_id))
     ).first()
     if record is None:
         return NotFoundError(POST_NOT_FOUND, f"Post {post_id} does not exist")
     return StaleWriteError(
         STALE_WRITE,
         "The post was changed after this write",
-        current=to_domain(record[0], record[1]),
+        current=_record_to_domain(record),
     )
 
 
@@ -60,8 +138,23 @@ async def _enqueue_if_awaiting(session: AsyncSession, post: Post) -> None:
         )
 
 
+async def _attach_event_tag(session: AsyncSession, post: Post) -> Post:
+    if post.event_id is None or post.event is not None:
+        return post
+    title = await session.scalar(
+        select(col(AstronomicalEventRow.title)).where(
+            col(AstronomicalEventRow.id) == post.event_id
+        )
+    )
+    if title is None:
+        return post
+    return post.model_copy(
+        update={"event": PostEventTag(id=post.event_id, title=title)}
+    )
+
+
 class SqlPostRepository:
-    """PostgreSQL storage of event posts with cursor pagination and joins for author."""
+    """PostgreSQL storage of community posts with cursor pagination and joins."""
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
@@ -94,15 +187,15 @@ class SqlPostRepository:
             if inserted is not None:
                 await _enqueue_if_awaiting(session, post)
             if inserted is not None or post.client_id is None:
-                return post
+                return await _attach_event_tag(session, post)
             # Conflict: a resend or a concurrent create stored it first.
             stored = (
                 await session.execute(_by_client_id(post.author.id, post.client_id))
             ).one()
-        return to_domain(stored[0], stored[1])
+        return _record_to_domain(stored)
 
     async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
-        stmt = _with_author_name().where(
+        stmt = _with_details().where(
             col(PostRow.id) == post_id, col(PostRow.hidden_at).is_(None)
         )
         async with self._session_factory() as session:
@@ -110,8 +203,7 @@ class SqlPostRepository:
             record = result.first()
             if record is None:
                 return None
-            row, display_name = record
-            return to_domain(row, display_name)
+            return _record_to_domain(record)
 
     async def update(self, post: Post, *, expected_version: int) -> Post:
         # Last-write-wins (TG-66) and compare-and-swap on the version the edit was
@@ -179,6 +271,33 @@ class SqlPostRepository:
             if await session.scalar(conditional) is None:
                 raise await _not_written(session, post_id)
 
+    async def _list_page(
+        self,
+        stmt: _PostSelect,
+        *,
+        before: PostCursor | None,
+        limit: int,
+    ) -> PostRepositoryPage:
+        if before is not None:
+            stmt = stmt.where(
+                tuple_(col(PostRow.created_at), col(PostRow.id))
+                < tuple_(before.created_at, before.id)
+            )
+        stmt = stmt.order_by(
+            col(PostRow.created_at).desc(), col(PostRow.id).desc()
+        ).limit(limit + 1)
+
+        async with self._session_factory() as session:
+            records = (await session.execute(stmt)).all()
+
+        has_more = len(records) > limit
+        posts = [_record_to_domain(rec) for rec in records[:limit]]
+        next_cursor = None
+        if has_more and posts:
+            last = posts[-1]
+            next_cursor = PostCursor(created_at=last.created_at, id=last.id)
+        return PostRepositoryPage(posts=posts, next_cursor=next_cursor)
+
     async def list_by_event(
         self,
         event_id: uuid.UUID,
@@ -189,7 +308,7 @@ class SqlPostRepository:
     ) -> PostRepositoryPage:
         # A hidden post (TG-740) leaves the list of its event; the others only see
         # the approved ones (TG-81).
-        stmt = _with_author_name().where(
+        stmt = _with_details(reader_id=reader_id).where(
             col(PostRow.event_id) == event_id,
             col(PostRow.hidden_at).is_(None),
             or_(
@@ -197,29 +316,7 @@ class SqlPostRepository:
                 col(PostRow.user_id) == reader_id,
             ),
         )
-        if before is not None:
-            # Row comparison: PostgreSQL uses it as an index condition on
-            # ix_posts_event_id_created_at_id, so deep pages do not scan the rest.
-            stmt = stmt.where(
-                tuple_(col(PostRow.created_at), col(PostRow.id))
-                < tuple_(before.created_at, before.id)
-            )
-        stmt = stmt.order_by(
-            col(PostRow.created_at).desc(), col(PostRow.id).desc()
-        ).limit(limit + 1)
-
-        async with self._session_factory() as session:
-            result = await session.execute(stmt)
-            records = result.all()
-
-        has_more = len(records) > limit
-        slice_records = records[:limit]
-        posts = [to_domain(rec[0], rec[1]) for rec in slice_records]
-        next_cursor = None
-        if has_more and posts:
-            last = posts[-1]
-            next_cursor = PostCursor(created_at=last.created_at, id=last.id)
-        return PostRepositoryPage(posts=posts, next_cursor=next_cursor)
+        return await self._list_page(stmt, before=before, limit=limit)
 
     async def list_feed(
         self,
@@ -228,31 +325,115 @@ class SqlPostRepository:
         limit: int = 20,
         reader_id: uuid.UUID,
     ) -> PostRepositoryPage:
-        stmt = _with_author_name().where(
+        stmt = _with_details(reader_id=reader_id).where(
             col(PostRow.hidden_at).is_(None),
             or_(
                 col(PostRow.moderation_status) == ModerationStatus.APPROVED,
                 col(PostRow.user_id) == reader_id,
             ),
         )
+        return await self._list_page(stmt, before=before, limit=limit)
+
+
+class SqlPostLikeRepository:
+    """PostgreSQL storage of post likes (TG-859)."""
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def _count(self, session: AsyncSession, post_id: uuid.UUID) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(PostLikeRow)
+            .where(col(PostLikeRow.post_id) == post_id)
+        )
+        return int((await session.execute(stmt)).scalar_one())
+
+    async def add(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
+        stmt = (
+            insert(PostLikeRow)
+            .values(post_id=post_id, user_id=user_id)
+            .on_conflict_do_nothing(index_elements=["post_id", "user_id"])
+        )
+        async with self._session_factory() as session, session.begin():
+            await session.execute(stmt)
+            count = await self._count(session, post_id)
+        return PostLikeResult(likes_count=count, liked_by_me=True)
+
+    async def remove(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
+        stmt = delete(PostLikeRow).where(
+            col(PostLikeRow.post_id) == post_id,
+            col(PostLikeRow.user_id) == user_id,
+        )
+        async with self._session_factory() as session, session.begin():
+            await session.execute(stmt)
+            count = await self._count(session, post_id)
+        return PostLikeResult(likes_count=count, liked_by_me=False)
+
+
+class SqlPostCommentRepository:
+    """PostgreSQL storage of comments on community posts (TG-859)."""
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def create(self, comment: PostComment) -> PostComment:
+        stmt = insert(PostCommentRow).values(
+            id=comment.id,
+            post_id=comment.post_id,
+            user_id=comment.author.id,
+            text=comment.text,
+            created_at=comment.created_at,
+        )
+        async with self._session_factory() as session, session.begin():
+            await session.execute(stmt)
+        return comment
+
+    async def get_by_id(self, comment_id: uuid.UUID) -> PostComment | None:
+        stmt = (
+            select(PostCommentRow, col(UserRow.display_name))
+            .join(UserRow, col(PostCommentRow.user_id) == col(UserRow.id))
+            .where(col(PostCommentRow.id) == comment_id)
+        )
+        async with self._session_factory() as session:
+            record = (await session.execute(stmt)).first()
+            if record is None:
+                return None
+            return comment_to_domain(record[0], record[1])
+
+    async def delete(self, comment_id: uuid.UUID) -> None:
+        stmt = delete(PostCommentRow).where(col(PostCommentRow.id) == comment_id)
+        async with self._session_factory() as session, session.begin():
+            await session.execute(stmt)
+
+    async def list_by_post(
+        self,
+        post_id: uuid.UUID,
+        *,
+        before: CommentCursor | None = None,
+        limit: int = 20,
+    ) -> CommentRepositoryPage:
+        stmt = (
+            select(PostCommentRow, col(UserRow.display_name))
+            .join(UserRow, col(PostCommentRow.user_id) == col(UserRow.id))
+            .where(col(PostCommentRow.post_id) == post_id)
+        )
         if before is not None:
             stmt = stmt.where(
-                tuple_(col(PostRow.created_at), col(PostRow.id))
+                tuple_(col(PostCommentRow.created_at), col(PostCommentRow.id))
                 < tuple_(before.created_at, before.id)
             )
         stmt = stmt.order_by(
-            col(PostRow.created_at).desc(), col(PostRow.id).desc()
+            col(PostCommentRow.created_at).desc(), col(PostCommentRow.id).desc()
         ).limit(limit + 1)
 
         async with self._session_factory() as session:
-            result = await session.execute(stmt)
-            records = result.all()
+            records = (await session.execute(stmt)).all()
 
         has_more = len(records) > limit
-        slice_records = records[:limit]
-        posts = [to_domain(rec[0], rec[1]) for rec in slice_records]
+        comments = [comment_to_domain(rec[0], rec[1]) for rec in records[:limit]]
         next_cursor = None
-        if has_more and posts:
-            last = posts[-1]
-            next_cursor = PostCursor(created_at=last.created_at, id=last.id)
-        return PostRepositoryPage(posts=posts, next_cursor=next_cursor)
+        if has_more and comments:
+            last = comments[-1]
+            next_cursor = CommentCursor(created_at=last.created_at, id=last.id)
+        return CommentRepositoryPage(comments=comments, next_cursor=next_cursor)

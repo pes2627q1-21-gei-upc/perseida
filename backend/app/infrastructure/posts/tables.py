@@ -57,6 +57,11 @@ class PostRow(SQLModel, table=True):
             sa_text("created_at DESC"),
             sa_text("id DESC"),
         ),
+        Index(
+            "ix_posts_created_at_id",
+            sa_text("created_at DESC"),
+            sa_text("id DESC"),
+        ),
         # Idempotent create (TG-66): one client_id per author; NULLs never collide.
         # It also serves the lookup by (author, client_id).
         UniqueConstraint("user_id", "client_id"),
@@ -65,13 +70,14 @@ class PostRow(SQLModel, table=True):
     id: uuid.UUID = Field(
         sa_column=Column(Uuid(), primary_key=True, server_default=sa_text("uuidv7()"))
     )
-    event_id: uuid.UUID = Field(
+    event_id: uuid.UUID | None = Field(
+        default=None,
         sa_column=Column(
             Uuid(),
             ForeignKey("astronomical_events.id", ondelete="CASCADE"),
-            nullable=False,
+            nullable=True,
             # Not indexed alone: ix_posts_event_id_created_at_id starts with it.
-        )
+        ),
     )
     user_id: uuid.UUID = Field(
         sa_column=Column(
@@ -163,6 +169,75 @@ class PhotoVoteRow(SQLModel, table=True):
         )
     )
     voted_at: datetime = Field(
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
+        )
+    )
+
+
+class PostLikeRow(SQLModel, table=True):
+    """Table ``post_likes``. Likes on community posts (TG-859): one per (post, user)."""
+
+    __tablename__ = "post_likes"
+
+    post_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("posts.id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    user_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("users.id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    created_at: datetime = Field(
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
+        )
+    )
+
+
+class PostCommentRow(SQLModel, table=True):
+    """Table ``post_comments``. Plain-text comments on community posts (TG-859)."""
+
+    __tablename__ = "post_comments"
+    __table_args__ = (
+        CheckConstraint(
+            "length(text) >= 1 AND length(text) <= 500",
+            name="post_comment_text_length",
+        ),
+        Index(
+            "ix_post_comments_post_id_created_at_id",
+            "post_id",
+            sa_text("created_at DESC"),
+            sa_text("id DESC"),
+        ),
+    )
+
+    id: uuid.UUID = Field(
+        sa_column=Column(Uuid(), primary_key=True, server_default=sa_text("uuidv7()"))
+    )
+    post_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("posts.id", ondelete="CASCADE"),
+            nullable=False,
+        )
+    )
+    user_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
+            index=True,
+        )
+    )
+    text: str = Field(sa_column=Column(String(500), nullable=False))
+    created_at: datetime = Field(
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
         )

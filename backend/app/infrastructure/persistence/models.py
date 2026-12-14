@@ -56,6 +56,8 @@ from app.infrastructure.persistence.moderation_review import (  # noqa: E402, F4
 )
 from app.infrastructure.posts.tables import (  # noqa: E402, F401
     PhotoVoteRow,
+    PostCommentRow,
+    PostLikeRow,
     PostRow,
 )
 from app.infrastructure.quiz.tables import (  # noqa: E402, F401
