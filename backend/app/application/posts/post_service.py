@@ -1,11 +1,10 @@
-import base64
-import json
 import logging
 import uuid
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from app.application.posts.cursors import decode_time_id_cursor, encode_time_id_cursor
 from app.application.shared.error_codes import RATE_LIMITED
 from app.application.shared.errors import (
     ExternalServiceError,
@@ -21,45 +20,19 @@ from app.domain.posts.ports import (
     PostRepository,
     PostWriteRateLimiter,
 )
-from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
+from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE, effective_write_time
 
 logger = logging.getLogger(__name__)
 
 
 def _encode_cursor(cursor: PostCursor) -> str:
-    raw = json.dumps(
-        [cursor.created_at.isoformat(), str(cursor.id)],
-        separators=(",", ":"),
-    ).encode()
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    return encode_time_id_cursor(cursor.created_at, cursor.id)
 
 
 def _decode_cursor(value: str) -> PostCursor:
-    try:
-        if len(value) > 256:
-            raise ValueError
-        raw = base64.b64decode(
-            value + "=" * (-len(value) % 4),
-            altchars=b"-_",
-            validate=True,
-        )
-        data = json.loads(raw)
-        if (
-            not isinstance(data, list)
-            or len(data) != 2
-            or not all(isinstance(x, str) for x in data)
-        ):
-            raise ValueError
-        date = datetime.fromisoformat(data[0])
-        if date.utcoffset() is None:
-            raise ValueError
-        cursor = PostCursor(created_at=date, id=uuid.UUID(data[1]))
-        if _encode_cursor(cursor) != value:
-            raise ValueError
-        return cursor
-    except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise ValidationError("INVALID_CURSOR", "Cursor is invalid") from exc
+    created_at, post_id = decode_time_id_cursor(value)
+    return PostCursor(created_at=created_at, id=post_id)
 
 
 class PostPage(BaseModel):
@@ -102,26 +75,26 @@ class PostService:
 
     async def create_post(
         self,
-        event_id: uuid.UUID,
+        event_id: uuid.UUID | None,
         author: PostAuthor,
         text: str,
         image: bytes | None = None,
         *,
         client_id: uuid.UUID | None = None,
     ) -> Post:
-        """Create a new post for an event, with an optional image (TG-96).
+        """Create a new post (for an event or the general feed), with an optional image.
 
-        The image is stored only once the event and the text are known to be valid,
-        and removed again if the post cannot be saved. A resend with a ``client_id``
-        the author already used returns the post created the first time (TG-66),
-        without storing another one.
+        The image is stored only once the event (when given) and the text are known
+        to be valid, and removed again if the post cannot be saved. A resend with a
+        ``client_id`` the author already used returns the post created the first time
+        (TG-66), without storing another one.
         """
         if image is not None and len(image) > POST_IMAGE_MAX_BYTES:
             raise PayloadTooLargeError(
                 IMAGE_TOO_LARGE,
                 f"The image must be at most {POST_IMAGE_MAX_BYTES} bytes",
             )
-        if not await self._events.exists(event_id):
+        if event_id is not None and not await self._events.exists(event_id):
             raise NotFoundError("EVENT_NOT_FOUND", f"Event {event_id} does not exist")
         post = Post.create(
             event_id=event_id, author=author, text=text, client_id=client_id
@@ -164,6 +137,26 @@ class PostService:
         decoded_cursor = _decode_cursor(cursor) if cursor is not None else None
         repo_page = await self._posts.list_by_event(
             event_id, before=decoded_cursor, limit=clamped_limit, reader_id=reader_id
+        )
+        next_cursor = (
+            _encode_cursor(repo_page.next_cursor)
+            if repo_page.next_cursor is not None
+            else None
+        )
+        return PostPage(posts=repo_page.posts, next_cursor=next_cursor)
+
+    async def list_feed(
+        self,
+        *,
+        cursor: str | None = None,
+        limit: int = 20,
+        reader_id: uuid.UUID,
+    ) -> PostPage:
+        """List community feed posts, sorted newest first, cursor-paginated."""
+        clamped_limit = max(1, min(limit, 50))
+        decoded_cursor = _decode_cursor(cursor) if cursor is not None else None
+        repo_page = await self._posts.list_feed(
+            before=decoded_cursor, limit=clamped_limit, reader_id=reader_id
         )
         next_cursor = (
             _encode_cursor(repo_page.next_cursor)
