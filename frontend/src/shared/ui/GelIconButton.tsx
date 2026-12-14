@@ -76,6 +76,7 @@ export function GelIconButton({
           />
           {!pressed && (
             <LinearGradient
+              testID="gel-icon-button-gloss"
               colors={gel.highlight}
               pointerEvents="none"
               style={[styles.gloss, { height: (size - iconSize) / 2 }]}

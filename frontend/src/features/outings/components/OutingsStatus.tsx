@@ -56,6 +56,7 @@ export function OutingsStatus(props: Props) {
               <>
                 <Text
                   accessibilityLiveRegion="polite"
+                  // Stryker disable next-line all: visual only.
                   style={[typography.title, styles.text, { color: colors.text.primary }]}
                 >
                   {props.message}

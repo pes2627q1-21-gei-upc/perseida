@@ -75,7 +75,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
               />
             )}
           </View>
-          <View style={{ paddingBottom: insets.bottom }}>
+          <View testID="outings-foot" style={{ paddingBottom: insets.bottom }}>
             <UpdatedAt at={outings.dataUpdatedAt} />
           </View>
         </View>

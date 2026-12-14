@@ -473,6 +473,22 @@ describe('OutingsScreen create cards (TG-868)', () => {
   });
 });
 
+describe('OutingsScreen foot (TG-868)', () => {
+  it('keeps what is under the list clear of the bottom of the phone', async () => {
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{ ...SAFE_AREA, insets: { ...SAFE_AREA.insets, bottom: 34 } }}
+      >
+        <QueryClientProvider client={client}>
+          <OutingsScreen />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+
+    expect(await screen.findByTestId('outings-foot')).toHaveStyle({ paddingBottom: 34 });
+  });
+});
+
 describe('OutingsScreen errors and navigation', () => {
   it('shows the text of the error code and invites to try again when it is transient', async () => {
     fetchSpy.mockImplementation(async () => problemResponse(503, 'SESSION_UNAVAILABLE'));

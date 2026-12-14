@@ -87,4 +87,23 @@ describe('GelIconButton (TG-469)', () => {
     expect(layer.props.pointerEvents).toBe('none');
     expect(within(layer).queryByTestId('icon')).not.toBeOnTheScreen();
   });
+
+  // The gloss ends where the icon starts, so the icon keeps its contrast on the body.
+  it.each([
+    ['default', false, 48, 12],
+    ['large', true, 96, 32],
+  ])(
+    '%s: has its exact size and a gloss that stops above the icon',
+    async (_, large, size, gloss) => {
+      await render(
+        <GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} large={large || undefined} />,
+      );
+
+      expect(screen.getByRole('button', { name: LABEL })).toHaveStyle({
+        width: size,
+        minHeight: size,
+      });
+      expect(screen.getByTestId('gel-icon-button-gloss')).toHaveStyle({ height: gloss });
+    },
+  );
 });
