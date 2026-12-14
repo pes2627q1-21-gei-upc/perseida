@@ -79,13 +79,14 @@ def test_tg67_photo_votes_migration_follows_the_minigame_messages() -> None:
     assert migration.down_revision == "d8f2a6c3e914"
 
 
-def test_tg862_user_activities_migration_follows_the_photo_votes() -> None:
-    # Every merge of develop moves it after the newest head: one head only.
+def test_tg862_user_activities_migration_follows_the_daily_image_notices() -> None:
+    # Review of #315: it hung from a7e3c9b5d214 like TG-864 (#308), which merged first;
+    # now after the newest head of develop (TG-864 #309, d9a1c3e5f7b2): one head only.
     script = ScriptDirectory.from_config(_alembic_config())
     migration = script.get_revision("e4b7c2d9f150")
 
     assert migration is not None
-    assert migration.down_revision == "a7e3c9b5d214"
+    assert migration.down_revision == "d9a1c3e5f7b2"
 
 
 @pytest.mark.skipif(
