@@ -268,8 +268,11 @@ function SwitchRow({
   const styles = createStyles(theme);
   const { colors, touch } = theme;
   const slop = Math.ceil((touch.min - SWITCH_HEIGHT) / 2);
+  // In the browser hitSlop does nothing and the switch is 20 px high: the row is its <label>,
+  // so a click anywhere on it presses the switch, once.
+  const asLabel = Platform.OS === 'web' ? { role: 'label' as never } : null;
   return (
-    <View style={styles.row}>
+    <View {...asLabel} style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Switch
         accessibilityLabel={label}

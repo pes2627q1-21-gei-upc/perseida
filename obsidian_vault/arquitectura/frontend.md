@@ -652,7 +652,7 @@ Pantalla oculta `/notification-preferences` (a `HIDDEN_ROUTES`), oberta des de l
 - **«Quan t'avisem dels esdeveniments»:** antelacions amb `GelChip` a parts iguals; només es mostra amb els esdeveniments encesos.
 - **Sortir:** `TopBar` amb fletxa. Amb canvis sense desar, la fletxa i el botó enrere d'Android demanen confirmació (`ConfirmDialog`); descartar torna l'esborrany al que hi ha desat, perquè les pestanyes mantenen la pantalla muntada. Mentre es desa no es pot sortir: el `PUT` ja és enviat i descartar no l'aturaria. El botó enrere del navegador no pregunta.
 - **Desar:** en acabar bé torna al perfil sense missatge; si falla, es queda a la pantalla amb l'error i l'esborrany.
-- **Interruptors:** els de les categories van més endins que la resta. Apagats, fons i polze surten del token `switchOff` (al tema `dia`, fons clar i polze fosc). Amb `hitSlop` i sense alçada forçada (al navegador sortien quadrats). `activeThumbColor` dona el color del polze encès a react-native-web.
+- **Interruptors:** els de les categories van més endins que la resta. Apagats, fons i polze surten del token `switchOff` (al tema `dia`, fons clar i polze fosc). Amb `hitSlop` i sense alçada forçada (al navegador sortien quadrats). `activeThumbColor` dona el color del polze encès a react-native-web. Al navegador `hitSlop` no fa res: cada fila és el `<label>` del seu interruptor i un clic a qualsevol punt el prem.
 - La proximitat es va retirar ([[0050-interruptors-per-tipus-d-avis-sense-proximitat]]).
 
 ## Tocar un avís (TG-75, TG-864)
