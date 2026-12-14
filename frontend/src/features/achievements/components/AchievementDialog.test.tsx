@@ -190,7 +190,12 @@ describe('AchievementDialog (TG-59 #578)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Compartir' }));
 
     expect(shareMock).toHaveBeenCalledTimes(1);
-    expect(shareMock).toHaveBeenCalledWith('Primera llum', expect.any(Function));
+    // The third argument tells the server once it is shared (TG-862).
+    expect(shareMock).toHaveBeenCalledWith(
+      'Primera llum',
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
   it('criterion 8: the share button says which achievement it shares', async () => {

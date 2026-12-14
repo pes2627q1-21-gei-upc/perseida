@@ -13,6 +13,7 @@ SQLModel.metadata.naming_convention = {
 from app.infrastructure.achievements.tables import (  # noqa: E402, F401
     AchievementRow,
     UserAchievementRow,
+    UserActivityRow,
 )
 from app.infrastructure.chat.tables import (  # noqa: E402, F401
     ChatMessageRow,

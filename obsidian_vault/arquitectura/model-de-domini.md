@@ -768,8 +768,10 @@ Flux del motor (`AchievementService`):
 
 **Totals de les activitats (TG-862):** el quiz, la subscripció a un esdeveniment i l'enviament d'un missatge (xat d'esdeveniment i directe) avisen un segon port genèric, `ActivityTracker.done(user_id, activity)` (`domain/shared/ports.py`), sense cap total. `AchievementService.done` llegeix els totals de l'usuari del port `ActivityTotals` (adaptador `SqlActivityTotals`: respostes i respostes encertades del quiz, subscripcions, missatges de text enviats i estadístiques del minijoc) i desbloqueja el que hi arribi. El progrés de `GET /api/users/me/achievements` també surt d'aquests totals, no només de la ratxa i dels seguidors. Un error de les fites no fa fallar l'acció: només queda un avís al log.
 
+**Compartir i exportar (TG-862):** es compten un cop per subjecte a la taula `user_activities` (port `ActivityJournal`, adaptador `SqlActivityJournal`): `ActivityTracker.done` porta llavors el `subject_id`. L'app, després de compartir una fita desbloquejada, crida `POST /api/users/me/achievements/{code}/shares` (una fita desconeguda o bloquejada no compta), i després d'exportar un esdeveniment, `POST /api/events/{event_id}/calendar-exports` (404 si l'esdeveniment no existeix). L'exportació (`GET …/calendar.ics`) continua sent pública.
+
 > [!todo] Pendent
-> - Compartir una fita (`achievement_shared`) i exportar un esdeveniment (`event_exported`) encara no avisen les fites (TG-862, PR 3).
+> - L'avís en desbloquejar una fita queda per a una altra US.
 > - La pantalla de fites i la compartició (TG-59) i l'avís en desbloquejar una fita queden per a altres US.
 
 ## Enllaços

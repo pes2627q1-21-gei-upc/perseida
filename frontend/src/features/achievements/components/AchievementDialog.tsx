@@ -7,6 +7,7 @@ import { readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/th
 import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import type { Achievement } from '../api/getMyAchievements';
+import { recordAchievementShare } from '../api/recordAchievementShare';
 import { shareAchievement } from '../share/shareAchievement';
 import { CATEGORY_ICONS } from './categoryIcons';
 import { useAchievementDescription } from './useAchievementDescription';
@@ -70,7 +71,7 @@ function DialogContent({
     setSharing(true);
     setFailed(false);
     try {
-      await shareAchievement(name, t);
+      await shareAchievement(name, t, () => recordAchievementShare(achievement.code));
     } catch {
       // shareAchievement only throws SHARE_FAILED; closing the menu is not an error.
       setFailed(true);

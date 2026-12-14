@@ -65,6 +65,7 @@ def get_event_calendar_service(conn: HTTPConnection) -> EventCalendarService:
     return EventCalendarService(
         SqlEventRepository(conn.app.state.session_factory),
         IcalEventCalendarRenderer(),
+        tracker=get_achievement_service(conn),
     )
 
 

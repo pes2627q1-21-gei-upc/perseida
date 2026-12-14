@@ -68,8 +68,14 @@ class ActivityTracker(Protocol):
     engine) reads the user's totals itself, so the feature does not count them.
     """
 
-    async def done(self, user_id: uuid.UUID, activity: str) -> None:
-        """Take note of the activity. Unknown activities are ignored."""
+    async def done(
+        self, user_id: uuid.UUID, activity: str, subject_id: uuid.UUID | None = None
+    ) -> None:
+        """Take note of the activity. Unknown activities are ignored.
+
+        ``subject_id`` is what it was done on, for an activity counted once per
+        subject (an event exported, a fita shared).
+        """
         ...
 
 

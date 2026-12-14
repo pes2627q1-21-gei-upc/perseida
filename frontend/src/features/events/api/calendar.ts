@@ -4,6 +4,8 @@ import * as Sharing from 'expo-sharing';
 
 import { api } from '../../../shared/api/client';
 import { AppError } from '../../../shared/errors';
+import { withSession } from '../../auth/api/authorized';
+import { getTokens } from '../../auth/tokenStorage';
 
 const MIME_TYPE = 'text/calendar';
 const REVOKE_DELAY_MS = 1000;
@@ -50,8 +52,27 @@ async function shareOnPhone(ics: string, fileName: string): Promise<void> {
 }
 
 /**
+ * With a session, tells the server that the event was exported, so it counts for the fites
+ * (TG-862). Counting it is a bonus: a failure here never fails the export.
+ */
+async function recordExport(eventId: string): Promise<void> {
+  if (!(await getTokens())) return;
+  try {
+    await withSession((headers) =>
+      api.POST('/api/events/{event_id}/calendar-exports', {
+        params: { path: { event_id: eventId } },
+        headers,
+      }),
+    );
+  } catch {
+    // The event is already in the calendar.
+  }
+}
+
+/**
  * Hands the .ics of an event to the calendar (TG-76): share sheet on the phone, download on
- * the web. The endpoint is public: no session and no calendar permission.
+ * the web. The endpoint is public: no session and no calendar permission. Then, with a
+ * session, the export is told to the server for the fites (TG-862).
  */
 export async function exportEventCalendar(eventId: string): Promise<void> {
   const { data, response } = await api.GET('/api/events/{event_id}/calendar.ics', {
@@ -62,4 +83,5 @@ export async function exportEventCalendar(eventId: string): Promise<void> {
   const fileName = `perseida-${eventId}.ics`;
   if (Platform.OS === 'web') downloadOnWeb(data, fileName);
   else await shareOnPhone(data, fileName);
+  await recordExport(eventId);
 }

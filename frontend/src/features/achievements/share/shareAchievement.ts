@@ -8,12 +8,26 @@ import { AppError } from '../../../shared/errors';
  * of the app (`t`). Closing the menu without sending is not an error: the system answers
  * `dismissedAction` on iOS and Android and the browser rejects with an `AbortError`. Any other
  * failure becomes an AppError, never the technical text of the system.
+ *
+ * Once it is sent, `record` tells the server, so it counts for the sharing fites (TG-862); if
+ * that fails the share has still happened, so it is not an error.
  */
-export async function shareAchievement(name: string, t: TFunction): Promise<void> {
+export async function shareAchievement(
+  name: string,
+  t: TFunction,
+  record?: () => Promise<void>,
+): Promise<void> {
+  let result: Awaited<ReturnType<typeof Share.share>>;
   try {
-    await Share.share({ message: t('achievements.shareText', { name }) });
+    result = await Share.share({ message: t('achievements.shareText', { name }) });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') return;
     throw new AppError({ kind: 'http', code: 'SHARE_FAILED', status: 0, retryable: true });
+  }
+  if (result.action === Share.dismissedAction || !record) return;
+  try {
+    await record();
+  } catch {
+    // Counting it is a bonus: the fita was shared all the same.
   }
 }
