@@ -2,7 +2,11 @@ import uuid
 from datetime import datetime
 from typing import Protocol
 
-from app.domain.achievements.models import Achievement, UserAchievement
+from app.domain.achievements.models import (
+    Achievement,
+    AchievementKind,
+    UserAchievement,
+)
 
 
 class AchievementRepository(Protocol):
@@ -26,4 +30,14 @@ class AchievementRepository(Protocol):
         Return only the ones unlocked by this call: those already unlocked
         (even by a concurrent call) are skipped, so none is reported twice.
         """
+        ...
+
+
+class ActivityTotals(Protocol):
+    """The user's total of each counted activity (TG-862): quizzes, subscriptions,
+    messages sent and the minigame. The streak and the follows have their own
+    readers."""
+
+    async def of(self, user_id: uuid.UUID) -> dict[AchievementKind, int]:
+        """Return the totals of ``user_id``; an activity it never did counts 0."""
         ...

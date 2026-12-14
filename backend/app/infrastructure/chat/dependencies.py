@@ -5,6 +5,7 @@ from fastapi import Depends
 from starlette.requests import HTTPConnection
 
 from app.application.chat.chat_service import ChatService
+from app.infrastructure.achievements.dependencies import get_achievement_service
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.chat.config import ChatSettings
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
@@ -41,6 +42,7 @@ def get_chat_service(conn: HTTPConnection, settings: ChatSettingsDep) -> ChatSer
         RedisRepublishGuard(state.redis),
         outing_participants=SqlOutingParticipantRepository(state.session_factory),
         message_max_length=settings.chat_message_max_length,
+        tracker=get_achievement_service(conn),
     )
 
 

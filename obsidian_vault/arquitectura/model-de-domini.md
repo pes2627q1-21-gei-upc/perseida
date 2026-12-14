@@ -766,8 +766,10 @@ Flux del motor (`AchievementService`):
 
 **Consulta (`GET /api/users/me/achievements`):** protegit amb sessió (401 `INVALID_SESSION` sense). Retorna una llista plana amb les fites del catàleg i el progrés de l'usuari de la sessió, i només el seu. Cada element porta `code`, `name`, `description`, `category`, `position`, `current` (progrés), `goal` (meta), `unlocked` i `unlocked_at` (UTC; `null` si no està desbloquejada). L'ordre és fix: les categories segueixen l'ordre de l'enum `AchievementCategory` (ratxes, quiz, esdeveniments, social, minijoc) i dins de cada una, `position`. Les dates surten del mètode `list_unlocked_at` del port `AchievementRepository` (`list_unlocked_ids` es manté per a `record_activity`).
 
+**Totals de les activitats (TG-862):** el quiz, la subscripció a un esdeveniment i l'enviament d'un missatge (xat d'esdeveniment i directe) avisen un segon port genèric, `ActivityTracker.done(user_id, activity)` (`domain/shared/ports.py`), sense cap total. `AchievementService.done` llegeix els totals de l'usuari del port `ActivityTotals` (adaptador `SqlActivityTotals`: respostes i respostes encertades del quiz, subscripcions, missatges de text enviats i estadístiques del minijoc) i desbloqueja el que hi arribi. El progrés de `GET /api/users/me/achievements` també surt d'aquests totals, no només de la ratxa i dels seguidors. Un error de les fites no fa fallar l'acció: només queda un avís al log.
+
 > [!todo] Pendent
-> - Les fites de quiz i subscripció queden a 0 fins que TG-61 i TG-53 hi connectin l'activitat.
+> - Compartir una fita (`achievement_shared`) i exportar un esdeveniment (`event_exported`) encara no avisen les fites (TG-862, PR 3).
 > - La pantalla de fites i la compartició (TG-59) i l'avís en desbloquejar una fita queden per a altres US.
 
 ## Enllaços

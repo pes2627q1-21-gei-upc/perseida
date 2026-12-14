@@ -1,5 +1,6 @@
 """Application use cases for the direct chat between two users (US #65)."""
 
+import logging
 import uuid
 
 from app.application.direct_chat.models import (
@@ -42,10 +43,15 @@ from app.domain.shared.errors import (
     ValidationError,
 )
 from app.domain.shared.moderation import ModerationStatus
-from app.domain.shared.ports import SendRateLimiter
+from app.domain.shared.ports import ActivityTracker, SendRateLimiter
 
 # Namespace of the idempotency keys of the minigame messages: one message per
 # challenge and kind, whatever the retries.
+logger = logging.getLogger(__name__)
+
+# The activity the achievements hear of (TG-862); they count the total themselves.
+MESSAGE_SENT = "message_sent"
+
 PREVIEW_MAX_LENGTH = 100
 HISTORY_DEFAULT_LIMIT = 50
 HISTORY_MAX_LIMIT = 50
@@ -67,6 +73,8 @@ class DirectChatService:
         limiter: SendRateLimiter,
         broadcaster: DirectMessageBroadcaster,
         push: PushNotifier,
+        *,
+        tracker: ActivityTracker | None = None,
     ) -> None:
         self._conversations = conversations
         self._messages = messages
@@ -75,6 +83,7 @@ class DirectChatService:
         self._limiter = limiter
         self._broadcaster = broadcaster
         self._push = push
+        self._tracker = tracker
 
     async def open_conversation(
         self, user_id: uuid.UUID, other_user_id: uuid.UUID
@@ -132,6 +141,7 @@ class DirectChatService:
             client_message_id=client_message_id,
         )
         stored = await self._messages.find_by_client_id(user_id, client_message_id)
+        new = stored is None
         if stored is None:
             stored = await self._store(message, origin=origin)
         if (
@@ -139,7 +149,20 @@ class DirectChatService:
             or stored.text != message.text
         ):
             raise ConflictError(DIRECT_IDEMPOTENCY_CONFLICT)
+        if new:
+            await self._tell(user_id, MESSAGE_SENT)
         return stored
+
+    async def _tell(self, user_id: uuid.UUID, activity: str) -> None:
+        # Already stored: the achievements must not fail the request (TG-862).
+        if self._tracker is None:
+            return
+        try:
+            await self._tracker.done(user_id, activity)
+        except Exception:
+            logger.warning(
+                "Could not report %s to the achievements", activity, exc_info=True
+            )
 
     async def post_minigame_message(
         self,

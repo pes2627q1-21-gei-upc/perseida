@@ -1,3 +1,4 @@
+import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
@@ -17,7 +18,13 @@ from app.domain.quiz.rules import (
     next_question,
 )
 from app.domain.shared.language import Language
-from app.domain.shared.ports import Cache
+from app.domain.shared.ports import ActivityTracker, Cache
+
+logger = logging.getLogger(__name__)
+
+# Activities the achievements hear of (TG-862); they count the totals themselves.
+QUIZ_COMPLETED = "quiz_completed"
+QUIZ_PERFECT = "quiz_perfect"
 
 
 def _utc_now() -> datetime:
@@ -84,12 +91,15 @@ class QuizService:
         answers: QuizAnswerRepository,
         cache: Cache,
         now: Callable[[], datetime] = _utc_now,
+        *,
+        tracker: ActivityTracker | None = None,
     ) -> None:
         self._questions = questions
         self._days = days
         self._answers = answers
         self._cache = cache
         self._now = now
+        self._tracker = tracker
 
     async def today(self, user_id: uuid.UUID, language: Language) -> TodayQuiz:
         """Return today's question in ``language`` and the user's answer, if any."""
@@ -128,7 +138,21 @@ class QuizService:
             answered_at=now,
         )
         await self._answers.add(answer)
+        await self._tell(user_id, QUIZ_COMPLETED)
+        if answer.correct:
+            await self._tell(user_id, QUIZ_PERFECT)
         return QuizResult(question=question, answer=answer)
+
+    async def _tell(self, user_id: uuid.UUID, activity: str) -> None:
+        # The answer is stored: the achievements must not fail the request.
+        if self._tracker is None:
+            return
+        try:
+            await self._tracker.done(user_id, activity)
+        except Exception:
+            logger.warning(
+                "Could not report %s to the achievements", activity, exc_info=True
+            )
 
     async def _daily_question(self, now: datetime, language: Language) -> DailyQuestion:
         day = now.date()

@@ -9,7 +9,7 @@ from app.domain.achievements.models import (
     AchievementKind,
     UserAchievement,
 )
-from app.domain.achievements.ports import AchievementRepository
+from app.domain.achievements.ports import AchievementRepository, ActivityTotals
 from app.domain.achievements.rules import progress, unlockable
 from app.domain.follows.models import FollowCounts
 
@@ -35,10 +35,13 @@ class AchievementService:
         achievements: AchievementRepository,
         streak_days: StreakDays,
         follow_counts: FollowCountsReader | None = None,
+        *,
+        totals: ActivityTotals | None = None,
     ) -> None:
         self._achievements = achievements
         self._streak_days = streak_days
         self._follow_counts = follow_counts
+        self._totals = totals
 
     async def record_activity(
         self, user_id: uuid.UUID, activity: str, value: int
@@ -66,6 +69,19 @@ class AchievementService:
         """``ActivityLog`` entry point: unlock what the activity reaches."""
         await self.record_activity(user_id, activity, value)
 
+    async def done(self, user_id: uuid.UUID, activity: str) -> None:
+        """``ActivityTracker`` entry point (TG-862): unlock what the user's total of
+        ``activity`` reaches. An activity without a total unlocks nothing."""
+        if self._totals is None:
+            return
+        try:
+            kind = AchievementKind(activity)
+        except ValueError:
+            return
+        total = (await self._totals.of(user_id)).get(kind)
+        if total is not None:
+            await self.record_activity(user_id, kind, total)
+
     async def list_progress(self, user_id: uuid.UUID) -> list[AchievementProgress]:
         """Return every catalog achievement with the user's progress on it.
 
@@ -75,6 +91,10 @@ class AchievementService:
         unlocked_at = await self._achievements.list_unlocked_at(user_id)
         streak = await self._streak_days(user_id)
         counts = await self._read_follow_counts(user_id, catalog)
+        # The other activities count from their totals (TG-862).
+        totals: dict[AchievementKind, int] = (
+            {} if self._totals is None else await self._totals.of(user_id)
+        )
         items: list[AchievementProgress] = []
         category_order = list(AchievementCategory)
         for achievement in sorted(
@@ -85,7 +105,7 @@ class AchievementService:
                 AchievementKind.STREAK_DAYS: streak,
                 AchievementKind.FOLLOWERS: counts.followers,
                 AchievementKind.FOLLOWING: counts.following,
-            }.get(achievement.kind, 0)
+            }.get(achievement.kind, totals.get(achievement.kind, 0))
             current, goal = progress(achievement, current_value, unlocked=unlocked)
             items.append(
                 AchievementProgress(

@@ -10,9 +10,12 @@ from app.domain.events.models import AstronomicalEvent, EventSubscription
 from app.domain.events.ports import EventRepository, EventSubscriptionRepository
 from app.domain.realtime.models import chat_event_room, room_revocation_channel
 from app.domain.shared.errors import NotFoundError
-from app.domain.shared.ports import PubSub
+from app.domain.shared.ports import ActivityTracker, PubSub
 
 logger = logging.getLogger(__name__)
+
+# The activity the achievements hear of (TG-862); they count the total themselves.
+EVENT_SUBSCRIPTION = "event_subscription"
 
 
 def _utc_now() -> datetime:
@@ -28,11 +31,14 @@ class SubscriptionService:
         subscriptions: EventSubscriptionRepository,
         pubsub: PubSub,
         now: Callable[[], datetime] = _utc_now,
+        *,
+        tracker: ActivityTracker | None = None,
     ) -> None:
         self._events = events
         self._subscriptions = subscriptions
         self._pubsub = pubsub
         self._now = now
+        self._tracker = tracker
 
     async def subscribe(self, user_id: uuid.UUID, event_id: uuid.UUID) -> bool:
         """Subscribe ``user_id`` to ``event_id``. Return True if the subscription
@@ -50,7 +56,21 @@ class SubscriptionService:
         if await self._subscriptions.is_subscribed(user_id, event_id):
             return False
         subscription = EventSubscription.create(user_id, event, self._now())
-        return await self._subscriptions.add(subscription)
+        created = await self._subscriptions.add(subscription)
+        if created:
+            await self._tell(user_id, EVENT_SUBSCRIPTION)
+        return created
+
+    async def _tell(self, user_id: uuid.UUID, activity: str) -> None:
+        # Already stored: the achievements must not fail the request (TG-862).
+        if self._tracker is None:
+            return
+        try:
+            await self._tracker.done(user_id, activity)
+        except Exception:
+            logger.warning(
+                "Could not report %s to the achievements", activity, exc_info=True
+            )
 
     async def unsubscribe(
         self, user_id: uuid.UUID, event_id: uuid.UUID, *, google_sub: str

@@ -37,9 +37,12 @@ from app.domain.shared.errors import (
     ValidationError,
 )
 from app.domain.shared.moderation import ModerationStatus
-from app.domain.shared.ports import PubSub, SendRateLimiter
+from app.domain.shared.ports import ActivityTracker, PubSub, SendRateLimiter
 
 logger = logging.getLogger(__name__)
+
+# The activity the achievements hear of (TG-862); they count the total themselves.
+MESSAGE_SENT = "message_sent"
 
 # A retry of an already published message is republished only after this long
 # since the last publish: a client retrying in a loop does not flood the room.
@@ -57,6 +60,7 @@ class ChatService:
         *,
         outing_participants: OutingParticipation,
         message_max_length: int = MESSAGE_MAX_LENGTH,
+        tracker: ActivityTracker | None = None,
     ) -> None:
         if not 1 <= message_max_length <= MESSAGE_MAX_LENGTH:
             raise ValueError("message_max_length must be between 1 and 1000")
@@ -67,6 +71,7 @@ class ChatService:
         self._limiter = limiter
         self._pubsub = pubsub
         self._republish_guard = republish_guard
+        self._tracker = tracker
 
     async def get_or_create_room(
         self, user_id: uuid.UUID, target: RoomTarget
@@ -151,7 +156,19 @@ class ChatService:
         if stored.room_id != message.room_id or stored.text != message.text:
             # A concurrent send won the key with another room or text.
             raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
+        await self._tell(user_id, MESSAGE_SENT)
         return stored
+
+    async def _tell(self, user_id: uuid.UUID, activity: str) -> None:
+        # Already stored: the achievements must not fail the request (TG-862).
+        if self._tracker is None:
+            return
+        try:
+            await self._tracker.done(user_id, activity)
+        except Exception:
+            logger.warning(
+                "Could not report %s to the achievements", activity, exc_info=True
+            )
 
     async def _was_published_recently(
         self, author_id: uuid.UUID, client_message_id: uuid.UUID
