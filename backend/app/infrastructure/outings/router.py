@@ -270,8 +270,11 @@ async def get_outing(
 async def get_outing_calendar(
     outing_id: OutingId,
     session: CurrentSessionDep,
+    users: UserServiceDep,
     service: OutingCalendarServiceDep,
 ) -> Response:
+    # As in the detail: a valid token is not enough, the account must be usable.
+    await users.get_profile(session.sub)
     body = await service.export(outing_id)
     return Response(
         content=body,

@@ -20,3 +20,7 @@ etiquetes: [sessio, frontend, backend, sortides]
 
 - [ ] Provar el calendari al mòbil.
 - [ ] Mutation testing i cobertura: els comprovarà la CI.
+
+## Canvi posterior: review de la PR 331 (15/12/2026)
+
+La review va detectar que `GET /api/outings/{outing_id}/calendar.ics` no comprovava l'estat del compte: un compte suspès o esborrat amb el token encara vàlid podia baixar el fitxer. Ara crida `get_profile`, com el detall, i respon 403. El calendari dels esdeveniments és públic i no canvia.
