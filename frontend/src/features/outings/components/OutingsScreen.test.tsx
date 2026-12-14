@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
+import { colors } from '../../../shared/theme/colors';
 import { saveTokens } from '../../auth/tokenStorage';
 import { OutingsScreen } from './OutingsScreen';
 
@@ -445,6 +447,29 @@ describe('OutingsScreen with outings already (TG-868)', () => {
     const button = within(list).getByRole('button', { name: 'Crea una sortida' });
     expect(within(button).getByTestId(/^phosphor-react-native-plus-/)).toBeOnTheScreen();
     expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
+  });
+});
+
+describe('OutingsScreen create cards (TG-868)', () => {
+  const tintOfPanelAround = (text: string) => {
+    let node: Node | null = screen.getByText(text);
+    while (node && node.props.testID !== 'glass-panel') node = node.parent;
+    return StyleSheet.flatten(node?.props.style).backgroundColor;
+  };
+
+  it('draws the empty state on the tinted glass', async () => {
+    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([])));
+    await renderScreen();
+    await screen.findByText('Crea la teva primera sortida');
+
+    expect(tintOfPanelAround('Crea la teva primera sortida')).toBe(colors.dia.surface.glassAction);
+  });
+
+  it('draws the bar over the list on the tinted glass', async () => {
+    await renderScreen();
+    await screen.findByLabelText('Llista de sortides');
+
+    expect(tintOfPanelAround('Crea una sortida')).toBe(colors.dia.surface.glassAction);
   });
 });
 
