@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.application.quiz.quiz_service import QuizService
+from app.application.shared.errors import ExternalServiceError
 from app.domain.quiz.rules import (
     QUIZ_ALREADY_ANSWERED,
     QUIZ_EXPIRED,
@@ -12,6 +13,7 @@ from app.domain.quiz.rules import (
 from app.domain.shared.errors import ConflictError, ValidationError
 from app.domain.shared.language import Language
 from tests.factories.quiz import make_question, make_translation
+from tests.fakes.activity_log import FakeActivityTracker
 from tests.fakes.cache import FakeCache
 from tests.fakes.quiz import (
     FakeQuizAnswerRepository,
@@ -337,3 +339,57 @@ async def test_days_without_requests_do_not_break_the_order() -> None:
 
     position = BANK.index(next(q for q in BANK if q.id == first))
     assert later == BANK[(position + 1) % len(BANK)].id
+
+
+# --- TG-862: the achievements hear of the quiz -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("right", "activities"),
+    [(True, ["quiz_completed", "quiz_perfect"]), (False, ["quiz_completed"])],
+)
+async def test_tg862_an_answer_is_told_to_the_achievements(
+    right: bool, activities: list[str]
+) -> None:
+    tracker = FakeActivityTracker()
+    service = QuizService(
+        FakeQuizQuestionRepository(BANK),
+        FakeQuizDayRepository(),
+        FakeQuizAnswerRepository(),
+        FakeCache(),
+        now=lambda: NOW,
+        tracker=tracker,
+    )
+    chosen = TODAYS.correct_option if right else (TODAYS.correct_option + 1) % 4
+
+    await service.answer(
+        user_id=ALICE,
+        language=Language.EN,
+        quiz_date=TODAY,
+        question_id=TODAYS.id,
+        chosen_option=chosen,
+    )
+
+    assert tracker.done_calls == [(ALICE, activity) for activity in activities]
+
+
+async def test_tg862_an_answer_is_stored_even_if_the_achievements_fail() -> None:
+    answers = FakeQuizAnswerRepository()
+    service = QuizService(
+        FakeQuizQuestionRepository(BANK),
+        FakeQuizDayRepository(),
+        answers,
+        FakeCache(),
+        now=lambda: NOW,
+        tracker=FakeActivityTracker(ExternalServiceError("DATABASE_UNAVAILABLE")),
+    )
+
+    result = await service.answer(
+        user_id=ALICE,
+        language=Language.EN,
+        quiz_date=TODAY,
+        question_id=TODAYS.id,
+        chosen_option=TODAYS.correct_option,
+    )
+
+    assert answers.stored[(ALICE, TODAY)] == result.answer

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
+import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import {
@@ -89,6 +90,18 @@ describe('ProfileScreen notifications button (TG-74)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Notificacions' }));
 
     expect(mockPush).toHaveBeenCalledWith('/notification-preferences');
+  });
+});
+
+describe('ProfileScreen actions (TG-863)', () => {
+  it('TG-863: «Notificacions» and «Tanca la sessió» are apart, so they do not overlap', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    const actions = (await screen.findByTestId('logout-button')).parent!;
+    const style = StyleSheet.flatten(actions.props.style as StyleProp<ViewStyle>);
+    expect(style?.gap).toBeGreaterThan(0);
   });
 });
 
@@ -513,6 +526,24 @@ describe('ProfileScreen followers and followed (TG-62 PR 5, task #748)', () => {
     expect(await screen.findByText('Àlex García')).toBeOnTheScreen();
     await waitFor(() => expect(screen.queryByText(/seguidor/)).not.toBeOnTheScreen());
     expect(screen.queryByText('0 seguidors')).not.toBeOnTheScreen();
+  });
+
+  it('TG-863: the two links are in the identity card, between the name and the email', async () => {
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
+    mockApi('never');
+
+    await renderProfile();
+    await screen.findByRole('link', { name: /7 seguidors/ });
+
+    const card = screen
+      .getAllByTestId('glass-panel')
+      .find((panel) => within(panel).queryByRole('header', { name: 'Àlex García' }))!;
+    expect(within(card).getByRole('link', { name: /7 seguidors/ })).toBeOnTheScreen();
+    expect(within(card).getByRole('link', { name: /4 seguits/ })).toBeOnTheScreen();
+
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn.indexOf('Àlex García')).toBeLessThan(drawn.indexOf('7 seguidors'));
+    expect(drawn.indexOf('4 seguits')).toBeLessThan(drawn.indexOf('alex@example.com'));
   });
 
   it('speaks Spanish and English', async () => {

@@ -5,17 +5,20 @@ import { useTranslation } from 'react-i18next';
 import { ApodStatus } from '../../features/apod/components/ApodStatus';
 import { ApodView } from '../../features/apod/components/ApodView';
 import { useApodToday } from '../../features/apod/hooks/useApodToday';
+import { useDailyActivity } from '../../features/apod/hooks/useDailyActivity';
 import { SkyBackground, TopBar } from '../../shared/ui';
 
 /**
  * Today's APOD (TG-48). The page only orchestrates: data comes from the hook.
  * Retrying after an error shows the loading state again until the new answer arrives.
+ * Opening it counts the day of the streak (TG-862).
  */
 export default function ApodScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const [barBottom, setBarBottom] = useState(0);
   const { data, dataUpdatedAt, error, isFetching, refetch } = useApodToday();
+  useDailyActivity();
 
   let content;
   if (data) {
