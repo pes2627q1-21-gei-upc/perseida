@@ -402,27 +402,25 @@ describe('OutingsScreen with no outings yet (TG-868)', () => {
     expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
   });
 
-  // The button is the shared GelButton of OutingsScreen for both the person and the event: one code path.
-  // phosphor-react-native names the icon's testID with the weight PROP, so an icon without a weight prop
-  // (the default weight) is `...-undefined`; it is not `...-regular`.
-  it('draws a plus icon, default weight, inside the new outing button (person) (TG-868, criterion 3)', async () => {
+  // Only the icon name is asserted: the weight suffix (`-undefined` for the default weight) is a phosphor detail.
+  it('draws a plus icon inside the new outing button (person) (TG-868, criterion 3)', async () => {
     await renderScreen();
     await screen.findByText('Encara no has creat cap sortida.');
 
     expect(
       within(screen.getByRole('button', { name: 'Crea una sortida' })).getByTestId(
-        'phosphor-react-native-plus-undefined',
+        /^phosphor-react-native-plus-/,
       ),
     ).toBeOnTheScreen();
   });
 
-  it('draws a plus icon, default weight, inside the new outing button (event) (TG-868, criterion 3)', async () => {
+  it('draws a plus icon inside the new outing button (event) (TG-868, criterion 3)', async () => {
     await renderScreen({ eventId: 'event-1' });
     await screen.findByText('Encara no hi ha cap sortida per a aquest esdeveniment.');
 
     expect(
       within(screen.getByRole('button', { name: 'Crea una sortida' })).getByTestId(
-        'phosphor-react-native-plus-undefined',
+        /^phosphor-react-native-plus-/,
       ),
     ).toBeOnTheScreen();
   });

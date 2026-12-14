@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { type ComponentRef, createRef } from 'react';
 import type { Pressable } from 'react-native';
 
-import { touch } from '../theme';
+import { touch, typography } from '../theme';
 import { GelButton } from './GelButton';
 
 describe('GelButton', () => {
@@ -88,6 +88,18 @@ describe('GelButton', () => {
       expect(screen.getByRole('button', { name: "Apunta-m'hi" })).toHaveStyle({
         minHeight: touch.min,
       });
+    });
+
+    it('draws the label with the title type with large (TG-868)', async () => {
+      await render(<GelButton label="Apunta-m'hi" onPress={jest.fn()} large />);
+
+      expect(screen.getByText("Apunta-m'hi")).toHaveStyle(typography.title);
+    });
+
+    it('draws the label with the bodyStrong type without large (TG-868)', async () => {
+      await render(<GelButton label="Apunta-m'hi" onPress={jest.fn()} />);
+
+      expect(screen.getByText("Apunta-m'hi")).toHaveStyle(typography.bodyStrong);
     });
   });
 });
