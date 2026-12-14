@@ -39,7 +39,7 @@ export function useOutboxSync(userId: string | undefined): void {
   useEffect(() => {
     if (!userId) return;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && onlineManager.isOnline()) drainLogged(userId);
+      if (state === 'active' && onlineManager.isOnline()) void drainLogged(userId);
     });
     return () => subscription.remove();
   }, [userId]);
@@ -50,7 +50,7 @@ export function useOutboxSync(userId: string | undefined): void {
     let wasOpen = getSocketState().status === 'open';
     return subscribeToSocketState(() => {
       const isOpen = getSocketState().status === 'open';
-      if (isOpen && !wasOpen) drainLogged(userId);
+      if (isOpen && !wasOpen) void drainLogged(userId);
       wasOpen = isOpen;
     });
   }, [userId]);
