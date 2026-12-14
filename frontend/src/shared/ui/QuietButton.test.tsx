@@ -2,7 +2,7 @@ import { fireEvent, render, screen, userEvent } from '@testing-library/react-nat
 import { createRef } from 'react';
 import type { ComponentRef } from 'react';
 import * as ReactNative from 'react-native';
-import { type Pressable, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
+import { type Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
 
 import { colors, focusRingShadow, spacing, touch } from '../theme';
 import { QuietButton } from './QuietButton';
@@ -233,5 +233,19 @@ describe('QuietButton', () => {
 
       expect(shadow()).toEqual(ring);
     });
+  });
+});
+
+describe('QuietButton with only its icon (TG-905)', () => {
+  it('hides the label, keeps it as the accessible name and is still a 44 pt target', async () => {
+    await render(
+      <QuietButton label="Tanca la sessió" onPress={jest.fn()} icon={<Text>icon</Text>} iconOnly />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Tanca la sessió' });
+    expect(screen.queryByText('Tanca la sessió')).not.toBeOnTheScreen();
+    expect(screen.getByText('icon')).toBeOnTheScreen();
+    const style = StyleSheet.flatten(button.props.style as StyleProp<ViewStyle>);
+    expect(style?.minWidth).toBeGreaterThanOrEqual(44);
   });
 });

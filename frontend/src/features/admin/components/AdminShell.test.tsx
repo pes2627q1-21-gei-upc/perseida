@@ -13,12 +13,23 @@ const TEXT = {
   appName: 'Perseida',
   logout: 'Tanca la sessió',
   content: 'Contingut de la secció',
+  back: "Torna a l'inici del panell",
   skip: 'Salta al contingut',
   topBar: 'Barra superior del panell',
   main: 'Contingut del panell',
 };
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
+const mockPush = jest.fn();
+let mockPathname = '/panel';
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
+  usePathname: () => mockPathname,
+}));
+
+beforeEach(() => {
+  mockPathname = '/panel';
+  mockPush.mockClear();
+});
 
 // SecureStore is native: an in-memory map stands in for the device storage (the chosen language).
 jest.mock('expo-secure-store', () => {
@@ -54,16 +65,67 @@ describe('AdminShell (TG-77 criteri 6)', () => {
     expect(screen.getByText(TEXT.appName)).toBeOnTheScreen();
   });
 
-  it('lets the person sign out from the top bar', async () => {
+  it('TG-905: the home of the panel has an icon-only sign-out button, out of the top bar', async () => {
     await renderShell();
 
     expect(screen.getByRole('button', { name: TEXT.logout })).toBeOnTheScreen();
+    expect(screen.queryByText(TEXT.logout)).not.toBeOnTheScreen();
+    const banner = screen.getByLabelText(TEXT.topBar);
+    expect(within(banner).queryByRole('button', { name: TEXT.logout })).not.toBeOnTheScreen();
+  });
+
+  it('TG-905: the sign-out button floats at the bottom right of the screen', async () => {
+    await renderShell();
+
+    const corner = StyleSheet.flatten(screen.getByTestId('logout-corner').props.style);
+    expect(corner).toMatchObject({ position: 'absolute', bottom: expect.any(Number) });
+    expect(corner.right).toEqual(expect.any(Number));
+    expect(corner.left).toBeUndefined();
+    expect(corner.top).toBeUndefined();
   });
 
   it('draws the content of the section under the bar', async () => {
     await renderShell();
 
     expect(screen.getByText(TEXT.content)).toBeOnTheScreen();
+  });
+
+  it('TG-905: the home of the panel has no way back', async () => {
+    await renderShell();
+
+    expect(screen.queryByRole('button', { name: TEXT.back })).not.toBeOnTheScreen();
+  });
+
+  it.each(['/panel/users', '/panel/moderation', '/panel/reports', '/panel/supervision'])(
+    'TG-905: %s has a button in the top bar that goes back to /panel',
+    async (path) => {
+      mockPathname = path;
+      await renderShell();
+
+      const banner = screen.getByLabelText(TEXT.topBar);
+      await fireEvent.press(within(banner).getByRole('button', { name: TEXT.back }));
+
+      expect(mockPush).toHaveBeenCalledWith('/panel');
+    },
+  );
+
+  it.each(['/panel/users', '/panel/moderation', '/panel/reports', '/panel/supervision'])(
+    'TG-905: %s has neither the sign-out button nor the language menu',
+    async (path) => {
+      mockPathname = path;
+      await renderShell();
+
+      expect(screen.queryByRole('button', { name: TEXT.logout })).not.toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Idioma: CA, Català' })).not.toBeOnTheScreen();
+    },
+  );
+
+  it('TG-905: the way back shows only the arrow and keeps its name', async () => {
+    mockPathname = '/panel/users';
+    await renderShell();
+
+    expect(screen.getByRole('button', { name: TEXT.back })).toBeOnTheScreen();
+    expect(screen.queryByText(TEXT.back)).not.toBeOnTheScreen();
   });
 
   describe('accessibility for keyboard and screen readers (WCAG 2.2 AA, TG-77 criteri 8)', () => {

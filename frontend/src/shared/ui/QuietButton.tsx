@@ -12,6 +12,8 @@ interface Props {
   accessibilityHint?: string;
   /** Decorative icon before the label; the label carries the meaning. */
   icon?: ReactNode;
+  /** Round button with only the icon; the label is still its accessible name. */
+  iconOnly?: boolean;
   /** An action is in progress: the button is announced as busy and ignores taps (it keeps the focus). */
   busy?: boolean;
   /** Stronger boundary for actions inside a glass panel. */
@@ -33,6 +35,7 @@ export function QuietButton({
   accessibilityLabel,
   accessibilityHint,
   icon,
+  iconOnly = false,
   busy = false,
   emphasized = false,
   disabled = false,
@@ -61,18 +64,19 @@ export function QuietButton({
       }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={{ minHeight: theme.touch.min }}
+      style={{ minHeight: theme.touch.min, minWidth: iconOnly ? theme.touch.min : undefined }}
     >
       {({ pressed }) => (
         <View
           pointerEvents="none"
           style={{
             minHeight: theme.touch.min,
+            minWidth: iconOnly ? theme.touch.min : undefined,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             gap: theme.spacing.sm,
-            paddingHorizontal: theme.spacing.lg,
+            paddingHorizontal: iconOnly ? theme.spacing.sm : theme.spacing.lg,
             paddingVertical: theme.spacing.sm,
             borderRadius: theme.radii.pill,
             borderWidth: 1,
@@ -84,7 +88,9 @@ export function QuietButton({
           }}
         >
           {icon}
-          <Text style={[theme.typography.bodyStrong, { color: text.primary }]}>{label}</Text>
+          {!iconOnly && (
+            <Text style={[theme.typography.bodyStrong, { color: text.primary }]}>{label}</Text>
+          )}
         </View>
       )}
     </Pressable>

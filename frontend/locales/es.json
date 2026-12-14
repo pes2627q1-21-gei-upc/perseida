@@ -167,7 +167,6 @@
     },
     "skipToContent": "Salta al contenido",
     "supervision": {
-      "backHome": "Vuelve al inicio del panel",
       "events": {
         "allCategories": "Todas",
         "categoryLabel": "Categoría",
@@ -220,6 +219,7 @@
       "title": "Supervisión"
     },
     "topBar": {
+      "backHome": "Vuelve al inicio del panel",
       "label": "Barra superior del panel"
     },
     "users": {
