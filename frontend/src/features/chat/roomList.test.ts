@@ -7,7 +7,8 @@ import {
 import { myOuting, otherOuting } from '../../../__mocks__/outings';
 import type { ChatRoom } from './api/chat';
 import type { SubscribedEvent } from './roomList';
-import { buildRoomList, roomEntryId, roomEntryPath } from './roomList';
+import { buildChatList, buildRoomList, roomEntryId, roomEntryPath } from './roomList';
+import type { DirectListEntry } from '../direct-chat/types';
 
 // The mocks are plain objects with the shape of the API; the types are the contract.
 const event = (n: number, overrides: Record<string, unknown> = {}) =>
@@ -267,5 +268,46 @@ describe('roomEntryId and roomEntryPath (TG-668)', () => {
 
     expect(roomEntryId(entry!)).toBe(`outing:${myOuting.id}`);
     expect(roomEntryPath(entry!)).toBe(`/chat/outing/${myOuting.id}`);
+  });
+});
+
+describe('buildChatList (TG-865)', () => {
+  const direct = (id: string, overrides: Partial<DirectListEntry> = {}): DirectListEntry => ({
+    kind: 'direct',
+    id,
+    otherUser: { id: `user-${id}`, displayName: id },
+    startsAt: '2026-11-01T10:00:00Z',
+    unreadCount: 0,
+    blockedByMe: false,
+    ...overrides,
+  });
+  const said = (sentAt: string) => ({ preview: 'Hola', sentAt, fromMe: false });
+
+  it('mixes private and group chats by their last message, the silent ones at the end', () => {
+    const [a, b, silent] = [event(1), event(2), event(3, { starts_at: '2026-12-20T00:00:00Z' })];
+    const rooms = buildRoomList(
+      [a, b, silent],
+      [
+        room(a.id, message(1, '2026-11-19T10:00:00Z')),
+        room(b.id, message(2, '2026-11-17T10:00:00Z')),
+      ],
+    );
+
+    const list = buildChatList(rooms, [
+      direct('new'),
+      direct('laia', { lastMessage: said('2026-11-18T10:00:00Z') }),
+    ]);
+
+    expect(list.map(roomEntryId)).toEqual([
+      `event:${a.id}`,
+      'direct:laia',
+      `event:${b.id}`,
+      'direct:new',
+      `event:${silent.id}`,
+    ]);
+  });
+
+  it('leads a private chat to its conversation', () => {
+    expect(roomEntryPath(direct('c-1'))).toBe('/chat/direct/c-1');
   });
 });

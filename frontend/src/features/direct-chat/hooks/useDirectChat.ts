@@ -1,15 +1,14 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 
 import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
-import { useSocket } from '../../../shared/realtime';
 import { discard, listByResource } from '../../../shared/offline/outbox';
 import type { CurrentUser } from '../../auth/api/getCurrentUser';
 import { currentUserKeys } from '../../auth/currentUserKeys';
-import { socketAuth } from '../../auth/socketAuth';
 import type { ChatHistory } from '../../chat/api/chat';
 import type { ChatHistoryData } from '../../chat/chatCache';
+import { useLiveInvalidation } from '../../chat/hooks/useLiveInvalidation';
 import { followKeys } from '../../follows/hooks/followKeys';
 import { FOLLOW_KIND } from '../../follows/hooks/followOverlay';
 import { publicUserKeys } from '../../profile/hooks/usePublicUser';
@@ -32,24 +31,7 @@ function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
 }
 
 export function useConversations() {
-  const client = useQueryClient();
-  const { status, subscribePrivate } = useSocket(socketAuth);
-  const previousStatus = useRef(status);
-  useEffect(
-    () =>
-      subscribePrivate((frame) => {
-        if (frame.type === 'dm.message') {
-          void client.invalidateQueries({ queryKey: directChatKeys.conversations });
-        }
-      }),
-    [client, subscribePrivate],
-  );
-  useEffect(() => {
-    if (status === 'open' && previousStatus.current !== 'open') {
-      void client.invalidateQueries({ queryKey: directChatKeys.conversations });
-    }
-    previousStatus.current = status;
-  }, [client, status]);
+  useLiveInvalidation('dm.message', directChatKeys.conversations);
   return offlineAware(
     useQuery<ConversationOverview[], AppError>({
       queryKey: directChatKeys.conversations,
