@@ -1,5 +1,5 @@
 import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { focusRingShadow, useTheme } from '../theme';
 
@@ -61,25 +61,32 @@ export function QuietButton({
       }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={({ pressed }) => ({
-        minHeight: theme.touch.min,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: theme.spacing.sm,
-        paddingHorizontal: theme.spacing.lg,
-        paddingVertical: theme.spacing.sm,
-        borderRadius: theme.radii.pill,
-        borderWidth: 1,
-        borderColor: emphasized ? text.primary : surface.glassBorder,
-        backgroundColor: pressed || emphasized ? surface.onGlass : 'transparent',
-        opacity: isUnavailable ? 0.6 : pressed && emphasized ? 0.8 : 1,
-        // Keyboard focus (WCAG 2.4.7), also while busy: a busy button can still hold the focus.
-        boxShadow: focused ? focusRingShadow(focusRing) : undefined,
-      })}
+      style={{ minHeight: theme.touch.min }}
     >
-      {icon}
-      <Text style={[theme.typography.bodyStrong, { color: text.primary }]}>{label}</Text>
+      {({ pressed }) => (
+        <View
+          pointerEvents="none"
+          style={{
+            minHeight: theme.touch.min,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: theme.spacing.sm,
+            paddingHorizontal: theme.spacing.lg,
+            paddingVertical: theme.spacing.sm,
+            borderRadius: theme.radii.pill,
+            borderWidth: 1,
+            borderColor: emphasized ? text.primary : surface.glassBorder,
+            backgroundColor: pressed || emphasized ? surface.onGlass : 'transparent',
+            opacity: isUnavailable ? 0.6 : pressed && emphasized ? 0.8 : 1,
+            // Keyboard focus (WCAG 2.4.7), also while busy: a busy button can still hold the focus.
+            boxShadow: focused ? focusRingShadow(focusRing) : undefined,
+          }}
+        >
+          {icon}
+          <Text style={[theme.typography.bodyStrong, { color: text.primary }]}>{label}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
