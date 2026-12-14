@@ -1061,7 +1061,8 @@
       "message": "Se perderán los cambios que has hecho.",
       "keep": "Seguir editando",
       "discard": "Salir sin guardar"
-    }
+    },
+    "profileDescription": "Elige qué quieres recibir y cuándo"
   },
   "reports": {
     "dialog": {
