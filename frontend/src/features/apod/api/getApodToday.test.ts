@@ -1,26 +1,63 @@
 import { apodImage, jsonResponse } from '../../../../__mocks__/apod';
 import { AppError } from '../../../shared/errors';
+import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { getApodToday } from './getApodToday';
 
-afterEach(() => {
+// SecureStore is native: an in-memory store stands in for the device keychain.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+/** The Authorization header of every request sent. */
+function mockFetch(respond: () => Response) {
+  const auth: (string | null)[] = [];
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    auth.push(request.headers.get('authorization'));
+    return respond();
+  });
+  return auth;
+}
+
+afterEach(async () => {
+  await clearTokens();
   jest.restoreAllMocks();
 });
 
 describe('getApodToday', () => {
   it('returns the APOD of the contract', async () => {
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(apodImage));
+    mockFetch(() => jsonResponse(apodImage));
 
     await expect(getApodToday()).resolves.toEqual(apodImage);
   });
 
   it('rejects with a non-retryable AppError when a 200 comes without a body', async () => {
-    jest
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async () => new Response(null, { status: 200 }));
+    mockFetch(() => new Response(null, { status: 200 }));
 
     const failure = await getApodToday().catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(AppError);
     expect(failure).toMatchObject({ code: 'INVALID_RESPONSE', status: 200, retryable: false });
+  });
+
+  it('sends the session, so the server counts the day of the streak (TG-862)', async () => {
+    await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    const auth = mockFetch(() => jsonResponse(apodImage));
+
+    await getApodToday();
+
+    expect(auth).toEqual(['Bearer access-1']);
+  });
+
+  it('still reads the APOD without a session, as a public page', async () => {
+    const auth = mockFetch(() => jsonResponse(apodImage));
+
+    await expect(getApodToday()).resolves.toEqual(apodImage);
+    expect(auth).toEqual([null]);
   });
 });
