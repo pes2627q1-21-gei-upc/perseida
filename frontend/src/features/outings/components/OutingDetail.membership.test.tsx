@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { touch } from '../../../shared/theme';
@@ -80,6 +80,34 @@ describe('OutingDetail, taking part in the outing (TG-668)', () => {
       expect(screen.getByRole('button', { name: 'Xat de la sortida' })).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Surt de la sortida' })).toBeNull();
       expect(screen.queryByRole('button', { name: "Apunta-m'hi" })).toBeNull();
+    });
+  });
+
+  describe('the bar of actions (TG-868)', () => {
+    const namesInBar = () =>
+      within(screen.getByTestId('outing-actions'))
+        .getAllByRole('button')
+        .map((button) => button.props.accessibilityLabel);
+
+    it('has chat, edit and delete for the author, with short names to see', async () => {
+      await renderDetail(myOuting, { isAuthor: true });
+
+      expect(namesInBar()).toEqual(['Xat de la sortida', 'Edita', 'Esborra']);
+      expect(screen.getByText('Xat')).toBeOnTheScreen();
+    });
+
+    it('has chat and leave for someone who is in it, with no divider', async () => {
+      await renderDetail(joined);
+
+      expect(namesInBar()).toEqual(['Xat de la sortida', 'Surt de la sortida']);
+      expect(screen.getByText('Surt')).toBeOnTheScreen();
+      expect(screen.queryByTestId('outing-actions-divider')).toBeNull();
+    });
+
+    it('is not there for someone who is not in it: only the join button', async () => {
+      await renderDetail(notJoined);
+
+      expect(screen.queryByTestId('outing-actions')).toBeNull();
     });
   });
 
