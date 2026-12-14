@@ -14,6 +14,8 @@ interface Props {
   icon?: ReactNode;
   /** An action is in progress: the button is announced as busy and ignores taps (it keeps the focus). */
   busy?: boolean;
+  /** Stronger boundary for actions inside a glass panel. */
+  emphasized?: boolean;
   /** Cannot be pressed (WCAG 4.1.2); say why with `accessibilityHint` and a visible text. */
   disabled?: boolean;
   /** Lets the caller give the focus back to the button after a dialog closes. */
@@ -32,6 +34,7 @@ export function QuietButton({
   accessibilityHint,
   icon,
   busy = false,
+  emphasized = false,
   disabled = false,
   buttonRef,
 }: Props) {
@@ -68,9 +71,9 @@ export function QuietButton({
         paddingVertical: theme.spacing.sm,
         borderRadius: theme.radii.pill,
         borderWidth: 1,
-        borderColor: surface.glassBorder,
-        backgroundColor: pressed ? surface.onGlass : 'transparent',
-        opacity: isUnavailable ? 0.6 : 1,
+        borderColor: emphasized ? text.primary : surface.glassBorder,
+        backgroundColor: pressed || emphasized ? surface.onGlass : 'transparent',
+        opacity: isUnavailable ? 0.6 : pressed && emphasized ? 0.8 : 1,
         // Keyboard focus (WCAG 2.4.7), also while busy: a busy button can still hold the focus.
         boxShadow: focused ? focusRingShadow(focusRing) : undefined,
       })}
