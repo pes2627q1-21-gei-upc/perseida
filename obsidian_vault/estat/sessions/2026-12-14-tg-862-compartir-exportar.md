@@ -26,7 +26,4 @@ Tercer PR de TG-862: les fites de compartir fites i d'exportar esdeveniments s'i
 
 - **L'exportació continua pública:** el `.ics` no demana sessió; l'avís és una petició a part.
 - **Un cop per subjecte:** tornar a compartir la mateixa fita o exportar el mateix esdeveniment no suma.
-
-## Pendent
-
-- El progrés a la pantalla es refresca en tornar a llegir les fites (`staleTime` de 5 minuts).
+- **El comptador es mou a l'acte (revisió de manelav):** el perfil continua muntat a les pestanyes i no tornava a demanar les fites. Ara, després d'avisar el servidor, el diàleg de la fita i `useAddToCalendar` invaliden `achievementKeys.mine()`.
