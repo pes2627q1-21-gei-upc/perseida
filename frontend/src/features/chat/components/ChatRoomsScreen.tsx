@@ -5,22 +5,30 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
+import { useSocket } from '../../../shared/realtime';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '../../../shared/ui';
+import { GelButton, GlassPanel, SkyBackground, StatusPanel } from '../../../shared/ui';
+import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
+import { socketAuth } from '../../auth/socketAuth';
+import { ConversationRow } from '../../direct-chat/components/ConversationRow';
+import { UnreadTotal } from '../../direct-chat/components/UnreadTotal';
+import { conversationEntry } from '../../direct-chat/conversationRow';
+import { useConversations } from '../../direct-chat/hooks/useDirectChat';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useMySubscriptions } from '../../events/hooks/useSubscriptions';
 import { useRooms } from '../hooks/useChat';
 import { useOutingsById } from '../../outings/hooks/useOutings';
-import { buildRoomList, roomEntryId, roomEntryPath } from '../roomList';
+import { buildChatList, buildRoomList, roomEntryId, roomEntryPath } from '../roomList';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
-import { ActionSurface } from './ActionSurface';
+import { ConnectionClosedNotice } from './ConnectionClosedNotice';
 import { ReloadFailedAlert } from './ReloadFailedAlert';
 import { RoomListItem } from './RoomListItem';
 
 /**
- * The chat tab (TG-469): the events the person is subscribed to, each with the last message of
- * its room, newest first. The subscriptions say what is listed and the rooms what was said
- * last. The page only orchestrates; tapping a row opens the room of its event.
+ * The chat tab (TG-469, TG-865): every chat of the person in one list, newest message first. The
+ * rooms of the events she is subscribed to (the subscriptions say what is listed and the rooms
+ * what was said last), the ones of her outings and her private chats. The list keeps itself up to
+ * date (useRooms, useConversations). The page only orchestrates; tapping a row opens its chat.
  */
 export function ChatRoomsScreen() {
   const { t } = useTranslation();
@@ -32,6 +40,11 @@ export function ChatRoomsScreen() {
   const tabBarInset = useTabBarInset();
   const subscriptions = useMySubscriptions();
   const rooms = useRooms();
+  const conversations = useConversations();
+  const currentUser = useCurrentUser();
+  const socket = useSocket(socketAuth);
+  // Without an error it is only that nobody has opened it yet (the first render).
+  const connectionLost = socket.status === 'closed' && socket.error !== null;
   // Only to give the rooms of outings a title: if one fails its row keeps a generic one.
   const outingIds = useMemo(
     () =>
@@ -43,19 +56,40 @@ export function ChatRoomsScreen() {
   const outings = useOutingsById(outingIds);
   const [refreshing, setRefreshing] = useState(false);
 
-  const entries =
-    subscriptions.data && rooms.data
-      ? buildRoomList(subscriptions.data, rooms.data, outings)
+  const me = currentUser.data;
+  const directs =
+    conversations.data && me
+      ? conversations.data.map((row) => conversationEntry(t, row, me.id))
       : undefined;
-  const error = subscriptions.error ?? rooms.error;
-  const fetching = subscriptions.isFetching || rooms.isFetching;
+  // The private chats are waited for, so the rows do not move once on screen; if they cannot be
+  // read the rooms are listed without them, under the alert. It is remembered: a query without
+  // data loses its error while it is asked again, and the rooms must not go away meanwhile.
+  const [directsFailed, setDirectsFailed] = useState(false);
+  if (!directsFailed && (conversations.error || currentUser.error)) setDirectsFailed(true);
+  const directsSettled = directs ?? (directsFailed ? [] : undefined);
+  const entries =
+    subscriptions.data && rooms.data && directsSettled
+      ? buildChatList(buildRoomList(subscriptions.data, rooms.data, outings), directsSettled)
+      : undefined;
+  const error =
+    subscriptions.error ?? rooms.error ?? conversations.error ?? (me ? null : currentUser.error);
+  const fetching =
+    subscriptions.isFetching ||
+    rooms.isFetching ||
+    conversations.isFetching ||
+    currentUser.isFetching;
   // A reload that failed, with the list the person already had still on screen.
   const reloadError = entries && error && !fetching ? error : undefined;
   const emptyMessage = entries?.length === 0 ? t('chat.empty.message') : undefined;
   useAnnounceOnIos(emptyMessage);
 
   async function reload() {
-    await Promise.all([subscriptions.refetch(), rooms.refetch()]);
+    await Promise.all([
+      subscriptions.refetch(),
+      rooms.refetch(),
+      conversations.refetch(),
+      ...(me ? [] : [currentUser.refetch()]),
+    ]);
   }
 
   async function refresh() {
@@ -87,9 +121,14 @@ export function ChatRoomsScreen() {
         accessibilityLabel={t('chat.list.label')}
         data={entries}
         keyExtractor={roomEntryId}
-        renderItem={({ item }) => (
-          <RoomListItem entry={item} now={now} onPress={() => router.push(roomEntryPath(item))} />
-        )}
+        renderItem={({ item }) => {
+          const open = () => router.push(roomEntryPath(item));
+          return item.kind === 'direct' ? (
+            <ConversationRow conversation={item} now={now} onPress={open} />
+          ) : (
+            <RoomListItem entry={item} now={now} onPress={open} />
+          );
+        }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -168,33 +207,32 @@ export function ChatRoomsScreen() {
             <Text accessibilityRole="header" style={styles.title}>
               {t('chat.title')}
             </Text>
-            {entries && (
-              <ActionSurface>
-                <QuietButton
-                  label={t('chat.refresh')}
-                  onPress={() => void reload()}
-                  busy={fetching}
-                />
-              </ActionSurface>
-            )}
+            <UnreadTotal count={directs?.reduce((sum, row) => sum + row.unreadCount, 0)} />
           </View>
-          <ActionSurface>
-            <QuietButton
-              label={t('directChat.list.title')}
-              onPress={() => router.push('/chat/direct')}
-            />
-          </ActionSurface>
+          {connectionLost && (
+            <View style={styles.notice}>
+              <ConnectionClosedNotice onReconnect={socket.reconnect} />
+            </View>
+          )}
           {reloadError && (
-            <View style={styles.reloadAlert}>
+            <View style={styles.notice}>
               <ReloadFailedAlert
                 code={reloadError.code}
                 onRetry={reloadError.retryable ? () => void reload() : undefined}
               />
             </View>
           )}
-          {/* The older of the two reads: the list is made of both. */}
+          {/* The oldest of the reads: the list is made of all of them. */}
           <UpdatedAt
-            at={entries ? Math.min(subscriptions.dataUpdatedAt, rooms.dataUpdatedAt) : 0}
+            at={
+              entries
+                ? Math.min(
+                    subscriptions.dataUpdatedAt,
+                    rooms.dataUpdatedAt,
+                    ...(directs ? [conversations.dataUpdatedAt] : []),
+                  )
+                : 0
+            }
           />
         </View>
         {body}
@@ -223,7 +261,7 @@ function createStyles({ colors, spacing, typography }: Theme) {
       gap: spacing.md,
     },
     title: { ...typography.headline, flex: 1, color: colors.text.primary },
-    reloadAlert: { marginTop: spacing.md },
+    notice: { marginTop: spacing.md },
     emptyContent: { gap: spacing.md },
     emptyText: { ...typography.body, color: colors.text.primary },
   });

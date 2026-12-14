@@ -14,6 +14,7 @@ import { saveLanguage } from '../language/languageStorage';
 // The routes of the panel are what the layout's Slot draws: a stand-in shows when it does.
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: jest.fn() }),
+  usePathname: () => '/panel',
   Slot: () => {
     const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
     return <Text>Ruta del panell</Text>;

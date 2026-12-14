@@ -167,7 +167,6 @@
     },
     "skipToContent": "Skip to content",
     "supervision": {
-      "backHome": "Back to the panel home",
       "events": {
         "allCategories": "All",
         "categoryLabel": "Category",
@@ -220,6 +219,7 @@
       "title": "Supervision"
     },
     "topBar": {
+      "backHome": "Back to the panel home",
       "label": "Panel top bar"
     },
     "users": {
@@ -364,11 +364,10 @@
     "loading": "Loading chat rooms",
     "retry": "Try again",
     "retryHint": "Loads the chat rooms again",
-    "refresh": "Refresh",
     "noMessages": "No messages yet",
     "unknownAuthor": "A Perseida user",
     "list": {
-      "label": "Chat rooms",
+      "label": "Chats",
       "outing": "Outing"
     },
     "empty": {
@@ -428,10 +427,6 @@
     "you": "You: {{text}}",
     "list": {
       "title": "Conversations",
-      "loading": "Loading conversations",
-      "userId": "User ID",
-      "open": "Start conversation",
-      "empty": "You have no conversations yet",
       "unknownUser": "User",
       "minigameChallenge": "Astronomy minigame challenge",
       "minigameResult": "Astronomy minigame result"
