@@ -1,0 +1,348 @@
+import { type InfiniteData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
+import { commentPage, EVENT_ID, makeComment, makePost } from '../../../../__mocks__/posts';
+import { AppError } from '../../../shared/errors';
+import { saveTokens } from '../../auth/tokenStorage';
+import type { PostPage } from '../api/posts';
+import {
+  feedKeys,
+  patchFeedPost,
+  useCreateComment,
+  useCreateFeedPost,
+  useDeleteComment,
+  useFeedPosts,
+  usePostComments,
+  useToggleLike,
+} from './useFeed';
+import { postKeys } from './usePosts';
+
+// SecureStore is native: an in-memory store stands in for the device keychain.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+const POST_1 = makePost(1);
+const POST_2 = makePost(2);
+const COMMENT_1 = makeComment(1, { post_id: POST_1.id });
+let client: QueryClient;
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+interface Call {
+  method: string;
+  url: URL;
+  auth: string | null;
+  body: unknown;
+}
+
+/** Records every request and answers with `respond`. */
+function mockFetch(respond: (call: Call) => Response | Promise<Response>) {
+  const calls: Call[] = [];
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const text = await request.text();
+    const call: Call = {
+      method: request.method,
+      url: new URL(request.url),
+      auth: request.headers.get('authorization'),
+      body: text ? JSON.parse(text) : undefined,
+    };
+    calls.push(call);
+    return respond(call);
+  });
+  return calls;
+}
+
+function seedFeedCache(items: ReturnType<typeof makePost>[]) {
+  client.setQueryData<InfiniteData<PostPage>>(feedKeys.feed(), {
+    pages: [{ items, next_cursor: null }],
+    pageParams: [undefined],
+  });
+}
+
+function readFeedItems(): PostPage['items'] {
+  const data = client.getQueryData<InfiniteData<PostPage>>(feedKeys.feed());
+  return data?.pages.flatMap((page) => page.items) ?? [];
+}
+
+beforeEach(async () => {
+  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+});
+
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
+
+describe('feedKeys', () => {
+  it('centralises the query keys of the general feed and comments', () => {
+    expect(feedKeys.feed()).toEqual(['posts', 'feed']);
+    expect(feedKeys.comments(POST_1.id)).toEqual(['posts', 'comments', POST_1.id]);
+  });
+});
+
+describe('patchFeedPost', () => {
+  it('returns undefined when cached data is undefined', () => {
+    expect(patchFeedPost(undefined, POST_1.id, (post) => post)).toBeUndefined();
+  });
+
+  it('updates only the matching post across pages without mutating the original', () => {
+    const initial: InfiniteData<PostPage> = {
+      pages: [
+        { items: [POST_1], next_cursor: 'c1' },
+        { items: [POST_2], next_cursor: null },
+      ],
+      pageParams: [undefined, 'c1'],
+    };
+
+    const updated = patchFeedPost(initial, POST_2.id, (post) => ({
+      ...post,
+      likes_count: 5,
+      liked_by_me: true,
+    }));
+
+    expect(updated?.pages[0]?.items[0]).toEqual(POST_1);
+    expect(updated?.pages[1]?.items[0]).toMatchObject({
+      id: POST_2.id,
+      likes_count: 5,
+      liked_by_me: true,
+    });
+    expect(initial.pages[1]?.items[0]?.likes_count).toBe(0);
+  });
+});
+
+describe('useFeedPosts', () => {
+  it('lists feed posts with pagination via cursor', async () => {
+    const calls = mockFetch(({ url }) =>
+      url.searchParams.get('cursor') === 'c1'
+        ? jsonResponse({ items: [POST_2], next_cursor: null })
+        : jsonResponse({ items: [POST_1], next_cursor: 'c1' }),
+    );
+
+    const { result } = await renderHook(() => useFeedPosts(), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
+    expect(result.current.data?.pages.flatMap((page) => page.items)).toEqual([POST_1, POST_2]);
+    expect(calls[0]?.url.pathname).toBe('/api/posts');
+    expect(calls[0]?.auth).toBe('Bearer access-1');
+    expect(calls[1]?.url.searchParams.get('cursor')).toBe('c1');
+    expect(result.current.hasNextPage).toBe(false);
+  });
+
+  it('does not retry a final error and exposes AppError', async () => {
+    const calls = mockFetch(() => problemResponse(403, 'ACCOUNT_SUSPENDED'));
+
+    const { result } = await renderHook(() => useFeedPosts(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBeInstanceOf(AppError);
+    expect(result.current.error?.code).toBe('ACCOUNT_SUSPENDED');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('retries a transient error once', async () => {
+    const calls = mockFetch(() => problemResponse(503, 'INTERNAL_ERROR'));
+
+    const { result } = await renderHook(() => useFeedPosts(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe('useCreateFeedPost', () => {
+  it('creates a general feed post without eventId and invalidates only feedKeys.feed()', async () => {
+    const created = makePost(3, { text: 'Via Làctia' });
+    const calls = mockFetch(() => jsonResponse(created, 201));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ text: 'Via Làctia' });
+    });
+
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url.pathname).toBe('/api/posts');
+    expect(calls[0]?.body).toMatchObject({ text: 'Via Làctia' });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: feedKeys.feed() });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: postKeys.list(EVENT_ID) });
+  });
+
+  it('creates an event-linked feed post and invalidates both feed and event post list', async () => {
+    const created = makePost(4, { text: 'Eclipsi' });
+    const calls = mockFetch(() => jsonResponse(created, 201));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ text: 'Eclipsi', eventId: EVENT_ID });
+    });
+
+    expect(calls[0]?.body).toMatchObject({ text: 'Eclipsi', event_id: EVENT_ID });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: feedKeys.feed() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: postKeys.list(EVENT_ID) });
+  });
+});
+
+describe('useToggleLike', () => {
+  it('optimistically likes a post and reconciles with the server count on success', async () => {
+    seedFeedCache([makePost(1, { likes_count: 2, liked_by_me: false })]);
+    let resolveResponse!: (res: Response) => void;
+    const calls = mockFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveResponse = resolve;
+        }),
+    );
+
+    const { result } = await renderHook(() => useToggleLike(), { wrapper });
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = result.current.mutateAsync({ postId: POST_1.id, currentlyLiked: false });
+      await Promise.resolve();
+    });
+
+    // Optimistic state before the server responds.
+    await waitFor(() =>
+      expect(readFeedItems()[0]).toMatchObject({ likes_count: 3, liked_by_me: true }),
+    );
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url.pathname).toBe(`/api/posts/${POST_1.id}/like`);
+
+    // Server returns an authoritative count (e.g. another user liked concurrently).
+    await act(async () => {
+      resolveResponse(jsonResponse({ likes_count: 5, liked_by_me: true }));
+      await pending;
+    });
+
+    expect(readFeedItems()[0]).toMatchObject({ likes_count: 5, liked_by_me: true });
+  });
+
+  it('optimistically unlikes a post clamping likes_count at 0 and reconciles on success', async () => {
+    seedFeedCache([makePost(1, { likes_count: 0, liked_by_me: true })]);
+    const calls = mockFetch(() => jsonResponse({ likes_count: 0, liked_by_me: false }));
+
+    const { result } = await renderHook(() => useToggleLike(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ postId: POST_1.id, currentlyLiked: true });
+    });
+
+    expect(calls[0]?.method).toBe('DELETE');
+    expect(calls[0]?.url.pathname).toBe(`/api/posts/${POST_1.id}/like`);
+    expect(readFeedItems()[0]).toMatchObject({ likes_count: 0, liked_by_me: false });
+  });
+
+  it('rolls back the optimistic update when the server rejects', async () => {
+    seedFeedCache([makePost(1, { likes_count: 4, liked_by_me: false })]);
+    mockFetch(() => problemResponse(500, 'INTERNAL_ERROR'));
+
+    const { result } = await renderHook(() => useToggleLike(), { wrapper });
+    let error: unknown;
+    await act(async () => {
+      error = await result.current
+        .mutateAsync({ postId: POST_1.id, currentlyLiked: false })
+        .catch((e: unknown) => e);
+    });
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(readFeedItems()[0]).toMatchObject({ likes_count: 4, liked_by_me: false });
+  });
+});
+
+describe('usePostComments', () => {
+  it('fetches paginated comments when enabled', async () => {
+    const comment2 = makeComment(2, { post_id: POST_1.id });
+    const calls = mockFetch(({ url }) =>
+      url.searchParams.get('cursor') === 'c2'
+        ? jsonResponse(commentPage([comment2], null))
+        : jsonResponse(commentPage([COMMENT_1], 'c2')),
+    );
+
+    const { result } = await renderHook(() => usePostComments(POST_1.id), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
+    expect(result.current.data?.pages.flatMap((page) => page.items)).toEqual([COMMENT_1, comment2]);
+    expect(calls[0]?.url.pathname).toBe(`/api/posts/${POST_1.id}/comments`);
+    expect(calls[1]?.url.searchParams.get('cursor')).toBe('c2');
+  });
+
+  it('does not fetch when enabled is false', async () => {
+    const calls = mockFetch(() => jsonResponse(commentPage([COMMENT_1])));
+
+    const { result } = await renderHook(() => usePostComments(POST_1.id, false), { wrapper });
+
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('retries a transient error once', async () => {
+    const calls = mockFetch(() => problemResponse(503, 'INTERNAL_ERROR'));
+
+    const { result } = await renderHook(() => usePostComments(POST_1.id), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe('useCreateComment and useDeleteComment', () => {
+  it('creates a comment, increments comments_count in the feed cache, and invalidates comments', async () => {
+    seedFeedCache([makePost(1, { comments_count: 2 })]);
+    const calls = mockFetch(() => jsonResponse(COMMENT_1, 201));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useCreateComment(POST_1.id), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync('Gran foto!');
+    });
+
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url.pathname).toBe(`/api/posts/${POST_1.id}/comments`);
+    expect(calls[0]?.body).toEqual({ text: 'Gran foto!' });
+    expect(readFeedItems()[0]?.comments_count).toBe(3);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: feedKeys.comments(POST_1.id) });
+  });
+
+  it('deletes a comment, decrements comments_count (minimum 0), and invalidates comments', async () => {
+    seedFeedCache([makePost(1, { comments_count: 1 }), makePost(2, { comments_count: 0 })]);
+    const calls = mockFetch(() => new Response(null, { status: 204 }));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useDeleteComment(POST_1.id), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(COMMENT_1.id);
+    });
+
+    expect(calls[0]?.method).toBe('DELETE');
+    expect(calls[0]?.url.pathname).toBe(`/api/posts/${POST_1.id}/comments/${COMMENT_1.id}`);
+    expect(readFeedItems()[0]?.comments_count).toBe(0);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: feedKeys.comments(POST_1.id) });
+
+    // Deleting again when comments_count is already 0 keeps it clamped at 0.
+    await act(async () => {
+      await result.current.mutateAsync(COMMENT_1.id);
+    });
+    expect(readFeedItems()[0]?.comments_count).toBe(0);
+  });
+});
