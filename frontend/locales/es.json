@@ -355,11 +355,10 @@
     "loading": "Cargando salas de chat",
     "retry": "Inténtalo de nuevo",
     "retryHint": "Vuelve a cargar las salas de chat",
-    "refresh": "Actualizar",
     "noMessages": "Todavía no hay mensajes",
     "unknownAuthor": "Una usuaria de Perseida",
     "list": {
-      "label": "Salas de chat",
+      "label": "Chats",
       "outing": "Salida"
     },
     "empty": {
@@ -424,10 +423,6 @@
     "you": "Tú: {{text}}",
     "list": {
       "title": "Conversaciones",
-      "loading": "Cargando conversaciones",
-      "userId": "Identificador de usuario",
-      "open": "Iniciar conversación",
-      "empty": "Aún no tienes conversaciones",
       "unknownUser": "Usuario",
       "minigameChallenge": "Reto en el minijuego de astronomía",
       "minigameResult": "Resultado del minijuego de astronomía"

@@ -19,3 +19,10 @@ export interface ConversationView {
   /** I have blocked the other user. */
   blockedByMe: boolean;
 }
+
+/** A private chat as a row of the single list of chats (TG-865). */
+export interface DirectListEntry extends ConversationView {
+  kind: 'direct';
+  /** When it was opened: it places a conversation where nobody has written yet. */
+  startsAt: string;
+}

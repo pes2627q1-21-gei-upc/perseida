@@ -1,3 +1,4 @@
+import type { DirectListEntry } from '../direct-chat/types';
 import type { EventCategory } from '../events/api/getEvents';
 import type { Outing } from '../outings/api/outings';
 import type { ChatRoom, RoomKind } from './api/chat';
@@ -23,21 +24,26 @@ export interface RoomListEntry {
   lastMessage?: { authorName: string | null; text: string; sentAt: string; hidden?: boolean };
 }
 
-/** What identifies a row in the list: an event and an outing may never share it. */
-export function roomEntryId(entry: RoomListEntry): string {
+/** One row of the single list of chats (TG-865): a room or a private chat. */
+export type ChatListEntry = RoomListEntry | DirectListEntry;
+
+/** What identifies a row in the list: an event, an outing and a private chat may never share it. */
+export function roomEntryId(entry: ChatListEntry): string {
+  if (entry.kind === 'direct') return `direct:${entry.id}`;
   return `${entry.kind}:${entry.outingId ?? entry.eventId}`;
 }
 
-/** Where a row leads: the route of the room of its event or of its outing. */
-export function roomEntryPath(entry: RoomListEntry): string {
+/** Where a row leads: the room of its event or of its outing, or the private chat. */
+export function roomEntryPath(entry: ChatListEntry): string {
+  if (entry.kind === 'direct') return `/chat/direct/${entry.id}`;
   return entry.kind === 'outing' ? `/chat/outing/${entry.outingId}` : `/chat/${entry.eventId}`;
 }
 
 /** Instants are compared as instants: ISO texts with different offsets do not sort as text. */
 const instant = (iso: string) => new Date(iso).getTime();
 
-/** Rooms with messages first, newest message first; then the ones without, soonest event first. */
-function compareEntries(a: RoomListEntry, b: RoomListEntry): number {
+/** Chats with messages first, newest message first; then the ones without, soonest start first. */
+function compareEntries(a: ChatListEntry, b: ChatListEntry): number {
   if (a.lastMessage && b.lastMessage) {
     return instant(b.lastMessage.sentAt) - instant(a.lastMessage.sentAt);
   }
@@ -86,6 +92,14 @@ export function buildRoomList(
       };
     });
   return [...eventEntries, ...outingEntries].sort(compareEntries);
+}
+
+/** The rooms and the private chats in a single list, in the same order as the rooms (TG-865). */
+export function buildChatList(
+  rooms: RoomListEntry[],
+  conversations: DirectListEntry[],
+): ChatListEntry[] {
+  return [...rooms, ...conversations].sort(compareEntries);
 }
 
 function lastMessage(last: NonNullable<ChatRoom['last_message']>) {
