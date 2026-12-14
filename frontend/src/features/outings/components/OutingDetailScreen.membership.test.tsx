@@ -6,8 +6,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting } from '../../../../__mocks__/outings';
 import { deferredResponse, pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { AppError } from '../../../shared/errors';
 import { saveTokens } from '../../auth/tokenStorage';
 import { OutingDetailScreen } from './OutingDetailScreen';
+
+const mockExport = jest.fn();
+jest.mock('../api/calendar', () => ({ exportOutingCalendar: (id: string) => mockExport(id) }));
 
 const mockRouter = {
   back: jest.fn(),
@@ -272,5 +276,39 @@ describe('OutingDetailScreen, the author (TG-668)', () => {
     expect(screen.queryByRole('button', { name: 'Surt de la sortida' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Xat de la sortida' })).toBeNull();
     expect(screen.queryByRole('button', { name: "Apunta-m'hi" })).toBeNull();
+  });
+});
+
+describe('OutingDetailScreen, adding the outing to the calendar (TG-868)', () => {
+  const press = async () =>
+    fireEvent.press(await screen.findByRole('button', { name: 'Calendari: afegeix la sortida' }));
+
+  beforeEach(() => {
+    outing = { is_participant: true };
+    mockExport.mockReset();
+  });
+
+  it('exports the outing on the screen', async () => {
+    mockExport.mockResolvedValue(undefined);
+    await renderScreen();
+
+    await press();
+
+    await waitFor(() => expect(mockExport).toHaveBeenCalledWith(myOuting.id));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says it when it fails, and forgets it on the next try', async () => {
+    mockExport.mockRejectedValueOnce(
+      new AppError({ kind: 'http', code: 'SHARE_FAILED', status: 0, retryable: true }),
+    );
+    mockExport.mockResolvedValue(undefined);
+    await renderScreen();
+
+    await press();
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+
+    await press();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });

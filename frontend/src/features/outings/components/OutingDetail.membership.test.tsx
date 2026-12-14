@@ -15,7 +15,14 @@ async function renderDetail(
   outing: Outing,
   { isAuthor = false, busy = false, withMembership = true } = {},
 ) {
-  const membership = { busy, onJoin: jest.fn(), onLeave: jest.fn(), onOpenChat: jest.fn() };
+  const membership = {
+    busy,
+    onJoin: jest.fn(),
+    onLeave: jest.fn(),
+    onOpenChat: jest.fn(),
+    onAddToCalendar: jest.fn(),
+    addingToCalendar: false,
+  };
   await render(
     <OutingDetail
       outing={outing}
@@ -92,7 +99,12 @@ describe('OutingDetail, taking part in the outing (TG-668)', () => {
     it('has chat, edit and delete for the author, with short names to see', async () => {
       await renderDetail(myOuting, { isAuthor: true });
 
-      expect(namesInBar()).toEqual(['Xat de la sortida', 'Edita', 'Esborra']);
+      expect(namesInBar()).toEqual([
+        'Xat de la sortida',
+        'Calendari: afegeix la sortida',
+        'Edita',
+        'Esborra',
+      ]);
       expect(screen.getByText('Xat')).toBeOnTheScreen();
       // The same drawing as the chats tab of the navigation bar.
       expect(screen.getByTestId(/^phosphor-react-native-chats-(?!circle)/)).toBeOnTheScreen();
@@ -101,9 +113,23 @@ describe('OutingDetail, taking part in the outing (TG-668)', () => {
     it('has chat and leave for someone who is in it, with no divider', async () => {
       await renderDetail(joined);
 
-      expect(namesInBar()).toEqual(['Xat de la sortida', 'Surt de la sortida']);
+      expect(namesInBar()).toEqual([
+        'Xat de la sortida',
+        'Calendari: afegeix la sortida',
+        'Surt de la sortida',
+      ]);
       expect(screen.getByText('Surt')).toBeOnTheScreen();
       expect(screen.queryByTestId('outing-actions-divider')).toBeNull();
+    });
+
+    it('adds the outing to the calendar, with the calendar icon', async () => {
+      const membership = await renderDetail(joined);
+
+      const button = screen.getByRole('button', { name: 'Calendari: afegeix la sortida' });
+      expect(within(button).getByTestId(/^phosphor-react-native-calendar-dots-/)).toBeOnTheScreen();
+      await fireEvent.press(button);
+
+      expect(membership.onAddToCalendar).toHaveBeenCalledTimes(1);
     });
 
     it('is not there for someone who is not in it: only the join button', async () => {

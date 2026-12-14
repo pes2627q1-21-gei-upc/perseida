@@ -76,7 +76,7 @@ describe('OutingDetail', () => {
     const bar = within(screen.getByTestId('outing-actions'));
     expect(
       within(bar.getByRole('button', { name: 'Edita' })).getByTestId(
-        /^phosphor-react-native-pencil-simple-/,
+        /^phosphor-react-native-note-pencil-/,
       ),
     ).toBeOnTheScreen();
     expect(
