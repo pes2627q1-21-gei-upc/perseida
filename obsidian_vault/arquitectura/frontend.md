@@ -157,7 +157,7 @@ Pestanya Inici (`src/app/(app)/index.tsx` → `HomeFeedScreen`, `src/features/po
   - `usePostComments` (llistat paginat), `useCreateComment` i `useDeleteComment` gestionen els comentaris d'una publicació i mantenen sincronitzat el comptador `comments_count`.
 - **Components (`src/features/posts/components/`):**
   - `ApodFeedCard`: primera targeta destacada del feed («Imatge del dia») amb vora `brand` i navegació a `/apod`. Si la càrrega de l'APOD falla, es degrada amb elegància sense bloquejar el feed.
-  - `FeedPostCard`: fila sobre vidre pla sense blur (per no multiplicar `BlurView` en llista), amb etiqueta clicable d'esdeveniment que navega a `/events/[id]`, botons de m'agrada i comentaris només en publicacions aprovades, i `ModerationNote` visible per a l'autora.
+  - `FeedPostCard`: fila sobre vidre pla sense blur (per no multiplicar `BlurView` en llista), amb etiqueta clicable d'esdeveniment que navega a `/events/[id]`, botons de m'agrada i comentaris només en publicacions aprovades, i `ModerationNote` visible per a l'autora. A les publicacions pròpies permet editar (no les rebutjades) i esborrar amb confirmació, i a les alienes, denunciar (`ContentMenu`); comparteix aquestes accions amb `PostItem` a `OwnPostContent`, i sense connexió l'edició i l'esborrat van a la cua (`useUpdateFeedPost`, `useDeleteFeedPost`).
   - `PostCommentsModal`: modal de vidre per consultar els comentaris d'una publicació, publicar-ne de nous i esborrar els propis.
   - `NewPostModal`: modal de creació de publicació al feed general (reutilitzant validacions i selecció de foto).
   - `HomeFeedScreen`: llista amb scroll infinit, peu d'error en paginació sense tapar les publicacions ja carregades i marge inferior via `useTabBarInset()`.
