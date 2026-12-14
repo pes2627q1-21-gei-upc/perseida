@@ -48,6 +48,8 @@ Primitius de natura (decoratius, sense text a sobre): prat `#6DBE45` / `#3FA535`
 
 **Regla de contrast del gel:** el reflex aclareix el cos. El text blanc ha de quedar per sota del reflex: el reflex acaba al ≤48 % de l'alçada i l'alfa a la zona del text és ≤.14. Contrast mesurat: cos `#075F94` 6.83:1; amb reflex del 12 % 5.25:1; amb el del 18 % 4.58:1. Amb el cos `#0B78B5` (l'«aqua» pur) cau a 3.92:1 amb el reflex del 12 %: **no usar-lo com a cos amb text**. Al tema `vermell`, el gel és `#FF6B5E` amb text `#1A0508` (7.03:1). Al tema `nit`/`posta` el cos és el mateix.
 
+**Excepció acceptada (TG-868):** el `GelButton` amb `large` (l'acció principal gran de l'estat buit de sortides) supera el límit d'alfa ≤ .14 del reflex a la zona del text. Estimació aproximada, **no mesurada al dispositiu**: reflex fins a alfa ≈ .24, contrast ≈ 3.6:1 sobre `#096AA3` als temes `dia`, `posta` i `nit`. El text és gran (20 pt, negreta; llindar WCAG 3:1 per a text gran). És una excepció acotada al botó gran: la resta de botons de gel mantenen la regla. Decisió, números i pendents de revisió: vegeu `obsidian_vault/arquitectura/frontend.md` (secció «Sortides: botó de crear i estat buit (TG-868)»).
+
 ## Contrastos verificats (text ≥4.5:1; UI/icones ≥3:1)
 
 | Parell | Ràtio |
@@ -95,6 +97,7 @@ Verifica l'existència i fixa la versió amb `pnpm` abans d'afegir els paquets (
 | `radii` | `sm 8`, `md 12`, `lg 18`, `pill 999`, `bubble 999` (tipus iOS 4) |
 | `spacing` | ritme 4/8: `xs 4, sm 8, md 16, lg 24, xl 32, xxl 48` |
 | `touch.min` | 44 pt (iOS) / 48 dp (Android); `hitSlop` si la icona és més petita |
+| `touch.large` | 64: alçada del botó d'acció principal gran (`GelButton` amb `large`, p. ex. «Crea una sortida» de l'estat buit de sortides, TG-868). Porta el text amb `typography.title` (20). Excepció de contrast del reflex, vegeu «Regla de contrast del gel» (TG-868) |
 | `iconSizes` | `sm 20, md 24, lg 32` |
 | Icones | **Phosphor** (`phosphor-react-native`, 3.0.6 verificada a npm el 2026-10-13; depèn de `react-native-svg`): pes `regular` a la UI, `duotone` a les icones d'acció principal i `fill` per a l'estat seleccionat. Verifica la versió abans d'afegir-la |
 | `duration` | `fast 120 ms`, `base 220 ms`, `slow 420 ms` |

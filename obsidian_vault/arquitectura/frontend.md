@@ -2,8 +2,8 @@
 titol: "Frontend: app mòbil i panell d'administració"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-12"
-us: ["TG-95", "TG-76", "TG-78", "TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75", "TG-665", "TG-666", "TG-55", "TG-361", "TG-81", "TG-68", "TG-812"]
+data: "2026-12-14"
+us: ["TG-95", "TG-76", "TG-78", "TG-77", "TG-85", "TG-66", "TG-48", "TG-45", "TG-35", "TG-327", "TG-43", "TG-91", "TG-342", "TG-52", "TG-628", "TG-629", "TG-868", "TG-906", "TG-907", "TG-385", "TG-64", "TG-654", "TG-51", "TG-469", "TG-53", "TG-352", "TG-65", "TG-72", "TG-73", "TG-668", "TG-669", "TG-80", "TG-75", "TG-665", "TG-666", "TG-55", "TG-361", "TG-81", "TG-68", "TG-812"]
 font: "frontend/README.md, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); .github/workflows/ci.yml (PR #24); Taiga: tasca #327 (Expo SDK 58); Taiga: US #91 (i18n); Taiga: US #43 (Google OAuth2 PKCE); Taiga: tasca TG-342 (login amb Google al mòbil, PR #52); Taiga: TG-52, tasques #488-#492 i decisions de Raquel (10-12/11/2026 i 16/11/2026); Taiga: TG-628, tasques #634 i #635 (17/11/2026); Taiga: TG-629, tasques #640-#642, i decisions de Raquel (18/11/2026); Taiga: TG-385 (navegació i perfil, tasques #388 i #517-#521); Taiga: issue TG-654 (connexió morta, AppState i cua de reintents del client WebSocket, 2026-11-19); Taiga: TG-51, tasques #552-#555, i decisions de Manel (21/11/2026); review d'AlexGa03 a la PR #130 (nom accessible de les pestanyes, fusió en lectura dels missatges arribats en viu, 2026-11-22); review d'AlexGa03 a la PR #127 (bombolla pròpia de vidre tenyit, buidat del camp del xat, 2026-11-22); Taiga: TG-469, pantalla de la sala (2026-11-20); Taiga: TG-53, tasques #561 i #562, i decisions de Manel (21 i 22/11/2026); Taiga: TG-65, xat directe (nucli en directe compartit, transport privat i avís d'escriptura, PR #158-#162, 26/11/2026); Taiga: TG-78, tasques #690 a #692, #820 i #821 i frontend/src/features/admin/users (03/12/2026); Taiga: TG-75, recordatoris d'esdeveniments (PR #209 i #210 i reviews, 02-03/12/2026); TG-55 i ADR-0043 (04/12/2026); Taiga: TG-95, tasques #834 i #835 i decisions de Raquel (05/12/2026); TG-81, tasca #713 (estat de moderació al client) i review de la tasca (08/12/2026); review de raquelrubiosuarez a la PR #274 (10/12/2026); TG-812 (#846–#848, ADR-0049, 11-12/12/2026)"
 etiquetes: [arquitectura, frontend, react-native, expo, offline]
 ---
@@ -170,6 +170,13 @@ Rutes `/(app)/outings` (les meves) i `/(app)/outings?eventId=` (les d'un esdeven
 - **Compartit nou:** `TopBar` i `ConfirmDialog` a `src/shared/ui`, i `src/shared/map` (constants del mapa base, càrrega de Leaflet, `onlyMapPage` i la lectura de la càmera), que abans eren dins d'`events`.
 - **Paginació (TG-644):** les llistes carreguen la pàgina següent en arribar al final (`onEndReached`), amb un indicador al peu (`outings.loading`, regió viva i anunci a iOS). Si falla la pàgina següent, la llista i «Nova sortida» es mantenen i al peu surt l'error amb «Torna-ho a provar» (només si l'error és reintentable), que torna a demanar només aquesta pàgina; el panell d'error de pantalla completa només surt si no hi ha dades. El mapa necessita totes les sortides, així que encadena les pàgines fins que no n'hi ha més i pinta els marcadors a mesura que arriben (decisió de Raquel, 01/12/2026).
 - **Fora de la US:** el reintent automàtic d'un `401`, el mode offline i el Toast.
+
+## Sortides: botó de crear i estat buit (TG-868)
+
+- **Estat buit** (`OutingsStatus`, dins `OutingsScreen`): el missatge buit i el botó «Crea una sortida» són al panell del missatge buit (TG-906); el botó és `GelButton` amb `large` i la icona `Plus` de Phosphor, i va sota el missatge (TG-907).
+- **Mida:** `touch.large` = 64 d'alçada mínima (els botons normals usen `touch.min` = 48) i el text amb `typography.title` (20). Tokens a `.agents/skills/estetica-frutiger-cosmo/references/tokens.md`.
+- **Excepció de contrast acceptada:** el reflex del gel supera la regla d'alfa ≤ 0,14 a la zona del text (regla a la mateixa guia de tokens). Números **aproximats, no mesurats al dispositiu**: reflex fins a alfa ≈ 0,24 i contrast ≈ 3,6:1 sobre `#096AA3` als temes `dia`, `posta` i `nit`. El text és gran (20 pt en negreta, per sobre del llindar de text gran de 3:1 de WCAG). L'excepció és només per al `GelButton` amb `large`; la resta de botons de gel segueixen la regla. La va acceptar l'autora de la PR.
+- **Pendent:** mesurar el contrast al dispositiu als quatre temes, sobre el fons real del vidre. Si no arriba a 3:1, es redueix el reflex només d'aquest botó.
 
 ## Punts de trobada (TG-352)
 
