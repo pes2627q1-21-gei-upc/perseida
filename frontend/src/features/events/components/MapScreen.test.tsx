@@ -266,6 +266,7 @@ describe('Events map screen', () => {
     const spy = mockEventsApi({
       search: () => jsonResponse([launchEvent, SECOND_LAUNCH]),
       subscriptions: () => jsonResponse([launchEvent]),
+      outings: () => jsonResponse(outingPage([myOuting])),
     });
     await renderScreen();
     await waitForMapHtml((html) => html.includes(launchEvent.id));
@@ -299,9 +300,34 @@ describe('Events map screen', () => {
     );
 
     const html = await waitForMapHtml(
-      (page) => page.includes(launchEvent.id) && !page.includes(SECOND_LAUNCH.id),
+      (page) =>
+        page.includes(launchEvent.id) &&
+        !page.includes(SECOND_LAUNCH.id) &&
+        !page.includes(myOuting.id),
     );
     expect(html).toContain(launchEvent.id);
+  });
+
+  it('TG-867 reports and retries a failed filtered search', async () => {
+    jest.restoreAllMocks();
+    let searchCalls = 0;
+    mockEventsApi({
+      search: () => {
+        searchCalls += 1;
+        return searchCalls < 3
+          ? problemResponse(500, 'INTERNAL_ERROR')
+          : jsonResponse([launchEvent]);
+      },
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+
+    await findStatusAlert();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.retry') }));
+
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    expect(searchCalls).toBe(3);
   });
 
   it('TG-867 opens the summary of events returned by the extended date filter', async () => {
