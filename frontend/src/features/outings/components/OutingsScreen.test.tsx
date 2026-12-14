@@ -350,6 +350,59 @@ describe('OutingsScreen of an event', () => {
   });
 });
 
+type Node = ReturnType<typeof screen.getByText>;
+
+/**
+ * The host View that draws a text: the panel the message sits in. RNTL has no layout to measure,
+ * so "in the same panel as the message" is the closest the tree can tell (TG-868, criterion 1).
+ */
+function panelOf(text: Node): Node {
+  let node: Node | null = text;
+  while (node && !(typeof node.type === 'string' && node.type === 'View')) node = node.parent;
+  if (!node) throw new Error('the message is not drawn inside a View');
+  return node;
+}
+
+describe('OutingsScreen with no outings yet (TG-868)', () => {
+  beforeEach(() => {
+    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([])));
+  });
+
+  it('puts the new outing button in the panel of the message, not at the foot (person)', async () => {
+    await renderScreen();
+    const message = await screen.findByText('Encara no has creat cap sortida.');
+
+    expect(
+      within(panelOf(message)).getByRole('button', { name: 'Crea una sortida' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('puts the new outing button in the panel of the message, not at the foot (event)', async () => {
+    await renderScreen({ eventId: 'event-1' });
+    const message = await screen.findByText(
+      'Encara no hi ha cap sortida per a aquest esdeveniment.',
+    );
+
+    expect(
+      within(panelOf(message)).getByRole('button', { name: 'Crea una sortida' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows only one new outing button when there are no outings (person)', async () => {
+    await renderScreen();
+    await screen.findByText('Encara no has creat cap sortida.');
+
+    expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
+  });
+
+  it('shows only one new outing button when there are no outings (event)', async () => {
+    await renderScreen({ eventId: 'event-1' });
+    await screen.findByText('Encara no hi ha cap sortida per a aquest esdeveniment.');
+
+    expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
+  });
+});
+
 describe('OutingsScreen errors and navigation', () => {
   it('shows the text of the error code and invites to try again when it is transient', async () => {
     fetchSpy.mockImplementation(async () => problemResponse(503, 'SESSION_UNAVAILABLE'));
