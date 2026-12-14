@@ -34,7 +34,10 @@ from app.infrastructure.api.stale_write import (
     with_current,
 )
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.outings.dependencies import OutingServiceDep
+from app.infrastructure.outings.dependencies import (
+    OutingCalendarServiceDep,
+    OutingServiceDep,
+)
 from app.infrastructure.outings.schemas import (
     OutingCreate,
     OutingPageResponse,
@@ -240,6 +243,42 @@ async def get_outing(
     details = await service.get(outing_id)
     return OutingResponse.of(
         details, is_participant=await _participates(service, user.id, details)
+    )
+
+
+@router.get(
+    "/{outing_id}/calendar.ics",
+    operation_id="get_outing_calendar",
+    response_class=Response,
+    summary="Exporta una sortida al calendari",
+    description=(
+        "Retorna la sortida com a fitxer iCalendar (`.ics`), amb el títol, les "
+        "dates i el lloc, perquè es pugui afegir al calendari del dispositiu. El "
+        "fitxer es descarrega com a `perseida-<outing_id>.ics`."
+    ),
+    response_description="El fitxer iCalendar de la sortida.",
+    responses={
+        200: {
+            "description": "Fitxer iCalendar (RFC 5545) amb la sortida.",
+            "content": {"text/calendar": {"schema": {"type": "string"}}},
+        },
+        **_SESSION,
+        404: _NOT_FOUND,
+        422: _MALFORMED_ID,
+    },
+)
+async def get_outing_calendar(
+    outing_id: OutingId,
+    session: CurrentSessionDep,
+    service: OutingCalendarServiceDep,
+) -> Response:
+    body = await service.export(outing_id)
+    return Response(
+        content=body,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="perseida-{outing_id}.ics"'
+        },
     )
 
 

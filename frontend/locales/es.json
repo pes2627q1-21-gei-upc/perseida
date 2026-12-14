@@ -1112,6 +1112,8 @@
       "chat": "Chat de la salida",
       "chatShort": "Chat",
       "leaveShort": "Salir",
+      "calendarShort": "Calendario",
+      "calendar": "Calendario: añadir la salida",
       "joined": "Te has apuntado a la salida.",
       "left": "Has dejado la salida."
     },

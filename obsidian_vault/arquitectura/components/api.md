@@ -113,6 +113,7 @@ Privats, amb sessió; l'usuària s'obté de la sessió com a `GET /api/users/me`
 | `POST /api/outings` | Crea una sortida de la usuària de la sessió. `201` amb la sortida i la capçalera `Location`; `422` si les dades no són vàlides. `place` (`name`, `address`) és opcional: el local recomanat triat |
 | `GET /api/outings` | Sortides que encara no han començat, per `starts_at` i `id`, paginades per cursor (TG-644): `limit` (1 a 50, per defecte 20) i `cursor` opac sobre `(starts_at, id)`. Respon `{outings, next_cursor}`; `next_cursor` és `null` a l'última pàgina. Filtres opcionals `event_id` i `mine=true` («les meves sortides», decisió de Raquel, 17/11/2026) |
 | `GET /api/outings/{id}` | Detall amb l'autora (`id`, `display_name`, `avatar_url`); `404 OUTING_NOT_FOUND` |
+| `GET /api/outings/{id}/calendar.ics` | La sortida com a fitxer iCalendar (títol, dates i lloc, sense descripció), amb sessió (TG-868); `404 OUTING_NOT_FOUND` |
 | `PATCH /api/outings/{id}` | Només l'autora (`403 OUTING_FORBIDDEN`). Canvien només els camps enviats; només `event_id` i `place` poden ser null. Canviar `location` sense `place` esborra el `place` (TG-661) |
 | `DELETE /api/outings/{id}` | Només l'autora; `204` |
 | `PUT /api/outings/{id}/participation` | Apunta la usuària de la sessió a la sortida (TG-668). Idempotent: `201` si és nova, `200` si ja hi participava (l'autora sempre hi participa); sense cos. `404 OUTING_NOT_FOUND` |

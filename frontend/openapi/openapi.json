@@ -3908,6 +3908,97 @@
         }
       }
     },
+    "/api/outings/{outing_id}/calendar.ics": {
+      "get": {
+        "tags": [
+          "outings"
+        ],
+        "summary": "Exporta una sortida al calendari",
+        "description": "Retorna la sortida com a fitxer iCalendar (`.ics`), amb el títol, les dates i el lloc, perquè es pugui afegir al calendari del dispositiu. El fitxer es descarrega com a `perseida-<outing_id>.ics`.",
+        "operationId": "get_outing_calendar",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "outing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identificador de la sortida",
+              "title": "Outing Id"
+            },
+            "description": "Identificador de la sortida"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fitxer iCalendar (RFC 5545) amb la sortida.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot comprovar la sessió (`SESSION_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La sortida no existeix (`OUTING_NOT_FOUND`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Identificador mal format (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/outings/{outing_id}/participation": {
       "put": {
         "tags": [

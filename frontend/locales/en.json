@@ -1112,6 +1112,8 @@
       "chat": "Chat of the outing",
       "chatShort": "Chat",
       "leaveShort": "Leave",
+      "calendarShort": "Calendar",
+      "calendar": "Calendar: add the outing",
       "joined": "You joined the outing.",
       "left": "You left the outing."
     },

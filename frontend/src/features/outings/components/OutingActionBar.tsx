@@ -1,4 +1,4 @@
-import { Chats, PencilSimple, SignOut, Trash } from 'phosphor-react-native';
+import { CalendarDots, Chats, NotePencil, SignOut, Trash } from 'phosphor-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,9 @@ import { QuietButton } from '../../../shared/ui';
 interface Props {
   /** Only for who takes part: the chat of the outing. */
   onOpenChat?: () => void;
+  /** Only for who takes part: adds the outing to their calendar. */
+  onAddToCalendar?: () => void;
+  addingToCalendar?: boolean;
   /** Only for who takes part and is not the author. */
   onLeave?: () => void;
   leaving?: boolean;
@@ -20,7 +23,15 @@ interface Props {
  * The actions on an outing (TG-868): icon and short name each, deleting apart and in red. The
  * accessible name of each one starts with what is written (WCAG 2.5.3).
  */
-export function OutingActionBar({ onOpenChat, onLeave, leaving, onEdit, onDelete }: Props) {
+export function OutingActionBar({
+  onOpenChat,
+  onAddToCalendar,
+  addingToCalendar,
+  onLeave,
+  leaving,
+  onEdit,
+  onDelete,
+}: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { colors, iconSizes } = theme;
@@ -39,6 +50,16 @@ export function OutingActionBar({ onOpenChat, onLeave, leaving, onEdit, onDelete
           onPress={onOpenChat}
         />
       ) : null}
+      {onAddToCalendar ? (
+        <QuietButton
+          stacked
+          label={t('outings.detail.calendarShort')}
+          accessibilityLabel={t('outings.detail.calendar')}
+          icon={<CalendarDots {...icon} />}
+          onPress={onAddToCalendar}
+          busy={addingToCalendar}
+        />
+      ) : null}
       {onLeave ? (
         <QuietButton
           stacked
@@ -53,7 +74,7 @@ export function OutingActionBar({ onOpenChat, onLeave, leaving, onEdit, onDelete
         <QuietButton
           stacked
           label={t('outings.detail.edit')}
-          icon={<PencilSimple {...icon} />}
+          icon={<NotePencil {...icon} />}
           onPress={onEdit}
         />
       ) : null}

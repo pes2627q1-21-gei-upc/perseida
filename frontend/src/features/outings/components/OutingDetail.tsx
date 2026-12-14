@@ -25,6 +25,9 @@ interface Props {
     onJoin: () => void;
     onLeave: () => void;
     onOpenChat: () => void;
+    onAddToCalendar: () => void;
+    /** The file of the calendar is being prepared. */
+    addingToCalendar: boolean;
   };
 }
 
@@ -126,6 +129,8 @@ export function OutingDetail({ outing, isAuthor, onEdit, onDelete, membership }:
         {participant || isAuthor ? (
           <OutingActionBar
             onOpenChat={participant ? membership?.onOpenChat : undefined}
+            onAddToCalendar={participant ? membership?.onAddToCalendar : undefined}
+            addingToCalendar={membership?.addingToCalendar}
             onLeave={participant && !isAuthor ? membership?.onLeave : undefined}
             leaving={membership?.busy}
             onEdit={isAuthor ? onEdit : undefined}

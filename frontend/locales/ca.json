@@ -1112,6 +1112,8 @@
       "chat": "Xat de la sortida",
       "chatShort": "Xat",
       "leaveShort": "Surt",
+      "calendarShort": "Calendari",
+      "calendar": "Calendari: afegeix la sortida",
       "joined": "T'has apuntat a la sortida.",
       "left": "Has deixat la sortida."
     },
