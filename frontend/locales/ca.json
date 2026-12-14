@@ -1091,8 +1091,8 @@
       "label": "Llista de sortides"
     },
     "empty": {
-      "mine": "Encara no has creat cap sortida.",
-      "event": "Encara no hi ha cap sortida per a aquest esdeveniment."
+      "mine": "Crea la teva primera sortida",
+      "event": "Crea la primera sortida d'aquest esdeveniment"
     },
     "loading": "Carregant sortides",
     "retry": "Torna-ho a provar",

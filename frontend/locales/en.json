@@ -1091,8 +1091,8 @@
       "label": "List of outings"
     },
     "empty": {
-      "mine": "You haven't created any outing yet.",
-      "event": "There are no outings for this event yet."
+      "mine": "Create your first outing",
+      "event": "Create the first outing for this event"
     },
     "loading": "Loading outings",
     "retry": "Try again",

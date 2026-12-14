@@ -22,8 +22,6 @@ interface Props {
   disabled?: boolean;
   /** Lets the caller give the focus back to the button after it has been drawn again. */
   buttonRef?: Ref<ComponentRef<typeof Pressable>>;
-  /** The main action of a screen: taller target and the `title` type (TG-868). */
-  large?: boolean;
 }
 
 /** Main action button with the "gel" material. Simple version: no sound or animation yet. */
@@ -37,7 +35,6 @@ export function GelButton({
   busy = false,
   disabled = false,
   buttonRef,
-  large = false,
 }: Props) {
   const theme = useTheme();
   const { gel } = theme.colors;
@@ -54,7 +51,7 @@ export function GelButton({
       disabled={isDisabled}
       onPress={onPress}
       style={{
-        minHeight: large ? theme.touch.large : theme.touch.min,
+        minHeight: theme.touch.min,
         borderRadius: theme.radii.pill,
         overflow: 'hidden',
         boxShadow: `0 8px 20px ${gel.rim}99`,
@@ -93,14 +90,7 @@ export function GelButton({
             ]}
           >
             {icon}
-            <Text
-              style={[
-                large ? theme.typography.title : theme.typography.bodyStrong,
-                { color: gel.text },
-              ]}
-            >
-              {label}
-            </Text>
+            <Text style={[theme.typography.bodyStrong, { color: gel.text }]}>{label}</Text>
           </View>
         </>
       )}

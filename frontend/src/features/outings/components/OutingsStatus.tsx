@@ -12,15 +12,15 @@ import {
 
 import { errorMessage } from '../../../shared/errors';
 import { iconSizes, readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel } from '../../../shared/ui';
+import { GelButton, GelIconButton, GlassPanel } from '../../../shared/ui';
 
 /**
  * `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message.
- * `onCreate` is given when the empty list offers the way to create the first outing (TG-868).
+ * The empty list offers the way to create the first outing with `onCreate` (TG-868).
  */
 type Props =
   | { state: 'loading' }
-  | { state: 'empty'; message: string; onCreate?: () => void }
+  | { state: 'empty'; message: string; onCreate: () => void }
   | { state: 'error'; code: string; onRetry?: () => void };
 
 /**
@@ -54,17 +54,18 @@ export function OutingsStatus(props: Props) {
             )}
             {props.state === 'empty' && (
               <>
-                <Text accessibilityLiveRegion="polite" style={textStyle}>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={[typography.title, styles.text, { color: colors.text.primary }]}
+                >
                   {props.message}
                 </Text>
-                {props.onCreate && (
-                  <GelButton
-                    label={t('outings.new')}
-                    onPress={props.onCreate}
-                    large
-                    icon={<Plus size={iconSizes.md} color={colors.gel.text} />}
-                  />
-                )}
+                <GelIconButton
+                  label={t('outings.new')}
+                  onPress={props.onCreate}
+                  large
+                  icon={<Plus size={iconSizes.lg} color={colors.gel.text} />}
+                />
               </>
             )}
             {props.state === 'error' && (

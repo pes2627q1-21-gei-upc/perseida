@@ -1091,8 +1091,8 @@
       "label": "Lista de salidas"
     },
     "empty": {
-      "mine": "Aún no has creado ninguna salida.",
-      "event": "Aún no hay ninguna salida para este evento."
+      "mine": "Crea tu primera salida",
+      "event": "Crea la primera salida de este evento"
     },
     "loading": "Cargando salidas",
     "retry": "Vuelve a intentarlo",

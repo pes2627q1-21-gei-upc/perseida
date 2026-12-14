@@ -173,10 +173,9 @@ Rutes `/(app)/outings` (les meves) i `/(app)/outings?eventId=` (les d'un esdeven
 
 ## Sortides: botó de crear i estat buit (TG-868)
 
-- **Estat buit** (`OutingsStatus`, dins `OutingsScreen`): el missatge buit i el botó «Crea una sortida» són al panell del missatge buit (TG-906); el botó és `GelButton` amb `large` i la icona `Plus` de Phosphor, i va sota el missatge (TG-907).
-- **Mida:** `touch.large` = 64 d'alçada mínima (els botons normals usen `touch.min` = 48) i el text amb `typography.title` (20). Tokens a `.agents/skills/estetica-frutiger-cosmo/references/tokens.md`.
-- **Excepció de contrast acceptada:** el reflex del gel supera la regla d'alfa ≤ 0,14 a la zona del text (regla a la mateixa guia de tokens). Números **aproximats, no mesurats al dispositiu**: reflex fins a alfa ≈ 0,24 i contrast ≈ 3,6:1 sobre `#096AA3` als temes `dia`, `posta` i `nit`. El text és gran (20 pt en negreta, per sobre del llindar de text gran de 3:1 de WCAG). L'excepció és només per al `GelButton` amb `large`; la resta de botons de gel segueixen la regla. La va acceptar l'autora de la PR.
-- **Pendent:** mesurar el contrast al dispositiu als quatre temes, sobre el fons real del vidre. Si no arriba a 3:1, es redueix el reflex només d'aquest botó.
+- **Estat buit** (`OutingsStatus`, dins `OutingsScreen`): al mateix panell hi ha la invitació («Crea la teva primera sortida», o la primera sortida de l'esdeveniment) amb `typography.title` i, a sota, un botó rodó amb la icona `Plus` (TG-906, TG-907; disseny de l'autora de la PR, 14/12/2026).
+- **Botó:** `GelIconButton` amb `large`: cercle de `touch.large` = 96 i icona `iconSizes.lg`. El nom accessible continua sent «Crea una sortida». La brillantor del gel s'acaba abans de la icona, de manera que no cal cap excepció de contrast.
+- **Amb sortides**, el botó de crear és el `GelButton` del peu.
 
 ## Punts de trobada (TG-352)
 

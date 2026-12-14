@@ -46,3 +46,8 @@ Traçabilitat: el commit `88aaaa63` porta el prefix TG-907, però també impleme
 - [ ] Mutation testing (`testing-mutation`) sobre les línies canviades del frontend, si cal.
 - [ ] Obrir la PR cap a `develop`, amb CI verda i aprovació d'una persona que no sigui l'autora.
 - [ ] Revisar les subtasques de TG-868 a Taiga (TG-906 i TG-907) i tancar-les quan la PR s'integri.
+
+## Canvi posterior: botó rodó (mateix dia)
+
+L'autora de la PR, després de provar-ho al web, va demanar un altre disseny per a l'estat buit: invitació «Crea la teva primera sortida» i un botó rodó gran amb `+`. Substitueix el botó allargat i **deixa sense efecte** el `GelButton` amb `large` i l'excepció de contrast descrits més amunt (tots dos eliminats). Detall a [[frontend]], secció «Sortides: botó de crear i estat buit (TG-868)».
+
