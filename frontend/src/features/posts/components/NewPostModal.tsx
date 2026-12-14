@@ -1,7 +1,15 @@
 import { Check } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { type Theme, useTheme } from '../../../shared/theme';
 import { useMapEvents } from '../../events/hooks/useEvents';
@@ -56,6 +64,7 @@ function NewPostModalContent({ onClose, onCreated }: ContentProps) {
         // Stryker disable next-line MethodExpression: rounding pixel height is purely visual
         style={{ maxHeight: Math.round(height * CONTENT_MAX_HEIGHT_RATIO) }}
         contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.eventSection}>
           <Text style={styles.sectionLabel}>{t('feed.compose.eventLabel')}</Text>
@@ -107,7 +116,8 @@ function EventOptionChip({ label, selected, onPress, styles, theme }: EventOptio
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-pressed={selected}
-      accessibilityState={{ selected }}
+      // react-native-web only reads aria-pressed; phones only accessibilityState (TG-666).
+      accessibilityState={Platform.OS === 'web' ? undefined : { selected }}
       onPress={onPress}
       // Stryker disable all: purely visual selected/pressed style
       style={({ pressed }) => [

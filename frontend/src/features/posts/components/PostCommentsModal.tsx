@@ -98,7 +98,11 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
       closeLabel={t('feed.comments.close')}
       onClose={onClose}
     >
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <ScrollView
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+      >
         {commentsQuery.isPending && <Text style={styles.status}>{t('feed.comments.loading')}</Text>}
 
         {loadError && (
