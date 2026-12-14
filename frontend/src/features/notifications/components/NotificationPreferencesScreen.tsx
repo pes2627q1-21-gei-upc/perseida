@@ -133,10 +133,11 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
   // The API refuses categories with no lead time (NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED).
   const noLeadTimes = eventsOn && draft.lead_times.length === 0;
 
-  // The saved or failed notice belongs to the last save: any new change clears it.
+  // The saved or failed notice belongs to the last save: any new change clears it. Not while
+  // that save is still running: reset() forgets it without cancelling the request.
   function change(next: NotificationPreferences) {
     setDraft(next);
-    save.reset();
+    if (!save.isPending) save.reset();
   }
 
   function toggleEvents(on: boolean) {
@@ -183,6 +184,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
                 {t('notifications.categoriesTitle')}
               </Text>
               <SwitchRow
+                disabled={save.isPending}
                 label={t('notifications.switches.events')}
                 value={eventsOn}
                 onChange={toggleEvents}
@@ -191,6 +193,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
                 <View testID="event-categories" style={styles.nested}>
                   {CATEGORIES.map((name) => (
                     <SwitchRow
+                      disabled={save.isPending}
                       key={name}
                       label={t(`notifications.categories.${name}`)}
                       value={draft.categories.includes(name)}
@@ -203,6 +206,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
               )}
               {NOTICES.map(([name, field]) => (
                 <SwitchRow
+                  disabled={save.isPending}
                   key={name}
                   label={t(`notifications.switches.${name}`)}
                   value={draft[field] ?? true}
@@ -222,6 +226,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
                   {LEAD_TIMES.map((name) => (
                     <View key={name} testID={`lead-time-${name}`} style={styles.chip}>
                       <GelChip
+                        disabled={save.isPending}
                         label={t(`notifications.leadTimes.${name}`)}
                         selected={draft.lead_times.includes(name)}
                         onPress={() =>
@@ -267,10 +272,12 @@ function SwitchRow({
   label,
   value,
   onChange,
+  disabled,
 }: {
   label: string;
   value: boolean;
   onChange: (value: boolean) => void;
+  disabled: boolean;
 }) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -284,7 +291,9 @@ function SwitchRow({
       <Text style={styles.rowLabel}>{label}</Text>
       <Switch
         accessibilityLabel={label}
-        accessibilityState={{ checked: value }}
+        // The iOS switch does not announce `disabled` by itself.
+        accessibilityState={{ checked: value, disabled }}
+        disabled={disabled}
         value={value}
         onValueChange={onChange}
         hitSlop={{ top: slop, bottom: slop }}
