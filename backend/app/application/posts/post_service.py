@@ -190,7 +190,7 @@ class PostService:
                 after it was read.
         """
         await self._check_write_rate(author_id)
-        post = await self._posts.get_by_id(post_id)
+        post = await self._posts.get_by_id(post_id, reader_id=author_id)
         if post is None:
             raise NotFoundError("POST_NOT_FOUND", f"Post {post_id} does not exist")
         if post.author.id != author_id:
@@ -225,7 +225,7 @@ class PostService:
                 the post is then kept.
         """
         await self._check_write_rate(author_id)
-        post = await self._posts.get_by_id(post_id)
+        post = await self._posts.get_by_id(post_id, reader_id=author_id)
         if post is None:
             raise NotFoundError("POST_NOT_FOUND", f"Post {post_id} does not exist")
         if post.author.id != author_id:

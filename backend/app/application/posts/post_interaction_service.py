@@ -80,6 +80,7 @@ class PostInteractionService:
 
     async def like_post(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
         """Record a like by ``user_id`` on an approved post (idempotent)."""
+        await self._check_write_rate(user_id)
         await self._require_approved_post(post_id)
         return await self._likes.add(post_id, user_id)
 
@@ -87,6 +88,7 @@ class PostInteractionService:
         self, post_id: uuid.UUID, user_id: uuid.UUID
     ) -> PostLikeResult:
         """Remove a like by ``user_id`` on an approved post (idempotent)."""
+        await self._check_write_rate(user_id)
         await self._require_approved_post(post_id)
         return await self._likes.remove(post_id, user_id)
 

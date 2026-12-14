@@ -116,6 +116,10 @@ _NOT_COMMENT_AUTHOR = (
     f"o el comentari no és de la usuària de la sessió (`{COMMENT_FORBIDDEN}`)."
 )
 _POST_NOT_FOUND = _problem(f"La publicació no existeix (`{POST_NOT_FOUND}`).")
+_INTERACTION_POST_NOT_FOUND = _problem(
+    "La publicació no existeix, és oculta o encara no està aprovada "
+    f"(`{POST_NOT_FOUND}`)."
+)
 _POST_ERRORS: dict[int | str, dict[str, Any]] = {
     **_SESSION_ERRORS,
     403: _problem(_NOT_AUTHOR),
@@ -345,7 +349,6 @@ async def _read_new_feed_post(
             f"{_INVALID_TEXT} La imatge no és un JPEG, PNG o WebP vàlid "
             f"(`{INVALID_IMAGE}`)."
         ),
-        429: _RATE_LIMITED,
         503: _problem(
             f"{_SESSION_ERRORS[503]['description']} No es pot desar la imatge "
             "(`MEDIA_UNAVAILABLE`)."
@@ -375,7 +378,9 @@ async def create_post(
     summary="Feed general de publicacions",
     description=(
         "Llista les publicacions del feed general (amb o sense esdeveniment "
-        "vinculat), de la més nova a la més antiga, paginades per cursor."
+        "vinculat), de la més nova a la més antiga, paginades per cursor. Al feed "
+        "general `votes_count` és `0` i `voted_by_me` és `false` (la votació de "
+        "millor foto és a la vista d'esdeveniment)."
     ),
     response_description="Una pàgina de publicacions del feed.",
     responses={
@@ -384,7 +389,6 @@ async def create_post(
             "Cursor invàlid (`INVALID_CURSOR`) o `limit` fora de rang "
             "(`VALIDATION_ERROR`)."
         ),
-        429: _RATE_LIMITED,
     },
 )
 async def list_feed_posts(
@@ -421,9 +425,9 @@ async def list_feed_posts(
     response_description="Comptador actualitzat de m'agrada.",
     responses={
         **_SESSION_ERRORS,
-        404: _POST_NOT_FOUND,
+        404: _INTERACTION_POST_NOT_FOUND,
         422: _problem("Identificador de publicació invàlid (`VALIDATION_ERROR`)."),
-        429: _RATE_LIMITED,
+        429: _WRITE_RATE_LIMITED,
     },
 )
 async def like_post(
@@ -453,9 +457,9 @@ async def like_post(
     response_description="Comptador actualitzat de m'agrada.",
     responses={
         **_SESSION_ERRORS,
-        404: _POST_NOT_FOUND,
+        404: _INTERACTION_POST_NOT_FOUND,
         422: _problem("Identificador de publicació invàlid (`VALIDATION_ERROR`)."),
-        429: _RATE_LIMITED,
+        429: _WRITE_RATE_LIMITED,
     },
 )
 async def unlike_post(
@@ -483,7 +487,7 @@ async def unlike_post(
     responses={
         **_SESSION_ERRORS,
         400: _UNREADABLE_BODY,
-        404: _POST_NOT_FOUND,
+        404: _INTERACTION_POST_NOT_FOUND,
         422: _problem(_INVALID_COMMENT_TEXT),
         429: _WRITE_RATE_LIMITED,
     },
@@ -514,17 +518,17 @@ async def create_post_comment(
     response_description="Una pàgina de comentaris.",
     responses={
         **_SESSION_ERRORS,
-        404: _POST_NOT_FOUND,
+        404: _INTERACTION_POST_NOT_FOUND,
         422: _problem(
             "Cursor invàlid (`INVALID_CURSOR`) o `limit` fora de rang "
             "(`VALIDATION_ERROR`)."
         ),
-        429: _RATE_LIMITED,
     },
 )
 async def list_post_comments(
     post_id: uuid.UUID,
-    _session: CurrentSessionDep,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
     interactions: PostInteractionServiceDep,
     cursor: Annotated[
         str | None,
@@ -533,6 +537,7 @@ async def list_post_comments(
     limit: Annotated[int, Query(ge=1, le=50, description="Comentaris per pàgina")] = 20,
 ) -> CommentPageResponse:
     """Llista una pàgina de comentaris d'una publicació aprovada."""
+    await users.get_profile(session.sub)
     page = await interactions.list_comments(post_id, cursor=cursor, limit=limit)
     return CommentPageResponse(
         items=[PostCommentResponse.build(c) for c in page.comments],
@@ -552,8 +557,9 @@ async def list_post_comments(
         **_SESSION_ERRORS,
         403: _problem(_NOT_COMMENT_AUTHOR),
         404: _problem(
-            f"La publicació (`{POST_NOT_FOUND}`) o el comentari "
-            f"(`{COMMENT_NOT_FOUND}`) no existeix."
+            f"La publicació no existeix, és oculta o no està aprovada "
+            f"(`{POST_NOT_FOUND}`), o el comentari no existeix "
+            f"(`{COMMENT_NOT_FOUND}`)."
         ),
         422: _problem("Identificador invàlid (`VALIDATION_ERROR`)."),
         429: _WRITE_RATE_LIMITED,

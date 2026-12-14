@@ -48,6 +48,12 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("post_id", "user_id", name=op.f("pk_post_likes")),
     )
+    op.create_index(
+        op.f("ix_post_likes_user_id"),
+        "post_likes",
+        ["user_id"],
+        unique=False,
+    )
     op.create_table(
         "post_comments",
         sa.Column("id", sa.Uuid(), server_default=sa.text("uuidv7()"), nullable=False),
@@ -96,6 +102,7 @@ def downgrade() -> None:
     op.drop_index("ix_post_comments_post_id_created_at_id", table_name="post_comments")
     op.drop_index(op.f("ix_post_comments_user_id"), table_name="post_comments")
     op.drop_table("post_comments")
+    op.drop_index(op.f("ix_post_likes_user_id"), table_name="post_likes")
     op.drop_table("post_likes")
     op.drop_index("ix_posts_created_at_id", table_name="posts")
     op.execute(sa.text("DELETE FROM posts WHERE event_id IS NULL"))

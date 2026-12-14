@@ -16,7 +16,7 @@ from app.domain.posts.votes import PhotoTally, PhotoVote
 
 
 class PostRepository(Protocol):
-    """Storage and retrieval port for event community posts.
+    """Storage and retrieval port for community posts (general feed or event-linked).
 
     Last-write-wins (TG-66): ``update`` and ``delete`` are conditional writes. The
     condition ``stored updated_at <= write time`` is checked by the storage in the
@@ -34,8 +34,10 @@ class PostRepository(Protocol):
         """
         ...
 
-    async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
-        """Find a post by its identifier."""
+    async def get_by_id(
+        self, post_id: uuid.UUID, *, reader_id: uuid.UUID | None = None
+    ) -> Post | None:
+        """Find a post by its id, computing ``liked_by_me`` for ``reader_id``."""
         ...
 
     async def update(self, post: Post, *, expected_version: int) -> Post:

@@ -16,6 +16,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
 
@@ -35,6 +36,7 @@ from app.domain.shared.errors import NotFoundError, StaleWriteError
 from app.domain.shared.last_write_wins import STALE_WRITE
 from app.domain.shared.moderation import ModerationStatus
 from app.infrastructure.events.tables import AstronomicalEventRow
+from app.infrastructure.persistence.errors import database_session
 from app.infrastructure.persistence.moderation_queue import enqueue_statement
 from app.infrastructure.posts.mapping import (
     comment_to_domain,
@@ -47,6 +49,8 @@ from app.infrastructure.users.tables import UserRow
 
 type _PostRecord = Row[PostRow, str | None, str | None, int, bool, int]
 type _PostSelect = Select[PostRow, str | None, str | None, int, bool, int]
+
+FOREIGN_KEY_VIOLATION = "23503"
 
 
 def _likes_count_subquery() -> ColumnElement[int]:
@@ -108,18 +112,30 @@ def _record_to_domain(record: _PostRecord) -> Post:
     )
 
 
-def _by_client_id(author_id: uuid.UUID, client_id: uuid.UUID) -> _PostSelect:
+def _by_client_id(
+    author_id: uuid.UUID,
+    client_id: uuid.UUID,
+    *,
+    reader_id: uuid.UUID | None = None,
+) -> _PostSelect:
     # Served by the unique (user_id, client_id).
-    return _with_details().where(
+    return _with_details(reader_id=reader_id).where(
         col(PostRow.user_id) == author_id, col(PostRow.client_id) == client_id
     )
 
 
-async def _not_written(session: AsyncSession, post_id: uuid.UUID) -> Exception:
+async def _not_written(
+    session: AsyncSession,
+    post_id: uuid.UUID,
+    *,
+    reader_id: uuid.UUID | None = None,
+) -> Exception:
     """The error of a conditional write that touched no row: the post is newer
     (with its stored state) or it does not exist."""
     record = (
-        await session.execute(_with_details().where(col(PostRow.id) == post_id))
+        await session.execute(
+            _with_details(reader_id=reader_id).where(col(PostRow.id) == post_id)
+        )
     ).first()
     if record is None:
         return NotFoundError(POST_NOT_FOUND, f"Post {post_id} does not exist")
@@ -190,12 +206,18 @@ class SqlPostRepository:
                 return await _attach_event_tag(session, post)
             # Conflict: a resend or a concurrent create stored it first.
             stored = (
-                await session.execute(_by_client_id(post.author.id, post.client_id))
+                await session.execute(
+                    _by_client_id(
+                        post.author.id, post.client_id, reader_id=post.author.id
+                    )
+                )
             ).one()
         return _record_to_domain(stored)
 
-    async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
-        stmt = _with_details().where(
+    async def get_by_id(
+        self, post_id: uuid.UUID, *, reader_id: uuid.UUID | None = None
+    ) -> Post | None:
+        stmt = _with_details(reader_id=reader_id).where(
             col(PostRow.id) == post_id, col(PostRow.hidden_at).is_(None)
         )
         async with self._session_factory() as session:
@@ -253,7 +275,7 @@ class SqlPostRepository:
         )
         async with self._session_factory() as session, session.begin():
             if await session.scalar(statement) is None:
-                raise await _not_written(session, post.id)
+                raise await _not_written(session, post.id, reader_id=post.author.id)
             await _enqueue_if_awaiting(session, post)
         return post
 
@@ -355,9 +377,19 @@ class SqlPostLikeRepository:
             .values(post_id=post_id, user_id=user_id)
             .on_conflict_do_nothing(index_elements=["post_id", "user_id"])
         )
-        async with self._session_factory() as session, session.begin():
-            await session.execute(stmt)
-            count = await self._count(session, post_id)
+        try:
+            async with (
+                database_session(self._session_factory) as session,
+                session.begin(),
+            ):
+                await session.execute(stmt)
+                count = await self._count(session, post_id)
+        except IntegrityError as exc:
+            if getattr(exc.orig, "sqlstate", None) != FOREIGN_KEY_VIOLATION:
+                raise
+            raise NotFoundError(
+                POST_NOT_FOUND, f"Post {post_id} does not exist"
+            ) from exc
         return PostLikeResult(likes_count=count, liked_by_me=True)
 
     async def remove(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
@@ -365,7 +397,7 @@ class SqlPostLikeRepository:
             col(PostLikeRow.post_id) == post_id,
             col(PostLikeRow.user_id) == user_id,
         )
-        async with self._session_factory() as session, session.begin():
+        async with database_session(self._session_factory) as session, session.begin():
             await session.execute(stmt)
             count = await self._count(session, post_id)
         return PostLikeResult(likes_count=count, liked_by_me=False)
@@ -385,8 +417,18 @@ class SqlPostCommentRepository:
             text=comment.text,
             created_at=comment.created_at,
         )
-        async with self._session_factory() as session, session.begin():
-            await session.execute(stmt)
+        try:
+            async with (
+                database_session(self._session_factory) as session,
+                session.begin(),
+            ):
+                await session.execute(stmt)
+        except IntegrityError as exc:
+            if getattr(exc.orig, "sqlstate", None) != FOREIGN_KEY_VIOLATION:
+                raise
+            raise NotFoundError(
+                POST_NOT_FOUND, f"Post {comment.post_id} does not exist"
+            ) from exc
         return comment
 
     async def get_by_id(self, comment_id: uuid.UUID) -> PostComment | None:
@@ -395,7 +437,7 @@ class SqlPostCommentRepository:
             .join(UserRow, col(PostCommentRow.user_id) == col(UserRow.id))
             .where(col(PostCommentRow.id) == comment_id)
         )
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             record = (await session.execute(stmt)).first()
             if record is None:
                 return None
@@ -403,7 +445,7 @@ class SqlPostCommentRepository:
 
     async def delete(self, comment_id: uuid.UUID) -> None:
         stmt = delete(PostCommentRow).where(col(PostCommentRow.id) == comment_id)
-        async with self._session_factory() as session, session.begin():
+        async with database_session(self._session_factory) as session, session.begin():
             await session.execute(stmt)
 
     async def list_by_post(
@@ -427,7 +469,7 @@ class SqlPostCommentRepository:
             col(PostCommentRow.created_at).desc(), col(PostCommentRow.id).desc()
         ).limit(limit + 1)
 
-        async with self._session_factory() as session:
+        async with database_session(self._session_factory) as session:
             records = (await session.execute(stmt)).all()
 
         has_more = len(records) > limit

@@ -68,8 +68,10 @@ class PostRevision(BaseModel):
 
 
 class Post(BaseModel):
-    """A publication created by a user under an astronomical event.
+    """A community publication, either in the general feed or linked to an event.
 
+    ``event_id`` and ``event`` are optional: ``None`` for a general-feed post, or
+    populated when the post is linked to an astronomical event (TG-859).
     ``image_path`` is where its optional image is stored, relative to the media
     root (TG-96); editing a post never changes it. ``updated_at`` is the time of the
     last write (the creation or the last edit), the one last-write-wins compares

@@ -879,7 +879,7 @@ export interface paths {
     };
     /**
      * Feed general de publicacions
-     * @description Llista les publicacions del feed general (amb o sense esdeveniment vinculat), de la més nova a la més antiga, paginades per cursor.
+     * @description Llista les publicacions del feed general (amb o sense esdeveniment vinculat), de la més nova a la més antiga, paginades per cursor. Al feed general `votes_count` és `0` i `voted_by_me` és `false` (la votació de millor foto és a la vista d'esdeveniment).
      */
     get: operations['list_feed_posts'];
     put?: never;
@@ -6965,15 +6965,6 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
-      429: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
       503: {
         headers: {
@@ -7096,15 +7087,6 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
-      429: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
@@ -7154,7 +7136,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description La publicació no existeix (`POST_NOT_FOUND`). */
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
       404: {
         headers: {
           [name: string]: unknown;
@@ -7172,7 +7154,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -7230,7 +7212,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description La publicació no existeix (`POST_NOT_FOUND`). */
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
       404: {
         headers: {
           [name: string]: unknown;
@@ -7248,7 +7230,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -7311,7 +7293,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description La publicació no existeix (`POST_NOT_FOUND`). */
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
       404: {
         headers: {
           [name: string]: unknown;
@@ -7322,15 +7304,6 @@ export interface operations {
       };
       /** @description Cursor invàlid (`INVALID_CURSOR`) o `limit` fora de rang (`VALIDATION_ERROR`). */
       422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
-      429: {
         headers: {
           [name: string]: unknown;
         };
@@ -7400,7 +7373,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description La publicació no existeix (`POST_NOT_FOUND`). */
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
       404: {
         headers: {
           [name: string]: unknown;
@@ -7475,7 +7448,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description La publicació (`POST_NOT_FOUND`) o el comentari (`COMMENT_NOT_FOUND`) no existeix. */
+      /** @description La publicació no existeix, és oculta o no està aprovada (`POST_NOT_FOUND`), o el comentari no existeix (`COMMENT_NOT_FOUND`). */
       404: {
         headers: {
           [name: string]: unknown;

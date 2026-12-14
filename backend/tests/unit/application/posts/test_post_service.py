@@ -765,7 +765,9 @@ async def test_tg81_c6_a_second_edit_read_from_the_same_version_is_stale(
         post_id=post.id, author_id=AUTHOR_ID, new_text="Text A"
     )
 
-    async def read_before_the_first_write(post_id: uuid.UUID) -> Post | None:
+    async def read_before_the_first_write(
+        post_id: uuid.UUID, *, reader_id: uuid.UUID | None = None
+    ) -> Post | None:
         return post
 
     repo.get_by_id = read_before_the_first_write  # type: ignore[method-assign]

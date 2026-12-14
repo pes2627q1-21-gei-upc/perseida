@@ -192,6 +192,7 @@ class PostLikeRow(SQLModel, table=True):
             Uuid(),
             ForeignKey("users.id", ondelete="CASCADE"),
             primary_key=True,
+            index=True,
         )
     )
     created_at: datetime = Field(

@@ -54,7 +54,10 @@ class FakePostRepository:
             raise NotFoundError(POST_NOT_FOUND, f"Post {post_id} does not exist")
         return stored
 
-    async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
+    async def get_by_id(
+        self, post_id: uuid.UUID, *, reader_id: uuid.UUID | None = None
+    ) -> Post | None:
+        _ = reader_id
         return self.posts.get(post_id)
 
     async def update(self, post: Post, *, expected_version: int) -> Post:
