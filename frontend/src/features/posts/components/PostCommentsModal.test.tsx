@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { commentPage, makeComment, makePost } from '../../../../__mocks__/posts';
@@ -242,7 +242,7 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the delete button only for own comments and deletes on press', async () => {
+  it('shows the delete button only for own comments, asks confirmation, and deletes on confirm', async () => {
     const ownComment = makeComment(1, {
       post_id: POST_ID,
       author: { id: OWN_USER_ID, name: 'Ana' },
@@ -268,11 +268,49 @@ describe('PostCommentsModal (TG-860)', () => {
 
     await fireEvent.press(deleteButtons[0]);
 
+    const dialog = screen.getByTestId('confirm-dialog');
+    expect(
+      within(dialog).getByText('Vols esborrar aquest comentari? No es pot desfer.'),
+    ).toBeOnTheScreen();
+    expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
+
+    await fireEvent.press(within(dialog).getByRole('button', { name: /^Esborra/ }));
+
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'DELETE')?.url.pathname).toBe(
         `/api/posts/${POST_ID}/comments/${ownComment.id}`,
       ),
     );
+    await waitFor(() =>
+      expect(screen.queryByText('Vols esborrar aquest comentari? No es pot desfer.')).toBeNull(),
+    );
+  });
+
+  it('closes the confirmation dialog without deleting when cancelled', async () => {
+    const ownComment = makeComment(1, {
+      post_id: POST_ID,
+      author: { id: OWN_USER_ID, name: 'Ana' },
+      text: 'Comentari propi',
+    });
+    const calls = mockFetch(({ method }) =>
+      method === 'DELETE'
+        ? new Response(null, { status: 204 })
+        : jsonResponse(commentPage([ownComment])),
+    );
+    await renderModal(POST_ID, OWN_USER_ID);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Esborra el comentari' }));
+
+    const dialog = screen.getByTestId('confirm-dialog');
+    expect(
+      within(dialog).getByText('Vols esborrar aquest comentari? No es pot desfer.'),
+    ).toBeOnTheScreen();
+    expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
+
+    await fireEvent.press(within(dialog).getByRole('button', { name: 'Cancel·la' }));
+
+    expect(screen.queryByText('Vols esborrar aquest comentari? No es pot desfer.')).toBeNull();
+    expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
   });
 
   it('shows a translated error alert when deleting a comment fails', async () => {
@@ -289,6 +327,9 @@ describe('PostCommentsModal (TG-860)', () => {
     await renderModal(POST_ID, OWN_USER_ID);
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Esborra el comentari' }));
+
+    const dialog = screen.getByTestId('confirm-dialog');
+    await fireEvent.press(within(dialog).getByRole('button', { name: /^Esborra/ }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Només qui ha escrit aquest comentari el pot esborrar.',

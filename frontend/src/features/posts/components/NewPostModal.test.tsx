@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent } from '../../../../__mocks__/events';
@@ -30,7 +31,27 @@ interface Call {
   body: unknown;
 }
 
-function mockFetch(respond: (call: Call) => Response) {
+function findHostNodeByType(
+  node: ReturnType<typeof screen.toJSON>,
+  type: string,
+): { props?: Record<string, unknown> } | null {
+  if (!node || typeof node === 'string') return null;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const match = findHostNodeByType(child, type);
+      if (match) return match;
+    }
+    return null;
+  }
+  if (node.type === type) return node as { props?: Record<string, unknown> };
+  for (const child of node.children ?? []) {
+    const match = findHostNodeByType(child as ReturnType<typeof screen.toJSON>, type);
+    if (match) return match;
+  }
+  return null;
+}
+
+function mockFetch(respond: (call: Call) => Response | Promise<Response>) {
   const calls: Call[] = [];
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
@@ -197,5 +218,69 @@ describe('NewPostModal (TG-860)', () => {
     expect(screen.root).not.toBeNull();
     if (screen.root) await fireEvent(screen.root, 'requestClose');
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('caps the ScrollView height below the window height and renders all 20 event chips with PostForm', async () => {
+    const manyEvents = Array.from({ length: 20 }, (_, index) => ({
+      ...launchEvent,
+      id: `01950000-0000-7000-8000-0000000000${String(index + 1).padStart(2, '0')}`,
+      title: `Esdeveniment ${index + 1}`,
+      status: 'upcoming' as const,
+    }));
+    mockUseMapEvents.mockReturnValue({
+      data: { active: [], upcoming: manyEvents, all: manyEvents },
+      isLoading: false,
+      isError: false,
+    });
+
+    await renderModal(true);
+
+    const windowHeight = Dimensions.get('window').height;
+    const scroll = findHostNodeByType(screen.toJSON(), 'RCTScrollView');
+    expect(scroll).not.toBeNull();
+    const flattened = StyleSheet.flatten(
+      scroll?.props?.style as Parameters<typeof StyleSheet.flatten>[0],
+    ) as { maxHeight?: unknown } | undefined;
+
+    expect(typeof flattened?.maxHeight).toBe('number');
+    expect(Number.isFinite(flattened?.maxHeight)).toBe(true);
+    expect(flattened?.maxHeight as number).toBeGreaterThan(0);
+    expect(flattened?.maxHeight as number).toBeLessThanOrEqual(windowHeight * 0.75);
+
+    expect(screen.getByRole('button', { name: 'Cap esdeveniment' })).toBeOnTheScreen();
+    for (const event of manyEvents) {
+      expect(screen.getByRole('button', { name: event.title })).toBeOnTheScreen();
+    }
+    expect(screen.getByLabelText('La teva publicació')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Publica' })).toBeOnTheScreen();
+  });
+
+  it('reuses the same non-empty clientId across retries after a failed submission', async () => {
+    const created = makePost(3, { text: 'Reintent idempotent' });
+    let attempts = 0;
+    const calls = mockFetch(() => {
+      attempts += 1;
+      if (attempts === 1) return Promise.reject(new TypeError('Network request failed'));
+      return jsonResponse(created, 201);
+    });
+    const { onClose, onCreated } = await renderModal(true);
+
+    await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Reintent idempotent');
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const firstClientId = (calls[0]?.body as Record<string, unknown> | undefined)?.client_id;
+    const secondClientId = (calls[1]?.body as Record<string, unknown> | undefined)?.client_id;
+    expect(typeof firstClientId).toBe('string');
+    expect((firstClientId as string).length).toBeGreaterThan(0);
+    expect(secondClientId).toBe(firstClientId);
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
