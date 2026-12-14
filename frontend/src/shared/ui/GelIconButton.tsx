@@ -20,6 +20,8 @@ interface Props {
   busy?: boolean;
   /** Opens and closes something, such as a menu: whether it is open now (WCAG 4.1.2). */
   expanded?: boolean;
+  /** The only action of a screen: a `touch.large` circle, for an icon of iconSizes.lg (TG-868). */
+  large?: boolean;
 }
 
 /**
@@ -36,9 +38,12 @@ export function GelIconButton({
   disabled = false,
   busy = false,
   expanded,
+  large = false,
 }: Props) {
   const { colors, touch, radii, iconSizes } = useTheme();
   const { gel } = colors;
+  const size = large ? touch.large : touch.min;
+  const iconSize = large ? iconSizes.lg : iconSizes.md;
   const isDisabled = disabled || busy;
 
   return (
@@ -55,8 +60,8 @@ export function GelIconButton({
       style={[
         styles.button,
         {
-          minHeight: touch.min,
-          width: touch.min,
+          minHeight: size,
+          width: size,
           borderRadius: radii.pill,
           boxShadow: `0 6px 16px ${gel.rim}59`,
           opacity: disabled && !busy ? DISABLED_OPACITY : 1,
@@ -71,9 +76,10 @@ export function GelIconButton({
           />
           {!pressed && (
             <LinearGradient
+              testID="gel-icon-button-gloss"
               colors={gel.highlight}
               pointerEvents="none"
-              style={[styles.gloss, { height: (touch.min - iconSizes.md) / 2 }]}
+              style={[styles.gloss, { height: (size - iconSize) / 2 }]}
             />
           )}
           <View

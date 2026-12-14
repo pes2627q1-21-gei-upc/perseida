@@ -20,8 +20,8 @@ jest.mock('./components/OutingsScreen', () => {
 jest.mock('./components/NewOutingScreen', () => {
   const { Text } = jest.requireActual('react-native');
   return {
-    NewOutingScreen: ({ eventId }: { eventId?: string }) => (
-      <Text testID="screen">{`new:${eventId ?? '-'}`}</Text>
+    NewOutingScreen: ({ eventId, openedAt }: { eventId?: string; openedAt?: string }) => (
+      <Text testID="screen">{`new:${eventId ?? '-'}:${openedAt ?? '-'}`}</Text>
     ),
   };
 });
@@ -34,7 +34,9 @@ jest.mock('./components/OutingDetailScreen', () => {
 jest.mock('./components/EditOutingScreen', () => {
   const { Text } = jest.requireActual('react-native');
   return {
-    EditOutingScreen: ({ id }: { id: string }) => <Text testID="screen">{`edit:${id}`}</Text>,
+    EditOutingScreen: ({ id, openedAt }: { id: string; openedAt?: string }) => (
+      <Text testID="screen">{`edit:${id}:${openedAt ?? '-'}`}</Text>
+    ),
   };
 });
 
@@ -57,14 +59,14 @@ describe('routes of the outings (TG-629)', () => {
     mockParams = {};
     await render(<NewOutingRoute />);
 
-    expect(screen.getByTestId('screen')).toHaveTextContent('new:-');
+    expect(screen.getByTestId('screen')).toHaveTextContent('new:-:-');
   });
 
   it('/outings/new?eventId= opens a new outing linked to the event', async () => {
-    mockParams = { eventId: 'event-1' };
+    mockParams = { eventId: 'event-1', openedAt: '1' };
     await render(<NewOutingRoute />);
 
-    expect(screen.getByTestId('screen')).toHaveTextContent('new:event-1');
+    expect(screen.getByTestId('screen')).toHaveTextContent('new:event-1:1');
   });
 
   it('/outings/{id} shows that outing', async () => {
@@ -75,9 +77,9 @@ describe('routes of the outings (TG-629)', () => {
   });
 
   it('/outings/{id}/edit edits that outing', async () => {
-    mockParams = { id: 'outing-1' };
+    mockParams = { id: 'outing-1', openedAt: '1' };
     await render(<EditOutingRoute />);
 
-    expect(screen.getByTestId('screen')).toHaveTextContent('edit:outing-1');
+    expect(screen.getByTestId('screen')).toHaveTextContent('edit:outing-1:1');
   });
 });

@@ -20,6 +20,7 @@
     "break": 70
   },
   "coverageAnalysis": "perTest",
+  "dryRunTimeoutMinutes": 10,
   "timeoutMS": 15000,
   "concurrency": 4
 }
