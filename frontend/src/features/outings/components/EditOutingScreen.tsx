@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useOuting, useUpdateOuting } from '../hooks/useOutings';
+import { useVisit } from '../hooks/useVisit';
 import { type OutingFormValues, outingToValues, toChanges } from '../outingForm';
 import { OutingForm } from './OutingForm';
 import { OutingsFrame, ScrollColumn } from './OutingsFrame';
@@ -14,6 +15,7 @@ export function EditOutingScreen({ id }: { id: string }) {
   const router = useRouter();
   const outing = useOuting(id);
   const update = useUpdateOuting(id);
+  const visit = useVisit();
   const initial = useMemo(
     () => (outing.data ? outingToValues(outing.data) : undefined),
     [outing.data],
@@ -39,7 +41,7 @@ export function EditOutingScreen({ id }: { id: string }) {
         <>
           {initial && (
             <ScrollColumn topInset={topInset}>
-              <OutingForm initial={initial} editing onSubmit={submit} />
+              <OutingForm key={`${id}-${visit}`} initial={initial} editing onSubmit={submit} />
             </ScrollColumn>
           )}
           {outing.isPending && <OutingsStatus state="loading" />}

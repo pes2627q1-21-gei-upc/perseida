@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCreateOuting } from '../hooks/useOutings';
+import { useVisit } from '../hooks/useVisit';
 import { newOutingValues, type OutingFormValues, toDraft } from '../outingForm';
 import { OutingForm } from './OutingForm';
 import { OutingsFrame, ScrollColumn } from './OutingsFrame';
@@ -15,7 +16,10 @@ export function NewOutingScreen({ eventId }: { eventId?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const create = useCreateOuting();
-  const initial = useMemo(() => newOutingValues(eventId ?? null), [eventId]);
+  const visit = useVisit();
+  // Taken again on each visit, so the proposed start is never an old one.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `visit` is what asks for new values
+  const initial = useMemo(() => newOutingValues(eventId ?? null), [eventId, visit]);
 
   async function submit(values: OutingFormValues) {
     const created = await create.mutateAsync(toDraft(values));
@@ -29,7 +33,7 @@ export function NewOutingScreen({ eventId }: { eventId?: string }) {
     <OutingsFrame title={t('outings.form.newTitle')}>
       {(topInset) => (
         <ScrollColumn topInset={topInset}>
-          <OutingForm initial={initial} onSubmit={submit} />
+          <OutingForm key={visit} initial={initial} onSubmit={submit} />
         </ScrollColumn>
       )}
     </OutingsFrame>
