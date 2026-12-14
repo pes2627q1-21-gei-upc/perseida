@@ -265,8 +265,13 @@ describe('Events tab: filterable list of events (TG-51)', () => {
         const group = screen.getByLabelText(CATEGORIES());
         const rows = group.children.filter((child) => typeof child !== 'string');
         expect(rows).toHaveLength(2);
+        expect(StyleSheet.flatten(group.props.style)).toMatchObject({ gap: spacing.sm });
         for (const row of rows) {
           expect(within(row).getAllByRole('checkbox')).toHaveLength(2);
+          expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+            flexDirection: 'row',
+            gap: spacing.sm,
+          });
         }
         const labels = [
           t('events.category.lunar'),
