@@ -9,6 +9,7 @@ import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import type { Post } from '../api/posts';
 import { authorName } from '../authorName';
+import { loadedRatio, PHOTO_MAX_HEIGHT, PHOTO_RATIO } from '../photoRatio';
 import { mediaUrl } from '../postImage';
 
 export interface FeedPostCardProps {
@@ -18,21 +19,6 @@ export interface FeedPostCardProps {
   onToggleLike: (post: Post) => void;
   onOpenComments: (post: Post) => void;
   likeDisabled?: boolean;
-}
-
-/** Frame of a photo while it loads. */
-// Stryker disable next-line ArithmeticOperator: aspect ratio is purely visual
-const PHOTO_RATIO = 4 / 3;
-/** The photo never takes more than this height, whatever its proportion. */
-const PHOTO_MAX_HEIGHT = 320;
-
-function loadedRatio(nativeEvent: {
-  source?: { width: number; height: number };
-  target?: { naturalWidth?: number; naturalHeight?: number };
-}): number | null {
-  const width = nativeEvent.source?.width ?? nativeEvent.target?.naturalWidth ?? 0;
-  const height = nativeEvent.source?.height ?? nativeEvent.target?.naturalHeight ?? 0;
-  return width > 0 && height > 0 ? width / height : null;
 }
 
 /**

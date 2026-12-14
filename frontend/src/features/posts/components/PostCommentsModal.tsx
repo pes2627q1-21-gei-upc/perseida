@@ -1,15 +1,16 @@
-import { Trash, X } from 'phosphor-react-native';
+import { Trash } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, isAppError } from '../../../shared/errors';
-import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
+import { type Theme, useTheme } from '../../../shared/theme';
+import { GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { authorName } from '../authorName';
 import { useCreateComment, useDeleteComment, usePostComments } from '../hooks/useFeed';
+import { FeedModalShell } from './FeedModalShell';
 
 export const COMMENT_MAX_LENGTH = 500;
 
@@ -91,143 +92,113 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <GlassPanel solid>
-            <View style={styles.container}>
-              <View style={styles.header}>
-                <Text accessibilityRole="header" style={styles.title}>
-                  {t('feed.comments.title')}
+    <FeedModalShell
+      title={t('feed.comments.title')}
+      closeLabel={t('feed.comments.close')}
+      onClose={onClose}
+    >
+      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+        {commentsQuery.isPending && <Text style={styles.status}>{t('feed.comments.loading')}</Text>}
+
+        {loadError && (
+          <View style={styles.errorBox}>
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
+              {loadError}
+            </Text>
+            {commentsQuery.error?.retryable && (
+              <QuietButton
+                label={t('feed.comments.retry')}
+                onPress={() => void commentsQuery.refetch()}
+              />
+            )}
+          </View>
+        )}
+
+        {!commentsQuery.isPending && !loadError && items.length === 0 && (
+          <Text style={styles.status}>{t('feed.comments.empty')}</Text>
+        )}
+
+        {items.map((comment) => {
+          const isOwn = Boolean(currentUserId && comment.author.id === currentUserId);
+          return (
+            <View key={comment.id} style={styles.commentCard}>
+              <View style={styles.commentMeta}>
+                <Text style={styles.commentAuthor}>{authorName(comment.author, t)}</Text>
+                <Text style={styles.commentDate}>
+                  {formatEventDateTime(comment.created_at, i18n.language)}
                 </Text>
-                <QuietButton
-                  label={t('feed.comments.close')}
-                  icon={<X size={theme.iconSizes.sm} color={theme.colors.text.primary} />}
-                  onPress={onClose}
-                />
               </View>
-
-              <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-                {commentsQuery.isPending && (
-                  <Text style={styles.status}>{t('feed.comments.loading')}</Text>
-                )}
-
-                {loadError && (
-                  <View style={styles.errorBox}>
-                    <Text
-                      accessibilityRole="alert"
-                      accessibilityLiveRegion="polite"
-                      style={styles.error}
-                    >
-                      {loadError}
-                    </Text>
-                    {commentsQuery.error?.retryable && (
-                      <QuietButton
-                        label={t('feed.comments.retry')}
-                        onPress={() => void commentsQuery.refetch()}
-                      />
-                    )}
-                  </View>
-                )}
-
-                {!commentsQuery.isPending && !loadError && items.length === 0 && (
-                  <Text style={styles.status}>{t('feed.comments.empty')}</Text>
-                )}
-
-                {items.map((comment) => {
-                  const isOwn = Boolean(currentUserId && comment.author.id === currentUserId);
-                  return (
-                    <View key={comment.id} style={styles.commentCard}>
-                      <View style={styles.commentMeta}>
-                        <Text style={styles.commentAuthor}>{authorName(comment.author, t)}</Text>
-                        <Text style={styles.commentDate}>
-                          {formatEventDateTime(comment.created_at, i18n.language)}
-                        </Text>
-                      </View>
-                      <Text selectable style={styles.commentText}>
-                        {comment.text}
-                      </Text>
-                      {isOwn && (
-                        <View style={styles.commentActions}>
-                          <QuietButton
-                            label={t('feed.comments.delete')}
-                            icon={
-                              <Trash
-                                size={theme.iconSizes.sm}
-                                color={theme.colors.text.secondary}
-                              />
-                            }
-                            disabled={deleteComment.isPending}
-                            onPress={() => deleteComment.mutate(comment.id)}
-                          />
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-
-                {commentsQuery.hasNextPage && (
-                  <View style={styles.moreRow}>
-                    <QuietButton
-                      label={t('feed.comments.more')}
-                      busy={commentsQuery.isFetchingNextPage}
-                      onPress={() => void commentsQuery.fetchNextPage()}
-                    />
-                  </View>
-                )}
-              </ScrollView>
-
-              <View style={styles.composer}>
-                <TextInput
-                  accessibilityLabel={t('feed.comments.label')}
-                  placeholder={t('feed.comments.placeholder')}
-                  placeholderTextColor={theme.colors.text.secondary}
-                  multiline
-                  textAlignVertical="top"
-                  value={text}
-                  onChangeText={(next) => {
-                    setText(next);
-                    setSubmitError(undefined);
-                  }}
-                  onFocus={() => setFocused(true)}
-                  onBlur={() => setFocused(false)}
-                  // Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style
-                  style={[styles.input, (focused || tooLong) && styles.inputFocused]}
-                />
-
-                <View style={styles.composerFooter}>
-                  <Text
-                    accessibilityLabel={t('feed.comments.counter', {
-                      count: length,
-                      max: COMMENT_MAX_LENGTH,
-                    })}
-                    style={styles.counter}
-                  >
-                    {`${length}/${COMMENT_MAX_LENGTH}`}
-                  </Text>
-                  <GelButton
-                    label={t('feed.comments.send')}
-                    busy={createComment.isPending}
-                    disabled={length === 0 || tooLong}
-                    onPress={() => void handleSubmit()}
+              <Text selectable style={styles.commentText}>
+                {comment.text}
+              </Text>
+              {isOwn && (
+                <View style={styles.commentActions}>
+                  <QuietButton
+                    label={t('feed.comments.delete')}
+                    icon={<Trash size={theme.iconSizes.sm} color={theme.colors.text.secondary} />}
+                    disabled={deleteComment.isPending}
+                    onPress={() => deleteComment.mutate(comment.id)}
                   />
                 </View>
-
-                {formError && (
-                  <Text
-                    accessibilityRole="alert"
-                    accessibilityLiveRegion="polite"
-                    style={styles.error}
-                  >
-                    {formError}
-                  </Text>
-                )}
-              </View>
+              )}
             </View>
-          </GlassPanel>
+          );
+        })}
+
+        {commentsQuery.hasNextPage && (
+          <View style={styles.moreRow}>
+            <QuietButton
+              label={t('feed.comments.more')}
+              busy={commentsQuery.isFetchingNextPage}
+              onPress={() => void commentsQuery.fetchNextPage()}
+            />
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={styles.composer}>
+        <TextInput
+          accessibilityLabel={t('feed.comments.label')}
+          placeholder={t('feed.comments.placeholder')}
+          placeholderTextColor={theme.colors.text.secondary}
+          multiline
+          textAlignVertical="top"
+          value={text}
+          onChangeText={(next) => {
+            setText(next);
+            setSubmitError(undefined);
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          // Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style
+          style={[styles.input, (focused || tooLong) && styles.inputFocused]}
+        />
+
+        <View style={styles.composerFooter}>
+          <Text
+            accessibilityLabel={t('feed.comments.counter', {
+              count: length,
+              max: COMMENT_MAX_LENGTH,
+            })}
+            style={styles.counter}
+          >
+            {`${length}/${COMMENT_MAX_LENGTH}`}
+          </Text>
+          <GelButton
+            label={t('feed.comments.send')}
+            busy={createComment.isPending}
+            disabled={length === 0 || tooLong}
+            onPress={() => void handleSubmit()}
+          />
         </View>
+
+        {formError && (
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
+            {formError}
+          </Text>
+        )}
       </View>
-    </Modal>
+    </FeedModalShell>
   );
 }
 
@@ -235,31 +206,6 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
 // Stryker disable all
 function createStyles({ colors, radii, spacing, touch, typography }: Theme) {
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: colors.surface.scrim,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: spacing.md,
-    },
-    sheet: {
-      width: '100%',
-      maxWidth: readingMaxWidth,
-      maxHeight: '85%',
-    },
-    container: {
-      gap: spacing.md,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-    },
-    title: {
-      ...typography.title,
-      color: colors.text.primary,
-    },
     list: {
       maxHeight: 360,
     },

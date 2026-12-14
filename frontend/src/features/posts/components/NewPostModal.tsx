@@ -1,12 +1,12 @@
-import { Check, X } from 'phosphor-react-native';
+import { Check } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
-import { GlassPanel, QuietButton } from '../../../shared/ui';
+import { type Theme, useTheme } from '../../../shared/theme';
 import { useMapEvents } from '../../events/hooks/useEvents';
 import { useCreateFeedPost } from '../hooks/useFeed';
+import { FeedModalShell } from './FeedModalShell';
 import { PostForm } from './PostForm';
 
 export interface NewPostModalProps {
@@ -41,58 +41,45 @@ function NewPostModalContent({ onClose, onCreated }: ContentProps) {
   const events = eventsQuery.data?.all ?? [];
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <GlassPanel solid>
-            <ScrollView contentContainerStyle={styles.container}>
-              <View style={styles.header}>
-                <Text accessibilityRole="header" style={styles.title}>
-                  {t('feed.compose.title')}
-                </Text>
-                <QuietButton
-                  label={t('feed.compose.close')}
-                  icon={<X size={theme.iconSizes.sm} color={theme.colors.text.primary} />}
-                  onPress={onClose}
-                />
-              </View>
-
-              <View style={styles.eventSection}>
-                <Text style={styles.sectionLabel}>{t('feed.compose.eventLabel')}</Text>
-                <View style={styles.chips}>
-                  <EventOptionChip
-                    label={t('feed.compose.noEvent')}
-                    selected={selectedEventId === undefined}
-                    onPress={() => setSelectedEventId(undefined)}
-                    styles={styles}
-                    theme={theme}
-                  />
-                  {events.map((event) => (
-                    <EventOptionChip
-                      key={event.id}
-                      label={event.title}
-                      selected={selectedEventId === event.id}
-                      onPress={() => setSelectedEventId(event.id)}
-                      styles={styles}
-                      theme={theme}
-                    />
-                  ))}
-                </View>
-              </View>
-
-              <PostForm
-                mode="create"
-                onSubmit={async (text, image) => {
-                  await createPost.mutateAsync({ text, eventId: selectedEventId, image });
-                  onCreated?.();
-                  onClose();
-                }}
+    <FeedModalShell
+      title={t('feed.compose.title')}
+      closeLabel={t('feed.compose.close')}
+      onClose={onClose}
+    >
+      <ScrollView contentContainerStyle={styles.body}>
+        <View style={styles.eventSection}>
+          <Text style={styles.sectionLabel}>{t('feed.compose.eventLabel')}</Text>
+          <View style={styles.chips}>
+            <EventOptionChip
+              label={t('feed.compose.noEvent')}
+              selected={selectedEventId === undefined}
+              onPress={() => setSelectedEventId(undefined)}
+              styles={styles}
+              theme={theme}
+            />
+            {events.map((event) => (
+              <EventOptionChip
+                key={event.id}
+                label={event.title}
+                selected={selectedEventId === event.id}
+                onPress={() => setSelectedEventId(event.id)}
+                styles={styles}
+                theme={theme}
               />
-            </ScrollView>
-          </GlassPanel>
+            ))}
+          </View>
         </View>
-      </View>
-    </Modal>
+
+        <PostForm
+          mode="create"
+          onSubmit={async (text, image) => {
+            await createPost.mutateAsync({ text, eventId: selectedEventId, image });
+            onCreated?.();
+            onClose();
+          }}
+        />
+      </ScrollView>
+    </FeedModalShell>
   );
 }
 
@@ -133,30 +120,8 @@ function EventOptionChip({ label, selected, onPress, styles, theme }: EventOptio
 // Stryker disable all
 function createStyles({ colors, radii, spacing, touch, typography }: Theme) {
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: colors.surface.scrim,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: spacing.md,
-    },
-    sheet: {
-      width: '100%',
-      maxWidth: readingMaxWidth,
-      maxHeight: '90%',
-    },
-    container: {
+    body: {
       gap: spacing.md,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-    },
-    title: {
-      ...typography.title,
-      color: colors.text.primary,
     },
     eventSection: {
       gap: spacing.xs,
