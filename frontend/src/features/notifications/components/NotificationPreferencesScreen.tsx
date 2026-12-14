@@ -102,9 +102,12 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
   const changed = hasUnsavedChanges(saved, draft);
 
   const goBack = useCallback(() => {
+    // The changes are already on their way: «leave without saving» could not stop them, and
+    // the screen leaves by itself once they are saved.
+    if (save.isPending) return;
     if (changed) setAsking(true);
     else leave();
-  }, [changed, leave]);
+  }, [changed, leave, save.isPending]);
 
   useFocusEffect(
     useCallback(() => {
