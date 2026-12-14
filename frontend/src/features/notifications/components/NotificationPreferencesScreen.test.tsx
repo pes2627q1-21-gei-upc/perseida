@@ -98,7 +98,11 @@ beforeEach(async () => {
   loaded();
 });
 
-afterEach(() => jest.clearAllMocks());
+afterEach(() => {
+  jest.clearAllMocks();
+  // The replaced platform and colour scheme do not reach the next test.
+  jest.restoreAllMocks();
+});
 
 describe('NotificationPreferencesScreen (TG-74)', () => {
   it('TG-74 shows the title as a heading', async () => {
@@ -260,6 +264,31 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
       await fireEvent.press(saveButton());
 
       expect(sentDraft()).toEqual({ ...stored, [field]: false });
+    });
+
+    /** The row of a switch that the browser renders as its `<label>`, if it is one. */
+    const labelRow = (name: (typeof SWITCHES)[number]) => {
+      let node = mainSwitch(name).parent;
+      while (node && node.props.role !== 'label') node = node.parent;
+      return node;
+    };
+
+    it('TG-880 makes the whole row press the switch in the browser', async () => {
+      // hitSlop does nothing there and the switch is 20 px high: the row is its <label>.
+      jest.replaceProperty(ReactNative.Platform, 'OS', 'web');
+      await renderScreen();
+
+      for (const name of SWITCHES) {
+        const row = labelRow(name);
+        expect(row).toHaveStyle({ minHeight: 48 });
+        expect(row).toHaveTextContent(t(`notifications.switches.${name}`));
+      }
+    });
+
+    it('TG-880 leaves the row as it is on a phone, where hitSlop works', async () => {
+      await renderScreen();
+
+      expect(labelRow('events')).toBeNull();
     });
 
     it('TG-880 colours the thumb that is on also in the browser', async () => {
