@@ -368,3 +368,64 @@ async def test_tg859_deleting_post_cascades_likes_and_comments(
         ).scalar_one()
     assert likes_left == 0
     assert comments_left == 0
+
+
+async def test_tg859_get_by_id_reflects_liked_by_me_for_reader_id(
+    post_repo: SqlPostRepository,  # noqa: F811
+    like_repo: SqlPostLikeRepository,
+    user_repo: SqlUserRepository,  # noqa: F811
+) -> None:
+    """TG-859: get_by_id(post_id, reader_id=...) sets liked_by_me for that reader."""
+    author_user = await _create_test_user(
+        user_repo, f"post-{uuid.uuid4()}@test.cat", "Autora"
+    )
+    liker = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Liker")
+    other = await _create_test_user(user_repo, f"post-{uuid.uuid4()}@test.cat", "Other")
+    post = _approved_post(
+        author=PostAuthor(id=author_user.id, name=author_user.display_name),
+        event_id=None,
+    )
+    await post_repo.create(post)
+    await like_repo.add(post.id, liker.id)
+
+    for_liker = await post_repo.get_by_id(post.id, reader_id=liker.id)
+    for_other = await post_repo.get_by_id(post.id, reader_id=other.id)
+
+    assert for_liker is not None
+    assert (for_liker.likes_count, for_liker.liked_by_me) == (1, True)
+    assert for_other is not None
+    assert (for_other.likes_count, for_other.liked_by_me) == (1, False)
+
+
+async def test_tg859_idempotent_create_returns_liked_by_me_when_author_already_liked(
+    post_repo: SqlPostRepository,  # noqa: F811
+    like_repo: SqlPostLikeRepository,
+    user_repo: SqlUserRepository,  # noqa: F811
+) -> None:
+    """TG-859: idempotent create resend returns liked_by_me=True if author liked it."""
+    author_user = await _create_test_user(
+        user_repo, f"post-{uuid.uuid4()}@test.cat", "Autora"
+    )
+    author = PostAuthor(id=author_user.id, name=author_user.display_name)
+    client_id = uuid.uuid7()
+    first = Post.create(
+        event_id=None,
+        author=author,
+        text="Publicació idempotent",
+        client_id=client_id,
+        now=NOW,
+    ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
+    await post_repo.create(first)
+    await like_repo.add(first.id, author_user.id)
+
+    duplicate = Post.create(
+        event_id=None,
+        author=author,
+        text="Reenviament",
+        client_id=client_id,
+        now=NOW + timedelta(seconds=5),
+    )
+    returned = await post_repo.create(duplicate)
+
+    assert returned.id == first.id
+    assert (returned.likes_count, returned.liked_by_me) == (1, True)

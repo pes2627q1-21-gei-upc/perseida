@@ -16,7 +16,7 @@ from app.application.auth.errors import INVALID_SESSION
 from app.application.posts.photo_vote_service import PhotoVoteService
 from app.application.posts.post_interaction_service import PostInteractionService
 from app.application.posts.post_service import PostService
-from app.application.shared.error_codes import RATE_LIMITED
+from app.application.shared.error_codes import ACCOUNT_SUSPENDED, RATE_LIMITED
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
 from app.domain.posts.errors import (
@@ -32,7 +32,7 @@ from app.domain.posts.errors import (
 )
 from app.domain.posts.models import Post, PostAuthor, PostComment, PostEventTag
 from app.domain.shared.moderation import ModerationStatus
-from app.domain.users.models import User
+from app.domain.users.models import AccountStatus, User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
 from app.infrastructure.posts.dependencies import (
@@ -432,6 +432,21 @@ async def test_tg859_like_and_unlike_return_404_for_missing_or_unapproved_post()
             _assert_problem(res_unlike, 404, POST_NOT_FOUND)
 
 
+async def test_tg859_like_and_unlike_enforce_rate_limit() -> None:
+    """TG-859: POST/DELETE /api/posts/{id}/like return 429 RATE_LIMITED when denied."""
+    approved = _post(OTHER, status=ModerationStatus.APPROVED)
+    posts = FakePostRepository([approved])
+
+    async for http, headers in _client(posts, limiter=FakeRateLimiter(allowed=False)):
+        res_like = await http.post(f"/api/posts/{approved.id}/like", headers=headers)
+        _assert_problem(res_like, 429, RATE_LIMITED)
+
+        res_unlike = await http.delete(
+            f"/api/posts/{approved.id}/like", headers=headers
+        )
+        _assert_problem(res_unlike, 429, RATE_LIMITED)
+
+
 # --- POST /api/posts/{post_id}/comments (TG-859) ---
 
 
@@ -546,6 +561,17 @@ async def test_tg859_list_comments_paginates_and_handles_errors() -> None:
                 f"/api/posts/{target_id}/comments", headers=headers
             )
             _assert_problem(not_found, 404, POST_NOT_FOUND)
+
+
+async def test_tg859_list_comments_rejects_suspended_account() -> None:
+    """TG-859: GET /api/posts/{id}/comments rejects a suspended account (403)."""
+    approved = _post(OTHER, status=ModerationStatus.APPROVED)
+    posts = FakePostRepository([approved])
+    suspended = ME.model_copy(update={"status": AccountStatus.SUSPENDED})
+
+    async for http, headers in _client(posts, me=suspended):
+        res = await http.get(f"/api/posts/{approved.id}/comments", headers=headers)
+        _assert_problem(res, 403, ACCOUNT_SUSPENDED)
 
 
 # --- DELETE /api/posts/{post_id}/comments/{comment_id} (TG-859) ---

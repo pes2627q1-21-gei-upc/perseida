@@ -405,6 +405,49 @@ async def test_tg859_like_and_unlike_unapproved_post_raise_not_found(
     assert exc_unlike.value.code == POST_NOT_FOUND
 
 
+async def test_tg859_like_and_unlike_enforce_rate_limit(
+    post_repo: FakePostRepository,
+    like_repo: FakePostLikeRepository,
+    comment_repo: FakePostCommentRepository,
+) -> None:
+    """TG-859: like_post and unlike_post raise RATE_LIMITED when limiter denies."""
+    post = _make_post(status=ModerationStatus.APPROVED)
+    await post_repo.create(post)
+    service = PostInteractionService(
+        post_repo, like_repo, comment_repo, FakeRateLimiter(allowed=False)
+    )
+
+    with pytest.raises(RateLimitedError) as exc_like:
+        await service.like_post(post.id, AUTHOR_ID)
+    assert exc_like.value.code == RATE_LIMITED
+
+    with pytest.raises(RateLimitedError) as exc_unlike:
+        await service.unlike_post(post.id, AUTHOR_ID)
+    assert exc_unlike.value.code == RATE_LIMITED
+    assert like_repo.likes == {}
+
+
+async def test_tg859_like_and_unlike_fail_open_when_rate_limiter_unavailable(
+    post_repo: FakePostRepository,
+    like_repo: FakePostLikeRepository,
+    comment_repo: FakePostCommentRepository,
+) -> None:
+    """TG-859: like_post and unlike_post fail open if the rate limiter fails."""
+    post = _make_post(status=ModerationStatus.APPROVED)
+    await post_repo.create(post)
+    failing_limiter = FakeRateLimiter(fails=True)
+    service = PostInteractionService(
+        post_repo, like_repo, comment_repo, failing_limiter
+    )
+
+    liked = await service.like_post(post.id, AUTHOR_ID)
+    assert (liked.likes_count, liked.liked_by_me) == (1, True)
+
+    unliked = await service.unlike_post(post.id, AUTHOR_ID)
+    assert (unliked.likes_count, unliked.liked_by_me) == (0, False)
+    assert failing_limiter.hits == [AUTHOR_ID, AUTHOR_ID]
+
+
 # --- PostInteractionService: create_comment (TG-859) ---
 
 
