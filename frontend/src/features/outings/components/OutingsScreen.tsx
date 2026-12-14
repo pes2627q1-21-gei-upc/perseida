@@ -25,8 +25,12 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
   const rows = outings.data?.pages.flatMap((page) => page.outings);
 
   function create() {
-    if (eventId) router.push({ pathname: '/outings/new', params: { eventId } });
-    else router.push('/outings/new');
+    // `openedAt` tells the form, which stays mounted, to start again (TG-868).
+    const openedAt = String(Date.now());
+    router.push({
+      pathname: '/outings/new',
+      params: eventId ? { eventId, openedAt } : { openedAt },
+    });
   }
 
   return (

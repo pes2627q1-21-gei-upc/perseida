@@ -177,7 +177,7 @@ Rutes `/(app)/outings` (les meves) i `/(app)/outings?eventId=` (les d'un esdeven
 - **Estat buit** (`OutingsStatus`, dins `OutingsScreen`): al mateix panell hi ha la invitació («Crea la teva primera sortida», o la primera sortida de l'esdeveniment) amb `typography.title` i, a sota, un botó rodó amb la icona `Plus` (TG-906, TG-907; disseny de l'autora de la PR, 14/12/2026).
 - **Botó:** `GelIconButton` amb `large`: cercle de `touch.large` = 96 i icona `iconSizes.lg`. El nom accessible continua sent «Crea una sortida». La brillantor del gel s'acaba abans de la icona, de manera que no cal cap excepció de contrast.
 - **Vidre tenyit:** els dos panells de crear usen `GlassPanel` amb `action` (`surface.glassAction`, vora `gel.rim`), tan opac com el vidre del tema, per distingir-se de les targetes.
-- **Formularis:** el layout de pestanyes manté muntades les pantalles de crear i editar; `useVisit` remunta `OutingForm` cada cop que s'hi torna, perquè no conservi el que s'havia escrit abans.
+- **Formularis:** el layout de pestanyes manté muntades les pantalles de crear i editar. Qui obre el formulari hi passa `openedAt`, que fa de `key` d'`OutingForm`: comença de nou quan s'obre, però conserva el que s'havia escrit si s'hi torna des d'una altra pantalla.
 - **Amb sortides**, la llista s'encapçala amb `NewOutingBar`: una barra de vidre, polsable sencera, amb «Crea una sortida» i un cercle amb `+`. Es desplaça amb la llista (capçalera de `OutingList`) i substitueix el botó del peu.
 
 ## Punts de trobada (TG-352)

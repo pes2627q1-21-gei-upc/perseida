@@ -52,3 +52,7 @@ Traçabilitat: el commit `88aaaa63` porta el prefix TG-907, però també impleme
 L'autora de la PR, després de provar-ho al web, va demanar un altre disseny per a l'estat buit: invitació «Crea la teva primera sortida» i un botó rodó gran amb `+`. Substitueix el botó allargat i **deixa sense efecte** el `GelButton` amb `large` i l'excepció de contrast descrits més amunt (tots dos eliminats). Detall a [[frontend]], secció «Sortides: botó de crear i estat buit (TG-868)».
 
 També a petició seva, amb sortides el botó del peu passa a ser una barra al capdamunt de la llista (`NewOutingBar`).
+
+## Canvi posterior: review de la PR 328
+
+La review va detectar que `useVisit` esborrava el formulari en tornar-hi des d'una altra pantalla (l'avís de pendents o un recordatori). Ara qui obre el formulari hi passa `openedAt` i només llavors es reinicia; `useVisit` s'ha eliminat. Detall a [[2026-12-14-tg-868-formulari-conserva-dades]].

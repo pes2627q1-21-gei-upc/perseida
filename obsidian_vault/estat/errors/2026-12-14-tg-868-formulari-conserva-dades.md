@@ -24,8 +24,10 @@ Les rutes ocultes del layout de pestanyes continuen muntades en sortir-ne, i `us
 
 ## Correcció i test
 
-`useVisit` canvia la `key` d'`OutingForm` cada cop que la pantalla guanya el focus. Test: «the outing forms on coming back» a `OutingFormScreens.test.tsx`.
+Qui obre el formulari hi passa `openedAt`, que fa de `key` d'`OutingForm`: només comença de nou quan s'obre. Tests: «the outing forms of a screen kept mounted» a `OutingFormScreens.test.tsx`.
+
+La primera correcció remuntava el formulari cada cop que la pantalla guanyava el focus. La review de la PR va detectar que així es perdia el que s'havia escrit en tornar d'una altra pantalla (l'avís de pendents o un recordatori).
 
 ## Lliçó
 
-En aquest layout, cap pantalla amb estat local no es pot donar per nova en tornar-hi: cal reiniciar-lo en guanyar el focus i provar-ho.
+En aquest layout, cap pantalla amb estat local no es pot donar per nova en tornar-hi. Guanyar el focus no vol dir obrir de nou: el reinici l'ha de demanar qui obre la pantalla.

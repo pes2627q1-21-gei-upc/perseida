@@ -3,19 +3,20 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useOuting, useUpdateOuting } from '../hooks/useOutings';
-import { useVisit } from '../hooks/useVisit';
 import { type OutingFormValues, outingToValues, toChanges } from '../outingForm';
 import { OutingForm } from './OutingForm';
 import { OutingsFrame, ScrollColumn } from './OutingsFrame';
 import { OutingsStatus } from './OutingsStatus';
 
-/** Edit an outing (TG-629): the form with its values; only what changed is sent. */
-export function EditOutingScreen({ id }: { id: string }) {
+/**
+ * Edit an outing (TG-629): the form with its values; only what changed is sent. `openedAt`
+ * changes each time it is opened, so the form starts again from the saved values (TG-868).
+ */
+export function EditOutingScreen({ id, openedAt }: { id: string; openedAt?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const outing = useOuting(id);
   const update = useUpdateOuting(id);
-  const visit = useVisit();
   const initial = useMemo(
     () => (outing.data ? outingToValues(outing.data) : undefined),
     [outing.data],
@@ -41,7 +42,7 @@ export function EditOutingScreen({ id }: { id: string }) {
         <>
           {initial && (
             <ScrollColumn topInset={topInset}>
-              <OutingForm key={`${id}-${visit}`} initial={initial} editing onSubmit={submit} />
+              <OutingForm key={`${id}-${openedAt}`} initial={initial} editing onSubmit={submit} />
             </ScrollColumn>
           )}
           {outing.isPending && <OutingsStatus state="loading" />}
