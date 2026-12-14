@@ -145,6 +145,9 @@ export function ProfileScreen() {
                     {data.display_name ?? data.email}
                   </Text>
 
+                  {/* The followers and the followed, with the way to their lists (TG-62). */}
+                  <FollowCounts userId={data.id} />
+
                   {data.display_name ? <Text style={styles.email}>{data.email}</Text> : null}
 
                   {memberSince ? (
@@ -171,9 +174,6 @@ export function ProfileScreen() {
 
               {/* Only the badges already unlocked: progress and locked ones are in «Fites» (TG-861). */}
               <AchievementsSection withViewMore={false} />
-
-              {/* The followers and the followed, with the way to their lists (TG-62). */}
-              <FollowCountsSection userId={data.id} />
 
               <View style={styles.logout}>
                 <QuietButton
@@ -203,7 +203,7 @@ export function ProfileScreen() {
  * while the counters are not known (never a false zero) or if they fail: the rest of the profile
  * stays as it is.
  */
-function FollowCountsSection({ userId }: { userId: string }) {
+function FollowCounts({ userId }: { userId: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -217,22 +217,20 @@ function FollowCountsSection({ userId }: { userId: string }) {
   ] as const;
 
   return (
-    <GlassPanel>
-      <View style={styles.countLinks}>
-        {links.map(({ tab, text }) => (
-          <Pressable
-            key={tab}
-            accessibilityRole="link"
-            accessibilityLabel={text}
-            onPress={() => router.push({ pathname: '/follows/[id]', params: { id: userId, tab } })}
-            style={styles.countLink}
-          >
-            {/* Underlined, so it is not told apart from the plain text by colour alone. */}
-            <Text style={styles.countText}>{text}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </GlassPanel>
+    <View style={styles.countLinks}>
+      {links.map(({ tab, text }) => (
+        <Pressable
+          key={tab}
+          accessibilityRole="link"
+          accessibilityLabel={text}
+          onPress={() => router.push({ pathname: '/follows/[id]', params: { id: userId, tab } })}
+          style={styles.countLink}
+        >
+          {/* Underlined, so it is not told apart from the plain text by colour alone. */}
+          <Text style={styles.countText}>{text}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -301,7 +299,7 @@ function createStyles({ colors, radii, spacing, typography }: Theme) {
       color: colors.text.primary,
       textDecorationLine: 'underline',
     },
-    logout: { ...centered, marginTop: spacing.sm },
+    logout: { ...centered, gap: spacing.sm, marginTop: spacing.sm },
   });
 }
 // Stryker restore all
