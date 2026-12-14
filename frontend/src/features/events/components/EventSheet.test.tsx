@@ -23,6 +23,7 @@ import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
 import { colors } from '../../../shared/theme/colors';
+import { readingMaxWidth, touch } from '../../../shared/theme';
 import { storyKeys } from '../../stories/hooks/useStories';
 import { exportEventCalendar } from '../api/calendar';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
@@ -275,6 +276,14 @@ describe('EventSheet', () => {
     expect(style.maxHeight).toBeUndefined();
   });
 
+  it('on wide screens uses a bounded share of the available width beside the list or map (TG-866)', async () => {
+    await renderSheet(launch, jest.fn(), true);
+
+    const panel = StyleSheet.flatten(screen.getByTestId('event-sheet-side').props.style);
+    expect(panel.width).toBe('50%');
+    expect(panel.maxWidth).toBe(readingMaxWidth);
+  });
+
   it('on phones caps the content of the sheet at a share of the screen, without filling it', async () => {
     await renderSheet(launch);
 
@@ -386,6 +395,49 @@ describe('EventSheet', () => {
     await unmount();
     expect(remove).toHaveBeenCalled();
   });
+});
+
+describe('EventSheet visible actions (TG-866)', () => {
+  it.each([false, true])(
+    'keeps calendar and event destination actions accessible and distinct on %s layout',
+    async (side) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      await render(
+        <QueryClientProvider client={client}>
+          <SafeAreaProvider initialMetrics={SAFE_AREA}>
+            <EventSheet
+              event={launch}
+              onClose={jest.fn()}
+              side={side}
+              onShowOutings={jest.fn()}
+              onShowMeetingPoints={jest.fn()}
+              onShowZones={jest.fn()}
+              onShowDetails={jest.fn()}
+            />
+          </SafeAreaProvider>
+        </QueryClientProvider>,
+      );
+
+      const labels = [
+        i18n.t('events.calendar.add'),
+        i18n.t('events.sheet.outings'),
+        i18n.t('events.sheet.meetingPoints'),
+        i18n.t('events.sheet.zones'),
+        i18n.t('events.sheet.details'),
+      ];
+      for (const label of labels) {
+        const button = screen.getByRole('button', { name: label });
+        const style = StyleSheet.flatten(
+          typeof button.props.style === 'function'
+            ? button.props.style({ pressed: false })
+            : button.props.style,
+        );
+        expect(style.minHeight).toBeGreaterThanOrEqual(touch.min);
+        expect(style.backgroundColor).toBe(colors.dia.surface.onGlass);
+        expect(style.borderColor).toBe(colors.dia.text.primary);
+      }
+    },
+  );
 });
 
 // TG-352 criterion 4: from the summary of an event to the places recommended for it.
