@@ -17,6 +17,7 @@ import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { mockUserProfile } from '../../../../__mocks__/profile';
 import { spacing } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
+import { directChatKeys } from '../../direct-chat/keys';
 import { ChatRoomsScreen } from './ChatRoomsScreen';
 
 const mockRouter = {
@@ -98,6 +99,14 @@ async function readAgain() {
   await act(async () => {
     await client.invalidateQueries();
   });
+}
+
+/** From now on the requests to `path` stay on their way. */
+function leaveUnanswered(path: string) {
+  const answered = fetchSpy.getMockImplementation()!;
+  fetchSpy.mockImplementation((input) =>
+    new URL((input as Request).url).pathname === path ? pending.neverAnswered() : answered(input),
+  );
 }
 
 function roomIds() {
@@ -632,6 +641,10 @@ const conversation = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('ChatRoomsScreen, the private chats in the same list (TG-865)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
   it('lists them among the group chats, newest message first, with the name of the other', async () => {
     answers[ROOMS] = () =>
       jsonResponse([
@@ -696,12 +709,7 @@ describe('ChatRoomsScreen, the private chats in the same list (TG-865)', () => {
   });
 
   it('waits for the private chats, so that the rows do not move under the finger', async () => {
-    const answered = fetchSpy.getMockImplementation()!;
-    fetchSpy.mockImplementation((input) =>
-      new URL((input as Request).url).pathname === CONVERSATIONS
-        ? pending.neverAnswered()
-        : answered(input),
-    );
+    leaveUnanswered(CONVERSATIONS);
 
     await renderScreen();
     await waitFor(() => expect(requestsTo(ROOMS)).toHaveLength(1));
@@ -721,6 +729,41 @@ describe('ChatRoomsScreen, the private chats in the same list (TG-865)', () => {
 
     expect(await screen.findByText('Laia')).toBeOnTheScreen();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // Review de la PR #318: while it is asked again a query without data has no error either.
+  it.each([
+    ['the private chats are', CONVERSATIONS],
+    ['who is signed in is', ME],
+  ])('keeps the group chats on screen while %s asked for again', async (_, path) => {
+    answers[path] = () => problemResponse(503, 'DATABASE_UNAVAILABLE');
+    await renderScreen();
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    leaveUnanswered(path);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+    // The alert goes away once it is being read again.
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Carregant sales de xat')).toBeNull();
+  });
+
+  it('keeps the group chats on screen without connection, and while it comes back', async () => {
+    await renderScreen();
+    await screen.findByText('Leonids');
+    await screen.unmount();
+    client.removeQueries({ queryKey: directChatKeys.conversations });
+    await setConnection(false);
+    await renderScreen();
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    leaveUnanswered(CONVERSATIONS);
+
+    await setConnection(true);
+    // The alert goes away once they are being read again.
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
   });
 
   it('asks again who is signed in when that is what failed', async () => {
