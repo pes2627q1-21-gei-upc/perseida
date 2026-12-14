@@ -173,10 +173,10 @@ describe('the executor of chat.message (TG-792, PR 4)', () => {
     );
   });
 
-  it('X6 allows 3 attempts at most and invalidates no query after a message', () => {
+  it('X6 allows 3 attempts at most and reads the chat list again after a message (TG-865)', () => {
     const executor = registeredExecutor('chat.message');
 
     expect(executor.maxAttempts).toBe(3);
-    expect(executor.invalidates(entryOf())).toEqual([]);
+    expect(executor.invalidates(entryOf())).toEqual([['chat', 'rooms']]);
   });
 });

@@ -29,7 +29,7 @@ export default function MinigameRoute() {
       opponentName={name}
       onBack={() => {
         if (router.canGoBack()) router.back();
-        else router.replace('/chat/direct');
+        else router.replace('/chat');
       }}
     />
   );
