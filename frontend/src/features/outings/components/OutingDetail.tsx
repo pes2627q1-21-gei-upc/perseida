@@ -54,9 +54,7 @@ function DetailRow({
           textStyle={[typography.body, { color: colors.text.primary }]}
         />
       </View>
-      {note ? (
-        <Text style={[typography.caption, { color: colors.text.secondary }]}>{note}</Text>
-      ) : null}
+      {note ? <Text style={[typography.body, { color: colors.text.primary }]}>{note}</Text> : null}
     </View>
   );
 }
