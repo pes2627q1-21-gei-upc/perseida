@@ -54,11 +54,28 @@ jest.mock('react-native-webview', () => {
   return { WebView: (props: object) => createElement(View, props) };
 });
 
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getCurrentPositionAsync: jest.fn(async () => ({
+    coords: { latitude: 41.3874, longitude: 2.1686 },
+    timestamp: 0,
+  })),
+  getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+}));
+
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 const MAP_LABEL = 'Mapa dels esdeveniments amb ubicació';
+const SECOND_LAUNCH = {
+  ...launchEvent,
+  id: '01a19288-a3f6-7576-a37b-8926ca81b8ff',
+  title: 'Second launch',
+  starts_at: '2026-12-20T21:15:00Z',
+  ends_at: '2026-12-20T23:45:00Z',
+  location: { latitude: 40.7128, longitude: -74.006 },
+};
 
 let client: QueryClient;
 const pending = pendingResponses();
@@ -80,15 +97,42 @@ function urlOf(input: RequestInfo | URL): URL {
 type Route = () => Response | Promise<Response>;
 
 /** By default: the Leonids are active, and a launch and the full moon are upcoming. */
-function mockEventsApi(routes: { active?: Route; upcoming?: Route } = {}): jest.SpyInstance {
+function mockEventsApi(
+  routes: {
+    active?: Route;
+    upcoming?: Route;
+    search?: Route;
+    subscriptions?: Route;
+    outings?: Route;
+  } = {},
+): jest.SpyInstance {
   const active = routes.active ?? (() => jsonResponse([meteorShowerEvent]));
   const upcoming = routes.upcoming ?? (() => jsonResponse([launchEvent, lunarEvent]));
-  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const { pathname } = urlOf(input);
+  const search =
+    routes.search ?? (() => jsonResponse([meteorShowerEvent, launchEvent, lunarEvent]));
+  const subscriptions = routes.subscriptions ?? (() => jsonResponse([]));
+  const outings = routes.outings ?? (() => jsonResponse(outingPage([])));
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = urlOf(input);
+    const { pathname } = url;
     if (pathname === '/api/events/active') return active();
     if (pathname === '/api/events/upcoming') return upcoming();
+    if (pathname === '/api/events') return search();
+    if (pathname === '/api/me/subscriptions') return subscriptions();
+    if (pathname === '/api/outings') return outings();
+    if (/^\/api\/events\/[^/]+\/subscription$/.test(pathname)) {
+      const method =
+        typeof input === 'object' && 'method' in input ? input.method : (init?.method ?? 'GET');
+      return new Response(null, { status: method === 'DELETE' ? 204 : 201 });
+    }
     throw new Error(`unexpected request to ${pathname}`);
   });
+}
+
+function searchUrls(spy: jest.SpyInstance): URL[] {
+  return spy.mock.calls
+    .map(([input]) => urlOf(input))
+    .filter((url) => url.pathname === '/api/events');
 }
 
 /** The alerts of the status over the map, not the warning in the controls (TG-646). */
@@ -132,17 +176,19 @@ async function waitForMapHtml(ready: (html: string) => boolean): Promise<string>
   return html;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   mockRouter.canGoBack.mockReturnValue(true);
   mockWide = false;
   mockFocused = true;
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockEventsApi();
 });
 
 afterEach(async () => {
   await pending.release();
   client.clear();
+  await clearTokens();
   jest.clearAllMocks();
   jest.restoreAllMocks();
 });
@@ -181,6 +227,109 @@ describe('Events map screen', () => {
     await renderScreen();
 
     expect(screen.getByRole('radio', { name: 'Tots', checked: true })).toBeTruthy();
+  });
+
+  it('TG-867 keeps advanced filters collapsed and exposes their expanded state', async () => {
+    await renderScreen();
+
+    const toggle = screen.getByRole('button', { name: i18n.t('events.search.mapFilters') });
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    expect(screen.queryByRole('group', { name: i18n.t('events.search.categories') })).toBeNull();
+
+    await fireEvent.press(toggle);
+
+    const expandedToggle = screen.getByRole('button', {
+      name: i18n.t('events.search.mapFilters'),
+    });
+    expect(expandedToggle.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(expandedToggle.props['aria-expanded']).toBe(true);
+    expect(screen.getByRole('group', { name: i18n.t('events.search.categories') })).toBeTruthy();
+    expect(
+      screen.getByRole('radiogroup', { name: i18n.t('events.search.range.label') }),
+    ).toBeTruthy();
+    expect(screen.getByRole('switch', { name: i18n.t('events.search.near.label') })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: i18n.t('events.search.favorites') })).toBeTruthy();
+  });
+
+  it('TG-867 combines category, date, distance and Favorites on the map', async () => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi({
+      search: () => jsonResponse([launchEvent, SECOND_LAUNCH]),
+      subscriptions: () => jsonResponse([launchEvent]),
+    });
+    await renderScreen();
+    await waitForMapHtml(
+      (html) => html.includes(launchEvent.id) && html.includes(SECOND_LAUNCH.id),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.category.launch') }));
+    await fireEvent.press(screen.getByRole('radio', { name: i18n.t('events.search.range.days7') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+
+    await waitFor(() => {
+      const requests = searchUrls(spy);
+      expect(requests.length).toBeGreaterThan(0);
+      const query = requests[requests.length - 1].searchParams;
+      expect(query.getAll('category')).toEqual(['launch']);
+      expect(query.get('from')).toBe(new Date().toISOString().slice(0, 10));
+      const to = new Date();
+      to.setUTCDate(to.getUTCDate() + 7);
+      expect(query.get('to')).toBe(to.toISOString().slice(0, 10));
+      expect(query.get('lat')).toBe('41.3874');
+      expect(query.get('lon')).toBe('2.1686');
+    });
+
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.favorites') }),
+      'valueChange',
+      true,
+    );
+
+    const html = await waitForMapHtml(
+      (page) => page.includes(launchEvent.id) && !page.includes(SECOND_LAUNCH.id),
+    );
+    expect(html).toContain(launchEvent.id);
+  });
+
+  it('TG-867 shows the filtered empty state when Favorites has no matching events', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ subscriptions: () => jsonResponse([]) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.favorites') }),
+      'valueChange',
+      true,
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.empty'))).toBeTruthy();
+  });
+
+  it('TG-867 keeps Favorites unavailable while subscriptions are loading', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ subscriptions: () => new Promise<Response>(() => undefined) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.favorites') }).props.disabled,
+    ).toBe(true);
+  });
+
+  it('TG-867 shows a retryable notice when subscriptions fail', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ subscriptions: () => problemResponse(500, 'INTERNAL_ERROR') });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    expect(await screen.findByText(i18n.t('events.subscription.unavailable'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: i18n.t('events.retry') })).toBeTruthy();
   });
 
   it('shows only the active events with the Active filter (criterion 2)', async () => {
