@@ -8,6 +8,7 @@ from app.application.posts.photo_vote_service import PhotoVoteService
 from app.application.posts.post_service import PostService
 from app.domain.posts.ports import PhotoVoteNotifier
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
+from app.infrastructure.direct_chat.repository import SqlUserBlockRepository
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.images.image_store import LocalImageStore
 from app.infrastructure.notifications.repository import (
@@ -70,6 +71,7 @@ def get_photo_vote_notifier(conn: HTTPConnection) -> PhotoVoteNotifier | None:
         push_service,
         SqlUserRepository(factory),
         SqlNotificationPreferenceRepository(factory),
+        SqlUserBlockRepository(factory),
     )
 
 

@@ -21,6 +21,7 @@ TG-864 demana avisar quan algú et segueix, quan et voten una foto i quan hi ha 
 - El push s'envia **després de respondre** (`BackgroundTasks`), amb `SocialPush` (`infrastructure/notifications/social_push.py`): mira l'interruptor del destinatari, escriu en el seu idioma i és **best effort**, sense reintents.
 - **Seguidor:** només quan el seguiment és nou. Deixar de seguir i tornar a seguir avisa una altra vegada.
 - **Vot:** només quan el vot canvia: és nou o passa a una altra foto. El mateix vot rebut dues vegades no avisa; retirar-lo i tornar-lo a posar sí.
+- **Bloqueig:** un vot d'algú que l'autor té bloquejat no l'avisa (el vot sí que compta). Si no es pot consultar el bloqueig, tampoc s'envia. El seguiment no cal filtrar-lo: un bloqueig ja l'impedeix.
 - `data`: `{type: new_follower, user_id}` i `{type: photo_vote, event_id}`.
 
 ### Imatge del dia
