@@ -16,13 +16,13 @@ Botó per tornar enrere a les seccions, sortida discreta i selector d'idioma nom
 
 ## Què s'ha fet
 
-- TG-914: botó amb fletxa i text a la barra del panell; es treu el de Supervisió.
+- TG-914: botó només amb fletxa a la barra del panell; es treu el de Supervisió.
 - TG-915: sortida només amb icona a baix a la dreta i selector d'idioma, només a `/panel`.
 - Comprovat al navegador a 360 px i 1280 px amb l'API simulada.
 
 ## Decisions preses
 
-Cap ADR. El botó de tornar va a la capçalera, amb fletxa i text (aprovat per la Raquel).
+Cap ADR. El botó de tornar va a la capçalera, només amb la fletxa (demanat per la Raquel després de provar-ho).
 
 ## Canvis al vault
 

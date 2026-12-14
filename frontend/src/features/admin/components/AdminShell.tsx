@@ -69,6 +69,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <View style={styles.bar}>
               {!isHome && (
                 <QuietButton
+                  iconOnly
                   label={t('admin.topBar.backHome')}
                   onPress={() => router.push('/panel')}
                   icon={
