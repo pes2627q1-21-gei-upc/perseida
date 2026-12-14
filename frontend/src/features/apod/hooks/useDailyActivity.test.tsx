@@ -23,8 +23,8 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function focus() {
-  act(() => mockFocus?.());
+async function focus() {
+  await act(async () => mockFocus?.());
 }
 
 beforeEach(() => {
@@ -40,10 +40,10 @@ afterEach(() => {
 describe('useDailyActivity (TG-862)', () => {
   it('counts the day every time the image of the day gains focus', async () => {
     register.mockResolvedValue(true);
-    renderHook(() => useDailyActivity(), { wrapper });
+    await renderHook(() => useDailyActivity(), { wrapper });
 
-    focus();
-    focus();
+    await focus();
+    await focus();
 
     await waitFor(() => expect(register).toHaveBeenCalledTimes(2));
   });
@@ -51,9 +51,9 @@ describe('useDailyActivity (TG-862)', () => {
   it('refreshes the achievements, so the profile still mounted in the tabs shows them', async () => {
     register.mockResolvedValue(true);
     const invalidate = jest.spyOn(client, 'invalidateQueries');
-    renderHook(() => useDailyActivity(), { wrapper });
+    await renderHook(() => useDailyActivity(), { wrapper });
 
-    focus();
+    await focus();
 
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({ queryKey: achievementKeys.mine() }),
@@ -63,9 +63,9 @@ describe('useDailyActivity (TG-862)', () => {
   it('leaves the achievements alone when nothing was counted (no session)', async () => {
     register.mockResolvedValue(false);
     const invalidate = jest.spyOn(client, 'invalidateQueries');
-    renderHook(() => useDailyActivity(), { wrapper });
+    await renderHook(() => useDailyActivity(), { wrapper });
 
-    focus();
+    await focus();
 
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
     await act(async () => {});
@@ -75,9 +75,9 @@ describe('useDailyActivity (TG-862)', () => {
   it('does not break the screen when the day cannot be counted (offline, 5xx)', async () => {
     register.mockRejectedValue(new Error('offline'));
     const invalidate = jest.spyOn(client, 'invalidateQueries');
-    renderHook(() => useDailyActivity(), { wrapper });
+    await renderHook(() => useDailyActivity(), { wrapper });
 
-    focus();
+    await focus();
 
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
     await act(async () => {});
