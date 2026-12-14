@@ -40,9 +40,15 @@ Decisions acordades amb la persona responsable (sense ADR nova; segueixen [[0018
 - [[model-de-domini]] (`obsidian_vault/arquitectura/model-de-domini.md`): actualitzada la secció de `Post` (`event_id` opcional `0..1`, `PostEventTag`) i documentades les taules/entitats `post_likes` i `post_comments`.
 - [[api]] (`obsidian_vault/arquitectura/components/api.md`): documentats els nous endpoints de TG-859, els camps nous de `PostResponse`, sessió obligatòria, visibilitat de moderació, rate limiting d'escriptura i RFC 9457.
 
+## CI en vermell després de les reviews (PR #319)
+
+- Els jobs `backend`, `e2e-admin` i `sonar` fallaven per dos heads d'Alembic després que `develop` rebés TG-862: vegeu [[2026-12-14-tg-859-dos-heads-en-avancar-develop]].
+- S'ha fusionat `origin/develop` a la branca i `f8b4e2a1c9d3` penja ara de `e4b7c2d9f150`.
+- Verificat en local: `ruff`, `mypy`, `lint-imports`, `bandit`, 7312 tests (cobertura 99,49 %), `diff-cover` 98 %, `mutmut` 90,51 %, Playwright d'admin 10/10 i `pnpm typecheck`.
+
 ## Pendent / següents passos
 
-- [ ] Obrir la PR cap a `develop` i sol·licitar revisió d'una altra persona.
+- [x] Obrir la PR cap a `develop` i sol·licitar revisió d'una altra persona.
 - [ ] Verificar la CI i SonarQube en verd.
 - [ ] Fusionar la PR a `develop`.
 - [ ] Tancar la US TG-859 i les subtasques `#897–#901` a Taiga.
