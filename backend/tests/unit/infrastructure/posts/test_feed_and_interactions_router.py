@@ -303,6 +303,19 @@ async def test_tg859_post_feed_error_paths() -> None:
         _assert_problem(oversized, 413, IMAGE_TOO_LARGE)
 
 
+async def test_tg859_create_post_returns_429_when_rate_limited() -> None:
+    """TG-859: POST /api/posts returns 429 RATE_LIMITED (RFC 9457) when denied."""
+    posts = FakePostRepository()
+    async for http, headers in _client(posts, limiter=FakeRateLimiter(allowed=False)):
+        res = await http.post(
+            "/api/posts",
+            headers=headers,
+            json={"text": "Massa publicacions"},
+        )
+        _assert_problem(res, 429, RATE_LIMITED)
+    assert posts.posts == {}
+
+
 # --- GET /api/posts (TG-859) ---
 
 

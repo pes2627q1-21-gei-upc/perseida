@@ -225,6 +225,47 @@ async def test_tg859_create_post_with_missing_event_id_still_raises_not_found(
     assert event_lookup.calls == [missing]
 
 
+async def test_tg859_create_post_enforces_write_rate_limit(
+    post_repo: FakePostRepository,
+    event_lookup: SpyEventLookup,
+    images: FakeImageStore,
+) -> None:
+    """TG-859: create_post enforces PostWriteRateLimiter before saving or looking up."""
+    denied_limiter = FakeRateLimiter(allowed=False)
+    service = PostService(post_repo, event_lookup, denied_limiter, images)
+
+    with pytest.raises(RateLimitedError) as exc:
+        await service.create_post(
+            event_id=None,
+            author=AUTHOR,
+            text="Publicació bloquejada pel rate limit",
+        )
+
+    assert exc.value.code == RATE_LIMITED
+    assert denied_limiter.hits == [AUTHOR_ID]
+    assert post_repo.posts == {}
+    assert event_lookup.calls == []
+
+
+async def test_tg859_create_post_fails_open_when_rate_limiter_unavailable(
+    post_repo: FakePostRepository,
+    event_lookup: SpyEventLookup,
+    images: FakeImageStore,
+) -> None:
+    """TG-859: create_post fails open when the rate limiter fails."""
+    failing_limiter = FakeRateLimiter(fails=True)
+    service = PostService(post_repo, event_lookup, failing_limiter, images)
+
+    post = await service.create_post(
+        event_id=None,
+        author=AUTHOR,
+        text="Publicació permesa amb limiter caigut",
+    )
+
+    assert failing_limiter.hits == [AUTHOR_ID]
+    assert post.id in post_repo.posts
+
+
 # --- PostService.list_feed (TG-859) ---
 
 
