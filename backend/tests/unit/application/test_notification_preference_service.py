@@ -12,14 +12,12 @@ from app.domain.notifications.models import (
     NotificationCategory,
     NotificationPreference,
 )
-from app.domain.shared.location import Location
 from tests.fakes.notifications import FakeNotificationPreferenceRepository
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 LATER = NOW + timedelta(hours=3)
 ME = uuid.UUID("01a1bd9a-0000-7000-8000-000000000001")
 OTHER = uuid.UUID("01a1bd9a-0000-7000-8000-000000000002")
-BARCELONA = Location(latitude=41.3874, longitude=2.1686)
 
 
 def _service(
@@ -33,14 +31,12 @@ def _stored(user_id: uuid.UUID = ME) -> NotificationPreference:
         user_id=user_id,
         categories=[NotificationCategory.LUNAR],
         lead_times=[LeadTime.SEVEN_DAYS],
-        location=BARCELONA,
-        radius_km=50,
         now=NOW,
     )
 
 
 async def test_tg74_get_without_a_stored_preference_returns_the_defaults() -> None:
-    # TG-74: sense fila, totes les categories, 1 dia abans, sense ubicació
+    # TG-74: sense fila, totes les categories, 1 dia abans (TG-875: tot activat)
     repository = FakeNotificationPreferenceRepository()
 
     preference = await _service(repository).get(ME)
@@ -48,8 +44,8 @@ async def test_tg74_get_without_a_stored_preference_returns_the_defaults() -> No
     assert preference.user_id == ME
     assert set(preference.categories) == set(NotificationCategory)
     assert preference.lead_times == (LeadTime.ONE_DAY,)
-    assert preference.location is None
-    assert preference.radius_km is None
+    assert preference.new_followers is True
+    assert preference.direct_messages is True
 
 
 async def test_tg74_get_without_a_stored_preference_saves_nothing() -> None:
@@ -85,8 +81,7 @@ async def test_tg74_replace_creates_the_preference_when_there_is_none() -> None:
         ME,
         categories=[NotificationCategory.SOLAR, NotificationCategory.LAUNCH],
         lead_times=[LeadTime.ONE_HOUR],
-        location=BARCELONA,
-        radius_km=30,
+        photo_votes=False,
     )
 
     assert preference.user_id == ME
@@ -95,8 +90,8 @@ async def test_tg74_replace_creates_the_preference_when_there_is_none() -> None:
         NotificationCategory.LAUNCH,
     )
     assert preference.lead_times == (LeadTime.ONE_HOUR,)
-    assert preference.location == BARCELONA
-    assert preference.radius_km == 30
+    assert preference.photo_votes is False
+    assert preference.daily_image is True
     assert preference.created_at == NOW
     assert preference.updated_at == NOW
     assert repository.saved == [preference]
@@ -113,8 +108,6 @@ async def test_tg74_replace_replaces_the_existing_one_keeping_id_and_created_at(
         ME,
         categories=[NotificationCategory.METEOR_SHOWER],
         lead_times=[LeadTime.ONE_DAY, LeadTime.ONE_HOUR],
-        location=None,
-        radius_km=None,
     )
 
     assert preference.id == existing.id
@@ -124,8 +117,6 @@ async def test_tg74_replace_replaces_the_existing_one_keeping_id_and_created_at(
     # PUT semantics: nothing of the old one is merged
     assert preference.categories == (NotificationCategory.METEOR_SHOWER,)
     assert preference.lead_times == (LeadTime.ONE_DAY, LeadTime.ONE_HOUR)
-    assert preference.location is None
-    assert preference.radius_km is None
     assert repository.saved == [preference]
     assert repository.preferences[ME] == preference
 
@@ -135,8 +126,7 @@ async def test_tg74_replace_is_idempotent() -> None:
     values: dict[str, Any] = {
         "categories": [NotificationCategory.LUNAR],
         "lead_times": [LeadTime.SEVEN_DAYS],
-        "location": BARCELONA,
-        "radius_km": 10,
+        "daily_image": False,
     }
 
     first = await _service(repository).replace(ME, **values)
@@ -153,9 +143,7 @@ async def test_tg74_replace_accepts_no_categories_and_no_lead_times() -> None:
     # Sense categories, les notificacions queden apagades
     repository = FakeNotificationPreferenceRepository(_stored())
 
-    preference = await _service(repository).replace(
-        ME, categories=[], lead_times=[], location=None, radius_km=None
-    )
+    preference = await _service(repository).replace(ME, categories=[], lead_times=[])
 
     assert preference.categories == ()
     assert preference.lead_times == ()
@@ -170,8 +158,20 @@ async def test_tg74_replace_only_touches_the_preference_of_that_user() -> None:
         ME,
         categories=[NotificationCategory.LUNAR],
         lead_times=[LeadTime.ONE_DAY],
-        location=None,
-        radius_km=None,
     )
 
     assert repository.preferences[OTHER] == other
+
+
+async def test_tg875_replace_keeps_the_switches_that_are_not_given() -> None:
+    repository = FakeNotificationPreferenceRepository()
+    await _service(repository).replace(
+        ME, categories=[], lead_times=[], new_followers=False, direct_messages=False
+    )
+
+    preference = await _service(repository, at=LATER).replace(
+        ME, categories=[], lead_times=[], direct_messages=True
+    )
+
+    assert preference.new_followers is False
+    assert preference.direct_messages is True

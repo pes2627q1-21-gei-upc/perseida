@@ -4,6 +4,7 @@ setting, its registration and the env templates that document the setting."""
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import cast
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import ValidationError
@@ -66,6 +67,7 @@ def _register(
         scheduler,
         cast(EventNotificationService, notifications),
         cast(StoryService, stories),
+        daily_image=MagicMock(),
         interval_seconds=90,
         stories_purge_interval_seconds=purge_seconds,
     )
@@ -109,6 +111,7 @@ def test_tg840_register_jobs_adds_the_purge_job_with_its_interval() -> None:
     assert {name: seconds for name, (_, seconds) in scheduler.jobs.items()} == {
         "event-notifications": 90,
         "stories-purge": 600,
+        "daily-image": 90,
     }
 
 

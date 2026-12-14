@@ -1,14 +1,14 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import ClassVar
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
-    Double,
     ForeignKey,
-    Integer,
     Table,
     Text,
     UniqueConstraint,
@@ -23,12 +23,13 @@ def _timestamptz_now() -> Column[datetime]:
     return Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
 
+def _switch() -> Column[bool]:
+    return Column(Boolean(), nullable=False, server_default=text("true"))
+
+
 class NotificationPreferenceRow(SQLModel, table=True):
     """Table ``notification_preferences`` (TG-74), one row per user. The domain
     entity is ``NotificationPreference``.
-
-    No spatial index: the radius belongs to each row, so a proximity search
-    measures the distance of every preference with the category.
     """
 
     __tablename__ = "notification_preferences"
@@ -40,14 +41,6 @@ class NotificationPreferenceRow(SQLModel, table=True):
         CheckConstraint(
             "lead_times <@ ARRAY['1h', '1d', '7d']", name="lead_times_allowed"
         ),
-        CheckConstraint(
-            "(latitude IS NULL) = (longitude IS NULL) "
-            "AND (latitude IS NULL) = (radius_km IS NULL)",
-            name="location_complete",
-        ),
-        CheckConstraint("latitude BETWEEN -90 AND 90", name="latitude_range"),
-        CheckConstraint("longitude BETWEEN -180 AND 180", name="longitude_range"),
-        CheckConstraint("radius_km BETWEEN 1 AND 20000", name="radius_km_range"),
     )
 
     id: uuid.UUID = Field(
@@ -63,15 +56,10 @@ class NotificationPreferenceRow(SQLModel, table=True):
     )
     categories: list[str] = Field(sa_column=Column(ARRAY(Text()), nullable=False))
     lead_times: list[str] = Field(sa_column=Column(ARRAY(Text()), nullable=False))
-    latitude: float | None = Field(
-        default=None, sa_column=Column(Double(), nullable=True)
-    )
-    longitude: float | None = Field(
-        default=None, sa_column=Column(Double(), nullable=True)
-    )
-    radius_km: int | None = Field(
-        default=None, sa_column=Column(Integer(), nullable=True)
-    )
+    new_followers: bool = Field(default=True, sa_column=_switch())
+    photo_votes: bool = Field(default=True, sa_column=_switch())
+    daily_image: bool = Field(default=True, sa_column=_switch())
+    direct_messages: bool = Field(default=True, sa_column=_switch())
     created_at: datetime | None = Field(default=None, sa_column=_timestamptz_now())
     updated_at: datetime | None = Field(default=None, sa_column=_timestamptz_now())
 
@@ -111,3 +99,13 @@ class EventNotificationDeliveryRow(SQLModel, table=True):
     lead_time: str = Field(sa_column=Column(Text(), nullable=False))
     status: str = Field(sa_column=Column(Text(), nullable=False))
     created_at: datetime = Field(sa_column=_timestamptz_now())
+
+
+class DailyImageNoticeRow(SQLModel, table=True):
+    """Table ``daily_image_notices`` (TG-878): one row per day already announced."""
+
+    __tablename__ = "daily_image_notices"
+    __table__: ClassVar[Table]
+
+    day: date = Field(sa_column=Column(Date(), primary_key=True))
+    created_at: datetime | None = Field(default=None, sa_column=_timestamptz_now())

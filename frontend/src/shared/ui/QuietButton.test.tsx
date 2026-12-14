@@ -1,10 +1,36 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { createRef } from 'react';
 import type { ComponentRef } from 'react';
+import * as ReactNative from 'react-native';
 import { type Pressable, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
-import { colors, focusRingShadow } from '../theme';
+import { colors, focusRingShadow, spacing, touch } from '../theme';
 import { QuietButton } from './QuietButton';
+
+function directSurfaceOf(button: ReturnType<typeof screen.getByRole>) {
+  return screen
+    .root!.queryAll(
+      (node) => node.parent === button && node.type !== 'Text' && node.type !== 'RCTText',
+    )
+    .at(0);
+}
+
+const PRESSED_HOLD_MS = 400;
+const PRESSED_CHECKPOINT_MS = 150;
+
+function pausedLongPressUser(onHoldStarted: () => void) {
+  return userEvent.setup({
+    advanceTimers: (ms) => {
+      jest.advanceTimersByTime(ms === PRESSED_HOLD_MS ? PRESSED_CHECKPOINT_MS : ms);
+      if (ms === PRESSED_HOLD_MS) onHoldStarted();
+    },
+  });
+}
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
 
 describe('QuietButton', () => {
   it('is a button reachable by role and name', async () => {
@@ -83,15 +109,111 @@ describe('QuietButton', () => {
     expect(ref.current).toBe(ref.current);
   });
 
+  describe('native button surface (TG-866)', () => {
+    it.each([
+      {
+        emphasized: false,
+        backgroundColor: 'transparent',
+        borderColor: colors.nit.surface.glassBorder,
+      },
+      {
+        emphasized: true,
+        backgroundColor: colors.nit.surface.onGlass,
+        borderColor: colors.nit.text.primary,
+      },
+    ])(
+      'renders a padded, bordered child surface for emphasized=$emphasized inside the accessible button',
+      async ({ emphasized, backgroundColor, borderColor }) => {
+        jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+        await render(
+          <QuietButton
+            label="Sortides d'aquest esdeveniment"
+            onPress={jest.fn()}
+            emphasized={emphasized}
+          />,
+        );
+
+        const button = screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" });
+        const surface = directSurfaceOf(button);
+        expect(surface).toBeDefined();
+        const style = StyleSheet.flatten(surface!.props.style);
+
+        expect(button).toBeOnTheScreen();
+        expect(button.props.accessibilityRole).toBe('button');
+        expect(style).toMatchObject({
+          minHeight: touch.min,
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.sm,
+          borderRadius: expect.any(Number),
+          borderWidth: expect.any(Number),
+          borderColor,
+          backgroundColor,
+        });
+        expect(style.borderWidth).toBeGreaterThan(0);
+        expect(style.borderRadius).toBeGreaterThan(0);
+        expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
+        expect(screen.getByText("Sortides d'aquest esdeveniment")).toBeOnTheScreen();
+      },
+    );
+
+    it('keeps focus feedback on the native surface when the accessible wrapper receives focus', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+      await render(
+        <QuietButton label="Sortides d'aquest esdeveniment" onPress={jest.fn()} emphasized />,
+      );
+      const button = screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" });
+      const surface = directSurfaceOf(button);
+      const shadow = () => StyleSheet.flatten(surface!.props.style).boxShadow;
+
+      expect(surface).toBeDefined();
+      expect(shadow()).toBeUndefined();
+      await fireEvent(button, 'focus');
+      expect(shadow()).toBe(focusRingShadow(colors.nit.focusRing));
+      await fireEvent(button, 'blur');
+      expect(shadow()).toBeUndefined();
+    });
+
+    it('keeps pressed feedback on the native surface and retains the accessible wrapper', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+      await render(
+        <QuietButton label="Sortides d'aquest esdeveniment" onPress={jest.fn()} emphasized />,
+      );
+      const button = screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" });
+      const surface = directSurfaceOf(button);
+      const opacity = () => StyleSheet.flatten(surface!.props.style).opacity;
+
+      expect(surface).toBeDefined();
+      expect(opacity()).toBe(1);
+      jest.useFakeTimers();
+      let holdStarted!: () => void;
+      const started = new Promise<void>((resolve) => (holdStarted = resolve));
+      const holding = pausedLongPressUser(holdStarted).longPress(button, {
+        duration: PRESSED_HOLD_MS,
+      });
+      await started;
+      expect(opacity()).toBe(0.8);
+      jest.advanceTimersByTime(PRESSED_HOLD_MS - PRESSED_CHECKPOINT_MS);
+      await holding;
+      expect(opacity()).toBe(1);
+      expect(
+        screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" }),
+      ).toBeOnTheScreen();
+    });
+  });
+
   // Keyboard focus (WCAG 2.4.7, TG-80 review): the ring of the theme, as on the panel cards.
   describe('focus ring', () => {
     const ring = expect.stringContaining(focusRingShadow(colors.dia.focusRing));
+    const surface = () => {
+      const view = directSurfaceOf(screen.getByRole('button'));
+      expect(view).toBeDefined();
+      return view!;
+    };
     const shadow = () =>
-      StyleSheet.flatten(
-        screen.getByRole('button', { name: 'Tanca la sessió' }).props.style as StyleProp<ViewStyle>,
-      )?.boxShadow;
+      StyleSheet.flatten(surface().props.style as StyleProp<ViewStyle>)?.boxShadow;
 
     it('shows the focus ring of the theme when the keyboard reaches it, and drops it on leaving', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
       await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} />);
       const button = screen.getByRole('button', { name: 'Tanca la sessió' });
       expect(shadow()).not.toEqual(ring);
@@ -104,6 +226,7 @@ describe('QuietButton', () => {
     });
 
     it('keeps the ring while it is busy: a busy button can still have the focus', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
       await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} busy />);
 
       await fireEvent(screen.getByRole('button', { name: 'Tanca la sessió', busy: true }), 'focus');

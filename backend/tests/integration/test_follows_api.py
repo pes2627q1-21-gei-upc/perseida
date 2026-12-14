@@ -33,6 +33,8 @@ from sqlalchemy.ext.asyncio import (
 from alembic import command
 from app.application.auth.auth_service import AuthService, SessionDurations
 from app.application.auth.errors import INVALID_SESSION
+from app.application.devices.device_service import PushService
+from app.domain.devices.models import Platform
 from app.infrastructure.auth.google_verifier import (
     GOOGLE_CERTS_URL,
     GoogleJwksVerifier,
@@ -46,6 +48,7 @@ from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
 from app.main import create_app
 from tests.factories.google import CLIENT_ID, KEY, jwk, token
+from tests.fakes.devices import FakePushSender, InMemoryDeviceRegistry
 from tests.integration.isolation import row_counts
 
 pytestmark = pytest.mark.skipif(
@@ -846,3 +849,30 @@ async def test_tg62_c5_the_followers_progress_shows_the_real_count(
         2,
         100,
     )
+
+
+async def test_tg876_following_pushes_to_the_followed_unless_turned_off(
+    client: AsyncClient,
+) -> None:
+    registry, sender = InMemoryDeviceRegistry(), FakePushSender()
+    # The transport of the client is the app itself.
+    app = client._transport.app  # type: ignore[attr-defined]
+    app.state.push_service = PushService(registry, sender)
+    follower, follower_id = await new_user(client)
+    followed, followed_id = await new_user(client)
+    await registry.register(followed_id, "token-followed", Platform.ANDROID)
+
+    await client.post(follow_path(followed_id), headers=follower)
+
+    [(tokens, notice)] = sender.calls
+    assert tokens == ["token-followed"]
+    assert notice.data == {"type": "new_follower", "user_id": str(follower_id)}
+
+    off = {"categories": [], "lead_times": [], "new_followers": False}
+    await client.put(
+        "/api/users/me/notification-preferences", json=off, headers=followed
+    )
+    await client.delete(follow_path(followed_id), headers=follower)
+    await client.post(follow_path(followed_id), headers=follower)
+
+    assert len(sender.calls) == 1

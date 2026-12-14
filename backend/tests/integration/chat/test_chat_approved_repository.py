@@ -23,10 +23,12 @@ from tests.integration.chat.test_chat_outing_repository import (  # noqa: F401
     NOW,
     _event,
     _hide,
+    _join,
     _message,
     _outing,
     _preexisting_data_is_kept,
     _schema_at_head,
+    _subscribe,
     _user,
     engine,
     repo,
@@ -139,3 +141,30 @@ async def test_tg81_t5_an_unknown_message_is_not_found(
     await _stored(repo, room, sessions, ModerationStatus.APPROVED)
 
     assert await repo.find_approved(uuid.uuid7()) is None
+
+
+async def test_tg865_the_members_of_an_event_are_its_subscribers(
+    repo: ChatRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+) -> None:
+    ada, bob, outsider = [await _user(sessions) for _ in range(3)]
+    event, another = await _event(sessions), await _event(sessions)
+    await _subscribe(sessions, ada, event)
+    await _subscribe(sessions, bob, event)
+    await _subscribe(sessions, outsider, another)
+
+    assert set(await repo.member_ids(RoomTarget.event(event))) == {ada.id, bob.id}
+
+
+async def test_tg865_the_members_of_an_outing_are_its_participants(
+    repo: ChatRepository,  # noqa: F811
+    sessions: async_sessionmaker[AsyncSession],  # noqa: F811
+) -> None:
+    author, guest, outsider = [await _user(sessions) for _ in range(3)]
+    outing = await _outing(sessions, author)
+    await _outing(sessions, outsider)
+    await _join(sessions, guest, outing)
+
+    members = await repo.member_ids(RoomTarget.outing(outing.id))
+
+    assert sorted(members) == sorted([author.id, guest.id])

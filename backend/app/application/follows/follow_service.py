@@ -60,10 +60,12 @@ class FollowService:
         self._users = users
         self._activity_log = activity_log
 
-    async def follow(self, google_sub: str, user_id: uuid.UUID) -> None:
+    async def follow(self, google_sub: str, user_id: uuid.UUID) -> uuid.UUID | None:
         """Make the session user follow ``user_id``. Idempotent.
 
-        A new follow reports both totals to the activity log (best-effort).
+        A new follow reports both totals to the activity log (best-effort) and
+        returns the id of the session user, so the caller can tell the followed one;
+        a follow that already existed returns None.
 
         Raises:
             UnauthorizedError: INVALID_SESSION if the session points to no account.
@@ -83,6 +85,8 @@ class FollowService:
             raise BusinessRuleViolation(FOLLOW_BLOCKED, "The follow is blocked")
         if outcome is FollowOutcome.CREATED:
             await self._record_totals(actor.id, user_id)
+            return actor.id
+        return None
 
     async def unfollow(self, google_sub: str, user_id: uuid.UUID) -> None:
         """Make the session user stop following ``user_id``. Idempotent.

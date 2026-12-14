@@ -706,3 +706,28 @@ async def test_tg62_c3_following_ids_returns_the_5000_newest_when_there_are_more
 def test_tg62_c5_the_activity_names_are_the_achievement_kinds() -> None:
     assert AchievementKind.FOLLOWERS.value == FOLLOWERS
     assert AchievementKind.FOLLOWING.value == FOLLOWING
+
+
+# --- who to notify (TG-876) --------------------------------------------------------
+
+
+async def test_tg876_a_new_follow_returns_who_followed() -> None:
+    world = World(ADA, GRACE)
+
+    assert await world.service.follow(ADA.google_sub, GRACE.id) == ADA.id
+
+
+async def test_tg876_following_who_is_already_followed_returns_nothing() -> None:
+    # The app may send the same follow twice: only one notice.
+    world = World(ADA, GRACE)
+    await world.service.follow(ADA.google_sub, GRACE.id)
+
+    assert await world.service.follow(ADA.google_sub, GRACE.id) is None
+
+
+async def test_tg876_following_again_after_unfollowing_returns_who_followed() -> None:
+    world = World(ADA, GRACE)
+    await world.service.follow(ADA.google_sub, GRACE.id)
+    await world.service.unfollow(ADA.google_sub, GRACE.id)
+
+    assert await world.service.follow(ADA.google_sub, GRACE.id) == ADA.id

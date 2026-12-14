@@ -28,7 +28,7 @@ class SqlPhotoVoteRepository:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def cast(self, vote: PhotoVote) -> None:
+    async def cast(self, vote: PhotoVote) -> bool:
         # One row per (event, user): a new vote replaces the old one in the same
         # statement, so two votes at once leave one, never two.
         statement = insert(PhotoVoteRow).values(
@@ -37,19 +37,21 @@ class SqlPhotoVoteRepository:
             post_id=vote.post_id,
             voted_at=vote.voted_at,
         )
-        statement = statement.on_conflict_do_update(
+        upsert = statement.on_conflict_do_update(
             index_elements=["event_id", "user_id"],
             set_={
                 "post_id": statement.excluded.post_id,
                 "voted_at": statement.excluded.voted_at,
             },
-        )
+            # The same vote again changes nothing and returns no row.
+            where=col(PhotoVoteRow.post_id) != statement.excluded.post_id,
+        ).returning(col(PhotoVoteRow.user_id))
         try:
             async with (
                 database_session(self._session_factory) as session,
                 session.begin(),
             ):
-                await session.execute(statement)
+                changed = (await session.execute(upsert)).first()
         except IntegrityError as exc:
             # The post (or its event) was deleted between the read and the insert:
             # the foreign key fails, and the photo is not there (review of PR #286).
@@ -58,6 +60,7 @@ class SqlPhotoVoteRepository:
             raise NotFoundError(
                 POST_NOT_FOUND, f"Post {vote.post_id} does not exist"
             ) from exc
+        return changed is not None
 
     async def withdraw(self, event_id: uuid.UUID, user_id: uuid.UUID) -> None:
         statement = delete(PhotoVoteRow).where(

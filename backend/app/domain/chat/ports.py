@@ -60,6 +60,11 @@ class ChatRepository(Protocol):
         """The message and the target of its room if it is approved and visible."""
         ...
 
+    async def member_ids(self, target: RoomTarget) -> list[uuid.UUID]:
+        """Who has the room in her list (``list_rooms_of``): the subscribers of the
+        event or the participants of the outing (TG-865)."""
+        ...
+
     async def page(
         self,
         room_id: uuid.UUID,
