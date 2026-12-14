@@ -2,17 +2,18 @@ import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AppError } from '../../../shared/errors';
+import type { ClassifiedEvent } from '../classifyEvents';
 import type { MapEventsRefetchResult } from './useEvents';
 
 interface Options {
   /** The loaded events; `undefined` while they load (nothing is opened or reported before). */
-  events: readonly { id: string }[] | undefined;
+  events: readonly ClassifiedEvent[] | undefined;
   /** Whether either map event list is currently being requested. */
   isFetching: boolean;
   /** Refreshes the active and upcoming lists and returns that fresh answer. */
   refetch: () => Promise<MapEventsRefetchResult>;
   /** Opens the sheet of an event. */
-  onOpen: (eventId: string) => void;
+  onOpen: (event: ClassifiedEvent) => void;
   /** Closes any sheet that was open for a different reminder. */
   onUnavailable: () => void;
 }
@@ -63,9 +64,10 @@ export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavai
         return;
       }
 
-      if (result.data?.all.some((event) => event.id === id)) {
+      const event = result.data?.all.find((item) => item.id === id);
+      if (event) {
         setState({ id, status: 'idle' });
-        onOpen(id);
+        onOpen(event);
       } else {
         setState({ id, status: 'unavailable' });
         onUnavailable();
@@ -94,15 +96,16 @@ export function useReminderEvent({ events, isFetching, refetch, onOpen, onUnavai
       activeLookupId.current = null;
     }
     if (!events) return;
-    const inEvents = events.some((event) => event.id === wanted);
+    const event = events.find((item) => item.id === wanted);
+    const inEvents = Boolean(event);
     // A failed lookup stays pending: if the lists refresh by themselves with the event, open it.
     const failedButNowLoaded = inEvents && state.id === wanted && state.status === 'error';
     if (handledParamId.current === wanted && !failedButNowLoaded) return;
     handledParamId.current = wanted;
 
-    if (inEvents) {
+    if (event) {
       activeLookupId.current = null;
-      onOpen(wanted);
+      onOpen(event);
       clearParam();
       return;
     }

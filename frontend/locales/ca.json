@@ -611,6 +611,8 @@
     },
     "search": {
       "categories": "Categories",
+      "favorites": "Favorits",
+      "mapFilters": "Filtres",
       "range": {
         "label": "Període",
         "days7": "7 dies",
