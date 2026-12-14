@@ -449,6 +449,9 @@ Regles de les interaccions (TG-859):
 - **Visibilitat:** només es pot fer m'agrada, comentar o llistar/esborrar comentaris sobre publicacions `approved` i no ocultes; en cas contrari l'API respon `404 POST_NOT_FOUND`.
 - **Autoria dels comentaris:** només l'autora pot esborrar el seu comentari (`COMMENT_FORBIDDEN`, 403); un comentari inexistent dona `COMMENT_NOT_FOUND` (404).
 
+> [!warning] Risc en el `downgrade` de la migració `f8b4e2a1c9d3`
+> Fer `alembic downgrade` de `f8b4e2a1c9d3` (per exemple en un rollback automàtic del CD, [[0025-cd-per-ssh-amb-rollback-i-downgrade-de-migracions|ADR-0025]]) esborra les publicacions amb `event_id IS NULL` per poder restaurar la restricció `NOT NULL` sobre `posts.event_id`, i pot deixar òrfenes les seves imatges al volum `media_data`.
+
 Regles de les publicacions:
 
 - **Text:** el mateix netejat que els missatges de xat (vegeu [[#Xat d'esdeveniment (domini implementat)]]), amb la mateixa funció, `clean_user_text` d'`app/domain/shared/text.py`: sense caràcters de control ni invisibles perillosos i sense blancs als extrems. Buit dona `POST_TEXT_EMPTY` i de més de 1.000 caràcters `POST_TEXT_TOO_LONG` (422); mai es trunca. L'app el mostra sempre com a text pla, mai com a HTML ni com a enllaç ([[0024-defensa-en-profunditat-contra-injeccio-sql-i-xss|ADR-0024]]).
