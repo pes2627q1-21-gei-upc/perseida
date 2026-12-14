@@ -24,7 +24,7 @@ Millorar el desplaçament, l'amplada i la identificació de les accions del deta
 
 ## Decisions preses
 
-No s'ha pres cap decisió arquitectònica nova.
+No s'ha pres cap decisió arquitectònica nova. La persona responsable ha confirmat que la demo es farà amb Android i web; verificar iOS queda com a seguiment posterior i no és necessari per a aquesta demo.
 
 ## Canvis al vault
 
@@ -37,8 +37,8 @@ No s'ha pres cap decisió arquitectònica nova.
 ## Pendent / següents passos
 
 - [x] Verificar l'APK final al Pixel: botons visibles i tancament des de la vora de l'àrea tàctil.
-- [ ] Confirmar la CI actualitzada de la PR.
-- [ ] Verificar iOS quan hi hagi un dispositiu disponible.
+- [x] Confirmar la CI i el Quality Gate de la PR.
+- [ ] Seguiment posterior: verificar iOS quan hi hagi un dispositiu disponible; no s'ha comprovat en aquesta sessió.
 - [ ] Revisió i aprovació humanes abans de fusionar; no moure la història a Done abans de la fusió.
 
 ## US de Taiga
