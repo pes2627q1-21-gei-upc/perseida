@@ -1,5 +1,5 @@
 import { Check, Globe } from 'phosphor-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -44,7 +44,7 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
   const { change, retry, isSaving, error } = useChangeLanguage();
   const ring = { boxShadow: focusRingShadow(theme.colors.focusRing) };
   const { width } = useWindowDimensions();
-  const buttonRef = useRef<View>(null);
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
   const close = () => setOpen(false);
 
@@ -105,8 +105,9 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
           setChanged('');
           // Where the list goes: under the button, aligned with its right edge.
           // Stryker disable all: position on screen, visual only.
-          buttonRef.current?.measureInWindow?.((x, y, buttonWidth, height) =>
-            setAnchor({ top: y + height + theme.spacing.xs, right: width - x - buttonWidth }),
+          buttonRef.current?.measureInWindow?.(
+            (x: number, y: number, buttonWidth: number, height: number) =>
+              setAnchor({ top: y + height + theme.spacing.xs, right: width - x - buttonWidth }),
           );
           // Stryker restore all
         }}
