@@ -9,8 +9,10 @@ import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import type { Post } from '../api/posts';
 import { authorName } from '../authorName';
+import { useDeleteFeedPost, useUpdateFeedPost } from '../hooks/useFeed';
 import { loadedRatio, PHOTO_MAX_HEIGHT, PHOTO_RATIO } from '../photoRatio';
 import { mediaUrl } from '../postImage';
+import { OwnPostContent } from './OwnPostContent';
 
 export interface FeedPostCardProps {
   post: Post;
@@ -23,8 +25,8 @@ export interface FeedPostCardProps {
 
 /**
  * One post card in the general feed (TG-860): flat glass surface, author, date, optional event
- * tag, plain text (never markup or links, ADR-0024), optional photo, and like/comment actions
- * when the post is approved.
+ * tag, plain text (never markup or links, ADR-0024), optional photo, like/comment actions when
+ * the post is approved, and edit/delete (own) or report (others).
  */
 export function FeedPostCard({
   post,
@@ -37,6 +39,8 @@ export function FeedPostCard({
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
+  const update = useUpdateFeedPost();
+  const remove = useDeleteFeedPost();
 
   const author = authorName(post.author, t);
   const dateText = formatEventDateTime(post.created_at, i18n.language);
@@ -88,75 +92,84 @@ export function FeedPostCard({
         </View>
       )}
 
-      <Text selectable style={styles.body}>
-        {text}
-      </Text>
-
-      {photoUrl && (
-        <Image
-          source={{ uri: photoUrl }}
-          accessibilityLabel={t('posts.item.photo', { author })}
-          resizeMode="contain"
-          onLoad={({ nativeEvent }) => {
-            const ratio = loadedRatio(nativeEvent);
-            if (ratio !== null) setPhotoRatio(ratio);
-          }}
-          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual style
-          style={[styles.photo, { aspectRatio: photoRatio }]}
-        />
-      )}
-
-      {isApproved && (
-        <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${likeActionLabel}, ${likeCountLabel}`}
-            aria-pressed={post.liked_by_me}
-            accessibilityState={{
-              selected: post.liked_by_me,
-              disabled: Boolean(likeDisabled),
+      <OwnPostContent
+        postId={post.id}
+        text={text}
+        textStyle={styles.body}
+        own={own}
+        canEdit={post.moderation_status !== 'rejected'}
+        onUpdate={(newText) => update.mutateAsync({ post, text: newText })}
+        remove={{
+          mutate: () => remove.mutate(post),
+          reset: remove.reset,
+          isPending: remove.isPending,
+          error: remove.error,
+        }}
+      >
+        {photoUrl && (
+          <Image
+            source={{ uri: photoUrl }}
+            accessibilityLabel={t('posts.item.photo', { author })}
+            resizeMode="contain"
+            onLoad={({ nativeEvent }) => {
+              const ratio = loadedRatio(nativeEvent);
+              if (ratio !== null) setPhotoRatio(ratio);
             }}
-            disabled={likeDisabled}
-            onPress={() => onToggleLike(post)}
-            // Stryker disable all: purely visual pressed/disabled style
-            style={({ pressed }) => [
-              styles.actionButton,
-              pressed && styles.actionPressed,
-              likeDisabled && styles.actionDisabled,
-            ]}
-            // Stryker restore all
-          >
-            <Heart
-              size={theme.iconSizes.sm}
-              // Stryker disable next-line StringLiteral: icon weight is purely visual
-              weight={post.liked_by_me ? 'fill' : 'regular'}
-              color={post.liked_by_me ? theme.colors.state.danger : theme.colors.text.secondary}
-              aria-hidden
-            />
-            {/* Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style */}
-            <Text style={[styles.actionCount, post.liked_by_me && styles.likedCount]}>
-              {post.likes_count}
-            </Text>
-          </Pressable>
+            // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual style
+            style={[styles.photo, { aspectRatio: photoRatio }]}
+          />
+        )}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('feed.comments.open', { count: post.comments_count })}
-            accessibilityHint={t('feed.comments.openHint')}
-            onPress={() => onOpenComments(post)}
-            // Stryker disable next-line all: purely visual pressed style
-            style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
-          >
-            <ChatCircle
-              size={theme.iconSizes.sm}
-              weight="regular"
-              color={theme.colors.text.secondary}
-              aria-hidden
-            />
-            <Text style={styles.actionCount}>{post.comments_count}</Text>
-          </Pressable>
-        </View>
-      )}
+        {isApproved && (
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${likeActionLabel}, ${likeCountLabel}`}
+              aria-pressed={post.liked_by_me}
+              // No `selected`: the label already changes with the state (TG-666).
+              accessibilityState={{ disabled: Boolean(likeDisabled) }}
+              disabled={likeDisabled}
+              onPress={() => onToggleLike(post)}
+              // Stryker disable all: purely visual pressed/disabled style
+              style={({ pressed }) => [
+                styles.actionButton,
+                pressed && styles.actionPressed,
+                likeDisabled && styles.actionDisabled,
+              ]}
+              // Stryker restore all
+            >
+              <Heart
+                size={theme.iconSizes.sm}
+                // Stryker disable next-line StringLiteral: icon weight is purely visual
+                weight={post.liked_by_me ? 'fill' : 'regular'}
+                color={post.liked_by_me ? theme.colors.state.danger : theme.colors.text.secondary}
+                aria-hidden
+              />
+              {/* Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style */}
+              <Text style={[styles.actionCount, post.liked_by_me && styles.likedCount]}>
+                {post.likes_count}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('feed.comments.open', { count: post.comments_count })}
+              accessibilityHint={t('feed.comments.openHint')}
+              onPress={() => onOpenComments(post)}
+              // Stryker disable next-line all: purely visual pressed style
+              style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
+            >
+              <ChatCircle
+                size={theme.iconSizes.sm}
+                weight="regular"
+                color={theme.colors.text.secondary}
+                aria-hidden
+              />
+              <Text style={styles.actionCount}>{post.comments_count}</Text>
+            </Pressable>
+          </View>
+        )}
+      </OwnPostContent>
     </View>
   );
 }
