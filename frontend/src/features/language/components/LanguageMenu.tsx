@@ -1,7 +1,16 @@
 import { Check, Globe } from 'phosphor-react-native';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import {
   DEFAULT_LANGUAGE,
@@ -9,6 +18,7 @@ import {
   type Language,
   SUPPORTED_LANGUAGES,
 } from '../../../shared/i18n';
+import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { focusRingShadow, type Theme, useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { useChangeLanguage } from '../hooks/useChangeLanguage';
@@ -16,10 +26,11 @@ import { useChangeLanguage } from '../hooks/useChangeLanguage';
 /**
  * Language dropdown of the profile card (TG-92): a globe and the code of the current language
  * (ES, CA, EN); pressed, it lists the three languages by their own name. It sits at the top
- * right of the card, which draws it over the content under it while it is open.
+ * right of the card. The open list is drawn in a transparent modal under the button, so a touch
+ * anywhere else on the screen closes it (TG-863).
  *
  * `placement="inline"` (the admin top bar, TG-95): the button takes its own room in the row and
- * only the list and the status texts float, under the button and over the page.
+ * only the status texts float, under the button and over the page.
  */
 export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inline' }) {
   const { t, i18n } = useTranslation();
@@ -33,6 +44,28 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
   const [changed, setChanged] = useState('');
   const { change, retry, isSaving, error } = useChangeLanguage();
   const ring = { boxShadow: focusRingShadow(theme.colors.focusRing) };
+  const { width } = useWindowDimensions();
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
+  const close = () => setOpen(false);
+
+  // A measure is only good for the width it was taken at (rotation, resized window). Adjusted
+  // while rendering, not in an effect, so the misplaced list is never drawn.
+  const [lastWidth, setLastWidth] = useState(width);
+  if (width !== lastWidth) {
+    setLastWidth(width);
+    setOpen(false);
+  }
+
+  // Back to the button when the list closes, or the screen reader starts again from the top.
+  // On the web the focus trap of the modal already does it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open && Platform.OS !== 'web' && buttonRef.current) {
+      moveFocusTo(buttonRef.current);
+    }
+    wasOpen.current = open;
+  }, [open]);
 
   const current: Language = isLanguage(i18n.language) ? i18n.language : DEFAULT_LANGUAGE;
   const code = current.toUpperCase();
@@ -77,6 +110,7 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
   return (
     <View style={inline ? styles.rootInline : styles.root}>
       <Pressable
+        ref={buttonRef}
         accessibilityRole="button"
         accessibilityLabel={t('profile.languageMenu.label', {
           code,
@@ -88,6 +122,13 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
           setOpen((wasOpen) => !wasOpen);
           // The message is about the last change: it goes once the list is used again.
           setChanged('');
+          // Where the list goes: under the button, aligned with its right edge.
+          // Stryker disable all: position on screen, visual only.
+          buttonRef.current?.measureInWindow?.(
+            (x: number, y: number, buttonWidth: number, height: number) =>
+              setAnchor({ top: y + height + theme.spacing.xs, right: width - x - buttonWidth }),
+          );
+          // Stryker restore all
         }}
         onFocus={() => setButtonFocused(true)}
         onBlur={() => setButtonFocused(false)}
@@ -98,38 +139,61 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
       </Pressable>
 
       {open && (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={t('profile.languageMenu.title')}
-          style={[styles.list, inline && styles.floatingList]}
+        <Modal
+          testID="language-menu-modal"
+          visible
+          transparent
+          // Stryker disable next-line BooleanLiteral: Android window flag, so the measure fits.
+          statusBarTranslucent
+          onRequestClose={close}
+          // On the web the modal is a dialog, and a dialog has a name (WCAG 4.1.2).
+          {...(Platform.OS === 'web' && { 'aria-label': t('profile.languageMenu.title') })}
         >
-          {SUPPORTED_LANGUAGES.map((language) => {
-            const selected = language === current;
-            return (
-              <Pressable
-                key={language}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                onPress={() => choose(language)}
-                onFocus={() => setFocusedOption(language)}
-                onBlur={() => setFocusedOption(null)}
-                style={[styles.option, focusedOption === language && ring]}
-              >
-                <Text style={selected ? styles.optionSelected : styles.optionText}>
-                  {t(`profile.language.${language}`)}
-                </Text>
-                {selected && (
-                  <Check
-                    size={theme.iconSizes.sm}
-                    color={theme.colors.brand}
-                    // Stryker disable next-line StringLiteral: icon weight, visual only.
-                    weight="bold"
-                  />
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t('profile.languageMenu.title')}
+            onAccessibilityEscape={close}
+            style={[styles.list, styles.floatingList, anchor]}
+          >
+            {SUPPORTED_LANGUAGES.map((language) => {
+              const selected = language === current;
+              return (
+                <Pressable
+                  key={language}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => choose(language)}
+                  onFocus={() => setFocusedOption(language)}
+                  onBlur={() => setFocusedOption(null)}
+                  style={[styles.option, focusedOption === language && ring]}
+                >
+                  <Text style={selected ? styles.optionSelected : styles.optionText}>
+                    {t(`profile.language.${language}`)}
+                  </Text>
+                  {selected && (
+                    <Check
+                      size={theme.iconSizes.sm}
+                      color={theme.colors.brand}
+                      // Stryker disable next-line StringLiteral: icon weight, visual only.
+                      weight="bold"
+                    />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+          {/* Only for the pointer: the keyboard has Escape, Android its back button and
+              VoiceOver its escape gesture. After the list, so the focus trap of the web does not
+              start here. */}
+          <Pressable
+            testID="language-menu-backdrop"
+            accessible={false}
+            focusable={false}
+            tabIndex={-1}
+            onPress={close}
+            style={StyleSheet.absoluteFill}
+          />
+        </Modal>
       )}
 
       {(isSaving || error) && (
@@ -187,11 +251,17 @@ function createStyles({ colors, radii, spacing, typography, touch }: Theme) {
       alignItems: 'flex-end',
       gap: spacing.xs,
     },
-    // In the flow of the row; it is the frame the floating list hangs from. Over its siblings:
-    // at 360 px the sign-out button wraps under it and would cover the open list.
+    // In the flow of the row; it is the frame the status texts hang from. Over its siblings:
+    // at 360 px the sign-out button wraps under it and would cover them.
     rootInline: { alignItems: 'flex-end', zIndex: 1 },
-    // Under the button, over the page; the list above the status texts.
-    floatingList: { position: 'absolute', top: touch.min + spacing.xs, right: 0, zIndex: 2 },
+    // Over the whole screen; top and right are replaced by the place of the button once measured.
+    // Over the backdrop, which comes after it.
+    floatingList: {
+      position: 'absolute',
+      top: touch.min + spacing.xs,
+      right: spacing.md,
+      zIndex: 1,
+    },
     floatingStatuses: {
       position: 'absolute',
       top: touch.min + spacing.xs,

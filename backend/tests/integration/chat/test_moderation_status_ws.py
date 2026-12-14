@@ -70,9 +70,10 @@ def test_tg81_status_the_author_hears_the_verdict_and_the_other_does_not(
 
         harness.moderate()  # one step of the worker of the app: it approves it
 
-        # the author: the broadcast of her message and the verdict, once each
-        frames = _frames(author, 2)
-        assert set(frames) == {"message", "moderation.status"}
+        # the author: the broadcast of her message, the activity of the room (TG-865)
+        # and the verdict, once each
+        frames = _frames(author, 3)
+        assert set(frames) == {"message", "chat.activity", "moderation.status"}
         verdict = frames["moderation.status"]
         assert {key: value for key, value in verdict.items() if value is not None} == {
             "type": "moderation.status",
@@ -82,7 +83,32 @@ def test_tg81_status_the_author_hears_the_verdict_and_the_other_does_not(
                 "moderation_status": "approved",
             },
         }
-        # the other person: the broadcast only, never the verdict of another
-        assert receive_within(other)["type"] == "message"
+        # the other person: the same but never the verdict of another
+        assert set(_frames(other, 2)) == {"message", "chat.activity"}
         harness.assert_alive(other)
         harness.assert_alive(author)
+
+
+def test_tg865_a_member_out_of_the_room_hears_its_activity_and_nobody_else_does(
+    harness: Harness,
+) -> None:
+    """The chat list is not in any room: the private channel tells it."""
+    for name in ("ana", "bob", "eve"):
+        harness.login(name)
+    event_id = harness.event("ana", "bob")
+    room = room_of(event_id)
+    with ExitStack() as stack:
+        author = _connect(harness, "ana", stack)
+        member = _connect(harness, "bob", stack)
+        outsider = _connect(harness, "eve", stack)
+        harness.join(author, room)
+        harness.send(author, room, {"text": "Pluja d'estels"}, "m1")
+
+        harness.moderate()
+
+        assert receive_within(member) == {
+            "type": "chat.activity",
+            "payload": {"room": room},
+        }
+        harness.assert_alive(member)
+        harness.assert_alive(outsider)

@@ -11,6 +11,7 @@ from app.application.events.event_service import EventService
 from app.application.events.subscription_service import SubscriptionService
 from app.domain.events.ports import EventSource
 from app.domain.shared.ports import Cache
+from app.infrastructure.achievements.dependencies import get_achievement_service
 from app.infrastructure.cache.dependencies import CacheDep, PubSubDep
 from app.infrastructure.events.calendar import IcalEventCalendarRenderer
 from app.infrastructure.events.repository import SqlEventRepository
@@ -50,6 +51,7 @@ def get_subscription_service(
         SqlEventRepository(session_factory),
         SqlEventSubscriptionRepository(session_factory),
         pubsub,
+        tracker=get_achievement_service(conn),
     )
 
 
@@ -63,6 +65,7 @@ def get_event_calendar_service(conn: HTTPConnection) -> EventCalendarService:
     return EventCalendarService(
         SqlEventRepository(conn.app.state.session_factory),
         IcalEventCalendarRenderer(),
+        tracker=get_achievement_service(conn),
     )
 
 

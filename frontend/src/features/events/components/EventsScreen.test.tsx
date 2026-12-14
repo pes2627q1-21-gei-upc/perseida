@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import {
@@ -16,7 +16,7 @@ import { launchEvent, lunarEvent, solarEvent } from '../../../../__mocks__/event
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
-import { buildTheme, touch } from '../../../shared/theme';
+import { buildTheme, spacing, touch } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
 import { formatEventWhen } from '../formatEvent';
 import { EventsScreen } from './EventsScreen';
@@ -26,6 +26,11 @@ const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest
 // pushed over it, since the router is a mock here.
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../../../__mocks__/react-native-reanimated'),
+}));
 
 // Phone layout unless a test asks for a wide screen (TG-671).
 let mockWide = false;
@@ -142,9 +147,12 @@ function grantLocation() {
   position.mockResolvedValue({ coords: BARCELONA, timestamp: 0 } as Location.LocationObject);
 }
 
-async function renderScreen(Screen: () => React.JSX.Element = EventsScreen) {
+async function renderScreen(
+  Screen: () => React.JSX.Element = EventsScreen,
+  width = SAFE_AREA.frame.width,
+) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width } }}>
       <QueryClientProvider client={client}>
         <Screen />
       </QueryClientProvider>
@@ -244,6 +252,54 @@ describe('Events tab: filterable list of events (TG-51)', () => {
         expect(screen.getByRole('checkbox', { name, checked: false })).toBeTruthy();
       }
     });
+
+    it.each([
+      { name: 'narrow phone', width: 360, wide: false },
+      { name: 'wide screen', width: 1280, wide: true },
+    ])(
+      'TG-867 criterion 1 gives every category the same width at a $name viewport',
+      async ({ width, wide }) => {
+        mockWide = wide;
+        await renderScreen(EventsScreen, width);
+
+        const group = screen.getByLabelText(CATEGORIES());
+        const rows = group.children.filter((child) => typeof child !== 'string');
+        expect(rows).toHaveLength(2);
+        expect(StyleSheet.flatten(group.props.style)).toMatchObject({ gap: spacing.sm });
+        for (const row of rows) {
+          expect(within(row).getAllByRole('checkbox')).toHaveLength(2);
+          expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+            flexDirection: 'row',
+            gap: spacing.sm,
+          });
+        }
+        const labels = [
+          t('events.category.lunar'),
+          t('events.category.solar'),
+          t('events.category.meteor_shower'),
+          t('events.category.launch'),
+        ];
+        const widthRules = labels.map((label) => {
+          let node = screen.getByRole('checkbox', { name: label });
+          while (node !== group) {
+            const style = StyleSheet.flatten(node.props.style);
+            if (style) {
+              if (style.width !== undefined) return `width:${style.width}`;
+              if (style.flexBasis !== undefined && style.flexBasis !== 'auto') {
+                return `basis:${style.flexBasis}`;
+              }
+              if (style.flex === 1) return 'flex:1';
+            }
+            if (!node.parent) break;
+            node = node.parent;
+          }
+          return null;
+        });
+
+        expect(widthRules.every((rule) => rule !== null)).toBe(true);
+        expect(new Set(widthRules.map((rule) => JSON.stringify(rule))).size).toBe(1);
+      },
+    );
 
     it('asks only for the chosen categories, and shows all of them again when none is left', async () => {
       // With categories the API answers only the full moon; without them, both events.
@@ -1169,6 +1225,36 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     expect(screen.queryByTestId('event-sheet-side')).toBeNull();
     expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
   });
+
+  it('on wide screens keeps the list opened summary full-height, scrollable, focused and closable (TG-866)', async () => {
+    mockWide = true;
+    const sendFocus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(fullMoonRow());
+
+    const panel = screen.getByTestId('event-sheet-side');
+    expect(StyleSheet.flatten(panel.parent!.props.style)).toMatchObject({
+      flex: 1,
+      flexDirection: 'row',
+    });
+    const scroll = screen
+      .root!.queryAll((node) => node.type === 'RCTScrollView')
+      .find((node) => {
+        let ancestor = node.parent;
+        while (ancestor && ancestor !== panel) ancestor = ancestor.parent;
+        return ancestor === panel;
+      });
+    expect(scroll).toBeDefined();
+    expect(StyleSheet.flatten(scroll!.props.style)).toMatchObject({ flex: 1 });
+    expect(StyleSheet.flatten(scroll!.props.style).maxHeight).toBeUndefined();
+    expect(sendFocus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    expect(screen.getByRole('button', { name: t('events.sheet.outings') })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
+
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+  });
 });
 
 /** The scroll view of the list: the host that holds the title and the tabs. */
@@ -1217,8 +1303,8 @@ describe('Events tab: layout with the summary (TG-671)', () => {
     await screen.findByText(lunarEvent.title);
     await fireEvent.press(fullMoonRow());
 
-    const holder = screen.getByTestId('event-sheet-side').parent!;
-    expect(StyleSheet.flatten(holder.props.style)).toMatchObject({ paddingBottom: 60 });
+    const panel = StyleSheet.flatten(screen.getByTestId('event-sheet-side').props.style);
+    expect(panel.paddingBottom).toBe(20 + spacing.md + Math.max(0, 80 - 20));
   });
 });
 

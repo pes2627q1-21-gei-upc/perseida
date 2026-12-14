@@ -102,6 +102,8 @@ describe('locales', () => {
     'events.search.results_other',
     'events.search.empty',
     'events.search.openMap',
+    'events.search.mapFilters',
+    'events.search.favorites',
   ];
 
   it.each(Object.entries(locales))(

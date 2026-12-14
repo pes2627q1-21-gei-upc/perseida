@@ -4,6 +4,7 @@ import { AppError } from '../../shared/errors';
 import type { OutboxEntry, OutboxExecutor } from '../../shared/offline/outbox';
 import { registerExecutor } from '../../shared/offline/outbox';
 import { getSocketState, send } from '../../shared/realtime/socketClient';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 
 jest.mock('../../shared/offline/outbox', () => ({
   ...jest.requireActual('../../shared/offline/outbox'),
@@ -173,10 +174,10 @@ describe('the executor of chat.message (TG-792, PR 4)', () => {
     );
   });
 
-  it('X6 allows 3 attempts at most and invalidates no query after a message', () => {
+  it('X6 allows 3 attempts at most and reads the chat list and the achievements again after a message (TG-865, TG-862)', () => {
     const executor = registeredExecutor('chat.message');
 
     expect(executor.maxAttempts).toBe(3);
-    expect(executor.invalidates(entryOf())).toEqual([]);
+    expect(executor.invalidates(entryOf())).toEqual([['chat', 'rooms'], achievementKeys.mine()]);
   });
 });

@@ -2,8 +2,12 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { readingMaxWidth } from '../../../shared/theme';
 import { MapControls } from './MapControls';
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../../../__mocks__/react-native-reanimated'),
+}));
 
 // An iPhone with a home indicator: safe areas at the bottom and the sides.
 const SAFE_AREA = {
@@ -16,10 +20,23 @@ async function renderControls(
     onFilterChange: jest.Mock;
     outingsWarning: string;
   }> = {},
+  width = SAFE_AREA.frame.width,
 ) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width } }}>
       <MapControls
+        {...{
+          categories: [],
+          onCategoryToggle: jest.fn(),
+          range: 30,
+          onRangeChange: jest.fn(),
+          nearOn: false,
+          onNearChange: jest.fn(),
+          nearDisabled: false,
+          favoritesOnly: false,
+          onFavoritesChange: jest.fn(),
+          favoritesDisabled: false,
+        }}
         filter="all"
         onFilterChange={props.onFilterChange ?? jest.fn()}
         outingsWarning={props.outingsWarning}
@@ -51,6 +68,19 @@ describe('MapControls', () => {
     expect(screen.getByRole('radio', { name: 'Tots', checked: true })).toBeTruthy();
   });
 
+  it('TG-867 wraps the map filter choices at a narrow viewport', async () => {
+    await renderControls({}, 360);
+
+    const group = screen.getByLabelText('Mostra');
+    const optionFlexGrow = screen
+      .getAllByRole('radio')
+      .map((option) => StyleSheet.flatten(option.props.style).flexGrow);
+    expect({
+      flexWrap: StyleSheet.flatten(group.props.style).flexWrap,
+      optionFlexGrow,
+    }).toEqual({ flexWrap: 'wrap', optionFlexGrow: [1, 1, 1, 1] });
+  });
+
   it('reports the filter the user picks', async () => {
     const onFilterChange = jest.fn();
     await renderControls({ onFilterChange });
@@ -58,6 +88,21 @@ describe('MapControls', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Actius' }));
 
     expect(onFilterChange).toHaveBeenCalledWith('active');
+  });
+
+  it('TG-867 shows a focus ring on the filter disclosure only while focused', async () => {
+    await renderControls();
+
+    const disclosure = screen.getByRole('button', { name: 'Filtres' });
+    const focusRing = () =>
+      StyleSheet.flatten(screen.getByRole('button', { name: 'Filtres' }).props.style)?.boxShadow;
+
+    expect(focusRing()).toBeUndefined();
+    await fireEvent(disclosure, 'focus');
+    expect(focusRing()).toBeDefined();
+
+    await fireEvent(disclosure, 'blur');
+    expect(focusRing()).toBeUndefined();
   });
 
   it('reports the Outings filter (TG-646 criterion 2)', async () => {
@@ -83,25 +128,35 @@ describe('MapControls', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('sits above the home indicator, between the side margins', async () => {
+  it('sits above the home indicator and fills the side margins', async () => {
     await renderControls();
 
     const bar = StyleSheet.flatten(screen.getByTestId('map-controls').props.style);
-    expect(bar).toMatchObject({ paddingBottom: 34 + 8, paddingLeft: 4 + 16, paddingRight: 6 + 16 });
+    expect(bar).toMatchObject({ paddingBottom: 34 + 8, paddingLeft: 0, paddingRight: 0 });
     expect(bar.position).toBeUndefined();
-    const panel = StyleSheet.flatten(screen.getByTestId('map-controls-panel').props.style);
-    expect(panel).toMatchObject({ maxWidth: readingMaxWidth });
+    expect(
+      StyleSheet.flatten(screen.getByTestId('map-controls-content').props.style),
+    ).toMatchObject({ paddingLeft: 4, paddingRight: 6 });
   });
 
-  it('aligns the panel to the left, at its own width, with the margin of the screen (TG-647)', async () => {
+  it('TG-867 scrolls expanded controls within a viewport-sized panel', async () => {
     await renderControls();
+    await fireEvent.press(screen.getByRole('button', { name: 'Filtres' }));
 
-    const bar = StyleSheet.flatten(screen.getByTestId('map-controls').props.style);
+    const scroll = screen.getByTestId('map-advanced-filters-scroll');
+    expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBeGreaterThan(0);
+    expect(scroll.props.scrollEnabled).not.toBe(false);
+  });
+
+  it.each([
+    { name: 'narrow phone', width: 360 },
+    { name: 'wide screen', width: 1280 },
+  ])('TG-867 criterion 2 fills the available width at a $name viewport', async ({ width }) => {
+    await renderControls({}, width);
+
     const panel = StyleSheet.flatten(screen.getByTestId('map-controls-panel').props.style);
-    expect(panel.alignSelf).toBe('flex-start');
-    expect(panel.width).toBeUndefined();
-    expect(bar.alignItems).not.toBe('center');
-    // The left margin is spacing.md (16) beside the safe area.
-    expect(bar.paddingLeft).toBe(4 + 16);
+    expect(panel.width).toBe('100%');
+    expect(panel.maxWidth).toBeUndefined();
+    expect(panel.alignSelf).not.toBe('flex-start');
   });
 });

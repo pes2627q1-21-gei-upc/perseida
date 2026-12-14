@@ -61,6 +61,24 @@ class ActivityLog(Protocol):
         ...
 
 
+class ActivityTracker(Protocol):
+    """Where a feature reports "the user just did ``activity``" (TG-862).
+
+    Unlike ``ActivityLog`` it carries no total: whoever listens (the achievements
+    engine) reads the user's totals itself, so the feature does not count them.
+    """
+
+    async def done(
+        self, user_id: uuid.UUID, activity: str, subject_id: uuid.UUID | None = None
+    ) -> None:
+        """Take note of the activity. Unknown activities are ignored.
+
+        ``subject_id`` is what it was done on, for an activity counted once per
+        subject (an event exported, a fita shared).
+        """
+        ...
+
+
 class SendRateLimiter(Protocol):
     """Limits how often a user may send messages."""
 

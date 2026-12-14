@@ -31,6 +31,7 @@ export function AddToCalendarButton({ eventId }: { eventId: string }) {
   return (
     <>
       <QuietButton
+        emphasized
         label={isPending ? t('events.calendar.preparing') : t('events.calendar.add')}
         busy={isPending}
         onPress={run}
@@ -45,7 +46,7 @@ export function AddToCalendarButton({ eventId }: { eventId: string }) {
         </Text>
       )}
       {canRetry && (
-        <QuietButton label={t('events.calendar.retry')} busy={isPending} onPress={run} />
+        <QuietButton emphasized label={t('events.calendar.retry')} busy={isPending} onPress={run} />
       )}
     </>
   );

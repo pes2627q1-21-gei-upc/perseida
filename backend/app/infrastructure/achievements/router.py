@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Self
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 from pydantic import BaseModel, Field
 
 from app.application.achievements.achievement_service import AchievementProgress
@@ -86,3 +86,31 @@ async def list_my_achievements(
     user = await users.get_profile(session.sub)
     items = await service.list_progress(user.id)
     return [AchievementResponse.from_progress(item) for item in items]
+
+
+@router.post(
+    "/me/achievements/{code}/shares",
+    operation_id="record_achievement_share",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Registra que has compartit una fita",
+    description=(
+        "L'app el crida després de compartir una fita desbloquejada: compta per a "
+        "les fites de compartir, un cop per fita (TG-862). Una fita desconeguda o "
+        "encara bloquejada no compta. Resposta sense cos."
+    ),
+    response_description="Compartició registrada.",
+    responses={
+        **_COMMON_RESPONSES,
+        422: _problem("Paràmetre invàlid (`VALIDATION_ERROR`)."),
+    },
+)
+async def record_achievement_share(
+    code: str,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    service: AchievementServiceDep,
+) -> None:
+    """Registra que la usuària ha compartit la fita."""
+    user = await users.get_profile(session.sub)
+    await service.shared(user.id, code)

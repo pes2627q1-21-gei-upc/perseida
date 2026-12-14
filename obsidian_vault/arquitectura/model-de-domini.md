@@ -796,8 +796,12 @@ Flux del motor (`AchievementService`):
 
 **Consulta (`GET /api/users/me/achievements`):** protegit amb sessió (401 `INVALID_SESSION` sense). Retorna una llista plana amb les fites del catàleg i el progrés de l'usuari de la sessió, i només el seu. Cada element porta `code`, `name`, `description`, `category`, `position`, `current` (progrés), `goal` (meta), `unlocked` i `unlocked_at` (UTC; `null` si no està desbloquejada). L'ordre és fix: les categories segueixen l'ordre de l'enum `AchievementCategory` (ratxes, quiz, esdeveniments, social, minijoc) i dins de cada una, `position`. Les dates surten del mètode `list_unlocked_at` del port `AchievementRepository` (`list_unlocked_ids` es manté per a `record_activity`).
 
+**Totals de les activitats (TG-862):** el quiz, la subscripció a un esdeveniment i l'enviament d'un missatge (xat d'esdeveniment i directe) avisen un segon port genèric, `ActivityTracker.done(user_id, activity)` (`domain/shared/ports.py`), sense cap total. `AchievementService.done` llegeix els totals de l'usuari del port `ActivityTotals` (adaptador `SqlActivityTotals`: respostes i respostes encertades del quiz, subscripcions, missatges de text enviats i estadístiques del minijoc) i desbloqueja el que hi arribi. El progrés de `GET /api/users/me/achievements` també surt d'aquests totals, no només de la ratxa i dels seguidors. Un error de les fites no fa fallar l'acció: només queda un avís al log.
+
+**Compartir i exportar (TG-862):** es compten un cop per subjecte a la taula `user_activities` (port `ActivityJournal`, adaptador `SqlActivityJournal`): `ActivityTracker.done` porta llavors el `subject_id`. L'app, després de compartir una fita desbloquejada, crida `POST /api/users/me/achievements/{code}/shares` (una fita desconeguda o bloquejada no compta), i després d'exportar un esdeveniment, `POST /api/events/{event_id}/calendar-exports` (404 si l'esdeveniment no existeix). L'exportació (`GET …/calendar.ics`) continua sent pública.
+
 > [!todo] Pendent
-> - Les fites de quiz i subscripció queden a 0 fins que TG-61 i TG-53 hi connectin l'activitat.
+> - L'avís en desbloquejar una fita queda per a una altra US.
 > - La pantalla de fites i la compartició (TG-59) i l'avís en desbloquejar una fita queden per a altres US.
 
 ## Enllaços

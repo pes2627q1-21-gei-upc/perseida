@@ -13,6 +13,7 @@ import {
   type QuizResult,
   type QuizToday,
 } from '../api/quiz';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 
 export const quizKeys = {
   all: ['quiz'] as const,
@@ -102,6 +103,8 @@ export function useAnswerQuiz(lang: Language) {
         queryKey: quizKeys.all,
         predicate: (query) => query.queryKey[2] !== lang,
       });
+      // The quiz fites count it now: the profile, still mounted, reads them again (TG-862).
+      void client.invalidateQueries({ queryKey: achievementKeys.mine() });
     },
     onError: (error) => {
       if (RELOAD_CODES.has(error.code)) void client.invalidateQueries({ queryKey: quizKeys.all });

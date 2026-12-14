@@ -51,9 +51,16 @@
     },
     "empty": "Todavía no hay logros en esta categoría.",
     "gallery": {
-      "title": "Tus insignias"
+      "none": "Todavía no has conseguido ninguna insignia.",
+      "title": "Tus insignias",
+      "viewMore": "Ver más",
+      "viewMoreHint": "Muestra las insignias bloqueadas"
     },
     "loading": "Cargando los logros...",
+    "locked": {
+      "none": "Ya tienes todas las insignias.",
+      "title": "Insignias bloqueadas"
+    },
     "names": {
       "ambaixador_del_cosmos": "Embajador del cosmos",
       "astrofisic": "Astrofísico",
@@ -94,14 +101,16 @@
     "progressA11y": "{{name}}, {{current}} de {{goal}}",
     "progressDays_one": "{{current}}/{{count}} día",
     "progressDays_other": "{{current}}/{{count}} días",
+    "quizButton": "Pregunta del día",
     "retry": "Vuelve a intentarlo",
     "retryHint": "Vuelve a cargar los logros",
+    "screenTitle": "Logros",
     "shareText": "¡He desbloqueado \"{{name}}\" en Perseida!",
     "streakStart": "Abre la imagen astronómica del día para empezar tu racha.",
     "title": "Tus próximos logros",
     "trophy": {
       "openHint": "Abre la descripción",
-      "pending": "Logro pendiente"
+      "locked": "Insignia bloqueada: {{name}}. {{description}} {{current}} de {{goal}}"
     }
   },
   "admin": {
@@ -158,7 +167,6 @@
     },
     "skipToContent": "Salta al contenido",
     "supervision": {
-      "backHome": "Vuelve al inicio del panel",
       "events": {
         "allCategories": "Todas",
         "categoryLabel": "Categoría",
@@ -211,6 +219,7 @@
       "title": "Supervisión"
     },
     "topBar": {
+      "backHome": "Vuelve al inicio del panel",
       "label": "Barra superior del panel"
     },
     "users": {
@@ -355,11 +364,10 @@
     "loading": "Cargando salas de chat",
     "retry": "Inténtalo de nuevo",
     "retryHint": "Vuelve a cargar las salas de chat",
-    "refresh": "Actualizar",
     "noMessages": "Todavía no hay mensajes",
     "unknownAuthor": "Una usuaria de Perseida",
     "list": {
-      "label": "Salas de chat",
+      "label": "Chats",
       "outing": "Salida"
     },
     "empty": {
@@ -409,11 +417,6 @@
   "common": {
     "back": "Volver"
   },
-  "comingSoon": {
-    "badge": "Próximamente",
-    "gamificationDesc": "Completa cuestionarios diarios, consigue logros y mejora tu racha de observador.",
-    "gamificationTitle": "Gamificación y retos"
-  },
   "directChat": {
     "blocked": "Bloqueado",
     "conversationWith": "Conversación con {{name}}",
@@ -424,10 +427,6 @@
     "you": "Tú: {{text}}",
     "list": {
       "title": "Conversaciones",
-      "loading": "Cargando conversaciones",
-      "userId": "Identificador de usuario",
-      "open": "Iniciar conversación",
-      "empty": "Aún no tienes conversaciones",
       "unknownUser": "Usuario",
       "minigameChallenge": "Reto en el minijuego de astronomía",
       "minigameResult": "Resultado del minijuego de astronomía"
@@ -616,6 +615,8 @@
     },
     "search": {
       "categories": "Categorías",
+      "favorites": "Favoritos",
+      "mapFilters": "Filtros",
       "range": {
         "label": "Período",
         "days7": "7 días",

@@ -1,5 +1,5 @@
 import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { focusRingShadow, useTheme } from '../theme';
 
@@ -12,8 +12,12 @@ interface Props {
   accessibilityHint?: string;
   /** Decorative icon before the label; the label carries the meaning. */
   icon?: ReactNode;
+  /** Round button with only the icon; the label is still its accessible name. */
+  iconOnly?: boolean;
   /** An action is in progress: the button is announced as busy and ignores taps (it keeps the focus). */
   busy?: boolean;
+  /** Stronger boundary for actions inside a glass panel. */
+  emphasized?: boolean;
   /** Cannot be pressed (WCAG 4.1.2); say why with `accessibilityHint` and a visible text. */
   disabled?: boolean;
   /** Lets the caller give the focus back to the button after a dialog closes. */
@@ -31,7 +35,9 @@ export function QuietButton({
   accessibilityLabel,
   accessibilityHint,
   icon,
+  iconOnly = false,
   busy = false,
+  emphasized = false,
   disabled = false,
   buttonRef,
 }: Props) {
@@ -58,25 +64,35 @@ export function QuietButton({
       }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={({ pressed }) => ({
-        minHeight: theme.touch.min,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: theme.spacing.sm,
-        paddingHorizontal: theme.spacing.lg,
-        paddingVertical: theme.spacing.sm,
-        borderRadius: theme.radii.pill,
-        borderWidth: 1,
-        borderColor: surface.glassBorder,
-        backgroundColor: pressed ? surface.onGlass : 'transparent',
-        opacity: isUnavailable ? 0.6 : 1,
-        // Keyboard focus (WCAG 2.4.7), also while busy: a busy button can still hold the focus.
-        boxShadow: focused ? focusRingShadow(focusRing) : undefined,
-      })}
+      style={{ minHeight: theme.touch.min, minWidth: iconOnly ? theme.touch.min : undefined }}
     >
-      {icon}
-      <Text style={[theme.typography.bodyStrong, { color: text.primary }]}>{label}</Text>
+      {({ pressed }) => (
+        <View
+          pointerEvents="none"
+          style={{
+            minHeight: theme.touch.min,
+            minWidth: iconOnly ? theme.touch.min : undefined,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: theme.spacing.sm,
+            paddingHorizontal: iconOnly ? theme.spacing.sm : theme.spacing.lg,
+            paddingVertical: theme.spacing.sm,
+            borderRadius: theme.radii.pill,
+            borderWidth: 1,
+            borderColor: emphasized ? text.primary : surface.glassBorder,
+            backgroundColor: pressed || emphasized ? surface.onGlass : 'transparent',
+            opacity: isUnavailable ? 0.6 : pressed && emphasized ? 0.8 : 1,
+            // Keyboard focus (WCAG 2.4.7), also while busy: a busy button can still hold the focus.
+            boxShadow: focused ? focusRingShadow(focusRing) : undefined,
+          }}
+        >
+          {icon}
+          {!iconOnly && (
+            <Text style={[theme.typography.bodyStrong, { color: text.primary }]}>{label}</Text>
+          )}
+        </View>
+      )}
     </Pressable>
   );
 }

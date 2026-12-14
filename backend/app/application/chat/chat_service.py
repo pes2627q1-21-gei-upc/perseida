@@ -31,15 +31,23 @@ from app.domain.chat.ports import (
     OutingParticipation,
     RepublishGuard,
 )
-from app.domain.realtime.models import Frame, FrameType, room_channel
+from app.domain.realtime.models import (
+    Frame,
+    FrameType,
+    direct_user_channel,
+    room_channel,
+)
 from app.domain.shared.errors import (
     ConflictError,
     ValidationError,
 )
 from app.domain.shared.moderation import ModerationStatus
-from app.domain.shared.ports import PubSub, SendRateLimiter
+from app.domain.shared.ports import ActivityTracker, PubSub, SendRateLimiter
 
 logger = logging.getLogger(__name__)
+
+# The activity the achievements hear of (TG-862); they count the total themselves.
+MESSAGE_SENT = "message_sent"
 
 # A retry of an already published message is republished only after this long
 # since the last publish: a client retrying in a loop does not flood the room.
@@ -57,6 +65,7 @@ class ChatService:
         *,
         outing_participants: OutingParticipation,
         message_max_length: int = MESSAGE_MAX_LENGTH,
+        tracker: ActivityTracker | None = None,
     ) -> None:
         if not 1 <= message_max_length <= MESSAGE_MAX_LENGTH:
             raise ValueError("message_max_length must be between 1 and 1000")
@@ -67,6 +76,7 @@ class ChatService:
         self._limiter = limiter
         self._pubsub = pubsub
         self._republish_guard = republish_guard
+        self._tracker = tracker
 
     async def get_or_create_room(
         self, user_id: uuid.UUID, target: RoomTarget
@@ -151,7 +161,19 @@ class ChatService:
         if stored.room_id != message.room_id or stored.text != message.text:
             # A concurrent send won the key with another room or text.
             raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
+        await self._tell(user_id, MESSAGE_SENT)
         return stored
+
+    async def _tell(self, user_id: uuid.UUID, activity: str) -> None:
+        # Already stored: the achievements must not fail the request (TG-862).
+        if self._tracker is None:
+            return
+        try:
+            await self._tracker.done(user_id, activity)
+        except Exception:
+            logger.warning(
+                "Could not report %s to the achievements", activity, exc_info=True
+            )
 
     async def _was_published_recently(
         self, author_id: uuid.UUID, client_message_id: uuid.UUID
@@ -242,3 +264,18 @@ class ApprovedMessagePublisher:
             return
         message, target = found
         await publish_message(self._pubsub, message, target, None)
+        await self._tell_members(target)
+
+    async def _tell_members(self, target: RoomTarget) -> None:
+        """Tell each member, on her private channel, that the room has something
+        new (TG-865): the chat list is not in any room. Best effort, and it stops
+        at the first failure: the list is read again when it is opened."""
+        frame = Frame(type=FrameType.CHAT_ACTIVITY, payload={"room": target.room_name})
+        envelope = json.dumps(
+            {"from": None, "frame": frame.model_dump(mode="json", exclude_none=True)}
+        )
+        try:
+            for user_id in await self._repository.member_ids(target):
+                await self._pubsub.publish(direct_user_channel(user_id), envelope)
+        except ExternalServiceError as exc:
+            logger.warning("chat activity of %s not sent: %s", target.room_name, exc)

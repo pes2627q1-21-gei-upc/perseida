@@ -12,6 +12,7 @@ import {
 import { AppError } from '../../../shared/errors';
 import { saveTokens } from '../../auth/tokenStorage';
 import type { AstronomicalEvent } from '../api/getEvents';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 import { chatKeys } from '../../chat/hooks/useChat';
 import { eventKeys } from './useEvents';
 import { useMySubscriptions, useToggleSubscription } from './useSubscriptions';
@@ -215,9 +216,9 @@ describe('useToggleSubscription (TG-53, criterion 7)', () => {
 
     await act(async () => second.resolve(new Response(null, { status: 201 })));
     await waitFor(() => expect(client.isMutating()).toBe(0));
-    // Once for each key: the subscriptions and the rooms of the chat.
+    // Once for each key: the subscriptions, the rooms of the chat and the achievements (TG-862).
     const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
-    expect(keys).toEqual([eventKeys.subscriptions(), chatKeys.rooms]);
+    expect(keys).toEqual([eventKeys.subscriptions(), chatKeys.rooms, achievementKeys.mine()]);
   });
 
   /** The PUT or DELETE of `eventId` fails with `failure`; the others wait for `pending`. */
@@ -269,6 +270,22 @@ describe('useToggleSubscription (TG-53, criterion 7)', () => {
       expect(ids(cached())).toEqual([launchEvent.id, lunarEvent.id, solarEvent.id]),
     );
     await act(async () => pending.resolve(new Response(null, { status: 201 })));
+  });
+
+  it('TG-862 marks the achievements stale when it ends, so the profile shows the new total', async () => {
+    mockSubscriptionsApi();
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = await renderHook(() => useToggleSubscription(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ event: launchEvent, subscribed: true });
+    });
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith(
+        expect.objectContaining({ queryKey: achievementKeys.mine() }),
+      ),
+    );
   });
 
   it('marks the rooms of the chat stale when it ends: they list the followed events', async () => {

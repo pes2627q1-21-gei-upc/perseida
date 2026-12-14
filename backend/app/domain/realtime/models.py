@@ -25,6 +25,7 @@ class FrameType(StrEnum):
     DM_MESSAGE = "dm.message"
     DM_TYPING = "dm.typing"
     MODERATION_STATUS = "moderation.status"
+    CHAT_ACTIVITY = "chat.activity"
 
 
 class Frame(BaseModel):
