@@ -472,10 +472,10 @@ describe('EventSheet visible actions (TG-866)', () => {
       StyleSheet.flatten(screen.getByRole('button', { name: label }).props.style).opacity;
     expect(opacity()).toBe(1);
 
-    await fireEvent(button, 'pressIn');
+    const holding = userEvent.setup().longPress(button, { duration: 400 });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 150)));
     expect(opacity()).toBe(0.8);
-
-    await fireEvent(button, 'pressOut');
+    await holding;
     expect(opacity()).toBe(1);
   });
 });
