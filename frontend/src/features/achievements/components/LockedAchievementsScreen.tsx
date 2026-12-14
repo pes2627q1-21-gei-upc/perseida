@@ -5,9 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
-import { GlassPanel, SkyBackground, StatusPanel, TopBar } from '../../../shared/ui';
+import { GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
 import { useMyAchievements } from '../hooks/useMyAchievements';
 import { AchievementGroups } from './AchievementGroups';
+import { AchievementsQueryPanel } from './AchievementsQueryPanel';
 
 /** The badges still to unlock, opened with «Veure més» from the «Fites» tab (TG-861). */
 export function LockedAchievementsScreen({ onBack }: { onBack: () => void }) {
@@ -16,40 +17,8 @@ export function LockedAchievementsScreen({ onBack }: { onBack: () => void }) {
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
   const [barBottom, setBarBottom] = useState(0);
-  const { data, dataUpdatedAt, isLoading, isError, error, refetch } = useMyAchievements();
-  const texts = {
-    loadingLabel: t('achievements.loading'),
-    retry: t('achievements.retry'),
-    retryHint: t('achievements.retryHint'),
-  };
-
-  let content;
-  if (isLoading) {
-    content = <StatusPanel state="loading" texts={texts} />;
-  } else if (isError || !data) {
-    const code = error?.code ?? 'INTERNAL_ERROR';
-    content = (
-      <StatusPanel
-        state="error"
-        code={code}
-        texts={texts}
-        onRetry={error?.retryable === false ? undefined : () => void refetch()}
-      />
-    );
-  } else {
-    const locked = data.filter((item) => !item.unlocked);
-    content = (
-      <GlassPanel>
-        {locked.length > 0 ? (
-          // A locked badge cannot be pressed.
-          <AchievementGroups achievements={locked} onPress={() => undefined} />
-        ) : (
-          <Text style={styles.none}>{t('achievements.locked.none')}</Text>
-        )}
-      </GlassPanel>
-    );
-  }
-
+  const query = useMyAchievements();
+  const { data, dataUpdatedAt } = query;
   return (
     <SkyBackground>
       <TopBar
@@ -66,7 +35,21 @@ export function LockedAchievementsScreen({ onBack }: { onBack: () => void }) {
           ]}
         >
           {data && <UpdatedAt at={dataUpdatedAt} />}
-          {content}
+          <AchievementsQueryPanel query={query}>
+            {(achievements) => {
+              const locked = achievements.filter((item) => !item.unlocked);
+              return (
+                <GlassPanel>
+                  {locked.length > 0 ? (
+                    // A locked badge cannot be pressed.
+                    <AchievementGroups achievements={locked} onPress={() => undefined} />
+                  ) : (
+                    <Text style={styles.none}>{t('achievements.locked.none')}</Text>
+                  )}
+                </GlassPanel>
+              );
+            }}
+          </AchievementsQueryPanel>
         </ScrollView>
       </View>
     </SkyBackground>

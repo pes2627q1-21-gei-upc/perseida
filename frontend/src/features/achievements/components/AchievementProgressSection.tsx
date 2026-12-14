@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../../shared/theme';
-import { StatusPanel } from '../../../shared/ui';
 import { useMyAchievements } from '../hooks/useMyAchievements';
 import { categoryProgress } from '../model/categoryProgress';
 import { AchievementCategoryCard } from './AchievementCategoryCard';
+import { AchievementsQueryPanel } from './AchievementsQueryPanel';
 
 /**
  * Progress towards the next achievement of each category, on the «Fites» tab (TG-57, TG-861).
@@ -14,32 +14,7 @@ import { AchievementCategoryCard } from './AchievementCategoryCard';
 export function AchievementProgressSection() {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
-  const { data, isLoading, isError, error, refetch } = useMyAchievements();
-  const texts = {
-    loadingLabel: t('achievements.loading'),
-    retry: t('achievements.retry'),
-    retryHint: t('achievements.retryHint'),
-  };
-
-  let content;
-  if (isLoading) {
-    content = <StatusPanel state="loading" texts={texts} />;
-  } else if (isError || !data) {
-    const code = error?.code ?? 'INTERNAL_ERROR';
-    content = (
-      <StatusPanel
-        state="error"
-        code={code}
-        texts={texts}
-        onRetry={error?.retryable === false ? undefined : () => void refetch()}
-      />
-    );
-  } else {
-    content = categoryProgress(data).map((entry) => (
-      <AchievementCategoryCard key={entry.category} entry={entry} />
-    ));
-  }
-
+  const query = useMyAchievements();
   return (
     <View style={[styles.section, { gap: spacing.md }]}>
       <Text
@@ -48,7 +23,13 @@ export function AchievementProgressSection() {
       >
         {t('achievements.title')}
       </Text>
-      {content}
+      <AchievementsQueryPanel query={query}>
+        {(achievements) =>
+          categoryProgress(achievements).map((entry) => (
+            <AchievementCategoryCard key={entry.category} entry={entry} />
+          ))
+        }
+      </AchievementsQueryPanel>
     </View>
   );
 }
