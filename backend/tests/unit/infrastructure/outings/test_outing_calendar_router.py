@@ -6,21 +6,25 @@ Service wired with in-memory fakes; the real auth flow, as in the router tests.
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
 from app.application.auth.auth_service import AuthService, SessionDurations
 from app.application.outings.calendar_service import OutingCalendarService
+from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
 from app.domain.outings.models import Outing, OutingAuthor
 from app.domain.shared.location import Location
-from app.domain.users.models import User
+from app.domain.users.models import AccountStatus, User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
 from app.infrastructure.outings.calendar import IcalOutingCalendarRenderer
 from app.infrastructure.outings.dependencies import get_outing_calendar_service
 from app.infrastructure.outings.router import router
+from app.infrastructure.users.dependencies import get_user_service
 from tests.fakes.auth import (
     FakeAccountGateway,
     FakeGoogleTokenVerifier,
@@ -28,6 +32,7 @@ from tests.fakes.auth import (
     InMemorySessionStore,
 )
 from tests.fakes.outings import FakeOutingRepository
+from tests.fakes.users import InMemoryUserRepository
 
 PROBLEM_JSON = "application/problem+json"
 IDENTITY = GoogleIdentity(google_sub="google-123", email="ana@example.com")
@@ -54,6 +59,7 @@ def _outing(hours: int) -> Outing:
 
 async def _client(
     repo: FakeOutingRepository,
+    account: User = ME,
 ) -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
     auth = AuthService(
         FakeGoogleTokenVerifier(IDENTITY),
@@ -66,6 +72,9 @@ async def _client(
     app.include_router(router, prefix="/api")
     register_error_handlers(app)
     app.dependency_overrides[get_auth_service] = lambda: auth
+    app.dependency_overrides[get_user_service] = lambda: UserService(
+        InMemoryUserRepository(account)
+    )
     app.dependency_overrides[get_outing_calendar_service] = lambda: (
         OutingCalendarService(repo, IcalOutingCalendarRenderer(now=lambda: NOW))
     )
@@ -120,3 +129,23 @@ async def test_tg868_needs_a_session() -> None:
         response = await client.get(f"/api/outings/{outings[0].id}/calendar.ics")
 
     _assert_problem(response, 401, "INVALID_SESSION")
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"status": AccountStatus.SUSPENDED}, "ACCOUNT_SUSPENDED"),
+        ({"status": AccountStatus.BANNED}, "ACCOUNT_SUSPENDED"),
+        ({"deleted_at": NOW}, "ACCOUNT_DELETED"),
+    ],
+)
+async def test_tg868_an_unusable_account_cannot_download_it(
+    changes: dict[str, Any], code: str
+) -> None:
+    """The access token is still valid: the account is checked, as in the detail."""
+    repo, outings = _repo(1)
+    url = f"/api/outings/{outings[0].id}/calendar.ics"
+    async for client, auth in _client(repo, ME.model_copy(update=changes)):
+        response = await client.get(url, headers=auth)
+
+    _assert_problem(response, 403, code)
