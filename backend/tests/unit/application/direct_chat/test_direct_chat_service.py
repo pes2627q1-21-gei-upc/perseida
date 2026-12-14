@@ -30,6 +30,7 @@ from app.domain.shared.errors import (
     ValidationError,
 )
 from app.domain.shared.moderation import ModerationStatus
+from tests.fakes.activity_log import FakeActivityTracker
 from tests.fakes.direct_chat import DirectChatHarness
 
 RATE_LIMITED = "RATE_LIMITED"
@@ -469,3 +470,47 @@ async def test_tg65_push_is_not_called_during_acceptance(
     assert env.log.count("save") == 1
     assert env.log.count("deliver") == 0
     assert env.push.sent == []
+
+
+# --- TG-862: the achievements hear of a message sent -------------------------------
+
+
+def _tracked(env: DirectChatHarness, tracker: FakeActivityTracker) -> DirectChatService:
+    return DirectChatService(
+        env.conversations,
+        env.messages,
+        env.blocks,
+        env.users,
+        env.chat,
+        env.broadcaster,
+        env.push,
+        tracker=tracker,
+    )
+
+
+async def test_tg862_a_direct_message_sent_is_told_to_the_achievements_once(
+    env: DirectChatHarness,
+) -> None:
+    tracker = FakeActivityTracker()
+    service = _tracked(env, tracker)
+    conversation = await _conversation(env)
+    key = uuid.uuid7()
+
+    await service.send_message(ALICE, conversation.id, "hola", client_message_id=key)
+    await service.send_message(ALICE, conversation.id, "hola", client_message_id=key)
+
+    assert tracker.done_calls == [(ALICE, "message_sent")]
+
+
+async def test_tg862_a_direct_message_is_stored_even_if_the_achievements_fail(
+    env: DirectChatHarness,
+) -> None:
+    tracker = FakeActivityTracker(ExternalServiceError("DATABASE_UNAVAILABLE"))
+    service = _tracked(env, tracker)
+    conversation = await _conversation(env)
+
+    message = await service.send_message(
+        ALICE, conversation.id, "hola", client_message_id=uuid.uuid7()
+    )
+
+    assert [m.id for m in env.messages.messages] == [message.id]
