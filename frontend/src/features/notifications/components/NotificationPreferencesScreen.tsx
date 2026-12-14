@@ -274,9 +274,8 @@ function SwitchRow({
         value={value}
         onValueChange={onChange}
         hitSlop={{ top: slop, bottom: slop }}
-        trackColor={{ false: colors.text.secondary, true: colors.gel.body[0] }}
-        // Off, the solid glass reads on the text.secondary track (as in EventsScreen).
-        thumbColor={value ? colors.gel.text : colors.surface.glassSolid}
+        trackColor={{ false: colors.switchOff.track, true: colors.gel.body[0] }}
+        thumbColor={value ? colors.gel.text : colors.switchOff.thumb}
         // Only react-native-web reads it, for the thumb that is on; not in the types of RN.
         {...{ activeThumbColor: colors.gel.text }}
       />

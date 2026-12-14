@@ -26,6 +26,8 @@ Estat dels valors: **acordats** amb la persona el 2026-10-13, llevat dels marcat
 | `state.warning` | `#8A5A00` | `#F2B33D` | `#F2B33D` | `#FFB3A7`* |
 | `state.danger` | `#B3261E` | `#FF9A92` | `#FF9A92` | `#FFB3A7` text · `#FF6B5E` vora i icona* |
 | `focus.ring` | `#0B78B5` | `#2EE6D6` | `#2EE6D6` | `#FF8A7A` |
+| `switchOff.track` (fons d'un interruptor apagat; US TG-864) | `#C3D0E2` | `#B4C6E6` | `#B4C6E6` | `#E08A7E` |
+| `switchOff.thumb` (bolita apagada; marca l'estat, ≥3:1 amb el fons de l'interruptor) | `#3A4F6E` | `#1B2350` | `#22305F` | `#3A141A` |
 | `map.background` (fons darrere les tessel·les fosques del mapa d'esdeveniments; US TG-52) | `#020510` | `#020510` | `#020510` | `#14060A` (sense blau) |
 | `map.gloss` (reflex dels orbes de vidre dels marcadors: 44 % superior; manté la icona ≥3:1) | `rgba(255,255,255,.3)` → `rgba(255,255,255,0)` | igual | igual | igual |
 
