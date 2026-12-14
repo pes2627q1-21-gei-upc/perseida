@@ -120,6 +120,14 @@ describe('AdminShell (TG-77 criteri 6)', () => {
     },
   );
 
+  it('TG-905: the way back shows only the arrow and keeps its name', async () => {
+    mockPathname = '/panel/users';
+    await renderShell();
+
+    expect(screen.getByRole('button', { name: TEXT.back })).toBeOnTheScreen();
+    expect(screen.queryByText(TEXT.back)).not.toBeOnTheScreen();
+  });
+
   describe('accessibility for keyboard and screen readers (WCAG 2.2 AA, TG-77 criteri 8)', () => {
     it('marks the top bar and the page as named regions, so a screen reader can jump to them', async () => {
       await renderShell();
