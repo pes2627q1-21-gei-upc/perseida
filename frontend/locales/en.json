@@ -611,6 +611,8 @@
     },
     "search": {
       "categories": "Categories",
+      "favorites": "Favorites",
+      "mapFilters": "Filters",
       "range": {
         "label": "Period",
         "days7": "7 days",

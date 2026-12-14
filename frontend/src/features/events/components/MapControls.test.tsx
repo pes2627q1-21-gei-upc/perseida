@@ -25,6 +25,18 @@ async function renderControls(
   return render(
     <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width } }}>
       <MapControls
+        {...{
+          categories: [],
+          onCategoryToggle: jest.fn(),
+          range: 30,
+          onRangeChange: jest.fn(),
+          nearOn: false,
+          onNearChange: jest.fn(),
+          nearDisabled: false,
+          favoritesOnly: false,
+          onFavoritesChange: jest.fn(),
+          favoritesDisabled: false,
+        }}
         filter="all"
         onFilterChange={props.onFilterChange ?? jest.fn()}
         outingsWarning={props.outingsWarning}
@@ -78,6 +90,21 @@ describe('MapControls', () => {
     expect(onFilterChange).toHaveBeenCalledWith('active');
   });
 
+  it('TG-867 shows a focus ring on the filter disclosure only while focused', async () => {
+    await renderControls();
+
+    const disclosure = screen.getByRole('button', { name: 'Filtres' });
+    const focusRing = () =>
+      StyleSheet.flatten(screen.getByRole('button', { name: 'Filtres' }).props.style)?.boxShadow;
+
+    expect(focusRing()).toBeUndefined();
+    await fireEvent(disclosure, 'focus');
+    expect(focusRing()).toBeDefined();
+
+    await fireEvent(disclosure, 'blur');
+    expect(focusRing()).toBeUndefined();
+  });
+
   it('reports the Outings filter (TG-646 criterion 2)', async () => {
     const onFilterChange = jest.fn();
     await renderControls({ onFilterChange });
@@ -101,12 +128,24 @@ describe('MapControls', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('sits above the home indicator, between the side margins', async () => {
+  it('sits above the home indicator and fills the side margins', async () => {
     await renderControls();
 
     const bar = StyleSheet.flatten(screen.getByTestId('map-controls').props.style);
-    expect(bar).toMatchObject({ paddingBottom: 34 + 8, paddingLeft: 4 + 16, paddingRight: 6 + 16 });
+    expect(bar).toMatchObject({ paddingBottom: 34 + 8, paddingLeft: 0, paddingRight: 0 });
     expect(bar.position).toBeUndefined();
+    expect(
+      StyleSheet.flatten(screen.getByTestId('map-controls-content').props.style),
+    ).toMatchObject({ paddingLeft: 4, paddingRight: 6 });
+  });
+
+  it('TG-867 scrolls expanded controls within a viewport-sized panel', async () => {
+    await renderControls();
+    await fireEvent.press(screen.getByRole('button', { name: 'Filtres' }));
+
+    const scroll = screen.getByTestId('map-advanced-filters-scroll');
+    expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBeGreaterThan(0);
+    expect(scroll.props.scrollEnabled).not.toBe(false);
   });
 
   it.each([
