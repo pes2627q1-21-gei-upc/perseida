@@ -21,6 +21,7 @@ from app.application.auth.errors import (
     INVALID_SESSION,
 )
 from app.application.events import subscription_service
+from app.application.events.calendar_service import EventCalendarService
 from app.application.users.user_service import UserService
 from app.domain.auth.models import GoogleIdentity
 from app.domain.events.models import AstronomicalEvent, EventSubscription
@@ -28,11 +29,16 @@ from app.domain.users.models import AccountStatus, User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
 from app.infrastructure.events import subscriptions_router
-from app.infrastructure.events.dependencies import get_subscription_service
+from app.infrastructure.events.calendar import IcalEventCalendarRenderer
+from app.infrastructure.events.dependencies import (
+    get_event_calendar_service,
+    get_subscription_service,
+)
 from app.infrastructure.events.schemas import EventResponse
 from app.infrastructure.users.dependencies import get_user_service
 from app.main import create_app
 from tests.factories.events import make_event
+from tests.fakes.activity_log import FakeActivityTracker
 from tests.fakes.auth import (
     FakeAccountGateway,
     FakeGoogleTokenVerifier,
@@ -68,6 +74,7 @@ async def _client(
     subscriptions: InMemoryEventSubscriptionRepository,
     me: User = ME,
     pubsub: FakePubSub | None = None,
+    calendar: EventCalendarService | None = None,
 ) -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
     auth = AuthService(
         FakeGoogleTokenVerifier(IDENTITY),
@@ -91,6 +98,8 @@ async def _client(
             now=lambda: NOW,
         )
     )
+    if calendar is not None:
+        app.dependency_overrides[get_event_calendar_service] = lambda: calendar
     tokens = await auth.login("google-id-token")
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -327,3 +336,45 @@ def test_tg53_c9_my_subscriptions_are_not_under_the_events_rate_limit() -> None:
     ]
 
     assert "429" not in responses
+
+
+# --- TG-862: POST /api/events/{id}/calendar-exports --------------------------------
+
+
+async def _export(
+    event_id: uuid.UUID, tracker: FakeActivityTracker, *, with_session: bool = True
+) -> Response:
+    calendar = EventCalendarService(
+        FakeEventRepository(EVENTS), IcalEventCalendarRenderer(), tracker=tracker
+    )
+    async for client, headers in _client(_repository(), calendar=calendar):
+        return await client.post(
+            f"/api/events/{event_id}/calendar-exports",
+            headers=headers if with_session else {},
+        )
+    raise AssertionError("unreachable")
+
+
+async def test_tg862_an_export_is_recorded_for_the_user_of_the_session() -> None:
+    tracker = FakeActivityTracker()
+
+    response = await _export(UPCOMING.id, tracker)
+
+    assert response.status_code == 204
+    assert tracker.done_calls == [(ME.id, "event_exported")]
+    assert tracker.subjects == [UPCOMING.id]
+
+
+async def test_tg862_an_export_of_an_unknown_event_is_404() -> None:
+    tracker = FakeActivityTracker()
+
+    response = await _export(UNKNOWN_ID, tracker)
+
+    _assert_problem(response, 404, "EVENT_NOT_FOUND")
+    assert tracker.done_calls == []
+
+
+async def test_tg862_recording_an_export_needs_a_session() -> None:
+    response = await _export(UPCOMING.id, FakeActivityTracker(), with_session=False)
+
+    _assert_problem(response, 401, INVALID_SESSION)

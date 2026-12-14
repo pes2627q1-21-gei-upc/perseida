@@ -79,7 +79,10 @@ QUIZ_50 = _achievement(AchievementKind.QUIZ_COMPLETED, 50, AchievementCategory.Q
 
 
 async def _client(
-    repo: FakeAchievementRepository, *, streak: int = 0
+    repo: FakeAchievementRepository,
+    *,
+    streak: int = 0,
+    service: AchievementService | None = None,
 ) -> AsyncIterator[tuple[AsyncClient, str]]:
     auth = AuthService(
         FakeGoogleTokenVerifier(IDENTITY),
@@ -101,8 +104,8 @@ async def _client(
     app.dependency_overrides[get_user_service] = lambda: UserService(
         InMemoryUserRepository(ME, OTHER)
     )
-    app.dependency_overrides[get_achievement_service] = lambda: AchievementService(
-        repo, streak_days
+    app.dependency_overrides[get_achievement_service] = lambda: (
+        service or AchievementService(repo, streak_days)
     )
     tokens = await auth.login("google-id-token")
     async with AsyncClient(
@@ -303,3 +306,35 @@ def test_unlock_moment_type_is_a_nullable_datetime_in_the_schema() -> None:
     kinds = item["properties"]["unlocked_at"]["anyOf"]
     assert {"type": "null"} in kinds
     assert any(k.get("format") == "date-time" for k in kinds)
+
+
+# --- TG-862: POST /api/users/me/achievements/{code}/shares -------------------------
+
+
+async def test_tg862_a_share_of_an_unlocked_fita_is_written_down() -> None:
+    repo = FakeAchievementRepository(STREAK_3)
+    await AchievementService(repo, lambda _: _zero()).record_activity(
+        ME.id, "streak_days", 3
+    )
+    shared: list[tuple[uuid.UUID, str]] = []
+
+    class Spy(AchievementService):
+        async def shared(self, user_id: uuid.UUID, code: str) -> None:
+            shared.append((user_id, code))
+
+    async for client, token in _client(repo, service=Spy(repo, lambda _: _zero())):
+        response = await client.post(
+            f"{PATH}/{STREAK_3.code}/shares",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    assert response.status_code == 204
+    assert shared == [(ME.id, STREAK_3.code)]
+
+
+async def test_tg862_a_share_needs_a_session() -> None:
+    async for client, _ in _client(FakeAchievementRepository(STREAK_3)):
+        response = await client.post(f"{PATH}/{STREAK_3.code}/shares")
+
+    assert response.status_code == 401
+    assert response.json()["code"] == INVALID_SESSION

@@ -24,7 +24,10 @@ from app.domain.events.models import (
 )
 from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
-from app.infrastructure.achievements.activity_totals import SqlActivityTotals
+from app.infrastructure.achievements.activity_totals import (
+    SqlActivityJournal,
+    SqlActivityTotals,
+)
 from app.infrastructure.direct_chat.repository import (
     SqlDirectConversationRepository,
     SqlDirectMessageRepository,
@@ -132,6 +135,8 @@ async def test_tg862_a_new_user_has_no_activity(
     assert totals[AchievementKind.EVENT_SUBSCRIPTION] == 0
     assert totals[AchievementKind.MESSAGE_SENT] == 0
     assert totals[AchievementKind.MINIGAME_PLAYED] == 0
+    assert totals[AchievementKind.EVENT_EXPORTED] == 0
+    assert totals[AchievementKind.ACHIEVEMENT_SHARED] == 0
 
 
 async def test_tg862_subscriptions_and_messages_sent_are_counted(
@@ -173,3 +178,21 @@ async def test_tg862_an_unreachable_database_is_reported_as_unavailable() -> Non
         await dead.dispose()
 
     assert error.value.code == DATABASE_UNAVAILABLE
+
+
+async def test_tg862_exports_and_shares_are_counted_once_per_subject(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    me = await _user(factory)
+    journal = SqlActivityJournal(factory)
+    event_id, fita_a, fita_b = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    await journal.add(me.id, "event_exported", event_id)
+    await journal.add(me.id, "event_exported", event_id)
+    await journal.add(me.id, "achievement_shared", fita_a)
+    await journal.add(me.id, "achievement_shared", fita_b)
+
+    totals = await SqlActivityTotals(factory).of(me.id)
+
+    assert totals[AchievementKind.EVENT_EXPORTED] == 1
+    assert totals[AchievementKind.ACHIEVEMENT_SHARED] == 2

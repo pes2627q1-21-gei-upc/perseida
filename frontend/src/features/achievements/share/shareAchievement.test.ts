@@ -67,4 +67,38 @@ describe('shareAchievement (TG-59 #579)', () => {
     // The text of the system error is technical: it never reaches the user.
     expect((failure as AppError).message).toBe('SHARE_FAILED');
   });
+
+  it('TG-862 tells the server once the fita is shared, so it counts for the sharing fites', async () => {
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+    const record = jest.fn(async () => undefined);
+
+    await shareAchievement('Lluna plena', i18n.t, record);
+
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-862 tells nothing when the menu is closed without sending', async () => {
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
+    const record = jest.fn(async () => undefined);
+
+    await shareAchievement('Lluna plena', i18n.t, record);
+
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('TG-862 a failure telling the server is not a failure to share', async () => {
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+
+    await expect(
+      shareAchievement('Lluna plena', i18n.t, async () => {
+        throw new Error('offline');
+      }),
+    ).resolves.toBeUndefined();
+  });
 });

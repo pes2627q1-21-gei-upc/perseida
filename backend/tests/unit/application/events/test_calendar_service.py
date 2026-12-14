@@ -7,10 +7,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.application.events.calendar_service import EventCalendarService
+from app.application.shared.errors import ExternalServiceError
 from app.domain.events.errors import EVENT_NOT_FOUND
 from app.domain.events.models import AstronomicalEvent, EventDraft, EventQuery
 from app.domain.shared.errors import NotFoundError
 from tests.factories.events import make_event
+from tests.fakes.activity_log import FakeActivityTracker
 
 NOW = datetime(2026, 11, 17, 21, 0, tzinfo=UTC)
 UNKNOWN_EVENT = uuid.UUID("01a1bd9a-ffff-7000-8000-000000000000")
@@ -112,3 +114,41 @@ async def test_export_only_uses_repository_get() -> None:
     await service.export(ENDED.id)
 
     assert repository.get_calls == [UPCOMING.id, ENDED.id]
+
+
+# --- TG-862: an export recorded counts for the achievements -----------------------
+
+
+async def test_tg862_an_export_recorded_is_told_to_the_achievements() -> None:
+    tracker = FakeActivityTracker()
+    service = EventCalendarService(
+        GetOnlyEventRepository([UPCOMING]), RecordingRenderer(), tracker=tracker
+    )
+    user_id = uuid.uuid4()
+
+    await service.record_export(UPCOMING.id, user_id)
+
+    assert tracker.done_calls == [(user_id, "event_exported")]
+    assert tracker.subjects == [UPCOMING.id]
+
+
+async def test_tg862_an_export_of_an_unknown_event_is_not_found() -> None:
+    tracker = FakeActivityTracker()
+    service = EventCalendarService(
+        GetOnlyEventRepository([UPCOMING]), RecordingRenderer(), tracker=tracker
+    )
+
+    with pytest.raises(NotFoundError) as raised:
+        await service.record_export(UNKNOWN_EVENT, uuid.uuid4())
+
+    assert raised.value.code == EVENT_NOT_FOUND
+    assert tracker.done_calls == []
+
+
+async def test_tg862_an_export_recorded_does_not_fail_if_the_achievements_do() -> None:
+    tracker = FakeActivityTracker(ExternalServiceError("DATABASE_UNAVAILABLE"))
+    service = EventCalendarService(
+        GetOnlyEventRepository([UPCOMING]), RecordingRenderer(), tracker=tracker
+    )
+
+    await service.record_export(UPCOMING.id, uuid.uuid4())
