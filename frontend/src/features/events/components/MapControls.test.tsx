@@ -90,6 +90,21 @@ describe('MapControls', () => {
     expect(onFilterChange).toHaveBeenCalledWith('active');
   });
 
+  it('TG-867 shows a focus ring on the filter disclosure only while focused', async () => {
+    await renderControls();
+
+    const disclosure = screen.getByRole('button', { name: 'Filtres' });
+    const focusRing = () =>
+      StyleSheet.flatten(screen.getByRole('button', { name: 'Filtres' }).props.style)?.boxShadow;
+
+    expect(focusRing()).toBeUndefined();
+    await fireEvent(disclosure, 'focus');
+    expect(focusRing()).toBeDefined();
+
+    await fireEvent(disclosure, 'blur');
+    expect(focusRing()).toBeUndefined();
+  });
+
   it('reports the Outings filter (TG-646 criterion 2)', async () => {
     const onFilterChange = jest.fn();
     await renderControls({ onFilterChange });
