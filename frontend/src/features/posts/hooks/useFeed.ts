@@ -7,7 +7,7 @@ import {
 
 import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
-import { newClientId } from '../../offline/sendOrQueue';
+import { newClientId, sendOrQueue } from '../../offline/sendOrQueue';
 import {
   type CommentPage,
   createFeedPost,
@@ -72,16 +72,38 @@ export interface CreateFeedPostInput {
   text: string;
   eventId?: string;
   image?: PostImage;
+  clientId?: string;
 }
 
-/** Creates a post in the general feed and invalidates the feed (and the linked event's list). */
+/**
+ * Creates a post in the general feed and invalidates the feed (and the linked event's list).
+ * Text-only writes go through the offline outbox (TG-66) and resolve `null` when queued.
+ */
 export function useCreateFeedPost() {
   const client = useQueryClient();
-  return useMutation<Post, AppError, CreateFeedPostInput>({
+  return useMutation<Post | null, AppError, CreateFeedPostInput>({
     networkMode: 'always',
-    mutationFn: ({ text, eventId, image }) =>
-      createFeedPost(text, { eventId, image, clientId: newClientId() }),
-    onSuccess: (_post, variables) => {
+    mutationFn: ({ text, eventId, image, clientId }) => {
+      const resolvedClientId = clientId ?? newClientId();
+      // A photo is not kept in the outbox, which stores JSON: it is sent now or it fails.
+      if (image) {
+        return createFeedPost(text, { eventId, image, clientId: resolvedClientId });
+      }
+      return sendOrQueue(
+        client,
+        {
+          kind: 'post.create',
+          resourceKey: resolvedClientId,
+          payload: eventId
+            ? { event_id: eventId, text, client_id: resolvedClientId }
+            : { text, client_id: resolvedClientId },
+          idempotencyKey: resolvedClientId,
+        },
+        () => createFeedPost(text, { eventId, clientId: resolvedClientId }),
+      );
+    },
+    onSuccess: (post, variables) => {
+      if (post === null) return;
       const tasks = [client.invalidateQueries({ queryKey: feedKeys.feed() })];
       if (variables.eventId) {
         tasks.push(client.invalidateQueries({ queryKey: postKeys.list(variables.eventId) }));
