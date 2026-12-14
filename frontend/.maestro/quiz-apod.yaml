@@ -12,8 +12,23 @@ appId: app.perseida
     visible:
       id: home-screen
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: home-apod
+    timeout: 30000
 - tapOn:
-    id: home-quiz
+    id: home-apod
+- extendedWaitUntil:
+    visible:
+      id: apod-image
+    timeout: 30000
+- back
+- tapOn:
+    id: tab-gamification
+- extendedWaitUntil:
+    visible: "(Pregunta del dia|Pregunta del día|Daily question)"
+    timeout: 30000
+- tapOn: "(Pregunta del dia|Pregunta del día|Daily question)"
 - extendedWaitUntil:
     visible:
       id: quiz-option-0
@@ -28,10 +43,3 @@ appId: app.perseida
     timeout: 30000
 - assertVisible:
     id: quiz-page
-- back
-- tapOn:
-    id: home-apod
-- extendedWaitUntil:
-    visible:
-      id: apod-image
-    timeout: 30000

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Plus } from 'phosphor-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
@@ -14,6 +14,7 @@ import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useUserProfile } from '../../profile/hooks/useUserProfile';
 import type { Post } from '../api/posts';
 import { useFeedPosts, useToggleLike } from '../hooks/useFeed';
+import { useFeedModerationUpdates } from '../hooks/usePostModerationUpdates';
 import { ApodFeedCard } from './ApodFeedCard';
 import { FeedPostCard } from './FeedPostCard';
 import { NewPostModal } from './NewPostModal';
@@ -34,6 +35,7 @@ export function HomeFeedScreen() {
   const apod = useApodToday();
   const profile = useUserProfile();
   const feed = useFeedPosts();
+  useFeedModerationUpdates();
   const toggleLike = useToggleLike();
 
   const [composeOpen, setComposeOpen] = useState(false);
@@ -57,7 +59,7 @@ export function HomeFeedScreen() {
     () =>
       apod.data ? (
         <View style={styles.apodWrap}>
-          <ApodFeedCard apod={apod.data} onOpen={() => router.push('/apod')} />
+          <ApodFeedCard testID="home-apod" apod={apod.data} onOpen={() => router.push('/apod')} />
         </View>
       ) : undefined,
     [apod.data, router, styles.apodWrap],
@@ -207,6 +209,18 @@ export function HomeFeedScreen() {
           ListFooterComponent={renderFooter}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.4}
+          refreshControl={
+            <RefreshControl
+              refreshing={feed.isRefetching && !feed.isFetchingNextPage}
+              onRefresh={() => void feed.refetch()}
+              title={t('feed.refresh')}
+              accessibilityLabel={t('feed.refresh')}
+              // Stryker disable next-line all: purely visual refresh indicator color.
+              tintColor={theme.colors.brand}
+              // Stryker disable next-line all: purely visual refresh indicator colors.
+              colors={[theme.colors.brand]}
+            />
+          }
           contentContainerStyle={[
             styles.listContent,
             {
