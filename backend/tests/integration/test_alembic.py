@@ -88,7 +88,6 @@ def test_tg862_user_activities_migration_follows_the_photo_votes() -> None:
     assert migration.down_revision == "a7e3c9b5d214"
 
 
-
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",
