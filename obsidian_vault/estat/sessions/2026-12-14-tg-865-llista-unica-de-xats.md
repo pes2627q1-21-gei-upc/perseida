@@ -20,6 +20,7 @@ Que la llista de xats s'actualitzi sola i reuneixi els xats privats i els de gru
 - Xats privats i de grup a la mateixa llista, ordenats per l'últim missatge, amb el total de no llegits a la capçalera.
 - Fora el botó «Actualitza», el botó «Converses», la seva pantalla i el formulari per identificador d'usuari.
 - Prova manual a Chrome amb dos usuaris i el backend de TG-865 (stack E2E): un missatge de sala surt a la llista de l'altra persona en menys d'1 s i un de privat en uns 2 s, sense tocar res. No s'ha provat al mòbil.
+- Arreglat un test del minijoc que aturava Stryker a la CI: [[2026-12-14-tg-865-dos-tests-amb-temporitzadors-falsos]].
 
 ## Decisions preses
 
