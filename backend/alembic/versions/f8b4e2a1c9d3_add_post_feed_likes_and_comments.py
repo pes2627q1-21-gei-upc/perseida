@@ -1,7 +1,7 @@
 """make posts.event_id nullable and add post_likes and post_comments (TG-859)
 
 Revision ID: f8b4e2a1c9d3
-Revises: d9a1c3e5f7b2
+Revises: e4b7c2d9f150
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f8b4e2a1c9d3"
-down_revision: str | Sequence[str] | None = "d9a1c3e5f7b2"
+down_revision: str | Sequence[str] | None = "e4b7c2d9f150"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
