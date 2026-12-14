@@ -504,8 +504,8 @@ function SidePanel({
   onShowZones,
   onShowDetails,
   onOpenOuting,
-  bottomInset = 0,
-}: BodyProps) {
+  bottomInset,
+}: BodyProps & { bottomInset: number }) {
   const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
