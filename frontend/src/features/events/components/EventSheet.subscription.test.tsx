@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -74,12 +75,16 @@ function requests(method: 'PUT' | 'DELETE'): string[] {
 
 async function renderSheet(
   event: ClassifiedEvent | null,
-  { side = false, outing = null }: { side?: boolean; outing?: typeof myOuting | null } = {},
+  {
+    side = false,
+    outing = null,
+    onClose = jest.fn(),
+  }: { side?: boolean; outing?: typeof myOuting | null; onClose?: () => void } = {},
 ) {
   return render(
     <QueryClientProvider client={client}>
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <EventSheet event={event} outing={outing} onClose={jest.fn()} side={side} />
+        <EventSheet event={event} outing={outing} onClose={onClose} side={side} />
       </SafeAreaProvider>
     </QueryClientProvider>,
   );
@@ -217,6 +222,50 @@ describe('EventSheet: follow the event (issue #666)', () => {
 
     expect(await screen.findByText(t('events.subscription.unavailable'))).toBeTruthy();
     expect(screen.queryByRole('button', { name: t('events.retry') })).toBeNull();
+  });
+
+  it('TG-866 keeps the header fixed while the warning and details scroll on a short wide panel', async () => {
+    const sendAccessibilityEvent = jest
+      .spyOn(ReactNative.AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation();
+    jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({
+      width: 1100,
+      height: 280,
+      scale: 1,
+      fontScale: 2,
+    });
+    api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
+    const onClose = jest.fn();
+    await renderSheet(launch, { side: true, onClose });
+
+    const unavailable = t('events.subscription.unavailable');
+    await screen.findByText(unavailable);
+    const scroll = screen
+      .root!.queryAll((node) => node.type === 'RCTScrollView')
+      .find((node) => {
+        const content = within(node);
+        return (
+          content.queryByText(unavailable) !== null &&
+          content.queryByText(t('events.sheet.start')) !== null &&
+          content.queryByText(launchEvent.summary) !== null
+        );
+      });
+
+    expect(scroll).toBeDefined();
+    expect(sendAccessibilityEvent).toHaveBeenCalledWith(expect.anything(), 'focus');
+    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(within(scroll!).queryByRole('header', { name: launchEvent.title })).toBeNull();
+    const closeLabel = t('events.sheet.close');
+    const close = screen.getByRole('button', { name: closeLabel });
+    expect(within(scroll!).queryByRole('button', { name: closeLabel })).toBeNull();
+    const buttonLabels = screen
+      .getAllByRole('button')
+      .map((button) => button.props.accessibilityLabel);
+    const followIndex = buttonLabels.indexOf(follow(launchEvent.title));
+    expect(followIndex).toBeGreaterThanOrEqual(0);
+    expect(buttonLabels.indexOf(closeLabel)).toBe(followIndex + 1);
+    await fireEvent.press(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing about the subscriptions while they load or once they are here', async () => {
