@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { Plus } from 'phosphor-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '../../../shared/ui';
@@ -40,6 +41,27 @@ export function HomeFeedScreen() {
 
   const currentUser = profile.data;
   const posts: Post[] = feed.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const likeError = toggleLike.error
+    ? errorMessage(t, toggleLike.error.code, toggleLike.error.retryable)
+    : undefined;
+  useAnnounceOnIos(likeError);
+
+  const nextPageError =
+    feed.isFetchNextPageError && feed.error
+      ? errorMessage(t, feed.error.code, feed.error.retryable)
+      : undefined;
+  useAnnounceOnIos(nextPageError);
+
+  const listHeader = useMemo(
+    () =>
+      apod.data ? (
+        <View style={styles.apodWrap}>
+          <ApodFeedCard apod={apod.data} onOpen={() => router.push('/apod')} />
+        </View>
+      ) : undefined,
+    [apod.data, router, styles.apodWrap],
+  );
 
   const handleEndReached = () => {
     if (feed.hasNextPage && !feed.isFetchingNextPage && !feed.isFetchNextPageError) {
@@ -102,7 +124,7 @@ export function HomeFeedScreen() {
       );
     }
 
-    if (feed.isFetchNextPageError && feed.error) {
+    if (nextPageError) {
       return (
         <View style={styles.footer}>
           <GlassPanel>
@@ -112,13 +134,15 @@ export function HomeFeedScreen() {
                 accessibilityLiveRegion="polite"
                 style={styles.errorText}
               >
-                {errorMessage(t, feed.error.code, feed.error.retryable)}
+                {nextPageError}
               </Text>
-              <QuietButton
-                label={t('feed.retry')}
-                accessibilityHint={t('feed.retryHint')}
-                onPress={() => void feed.fetchNextPage()}
-              />
+              {feed.error?.retryable && (
+                <QuietButton
+                  label={t('feed.retry')}
+                  accessibilityHint={t('feed.retryHint')}
+                  onPress={() => void feed.fetchNextPage()}
+                />
+              )}
             </View>
           </GlassPanel>
         </View>
@@ -151,17 +175,23 @@ export function HomeFeedScreen() {
           />
         </View>
 
+        {likeError && (
+          <View style={styles.likeErrorWrap}>
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={styles.errorText}
+            >
+              {likeError}
+            </Text>
+          </View>
+        )}
+
         <FlatList
           accessibilityLabel={t('feed.list.label')}
           data={posts}
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={
-            apod.data ? (
-              <View style={styles.apodWrap}>
-                <ApodFeedCard apod={apod.data} onOpen={() => router.push('/apod')} />
-              </View>
-            ) : undefined
-          }
+          ListHeaderComponent={listHeader}
           renderItem={({ item }) => (
             <FeedPostCard
               post={item}
@@ -213,10 +243,16 @@ function createStyles({ colors, spacing, typography }: Theme) {
       width: '100%',
       maxWidth: readingMaxWidth,
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.sm,
       marginBottom: spacing.md,
+    },
+    likeErrorWrap: {
+      width: '100%',
+      maxWidth: readingMaxWidth,
+      marginBottom: spacing.sm,
     },
     title: {
       ...typography.display,

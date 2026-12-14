@@ -1,6 +1,6 @@
 import { X } from 'phosphor-react-native';
 import type { ReactNode } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
@@ -22,8 +22,12 @@ export function FeedModalShell({ title, closeLabel, onClose, children }: FeedMod
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <KeyboardAvoidingView
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: platform keyboard layout
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.backdrop}
+      >
+        <View accessibilityViewIsModal style={styles.sheet}>
           <GlassPanel solid>
             <View style={styles.container}>
               <View style={styles.header}>
@@ -40,7 +44,7 @@ export function FeedModalShell({ title, closeLabel, onClose, children }: FeedMod
             </View>
           </GlassPanel>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

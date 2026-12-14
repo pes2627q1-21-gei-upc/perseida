@@ -216,7 +216,7 @@ export function useToggleLike() {
     PostLikeResult,
     AppError,
     ToggleLikeInput,
-    { before?: InfiniteData<PostPage> }
+    { previousLiked: boolean; previousCount: number } | undefined
   >({
     networkMode: 'always',
     mutationFn: ({ postId, currentlyLiked }) =>
@@ -224,6 +224,9 @@ export function useToggleLike() {
     onMutate: async ({ postId, currentlyLiked }) => {
       await client.cancelQueries({ queryKey: feedKeys.feed() });
       const before = client.getQueryData<InfiniteData<PostPage>>(feedKeys.feed());
+      const current = before?.pages
+        .flatMap((page) => page.items)
+        .find((post) => post.id === postId);
       client.setQueryData<InfiniteData<PostPage>>(feedKeys.feed(), (data) =>
         patchFeedPost(data, postId, (post) => ({
           ...post,
@@ -231,7 +234,9 @@ export function useToggleLike() {
           likes_count: Math.max(0, post.likes_count + (currentlyLiked ? -1 : 1)),
         })),
       );
-      return { before };
+      return current
+        ? { previousLiked: current.liked_by_me, previousCount: current.likes_count }
+        : undefined;
     },
     onSuccess: (result, { postId }) => {
       client.setQueryData<InfiniteData<PostPage>>(feedKeys.feed(), (data) =>
@@ -242,9 +247,15 @@ export function useToggleLike() {
         })),
       );
     },
-    onError: (_error, _variables, context) => {
-      if (context?.before !== undefined) {
-        client.setQueryData(feedKeys.feed(), context.before);
+    onError: (_error, { postId }, context) => {
+      if (context) {
+        client.setQueryData<InfiniteData<PostPage>>(feedKeys.feed(), (data) =>
+          patchFeedPost(data, postId, (post) => ({
+            ...post,
+            liked_by_me: context.previousLiked,
+            likes_count: context.previousCount,
+          })),
+        );
       }
     },
   });

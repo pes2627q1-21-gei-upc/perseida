@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
-import { type Theme, useTheme } from '../../../shared/theme';
+import { fontFamilies, type Theme, useTheme } from '../../../shared/theme';
 import type { Apod } from '../../apod/api/getApodToday';
 import { formatApodDate } from '../../apod/formatApodDate';
 
@@ -99,8 +99,8 @@ function createStyles({ colors, radii, spacing, touch, typography }: Theme) {
     },
     badgeText: {
       ...typography.caption,
+      fontFamily: fontFamilies.sansSemiBold,
       color: colors.brand,
-      fontWeight: '600',
     },
     date: {
       ...typography.caption,
