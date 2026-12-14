@@ -1,7 +1,9 @@
 import uuid
+from datetime import date
 from typing import Protocol
 
 from app.domain.events.models import AstronomicalEvent
+from app.domain.notifications.daily_image import Recipient
 from app.domain.notifications.models import (
     LeadTime,
     NotificationCategory,
@@ -66,4 +68,30 @@ class ReminderDeliveryLog(Protocol):
         self, user_id: uuid.UUID, event_id: uuid.UUID, lead_time: LeadTime
     ) -> None:
         """Set the entry to failed; does nothing if there is none."""
+        ...
+
+
+class DailyImageSource(Protocol):
+    """The picture of the day that is published now (TG-878)."""
+
+    async def latest_date(self) -> date:
+        """Date of the newest picture: yesterday's until today's is published."""
+        ...
+
+
+class DailyImageAudience(Protocol):
+    """Who gets the picture of the day (TG-878)."""
+
+    async def recipients(self) -> list[Recipient]:
+        """Each active user with a registered device who did not turn it off."""
+        ...
+
+
+class DailyImageLog(Protocol):
+    """Which days were already announced (TG-878)."""
+
+    async def was_sent(self, day: date) -> bool: ...
+
+    async def claim(self, day: date) -> bool:
+        """Record the day: True when this call recorded it."""
         ...

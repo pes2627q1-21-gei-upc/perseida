@@ -2,6 +2,7 @@
 who receives them."""
 
 import uuid
+from datetime import date
 
 from app.domain.devices.models import PushNotification
 from app.domain.shared.language import Language
@@ -17,6 +18,18 @@ _PHOTO_VOTE = {
     Language.CA: ("Nou vot", "{name} ha votat la teva foto.", "Algú"),
     Language.ES: ("Nuevo voto", "{name} ha votado tu foto.", "Alguien"),
     Language.EN: ("New vote", "{name} voted for your photo.", "Someone"),
+}
+
+_DAILY_IMAGE = {
+    Language.CA: ("Imatge del dia", "Ja tens la nova imatge astronòmica del dia."),
+    Language.ES: (
+        "Imagen del día",
+        "Ya tienes la nueva imagen astronómica del día.",
+    ),
+    Language.EN: (
+        "Picture of the day",
+        "The new astronomy picture of the day is here.",
+    ),
 }
 
 
@@ -45,3 +58,13 @@ def build_photo_vote(
     """The push of a vote to a photo; tapping it opens the event of the photo."""
     data = {"type": "photo_vote", "event_id": str(event_id)}
     return _notice(_PHOTO_VOTE[language], voter_name, data)
+
+
+def build_daily_image(day: date, language: Language) -> PushNotification:
+    """The push of the picture of the day; tapping it opens that screen."""
+    title, body = _DAILY_IMAGE[language]
+    return PushNotification(
+        title=title,
+        body=body,
+        data={"type": "daily_image", "date": day.isoformat()},
+    )
