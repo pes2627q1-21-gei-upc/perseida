@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { AppError } from '../../../shared/errors';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 import { exportEventCalendar } from '../api/calendar';
 import { useAddToCalendar } from './useAddToCalendar';
 
@@ -32,6 +33,30 @@ describe('useAddToCalendar (TG-76)', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(exportMock).toHaveBeenCalledTimes(1);
     expect(exportMock.mock.calls[0][0]).toBe('event-1');
+  });
+
+  it('TG-862 refreshes the achievements once exported, so the counter on screen moves', async () => {
+    exportMock.mockResolvedValue(undefined);
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = await renderHook(() => useAddToCalendar(), { wrapper });
+
+    await act(async () => result.current.mutate('event-1'));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: achievementKeys.mine() });
+  });
+
+  it('TG-862 leaves the achievements alone when the export fails', async () => {
+    exportMock.mockRejectedValue(
+      new AppError({ kind: 'http', code: 'EVENT_NOT_FOUND', status: 404, retryable: false }),
+    );
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = await renderHook(() => useAddToCalendar(), { wrapper });
+
+    await act(async () => result.current.mutate('event-1'));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('is pending while the export is in progress', async () => {

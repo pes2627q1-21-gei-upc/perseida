@@ -1,15 +1,26 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { achievement } from '../../../../__mocks__/achievements';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
+import { recordAchievementShare } from '../api/recordAchievementShare';
+import { achievementKeys } from '../hooks/useMyAchievements';
 import { shareAchievement } from '../share/shareAchievement';
 import { AchievementDialog } from './AchievementDialog';
 
 jest.mock('../share/shareAchievement');
+jest.mock('../api/recordAchievementShare');
 
 const shareMock = jest.mocked(shareAchievement);
+const recordMock = jest.mocked(recordAchievementShare);
+let client: QueryClient;
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
 
 const unlocked = achievement({
   code: 'primera_llum',
@@ -27,12 +38,16 @@ const other = achievement({
 
 async function renderDialog(shown: typeof unlocked | null = unlocked) {
   const onClose = jest.fn();
-  const view = await render(<AchievementDialog achievement={shown} onClose={onClose} />);
+  const view = await render(<AchievementDialog achievement={shown} onClose={onClose} />, {
+    wrapper,
+  });
   return { onClose, ...view };
 }
 
 beforeEach(() => {
+  client = new QueryClient();
   shareMock.mockResolvedValue(undefined);
+  recordMock.mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -195,6 +210,22 @@ describe('AchievementDialog (TG-59 #578)', () => {
       'Primera llum',
       expect.any(Function),
       expect.any(Function),
+    );
+  });
+
+  it('TG-862 once shared, the fita is recorded and the achievements on screen are refreshed', async () => {
+    shareMock.mockImplementation(async (_name, _t, record) => record?.());
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    await renderDialog();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Compartir' }));
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: achievementKeys.mine() }),
+    );
+    expect(recordMock).toHaveBeenCalledWith('primera_llum');
+    expect(recordMock.mock.invocationCallOrder[0]).toBeLessThan(
+      invalidate.mock.invocationCallOrder[0],
     );
   });
 
