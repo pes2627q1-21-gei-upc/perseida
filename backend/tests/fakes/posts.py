@@ -5,7 +5,15 @@ from datetime import datetime
 from app.application.shared.error_codes import MEDIA_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.posts.errors import INVALID_IMAGE, POST_NOT_FOUND
-from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
+from app.domain.posts.models import (
+    CommentCursor,
+    CommentRepositoryPage,
+    Post,
+    PostComment,
+    PostCursor,
+    PostLikeResult,
+    PostRepositoryPage,
+)
 from app.domain.posts.votes import PhotoTally, PhotoVote, best_photo
 from app.domain.shared.errors import NotFoundError, StaleWriteError, ValidationError
 from app.domain.shared.moderation import ModerationStatus
@@ -237,3 +245,63 @@ class FakePhotoVoteRepository:
                 }
             )
         return list(counts.values())
+
+
+class FakePostLikeRepository:
+    """In-memory PostLikeRepository for unit testing (TG-859)."""
+
+    def __init__(self) -> None:
+        self.likes: dict[uuid.UUID, set[uuid.UUID]] = {}
+
+    async def add(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
+        users = self.likes.setdefault(post_id, set())
+        users.add(user_id)
+        return PostLikeResult(likes_count=len(users), liked_by_me=True)
+
+    async def remove(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
+        users = self.likes.get(post_id)
+        if users is not None:
+            users.discard(user_id)
+        count = len(users) if users is not None else 0
+        return PostLikeResult(likes_count=count, liked_by_me=False)
+
+
+class FakePostCommentRepository:
+    """In-memory PostCommentRepository for unit testing (TG-859)."""
+
+    def __init__(self, comments: list[PostComment] | None = None) -> None:
+        self.comments: dict[uuid.UUID, PostComment] = {
+            c.id: c for c in (comments or [])
+        }
+
+    async def create(self, comment: PostComment) -> PostComment:
+        self.comments[comment.id] = comment
+        return comment
+
+    async def get_by_id(self, comment_id: uuid.UUID) -> PostComment | None:
+        return self.comments.get(comment_id)
+
+    async def delete(self, comment_id: uuid.UUID) -> None:
+        self.comments.pop(comment_id, None)
+
+    async def list_by_post(
+        self,
+        post_id: uuid.UUID,
+        *,
+        before: CommentCursor | None = None,
+        limit: int = 20,
+    ) -> CommentRepositoryPage:
+        matching = [c for c in self.comments.values() if c.post_id == post_id]
+        matching.sort(key=lambda c: (c.created_at, c.id), reverse=True)
+        if before is not None:
+            matching = [
+                c
+                for c in matching
+                if (c.created_at, c.id) < (before.created_at, before.id)
+            ]
+        slice_comments = matching[:limit]
+        next_cursor = None
+        if len(matching) > limit:
+            last = slice_comments[-1]
+            next_cursor = CommentCursor(created_at=last.created_at, id=last.id)
+        return CommentRepositoryPage(comments=slice_comments, next_cursor=next_cursor)
