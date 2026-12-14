@@ -225,4 +225,38 @@ describe('HomeFeedScreen (TG-860)', () => {
 
     expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
   });
+
+  it('announces a translated error alert and rolls back when toggling a like fails', async () => {
+    mockApi({ like: () => problemResponse(429, 'RATE_LIMITED') });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /Fes m'agrada/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Hi ha molta activitat ara mateix. Espera una mica i torna-ho a provar.',
+    );
+    const likeButton = screen.getByRole('button', { name: /Fes m'agrada/ });
+    expect(likeButton.props['aria-pressed']).toBe(false);
+    expect(likeButton).toHaveTextContent(/2/);
+  });
+
+  it('hides the footer retry button when a next-page error is not retryable', async () => {
+    mockApi({
+      posts: (url) =>
+        url.searchParams.get('cursor') === 'c1'
+          ? problemResponse(400, 'INVALID_CURSOR')
+          : jsonResponse({ items: [POST_1], next_cursor: 'c1' }),
+    });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    await fireEvent(screen.getByLabelText('Publicacions de la comunitat'), 'endReached');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "No s'han pogut carregar més resultats. Torna-ho a provar.",
+    );
+    expect(screen.getByText('Primera publicació del feed')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+  });
 });
