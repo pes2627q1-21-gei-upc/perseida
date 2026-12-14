@@ -21,7 +21,8 @@ Continuar la implementació aprovada de TG-867 al worktree existent i completar 
 - El commit `test(TG-867): cover map filter edge states` falla abans de la implementació per l'absència dels filtres; després, les proves passen amb el commit `feat(TG-867): add map favorites and advanced filters`.
 - La suite d'esdeveniments passa: 55 suites i 756 tests. `pnpm typecheck` i ESLint sobre els fitxers canviats també passen.
 - S'ha actualitzat i pujat la branca `feature/TG-867-favorits-mapa`; la PR #321 continua apilada sobre la PR #320.
-- La CI del cap de branca actual està en execució; el resultat nou de Stryker i els seus mutants pendents s'han de traslladar a la descripció de la PR.
+- La CI més recent ha passat l'export web, E2E admin i tests frontend; Stryker encara està en execució.
+- Un run de CI anterior va fallar en un test de TG-97 fora del diff; no es va reproduir localment i la suite completa del run següent ha passat. S'ha registrat a [[2026-12-14-tg-97-fallada-intermitent-minigame-ci]].
 
 ## Decisions preses
 
@@ -30,10 +31,11 @@ Continuar la implementació aprovada de TG-867 al worktree existent i completar 
 ## Canvis al vault
 
 - [[2026-12-14-tg-867-supervivents-mutations-mapa]]
+- [[2026-12-14-tg-97-fallada-intermitent-minigame-ci]]
 
 ## Pendent / següents passos
 
-- [ ] Revisar el resultat final de CI i Stryker; actualitzar la PR #321 i tancar [[2026-12-14-tg-867-supervivents-mutations-mapa]] quan els supervivents estiguin classificats.
+- [ ] Revisar el resultat final de Stryker; actualitzar la PR #321 i tancar [[2026-12-14-tg-867-supervivents-mutations-mapa]] quan els supervivents estiguin classificats.
 - [ ] Netejar els artefactes locals de Stryker després de tancar-ne la revisió.
 
 ## US de Taiga
