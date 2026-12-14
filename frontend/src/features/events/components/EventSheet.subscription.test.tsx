@@ -224,7 +224,7 @@ describe('EventSheet: follow the event (issue #666)', () => {
     expect(screen.queryByRole('button', { name: t('events.retry') })).toBeNull();
   });
 
-  it('TG-866 keeps the title, subscription warning, and details scrollable on a short wide panel', async () => {
+  it('TG-866 keeps the header fixed while the warning and details scroll on a short wide panel', async () => {
     const sendAccessibilityEvent = jest
       .spyOn(ReactNative.AccessibilityInfo, 'sendAccessibilityEvent')
       .mockImplementation();
@@ -245,17 +245,19 @@ describe('EventSheet: follow the event (issue #666)', () => {
       .find((node) => {
         const content = within(node);
         return (
-          content.queryByRole('header', { name: launchEvent.title }) !== null &&
           content.queryByText(unavailable) !== null &&
-          content.queryByText(t('events.sheet.start')) !== null
+          content.queryByText(t('events.sheet.start')) !== null &&
+          content.queryByText(launchEvent.summary) !== null
         );
       });
 
     expect(scroll).toBeDefined();
     expect(sendAccessibilityEvent).toHaveBeenCalledWith(expect.anything(), 'focus');
+    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(within(scroll!).queryByRole('header', { name: launchEvent.title })).toBeNull();
     const closeLabel = t('events.sheet.close');
     const close = screen.getByRole('button', { name: closeLabel });
-    expect(within(scroll!).getByRole('button', { name: closeLabel })).toBeTruthy();
+    expect(within(scroll!).queryByRole('button', { name: closeLabel })).toBeNull();
     const buttonLabels = screen
       .getAllByRole('button')
       .map((button) => button.props.accessibilityLabel);
