@@ -34,7 +34,7 @@ Cap decisió tècnica nova. S'han enllaçat les polítiques existents i document
 
 ## Pendent / següents passos
 
-- [ ] Revisar i aprovar la [PR #330](https://github.com/pes2627q1-21-gei-upc/perseida/pull/330), esperar CI verda i fusionar-la segons GitFlow.
+- [ ] Revisar i aprovar la [PR #330](https://github.com/pes2627q1-21-gei-upc/perseida/pull/330) i fusionar-la segons GitFlow. La CI i el Quality Gate de SonarCloud ja han passat.
 
 ## US de Taiga
 
