@@ -15,23 +15,18 @@ from alembic import command
 from app.application.shared.error_codes import DATABASE_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.achievements.models import AchievementKind
-from app.domain.direct_chat.models import DirectMessage
 from app.domain.events.models import (
     EventCategory,
     EventDraft,
     EventSourceName,
     EventSubscription,
 )
-from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.achievements.activity_totals import (
     SqlActivityJournal,
     SqlActivityTotals,
 )
-from app.infrastructure.direct_chat.repository import (
-    SqlDirectConversationRepository,
-    SqlDirectMessageRepository,
-)
+from app.infrastructure.direct_chat.repository import SqlDirectConversationRepository
 from app.infrastructure.events.repository import SqlEventRepository
 from app.infrastructure.events.subscription_repository import (
     SqlEventSubscriptionRepository,
@@ -46,8 +41,25 @@ pytestmark = pytest.mark.skipif(
 )
 
 NOW = datetime.now(UTC)
-# The users and events of these tests; what hangs from them goes too (CASCADE).
+# The users and events of these tests; what hangs from them goes too (CASCADE),
+# except the direct conversations and messages, which RESTRICT the users.
+INSERT_MESSAGE = text(
+    "INSERT INTO direct_messages"
+    " (conversation_id, sender_id, text, client_message_id, moderation_status)"
+    " VALUES (:conversation, :sender, :text, :client, 'approved')"
+)
 DELETE_OWN_ROWS = (
+    text(
+        "DELETE FROM direct_messages WHERE conversation_id IN"
+        " (SELECT c.id FROM direct_conversations c JOIN users u"
+        " ON u.id IN (c.user_a_id, c.user_b_id)"
+        " WHERE u.email LIKE 'totals-%@test.cat')"
+    ),
+    text(
+        "DELETE FROM direct_conversations c USING users u"
+        " WHERE u.id IN (c.user_a_id, c.user_b_id)"
+        " AND u.email LIKE 'totals-%@test.cat'"
+    ),
     text(
         "DELETE FROM user_identities WHERE user_id IN"
         " (SELECT id FROM users WHERE email LIKE 'totals-%@test.cat')"
@@ -148,16 +160,20 @@ async def test_tg862_subscriptions_and_messages_sent_are_counted(
     conversation, _ = await SqlDirectConversationRepository(factory).get_or_create(
         me.id, other.id
     )
-    messages = SqlDirectMessageRepository(factory)
-    for text_ in ("hola", "com va?"):
-        # Approved: not queued for moderation, so nothing is left in the queue.
-        message = DirectMessage.create(
-            conversation_id=conversation.id,
-            sender_id=me.id,
-            text=text_,
-            client_message_id=uuid.uuid4(),
-        ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
-        await messages.add(message)
+    # Straight into the table: the repository would also queue them in the
+    # outbox, and the outbox tests running alongside would deliver them.
+    async with factory() as session:
+        for text_ in ("hola", "com va?"):
+            await session.execute(
+                INSERT_MESSAGE,
+                {
+                    "conversation": conversation.id,
+                    "sender": me.id,
+                    "text": text_,
+                    "client": uuid.uuid4(),
+                },
+            )
+        await session.commit()
 
     mine = await SqlActivityTotals(factory).of(me.id)
     theirs = await SqlActivityTotals(factory).of(other.id)
