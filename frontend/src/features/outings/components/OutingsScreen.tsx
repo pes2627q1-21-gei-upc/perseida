@@ -64,6 +64,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
               <OutingsStatus
                 state="empty"
                 message={t(eventId ? 'outings.empty.event' : 'outings.empty.mine')}
+                onCreate={create}
               />
             )}
             {outings.isPending && <OutingsStatus state="loading" />}
@@ -76,7 +77,7 @@ export function OutingsScreen({ eventId }: { eventId?: string }) {
             )}
           </View>
           <UpdatedAt at={outings.dataUpdatedAt} />
-          {rows && (
+          {rows && rows.length > 0 && (
             <View
               style={[
                 styles.actions,

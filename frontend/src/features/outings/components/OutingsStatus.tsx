@@ -1,3 +1,4 @@
+import { Plus } from 'phosphor-react-native';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,13 +11,16 @@ import {
 } from 'react-native';
 
 import { errorMessage } from '../../../shared/errors';
-import { readingMaxWidth, useTheme } from '../../../shared/theme';
+import { iconSizes, readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel } from '../../../shared/ui';
 
-/** `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message. */
+/**
+ * `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message.
+ * `onCreate` is given when the empty list offers the way to create the first outing (TG-868).
+ */
 type Props =
   | { state: 'loading' }
-  | { state: 'empty'; message: string }
+  | { state: 'empty'; message: string; onCreate?: () => void }
   | { state: 'error'; code: string; onRetry?: () => void };
 
 /**
@@ -49,9 +53,19 @@ export function OutingsStatus(props: Props) {
               />
             )}
             {props.state === 'empty' && (
-              <Text accessibilityLiveRegion="polite" style={textStyle}>
-                {props.message}
-              </Text>
+              <>
+                <Text accessibilityLiveRegion="polite" style={textStyle}>
+                  {props.message}
+                </Text>
+                {props.onCreate && (
+                  <GelButton
+                    label={t('outings.new')}
+                    onPress={props.onCreate}
+                    large
+                    icon={<Plus size={iconSizes.md} color={colors.gel.text} />}
+                  />
+                )}
+              </>
             )}
             {props.state === 'error' && (
               <>
