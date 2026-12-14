@@ -457,3 +457,41 @@ describe('LanguageMenu focus ring (TG-95 criteri 9)', () => {
     expect(shadow(option())).not.toEqual(ring);
   });
 });
+
+describe('LanguageMenu closes on a touch anywhere (TG-863)', () => {
+  const button = () => screen.getByRole('button', { name: 'Idioma: CA, Català' });
+  const modal = () => screen.getByTestId('language-menu-modal');
+
+  it('TG-863: a touch outside the list closes it and keeps the language', async () => {
+    const fetchSpy = accountAnswers('ca');
+    await renderMenu();
+    await openMenu();
+
+    await fireEvent.press(screen.getByTestId('language-menu-backdrop'));
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(button()).toBeCollapsed();
+    expect(i18n.language).toBe('ca');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('TG-863: the list is over the whole screen, and the back button of Android closes it', async () => {
+    await renderMenu();
+    await openMenu();
+    expect(modal().props.transparent).toBe(true);
+    expect(within(modal()).getAllByRole('radio')).toHaveLength(3);
+
+    await fireEvent(modal(), 'requestClose');
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  it('TG-863: the escape gesture of VoiceOver closes the list', async () => {
+    await renderMenu();
+    await openMenu();
+
+    await fireEvent(screen.getByLabelText('Idioma'), 'accessibilityEscape');
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+});
