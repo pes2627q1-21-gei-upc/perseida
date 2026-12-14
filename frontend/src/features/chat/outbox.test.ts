@@ -174,10 +174,10 @@ describe('the executor of chat.message (TG-792, PR 4)', () => {
     );
   });
 
-  it('X6 allows 3 attempts at most and, after a message, invalidates only the achievements (TG-862)', () => {
+  it('X6 allows 3 attempts at most and reads the chat list and the achievements again after a message (TG-865, TG-862)', () => {
     const executor = registeredExecutor('chat.message');
 
     expect(executor.maxAttempts).toBe(3);
-    expect(executor.invalidates(entryOf())).toEqual([achievementKeys.mine()]);
+    expect(executor.invalidates(entryOf())).toEqual([['chat', 'rooms'], achievementKeys.mine()]);
   });
 });
