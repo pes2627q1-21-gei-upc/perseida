@@ -14,9 +14,10 @@ import { LanguageMenu } from '../../language';
 /**
  * Frame of every page of the admin panel (TG-77 criteri 6): the sky scene, a glass top bar with
  * the name of the app, and the page under it. The home also has the language menu and, at the
- * bottom right, the sign-out button; the sections have a way back to the home instead (TG-905). Made for a laptop: the
- * content keeps to the desktop width and scrolls when the window is short. For the keyboard and
- * the screen reader (criteri 8): a link to skip the bar, and the bar and the page as regions.
+ * bottom right, the sign-out button; the sections have a way back to the home instead (TG-905).
+ * Made for a laptop: the content keeps to the desktop width and scrolls when the window is short.
+ * For the keyboard and the screen reader (criteri 8): a link to skip the bar, and the bar and the
+ * page as regions.
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
