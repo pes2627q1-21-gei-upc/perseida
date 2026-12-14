@@ -7,15 +7,12 @@ export function hasUnsavedChanges(
   saved: NotificationPreferences,
   draft: NotificationPreferences,
 ): boolean {
-  const { location: a } = saved;
-  const { location: b } = draft;
-  const sameLocation =
-    a === null || b === null
-      ? a === b
-      : a.latitude === b.latitude && a.longitude === b.longitude && a.radius_km === b.radius_km;
   return (
     !sameSet(saved.categories, draft.categories) ||
     !sameSet(saved.lead_times, draft.lead_times) ||
-    !sameLocation
+    saved.new_followers !== draft.new_followers ||
+    saved.photo_votes !== draft.photo_votes ||
+    saved.daily_image !== draft.daily_image ||
+    saved.direct_messages !== draft.direct_messages
   );
 }
