@@ -77,6 +77,7 @@ describe('SubscriptionStar: native button surface (TG-866)', () => {
     expect(StyleSheet.flatten(star.props.style)).toMatchObject({
       minWidth: touch.min,
       minHeight: touch.min,
+      backgroundColor: 'transparent',
     });
     expect(StyleSheet.flatten(surface.props.style)).toMatchObject({
       minWidth: touch.min,
