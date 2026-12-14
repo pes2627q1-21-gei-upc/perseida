@@ -39,6 +39,7 @@ export function SubscriptionStar({ title, subscribed, disabled, onPress }: StarP
         borderRadius: radii.pill,
         alignItems: 'center',
         justifyContent: 'center',
+        backgroundColor: 'transparent',
       }}
     >
       {({ pressed }) => (
