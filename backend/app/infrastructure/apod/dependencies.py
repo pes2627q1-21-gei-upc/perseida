@@ -65,9 +65,7 @@ def get_apod_service(
     cache: CacheDep,
 ) -> ApodService:
     # Set by the lifespan; an app without it (unit tests) does not translate.
-    translator: ApodTranslator | None = getattr(
-        conn.app.state, "apod_translator", None
-    )
+    translator: ApodTranslator | None = getattr(conn.app.state, "apod_translator", None)
     return ApodService(provider=provider, translator=translator, cache=cache)
 
 
