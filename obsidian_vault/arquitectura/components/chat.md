@@ -2,9 +2,9 @@
 titol: "Component: chat"
 tipus: component
 estat: vigent
-data: "2026-12-08"
-us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668", "TG-101", "TG-81"]
-font: "backend/app/{domain,application,infrastructure}/chat; ADR-0030 i ADR-0033; Taiga: US TG-64 i tasca TG-470; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-668 i ADR-0038 (01/12/2026); TG-81 (#712): canal direct-user i trama moderation.status (08/12/2026)"
+data: "2026-12-14"
+us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668", "TG-101", "TG-81", "TG-865"]
+font: "backend/app/{domain,application,infrastructure}/chat; ADR-0030 i ADR-0033; Taiga: US TG-64 i tasca TG-470; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-668 i ADR-0038 (01/12/2026); TG-81 (#712): canal direct-user i trama moderation.status (08/12/2026); TG-865 (#893): trama chat.activity (14/12/2026)"
 etiquetes: [component, chat, websocket, backend, redis, postgres]
 ---
 
@@ -81,6 +81,8 @@ sequenceDiagram
     Note over R,P: més tard, ModerationWorker (allow)
     R->>P: ChatApprovalListener → ApprovedMessagePublisher: publish room:chat:event:id (o chat:outing:id), from null
     P-->>O: frame message (sense client_message_id), també a l'autora
+    R->>P: ApprovedMessagePublisher: publish direct-user:id de cada membre
+    P-->>O: frame chat.activity {room} (TG-865)
 ```
 
 Cada pas s'atura al primer error i el client rep un frame `error` amb el `code`. Un enviament nou ja no publica (TG-81): `PUBSUB_UNAVAILABLE` només el poden donar el reintent d'un missatge aprovat (si falla la guarda de republicació o la publicació) i el límit de freqüència si Redis no respon. La publicació del worker és best effort: si falla, es registra sense contingut, el missatge queda a l'historial i un reintent del client el torna a publicar. El client descarta els duplicats per `id`.
@@ -109,7 +111,7 @@ Redis `PUBLISH` dona el nombre de subscripcions al canal intern del destinatari 
 
 `dm.typing` (a l'abast de TG-65 per acceptació del PO) s'autoritza a `DirectChatService.typing_recipient` (participant i bloqueig en tots dos sentits) i es difon només al destinatari pel canal `direct-user:<user_id>`; té un límit de freqüència propi i és efímer: no forma part de l'historial.
 
-Des de la 6/8 de TG-81, `direct-user:<user_id>` ja no és només del directe: és el canal privat de la persona. Hi arriba també la trama `moderation.status`, que avisa l'autora del veredicte dels seus missatges (xat d'esdeveniment, de sortida i directe) i publicacions. Com que cada socket ja hi està subscrit en autenticar-se, l'avís arriba sigui on sigui de l'app. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]] i qui l'envia a [[moderation#Avís del veredicte a l'autora (TG-81, tasca 6/8)]]. El backend de TG-65 és a la pila de PR (PR 151 per a l'API i el WebSocket); la disponibilitat del client s'ha de verificar amb la seva pila.
+Des de la 6/8 de TG-81, `direct-user:<user_id>` ja no és només del directe: és el canal privat de la persona. Hi arriba també la trama `moderation.status`, que avisa l'autora del veredicte dels seus missatges (xat d'esdeveniment, de sortida i directe) i publicacions. Com que cada socket ja hi està subscrit en autenticar-se, l'avís arriba sigui on sigui de l'app. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]] i qui l'envia a [[moderation#Avís del veredicte a l'autora (TG-81, tasca 6/8)]]. Des de TG-865 també hi arriba `chat.activity`, que avisa cada membre d'una sala d'esdeveniment o de sortida que hi ha un missatge aprovat nou, perquè la llista de xats es torni a llegir ([[0030-protocol-websocket-i-revocacio-per-pub-sub#Actualització (TG-865)]]). El backend de TG-65 és a la pila de PR (PR 151 per a l'API i el WebSocket); la disponibilitat del client s'ha de verificar amb la seva pila.
 
 ## Decisions relacionades
 
@@ -130,6 +132,7 @@ Des de la 6/8 de TG-81, `direct-user:<user_id>` ja no és només del directe: é
 - TG-469 (pantalles del xat i autor als missatges)
 - TG-470 (documentació)
 - TG-668 (xat per sortida)
+- TG-865 (llista de xats en temps real)
 
 ## Repositori i mutation testing (TG-469)
 

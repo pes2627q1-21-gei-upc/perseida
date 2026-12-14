@@ -104,6 +104,10 @@ class InMemoryChatRepository:
             else None,
         )
 
+    async def member_ids(self, target: RoomTarget) -> list[uuid.UUID]:
+        # Subscriptions and participations live in other ports: nobody here.
+        return []
+
     async def list_rooms_of(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:
         # Subscriptions live in another port: this fake lists every room.
         return [
