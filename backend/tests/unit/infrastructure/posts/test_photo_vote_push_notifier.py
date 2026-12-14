@@ -14,6 +14,7 @@ from app.domain.shared.language import Language
 from app.domain.users.models import User
 from app.infrastructure.posts.push_notifier import FcmPhotoVoteNotifier
 from tests.fakes.devices import FakePushSender, InMemoryDeviceRegistry
+from tests.fakes.direct_chat import InMemoryUserBlockRepository
 from tests.fakes.notifications import FakeNotificationPreferenceRepository
 from tests.fakes.users import InMemoryUserRepository
 
@@ -52,10 +53,12 @@ class World:
     ) -> None:
         self.registry = InMemoryDeviceRegistry()
         self.sender = FakePushSender()
+        self.blocks = InMemoryUserBlockRepository()
         self.notifier: PhotoVoteNotifier = FcmPhotoVoteNotifier(
             PushService(self.registry, self.sender),
             InMemoryUserRepository(*users),
             FakeNotificationPreferenceRepository(*preferences),
+            self.blocks,
         )
 
     async def notify(self) -> None:
@@ -119,6 +122,51 @@ async def test_tg877_a_failure_never_propagates_and_sends_nothing(
         PushService(InMemoryDeviceRegistry(), sender),
         InMemoryUserRepository(VOTER, AUTHOR),
         BrokenPreferences(),
+        InMemoryUserBlockRepository(),
+    )
+
+    with caplog.at_level(logging.DEBUG):
+        await notifier.new_vote(VOTER.id, AUTHOR.id, EVENT)
+
+    assert sender.calls == []
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+
+
+async def test_tg877_no_push_when_the_author_blocked_the_voter() -> None:
+    world = World()
+    world.blocks.blocks.add((AUTHOR.id, VOTER.id))
+
+    await world.notify()
+
+    assert world.sender.calls == []
+
+
+async def test_tg877_a_block_by_the_voter_does_not_silence_the_author() -> None:
+    world = World()
+    world.blocks.blocks.add((VOTER.id, AUTHOR.id))
+
+    await world.notify()
+
+    assert len(world.sender.calls) == 1
+
+
+class BrokenBlocks(InMemoryUserBlockRepository):
+    async def is_blocked(self, blocker_id: uuid.UUID, blocked_id: uuid.UUID) -> bool:
+        raise RuntimeError("database down")
+
+
+async def test_tg877_without_knowing_the_blocks_nothing_is_sent(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sender = FakePushSender()
+    registry = InMemoryDeviceRegistry()
+    await registry.register(AUTHOR.id, TOKEN, Platform.ANDROID)
+    notifier = FcmPhotoVoteNotifier(
+        PushService(registry, sender),
+        InMemoryUserRepository(VOTER, AUTHOR),
+        FakeNotificationPreferenceRepository(),
+        BrokenBlocks(),
     )
 
     with caplog.at_level(logging.DEBUG):
