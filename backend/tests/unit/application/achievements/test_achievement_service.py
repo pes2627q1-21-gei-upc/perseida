@@ -245,3 +245,58 @@ async def test_the_unlock_moment_is_never_taken_from_another_user() -> None:
     items = await _service(repo).list_progress(USER_ID)
 
     assert items[0].unlocked_at is None
+
+
+# --- TG-862: the totals of the activities ------------------------------------------
+
+QUIZ_1 = _achievement(AchievementKind.QUIZ_COMPLETED, 1, 2)
+MESSAGE_1 = _achievement(AchievementKind.MESSAGE_SENT, 1, 3)
+
+
+class _Totals:
+    """Stand-in for ``ActivityTotals``: the user's total of each counted activity."""
+
+    def __init__(self, **totals: int) -> None:
+        self.totals = {AchievementKind(kind): value for kind, value in totals.items()}
+
+    async def of(self, user_id: uuid.UUID) -> dict[AchievementKind, int]:
+        return dict(self.totals)
+
+
+async def test_tg862_an_activity_done_unlocks_what_its_total_reaches() -> None:
+    repo = FakeAchievementRepository(QUIZ_1, QUIZ_10)
+    service = AchievementService(repo, _Streak(), totals=_Totals(quiz_completed=1))
+
+    await service.done(USER_ID, "quiz_completed")
+
+    assert await repo.list_unlocked_ids(USER_ID) == {QUIZ_1.id}
+
+
+async def test_tg862_an_unknown_activity_done_unlocks_nothing() -> None:
+    repo = FakeAchievementRepository(QUIZ_1)
+    service = AchievementService(repo, _Streak(), totals=_Totals(quiz_completed=1))
+
+    await service.done(USER_ID, "nothing_known")
+
+    assert repo.unlock_calls == []
+
+
+async def test_tg862_an_activity_without_a_total_unlocks_nothing() -> None:
+    repo = FakeAchievementRepository(MESSAGE_1)
+    service = AchievementService(repo, _Streak(), totals=_Totals(quiz_completed=4))
+
+    await service.done(USER_ID, "message_sent")
+
+    assert repo.unlock_calls == []
+
+
+async def test_tg862_the_progress_counts_the_totals_of_every_activity() -> None:
+    repo = FakeAchievementRepository(QUIZ_10, MESSAGE_1)
+    service = AchievementService(
+        repo, _Streak(), totals=_Totals(quiz_completed=3, message_sent=0)
+    )
+
+    items = {item.achievement.id: item for item in await service.list_progress(USER_ID)}
+
+    assert (items[QUIZ_10.id].current, items[QUIZ_10.id].goal) == (3, 10)
+    assert (items[MESSAGE_1.id].current, items[MESSAGE_1.id].goal) == (0, 1)

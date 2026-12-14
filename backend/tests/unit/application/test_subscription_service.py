@@ -14,6 +14,7 @@ from app.domain.events.models import AstronomicalEvent, EventSubscription
 from app.domain.realtime.models import chat_event_room, room_revocation_channel
 from app.domain.shared.errors import ConflictError, NotFoundError
 from tests.factories.events import make_event
+from tests.fakes.activity_log import FakeActivityTracker
 from tests.fakes.event_subscriptions import InMemoryEventSubscriptionRepository
 from tests.fakes.events import FakeEventRepository
 from tests.fakes.pubsub import FakePubSub
@@ -278,3 +279,38 @@ async def test_tg53_c4_list_mine_without_subscriptions_is_empty() -> None:
     service, _ = _service(UPCOMING)
 
     assert await service.list_mine(ME) == []
+
+
+# --- TG-862: the achievements hear of a new subscription --------------------------
+
+
+async def test_tg862_a_new_subscription_is_told_to_the_achievements() -> None:
+    tracker = FakeActivityTracker()
+    subscriptions = InMemoryEventSubscriptionRepository((UPCOMING,))
+    service = subscription_service.SubscriptionService(
+        FakeEventRepository((UPCOMING,)),
+        subscriptions,
+        FakePubSub(),
+        now=lambda: NOW,
+        tracker=tracker,
+    )
+
+    await service.subscribe(ME, UPCOMING.id)
+    await service.subscribe(ME, UPCOMING.id)
+
+    # Subscribing again changes nothing: told once.
+    assert tracker.done_calls == [(ME, "event_subscription")]
+
+
+async def test_tg862_a_subscription_is_kept_even_if_the_achievements_fail() -> None:
+    subscriptions = InMemoryEventSubscriptionRepository((UPCOMING,))
+    service = subscription_service.SubscriptionService(
+        FakeEventRepository((UPCOMING,)),
+        subscriptions,
+        FakePubSub(),
+        now=lambda: NOW,
+        tracker=FakeActivityTracker(ExternalServiceError("DATABASE_UNAVAILABLE")),
+    )
+
+    assert await service.subscribe(ME, UPCOMING.id) is True
+    assert await subscriptions.is_subscribed(ME, UPCOMING.id) is True

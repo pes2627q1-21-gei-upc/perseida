@@ -17,6 +17,7 @@ from app.domain.shared.errors import (
     ValidationError,
 )
 from app.domain.shared.moderation import ModerationStatus
+from tests.fakes.activity_log import FakeActivityTracker
 from tests.fakes.chat import ChatFakes
 
 if TYPE_CHECKING:
@@ -1138,3 +1139,46 @@ async def test_tg81_ws_the_frame_of_a_republished_retry_carries_the_approved_sta
     assert payload["moderation_status"] == "approved"
     assert "client_message_id" not in payload
     assert "hidden" not in payload
+
+
+# --- TG-862: the achievements hear of a message sent -------------------------------
+
+
+async def test_tg862_a_message_sent_is_told_to_the_achievements_once(
+    env: ChatFakes,
+) -> None:
+    tracker = FakeActivityTracker()
+    service = ChatService(
+        env, env, env, env, env, outing_participants=env, tracker=tracker
+    )
+    key = uuid.uuid4()
+
+    for _ in range(2):  # a retry with the same key stores nothing new
+        await service.send_message(
+            env.user,
+            RoomTarget.event(env.event),
+            "hola",
+            client_message_id=key,
+            author_name=None,
+        )
+
+    assert tracker.done_calls == [(env.user, "message_sent")]
+
+
+async def test_tg862_a_message_is_stored_even_if_the_achievements_fail(
+    env: ChatFakes,
+) -> None:
+    tracker = FakeActivityTracker(ExternalServiceError("DATABASE_UNAVAILABLE"))
+    service = ChatService(
+        env, env, env, env, env, outing_participants=env, tracker=tracker
+    )
+
+    message = await service.send_message(
+        env.user,
+        RoomTarget.event(env.event),
+        "hola",
+        client_message_id=uuid.uuid4(),
+        author_name=None,
+    )
+
+    assert env.messages == [message]
