@@ -42,7 +42,7 @@
           "apod"
         ],
         "summary": "Imatge astronòmica del dia (APOD)",
-        "description": "Retorna l'APOD de la data indicada o, si no se'n dona cap, el d'avui (data UTC). La data ha d'estar entre el 16/06/1995 i avui. L'endpoint és públic: la sessió (capçalera `Authorization: Bearer`) és opcional i, si n'hi ha una de vàlida, registra l'activitat del dia de la ratxa. Una sessió absent o invàlida no és un error i no canvia la resposta.",
+        "description": "Retorna l'APOD de la data indicada o, si no se'n dona cap, el d'avui (data UTC). La data ha d'estar entre el 16/06/1995 i avui. L'endpoint és públic: la sessió (capçalera `Authorization: Bearer`) és opcional i, si n'hi ha una de vàlida, registra l'activitat del dia de la ratxa. Una sessió absent o invàlida no és un error i no canvia la resposta. Amb `lang`, el títol i l'explicació arriben traduïts a aquest idioma i la traducció es desa a la cache; si no es pot traduir, arriben en l'anglès de la NASA.",
         "operationId": "get_apod",
         "parameters": [
           {
@@ -66,6 +66,24 @@
               "title": "Date"
             },
             "description": "Data de l'APOD (YYYY-MM-DD). Per defecte, avui."
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Language"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Idioma del títol i l'explicació (ca, es o en). Per defecte, l'anglès original de la NASA.",
+              "title": "Lang"
+            },
+            "description": "Idioma del títol i l'explicació (ca, es o en). Per defecte, l'anglès original de la NASA."
           }
         ],
         "responses": {
@@ -80,7 +98,7 @@
             }
           },
           "422": {
-            "description": "Data amb format incorrecte, futura o anterior al 16/06/1995.",
+            "description": "Data amb format incorrecte, futura o anterior al 16/06/1995, o `lang` no suportat.",
             "content": {
               "application/problem+json": {
                 "schema": {

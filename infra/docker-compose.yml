@@ -119,6 +119,33 @@ services:
       # Marge per carregar els models; valor sense validar.
       start_period: 180s
 
+  libretranslate:
+    # Traducció del títol i l'explicació de l'APOD (TG-869, ADR-0052). Opcional, com `moderation`:
+    # s'activa amb el perfil `translation` i `LIBRETRANSLATE_URL=http://libretranslate:5000` a l'API.
+    # Sense, l'APOD arriba en l'anglès de la NASA.
+    image: libretranslate/libretranslate:v1.6.0
+    container_name: perseida-libretranslate
+    restart: unless-stopped
+    profiles:
+      - translation
+    environment:
+      # Només els idiomes de l'app: menys memòria i una arrencada més curta.
+      LT_LOAD_ONLY: en,ca,es
+    volumes:
+      # Els models es descarreguen la primera vegada (per això també `gateway`) i es conserven.
+      - libretranslate_models:/home/libretranslate/.local
+    networks:
+      - gateway
+      - internal
+    mem_limit: 1500m
+    healthcheck:
+      test: ["CMD-SHELL", "./venv/bin/python scripts/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # Marge per descarregar i carregar els models; valor sense validar.
+      start_period: 300s
+
 networks:
   gateway:
     driver: bridge
@@ -139,3 +166,5 @@ volumes:
     name: perseida_media_data
   admin_dist:
     name: perseida_admin_dist
+  libretranslate_models:
+    name: perseida_libretranslate_models

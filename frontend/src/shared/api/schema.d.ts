@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * Imatge astronòmica del dia (APOD)
-     * @description Retorna l'APOD de la data indicada o, si no se'n dona cap, el d'avui (data UTC). La data ha d'estar entre el 16/06/1995 i avui. L'endpoint és públic: la sessió (capçalera `Authorization: Bearer`) és opcional i, si n'hi ha una de vàlida, registra l'activitat del dia de la ratxa. Una sessió absent o invàlida no és un error i no canvia la resposta.
+     * @description Retorna l'APOD de la data indicada o, si no se'n dona cap, el d'avui (data UTC). La data ha d'estar entre el 16/06/1995 i avui. L'endpoint és públic: la sessió (capçalera `Authorization: Bearer`) és opcional i, si n'hi ha una de vàlida, registra l'activitat del dia de la ratxa. Una sessió absent o invàlida no és un error i no canvia la resposta. Amb `lang`, el títol i l'explicació arriben traduïts a aquest idioma i la traducció es desa a la cache; si no es pot traduir, arriben en l'anglès de la NASA.
      */
     get: operations['get_apod'];
     put?: never;
@@ -4008,6 +4008,8 @@ export interface operations {
       query?: {
         /** @description Data de l'APOD (YYYY-MM-DD). Per defecte, avui. */
         date?: string | null;
+        /** @description Idioma del títol i l'explicació (ca, es o en). Per defecte, l'anglès original de la NASA. */
+        lang?: components['schemas']['Language'] | null;
       };
       header?: never;
       path?: never;
@@ -4024,7 +4026,7 @@ export interface operations {
           'application/json': components['schemas']['ApodResponse'];
         };
       };
-      /** @description Data amb format incorrecte, futura o anterior al 16/06/1995. */
+      /** @description Data amb format incorrecte, futura o anterior al 16/06/1995, o `lang` no suportat. */
       422: {
         headers: {
           [name: string]: unknown;
