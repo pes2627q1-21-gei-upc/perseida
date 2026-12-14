@@ -54,7 +54,15 @@ beforeEach(() => {
   });
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
   jest.mocked(useNotificationPreferences).mockReturnValue({
-    data: { categories: ['lunar'], lead_times: ['1d'], location: null },
+    data: {
+      categories: ['lunar'],
+      lead_times: ['1d'],
+      location: null,
+      new_followers: true,
+      photo_votes: true,
+      daily_image: true,
+      direct_messages: true,
+    },
     isPending: false,
     isError: false,
     error: null,
@@ -94,6 +102,7 @@ describe('Route of the notification preferences (TG-74)', () => {
       { initialUrl: '/notification-preferences' },
     );
 
-    expect(await screen.findAllByRole('switch')).toHaveLength(4);
+    // Events and its four categories, plus the four other notices (TG-880).
+    expect(await screen.findAllByRole('switch')).toHaveLength(9);
   });
 });

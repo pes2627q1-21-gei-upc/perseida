@@ -238,6 +238,14 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
       expect(sentDraft()).toEqual({ ...stored, [field]: false });
     });
 
+    it('TG-880 colours the thumb that is on also in the browser', async () => {
+      await renderScreen();
+
+      // react-native-web ignores thumbColor while the switch is on and paints its own teal.
+      const { activeThumbColor, thumbTintColor } = mainSwitch('events').props;
+      expect(activeThumbColor).toBe(thumbTintColor);
+    });
+
     it('TG-880 no longer offers «A prop meu»', async () => {
       await renderScreen();
 
