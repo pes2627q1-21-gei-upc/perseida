@@ -56,6 +56,19 @@ describe('MapControls', () => {
     expect(screen.getByRole('radio', { name: 'Tots', checked: true })).toBeTruthy();
   });
 
+  it('TG-867 wraps the map filter choices at a narrow viewport', async () => {
+    await renderControls({}, 360);
+
+    const group = screen.getByLabelText('Mostra');
+    const optionFlexGrow = screen
+      .getAllByRole('radio')
+      .map((option) => StyleSheet.flatten(option.props.style).flexGrow);
+    expect({
+      flexWrap: StyleSheet.flatten(group.props.style).flexWrap,
+      optionFlexGrow,
+    }).toEqual({ flexWrap: 'wrap', optionFlexGrow: [1, 1, 1, 1] });
+  });
+
   it('reports the filter the user picks', async () => {
     const onFilterChange = jest.fn();
     await renderControls({ onFilterChange });

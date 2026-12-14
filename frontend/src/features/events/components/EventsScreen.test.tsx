@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import {
@@ -263,6 +263,11 @@ describe('Events tab: filterable list of events (TG-51)', () => {
         await renderScreen(EventsScreen, width);
 
         const group = screen.getByLabelText(CATEGORIES());
+        const rows = group.children.filter((child) => typeof child !== 'string');
+        expect(rows).toHaveLength(2);
+        for (const row of rows) {
+          expect(within(row).getAllByRole('checkbox')).toHaveLength(2);
+        }
         const labels = [
           t('events.category.lunar'),
           t('events.category.solar'),
