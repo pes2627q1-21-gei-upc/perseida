@@ -95,7 +95,7 @@ export function GelChip({
             ]}
           >
             {selected && <Check size={theme.iconSizes.sm} color={color} weight="bold" />}
-            <Text style={[theme.typography.bodyStrong, { color }]}>{label}</Text>
+            <Text style={[theme.typography.bodyStrong, styles.label, { color }]}>{label}</Text>
           </View>
         </>
       )}
@@ -106,4 +106,5 @@ export function GelChip({
 const styles = StyleSheet.create({
   highlight: { position: 'absolute', top: 0, left: 0, right: 0 },
   content: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  label: { flexShrink: 1 },
 });

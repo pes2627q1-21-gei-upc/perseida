@@ -23,7 +23,7 @@ export default function DirectConversationRoute() {
   const failure = conversations.data ? null : conversations.error;
   function goBack() {
     if (router.canGoBack()) router.back();
-    else router.replace('/chat/direct');
+    else router.replace('/chat');
   }
   // A refresh of the list that fails keeps what it already has: the open chat stays (every
   // message and every mark as read refreshes the list). The error is for when there is no data.

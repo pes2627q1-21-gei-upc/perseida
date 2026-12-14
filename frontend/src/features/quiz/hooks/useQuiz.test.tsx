@@ -5,6 +5,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { nextQuizQuestion, QUIZ_DATE, quizQuestion, rightResult } from '../../../../__mocks__/quiz';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { msUntilNextUtcDay, quizKeys, useAnswerQuiz, useQuizToday } from './useQuiz';
 
@@ -129,6 +130,19 @@ describe('useAnswerQuiz', () => {
       result: rightResult,
     });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-862 marks the achievements stale once answered, so the profile shows them', async () => {
+    client.setQueryData(quizKeys.today('ca'), quizQuestion);
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(rightResult, 201));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = await renderHook(() => useAnswerQuiz('ca'), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(answer);
+    });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: achievementKeys.mine() });
   });
 
   it.each(['QUIZ_EXPIRED', 'QUIZ_QUESTION_MISMATCH', 'QUIZ_ALREADY_ANSWERED'])(

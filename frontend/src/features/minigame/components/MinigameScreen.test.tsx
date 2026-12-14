@@ -342,8 +342,26 @@ describe('Minigame screen (TG-97)', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Torna al xat' }));
 
-    expect(mockRouter.replace).toHaveBeenCalledWith('/chat/direct');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/chat');
   });
+  it('counts down from the seconds the server gave, not from the clock of the phone', async () => {
+    // Review of PR #285: this phone is two hours behind the server.
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-09T08:00:00Z'));
+    mockApi({
+      challenge: [() => jsonResponse(toPlay)],
+      round: [() => jsonResponse({ ...round('2026-12-09T10:01:00Z'), seconds_left: 45 })],
+    });
+    await renderScreen();
+    // La primera passada d'Stryker corre tots els tests en paral·lel i més lent que en local:
+    // el 1 s per defecte de findByRole no n'hi ha prou per al botó (flaky a la CI de la #311).
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Comença' }, { timeout: 5000 }),
+    );
+    await screen.findByText('Pregunta 1?');
+
+    expect(screen.getByLabelText('Queden 45 segons')).toBeTruthy();
+  });
+
   // Last: its fake timers must not reach the other tests (Stryker runs them in one go).
   it('sends what is answered when the minute is over', async () => {
     const start = Date.parse('2026-12-09T10:00:00Z');
@@ -369,23 +387,5 @@ describe('Minigame screen (TG-97)', () => {
       ]),
     );
     expect(await screen.findByText('Has encertat 0 de 10')).toBeTruthy();
-  });
-
-  it('counts down from the seconds the server gave, not from the clock of the phone', async () => {
-    // Review of PR #285: this phone is two hours behind the server.
-    jest.useFakeTimers({ now: Date.parse('2026-12-09T08:00:00Z'), advanceTimers: true });
-    mockApi({
-      challenge: [() => jsonResponse(toPlay)],
-      round: [() => jsonResponse({ ...round('2026-12-09T10:01:00Z'), seconds_left: 45 })],
-    });
-    await renderScreen();
-    // La primera passada d'Stryker corre tots els tests en paral·lel i més lent que en local:
-    // el 1 s per defecte de findByRole no n'hi ha prou per al botó (flaky a la CI de la #311).
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Comença' }, { timeout: 5000 }),
-    );
-    await screen.findByText('Pregunta 1?');
-
-    expect(screen.getByLabelText('Queden 45 segons')).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
+import i18n from '../i18n';
 import { colors, focusRingShadow } from '../theme';
 import { touch } from '../theme/layout';
 import { GelChip } from './GelChip';
@@ -24,6 +25,15 @@ describe('GelChip (TG-51, criterion 9)', () => {
     await rerender(<GelChip label="Lluna" selected onPress={jest.fn()} />);
 
     expect(screen.getByRole('checkbox', { name: 'Lluna', checked: true })).toBeTruthy();
+  });
+
+  it('lets the selected chip shrink a long localized label and keeps it accessible', async () => {
+    const label = i18n.t('events.category.meteor_shower');
+    await render(<GelChip label={label} selected onPress={jest.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: label, checked: true })).toBeTruthy();
+    const labelText = screen.getByText(label);
+    expect(StyleSheet.flatten(labelText.props.style)).toMatchObject({ flexShrink: 1 });
   });
 
   it('reports the press', async () => {

@@ -6,6 +6,10 @@ from starlette.requests import HTTPConnection
 
 from app.application.achievements.achievement_service import AchievementService
 from app.application.streaks.streak_service import StreakService
+from app.infrastructure.achievements.activity_totals import (
+    SqlActivityJournal,
+    SqlActivityTotals,
+)
 from app.infrastructure.achievements.repository import SqlAchievementRepository
 from app.infrastructure.follows.repository import SqlFollowRepository
 from app.infrastructure.streaks.repository import SqlStreakRepository
@@ -29,6 +33,8 @@ def get_achievement_service(conn: HTTPConnection) -> AchievementService:
         SqlAchievementRepository(session_factory),
         streak_reader.get_current_streak,
         SqlFollowRepository(session_factory).counts,
+        totals=SqlActivityTotals(session_factory),
+        journal=SqlActivityJournal(session_factory),
     )
 
 

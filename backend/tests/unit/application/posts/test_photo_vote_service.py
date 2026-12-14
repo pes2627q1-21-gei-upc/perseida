@@ -183,7 +183,9 @@ async def test_tg67_a_best_photo_deleted_between_the_two_reads_gives_none() -> N
     await service.vote(EVENT.id, ME, FIRST.id)
 
     class GonePosts(FakePostRepository):
-        async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
+        async def get_by_id(
+            self, post_id: uuid.UUID, *, reader_id: uuid.UUID | None = None
+        ) -> Post | None:
             return None
 
     racing = PhotoVoteService(GonePosts([FIRST]), FakeEventRepository([EVENT]), votes)

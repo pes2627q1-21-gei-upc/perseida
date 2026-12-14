@@ -364,11 +364,10 @@
     "loading": "Cargando salas de chat",
     "retry": "Inténtalo de nuevo",
     "retryHint": "Vuelve a cargar las salas de chat",
-    "refresh": "Actualizar",
     "noMessages": "Todavía no hay mensajes",
     "unknownAuthor": "Una usuaria de Perseida",
     "list": {
-      "label": "Salas de chat",
+      "label": "Chats",
       "outing": "Salida"
     },
     "empty": {
@@ -428,10 +427,6 @@
     "you": "Tú: {{text}}",
     "list": {
       "title": "Conversaciones",
-      "loading": "Cargando conversaciones",
-      "userId": "Identificador de usuario",
-      "open": "Iniciar conversación",
-      "empty": "Aún no tienes conversaciones",
       "unknownUser": "Usuario",
       "minigameChallenge": "Reto en el minijuego de astronomía",
       "minigameResult": "Resultado del minijuego de astronomía"
@@ -547,7 +542,11 @@
     "STORY_NOT_FOUND": "Esta foto ya no está disponible.",
     "MODERATION_REVIEW_CONFLICT": "Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado.",
     "MODERATION_REVIEW_NOT_FOUND": "Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista.",
-    "POST_REJECTED": "Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla."
+    "POST_REJECTED": "Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla.",
+    "COMMENT_NOT_FOUND": "Este comentario ya no existe.",
+    "COMMENT_FORBIDDEN": "Solo quien ha escrito este comentario puede borrarlo.",
+    "COMMENT_TEXT_EMPTY": "Escribe algo antes de comentar.",
+    "COMMENT_TEXT_TOO_LONG": "El comentario puede tener como máximo 500 caracteres."
   },
   "events": {
     "category": {
@@ -614,6 +613,8 @@
     },
     "search": {
       "categories": "Categorías",
+      "favorites": "Favoritos",
+      "mapFilters": "Filtros",
       "range": {
         "label": "Período",
         "days7": "7 días",

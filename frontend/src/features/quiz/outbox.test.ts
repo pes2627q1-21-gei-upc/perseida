@@ -8,6 +8,7 @@ import {
   type OutboxExecutor,
   registerExecutor,
 } from '../../shared/offline/outbox';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 import { saveTokens } from '../auth/tokenStorage';
 import { quizKeys } from './hooks/useQuiz';
 import { registerQuizExecutors } from './outbox';
@@ -129,7 +130,11 @@ describe('registerQuizExecutors (TG-66)', () => {
 
 describe('quiz.answer, what it marks stale (TG-66, review of the PR 3)', () => {
   it('invalidates the question in the other languages only, not in the one of the answer', () => {
-    expect(executor().invalidates(entry)).toEqual([quizKeys.today('es'), quizKeys.today('en')]);
+    expect(executor().invalidates(entry)).toEqual([
+      quizKeys.today('es'),
+      quizKeys.today('en'),
+      achievementKeys.mine(),
+    ]);
   });
 
   it('another error invalidates the question in no language', async () => {
