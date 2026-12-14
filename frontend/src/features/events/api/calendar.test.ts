@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
 import * as Sharing from 'expo-sharing';
 
 import { problemResponse } from '../../../../__mocks__/apod';
@@ -129,6 +130,20 @@ describe('exportEventCalendar with a session (TG-862)', () => {
       );
 
     await expect(exportEventCalendar(EVENT_ID)).resolves.toBeUndefined();
+    expect(shareAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('still exports when the session cannot be read from the device', async () => {
+    const getItem = jest.mocked(SecureStore.getItemAsync);
+    const read = getItem.getMockImplementation();
+    getItem.mockRejectedValue(new Error('keychain unavailable'));
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => icsResponse());
+
+    try {
+      await expect(exportEventCalendar(EVENT_ID)).resolves.toBeUndefined();
+    } finally {
+      if (read) getItem.mockImplementation(read);
+    }
     expect(shareAsync).toHaveBeenCalledTimes(1);
   });
 });
