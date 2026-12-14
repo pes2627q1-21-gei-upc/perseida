@@ -57,6 +57,19 @@ afterEach(() => {
 });
 
 describe('APOD screen', () => {
+  it('TG-869 asks for the APOD in the language of the app', async () => {
+    const urls: string[] = [];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      urls.push((input instanceof Request ? input : new Request(input, init)).url);
+      return jsonResponse(apodImage);
+    });
+
+    await renderScreen();
+
+    expect(await screen.findByText(apodImage.title)).toBeTruthy();
+    expect(new URL(urls[0]).searchParams.get('lang')).toBe('ca');
+  });
+
   it('TG-862 counts the day of the streak when the image of the day is opened', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(apodImage));
 
@@ -333,7 +346,7 @@ describe('APOD screen', () => {
     const nextApod = { ...apodImage, url: 'https://apod.nasa.gov/apod/image/m31.jpg' };
 
     // Same path as a later refetch (pull-to-refresh, focus): new data with the screen still open.
-    client.setQueryData(apodKeys.today(), nextApod);
+    client.setQueryData(apodKeys.today('ca'), nextApod);
 
     expect((await screen.findByTestId('apod-image')).props.source).toEqual({ uri: nextApod.url });
     expect(screen.queryByText("No s'ha pogut carregar la imatge o el vídeo.")).toBeNull();

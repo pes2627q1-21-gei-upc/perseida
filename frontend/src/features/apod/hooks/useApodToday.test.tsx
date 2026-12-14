@@ -29,7 +29,7 @@ describe('useApodToday', () => {
     const answer = deferredResponse();
     jest.spyOn(globalThis, 'fetch').mockImplementation(() => answer.response);
 
-    const { result } = await renderHook(() => useApodToday(), { wrapper });
+    const { result } = await renderHook(() => useApodToday('ca'), { wrapper });
 
     expect(result.current.isLoading).toBe(true);
     answer.answer(jsonResponse(apodImage));
@@ -40,7 +40,7 @@ describe('useApodToday', () => {
   it('exposes the media type so the screen can render an image or a video (criteria 2 and 3)', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(apodVideo));
 
-    const { result } = await renderHook(() => useApodToday(), { wrapper });
+    const { result } = await renderHook(() => useApodToday('ca'), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.media_type).toBe('video');
@@ -53,7 +53,7 @@ describe('useApodToday', () => {
       .mockImplementationOnce(async () => problemResponse(503, 'EXTERNAL_UNAVAILABLE'))
       .mockImplementation(async () => jsonResponse(apodImage));
 
-    const { result } = await renderHook(() => useApodToday(), { wrapper });
+    const { result } = await renderHook(() => useApodToday('ca'), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchSpy).toHaveBeenCalledTimes(2);
@@ -64,7 +64,7 @@ describe('useApodToday', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => problemResponse(503, 'EXTERNAL_UNAVAILABLE'));
 
-    const { result } = await renderHook(() => useApodToday(), { wrapper });
+    const { result } = await renderHook(() => useApodToday('ca'), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeInstanceOf(AppError);
@@ -77,7 +77,7 @@ describe('useApodToday', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => problemResponse(404, 'NOT_FOUND'));
 
-    const { result } = await renderHook(() => useApodToday(), { wrapper });
+    const { result } = await renderHook(() => useApodToday('ca'), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -89,7 +89,7 @@ describe('useApodToday', () => {
       throw new TypeError('Network request failed');
     });
 
-    const { result } = await renderHook(() => useApodToday(), { wrapper });
+    const { result } = await renderHook(() => useApodToday('ca'), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toMatchObject({ kind: 'network', retryable: true });
@@ -100,7 +100,7 @@ describe('useApodToday', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementationOnce(async () => problemResponse(404, 'NOT_FOUND'))
       .mockImplementation(async () => jsonResponse(apodImage));
-    const { result } = await renderHook(() => useApodToday(), { wrapper });
+    const { result } = await renderHook(() => useApodToday('ca'), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
 
     await result.current.refetch();
@@ -114,16 +114,31 @@ describe('useApodToday', () => {
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => jsonResponse(apodImage));
-    const first = await renderHook(() => useApodToday(), { wrapper });
+    const first = await renderHook(() => useApodToday('ca'), { wrapper });
     await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
 
-    const second = await renderHook(() => useApodToday(), { wrapper });
+    const second = await renderHook(() => useApodToday('ca'), { wrapper });
 
     expect(second.result.current.data).toEqual(apodImage);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('uses a centralised query key', () => {
-    expect(apodKeys.today()).toEqual(['apod', 'today']);
+    expect(apodKeys.today('ca')).toEqual(['apod', 'today', 'ca']);
+  });
+
+  it('TG-869 asks for the APOD in the language of the app, each one under its own key', async () => {
+    const urls: string[] = [];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      urls.push((input instanceof Request ? input : new Request(input, init)).url);
+      return jsonResponse(apodImage);
+    });
+
+    const { result } = await renderHook(() => useApodToday('es'), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(new URL(urls[0]).searchParams.get('lang')).toBe('es');
+    expect(client.getQueryData(apodKeys.today('es'))).toEqual(apodImage);
+    expect(client.getQueryData(apodKeys.today('ca'))).toBeUndefined();
   });
 });

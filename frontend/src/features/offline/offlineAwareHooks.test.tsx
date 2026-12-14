@@ -34,7 +34,7 @@ type Case = readonly [name: string, use: () => { error: { code?: string } | null
 
 const CASES: readonly Case[] = [
   ['useMyAchievements', () => useMyAchievements()],
-  ['useApodToday', () => useApodToday()],
+  ['useApodToday', () => useApodToday('ca')],
   ['useRooms', () => useRooms()],
   ['useRoomMessages', () => useRoomMessages('room-1')],
   ['useRoomLive', () => useRoomLive('room-1')],

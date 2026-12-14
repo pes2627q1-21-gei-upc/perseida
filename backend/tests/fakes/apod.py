@@ -1,7 +1,8 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date
 
 from app.domain.apod.models import Apod
+from app.domain.shared.language import Language
 
 
 class FakeApodProvider:
@@ -46,3 +47,26 @@ class FakeApodRepository:
 
     async def save(self, apod: Apod) -> None:
         self.by_date.setdefault(apod.apod_date, apod)
+
+
+class FakeApodTranslator:
+    """In-memory ``ApodTranslator``: prefixes each text with the target language.
+
+    Records what it was asked. ``failure`` is raised instead; ``answer`` replaces
+    the translation (to simulate a translator that answers the wrong count).
+    """
+
+    def __init__(
+        self, failure: Exception | None = None, answer: list[str] | None = None
+    ) -> None:
+        self._failure = failure
+        self._answer = answer
+        self.calls: list[tuple[list[str], Language]] = []
+
+    async def translate(self, texts: Sequence[str], target: Language) -> list[str]:
+        self.calls.append((list(texts), target))
+        if self._failure is not None:
+            raise self._failure
+        if self._answer is not None:
+            return self._answer
+        return [f"[{target}] {text}" for text in texts]
