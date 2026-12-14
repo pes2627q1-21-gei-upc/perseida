@@ -1097,7 +1097,6 @@
       "unknownAuthor": "Una usuària de Perseida",
       "start": "Inici",
       "end": "Fi",
-      "place": "Local",
       "where": "Lloc",
       "event": "Esdeveniment",
       "edit": "Edita",
@@ -1105,6 +1104,8 @@
       "join": "Apunta-m'hi",
       "leave": "Surt de la sortida",
       "chat": "Xat de la sortida",
+      "chatShort": "Xat",
+      "leaveShort": "Surt",
       "joined": "T'has apuntat a la sortida.",
       "left": "Has deixat la sortida."
     },
