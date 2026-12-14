@@ -13,12 +13,23 @@ const TEXT = {
   appName: 'Perseida',
   logout: 'Tanca la sessió',
   content: 'Contingut de la secció',
+  back: "Torna a l'inici del panell",
   skip: 'Salta al contingut',
   topBar: 'Barra superior del panell',
   main: 'Contingut del panell',
 };
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
+const mockPush = jest.fn();
+let mockPathname = '/panel';
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
+  usePathname: () => mockPathname,
+}));
+
+beforeEach(() => {
+  mockPathname = '/panel';
+  mockPush.mockClear();
+});
 
 // SecureStore is native: an in-memory map stands in for the device storage (the chosen language).
 jest.mock('expo-secure-store', () => {
@@ -65,6 +76,25 @@ describe('AdminShell (TG-77 criteri 6)', () => {
 
     expect(screen.getByText(TEXT.content)).toBeOnTheScreen();
   });
+
+  it('TG-905: the home of the panel has no way back', async () => {
+    await renderShell();
+
+    expect(screen.queryByRole('button', { name: TEXT.back })).not.toBeOnTheScreen();
+  });
+
+  it.each(['/panel/users', '/panel/moderation', '/panel/reports', '/panel/supervision'])(
+    'TG-905: %s has a button in the top bar that goes back to /panel',
+    async (path) => {
+      mockPathname = path;
+      await renderShell();
+
+      const banner = screen.getByLabelText(TEXT.topBar);
+      await fireEvent.press(within(banner).getByRole('button', { name: TEXT.back }));
+
+      expect(mockPush).toHaveBeenCalledWith('/panel');
+    },
+  );
 
   describe('accessibility for keyboard and screen readers (WCAG 2.2 AA, TG-77 criteri 8)', () => {
     it('marks the top bar and the page as named regions, so a screen reader can jump to them', async () => {
