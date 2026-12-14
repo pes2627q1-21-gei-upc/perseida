@@ -10,6 +10,11 @@ export function makePost(n: number, overrides: Record<string, unknown> = {}) {
     created_at: '2026-11-17T10:00:00Z',
     edited_at: null,
     image_url: null,
+    // General feed, likes, and comments (TG-859).
+    event: null,
+    likes_count: 0,
+    liked_by_me: false,
+    comments_count: 0,
     moderation_status: 'approved' as const,
     pending_revision: null,
     // Vote for the best photo (TG-67).
