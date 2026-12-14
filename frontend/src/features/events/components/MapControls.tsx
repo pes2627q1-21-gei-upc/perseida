@@ -61,6 +61,7 @@ export function MapControls({ filter, onFilterChange, outingsWarning }: Props) {
               onChange={onFilterChange}
               accessibilityLabel={t('events.filter.label')}
               kind="choice"
+              wrap
             />
           </View>
         </GlassPanel>
