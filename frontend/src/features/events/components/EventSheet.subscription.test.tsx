@@ -225,6 +225,9 @@ describe('EventSheet: follow the event (issue #666)', () => {
   });
 
   it('TG-866 keeps the title, subscription warning, and details scrollable on a short wide panel', async () => {
+    const sendAccessibilityEvent = jest
+      .spyOn(ReactNative.AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation();
     jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({
       width: 1100,
       height: 280,
@@ -249,6 +252,7 @@ describe('EventSheet: follow the event (issue #666)', () => {
       });
 
     expect(scroll).toBeDefined();
+    expect(sendAccessibilityEvent).toHaveBeenCalledWith(expect.anything(), 'focus');
     const close = screen.getByRole('button', { name: t('events.sheet.close') });
     await fireEvent.press(close);
     expect(onClose).toHaveBeenCalledTimes(1);

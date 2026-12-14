@@ -58,6 +58,8 @@ const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
+const PRESSED_FEEDBACK_HOLD_MS = 400;
+const PRESSED_FEEDBACK_CHECKPOINT_MS = 150;
 
 const { active, upcoming } = classifyEvents([meteorShowerEvent], [launchEvent, solarEvent]);
 const [leonids] = active;
@@ -83,7 +85,20 @@ afterEach(() => {
   // Linking.openURL is already a mock in jest-expo: clear its calls between tests.
   jest.clearAllMocks();
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
+
+function pausedLongPressUser(onHoldStarted: () => void) {
+  return userEvent.setup({
+    // Let userEvent advance the press to the check point, then let the test finish the hold.
+    advanceTimers: (ms) => {
+      jest.advanceTimersByTime(
+        ms === PRESSED_FEEDBACK_HOLD_MS ? PRESSED_FEEDBACK_CHECKPOINT_MS : ms,
+      );
+      if (ms === PRESSED_FEEDBACK_HOLD_MS) onHoldStarted();
+    },
+  });
+}
 
 describe('EventSheet', () => {
   it('shows nothing while no event is selected', async () => {
@@ -212,13 +227,20 @@ describe('EventSheet', () => {
     await renderSheet(launch);
     const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
     expect(close).toHaveStyle({ backgroundColor: 'transparent' });
+    jest.useFakeTimers();
 
     // While the finger is down (a long press holds it), the button shows the pressed layer.
-    const holding = userEvent.setup().longPress(close, { duration: 400 });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    let holdStarted!: () => void;
+    const started = new Promise<void>((resolve) => (holdStarted = resolve));
+    const holding = pausedLongPressUser(holdStarted).longPress(close, {
+      duration: PRESSED_FEEDBACK_HOLD_MS,
+    });
+    await started;
 
     expect(close).toHaveStyle({ backgroundColor: colors.nit.surface.onGlass });
+    jest.advanceTimersByTime(PRESSED_FEEDBACK_HOLD_MS - PRESSED_FEEDBACK_CHECKPOINT_MS);
     await holding;
+    expect(close).toHaveStyle({ backgroundColor: 'transparent' });
   });
 
   it('closes when the user taps outside it', async () => {
@@ -471,10 +493,16 @@ describe('EventSheet visible actions (TG-866)', () => {
     const opacity = () =>
       StyleSheet.flatten(screen.getByRole('button', { name: label }).props.style).opacity;
     expect(opacity()).toBe(1);
+    jest.useFakeTimers();
 
-    const holding = userEvent.setup().longPress(button, { duration: 400 });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 150)));
+    let holdStarted!: () => void;
+    const started = new Promise<void>((resolve) => (holdStarted = resolve));
+    const holding = pausedLongPressUser(holdStarted).longPress(button, {
+      duration: PRESSED_FEEDBACK_HOLD_MS,
+    });
+    await started;
     expect(opacity()).toBe(0.8);
+    jest.advanceTimersByTime(PRESSED_FEEDBACK_HOLD_MS - PRESSED_FEEDBACK_CHECKPOINT_MS);
     await holding;
     expect(opacity()).toBe(1);
   });

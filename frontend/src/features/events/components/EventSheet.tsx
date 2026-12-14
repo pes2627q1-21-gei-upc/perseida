@@ -218,40 +218,42 @@ function SheetBody({
   return (
     <GlassPanel fill={side} solid>
       <View style={[{ gap: spacing.md }, side && styles.fill]}>
-        <View style={[styles.header, { gap: spacing.md }]}>
-          <EventOrb category={event.category} active={active} />
-          <View style={[styles.headerText, { gap: spacing.xs }]}>
-            <Text
-              ref={titleRef}
-              accessibilityRole="header"
-              style={[typography.title, { color: colors.text.primary }]}
-            >
-              {event.title}
-            </Text>
-            <Text style={[typography.caption, { color: colors.text.secondary }]}>
-              {t(`events.category.${event.category}`)}
-            </Text>
-            {active && (
-              <Text style={[typography.caption, { color: colors.text.primary }]}>
-                {t('events.status.active')}
-              </Text>
-            )}
-          </View>
-          <SubscriptionStar
-            title={event.title}
-            subscribed={follow.subscribed}
-            disabled={follow.disabled}
-            onPress={follow.press}
-          />
+        <View style={styles.closeRow}>
           <CloseButton onClose={onClose} />
         </View>
-        <SubscriptionError message={follow.error} />
-        {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
 
         <ScrollView
           style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
           contentContainerStyle={{ gap: spacing.md }}
         >
+          <View style={[styles.header, { gap: spacing.md }]}>
+            <EventOrb category={event.category} active={active} />
+            <View style={[styles.headerText, { gap: spacing.xs }]}>
+              <Text
+                ref={titleRef}
+                accessibilityRole="header"
+                style={[typography.title, { color: colors.text.primary }]}
+              >
+                {event.title}
+              </Text>
+              <Text style={[typography.caption, { color: colors.text.secondary }]}>
+                {t(`events.category.${event.category}`)}
+              </Text>
+              {active && (
+                <Text style={[typography.caption, { color: colors.text.primary }]}>
+                  {t('events.status.active')}
+                </Text>
+              )}
+            </View>
+            <SubscriptionStar
+              title={event.title}
+              subscribed={follow.subscribed}
+              disabled={follow.disabled}
+              onPress={follow.press}
+            />
+          </View>
+          <SubscriptionError message={follow.error} />
+          {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
           <View style={{ gap: spacing.xs }}>
             <DateRow
               label={t('events.sheet.start')}
@@ -633,6 +635,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: { width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center' },
+  closeRow: { alignItems: 'flex-end' },
   headerText: { flex: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'baseline' },
   dateValue: { flex: 1 },
