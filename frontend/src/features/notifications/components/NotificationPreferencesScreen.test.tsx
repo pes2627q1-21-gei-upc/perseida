@@ -45,6 +45,10 @@ const stored: NotificationPreferences = {
   categories: ['lunar', 'solar'],
   lead_times: ['1d'],
   location: null,
+  new_followers: true,
+  photo_votes: true,
+  daily_image: true,
+  direct_messages: true,
 };
 
 const mutate = jest.fn();

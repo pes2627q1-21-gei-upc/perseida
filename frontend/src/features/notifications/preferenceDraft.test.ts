@@ -5,6 +5,10 @@ const saved = {
   categories: ['lunar', 'solar'] as ('lunar' | 'solar')[],
   lead_times: ['1h', '1d'] as ('1h' | '1d')[],
   location: place,
+  new_followers: true,
+  photo_votes: true,
+  daily_image: true,
+  direct_messages: true,
 };
 
 describe('hasUnsavedChanges (TG-74)', () => {

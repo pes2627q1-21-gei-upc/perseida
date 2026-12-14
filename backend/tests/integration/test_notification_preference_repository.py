@@ -1,8 +1,7 @@
 """SqlNotificationPreferenceRepository against PostgreSQL/PostGIS for real
 (TG-74, tasca 674: persistència de preferències de notificació).
 
-Distances are measured by PostGIS on ``geography``; the points are far from the
-edge of each radius. Every test runs in a transaction that is rolled back.
+Every test runs in a transaction that is rolled back.
 """
 
 import os
@@ -27,7 +26,6 @@ from app.domain.notifications.models import (
     NotificationCategory,
     NotificationPreference,
 )
-from app.domain.shared.location import Location
 from app.infrastructure.notifications.repository import (
     SqlNotificationPreferenceRepository,
 )
@@ -40,14 +38,6 @@ pytestmark = pytest.mark.skipif(
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 LATER = NOW + timedelta(hours=3)
-# Barcelona, the place of the event in the radius tests.
-BARCELONA = Location(latitude=41.3874, longitude=2.1686)
-# Great-circle distances from Barcelona: Montserrat ~38 km, Montsec ~150 km,
-# Madrid ~505 km.
-MONTSERRAT = Location(latitude=41.5934, longitude=1.8378)
-MONTSEC = Location(latitude=42.0517, longitude=0.7296)
-MADRID = Location(latitude=40.4168, longitude=-3.7038)
-
 LUNAR = NotificationCategory.LUNAR
 SOLAR = NotificationCategory.SOLAR
 METEOR = NotificationCategory.METEOR_SHOWER
@@ -108,16 +98,14 @@ def _preference(
     *,
     categories: list[NotificationCategory] | None = None,
     lead_times: list[LeadTime] | None = None,
-    location: Location | None = None,
-    radius_km: int | None = None,
+    **switches: bool,
 ) -> NotificationPreference:
     return NotificationPreference.create(
         user_id=user_id,
         categories=[LUNAR, SOLAR] if categories is None else categories,
         lead_times=[LeadTime.ONE_DAY] if lead_times is None else lead_times,
-        location=location,
-        radius_km=radius_km,
         now=NOW,
+        **switches,
     )
 
 
@@ -145,24 +133,11 @@ async def test_tg74_save_then_get_roundtrips_every_field(
         repo,
         categories=[METEOR, LUNAR],
         lead_times=[LeadTime.SEVEN_DAYS, LeadTime.ONE_HOUR],
-        location=MONTSERRAT,
-        radius_km=75,
+        photo_votes=False,
+        direct_messages=False,
     )
 
     assert await repo.get(saved.user_id) == saved
-
-
-async def test_tg74_save_then_get_roundtrips_a_preference_without_location(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    saved = await _save_for_new_user(connection, repo)
-
-    loaded = await repo.get(saved.user_id)
-
-    assert loaded == saved
-    assert loaded is not None
-    assert loaded.location is None
-    assert loaded.radius_km is None
 
 
 async def test_tg74_save_then_get_roundtrips_empty_categories(
@@ -176,14 +151,11 @@ async def test_tg74_save_then_get_roundtrips_empty_categories(
 async def test_tg74_saving_twice_keeps_one_row_with_the_id_and_created_at(
     connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
 ) -> None:
-    first = await _save_for_new_user(
-        connection, repo, location=MONTSERRAT, radius_km=50
-    )
+    first = await _save_for_new_user(connection, repo)
     second = first.replace(
         categories=[LAUNCH],
         lead_times=[LeadTime.ONE_HOUR, LeadTime.SEVEN_DAYS],
-        location=None,
-        radius_km=None,
+        daily_image=False,
         now=LATER,
     )
 
@@ -214,8 +186,6 @@ async def test_tg74_a_new_preference_object_for_the_same_user_replaces_the_value
         user_id=first.user_id,
         categories=[SOLAR],
         lead_times=[LeadTime.ONE_HOUR],
-        location=None,
-        radius_km=None,
         now=LATER,
     )
 
@@ -245,132 +215,33 @@ async def test_tg74_list_matching_returns_only_preferences_with_the_category(
     wants = await _save_for_new_user(connection, repo, categories=[LUNAR, SOLAR])
     await _save_for_new_user(connection, repo, categories=[LAUNCH])
 
-    assert await repo.list_matching(SOLAR, None) == [wants]
+    assert await repo.list_matching(SOLAR) == [wants]
 
 
 async def test_tg74_list_matching_never_returns_preferences_without_categories(
     connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
 ) -> None:
     await _save_for_new_user(connection, repo, categories=[], lead_times=[])
-    await _save_for_new_user(
-        connection,
-        repo,
-        categories=[],
-        lead_times=[],
-        location=BARCELONA,
-        radius_km=100,
-    )
 
-    assert await repo.list_matching(LUNAR, None) == []
-    assert await repo.list_matching(LUNAR, BARCELONA) == []
+    assert await repo.list_matching(LUNAR) == []
 
 
 async def test_tg74_list_matching_without_preferences_returns_nothing(
     repo: SqlNotificationPreferenceRepository,
 ) -> None:
-    assert await repo.list_matching(LUNAR, BARCELONA) == []
+    assert await repo.list_matching(LUNAR) == []
 
 
-async def test_tg74_list_matching_includes_a_preference_within_its_radius(
+async def test_tg875_list_matching_ignores_the_switches_of_other_notices(
     connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
 ) -> None:
-    near = await _save_for_new_user(
-        connection, repo, location=MONTSERRAT, radius_km=100
+    quiet = await _save_for_new_user(
+        connection,
+        repo,
+        new_followers=False,
+        photo_votes=False,
+        daily_image=False,
+        direct_messages=False,
     )
 
-    assert await repo.list_matching(LUNAR, BARCELONA) == [near]
-
-
-async def test_tg74_list_matching_excludes_a_preference_beyond_its_radius(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    await _save_for_new_user(connection, repo, location=MADRID, radius_km=100)
-    await _save_for_new_user(connection, repo, location=MONTSEC, radius_km=100)
-
-    assert await repo.list_matching(LUNAR, BARCELONA) == []
-
-
-async def test_tg74_list_matching_uses_the_radius_of_each_preference(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    # Same place (Montsec, ~150 km from the event), different radius.
-    small = await _save_for_new_user(connection, repo, location=MONTSEC, radius_km=100)
-    large = await _save_for_new_user(connection, repo, location=MONTSEC, radius_km=200)
-
-    found = await repo.list_matching(LUNAR, BARCELONA)
-
-    assert found == [large]
-    assert small not in found
-
-
-async def test_tg74_list_matching_filters_two_users_with_different_radii_apart(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    montserrat = await _save_for_new_user(
-        connection, repo, location=MONTSERRAT, radius_km=50
-    )
-    montsec = await _save_for_new_user(
-        connection, repo, location=MONTSEC, radius_km=200
-    )
-    await _save_for_new_user(connection, repo, location=MADRID, radius_km=300)
-
-    found = await repo.list_matching(LUNAR, BARCELONA)
-
-    assert sorted(found, key=lambda p: p.id) == sorted(
-        [montserrat, montsec], key=lambda p: p.id
-    )
-
-
-async def test_tg74_an_event_without_location_matches_every_preference(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    anywhere = await _save_for_new_user(connection, repo)
-    located = await _save_for_new_user(connection, repo, location=MADRID, radius_km=1)
-
-    found = await repo.list_matching(LUNAR, None)
-
-    assert sorted(found, key=lambda p: p.id) == sorted(
-        [anywhere, located], key=lambda p: p.id
-    )
-
-
-async def test_tg74_an_event_without_location_still_filters_by_category(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    await _save_for_new_user(connection, repo, categories=[LAUNCH])
-
-    assert await repo.list_matching(LUNAR, None) == []
-
-
-async def test_tg74_a_preference_without_location_matches_any_located_event(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    anywhere = await _save_for_new_user(connection, repo)
-
-    assert await repo.list_matching(LUNAR, MADRID) == [anywhere]
-
-
-async def test_tg74_a_located_event_excludes_preferences_of_other_categories_in_radius(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    await _save_for_new_user(
-        connection, repo, categories=[LAUNCH], location=MONTSERRAT, radius_km=100
-    )
-
-    assert await repo.list_matching(LUNAR, BARCELONA) == []
-
-
-async def test_tg74_list_matching_combines_located_and_unlocated_preferences(
-    connection: AsyncConnection, repo: SqlNotificationPreferenceRepository
-) -> None:
-    anywhere = await _save_for_new_user(connection, repo)
-    near = await _save_for_new_user(
-        connection, repo, location=MONTSERRAT, radius_km=100
-    )
-    await _save_for_new_user(connection, repo, location=MADRID, radius_km=100)
-
-    found = await repo.list_matching(LUNAR, BARCELONA)
-
-    assert sorted(found, key=lambda p: p.id) == sorted(
-        [anywhere, near], key=lambda p: p.id
-    )
+    assert await repo.list_matching(LUNAR) == [quiet]

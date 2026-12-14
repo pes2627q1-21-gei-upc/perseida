@@ -231,6 +231,27 @@ async def test_tg840_the_lifespan_registers_the_stories_purge_with_its_interval(
     assert kwargs["stories_purge_interval_seconds"] == 1800
 
 
+async def test_tg878_the_lifespan_registers_the_daily_image_job(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.application.notifications.daily_image_notification_service import (
+        DailyImageNotificationService,
+    )
+
+    calls: list[dict[str, object]] = []
+
+    def recording_register(*args: object, **kwargs: object) -> None:
+        calls.append(kwargs)
+
+    monkeypatch.setattr("app.main.register_jobs", recording_register)
+
+    async with app.router.lifespan_context(app):
+        pass
+
+    [kwargs] = calls
+    assert isinstance(kwargs["daily_image"], DailyImageNotificationService)
+
+
 async def test_tg75_c1_lifespan_uses_the_shared_event_service_builder(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:

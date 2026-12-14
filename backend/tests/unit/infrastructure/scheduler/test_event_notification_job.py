@@ -4,6 +4,7 @@ registration and the env templates that document the setting."""
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import cast
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import ValidationError
@@ -79,6 +80,7 @@ async def test_tg75_register_jobs_adds_the_event_notifications_job() -> None:
         scheduler,
         cast(EventNotificationService, notifications),
         cast(StoryService, object()),
+        daily_image=MagicMock(),
         interval_seconds=90,
         stories_purge_interval_seconds=900,
     )

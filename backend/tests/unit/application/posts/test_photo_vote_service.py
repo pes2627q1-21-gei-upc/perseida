@@ -224,3 +224,35 @@ async def test_tg67_only_the_posts_asked_for_are_tallied() -> None:
 
     assert list(tallies) == [SECOND.id]
     assert await service.tallies(EVENT.id, ME, []) == {}
+
+
+# --- who to notify (TG-877) --------------------------------------------------------
+
+
+async def test_tg877_a_new_vote_returns_the_author_of_the_photo() -> None:
+    service, _, _ = _service()
+
+    assert await service.vote(EVENT.id, ME, FIRST.id) == LAIA.id
+
+
+async def test_tg877_the_same_vote_again_returns_nothing() -> None:
+    # The app may send the same vote twice: only one notice.
+    service, _, _ = _service()
+    await service.vote(EVENT.id, ME, FIRST.id)
+
+    assert await service.vote(EVENT.id, ME, FIRST.id) is None
+
+
+async def test_tg877_moving_the_vote_returns_the_author_of_the_new_photo() -> None:
+    service, _, _ = _service()
+    await service.vote(EVENT.id, ME, FIRST.id)
+
+    assert await service.vote(EVENT.id, ME, SECOND.id) == PAU.id
+
+
+async def test_tg877_voting_again_after_withdrawing_returns_the_author() -> None:
+    service, _, _ = _service()
+    await service.vote(EVENT.id, ME, FIRST.id)
+    await service.withdraw(EVENT.id, ME)
+
+    assert await service.vote(EVENT.id, ME, FIRST.id) == LAIA.id

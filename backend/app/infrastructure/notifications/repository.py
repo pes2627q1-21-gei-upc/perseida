@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlmodel import col
@@ -10,18 +10,12 @@ from app.domain.notifications.models import (
     NotificationCategory,
     NotificationPreference,
 )
-from app.domain.shared.location import Location
 from app.infrastructure.notifications.tables import NotificationPreferenceRow
 
-METRES_PER_KM = 1000
+SWITCHES = ("new_followers", "photo_votes", "daily_image", "direct_messages")
 
 
 def preference_to_entity(row: NotificationPreferenceRow) -> NotificationPreference:
-    location = (
-        None
-        if row.latitude is None or row.longitude is None
-        else Location(latitude=row.latitude, longitude=row.longitude)
-    )
     assert row.created_at is not None  # noqa: S101 - filled by PostgreSQL
     assert row.updated_at is not None  # noqa: S101
     return NotificationPreference(
@@ -29,52 +23,18 @@ def preference_to_entity(row: NotificationPreferenceRow) -> NotificationPreferen
         user_id=row.user_id,
         categories=tuple(NotificationCategory(c) for c in row.categories),
         lead_times=tuple(LeadTime(t) for t in row.lead_times),
-        location=location,
-        radius_km=row.radius_km,
+        new_followers=row.new_followers,
+        photo_votes=row.photo_votes,
+        daily_image=row.daily_image,
+        direct_messages=row.direct_messages,
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
 
 
-def _event_point(location: Location) -> ColumnElement[object]:
-    return func.geography(
-        func.ST_SetSRID(func.ST_MakePoint(location.longitude, location.latitude), 4326)
-    )
-
-
-def _within_own_radius(location: Location) -> ColumnElement[bool]:
-    """The preference has a location and the event is within its own radius."""
-    preference_point = func.geography(
-        func.ST_SetSRID(
-            func.ST_MakePoint(
-                col(NotificationPreferenceRow.longitude),
-                col(NotificationPreferenceRow.latitude),
-            ),
-            4326,
-        )
-    )
-    return func.ST_DWithin(
-        preference_point,
-        _event_point(location),
-        col(NotificationPreferenceRow.radius_km) * METRES_PER_KM,
-    )
-
-
-def preference_matches(
-    category: NotificationCategory, location: Location | None
-) -> ColumnElement[bool]:
-    """The preference includes ``category`` and, when the event has a ``location``,
-    has none or the event is within its own radius. Shared with the reminders."""
-    has_category = col(NotificationPreferenceRow.categories).contains([category.value])
-    if location is None:
-        return has_category
-    return and_(
-        has_category,
-        or_(
-            col(NotificationPreferenceRow.latitude).is_(None),
-            _within_own_radius(location),
-        ),
-    )
+def preference_matches(category: NotificationCategory) -> ColumnElement[bool]:
+    """The preference includes ``category``. Shared with the reminders."""
+    return col(NotificationPreferenceRow.categories).contains([category.value])
 
 
 class SqlNotificationPreferenceRepository:
@@ -101,9 +61,7 @@ class SqlNotificationPreferenceRepository:
             "user_id": preference.user_id,
             "categories": [c.value for c in preference.categories],
             "lead_times": [t.value for t in preference.lead_times],
-            "latitude": preference.location.latitude if preference.location else None,
-            "longitude": preference.location.longitude if preference.location else None,
-            "radius_km": preference.radius_km,
+            **{name: getattr(preference, name) for name in SWITCHES},
             "created_at": preference.created_at,
             "updated_at": preference.updated_at,
         }
@@ -116,9 +74,7 @@ class SqlNotificationPreferenceRepository:
                 for key in (
                     "categories",
                     "lead_times",
-                    "latitude",
-                    "longitude",
-                    "radius_km",
+                    *SWITCHES,
                     "updated_at",
                 )
             },
@@ -128,9 +84,9 @@ class SqlNotificationPreferenceRepository:
             await session.commit()
 
     async def list_matching(
-        self, category: NotificationCategory, location: Location | None
+        self, category: NotificationCategory
     ) -> list[NotificationPreference]:
-        condition = preference_matches(category, location)
+        condition = preference_matches(category)
         async with self._session_factory() as session:
             result = await session.execute(
                 select(NotificationPreferenceRow).where(condition)

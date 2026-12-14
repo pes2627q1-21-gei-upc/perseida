@@ -188,6 +188,9 @@ El mutation testing audita que els tests detectin canvis intencionats en el codi
 
 Els components de `features/*/components` i les rutes sí que es muten, perquè hi ha lògica (condicions, textos i claus i18n, rols d'accessibilitat). Els seus **estils** no: canviar un padding, un color o un radi no és un comportament que un test unitari hagi de fixar, i aquests mutants (sobretot `ObjectLiteral`, `StringLiteral` i `ArrayDeclaration`) fan baixar el score sense dir res dels tests.
 
+> [!note] JSX mogut o reindentat
+> El diff de línies de Stryker es calcula amb `git diff -U0`: un bloc JSX mogut o només reindentat també compta com a línies canviades i pot tornar a posar estils visuals sota mutation testing. Revisa el diff efectiu abans del push; evita canvis de format aliens al comportament i aplica la política d'estils d'aquesta secció a les línies que Stryker mutarà.
+
 - Els estils d'un component van en una funció `createStyles(theme)` al final del fitxer, amb tokens del tema, entre `// Stryker disable all` i `// Stryker restore all` i un comentari que n'explica el motiu. El JSX només fa referència a `styles.x`, de manera que la lògica del JSX es continua mutant.
 - Un valor visual que ha de quedar al JSX (pes d'una icona, mida d'un `ActivityIndicator`, un padding calculat amb les *safe areas*) porta `// Stryker disable next-line <Mutador>: <motiu>` just a la línia anterior a la propietat.
 - Mai s'exclou lògica: condicions, textos, claus i18n, `accessibilityRole`, `testID` ni valors que un test pot observar (per exemple, l'espai que es reserva per a la barra de pestanyes, que té test).

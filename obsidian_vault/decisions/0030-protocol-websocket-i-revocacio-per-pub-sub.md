@@ -2,9 +2,9 @@
 titol: "ADR-0030: Protocol WebSocket i revocació de sessió per pub/sub"
 tipus: adr
 estat: acceptada
-data: "2026-11-26"
-us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78", "TG-81"]
-font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026); TG-81 (#712): trama moderation.status (08/12/2026); TG-81 (#714): esmena formal (08/12/2026)"
+data: "2026-12-14"
+us: ["TG-63", "TG-64", "TG-654", "TG-469", "TG-78", "TG-81", "TG-865"]
+font: "US TG-63 de Taiga i tasques #420-#432; backend/app/domain/realtime; backend/app/application/realtime; aprovació de la PR 78; Taiga: issue TG-654 (idempotència i reintents del xat, 2026-11-19); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-81 (#711): difusió del missatge aprovat pel worker (07/12/2026); TG-81 (#712): trama moderation.status (08/12/2026); TG-81 (#714): esmena formal (08/12/2026); TG-865 (#893): trama chat.activity (14/12/2026)"
 etiquetes: [adr, backend, websocket, redis, pubsub, seguretat]
 ---
 
@@ -118,10 +118,22 @@ La moderació asíncrona ([[0041-moderacio-local-asincrona-amb-singguard-i-falco
 
 Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]].
 
+## Actualització (TG-865)
+
+La llista de xats ha d'actualitzar-se sola, però no és a cap sala: fins ara només ho feia amb els missatges directes.
+
+- **Tipus nou `chat.activity`.** Només del servidor cap al client, pel canal privat `direct-user:<user_id>` de cada membre de la sala (subscriptores de l'esdeveniment o participants de la sortida), també l'autora. Porta `{"room": "chat:event:<id>"}` o `{"room": "chat:outing:<id>"}` al `payload`, sense `id` ni `room` a l'embolcall. Si un client l'envia, rep `VALIDATION_ERROR`, com amb `dm.message`.
+- **Quan s'envia.** Després de difondre un missatge aprovat a la sala (worker o revisió humana). No porta el text: la llista es torna a llegir amb `GET /api/chat/rooms`, que aplica l'accés i la moderació.
+- **Best effort.** Si falla la consulta dels membres o una publicació, es registra un avís, s'atura l'enviament i el missatge ja és a la sala. La llista es posa al dia en obrir-la o en reconnectar.
+- **Cost.** Una consulta i una publicació per membre i missatge aprovat. Els clients antics ignoren la trama.
+
+**Alternativa descartada:** que la llista s'uneixi a totes les sales. Topa amb `WS_MAX_ROOMS` (20), i una sala oberta des de la llista ja hi seria unida: no rebria l'ack de `subscribe` amb què posa l'historial al dia.
+
 ## US de Taiga relacionades
 
 - TG-63
 - TG-81 (moderació: protocol)
+- TG-865 (llista de xats en temps real)
 
 ## Enllaços
 

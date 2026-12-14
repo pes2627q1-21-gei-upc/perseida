@@ -51,6 +51,11 @@ describe('navigationConfig (TG-385 #388)', () => {
     expect(existsSync(resolve('src/app/(app)/pending.tsx'))).toBe(true);
   });
 
+  it('hides the view of the locked badges from the tab bar (TG-861)', () => {
+    expect(HIDDEN_ROUTES).toContain('locked-achievements');
+    expect(existsSync(resolve('src/app/(app)/locked-achievements.tsx'))).toBe(true);
+  });
+
   it('declares every route of the (app) group as a tab or as a hidden route', () => {
     // A route left out of both would show up as an extra, untranslated tab (TG-61 added /quiz).
     // A route is a file, or a folder with its own layout (chat/, TG-469).

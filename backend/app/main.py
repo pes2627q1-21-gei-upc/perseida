@@ -10,6 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.application.chat.chat_service import ApprovedMessagePublisher
 from app.application.devices.device_service import DeviceService, PushService
 from app.application.moderation.review_service import ModerationReviewService
+from app.application.notifications.daily_image_notification_service import (
+    DailyImageNotificationService,
+)
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
@@ -25,6 +28,7 @@ from app.infrastructure.api.error_handlers import (
 from app.infrastructure.api.openapi import install_openapi_cleanup
 from app.infrastructure.api.security_headers import SecurityHeadersMiddleware
 from app.infrastructure.apod.config import NasaSettings
+from app.infrastructure.apod.dependencies import build_apod_provider
 from app.infrastructure.apod.router import router as apod_router
 from app.infrastructure.asteroids.config import JplSettings
 from app.infrastructure.asteroids.dependencies import build_jpl_client, jpl_timeout
@@ -93,6 +97,11 @@ from app.infrastructure.moderation.router import (
 )
 from app.infrastructure.moderation.status_notifier import (
     PubSubModerationStatusNotifier,
+)
+from app.infrastructure.notifications.daily_image import (
+    ApodDailyImageSource,
+    SqlDailyImageAudience,
+    SqlDailyImageLog,
 )
 from app.infrastructure.notifications.delivery_log import SqlReminderDeliveryLog
 from app.infrastructure.notifications.reminder_audience import SqlReminderAudience
@@ -384,6 +393,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     moderation_task = asyncio.create_task(moderation_worker.run())
                     try:
                         if scheduler:
+                            daily_image = DailyImageNotificationService(
+                                ApodDailyImageSource(
+                                    build_apod_provider(
+                                        app.state,
+                                        RedisCache(
+                                            redis,
+                                            redis_settings.cache_default_ttl_seconds,
+                                        ),
+                                    )
+                                ),
+                                SqlDailyImageAudience(session_factory),
+                                SqlDailyImageLog(session_factory),
+                                push_service,
+                            )
                             register_jobs(
                                 scheduler,
                                 event_notifications,
@@ -391,6 +414,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                                 build_story_service(
                                     session_factory, redis, get_stories_settings()
                                 ),
+                                daily_image=daily_image,
                                 interval_seconds=(
                                     scheduler_settings.event_notifications_interval_seconds
                                 ),

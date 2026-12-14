@@ -92,7 +92,7 @@ El client inicia OAuth2 + PKCE amb Google; el backend valida el token de Google 
 
 ## FCM
 
-Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]. Les programades les dispara l'APScheduler de l'[[api]] (recordatoris d'esdeveniments, TG-75, [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]); el xat directe (TG-65) ja hi envia ([[chat]]).
+Notificacions push cap a l'app Android (TG-73). Decisió i alternatives a [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]. Les programades les dispara l'APScheduler de l'[[api]] (recordatoris d'esdeveniments, TG-75, [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]); el xat directe (TG-65) ja hi envia ([[chat]]). Els seguidors, els vots i la imatge del dia també (TG-864, [[0051-avisos-socials-i-de-la-imatge-del-dia]]).
 
 - **Llibreria:** `firebase-admin` **7.7.0** (versió fixada a `backend/pyproject.toml`). Crida l'API HTTP v1 de FCM amb `messaging.send_each_async`, un missatge per token, en trossos de com a màxim 500 (el límit de FCM per lot). No s'usa Expo Push Service.
 - **Adaptador:** `FirebasePushSender` (`app/infrastructure/push/firebase_sender.py`), darrere el port `PushSender`; una sola `firebase_admin.App` creada al `lifespan` ([[0017-injeccio-de-dependencies-i-services-singleton]]) i tancada a l'aturada.

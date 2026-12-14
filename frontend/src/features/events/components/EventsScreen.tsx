@@ -381,14 +381,13 @@ export function EventsScreen() {
           // Above the floating tab bar, whose height already has the bottom safe area. Only while
           // the tab is on top: the tab stays mounted under other screens, and the panel would
           // take their Escape (web) and back button (Android).
-          <View style={{ paddingBottom: Math.max(0, tabBarInset - insets.bottom) }}>
-            <EventSheet
-              side
-              event={focused ? selected : null}
-              onClose={closeSheet}
-              {...sheetActions}
-            />
-          </View>
+          <EventSheet
+            side
+            bottomInset={Math.max(0, tabBarInset - insets.bottom)}
+            event={focused ? selected : null}
+            onClose={closeSheet}
+            {...sheetActions}
+          />
         )}
       </View>
       {/* On phones the sheet is a Modal, over every screen: it hides while another screen is on

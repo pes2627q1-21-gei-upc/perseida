@@ -1025,7 +1025,7 @@ async def test_tg81_t5_the_publisher_fans_out_an_approved_message_without_origin
     await publisher.publish(message.id)
 
     assert env.approved_lookups == [message.id]
-    assert env.calls == ["find_approved", "publish"]
+    assert env.calls == ["find_approved", "publish", "members"]
     assert env.channels == [f"room:{room}"]
     assert [json.loads(published) for published in env.published] == [
         {
@@ -1138,3 +1138,71 @@ async def test_tg81_ws_the_frame_of_a_republished_retry_carries_the_approved_sta
     assert payload["moderation_status"] == "approved"
     assert "client_message_id" not in payload
     assert "hidden" not in payload
+
+
+# --- TG-865: each member hears that the room has a new message -------------------
+
+
+@pytest.mark.parametrize("kind", ["event", "outing"])
+async def test_tg865_each_member_hears_the_activity_of_the_room_after_the_message(
+    publisher: ApprovedMessagePublisher, env: ChatFakes, kind: str
+) -> None:
+    if kind == "event":
+        target, message = RoomTarget.event(env.event), _approved(env)
+    else:
+        target = RoomTarget.outing(env.outing)
+        message = _approved(env, room_id=env.outing_room.id)
+    other = uuid.uuid7()
+    env.members = {target: [env.user, other]}
+
+    await publisher.publish(message.id)
+
+    assert env.channels == [
+        f"room:{target.room_name}",
+        f"direct-user:{env.user}",
+        f"direct-user:{other}",
+    ]
+    # Only which room it is: the text stays in the room and in the REST list.
+    # Without ``room`` in the frame, which is what makes it a private one.
+    assert [json.loads(published) for published in env.published[1:]] == [
+        {
+            "from": None,
+            "frame": {
+                "type": "chat.activity",
+                "payload": {"room": target.room_name},
+            },
+        }
+    ] * 2
+
+
+async def test_tg865_a_message_that_is_not_approved_is_no_activity(
+    publisher: ApprovedMessagePublisher, env: ChatFakes
+) -> None:
+    env.members = {RoomTarget.event(env.event): [env.user]}
+
+    await publisher.publish(uuid.uuid7())
+
+    assert env.calls == ["find_approved"]
+
+
+@pytest.mark.parametrize("failure", ["members", "publish"])
+async def test_tg865_a_failure_of_the_activity_is_logged_and_the_message_is_out(
+    publisher: ApprovedMessagePublisher,
+    env: ChatFakes,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+) -> None:
+    # Best effort: the list is read again when it is opened or reconnects
+    target, message = RoomTarget.event(env.event), _approved(env)
+    env.members = {target: [env.user, uuid.uuid7()]}
+    if failure == "members":
+        env.fail_members = True
+    else:
+        env.fail_channels = {f"direct-user:{env.user}"}
+
+    await publisher.publish(message.id)
+
+    assert env.channels == [f"room:{target.room_name}"]
+    [record] = caplog.records
+    assert record.levelname == "WARNING"
+    assert message.text not in record.getMessage()

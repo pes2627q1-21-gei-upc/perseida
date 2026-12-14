@@ -228,8 +228,6 @@ def _preference(
         user_id=USER_ID,
         categories=categories,
         lead_times=lead_times,
-        location=None,
-        radius_km=None,
         now=NOW,
     )
 

@@ -7,8 +7,7 @@ import SupervisionRoute from '../../../../app/(admin)/panel/supervision';
 import i18n from '../../../../shared/i18n';
 import * as tokenStorage from '../../../auth/tokenStorage';
 
-const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 const FIRST = supervisedEvent();
 const SECOND = supervisedEvent({
@@ -59,20 +58,20 @@ beforeEach(() => {
 afterEach(async () => {
   queryClient.clear();
   jest.restoreAllMocks();
-  mockPush.mockClear();
   await act(async () => {
     await i18n.changeLanguage('ca');
   });
 });
 
 describe('SupervisionScreen (TG-79)', () => {
-  it('has the heading of the section and a way back to the panel home', async () => {
+  it('has the heading of the section; the way back is in the bar of the panel (TG-905)', async () => {
     serve();
     await renderScreen();
 
     expect(screen.getByRole('header', { name: 'Supervisió' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: "Torna a l'inici del panell" }));
-    expect(mockPush).toHaveBeenCalledWith('/panel');
+    expect(
+      screen.queryByRole('button', { name: "Torna a l'inici del panell" }),
+    ).not.toBeOnTheScreen();
   });
 
   it('criterion 3: shows the figures, each read together with its name', async () => {

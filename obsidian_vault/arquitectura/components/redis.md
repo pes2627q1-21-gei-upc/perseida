@@ -43,7 +43,7 @@ Tests (TG-362): fan servir els índexs 1..15, un per worker de pytest-xdist (`15
 
 - Xat (TG-64): el missatge d'una sala d'esdeveniment es publica al canal `room:chat:event:<event_id>` (sala `chat:event:<event_id>`) amb un sobre `{from, frame}`; `from` és l'id de la connexió emissora, que no en fa eco. Es publica després de desar a [[postgres]]: si Redis falla, el missatge queda desat i l'error és `PUBSUB_UNAVAILABLE`. El límit de freqüència i la guarda de republicació hi usen les claus de la taula de sota; si Redis no respon, també `PUBSUB_UNAVAILABLE`. Flux a [[chat]] i decisions a [[0033-xat-per-esdeveniment-sala-missatge-i-flux]].
 
-- Xat directe (TG-65): cada usuari té el canal intern `direct-user:<user_id>`, fix i separat del protocol de sales (cap client no s'hi pot subscriure amb `subscribe`); hi viatgen `dm.message` i `dm.typing` amb el mateix sobre `{from, frame}`. Cada connexió s'hi subscriu en autenticar-se. El despachador de l'outbox publica després de desar a [[postgres]]. Vegeu [[0034-outbox-xat-directe]] i [[0030-protocol-websocket-i-revocacio-per-pub-sub]].
+- Xat directe (TG-65): cada usuari té el canal intern `direct-user:<user_id>`, fix i separat del protocol de sales (cap client no s'hi pot subscriure amb `subscribe`); hi viatgen `dm.message`, `dm.typing`, `moderation.status` (TG-81) i `chat.activity` (TG-865) amb el mateix sobre `{from, frame}`. Cada connexió s'hi subscriu en autenticar-se. El despachador de l'outbox publica després de desar a [[postgres]]. Vegeu [[0034-outbox-xat-directe]] i [[0030-protocol-websocket-i-revocacio-per-pub-sub]].
 
 ## Convenció de claus
 

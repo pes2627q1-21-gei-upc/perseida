@@ -16,7 +16,7 @@ import { launchEvent, lunarEvent, solarEvent } from '../../../../__mocks__/event
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
-import { buildTheme, touch } from '../../../shared/theme';
+import { buildTheme, spacing, touch } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
 import { formatEventWhen } from '../formatEvent';
 import { EventsScreen } from './EventsScreen';
@@ -1169,6 +1169,36 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     expect(screen.queryByTestId('event-sheet-side')).toBeNull();
     expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
   });
+
+  it('on wide screens keeps the list opened summary full-height, scrollable, focused and closable (TG-866)', async () => {
+    mockWide = true;
+    const sendFocus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(fullMoonRow());
+
+    const panel = screen.getByTestId('event-sheet-side');
+    expect(StyleSheet.flatten(panel.parent!.props.style)).toMatchObject({
+      flex: 1,
+      flexDirection: 'row',
+    });
+    const scroll = screen
+      .root!.queryAll((node) => node.type === 'RCTScrollView')
+      .find((node) => {
+        let ancestor = node.parent;
+        while (ancestor && ancestor !== panel) ancestor = ancestor.parent;
+        return ancestor === panel;
+      });
+    expect(scroll).toBeDefined();
+    expect(StyleSheet.flatten(scroll!.props.style)).toMatchObject({ flex: 1 });
+    expect(StyleSheet.flatten(scroll!.props.style).maxHeight).toBeUndefined();
+    expect(sendFocus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    expect(screen.getByRole('button', { name: t('events.sheet.outings') })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
+
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+  });
 });
 
 /** The scroll view of the list: the host that holds the title and the tabs. */
@@ -1217,8 +1247,8 @@ describe('Events tab: layout with the summary (TG-671)', () => {
     await screen.findByText(lunarEvent.title);
     await fireEvent.press(fullMoonRow());
 
-    const holder = screen.getByTestId('event-sheet-side').parent!;
-    expect(StyleSheet.flatten(holder.props.style)).toMatchObject({ paddingBottom: 60 });
+    const panel = StyleSheet.flatten(screen.getByTestId('event-sheet-side').props.style);
+    expect(panel.paddingBottom).toBe(20 + spacing.md + Math.max(0, 80 - 20));
   });
 });
 

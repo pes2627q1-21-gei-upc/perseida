@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, BackgroundTasks, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
@@ -18,7 +18,10 @@ from app.domain.posts.errors import (
 )
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.posts.dependencies import PhotoVoteServiceDep
+from app.infrastructure.posts.dependencies import (
+    PhotoVoteNotifierDep,
+    PhotoVoteServiceDep,
+)
 from app.infrastructure.posts.router import PostResponse
 from app.infrastructure.users.dependencies import UserServiceDep
 
@@ -93,10 +96,15 @@ async def vote_event_photo(
     session: CurrentSessionDep,
     users: UserServiceDep,
     votes: PhotoVoteServiceDep,
+    notifier: PhotoVoteNotifierDep,
+    background: BackgroundTasks,
 ) -> None:
     """Vota una foto de l'esdeveniment."""
     user = await users.get_profile(session.sub)
-    await votes.vote(event_id, user.id, body.post_id)
+    author_id = await votes.vote(event_id, user.id, body.post_id)
+    if author_id is not None and notifier is not None:
+        # After the response: voting does not wait for FCM (TG-877).
+        background.add_task(notifier.new_vote, user.id, author_id, event_id)
 
 
 @router.delete(

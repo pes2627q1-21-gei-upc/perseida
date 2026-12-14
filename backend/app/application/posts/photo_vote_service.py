@@ -36,8 +36,11 @@ class PhotoVoteService:
 
     async def vote(
         self, event_id: uuid.UUID, voter_id: uuid.UUID, post_id: uuid.UUID
-    ) -> None:
+    ) -> uuid.UUID | None:
         """Vote the photo of ``post_id``; a vote the person had in the event moves.
+
+        Returns the author of the photo, to tell them, or None when the vote was
+        already for it.
 
         Raises:
             NotFoundError: ``EVENT_NOT_FOUND``, or ``POST_NOT_FOUND`` if the post does
@@ -51,9 +54,10 @@ class PhotoVoteService:
         # approved (TG-81).
         if post is None or post.moderation_status is not ModerationStatus.APPROVED:
             raise NotFoundError(POST_NOT_FOUND, f"Post {post_id} does not exist")
-        await self._votes.cast(
+        new = await self._votes.cast(
             PhotoVote.cast(event_id=event_id, voter_id=voter_id, post=post)
         )
+        return post.author.id if new else None
 
     async def withdraw(self, event_id: uuid.UUID, voter_id: uuid.UUID) -> None:
         """Remove the vote of ``voter_id`` in the event, if there is one.

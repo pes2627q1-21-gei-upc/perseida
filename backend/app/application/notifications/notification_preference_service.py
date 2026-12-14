@@ -8,7 +8,6 @@ from app.domain.notifications.models import (
     NotificationPreference,
 )
 from app.domain.notifications.ports import NotificationPreferenceRepository
-from app.domain.shared.location import Location
 
 
 def _utc_now() -> datetime:
@@ -39,28 +38,35 @@ class NotificationPreferenceService:
         *,
         categories: list[NotificationCategory],
         lead_times: list[LeadTime],
-        location: Location | None,
-        radius_km: int | None,
+        new_followers: bool | None = None,
+        photo_votes: bool | None = None,
+        daily_image: bool | None = None,
+        direct_messages: bool | None = None,
     ) -> NotificationPreference:
         """Store the preference of ``user_id``, replacing the previous one."""
         existing = await self._repository.get(user_id)
         now = self._now()
         if existing is None:
+            # Saved for the first time: a switch that is not given stays on.
             preference = NotificationPreference.create(
                 user_id=user_id,
                 categories=categories,
                 lead_times=lead_times,
-                location=location,
-                radius_km=radius_km,
                 now=now,
+                new_followers=new_followers is not False,
+                photo_votes=photo_votes is not False,
+                daily_image=daily_image is not False,
+                direct_messages=direct_messages is not False,
             )
         else:
             preference = existing.replace(
                 categories=categories,
                 lead_times=lead_times,
-                location=location,
-                radius_km=radius_km,
                 now=now,
+                new_followers=new_followers,
+                photo_votes=photo_votes,
+                daily_image=daily_image,
+                direct_messages=direct_messages,
             )
         await self._repository.save(preference)
         return preference

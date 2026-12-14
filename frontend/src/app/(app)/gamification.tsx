@@ -1,16 +1,6 @@
-import { Trophy } from 'phosphor-react-native';
-import { useTranslation } from 'react-i18next';
+import { AchievementsScreen } from '../../features/achievements/components/AchievementsScreen';
 
-import { ComingSoonTab } from '../../features/navigation/components/ComingSoonTab';
-
-export default function GamificationScreen() {
-  const { t } = useTranslation();
-
-  return (
-    <ComingSoonTab
-      title={t('comingSoon.gamificationTitle')}
-      description={t('comingSoon.gamificationDesc')}
-      icon={Trophy}
-    />
-  );
+/** The «Fites» tab (TG-861). The route only renders the screen of the feature. */
+export default function GamificationRoute() {
+  return <AchievementsScreen />;
 }

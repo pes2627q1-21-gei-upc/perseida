@@ -22,7 +22,10 @@ from app.domain.follows.models import Follow
 from app.domain.users.models import User
 from app.infrastructure.api.error_handlers import register_error_handlers
 from app.infrastructure.auth.dependencies import get_auth_service
-from app.infrastructure.follows.dependencies import get_follow_service
+from app.infrastructure.follows.dependencies import (
+    get_follow_service,
+    get_follower_notifier,
+)
 from app.infrastructure.follows.router import router
 from app.infrastructure.users.dependencies import get_user_service
 from app.main import create_app
@@ -76,8 +79,20 @@ def _user(name: str, sub: str | None = None) -> User:
     )
 
 
+class SpyFollowerNotifier:
+    def __init__(self) -> None:
+        self.calls: list[tuple[uuid.UUID, uuid.UUID]] = []
+
+    async def new_follower(
+        self, follower_id: uuid.UUID, followed_id: uuid.UUID
+    ) -> None:
+        self.calls.append((follower_id, followed_id))
+
+
 async def _client(
-    repo: InMemoryFollowRepository, *users: User
+    repo: InMemoryFollowRepository,
+    *users: User,
+    notifier: SpyFollowerNotifier | None = None,
 ) -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
     auth = AuthService(
         FakeGoogleTokenVerifier(IDENTITY),
@@ -95,6 +110,7 @@ async def _client(
     app.dependency_overrides[get_follow_service] = lambda: FollowService(
         repo, user_repo, FakeActivityLog()
     )
+    app.dependency_overrides[get_follower_notifier] = lambda: notifier
     tokens = await auth.login("google-id-token")
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -208,3 +224,19 @@ def test_tg62_c3_the_reads_of_the_follows_do_not_declare_the_follow_limit() -> N
     for path in ("/api/users/{user_id}/followers", "/api/users/{user_id}/following"):
         assert "429" not in paths[path]["get"]["responses"]
     assert "429" not in paths["/api/users/me/following/ids"]["get"]["responses"]
+
+
+# --- the notice to the followed (TG-876) --------------------------------------------
+
+
+async def test_tg876_a_new_follow_notifies_the_followed_once() -> None:
+    me, grace = _user("ana", IDENTITY.google_sub), _user("grace")
+    repo = InMemoryFollowRepository((me, grace))
+    notifier = SpyFollowerNotifier()
+
+    async for http, headers in _client(repo, me, grace, notifier=notifier):
+        for _ in range(2):
+            response = await http.post(f"/api/users/{grace.id}/follow", headers=headers)
+            assert response.status_code == 204
+
+    assert notifier.calls == [(me.id, grace.id)]

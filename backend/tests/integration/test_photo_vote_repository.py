@@ -324,3 +324,19 @@ async def test_tg67_an_unreachable_database_is_reported_as_unavailable() -> None
             assert error.value.code == DATABASE_UNAVAILABLE
     finally:
         await dead.dispose()
+
+
+async def test_tg877_cast_tells_whether_the_vote_is_new_for_that_photo(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    event_id = await _event_id(factory)
+    laia, me = await _user(factory, "Laia"), await _user(factory, "Jo")
+    first = await _photo(factory, event_id, laia)
+    second = await _photo(factory, event_id, laia, minutes=1)
+    votes = SqlPhotoVoteRepository(factory)
+
+    assert await votes.cast(_vote(event_id, me, first)) is True
+    assert await votes.cast(_vote(event_id, me, first)) is False
+    assert await votes.cast(_vote(event_id, me, second)) is True
+    await votes.withdraw(event_id, me.id)
+    assert await votes.cast(_vote(event_id, me, second)) is True

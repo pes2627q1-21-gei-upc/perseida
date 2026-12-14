@@ -70,8 +70,6 @@ def _candidate(
                 [NotificationCategory.LUNAR] if categories is None else categories
             ),
             lead_times=lead_times,
-            location=None,
-            radius_km=None,
             now=NOW,
         )
     )

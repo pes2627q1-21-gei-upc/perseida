@@ -1,5 +1,5 @@
 import { X } from 'phosphor-react-native';
-import { type ComponentRef, type Ref, useEffect, useRef } from 'react';
+import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -25,7 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage } from '../../../shared/errors';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
-import { readingMaxWidth, useTheme } from '../../../shared/theme';
+import { focusRingShadow, readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
@@ -48,9 +48,6 @@ import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 const MAX_CONTENT_SHARE = 0.6;
 /** The sheet rises this far as it fades in. */
 const ENTER_OFFSET = 24;
-/** Width of the summary beside the map on wide screens. */
-const SIDE_WIDTH = 380;
-
 interface Props {
   /** The event to show; `null` hides the sheet (unless there is an outing). */
   event: ClassifiedEvent | null;
@@ -69,6 +66,8 @@ interface Props {
   onShowDetails?: (eventId: string) => void;
   /** Wide screens: a panel beside the map instead of a sheet over it. */
   side?: boolean;
+  /** Extra space for floating controls over the bottom of the screen. */
+  bottomInset?: number;
 }
 
 interface BodyProps {
@@ -84,6 +83,7 @@ interface BodyProps {
   titleRef?: Ref<ComponentRef<typeof Text>>;
   /** Side panel: fills the height and the content scrolls inside it. */
   side?: boolean;
+  bottomInset?: number;
 }
 
 function DateRow({ label, value, userId }: { label: string; value: string; userId?: string }) {
@@ -114,21 +114,35 @@ function DateRow({ label, value, userId }: { label: string; value: string; userI
 function CloseButton({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('events.sheet.close')}
       onPress={onClose}
-      style={({ pressed }) => ({
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={{
         width: theme.touch.min,
         height: theme.touch.min,
-        borderRadius: theme.radii.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
-      })}
+      }}
     >
-      <X size={theme.iconSizes.md} color={theme.colors.text.primary} />
+      {({ pressed }) => (
+        <View
+          pointerEvents="none"
+          style={{
+            width: theme.touch.min,
+            height: theme.touch.min,
+            borderRadius: theme.radii.pill,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
+            boxShadow: focused ? focusRingShadow(theme.colors.focusRing) : undefined,
+          }}
+        >
+          <X size={theme.iconSizes.md} color={theme.colors.text.primary} />
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -210,44 +224,47 @@ function SheetBody({
   const source = safeHttpsUrl(event.source_url);
   const active = event.status === 'active';
   const follow = useFollow(event);
+  const header = (
+    <View style={[styles.header, { gap: spacing.md }]}>
+      <EventOrb category={event.category} active={active} />
+      <View style={[styles.headerText, { gap: spacing.xs }]}>
+        <Text
+          ref={titleRef}
+          accessibilityRole="header"
+          style={[typography.title, { color: colors.text.primary }]}
+        >
+          {event.title}
+        </Text>
+        <Text style={[typography.caption, { color: colors.text.secondary }]}>
+          {t(`events.category.${event.category}`)}
+        </Text>
+        {active && (
+          <Text style={[typography.caption, { color: colors.text.primary }]}>
+            {t('events.status.active')}
+          </Text>
+        )}
+      </View>
+      <SubscriptionStar
+        title={event.title}
+        subscribed={follow.subscribed}
+        disabled={follow.disabled}
+        onPress={follow.press}
+      />
+      <CloseButton onClose={onClose} />
+    </View>
+  );
 
   return (
     <GlassPanel fill={side} solid>
       <View style={[{ gap: spacing.md }, side && styles.fill]}>
-        <View style={[styles.header, { gap: spacing.md }]}>
-          <EventOrb category={event.category} active={active} />
-          <View style={[styles.headerText, { gap: spacing.xs }]}>
-            <Text
-              ref={titleRef}
-              accessibilityRole="header"
-              style={[typography.title, { color: colors.text.primary }]}
-            >
-              {event.title}
-            </Text>
-            <Text style={[typography.caption, { color: colors.text.secondary }]}>
-              {t(`events.category.${event.category}`)}
-            </Text>
-            {active && (
-              <Text style={[typography.caption, { color: colors.text.primary }]}>
-                {t('events.status.active')}
-              </Text>
-            )}
-          </View>
-          <SubscriptionStar
-            title={event.title}
-            subscribed={follow.subscribed}
-            disabled={follow.disabled}
-            onPress={follow.press}
-          />
-          <CloseButton onClose={onClose} />
-        </View>
-        <SubscriptionError message={follow.error} />
-        {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
-
+        {side && header}
         <ScrollView
           style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
           contentContainerStyle={{ gap: spacing.md }}
         >
+          {!side && header}
+          <SubscriptionError message={follow.error} />
+          {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
           <View style={{ gap: spacing.xs }}>
             <DateRow
               label={t('events.sheet.start')}
@@ -279,21 +296,28 @@ function SheetBody({
           <AddToCalendarButton eventId={event.id} />
           {onShowOutings && (
             <QuietButton
+              emphasized
               label={t('events.sheet.outings')}
               onPress={() => onShowOutings(event.id)}
             />
           )}
           {onShowMeetingPoints && (
             <QuietButton
+              emphasized
               label={t('events.sheet.meetingPoints')}
               onPress={() => onShowMeetingPoints(event.id)}
             />
           )}
           {onShowZones && (
-            <QuietButton label={t('events.sheet.zones')} onPress={() => onShowZones(event.id)} />
+            <QuietButton
+              emphasized
+              label={t('events.sheet.zones')}
+              onPress={() => onShowZones(event.id)}
+            />
           )}
           {onShowDetails && (
             <QuietButton
+              emphasized
               label={t('events.sheet.details')}
               onPress={() => onShowDetails(event.id)}
             />
@@ -377,7 +401,11 @@ function OutingSheetBody({
             </Text>
           ) : null}
           {onOpenOuting && (
-            <QuietButton label={t('events.outings.open')} onPress={() => onOpenOuting(outing.id)} />
+            <QuietButton
+              emphasized
+              label={t('events.outings.open')}
+              onPress={() => onOpenOuting(outing.id)}
+            />
           )}
         </ScrollView>
       </View>
@@ -490,7 +518,8 @@ function SidePanel({
   onShowZones,
   onShowDetails,
   onOpenOuting,
-}: BodyProps) {
+  bottomInset,
+}: BodyProps & { bottomInset: number }) {
   const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
@@ -542,9 +571,10 @@ function SidePanel({
     <View
       testID="event-sheet-side"
       style={{
-        width: SIDE_WIDTH,
+        width: '50%',
+        maxWidth: readingMaxWidth,
         paddingTop: insets.top + spacing.md,
-        paddingBottom: insets.bottom + spacing.md,
+        paddingBottom: insets.bottom + spacing.md + bottomInset,
         paddingRight: insets.right + spacing.md,
       }}
     >
@@ -583,6 +613,7 @@ export function EventSheet({
   onShowDetails,
   onOpenOuting,
   side = false,
+  bottomInset = 0,
 }: Props) {
   const shown = event !== null || outing !== null;
   const body = {
@@ -594,6 +625,7 @@ export function EventSheet({
     onShowZones,
     onShowDetails,
     onOpenOuting,
+    bottomInset,
   };
   if (side) return shown ? <SidePanel {...body} /> : null;
   return (

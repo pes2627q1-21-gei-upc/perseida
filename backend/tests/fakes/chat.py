@@ -43,6 +43,10 @@ class ChatFakes:
         # TG-81 (#711): find_approved hides the messages of a hidden outing (TG-740)
         self.outing_hidden = False
         self.approved_lookups: list[uuid.UUID] = []
+        # TG-865: who is told that a room has a new message, in this order
+        self.members: dict[RoomTarget, list[uuid.UUID]] = {}
+        self.fail_members = False
+        self.fail_channels: set[str] = set()
 
     async def is_subscribed(self, user_id: uuid.UUID, event_id: uuid.UUID) -> bool:
         self.calls.append("subscription")
@@ -127,6 +131,12 @@ class ChatFakes:
             return message, RoomTarget.outing(self.outing)
         return None
 
+    async def member_ids(self, target: RoomTarget) -> list[uuid.UUID]:
+        self.calls.append("members")
+        if self.fail_members:
+            raise ExternalServiceError("DATABASE_UNAVAILABLE")
+        return self.members.get(target, [])
+
     async def add_message(self, message: ChatMessage) -> ChatMessage:
         self.calls.append("save")
         if self.fail_save:
@@ -138,7 +148,7 @@ class ChatFakes:
 
     async def publish(self, channel: str, message: str) -> None:
         self.calls.append("publish")
-        if self.fail_publish:
+        if self.fail_publish or channel in self.fail_channels:
             raise ExternalServiceError("REDIS_DOWN")
         self.channels.append(channel)
         self.published.append(message)

@@ -213,6 +213,19 @@ class SqlChatRepository:
         room = _room(record[2])
         return _message(record[0], record[1]), room.target
 
+    async def member_ids(self, target: RoomTarget) -> list[uuid.UUID]:
+        if target.kind == "event":
+            statement = select(col(EventSubscriptionRow.user_id)).where(
+                col(EventSubscriptionRow.event_id) == target.ref_id
+            )
+        else:
+            statement = select(col(OutingParticipantRow.user_id)).where(
+                col(OutingParticipantRow.outing_id) == target.ref_id
+            )
+        with database_errors():
+            async with self._session_factory() as session:
+                return list((await session.scalars(statement)).all())
+
     async def page(
         self,
         room_id: uuid.UUID,
