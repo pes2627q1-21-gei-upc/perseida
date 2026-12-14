@@ -1,11 +1,12 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import ClassVar
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Table,
@@ -98,3 +99,13 @@ class EventNotificationDeliveryRow(SQLModel, table=True):
     lead_time: str = Field(sa_column=Column(Text(), nullable=False))
     status: str = Field(sa_column=Column(Text(), nullable=False))
     created_at: datetime = Field(sa_column=_timestamptz_now())
+
+
+class DailyImageNoticeRow(SQLModel, table=True):
+    """Table ``daily_image_notices`` (TG-878): one row per day already announced."""
+
+    __tablename__ = "daily_image_notices"
+    __table__: ClassVar[Table]
+
+    day: date = Field(sa_column=Column(Date(), primary_key=True))
+    created_at: datetime | None = Field(default=None, sa_column=_timestamptz_now())

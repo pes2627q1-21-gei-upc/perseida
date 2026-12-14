@@ -164,8 +164,12 @@ class FakePhotoVoteRepository:
         self.hidden = hidden or set()
         self.votes: dict[tuple[uuid.UUID, uuid.UUID], PhotoVote] = {}
 
-    async def cast(self, vote: PhotoVote) -> None:
+    async def cast(self, vote: PhotoVote) -> bool:
+        previous = self.votes.get((vote.event_id, vote.user_id))
+        if previous is not None and previous.post_id == vote.post_id:
+            return False
         self.votes[(vote.event_id, vote.user_id)] = vote
+        return True
 
     async def withdraw(self, event_id: uuid.UUID, user_id: uuid.UUID) -> None:
         self.votes.pop((event_id, user_id), None)
