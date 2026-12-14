@@ -154,6 +154,13 @@ describe('HomeFeedScreen (TG-860)', () => {
     expect(mockPush).toHaveBeenCalledWith('/apod');
   });
 
+  it('lets a tap on a post button work while the keyboard of its edit form is open', async () => {
+    await renderHome();
+
+    const list = await screen.findByLabelText('Publicacions de la comunitat');
+    expect(list.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
   it('keeps showing feed posts when the APOD request fails', async () => {
     mockApi({ apod: () => problemResponse(503, 'APOD_UNAVAILABLE') });
     await renderHome();
