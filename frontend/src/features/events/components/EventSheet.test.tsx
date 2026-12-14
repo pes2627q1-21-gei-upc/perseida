@@ -48,6 +48,9 @@ jest.mock('../../auth/hooks/useCurrentUser', () => ({
 }));
 const mockPush = jest.fn();
 jest.mock('../api/calendar');
+// The best photo has its own tests. Here its request would fail for real and, if it did so in
+// time, its notice would be one more announcement on iOS (flaky test in the CI).
+jest.mock('../../posts/components/BestPhoto', () => ({ BestPhoto: () => null }));
 const mockOpenUserCard = jest.fn();
 jest.mock('../../follows/components/UserQuickCardProvider', () => ({
   useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
