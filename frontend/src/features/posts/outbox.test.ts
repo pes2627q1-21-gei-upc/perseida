@@ -9,6 +9,7 @@ import {
   registerExecutor,
 } from '../../shared/offline/outbox';
 import { saveTokens } from '../auth/tokenStorage';
+import { feedKeys } from './hooks/useFeed';
 import { postKeys } from './hooks/usePosts';
 import { registerPostExecutors } from './outbox';
 
@@ -95,6 +96,20 @@ describe('registerPostExecutors (TG-66)', () => {
     expect(await request!.json()).toEqual({ text: 'Hola', client_id: CLIENT_ID });
   });
 
+  it('post.create without event_id sends the kept text and client_id to the general feed', async () => {
+    answer = () => jsonResponse(POST, 201);
+
+    await executor('post.create').send(
+      entry('post.create', CLIENT_ID, { text: 'Hola', client_id: CLIENT_ID }),
+    );
+
+    const [request] = sent();
+    expect(request!.method).toBe('POST');
+    expect(new URL(request!.url).pathname).toBe('/api/posts');
+    expect(request!.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(await request!.json()).toEqual({ text: 'Hola', client_id: CLIENT_ID });
+  });
+
   it('post.update sends the kept text, with client_updated_at, to the post', async () => {
     await executor('post.update').send(
       entry('post.update', POST.id, { event_id: EVENT_ID, text: 'Nou', client_updated_at: AT }),
@@ -131,14 +146,30 @@ describe('registerPostExecutors (TG-66)', () => {
     expect(error).toMatchObject({ code: 'POST_FORBIDDEN' });
   });
 
-  it.each(['post.create', 'post.update'])(
-    '%s invalidates the list of the posts of its event, like the hooks',
-    (kind) => {
-      const keys = executor(kind).invalidates(entry(kind, POST.id, { event_id: EVENT_ID }));
+  it('post.update invalidates the list of the posts of its event, like the hook', () => {
+    const keys = executor('post.update').invalidates(
+      entry('post.update', POST.id, { event_id: EVENT_ID }),
+    );
 
-      expect(keys).toEqual([postKeys.list(EVENT_ID)]);
-    },
-  );
+    expect(keys).toEqual([postKeys.list(EVENT_ID)]);
+  });
+
+  it('post.create without event_id invalidates the general feed', () => {
+    const keys = executor('post.create').invalidates(
+      entry('post.create', CLIENT_ID, { text: 'Hola', client_id: CLIENT_ID }),
+    );
+
+    expect(keys).toEqual([feedKeys.feed()]);
+  });
+
+  it('post.create with event_id invalidates both the event list and the general feed', () => {
+    const keys = executor('post.create').invalidates(
+      entry('post.create', CLIENT_ID, { event_id: EVENT_ID, text: 'Hola', client_id: CLIENT_ID }),
+    );
+
+    expect(keys).toEqual(expect.arrayContaining([postKeys.list(EVENT_ID), feedKeys.feed()]));
+    expect(keys).toHaveLength(2);
+  });
 
   it('post.delete also reads the best photo of its event again, like the hook (TG-857)', () => {
     const keys = executor('post.delete').invalidates(

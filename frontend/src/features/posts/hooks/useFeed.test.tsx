@@ -1,11 +1,20 @@
-import { type InfiniteData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { commentPage, EVENT_ID, makeComment, makePost } from '../../../../__mocks__/posts';
+import { mockUserProfile } from '../../../../__mocks__/profile';
 import { AppError } from '../../../shared/errors';
+import { enqueue } from '../../../shared/offline/outbox';
+import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import { saveTokens } from '../../auth/tokenStorage';
+import * as sendOrQueueModule from '../../offline/sendOrQueue';
 import type { PostPage } from '../api/posts';
 import {
   feedKeys,
@@ -29,6 +38,13 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
+jest.mock('../../../shared/offline/outbox', () => ({
+  ...jest.requireActual('../../../shared/offline/outbox'),
+  enqueue: jest.fn(async () => null),
+}));
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EXPLICIT_CLIENT_ID = '0b9c6f3e-6c1d-4a39-9d55-1f2a3b4c5d6e';
 const POST_1 = makePost(1);
 const POST_2 = makePost(2);
 const COMMENT_1 = makeComment(1, { post_id: POST_1.id });
@@ -77,11 +93,14 @@ function readFeedItems(): PostPage['items'] {
 
 beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  client.setQueryData(currentUserKeys.me(), mockUserProfile);
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   client.clear();
+  jest.clearAllMocks();
   jest.restoreAllMocks();
 });
 
@@ -167,34 +186,157 @@ describe('useFeedPosts', () => {
 });
 
 describe('useCreateFeedPost', () => {
-  it('creates a general feed post without eventId and invalidates only feedKeys.feed()', async () => {
+  it('creates a general feed post without eventId via sendOrQueue and invalidates only feedKeys.feed()', async () => {
     const created = makePost(3, { text: 'Via Làctia' });
     const calls = mockFetch(() => jsonResponse(created, 201));
     const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const sendOrQueueSpy = jest.spyOn(sendOrQueueModule, 'sendOrQueue');
 
     const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
     await act(async () => {
       await result.current.mutateAsync({ text: 'Via Làctia' });
     });
 
+    expect(sendOrQueueSpy).toHaveBeenCalledTimes(1);
+    const [, operation] = sendOrQueueSpy.mock.calls[0]!;
+    expect(operation).toEqual({
+      kind: 'post.create',
+      resourceKey: expect.stringMatching(UUID),
+      idempotencyKey: operation.resourceKey,
+      payload: { text: 'Via Làctia', client_id: operation.resourceKey },
+    });
     expect(calls[0]?.method).toBe('POST');
     expect(calls[0]?.url.pathname).toBe('/api/posts');
-    expect(calls[0]?.body).toMatchObject({ text: 'Via Làctia' });
+    expect(calls[0]?.body).toEqual({ text: 'Via Làctia', client_id: operation.resourceKey });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: feedKeys.feed() });
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: postKeys.list(EVENT_ID) });
   });
 
-  it('creates an event-linked feed post and invalidates both feed and event post list', async () => {
+  it('creates an event-linked feed post via sendOrQueue and invalidates both feed and event post list', async () => {
     const created = makePost(4, { text: 'Eclipsi' });
     const calls = mockFetch(() => jsonResponse(created, 201));
     const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const sendOrQueueSpy = jest.spyOn(sendOrQueueModule, 'sendOrQueue');
 
     const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
     await act(async () => {
       await result.current.mutateAsync({ text: 'Eclipsi', eventId: EVENT_ID });
     });
 
-    expect(calls[0]?.body).toMatchObject({ text: 'Eclipsi', event_id: EVENT_ID });
+    expect(sendOrQueueSpy).toHaveBeenCalledTimes(1);
+    const [, operation] = sendOrQueueSpy.mock.calls[0]!;
+    expect(operation).toEqual({
+      kind: 'post.create',
+      resourceKey: expect.stringMatching(UUID),
+      idempotencyKey: operation.resourceKey,
+      payload: { event_id: EVENT_ID, text: 'Eclipsi', client_id: operation.resourceKey },
+    });
+    expect(calls[0]?.body).toEqual({
+      text: 'Eclipsi',
+      event_id: EVENT_ID,
+      client_id: operation.resourceKey,
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: feedKeys.feed() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: postKeys.list(EVENT_ID) });
+  });
+
+  it('queues a text-only post when offline, resolves null, and does not invalidate queries', async () => {
+    onlineManager.setOnline(false);
+    const calls = mockFetch(() => jsonResponse(makePost(3), 201));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
+    let created: unknown = 'not-settled';
+    await act(async () => {
+      created = await result.current.mutateAsync({ text: 'Via Làctia' });
+    });
+
+    expect(created).toBeNull();
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    const [userId, operation] = jest.mocked(enqueue).mock.calls[0]!;
+    expect(userId).toBe(mockUserProfile.id);
+    expect(operation).toEqual({
+      kind: 'post.create',
+      resourceKey: expect.stringMatching(UUID),
+      idempotencyKey: operation.resourceKey,
+      payload: { text: 'Via Làctia', client_id: operation.resourceKey },
+    });
+    expect(calls).toHaveLength(0);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('includes event_id in the queued post.create payload when offline with an eventId', async () => {
+    onlineManager.setOnline(false);
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
+    let created: unknown = 'not-settled';
+    await act(async () => {
+      created = await result.current.mutateAsync({ text: 'Eclipsi', eventId: EVENT_ID });
+    });
+
+    expect(created).toBeNull();
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    const [, operation] = jest.mocked(enqueue).mock.calls[0]!;
+    expect(operation).toEqual({
+      kind: 'post.create',
+      resourceKey: expect.stringMatching(UUID),
+      idempotencyKey: operation.resourceKey,
+      payload: { event_id: EVENT_ID, text: 'Eclipsi', client_id: operation.resourceKey },
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reuses an explicit clientId instead of generating a new one', async () => {
+    const created = makePost(3, { text: 'Via Làctia' });
+    const calls = mockFetch(() => jsonResponse(created, 201));
+    const sendOrQueueSpy = jest.spyOn(sendOrQueueModule, 'sendOrQueue');
+
+    const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ text: 'Via Làctia', clientId: EXPLICIT_CLIENT_ID });
+    });
+
+    expect(sendOrQueueSpy).toHaveBeenCalledWith(
+      client,
+      {
+        kind: 'post.create',
+        resourceKey: EXPLICIT_CLIENT_ID,
+        idempotencyKey: EXPLICIT_CLIENT_ID,
+        payload: { text: 'Via Làctia', client_id: EXPLICIT_CLIENT_ID },
+      },
+      expect.any(Function),
+    );
+    expect(calls[0]?.body).toEqual({ text: 'Via Làctia', client_id: EXPLICIT_CLIENT_ID });
+  });
+
+  it('sends a post with an image directly via createFeedPost without sendOrQueue and invalidates queries', async () => {
+    const created = makePost(5, { text: 'Saturn' });
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(created, 201));
+    const sendOrQueueSpy = jest.spyOn(sendOrQueueModule, 'sendOrQueue');
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const file = new Blob(['jpeg'], { type: 'image/jpeg' });
+    const image = { uri: 'blob:saturn', name: 'saturn.jpg', type: 'image/jpeg', file };
+
+    const { result } = await renderHook(() => useCreateFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({
+        text: 'Saturn',
+        eventId: EVENT_ID,
+        image,
+        clientId: EXPLICIT_CLIENT_ID,
+      });
+    });
+
+    expect(sendOrQueueSpy).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+    const [request] = fetchSpy.mock.calls[0] as [Request];
+    expect(request.method).toBe('POST');
+    expect(new URL(request.url).pathname).toBe('/api/posts');
+    const form = (await request.formData()) as unknown as { get(name: string): unknown };
+    expect(form.get('text')).toBe('Saturn');
+    expect(form.get('event_id')).toBe(EVENT_ID);
+    expect(form.get('client_id')).toBe(EXPLICIT_CLIENT_ID);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: feedKeys.feed() });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: postKeys.list(EVENT_ID) });
   });
