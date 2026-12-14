@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import * as Location from 'expo-location';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError } from '../../../shared/errors';
@@ -12,18 +11,6 @@ import { NotificationPreferencesScreen } from './NotificationPreferencesScreen';
 // TG-74 (task TG-677): the screen of the notification preferences, on top of the hooks of TG-676.
 jest.mock('../hooks/useNotificationPreferences');
 jest.mock('../hooks/useSaveNotificationPreferences');
-jest.mock('expo-location', () => ({
-  requestForegroundPermissionsAsync: jest.fn(),
-  getCurrentPositionAsync: jest.fn(),
-  getForegroundPermissionsAsync: jest.fn(),
-}));
-
-const permission = jest.mocked(Location.requestForegroundPermissionsAsync);
-const position = jest.mocked(Location.getCurrentPositionAsync);
-const BARCELONA = { latitude: 41.3874, longitude: 2.1686 };
-const useLocation = () =>
-  screen.getByRole('button', { name: t('notifications.proximity.useLocation') });
-
 const mockLoad = jest.mocked(useNotificationPreferences);
 const mockSave = jest.mocked(useSaveNotificationPreferences);
 
@@ -35,6 +22,15 @@ const SAFE_AREA = {
 const t = (key: string) => i18n.t(key);
 const CATEGORIES = ['lunar', 'solar', 'meteor_shower', 'launch'] as const;
 const LEAD_TIMES = ['1h', '1d', '7d'] as const;
+const SWITCHES = ['events', 'newFollowers', 'photoVotes', 'dailyImage', 'directMessages'] as const;
+const mainSwitch = (name: (typeof SWITCHES)[number]) =>
+  screen.getByRole('switch', { name: t(`notifications.switches.${name}`) });
+const NOTICE_FIELDS = [
+  ['newFollowers', 'new_followers'],
+  ['photoVotes', 'photo_votes'],
+  ['dailyImage', 'daily_image'],
+  ['directMessages', 'direct_messages'],
+] as const;
 const category = (name: (typeof CATEGORIES)[number]) =>
   screen.getByRole('switch', { name: t(`notifications.categories.${name}`) });
 const leadTime = (name: (typeof LEAD_TIMES)[number]) =>
@@ -106,11 +102,16 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(category('launch')).not.toBeChecked();
   });
 
-  it('TG-74 gives every switch a touch target of at least 48 pt', async () => {
+  it('TG-880 gives every switch a touch target of 48 pt without forcing its height', async () => {
     await renderScreen();
 
-    for (const name of CATEGORIES) {
-      expect(category(name)).toHaveStyle({ minHeight: 48 });
+    const switches = screen.getAllByRole('switch');
+    expect(switches).toHaveLength(SWITCHES.length + CATEGORIES.length);
+    for (const item of switches) {
+      // A forced height draws the switch of the browser square.
+      expect(item).not.toHaveStyle({ minHeight: 48 });
+      const { hitSlop } = item.props;
+      expect(31 + (hitSlop?.top ?? 0) + (hitSlop?.bottom ?? 0)).toBeGreaterThanOrEqual(48);
     }
   });
 
@@ -143,26 +144,106 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(category('lunar')).not.toBeChecked();
   });
 
-  it('TG-74 disables the lead times with an explanation when no category is on', async () => {
-    loaded({ ...stored, categories: [] });
-    await renderScreen();
+  describe('sections (TG-880)', () => {
+    const leadTimesHeader = () =>
+      screen.queryByRole('header', { name: t('notifications.leadTimesTitle') });
+    const categorySwitch = (name: (typeof CATEGORIES)[number]) =>
+      screen.queryByRole('switch', { name: t(`notifications.categories.${name}`) });
+    const sentDraft = () => mutate.mock.calls[0][0] as NotificationPreferences;
 
-    for (const name of LEAD_TIMES) {
-      expect(leadTime(name)).toBeDisabled();
-    }
-    expect(screen.getByText(t('notifications.noCategoriesHint'))).toBeOnTheScreen();
-  });
+    it('TG-880 has one switch for each kind of notice, on as saved', async () => {
+      loaded({ ...stored, photo_votes: false, direct_messages: false });
+      await renderScreen();
 
-  it('TG-74 disables the lead times as soon as the last category is turned off', async () => {
-    loaded({ ...stored, categories: ['lunar'] });
-    await renderScreen();
-    expect(leadTime('1d')).not.toBeDisabled();
-    expect(screen.queryByText(t('notifications.noCategoriesHint'))).toBeNull();
+      expect(mainSwitch('events')).toBeChecked();
+      expect(mainSwitch('newFollowers')).toBeChecked();
+      expect(mainSwitch('photoVotes')).not.toBeChecked();
+      expect(mainSwitch('dailyImage')).toBeChecked();
+      expect(mainSwitch('directMessages')).not.toBeChecked();
+    });
 
-    await fireEvent(category('lunar'), 'valueChange', false);
+    it('TG-880 hides the categories and the lead times while events are off', async () => {
+      loaded({ ...stored, categories: [] });
+      await renderScreen();
 
-    expect(leadTime('1d')).toBeDisabled();
-    expect(screen.getByText(t('notifications.noCategoriesHint'))).toBeOnTheScreen();
+      expect(mainSwitch('events')).not.toBeChecked();
+      for (const name of CATEGORIES) {
+        expect(categorySwitch(name)).toBeNull();
+      }
+      expect(leadTimesHeader()).toBeNull();
+      expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
+    it('TG-880 turns on the four categories and «1 dia abans» with the events', async () => {
+      loaded({ ...stored, categories: [], lead_times: [] });
+      await renderScreen();
+
+      await fireEvent(mainSwitch('events'), 'valueChange', true);
+
+      for (const name of CATEGORIES) {
+        expect(category(name)).toBeChecked();
+      }
+      expect(leadTime('1d')).toBeChecked();
+      await fireEvent.press(saveButton());
+      expect([...sentDraft().categories].sort()).toEqual([...CATEGORIES].sort());
+      expect(sentDraft().lead_times).toEqual(['1d']);
+    });
+
+    it('TG-880 keeps the lead times already chosen when the events are turned on', async () => {
+      loaded({ ...stored, categories: [], lead_times: ['7d'] });
+      await renderScreen();
+
+      await fireEvent(mainSwitch('events'), 'valueChange', true);
+
+      expect(leadTime('7d')).toBeChecked();
+      expect(leadTime('1d')).not.toBeChecked();
+    });
+
+    it('TG-880 sends no category after turning the events off', async () => {
+      await renderScreen();
+
+      await fireEvent(mainSwitch('events'), 'valueChange', false);
+      expect(leadTimesHeader()).toBeNull();
+      await fireEvent.press(saveButton());
+
+      expect(sentDraft().categories).toEqual([]);
+    });
+
+    it('TG-880 turns the events off with their last category', async () => {
+      loaded({ ...stored, categories: ['lunar'] });
+      await renderScreen();
+
+      await fireEvent(category('lunar'), 'valueChange', false);
+
+      expect(mainSwitch('events')).not.toBeChecked();
+      expect(categorySwitch('lunar')).toBeNull();
+      expect(leadTimesHeader()).toBeNull();
+    });
+
+    it('TG-880 gives the three lead times the same share of the width', async () => {
+      await renderScreen();
+
+      for (const name of LEAD_TIMES) {
+        expect(screen.getByTestId(`lead-time-${name}`)).toHaveStyle({ flex: 1 });
+      }
+    });
+
+    it.each(NOTICE_FIELDS)('TG-880 saves the switch of %s', async (name, field) => {
+      await renderScreen();
+
+      await fireEvent(mainSwitch(name), 'valueChange', false);
+      expect(mainSwitch(name)).not.toBeChecked();
+      await fireEvent.press(saveButton());
+
+      expect(sentDraft()).toEqual({ ...stored, [field]: false });
+    });
+
+    it('TG-880 no longer offers «A prop meu»', async () => {
+      await renderScreen();
+
+      expect(screen.queryByText('Prop meu')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Fes servir la meva ubicació' })).toBeNull();
+    });
   });
 
   it('TG-74 disables «Desa» with an explanation when a category is on and no lead time is', async () => {
@@ -198,9 +279,7 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  it('TG-74 saves the draft, with the location the API gave, when «Desa» is pressed', async () => {
-    const place = { latitude: 41.3874, longitude: 2.1686, radius_km: 50 };
-    loaded({ ...stored, location: place });
+  it('TG-74 saves the draft when «Desa» is pressed', async () => {
     await renderScreen();
     await fireEvent(category('launch'), 'valueChange', true);
     await fireEvent.press(leadTime('7d'));
@@ -211,7 +290,6 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     const sent = mutate.mock.calls[0][0] as NotificationPreferences;
     expect([...sent.categories].sort()).toEqual(['launch', 'lunar', 'solar']);
     expect([...sent.lead_times].sort()).toEqual(['1d', '7d']);
-    expect(sent.location).toEqual(place);
   });
 
   it('TG-74 shows the saving state and does not allow a second save meanwhile', async () => {
@@ -323,72 +401,6 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     await fireEvent.press(screen.getByRole('button', { name: t('notifications.retry') }));
 
     expect(refetch).toHaveBeenCalledTimes(1);
-  });
-
-  describe('proximity (TG-678)', () => {
-    it('shows the proximity filter, not just a reserved slot', async () => {
-      await renderScreen();
-
-      expect(screen.getByText(t('notifications.proximity.title'))).toBeOnTheScreen();
-      expect(useLocation()).toBeOnTheScreen();
-    });
-
-    it('enables «Desa» when the location is granted and sends it with a radius of 100 km', async () => {
-      permission.mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
-      position.mockResolvedValue({ coords: BARCELONA, timestamp: 0 } as Location.LocationObject);
-      await renderScreen();
-      expect(saveButton()).toBeDisabled();
-
-      await fireEvent.press(useLocation());
-      await waitFor(() => expect(saveButton()).not.toBeDisabled());
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toEqual({ ...BARCELONA, radius_km: 100 });
-    });
-
-    it('sends the new radius of the saved place', async () => {
-      loaded({ ...stored, location: { ...BARCELONA, radius_km: 100 } });
-      await renderScreen();
-
-      await fireEvent.press(
-        screen.getByRole('radio', { name: t('notifications.proximity.radius.500') }),
-      );
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toEqual({ ...BARCELONA, radius_km: 500 });
-    });
-
-    it('sends «location: null» after «Treu el filtre»', async () => {
-      loaded({ ...stored, location: { ...BARCELONA, radius_km: 50 } });
-      await renderScreen();
-
-      await fireEvent.press(
-        screen.getByRole('button', { name: t('notifications.proximity.clear') }),
-      );
-      expect(saveButton()).not.toBeDisabled();
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toBeNull();
-    });
-
-    it('can still be saved without a filter when the permission is denied', async () => {
-      permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
-      await renderScreen();
-
-      await fireEvent.press(useLocation());
-      expect(await screen.findByText(t('notifications.proximity.denied'))).toBeOnTheScreen();
-      expect(saveButton()).toBeDisabled();
-
-      await fireEvent(category('launch'), 'valueChange', true);
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toBeNull();
-      expect(sent.categories).toContain('launch');
-    });
   });
 
   it.each(['ca', 'es', 'en'])('TG-74 has no raw i18n key on the screen in %s', async (language) => {

@@ -1,10 +1,9 @@
 import { hasUnsavedChanges } from './preferenceDraft';
 
-const place = { latitude: 41.3874, longitude: 2.1686, radius_km: 50 };
 const saved = {
   categories: ['lunar', 'solar'] as ('lunar' | 'solar')[],
   lead_times: ['1h', '1d'] as ('1h' | '1d')[],
-  location: place,
+  location: null,
   new_followers: true,
   photo_votes: true,
   daily_image: true,
@@ -26,16 +25,6 @@ describe('hasUnsavedChanges (TG-74)', () => {
     ).toBe(false);
   });
 
-  it('compares the location by value, not by reference', () => {
-    expect(hasUnsavedChanges(saved, { ...saved, location: { ...place } })).toBe(false);
-  });
-
-  it('is false when both have no location', () => {
-    expect(hasUnsavedChanges({ ...saved, location: null }, { ...saved, location: null })).toBe(
-      false,
-    );
-  });
-
   it('is true when a category is added or removed', () => {
     expect(hasUnsavedChanges(saved, { ...saved, categories: ['lunar'] })).toBe(true);
     expect(hasUnsavedChanges(saved, { ...saved, categories: ['lunar', 'solar', 'launch'] })).toBe(
@@ -47,16 +36,10 @@ describe('hasUnsavedChanges (TG-74)', () => {
     expect(hasUnsavedChanges(saved, { ...saved, lead_times: ['1h', '7d'] })).toBe(true);
   });
 
-  it.each([
-    ['latitude', { ...place, latitude: 40 }],
-    ['longitude', { ...place, longitude: 3 }],
-    ['radius_km', { ...place, radius_km: 100 }],
-  ])('is true when the %s of the location changes', (_, location) => {
-    expect(hasUnsavedChanges(saved, { ...saved, location })).toBe(true);
-  });
-
-  it('is true when the location is added or removed', () => {
-    expect(hasUnsavedChanges({ ...saved, location: null }, saved)).toBe(true);
-    expect(hasUnsavedChanges(saved, { ...saved, location: null })).toBe(true);
-  });
+  it.each(['new_followers', 'photo_votes', 'daily_image', 'direct_messages'] as const)(
+    'TG-880 is true when the switch %s changes',
+    (field) => {
+      expect(hasUnsavedChanges(saved, { ...saved, [field]: false })).toBe(true);
+    },
+  );
 });
