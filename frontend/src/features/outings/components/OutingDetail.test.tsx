@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
 import { classifyEvents } from '../../events/classifyEvents';
 import { libraryOuting, myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { typography } from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
 import type { Outing } from '../api/outings';
 import { formatCoordinate, formatDateTime } from '../formatOuting';
@@ -143,6 +144,11 @@ describe('OutingDetail', () => {
         place.getByText('Biblioteca Sant Pau - Santa Creu, Carrer del Carme, 47'),
       ).toBeOnTheScreen();
       expect(place.getByText(coordinatesOf(libraryOuting))).toBeOnTheScreen();
+      // Both lines of the place are written alike.
+      expect(place.getByText(coordinatesOf(libraryOuting))).toHaveStyle({
+        fontSize: typography.body.fontSize,
+        color: colors.dia.text.primary,
+      });
       expect(screen.getAllByText('Lloc')).toHaveLength(1);
       expect(screen.queryByText('Local')).toBeNull();
     });
