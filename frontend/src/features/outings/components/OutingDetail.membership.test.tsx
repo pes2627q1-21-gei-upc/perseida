@@ -94,6 +94,8 @@ describe('OutingDetail, taking part in the outing (TG-668)', () => {
 
       expect(namesInBar()).toEqual(['Xat de la sortida', 'Edita', 'Esborra']);
       expect(screen.getByText('Xat')).toBeOnTheScreen();
+      // The same drawing as the chats tab of the navigation bar.
+      expect(screen.getByTestId(/^phosphor-react-native-chats-(?!circle)/)).toBeOnTheScreen();
     });
 
     it('has chat and leave for someone who is in it, with no divider', async () => {
