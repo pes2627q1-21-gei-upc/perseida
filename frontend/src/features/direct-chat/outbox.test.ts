@@ -5,6 +5,7 @@ import type { OutboxEntry, OutboxExecutor } from '../../shared/offline/outbox';
 import { registerExecutor } from '../../shared/offline/outbox';
 import { getSocketState, send } from '../../shared/realtime/socketClient';
 import { directChatKeys } from './hooks/useDirectChat';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 
 jest.mock('../../shared/offline/outbox', () => ({
   ...jest.requireActual('../../shared/offline/outbox'),
@@ -134,5 +135,11 @@ describe('the executor of dm.message (TG-792, PR 4)', () => {
 
     expect(executor.maxAttempts).toBe(3);
     expect(executor.invalidates(dmEntryOf())).toContainEqual(directChatKeys.conversations);
+  });
+
+  it('TG-862 after a message the achievements are read again, so the profile shows it', () => {
+    expect(registeredExecutor('dm.message').invalidates(dmEntryOf())).toContainEqual(
+      achievementKeys.mine(),
+    );
   });
 });

@@ -11,6 +11,18 @@ afterEach(async () => {
 });
 
 describe('shareAchievement (TG-59 #579)', () => {
+  it('TG-862 on the web the share resolves without a result: it is shared and it counts', async () => {
+    // react-native-web returns navigator.share(), which resolves undefined.
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue(undefined as unknown as Awaited<ReturnType<typeof Share.share>>);
+    const record = jest.fn(async () => undefined);
+
+    await expect(shareAchievement('Lluna plena', i18n.t, record)).resolves.toBeUndefined();
+
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['ca', 'He desbloquejat "7 dies de ratxa" a Perseida!'],
     ['es', '¡He desbloqueado "7 dies de ratxa" en Perseida!'],
