@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import * as Location from 'expo-location';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -257,7 +258,9 @@ describe('Events map screen', () => {
     expect(screen.getByLabelText(i18n.t('events.search.range.label')).props.accessibilityRole).toBe(
       'radiogroup',
     );
-    expect(screen.getByRole('switch', { name: i18n.t('events.search.near.label') })).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props.value,
+    ).toBe(false);
     expect(screen.getByRole('switch', { name: i18n.t('events.search.favorites') })).toBeTruthy();
   });
 
@@ -306,6 +309,161 @@ describe('Events map screen', () => {
         !page.includes(myOuting.id),
     );
     expect(html).toContain(launchEvent.id);
+  });
+
+  it('TG-867 filters advanced-search results by Active and Upcoming', async () => {
+    const today = new Date();
+    const todayString = today.toISOString().slice(0, 10);
+    const tomorrow = new Date(`${todayString}T00:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const tomorrowString = tomorrow.toISOString().slice(0, 10);
+    const activeEvent = {
+      ...launchEvent,
+      id: '01a19288-a3f6-7576-a37b-8929dd7f4101',
+      starts_at: `${todayString}T00:00:00Z`,
+      ends_at: `${todayString}T23:59:59Z`,
+    };
+    const upcomingEvent = {
+      ...launchEvent,
+      id: '01a19288-a3f6-7576-a37b-8929dd7f4102',
+      starts_at: `${tomorrowString}T00:00:00Z`,
+      ends_at: `${tomorrowString}T23:59:59Z`,
+    };
+    jest.restoreAllMocks();
+    mockEventsApi({ search: () => jsonResponse([activeEvent, upcomingEvent]) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('radio', { name: i18n.t('events.search.range.days7') }));
+    await waitForMapHtml(
+      (html) => html.includes(activeEvent.id) && html.includes(upcomingEvent.id),
+    );
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Actius' }));
+    expect(
+      await waitForMapHtml(
+        (html) => html.includes(activeEvent.id) && !html.includes(upcomingEvent.id),
+      ),
+    ).toContain(activeEvent.id);
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Futurs' }));
+    expect(
+      await waitForMapHtml(
+        (html) => html.includes(upcomingEvent.id) && !html.includes(activeEvent.id),
+      ),
+    ).toContain(upcomingEvent.id);
+  });
+
+  it('TG-867 hides previous search results while new filters load', async () => {
+    jest.restoreAllMocks();
+    let searchCalls = 0;
+    mockEventsApi({
+      search: () => {
+        searchCalls += 1;
+        return searchCalls === 1 ? jsonResponse([launchEvent]) : pending.neverAnswered();
+      },
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+    await waitForMapHtml((html) => html.includes(launchEvent.id));
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.solar') }));
+
+    expect(await screen.findByLabelText(i18n.t('events.loading'))).toBeTruthy();
+    expect(await waitForMapHtml((html) => !html.includes(launchEvent.id))).not.toContain(
+      launchEvent.id,
+    );
+    expect(searchCalls).toBe(2);
+  });
+
+  it('TG-867 searches by location alone and does not request permission when Near me is turned off', async () => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi();
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    const near = screen.getByRole('switch', { name: i18n.t('events.search.near.label') });
+
+    await fireEvent(near, 'valueChange', true);
+    await waitFor(() => {
+      const requests = searchUrls(spy);
+      expect(requests.length).toBeGreaterThan(0);
+      expect(requests[requests.length - 1].searchParams.get('lat')).toBe('41.3874');
+      expect(requests[requests.length - 1].searchParams.get('lon')).toBe('2.1686');
+    });
+    expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+
+    await fireEvent(near, 'valueChange', false);
+
+    expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-867 explains a pending location request and announces it on iOS', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      status: 'granted',
+    } as Location.LocationPermissionResponse);
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(() => undefined));
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.near.locating'))).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props.value,
+    ).toBe(true);
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.locating')),
+    );
+  });
+
+  it('TG-867 disables Near me and announces when location permission is denied', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      status: 'denied',
+    } as Location.LocationPermissionResponse);
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.near.denied'))).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props,
+    ).toMatchObject({ disabled: true, value: false });
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.denied')));
+  });
+
+  it('TG-867 explains and announces when the location is unavailable', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      status: 'granted',
+    } as Location.LocationPermissionResponse);
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockRejectedValueOnce(new Error('Location services are disabled'));
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.near.unavailable'))).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props,
+    ).toMatchObject({ disabled: false, value: false });
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.unavailable')),
+    );
   });
 
   it('TG-867 reports and retries a failed filtered search', async () => {
@@ -386,6 +544,32 @@ describe('Events map screen', () => {
 
     expect(await screen.findByText(i18n.t('events.subscription.unavailable'))).toBeTruthy();
     expect(screen.getByRole('button', { name: i18n.t('events.retry') })).toBeTruthy();
+  });
+
+  it('TG-867 retries subscriptions and enables Favorites after they load', async () => {
+    jest.restoreAllMocks();
+    let subscriptionCalls = 0;
+    mockEventsApi({
+      subscriptions: () => {
+        subscriptionCalls += 1;
+        return subscriptionCalls < 3
+          ? problemResponse(500, 'INTERNAL_ERROR')
+          : jsonResponse([launchEvent]);
+      },
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    expect(await screen.findByText(i18n.t('events.subscription.unavailable'))).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.retry') }));
+
+    await waitFor(() => {
+      expect(subscriptionCalls).toBe(3);
+      expect(
+        screen.getByRole('switch', { name: i18n.t('events.search.favorites') }).props.disabled,
+      ).toBe(false);
+    });
+    expect(screen.queryByText(i18n.t('events.subscription.unavailable'))).toBeNull();
   });
 
   it('shows only the active events with the Active filter (criterion 2)', async () => {
@@ -773,6 +957,27 @@ describe('Events map screen with outings (TG-646)', () => {
     expect(await waitForMapHtml((page) => !page.includes(launchEvent.id))).not.toContain(
       myOuting.id,
     );
+  });
+
+  it('TG-867 switches the summary between event and outing markers and closes the outing', async () => {
+    mockApi();
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(myOuting.id));
+
+    await tapMarker(launchEvent.id);
+    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+
+    await tapMarker(myOuting.id);
+    expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
+
+    await tapMarker(launchEvent.id);
+    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: myOuting.title })).toBeNull();
+
+    await tapMarker(myOuting.id);
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
+    expect(screen.queryByRole('header', { name: myOuting.title })).toBeNull();
   });
 
   it('hides the summary of the outing while its page is shown, and shows it again coming back (TG-352)', async () => {
