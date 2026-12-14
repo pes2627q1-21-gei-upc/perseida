@@ -11,6 +11,7 @@ import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import MapScreen from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
+import { touch } from '../../../shared/theme';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { describeOuting } from '../../outings/formatOuting';
 
@@ -262,6 +263,86 @@ describe('Events map screen', () => {
       screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props.value,
     ).toBe(false);
     expect(screen.getByRole('switch', { name: i18n.t('events.search.favorites') })).toBeTruthy();
+  });
+
+  it('TG-867 exposes every category and date range in responsive filter rows', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    expect(screen.getByText(i18n.t('events.search.mapFilters'))).toBeTruthy();
+    expect(screen.getByText(i18n.t('events.search.categories'))).toBeTruthy();
+    expect(screen.getByText(i18n.t('events.search.range.label'))).toBeTruthy();
+    for (const category of ['lunar', 'solar', 'meteor_shower', 'launch']) {
+      expect(
+        screen.getByRole('checkbox', { name: i18n.t(`events.category.${category}`) }),
+      ).toBeTruthy();
+    }
+    for (const range of ['days7', 'days30', 'days90']) {
+      expect(
+        screen.getByRole('radio', { name: i18n.t(`events.search.range.${range}`) }),
+      ).toBeTruthy();
+    }
+
+    const group = screen.getByLabelText(i18n.t('events.search.categories'));
+    const rows = group.children.filter((child) => typeof child !== 'string');
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => StyleSheet.flatten(row.props.style).flexDirection)).toEqual([
+      'row',
+      'row',
+    ]);
+
+    const categoryFlex = ['lunar', 'solar', 'meteor_shower', 'launch'].map((category) => {
+      let node = screen.getByRole('checkbox', {
+        name: i18n.t(`events.category.${category}`),
+      });
+      while (node !== group) {
+        const flex = StyleSheet.flatten(node.props.style)?.flex;
+        if (flex !== undefined) return flex;
+        if (!node.parent) break;
+        node = node.parent;
+      }
+      return null;
+    });
+    expect(categoryFlex).toEqual([1, 1, 1, 1]);
+  });
+
+  it.each([
+    { days: 7, label: 'days7' },
+    { days: 30, label: 'days30' },
+    { days: 90, label: 'days90' },
+  ])('TG-867 applies the exact $days-day map range', async ({ days, label }) => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi({ search: () => jsonResponse([launchEvent]) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+    await fireEvent.press(
+      screen.getByRole('radio', { name: i18n.t(`events.search.range.${label}`) }),
+    );
+
+    const from = new Date().toISOString().slice(0, 10);
+    const to = new Date(`${from}T00:00:00Z`);
+    to.setUTCDate(to.getUTCDate() + days);
+    await waitFor(() => {
+      const requests = searchUrls(spy);
+      expect(requests.length).toBeGreaterThan(0);
+      const query = requests[requests.length - 1].searchParams;
+      expect(query.get('from')).toBe(from);
+      expect(query.get('to')).toBe(to.toISOString().slice(0, 10));
+    });
+  });
+
+  it('TG-867 gives both map switches the minimum touch target', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    const expectedHitSlop = Math.ceil((touch.min - 31) / 2);
+    for (const label of ['events.search.near.label', 'events.search.favorites']) {
+      expect(screen.getByRole('switch', { name: i18n.t(label) }).props.hitSlop).toEqual({
+        top: expectedHitSlop,
+        bottom: expectedHitSlop,
+      });
+    }
   });
 
   it('TG-867 combines category, date, distance and Favorites on the map', async () => {
@@ -543,7 +624,9 @@ describe('Events map screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
 
     expect(await screen.findByText(i18n.t('events.subscription.unavailable'))).toBeTruthy();
-    expect(screen.getByRole('button', { name: i18n.t('events.retry') })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: i18n.t('events.retry') }).props.accessibilityHint,
+    ).toBe(i18n.t('events.retryHint'));
   });
 
   it('TG-867 retries subscriptions and enables Favorites after they load', async () => {
