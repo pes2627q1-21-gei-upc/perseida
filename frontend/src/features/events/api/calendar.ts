@@ -56,8 +56,9 @@ async function shareOnPhone(ics: string, fileName: string): Promise<void> {
  * (TG-862). Counting it is a bonus: a failure here never fails the export.
  */
 async function recordExport(eventId: string): Promise<void> {
-  if (!(await getTokens())) return;
   try {
+    // Reading the session is inside the try too: a keychain failure must not fail the export.
+    if (!(await getTokens())) return;
     await withSession((headers) =>
       api.POST('/api/events/{event_id}/calendar-exports', {
         params: { path: { event_id: eventId } },
