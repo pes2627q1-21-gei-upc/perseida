@@ -216,7 +216,7 @@ Ruta amagada `/(app)/minigame/[challengeId]` (paràmetre opcional `name`, el nom
 
 ## Fites: targetes de progrés al perfil (TG-57)
 
-Codi a `src/features/achievements/`; dades de `GET /api/users/me/achievements` (TG-58), que retorna tot el catàleg amb el progrés de la sessió. L'app només llegeix les fites: el registre de l'activitat es fa al servidor (TG-58).
+Codi a `src/features/achievements/`; dades de `GET /api/users/me/achievements` (TG-58), que retorna tot el catàleg amb el progrés de la sessió. L'app només llegeix les fites: el registre de l'activitat es fa al servidor (TG-58). L'activitat del dia de la ratxa (i «Primera llum») la compta el servidor quan s'obre la imatge del dia amb sessió: per això `getApodToday` envia la sessió si n'hi ha (`withSession`); sense, l'APOD continua sent públic (TG-862).
 
 - **Base comuna amb TG-59:** `getMyAchievements` (passa per `withSession`; una resposta que no és una llista és `INVALID_RESPONSE`), `useMyAchievements` (clau `achievementKeys.mine()`, `staleTime` de 5 minuts, un reintent si l'error és transitori) i `AchievementProgressBar` (`accessibilityRole="progressbar"` amb `accessibilityValue`, mai per sobre de la meta). La secció de fites de TG-59 ha de reutilitzar aquest hook i aquesta barra: una sola petició en memòria cau per a les dues.
 - **Fita actual per categoria:** `categoryProgress` (`model/`) dona una entrada per categoria en ordre fix (ratxes, quiz, esdeveniments, social, minijoc), encara que l'API no n'enviï cap: la primera no desbloquejada per `position` o, si totes ho estan, l'última marcada com a completada.
