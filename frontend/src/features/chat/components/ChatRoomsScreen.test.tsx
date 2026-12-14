@@ -15,6 +15,8 @@ import {
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { mockUserProfile } from '../../../../__mocks__/profile';
+import { type AppError, networkError } from '../../../shared/errors';
+import type { SocketStatus } from '../../../shared/realtime';
 import { spacing } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
 import { directChatKeys } from '../../direct-chat/keys';
@@ -53,10 +55,14 @@ const geminids = makeSubscribedEvent(2, { title: 'Geminids', starts_at: '2026-12
 const eclipse = makeSubscribedEvent(3, { title: 'Eclipsi', starts_at: '2026-12-20T00:00:00Z' });
 
 // The connection is its own test (useRooms.realtime.test, useSocket.test): here it stays quiet.
-const mockSubscribePrivate = jest.fn(() => () => undefined);
-jest.mock('../../../shared/realtime', () => ({
-  useSocket: () => ({ status: 'open', subscribePrivate: mockSubscribePrivate }),
-}));
+const mockOpenSocket = {
+  status: 'open' as SocketStatus,
+  error: null as AppError | null,
+  subscribePrivate: jest.fn(() => () => undefined),
+  reconnect: jest.fn(),
+};
+let mockSocket = mockOpenSocket;
+jest.mock('../../../shared/realtime', () => ({ useSocket: () => mockSocket }));
 
 let client: QueryClient;
 let fetchSpy: jest.SpyInstance;
@@ -114,6 +120,7 @@ function roomIds() {
 }
 
 beforeEach(async () => {
+  mockSocket = mockOpenSocket;
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   answers = {
@@ -790,5 +797,68 @@ describe('ChatRoomsScreen, the private chats in the same list (TG-865)', () => {
 
     expect(await screen.findByText('Laia')).toBeOnTheScreen();
     expect(requestsTo(ME)).toHaveLength(1);
+  });
+});
+
+// Review de la PR #318: a connection closed for good does not open again by itself.
+describe('ChatRoomsScreen when the live connection is closed (TG-865)', () => {
+  const CLOSED = 'No hi ha connexió amb el xat.';
+  const platform = Platform.OS;
+
+  beforeEach(() => {
+    mockSocket = { ...mockOpenSocket, status: 'closed', error: networkError() };
+  });
+  afterEach(() => {
+    Platform.OS = platform;
+  });
+
+  it('says so over the list and opens it again from the button', async () => {
+    await renderScreen();
+    await screen.findByText('Leonids');
+    expect(screen.getByText(CLOSED).props.accessibilityLiveRegion).toBe('polite');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reconnecta' }));
+
+    expect(mockOpenSocket.reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so over the empty state too, which cannot be pulled', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([]);
+
+    await renderScreen();
+
+    expect(await screen.findByTestId('chat-rooms-empty')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Reconnecta' })).toBeOnTheScreen();
+  });
+
+  it('is announced on iOS, where the live region is not enough', async () => {
+    Platform.OS = 'ios';
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+
+    await renderScreen();
+
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(CLOSED));
+  });
+
+  it.each(['open', 'connecting', 'reconnecting'] as const)(
+    'says nothing while it is %s',
+    async (status) => {
+      mockSocket = { ...mockOpenSocket, status, error: networkError() };
+
+      await renderScreen();
+      await screen.findByText('Leonids');
+
+      expect(screen.queryByText(CLOSED)).toBeNull();
+    },
+  );
+
+  // The socket is `closed`, without an error, until its first consumer opens it.
+  it('says nothing when the connection has not been opened yet', async () => {
+    mockSocket = { ...mockOpenSocket, status: 'closed' };
+
+    await renderScreen();
+    await screen.findByText('Leonids');
+
+    expect(screen.queryByText(CLOSED)).toBeNull();
   });
 });
