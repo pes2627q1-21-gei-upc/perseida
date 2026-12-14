@@ -20,14 +20,14 @@ Implementar al frontend la pantalla d'inici amb el feed general de publicacions,
 - Divisió en una pila de 3 PRs apilades per mantenir Stryker ≤ 400 mutants per PR:
   1. `feature/TG-860-feed-api-hooks`: capa d'API (`api/feed.ts`) i hooks de TanStack Query (`hooks/useFeed.ts`: `useFeedPosts`, `useCreateFeedPost`, `useToggleLike` optimista amb *rollback*, `usePostComments`, `useCreateComment`, `useDeleteComment`), i traduccions `feed.*` i `errors.COMMENT_*` en `ca`/`es`/`en`.
   2. `feature/TG-860-feed-components`: components `ApodFeedCard`, `FeedPostCard` (vidre pla sense blur per fila, etiqueta clicable cap a `/events/[id]`, likes i comentaris en posts aprovats, `ModerationNote` per a l'autora), `PostCommentsModal` i `NewPostModal`.
-  3. `feature/TG-860-home-feed-screen`: pantalla `HomeFeedScreen` (scroll infinit, peu d'error sense tapar la llista, `useTabBarInset()`), connexió a `src/app/(app)/index.tsx` i reubicació d'accessos de l'inici temporal (`/quiz` a `gamification.tsx` i «Les meves sortides» a `ProfileScreen.tsx`).
+  3. `feature/TG-860-home-feed-screen`: pantalla `HomeFeedScreen` (scroll infinit, peu d'error sense tapar la llista, `useTabBarInset()`), connexió a `src/app/(app)/index.tsx` i reubicació d'accessos de l'inici temporal («Les meves sortides» a `ProfileScreen.tsx`; `/quiz` ja és a la pantalla de Fites de TG-861).
 - Actualització del vault d'Obsidian (tasca `#913`).
 
 ## Decisions preses
 
 Decisions acordades amb la persona responsable (sense ADR nova; alineades amb [[0020-frontend-expo-router-i-estetica-frutiger-cosmo|ADR-0020]] i [[0028-tdd-estricte-i-politica-de-testing-avancada|ADR-0028]]):
 
-- **Reubicació d'accessos de l'inici temporal:** `/quiz` passa a la pestanya Fites (`gamification.tsx`) i «Les meves sortides» (`/outings`) passa a `ProfileScreen.tsx`; `/map` es manté a Esdeveniments i `LogoutButton` a Perfil.
+- **Reubicació d'accessos de l'inici temporal:** `/quiz` s'obre des de la pantalla de Fites (TG-861, ja a `develop`; TG-860 no toca `gamification.tsx`) i «Les meves sortides» (`/outings`) passa a `ProfileScreen.tsx`; `/map` es manté a Esdeveniments i `LogoutButton` a Perfil.
 - **Comentaris en modal de vidre:** els comentaris d'una publicació s'obren a `PostCommentsModal` (vidre) en lloc d'expandir-se dins la fila del feed.
 - **Targeta APOD destacada:** `ApodFeedCard` encapçala el feed com a «Imatge del dia» amb vora `brand`, navegació a `/apod` i degradació elegant si l'APOD falla.
 - **Pila de 3 PRs apilades:** s'ha dividit la implementació en 3 branques seqüencials (`feature/TG-860-feed-api-hooks` → `feature/TG-860-feed-components` → `feature/TG-860-home-feed-screen`) per no superar el llindar de 400 mutants de Stryker per PR.
