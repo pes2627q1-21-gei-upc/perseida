@@ -12,7 +12,10 @@ from app.application.shared.error_codes import (
 from app.domain.events.errors import EVENT_ALREADY_ENDED, EVENT_NOT_FOUND
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.events.dependencies import SubscriptionServiceDep
+from app.infrastructure.events.dependencies import (
+    EventCalendarServiceDep,
+    SubscriptionServiceDep,
+)
 from app.infrastructure.events.schemas import EventResponse
 from app.infrastructure.users.dependencies import UserServiceDep
 
@@ -132,3 +135,33 @@ async def list_my_subscriptions(
     user = await users.get_profile(session.sub)
     events = await subscriptions.list_mine(user.id)
     return [EventResponse.model_validate(e, from_attributes=True) for e in events]
+
+
+@router.post(
+    "/events/{event_id}/calendar-exports",
+    operation_id="record_event_calendar_export",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Registra que has exportat un esdeveniment",
+    description=(
+        "L'app el crida després d'exportar l'esdeveniment al calendari "
+        "(`GET /api/events/{event_id}/calendar.ics`, que és públic): compta per a "
+        "les fites d'exportar, un cop per esdeveniment (TG-862). Resposta sense cos."
+    ),
+    response_description="Exportació registrada.",
+    responses={
+        **_SESSION_ERRORS,
+        404: _problem(f"L'esdeveniment no existeix (`{EVENT_NOT_FOUND}`)."),
+        422: _INVALID_EVENT_ID,
+        429: _RATE_LIMITED,
+    },
+)
+async def record_event_calendar_export(
+    event_id: uuid.UUID,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    calendar: EventCalendarServiceDep,
+) -> None:
+    """Registra l'exportació per a les fites."""
+    user = await users.get_profile(session.sub)
+    await calendar.record_export(event_id, user.id)

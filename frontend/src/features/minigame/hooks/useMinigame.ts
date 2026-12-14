@@ -11,6 +11,7 @@ import {
   type RoundOutcome,
   startRound,
 } from '../api/minigame';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 
 export const minigameKeys = {
   all: ['minigame'] as const,
@@ -60,6 +61,10 @@ export function useAnswerRound(challengeId: string) {
   const client = useQueryClient();
   return useMutation<RoundOutcome, AppError, (number | null)[]>({
     mutationFn: (answers) => answerRound(challengeId, answers),
+    // A round played counts for the minigame fites (TG-862).
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: achievementKeys.mine() });
+    },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: minigameKeys.challenge(challengeId) });
     },

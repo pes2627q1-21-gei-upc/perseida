@@ -202,15 +202,20 @@ export function EventsScreen() {
             <View
               role="group"
               accessibilityLabel={t('events.search.categories')}
-              style={[styles.chips, { gap: spacing.sm }]}
+              style={{ gap: spacing.sm }}
             >
-              {CATEGORIES.map((category) => (
-                <GelChip
-                  key={category}
-                  label={t(`events.category.${category}`)}
-                  selected={categories.includes(category)}
-                  onPress={() => toggleCategory(category)}
-                />
+              {[CATEGORIES.slice(0, 2), CATEGORIES.slice(2)].map((row) => (
+                <View key={row[0]} style={[styles.chips, { gap: spacing.sm }]}>
+                  {row.map((category) => (
+                    <View key={category} style={styles.chip}>
+                      <GelChip
+                        label={t(`events.category.${category}`)}
+                        selected={categories.includes(category)}
+                        onPress={() => toggleCategory(category)}
+                      />
+                    </View>
+                  ))}
+                </View>
               ))}
             </View>
           </View>
@@ -406,6 +411,7 @@ const styles = StyleSheet.create({
   row: { borderWidth: 1 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   title: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap' },
+  chips: { flexDirection: 'row' },
+  chip: { flex: 1 },
   nearRow: { flexDirection: 'row', alignItems: 'center' },
 });

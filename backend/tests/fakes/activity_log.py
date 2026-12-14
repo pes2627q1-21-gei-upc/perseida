@@ -20,8 +20,12 @@ class FakeActivityTracker:
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
         self.done_calls: list[tuple[uuid.UUID, str]] = []
+        self.subjects: list[uuid.UUID | None] = []
 
-    async def done(self, user_id: uuid.UUID, activity: str) -> None:
+    async def done(
+        self, user_id: uuid.UUID, activity: str, subject_id: uuid.UUID | None = None
+    ) -> None:
         if self.error is not None:
             raise self.error
         self.done_calls.append((user_id, activity))
+        self.subjects.append(subject_id)

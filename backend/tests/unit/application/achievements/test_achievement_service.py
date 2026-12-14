@@ -300,3 +300,78 @@ async def test_tg862_the_progress_counts_the_totals_of_every_activity() -> None:
 
     assert (items[QUIZ_10.id].current, items[QUIZ_10.id].goal) == (3, 10)
     assert (items[MESSAGE_1.id].current, items[MESSAGE_1.id].goal) == (0, 1)
+
+
+# --- TG-862: sharing a fita and exporting an event ---------------------------------
+
+SHARED_1 = _achievement(AchievementKind.ACHIEVEMENT_SHARED, 1, 4)
+
+
+class _Journal:
+    """Stand-in for ``ActivityJournal``: what each user did, on what, once each."""
+
+    def __init__(self) -> None:
+        self.rows: set[tuple[uuid.UUID, str, uuid.UUID]] = set()
+
+    async def add(
+        self, user_id: uuid.UUID, activity: str, subject_id: uuid.UUID
+    ) -> None:
+        self.rows.add((user_id, activity, subject_id))
+
+
+class _JournalTotals(_Totals):
+    """Totals that count the journal, as the SQL adapter does."""
+
+    def __init__(self, journal: _Journal) -> None:
+        super().__init__()
+        self.journal = journal
+
+    async def of(self, user_id: uuid.UUID) -> dict[AchievementKind, int]:
+        shared = sum(
+            1
+            for user, activity, _ in self.journal.rows
+            if user == user_id and activity == "achievement_shared"
+        )
+        return {AchievementKind.ACHIEVEMENT_SHARED: shared}
+
+
+async def test_tg862_an_activity_on_a_subject_is_written_down_once() -> None:
+    journal = _Journal()
+    repo = FakeAchievementRepository(SHARED_1)
+    service = AchievementService(
+        repo, _Streak(), totals=_JournalTotals(journal), journal=journal
+    )
+    subject = uuid.uuid4()
+
+    await service.done(USER_ID, "achievement_shared", subject)
+    await service.done(USER_ID, "achievement_shared", subject)
+
+    assert journal.rows == {(USER_ID, "achievement_shared", subject)}
+    assert await repo.list_unlocked_ids(USER_ID) == {SHARED_1.id}
+
+
+async def test_tg862_sharing_an_unlocked_fita_counts_for_the_sharing_fites() -> None:
+    journal = _Journal()
+    repo = FakeAchievementRepository(STREAK_3, SHARED_1)
+    service = AchievementService(
+        repo, _Streak(), totals=_JournalTotals(journal), journal=journal
+    )
+    await service.record_activity(USER_ID, "streak_days", 3)
+
+    await service.shared(USER_ID, STREAK_3.code)
+
+    assert journal.rows == {(USER_ID, "achievement_shared", STREAK_3.id)}
+    assert SHARED_1.id in await repo.list_unlocked_ids(USER_ID)
+
+
+async def test_tg862_a_locked_or_unknown_fita_shared_counts_for_nothing() -> None:
+    journal = _Journal()
+    repo = FakeAchievementRepository(STREAK_3, SHARED_1)
+    service = AchievementService(
+        repo, _Streak(), totals=_JournalTotals(journal), journal=journal
+    )
+
+    await service.shared(USER_ID, STREAK_3.code)
+    await service.shared(USER_ID, "no_such_code")
+
+    assert journal.rows == set()

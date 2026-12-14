@@ -3,12 +3,20 @@ from collections.abc import Collection
 from datetime import datetime
 from typing import Protocol
 
-from app.domain.posts.models import Post, PostCursor, PostRepositoryPage
+from app.domain.posts.models import (
+    CommentCursor,
+    CommentRepositoryPage,
+    Post,
+    PostComment,
+    PostCursor,
+    PostLikeResult,
+    PostRepositoryPage,
+)
 from app.domain.posts.votes import PhotoTally, PhotoVote
 
 
 class PostRepository(Protocol):
-    """Storage and retrieval port for event community posts.
+    """Storage and retrieval port for community posts (general feed or event-linked).
 
     Last-write-wins (TG-66): ``update`` and ``delete`` are conditional writes. The
     condition ``stored updated_at <= write time`` is checked by the storage in the
@@ -26,8 +34,10 @@ class PostRepository(Protocol):
         """
         ...
 
-    async def get_by_id(self, post_id: uuid.UUID) -> Post | None:
-        """Find a post by its identifier."""
+    async def get_by_id(
+        self, post_id: uuid.UUID, *, reader_id: uuid.UUID | None = None
+    ) -> Post | None:
+        """Find a post by its id, computing ``liked_by_me`` for ``reader_id``."""
         ...
 
     async def update(self, post: Post, *, expected_version: int) -> Post:
@@ -69,6 +79,55 @@ class PostRepository(Protocol):
     ) -> PostRepositoryPage:
         """Return posts of an event, sorted newest first (created_at desc, id desc),
         cursor-paginated before the exclusive key."""
+        ...
+
+    async def list_feed(
+        self,
+        *,
+        before: PostCursor | None = None,
+        limit: int = 20,
+        reader_id: uuid.UUID,
+    ) -> PostRepositoryPage:
+        """Return community feed posts, sorted newest first (created_at desc, id desc),
+        cursor-paginated before the exclusive key."""
+        ...
+
+
+class PostLikeRepository(Protocol):
+    """Storage of likes on community posts (TG-859)."""
+
+    async def add(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
+        """Record a like by ``user_id`` on ``post_id`` (idempotent)."""
+        ...
+
+    async def remove(self, post_id: uuid.UUID, user_id: uuid.UUID) -> PostLikeResult:
+        """Remove a like by ``user_id`` on ``post_id`` (idempotent)."""
+        ...
+
+
+class PostCommentRepository(Protocol):
+    """Storage and retrieval of comments on community posts (TG-859)."""
+
+    async def create(self, comment: PostComment) -> PostComment:
+        """Persist a new comment and return the stored one."""
+        ...
+
+    async def get_by_id(self, comment_id: uuid.UUID) -> PostComment | None:
+        """Find a comment by its identifier."""
+        ...
+
+    async def delete(self, comment_id: uuid.UUID) -> None:
+        """Delete a comment by its identifier."""
+        ...
+
+    async def list_by_post(
+        self,
+        post_id: uuid.UUID,
+        *,
+        before: CommentCursor | None = None,
+        limit: int = 20,
+    ) -> CommentRepositoryPage:
+        """Return comments of a post, cursor-paginated before the exclusive key."""
         ...
 
 

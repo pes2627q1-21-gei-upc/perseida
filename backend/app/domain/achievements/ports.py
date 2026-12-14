@@ -41,3 +41,16 @@ class ActivityTotals(Protocol):
     async def of(self, user_id: uuid.UUID) -> dict[AchievementKind, int]:
         """Return the totals of ``user_id``; an activity it never did counts 0."""
         ...
+
+
+class ActivityJournal(Protocol):
+    """What each user did on what (TG-862): an event exported, a fita shared.
+
+    Counted once per subject: doing it again on the same one adds nothing.
+    """
+
+    async def add(
+        self, user_id: uuid.UUID, activity: AchievementKind, subject_id: uuid.UUID
+    ) -> None:
+        """Write it down, once per (user, activity, subject)."""
+        ...

@@ -5,6 +5,7 @@ import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox'
 import { getSocketState, send as sendFrame } from '../../shared/realtime/socketClient';
 import { ackedStatus } from '../../shared/moderation/moderationStatus';
 import { directChatKeys } from './keys';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 
 /** How many attempts a retryable failure gets before the message is failed (TG-792). */
 const MAX_ATTEMPTS = 3;
@@ -60,6 +61,7 @@ export function registerDirectChatExecutors(): void {
       };
     },
     // The conversations carry the last message and its time: they are read again.
-    invalidates: () => [directChatKeys.conversations],
+    // The achievements count the message too (TG-862).
+    invalidates: () => [directChatKeys.conversations, achievementKeys.mine()],
   });
 }

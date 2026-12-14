@@ -16,6 +16,7 @@ import type { AstronomicalEvent } from '../api/getEvents';
 import { listMySubscriptions, subscribe, unsubscribe } from '../api/subscriptions';
 import { byStartThenId } from '../classifyEvents';
 import { eventKeys, FIVE_MINUTES_MS, retryOnceIfTransient } from './useEvents';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 
 /** Events the user of the session follows (TG-53), ordered by start like the API. */
 export function useMySubscriptions() {
@@ -80,6 +81,8 @@ export function useToggleSubscription() {
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: chatKeys.rooms }),
+        // The event fites count the subscriptions (TG-862).
+        client.invalidateQueries({ queryKey: achievementKeys.mine() }),
       ]);
     },
   });
