@@ -43,7 +43,7 @@ export function OutingsStatus(props: Props) {
   return (
     <View pointerEvents="box-none" style={[styles.center, { padding: spacing.md }]}>
       <View style={[styles.column, { maxWidth: readingMaxWidth }]}>
-        <GlassPanel>
+        <GlassPanel action={props.state === 'empty'}>
           <View style={[styles.content, { gap: spacing.md }]}>
             {props.state === 'loading' && (
               <ActivityIndicator

@@ -18,7 +18,7 @@ export function NewOutingBar({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
     >
-      <GlassPanel>
+      <GlassPanel action>
         <View style={[styles.row, { gap: spacing.md }]}>
           <Text style={[typography.title, styles.label, { color: colors.text.primary }]}>
             {label}
