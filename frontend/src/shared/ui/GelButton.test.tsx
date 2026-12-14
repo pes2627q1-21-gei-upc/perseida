@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { type ComponentRef, createRef } from 'react';
 import type { Pressable } from 'react-native';
 
+import { touch } from '../theme';
 import { GelButton } from './GelButton';
 
 describe('GelButton', () => {
@@ -72,5 +73,21 @@ describe('GelButton', () => {
     await render(<GelButton label="Segueix" onPress={jest.fn()} buttonRef={ref} />);
 
     expect(ref.current).not.toBeNull();
+  });
+
+  describe('large', () => {
+    it('is 64 pt tall with large, so it is an easy target for a main action', async () => {
+      await render(<GelButton label="Apunta-m'hi" onPress={jest.fn()} large />);
+
+      expect(screen.getByRole('button', { name: "Apunta-m'hi" })).toHaveStyle({ minHeight: 64 });
+    });
+
+    it('keeps the theme minimum touch target without large', async () => {
+      await render(<GelButton label="Apunta-m'hi" onPress={jest.fn()} />);
+
+      expect(screen.getByRole('button', { name: "Apunta-m'hi" })).toHaveStyle({
+        minHeight: touch.min,
+      });
+    });
   });
 });
