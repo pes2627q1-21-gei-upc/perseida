@@ -29,10 +29,11 @@ No s'ha pres cap decisió arquitectònica nova.
 
 - [[2026-12-14-tg-866-long-press-fake-timer-timeout]]
 - [[2026-12-14-tg-866-mutants-estils-fitxa]]
+- [[2026-12-14-tg-866-accions-android-sense-vora]]
 
 ## Pendent / següents passos
 
-- [ ] Confirmar l'aparença dels botons Android amb una build de prova que contingui tots els recursos actualitzats.
+- [ ] Investigar i corregir les accions que s'han vist sense vora al Pixel; tornar a verificar-les en Android.
 - [ ] Verificar iOS quan hi hagi un dispositiu disponible.
 - [ ] Revisió i aprovació humanes abans de fusionar; no moure la història a Done abans de la fusió.
 
