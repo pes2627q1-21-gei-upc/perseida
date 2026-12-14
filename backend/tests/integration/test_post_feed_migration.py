@@ -1,6 +1,6 @@
 """Migration of TG-859: upgrade, standalone post + likes/comments, downgrade, upgrade.
 
-Verifies that downgrading from ``f8b4e2a1c9d3`` to ``d9a1c3e5f7b2`` drops
+Verifies that downgrading from ``f8b4e2a1c9d3`` to ``e4b7c2d9f150`` drops
 ``post_likes`` and ``post_comments``, removes standalone posts (``event_id IS NULL``)
 while preserving event posts, and restores ``posts.event_id`` to ``NOT NULL``.
 """
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 NEW_REVISION = "f8b4e2a1c9d3"
-PREVIOUS_HEAD = "d9a1c3e5f7b2"
+PREVIOUS_HEAD = "e4b7c2d9f150"
 PREFIX = "tg859-migration"
 
 

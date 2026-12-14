@@ -591,3 +591,12 @@ def test_tg62_migration_creates_follows_and_undoes_it() -> None:
         ]
     finally:
         command.upgrade(config, "head")
+
+
+def test_tg859_post_feed_migration_follows_user_activities() -> None:
+    # TG-859 (#319) and TG-862 (#313) both hung from d9a1c3e5f7b2: two heads.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("f8b4e2a1c9d3")
+
+    assert migration is not None
+    assert migration.down_revision == "e4b7c2d9f150"
