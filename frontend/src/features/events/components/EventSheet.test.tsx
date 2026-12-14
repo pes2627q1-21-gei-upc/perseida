@@ -90,7 +90,10 @@ async function renderSheet(
 function directButtonSurface(button: ReturnType<typeof screen.getByRole>) {
   return screen
     .root!.queryAll(
-      (node) => node.parent === button && node.type !== 'Text' && node.type !== 'RCTText',
+      (node) =>
+        node.parent === button &&
+        (node.type === 'View' || node.type === 'RCTView') &&
+        typeof node.props.style !== 'function',
     )
     .at(0);
 }
@@ -225,12 +228,17 @@ describe('EventSheet', () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
     await renderSheet(launch);
     const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
-    const focusStyle = () =>
-      StyleSheet.flatten(
-        typeof close.props.style === 'function'
-          ? close.props.style({ pressed: false })
-          : close.props.style,
-      ).boxShadow;
+    const surface = directButtonSurface(close);
+    expect(surface).toBeDefined();
+    expect(typeof surface!.props.style).not.toBe('function');
+    expect(StyleSheet.flatten(close.props.style).width).toBeGreaterThanOrEqual(touch.min);
+    expect(StyleSheet.flatten(close.props.style).height).toBeGreaterThanOrEqual(touch.min);
+    expect(StyleSheet.flatten(surface!.props.style)).toMatchObject({
+      width: touch.min,
+      height: touch.min,
+      borderRadius: expect.any(Number),
+    });
+    const focusStyle = () => StyleSheet.flatten(surface!.props.style).boxShadow;
 
     expect(focusStyle()).toBeUndefined();
 
@@ -247,7 +255,14 @@ describe('EventSheet', () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
     await renderSheet(launch);
     const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
-    expect(close).toHaveStyle({ backgroundColor: 'transparent' });
+    const surface = directButtonSurface(close);
+    expect(surface).toBeDefined();
+    expect(typeof surface!.props.style).not.toBe('function');
+    expect(StyleSheet.flatten(surface!.props.style)).toMatchObject({
+      width: touch.min,
+      height: touch.min,
+      backgroundColor: 'transparent',
+    });
     jest.useFakeTimers();
 
     // While the finger is down (a long press holds it), the button shows the pressed layer.
@@ -258,10 +273,14 @@ describe('EventSheet', () => {
     });
     await started;
 
-    expect(close).toHaveStyle({ backgroundColor: colors.nit.surface.onGlass });
+    expect(StyleSheet.flatten(directButtonSurface(close)!.props.style)).toMatchObject({
+      backgroundColor: colors.nit.surface.onGlass,
+    });
     jest.advanceTimersByTime(PRESSED_FEEDBACK_HOLD_MS - PRESSED_FEEDBACK_CHECKPOINT_MS);
     await holding;
-    expect(close).toHaveStyle({ backgroundColor: 'transparent' });
+    expect(StyleSheet.flatten(directButtonSurface(close)!.props.style)).toMatchObject({
+      backgroundColor: 'transparent',
+    });
   });
 
   it('closes when the user taps outside it', async () => {
