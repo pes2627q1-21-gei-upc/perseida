@@ -619,7 +619,7 @@ Només Android; iOS (APNs) és fora d'abast. No s'usa Expo Push Service: el toke
 
 Presentació i navegació dels avisos push que envia el backend ([[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; endpoints i tasca a [[api#Recordatoris d'esdeveniments (TG-75)]]). Només Android, com la resta del push ([[#Notificacions push i registre del dispositiu (TG-73)]]).
 
-- **Presentació (`features/notifications/reminderPresentation.ts`):** `configureReminderPresentation(t)` fixa el `setNotificationHandler` perquè **només els recordatoris** (`parseReminderPayload`) es mostrin també **amb l'app en primer pla** (banner, llista i so, sense *badge*); qualsevol altre push, com els del xat, manté el comportament d'abans (no es mostra en primer pla). A Android, crea el canal `event-reminders` (`REMINDER_CHANNEL_ID`) amb importància alta, patró de vibració suau i llum `colors.dia.accentGlow`. El nom i la descripció del canal estan traduïts (`notifications.reminders.channel` i `channelDescription`, ca/es/en) i es tornen a aplicar en canviar d'idioma. No llança mai: una notificació sense format és millor que una app trencada. El hook `useReminderPresentation()` es crida des del layout **arrel** en muntar-se, sense esperar la sessió: un avís que arriba amb l'app tancada o abans de l'inici de sessió ja troba el canal amb el seu nom, vibració i llum.
+- **Presentació (`features/notifications/reminderPresentation.ts`):** `configureReminderPresentation(t)` fixa el `setNotificationHandler` perquè els avisos que l'app sap obrir ([[#Tocar un avís (TG-75, TG-864)]]) es mostrin també **amb l'app en primer pla** (banner, llista i so, sense *badge*); qualsevol altre push, com els del xat, manté el comportament d'abans (no es mostra en primer pla). A Android, crea el canal `event-reminders` (`REMINDER_CHANNEL_ID`) amb importància alta, patró de vibració suau i llum `colors.dia.accentGlow`. El nom i la descripció del canal estan traduïts (`notifications.reminders.channel` i `channelDescription`, ca/es/en) i es tornen a aplicar en canviar d'idioma. No llança mai: una notificació sense format és millor que una app trencada. El hook `useReminderPresentation()` es crida des del layout **arrel** en muntar-se, sense esperar la sessió: un avís que arriba amb l'app tancada o abans de l'inici de sessió ja troba el canal amb el seu nom, vibració i llum.
 - **Canal per defecte i icona (`app.json`):** el connector `expo-notifications` rep `icon` (`assets/notification-icon.png`), `color` (`#5B5BF0`) i `defaultChannel: "event-reminders"`; el backend també envia el canal al missatge FCM ([[serveis-externs#FCM]]).
 - **Lectura del `data` (`reminderPayload.ts`):** `parseReminderPayload` només accepta `type === 'event_reminder'` amb un `event_id` de text no buit; qualsevol altre push (xat directe) o format erroni dona `null` i no navega. L'app no es refia mai del contingut d'una notificació.
 - **Toc (`useReminderNavigation(isReady)`, cridat des de `(app)/_layout.tsx`):** escolta `addNotificationResponseReceivedListener` (app oberta) i `getLastNotificationResponseAsync` (arrencada en fred) i fa `router.navigate({ pathname: '/map', params: { eventId } })` (no apila un mapa nou a cada avís). Fins que la sessió no és llesta no es llegeix ni s'escolta res: un toc primerenc espera. La mateixa notificació no es tracta dos cops, ni en tornar a muntar el layout (després de tractar-la es crida `clearLastNotificationResponse()`, perquè `getLastNotificationResponseAsync` la retornaria mentre visqui el procés).
@@ -643,17 +643,30 @@ Botó de la fitxa d'un esdeveniment (`EventSheet`) que lliura el `.ics` al calen
 - **Botó (`AddToCalendarButton`, hook `useAddToCalendar`):** mentre es prepara, mostra «Preparant...» i queda ocupat i desactivat (`accessibilityState`). Si falla, un missatge en *live region* i, si es pot reintentar, el botó «Torna-ho a provar», que no es desmunta mentre s'executa (WCAG 2.4.3); després d'un èxit no hi queda cap error. Textos `events.calendar.*` en ca/es/en.
 - **Per provar al dispositiu:** que el full de compartir llisti el calendari a Android no s'ha verificat; cal la *build* de desenvolupament o l'APK (no funciona a Expo Go amb tots els mòduls). iOS no es prova (no hi ha compte d'Apple).
 
-## Preferències de notificació (TG-74)
+## Preferències de notificació (TG-74, TG-864)
 
-> [!warning] Pendent de TG-864
-> El backend ja no desa la proximitat ([[0050-interruptors-per-tipus-d-avis-sense-proximitat]]); la pantalla descrita aquí encara la mostra fins a la PR de frontend (#880).
+Pantalla oculta `/notification-preferences` (a `HIDDEN_ROUTES`), oberta des de la targeta «Notificacions» del Perfil (`NotificationsCard`; el nom accessible porta el títol i la frase). No depèn que el dispositiu tingui push registrat ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Endpoint: `GET`/`PUT /api/users/me/notification-preferences`.
 
-Pantalla oculta `/notification-preferences` (a `HIDDEN_ROUTES`), oberta des del botó «Notificacions» del Perfil. No depèn que el dispositiu tingui push registrat ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Endpoint: `GET`/`PUT /api/users/me/notification-preferences`.
+- **Feature `features/notifications`:** `api/notificationPreferences.ts` (amb `withSession`; problem+json es converteix en `AppError`), hooks `useNotificationPreferences` i `useSaveNotificationPreferences` (en acabar bé posa la resposta a la memòria cau; **sense actualització optimista**) i `preferenceDraft.ts` (`hasUnsavedChanges`).
+- **«En què vols rebre avisos»:** interruptors d'esdeveniments, nous seguidors, vots a les fotos, imatge del dia i missatges privats. El d'esdeveniments no es desa: és encès mentre hi ha alguna categoria. En encendre'l es marquen les quatre categories i, si no hi ha cap antelació, «1 dia abans»; en treure l'última categoria s'apaga.
+- **«Quan t'avisem dels esdeveniments»:** antelacions amb `GelChip` a parts iguals; només es mostra amb els esdeveniments encesos.
+- **Sortir:** `TopBar` amb fletxa. Amb canvis sense desar, la fletxa i el botó enrere d'Android demanen confirmació (`ConfirmDialog`); descartar torna l'esborrany al que hi ha desat, perquè les pestanyes mantenen la pantalla muntada. El botó enrere del navegador no pregunta.
+- **Desar:** en acabar bé torna al perfil sense missatge; si falla, es queda a la pantalla amb l'error i l'esborrany.
+- **Interruptors:** com el d'«A prop meu» d'Esdeveniments, amb `hitSlop` i sense alçada forçada (al navegador sortien quadrats). `activeThumbColor` dona el color del polze encès a react-native-web.
+- La proximitat es va retirar ([[0050-interruptors-per-tipus-d-avis-sense-proximitat]]).
 
-- **Feature `features/notifications`:** `api/notificationPreferences.ts` (amb `withSession`; problem+json es converteix en `AppError`), hooks `useNotificationPreferences` i `useSaveNotificationPreferences` (en acabar bé posa la resposta a la memòria cau; **sense actualització optimista**) i `preferenceDraft.ts` (valors per defecte i `hasUnsavedChanges`).
-- **Pantalla:** un `Switch` per categoria (lunar, solar, pluja de meteors, llançament), antelacions amb `GelChip` (1 h, 1 d, 7 d; desactivades amb explicació si no hi ha cap categoria) i botó «Desa» actiu només si hi ha canvis. Guarda un esborrany local: en un error de desat no es perd res; «Desat» és una *live region* que s'amaga en canviar l'esborrany.
-- **Proximitat (`ProximityField`):** punt fix amb la ubicació actual (`useDeviceLocation`) i radi de 50, 100 o 500 km (100 per defecte); «Treu el filtre» posa els tres camps a `null`. Mai es mostren les coordenades. Si el permís es denega o la ubicació no és disponible, hi ha una explicació en una *live region* i es pot desar igualment sense filtre.
-- **Reutilització:** `useDeviceLocation` i el tipus `Position` són a `src/shared/location/` (abans a `events`; el fan servir `events`, `meeting-points` i `notifications`). `GelChip` accepta `disabled`.
+## Tocar un avís (TG-75, TG-864)
+
+`noticeRoute` (`features/notifications/noticePayload.ts`) llegeix el `data` del push sense confiar-hi; el que no reconeix no navega.
+
+| `type` | Destinació |
+|---|---|
+| `event_reminder` | `/map?eventId=` |
+| `new_follower` | `/users/[id]` |
+| `photo_vote` | `/map?eventId=`, a la fitxa de l'esdeveniment, on hi ha les fotos |
+| `daily_image` | `/apod` |
+
+`useReminderNavigation` fa servir aquestes destinacions, i aquests avisos també es mostren amb l'app oberta; els del xat no. Arriben pel canal d'Android per defecte, `event-reminders`.
 
 ## Distribució a Android (TG-329)
 
