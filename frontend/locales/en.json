@@ -1046,7 +1046,6 @@
     "retry": "Try again",
     "retryHint": "Reloads the preferences",
     "save": "Save",
-    "saved": "Preferences saved",
     "saving": "Saving…",
     "title": "Notifications",
     "unavailable": "We can't turn on notifications on this device right now.",
@@ -1056,6 +1055,12 @@
       "photoVotes": "Votes on your photos",
       "dailyImage": "Picture of the day",
       "directMessages": "Private messages"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "message": "Your changes will be lost.",
+      "keep": "Keep editing",
+      "discard": "Leave without saving"
     }
   },
   "reports": {

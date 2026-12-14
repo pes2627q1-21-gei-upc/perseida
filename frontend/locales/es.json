@@ -1046,7 +1046,6 @@
     "retry": "Volver a intentarlo",
     "retryHint": "Vuelve a cargar las preferencias",
     "save": "Guardar",
-    "saved": "Preferencias guardadas",
     "saving": "Guardando…",
     "title": "Notificaciones",
     "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo.",
@@ -1056,6 +1055,12 @@
       "photoVotes": "Votos a tus fotos",
       "dailyImage": "Imagen del día",
       "directMessages": "Mensajes privados"
+    },
+    "leave": {
+      "title": "¿Quieres salir sin guardar?",
+      "message": "Se perderán los cambios que has hecho.",
+      "keep": "Seguir editando",
+      "discard": "Salir sin guardar"
     }
   },
   "reports": {
