@@ -603,7 +603,9 @@ async def delete_post_comment(
             f"{_INVALID_TEXT} La imatge no és un JPEG, PNG o WebP vàlid "
             f"(`{INVALID_IMAGE}`)."
         ),
-        429: _RATE_LIMITED,
+        429: _problem(
+            f"{_RATE_LIMITED['description']} {_WRITE_RATE_LIMITED['description']}"
+        ),
         503: _problem(
             f"{_SESSION_ERRORS[503]['description']} No es pot desar la imatge "
             "(`MEDIA_UNAVAILABLE`)."
