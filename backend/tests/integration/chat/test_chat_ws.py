@@ -123,6 +123,9 @@ USERS_OF = text(
 DELETE_IDENTITIES = text(
     "DELETE FROM user_identities WHERE subject IN :subs"
 ).bindparams(bindparam("subs", expanding=True))
+DELETE_ACHIEVEMENTS = text(
+    "DELETE FROM user_achievements WHERE user_id IN :ids"
+).bindparams(bindparam("ids", expanding=True))
 DELETE_USERS = text("DELETE FROM users WHERE id IN :ids").bindparams(
     bindparam("ids", expanding=True)
 )
@@ -414,6 +417,7 @@ class Harness:
             ids = [row[0] for row in sql(USERS_OF, {"subs": self.subs})]
             sql(DELETE_IDENTITIES, {"subs": self.subs})
             if ids:
+                sql(DELETE_ACHIEVEMENTS, {"ids": ids})
                 sql(DELETE_USERS, {"ids": ids})
 
 
