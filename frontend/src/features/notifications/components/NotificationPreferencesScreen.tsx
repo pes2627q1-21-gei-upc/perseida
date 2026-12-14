@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import {
 } from '../../../shared/ui';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import type { NotificationPreferences } from '../api/notificationPreferences';
+import { useBrowserLeaveGuard } from '../hooks/useBrowserLeaveGuard';
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences';
 import { useSaveNotificationPreferences } from '../hooks/useSaveNotificationPreferences';
 import { hasUnsavedChanges } from '../preferenceDraft';
@@ -101,13 +102,20 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
   const leave = useLeave();
   const changed = hasUnsavedChanges(saved, draft);
 
+  const goBackRef = useRef<() => void>(() => {});
+  const release = useBrowserLeaveGuard(changed, () => goBackRef.current());
+
   const goBack = useCallback(() => {
     // The changes are already on their way: «leave without saving» could not stop them, and
     // the screen leaves by itself once they are saved.
     if (save.isPending) return;
     if (changed) setAsking(true);
-    else leave();
-  }, [changed, leave, save.isPending]);
+    else release(leave);
+  }, [changed, leave, release, save.isPending]);
+
+  useEffect(() => {
+    goBackRef.current = goBack;
+  }, [goBack]);
 
   useFocusEffect(
     useCallback(() => {
@@ -144,14 +152,14 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
   function discard() {
     setAsking(false);
     change(saved);
-    leave();
+    release(leave);
   }
 
   function submit() {
     save.mutate(draft, {
       onSuccess: (result) => {
         setDraft(result);
-        leave();
+        release(leave);
       },
     });
   }
