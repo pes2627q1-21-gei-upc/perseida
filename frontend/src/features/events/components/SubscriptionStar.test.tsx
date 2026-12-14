@@ -15,12 +15,13 @@ const PRESSED_HOLD_MS = 400;
 const PRESSED_CHECKPOINT_MS = 150;
 
 function directSurfaceOf(button: ReturnType<typeof screen.getByRole>) {
-  return screen
-    .root!.queryAll((node) =>
-      node.parent === button &&
-      (node.type === ReactNative.View || node.type === 'View' || node.type === 'RCTView'),
+  const surface = screen
+    .root!.queryAll(
+      (node) => node.parent === button && (node.type === 'View' || node.type === 'RCTView'),
     )
     .at(0);
+  if (!surface) throw new Error('SubscriptionStar must paint its inner View surface.');
+  return surface;
 }
 
 function pausedLongPressUser(onHoldStarted: () => void) {
@@ -77,8 +78,7 @@ describe('SubscriptionStar: native button surface (TG-866)', () => {
       minWidth: touch.min,
       minHeight: touch.min,
     });
-    expect(surface).toBeDefined();
-    expect(StyleSheet.flatten(surface!.props.style)).toMatchObject({
+    expect(StyleSheet.flatten(surface.props.style)).toMatchObject({
       minWidth: touch.min,
       minHeight: touch.min,
       borderRadius: expect.any(Number),
@@ -99,7 +99,6 @@ describe('SubscriptionStar: native button surface (TG-866)', () => {
     );
     const star = screen.getByRole('button', { name: NAME });
     const surface = directSurfaceOf(star);
-    expect(surface).toBeDefined();
     const background = () => StyleSheet.flatten(surface.props.style).backgroundColor;
 
     expect(background()).toBe('transparent');
@@ -123,8 +122,6 @@ describe('SubscriptionStar: native button surface (TG-866)', () => {
     );
     const star = screen.getByRole('button', { name: NAME, disabled: true });
     const surface = directSurfaceOf(star);
-    expect(surface).toBeDefined();
-
     expect(StyleSheet.flatten(surface.props.style).opacity).toBe(0.5);
     await fireEvent.press(star);
     expect(onPress).not.toHaveBeenCalled();
