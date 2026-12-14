@@ -128,12 +128,24 @@ describe('MapControls', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('sits above the home indicator, between the side margins', async () => {
+  it('sits above the home indicator and fills the side margins', async () => {
     await renderControls();
 
     const bar = StyleSheet.flatten(screen.getByTestId('map-controls').props.style);
-    expect(bar).toMatchObject({ paddingBottom: 34 + 8, paddingLeft: 4 + 16, paddingRight: 6 + 16 });
+    expect(bar).toMatchObject({ paddingBottom: 34 + 8, paddingLeft: 0, paddingRight: 0 });
     expect(bar.position).toBeUndefined();
+    expect(
+      StyleSheet.flatten(screen.getByTestId('map-controls-content').props.style),
+    ).toMatchObject({ paddingLeft: 4, paddingRight: 6 });
+  });
+
+  it('TG-867 scrolls expanded controls within a viewport-sized panel', async () => {
+    await renderControls();
+    await fireEvent.press(screen.getByRole('button', { name: 'Filtres' }));
+
+    const scroll = screen.getByTestId('map-advanced-filters-scroll');
+    expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBeGreaterThan(0);
+    expect(scroll.props.scrollEnabled).not.toBe(false);
   });
 
   it.each([

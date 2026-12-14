@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -12,7 +12,10 @@ import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__moc
 import MapScreen from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
 import { touch } from '../../../shared/theme';
+import { eventKeys } from '../hooks/useEvents';
+import { buildLeafletHtml } from './leafletHtml';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
+import { outingKeys } from '../../outings/hooks/useOutings';
 import { describeOuting } from '../../outings/formatOuting';
 
 const mockRouter = {
@@ -54,6 +57,11 @@ jest.mock('react-native-webview', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { WebView: (props: object) => createElement(View, props) };
+});
+
+jest.mock('./leafletHtml', () => {
+  const actual = jest.requireActual<typeof import('./leafletHtml')>('./leafletHtml');
+  return { ...actual, buildLeafletHtml: jest.fn(actual.buildLeafletHtml) };
 });
 
 jest.mock('expo-location', () => ({
@@ -629,6 +637,18 @@ describe('Events map screen', () => {
     ).toBe(i18n.t('events.retryHint'));
   });
 
+  it('TG-867 announces subscription errors on iOS when the advanced panel is open', async () => {
+    jest.restoreAllMocks();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockEventsApi({ subscriptions: () => problemResponse(500, 'INTERNAL_ERROR') });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    const subscriptionAlert = await screen.findByRole('alert');
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(subscriptionAlert.props.children));
+  });
+
   it('TG-867 retries subscriptions and enables Favorites after they load', async () => {
     jest.restoreAllMocks();
     let subscriptionCalls = 0;
@@ -689,6 +709,63 @@ describe('Events map screen', () => {
 
     expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
     expect(screen.getByText('Inici')).toBeTruthy();
+  });
+
+  it('TG-867 does not rebuild the Leaflet page when a marker opens its summary', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    const buildHtml = jest.mocked(buildLeafletHtml);
+    buildHtml.mockClear();
+
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
+    );
+
+    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(buildHtml).not.toHaveBeenCalled();
+  });
+
+  it('TG-867 resolves the selected event from refreshed data by id', async () => {
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
+    );
+    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+
+    await act(() => {
+      client.setQueryData(eventKeys.upcoming(30), [{ ...launchEvent, title: 'Updated launch' }]);
+    });
+
+    expect(await screen.findByRole('header', { name: 'Updated launch' })).toBeTruthy();
+  });
+
+  it('TG-867 resolves the selected outing from refreshed data by id', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ outings: () => jsonResponse(outingPage([myOuting])) });
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(myOuting.id));
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: myOuting.id }) } }),
+    );
+    expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
+
+    await act(() => {
+      client.setQueryData(outingKeys.list({}), {
+        pages: [outingPage([{ ...myOuting, title: 'Updated outing' }])],
+        pageParams: [undefined],
+      });
+    });
+
+    expect(await screen.findByRole('header', { name: 'Updated outing' })).toBeTruthy();
   });
 
   it('opens the outings of the event from its summary (TG-629)', async () => {
