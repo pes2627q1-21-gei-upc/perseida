@@ -79,6 +79,10 @@ COUNT_ANSWERS = text(
 )
 CLEAN_ROLLBACK_USERS = (
     text(
+        "DELETE FROM user_achievements WHERE user_id IN"
+        " (SELECT id FROM users WHERE email LIKE :prefix)"
+    ),
+    text(
         "DELETE FROM quiz_answers WHERE user_id IN"
         " (SELECT id FROM users WHERE email LIKE :prefix)"
     ),
