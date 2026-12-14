@@ -126,7 +126,7 @@ describe('OutingDetail, taking part in the outing (TG-668)', () => {
       const membership = await renderDetail(joined);
 
       const button = screen.getByRole('button', { name: 'Calendari: afegeix la sortida' });
-      expect(within(button).getByTestId(/^phosphor-react-native-calendar-dots-/)).toBeOnTheScreen();
+      expect(within(button).getByTestId('calendar-grid-icon')).toBeOnTheScreen();
       await fireEvent.press(button);
 
       expect(membership.onAddToCalendar).toHaveBeenCalledTimes(1);

@@ -84,7 +84,11 @@ describe('OutingDetail', () => {
         /^phosphor-react-native-trash-/,
       ),
     ).toBeOnTheScreen();
-    expect(bar.getByTestId('outing-actions-divider')).toBeOnTheScreen();
+    // A soft greyish blue, not the dark colour of the text.
+    expect(bar.getByTestId('outing-actions-divider')).toHaveStyle({
+      backgroundColor: colors.dia.gel.body[0],
+      opacity: 0.3,
+    });
     expect(bar.getByText('Esborra')).toHaveStyle({ color: colors.dia.state.danger });
     expect(bar.getByText('Edita')).toHaveStyle({ color: colors.dia.text.primary });
   });
