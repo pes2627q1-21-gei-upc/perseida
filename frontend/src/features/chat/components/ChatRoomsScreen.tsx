@@ -56,8 +56,11 @@ export function ChatRoomsScreen() {
       ? conversations.data.map((row) => conversationEntry(t, row, me.id))
       : undefined;
   // The private chats are waited for, so the rows do not move once on screen; if they cannot be
-  // read the rooms are listed without them, under the alert.
-  const directsSettled = directs ?? (conversations.error || currentUser.error ? [] : undefined);
+  // read the rooms are listed without them, under the alert. It is remembered: a query without
+  // data loses its error while it is asked again, and the rooms must not go away meanwhile.
+  const [directsFailed, setDirectsFailed] = useState(false);
+  if (!directsFailed && (conversations.error || currentUser.error)) setDirectsFailed(true);
+  const directsSettled = directs ?? (directsFailed ? [] : undefined);
   const entries =
     subscriptions.data && rooms.data && directsSettled
       ? buildChatList(buildRoomList(subscriptions.data, rooms.data, outings), directsSettled)
