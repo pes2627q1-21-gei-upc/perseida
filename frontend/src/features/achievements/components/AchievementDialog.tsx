@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +9,7 @@ import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import type { Achievement } from '../api/getMyAchievements';
 import { recordAchievementShare } from '../api/recordAchievementShare';
+import { achievementKeys } from '../hooks/useMyAchievements';
 import { shareAchievement } from '../share/shareAchievement';
 import { CATEGORY_ICONS } from './categoryIcons';
 import { useAchievementDescription } from './useAchievementDescription';
@@ -59,6 +61,7 @@ function DialogContent({
   const styles = createStyles(theme);
   const achievementName = useAchievementName();
   const achievementDescription = useAchievementDescription();
+  const client = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);
   const CategoryIcon = CATEGORY_ICONS[achievement.category];
@@ -71,7 +74,11 @@ function DialogContent({
     setSharing(true);
     setFailed(false);
     try {
-      await shareAchievement(name, t, () => recordAchievementShare(achievement.code));
+      // Once recorded, the achievements are read again: the profile behind stays mounted (TG-862).
+      await shareAchievement(name, t, async () => {
+        await recordAchievementShare(achievement.code);
+        await client.invalidateQueries({ queryKey: achievementKeys.mine() });
+      });
     } catch {
       // shareAchievement only throws SHARE_FAILED; closing the menu is not an error.
       setFailed(true);
