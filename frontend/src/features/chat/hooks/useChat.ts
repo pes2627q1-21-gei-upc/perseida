@@ -9,21 +9,19 @@ import {
   listRooms,
   type RoomKind,
 } from '../api/chat';
+import { chatKeys } from '../keys';
+import { useLiveInvalidation } from './useLiveInvalidation';
 
-export const chatKeys = {
-  all: ['chat'] as const,
-  rooms: ['chat', 'rooms'] as const,
-  room: (id: string) => [...chatKeys.all, 'room', id] as const,
-  messages: (eventId: string) => [...chatKeys.all, 'messages', eventId] as const,
-};
+export { chatKeys };
 
 // One retry, and only when the error is transient (network, 408, 429, 5xx).
 function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
   return failureCount < 1 && error.retryable;
 }
 
-/** Rooms of the user, with their last message. Online only. */
+/** Rooms of the user, with their last message, read again when one has activity. Online only. */
 export function useRooms() {
+  useLiveInvalidation('chat.activity', chatKeys.rooms);
   return offlineAware(
     useQuery<ChatRoom[], AppError>({
       queryKey: chatKeys.rooms,

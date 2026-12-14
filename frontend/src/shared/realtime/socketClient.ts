@@ -199,8 +199,8 @@ function armDeadTimer(): void {
   }, DEAD_AFTER_MS);
 }
 
-/** The frames of the user's private channel, without `id` or room (TG-65, TG-81). */
-const PRIVATE_FRAMES = new Set(['dm.message', 'dm.typing', 'moderation.status']);
+/** The frames of the user's private channel, without `id` or room (TG-65, TG-81, TG-865). */
+const PRIVATE_FRAMES = new Set(['dm.message', 'dm.typing', 'moderation.status', 'chat.activity']);
 
 function handleFrame(data: unknown): void {
   let frame: ServerFrame;
