@@ -46,7 +46,7 @@ function DetailRow({
   const { colors, spacing, typography } = useTheme();
   return (
     <View testID={testID} style={{ gap: spacing.xs }}>
-      <Text style={[typography.caption, { color: colors.text.secondary }]}>{label}</Text>
+      <Text style={[typography.caption, { color: colors.text.primary }]}>{label}</Text>
       <View style={styles.value}>
         <UserName
           userId={userId}
@@ -72,7 +72,7 @@ export function OutingDetail({ outing, isAuthor, onEdit, onDelete, membership }:
   const participant = Boolean(membership && outing.is_participant);
 
   return (
-    <GlassPanel>
+    <GlassPanel action>
       <View style={{ gap: spacing.md }}>
         <Text
           accessibilityRole="header"

@@ -178,7 +178,7 @@ Rutes `/(app)/outings` (les meves) i `/(app)/outings?eventId=` (les d'un esdeven
 - **Vidre tenyit:** els dos panells de crear usen `GlassPanel` amb `action` (`surface.glassAction`, vora `gel.rim`), tan opac com el vidre del tema, per distingir-se de les targetes.
 - **Formularis:** el layout de pestanyes manté muntades les pantalles de crear i editar; `useVisit` remunta `OutingForm` cada cop que s'hi torna, perquè no conservi el que s'havia escrit abans.
 - **Amb sortides**, la llista s'encapçala amb `NewOutingBar`: una barra de vidre, polsable sencera, amb «Crea una sortida» i un cercle amb `+`. Es desplaça amb la llista (capçalera de `OutingList`) i substitueix el botó del peu.
-- **Detall (TG-908):** `OutingDetail` és una sola `GlassPanel`. «Lloc» porta l'adreça i, a sota, les coordenades. Les accions són a `OutingActionBar` (icona i nom curt, amb `QuietButton` `stacked`): xat, sortir, editar i esborrar, aquesta separada i en `state.danger`. La barra va sobre `surface.glassSolid` perquè el vermell no arriba a 4,5:1 sobre el vidre translúcid de `posta`. Qui no hi participa conserva el botó de gel per apuntar-s'hi.
+- **Detall (TG-908):** `OutingDetail` és una sola `GlassPanel` amb `action` (vidre tenyit, perquè la barra clara hi destaqui), amb les etiquetes en `text.primary`. «Lloc» porta l'adreça i, a sota, les coordenades. Les accions són a `OutingActionBar` (icona i nom curt, amb `QuietButton` `stacked`): xat, sortir, editar i esborrar, aquesta separada i en `state.danger`. La barra va sobre `surface.glassSolid` perquè el vermell no arriba a 4,5:1 sobre el vidre translúcid de `posta`. Qui no hi participa conserva el botó de gel per apuntar-s'hi.
 
 ## Punts de trobada (TG-352)
 

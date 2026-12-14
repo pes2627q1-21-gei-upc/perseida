@@ -1,4 +1,4 @@
-import { ChatsCircle, PencilSimple, SignOut, Trash } from 'phosphor-react-native';
+import { Chats, PencilSimple, SignOut, Trash } from 'phosphor-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
@@ -25,6 +25,7 @@ export function OutingActionBar({ onOpenChat, onLeave, leaving, onEdit, onDelete
   const theme = useTheme();
   const { colors, iconSizes } = theme;
   const styles = createStyles(theme);
+  // The line weight of the navigation bar, and `Chats` is the drawing of its chats tab.
   const icon = { size: iconSizes.lg, color: colors.text.primary };
 
   return (
@@ -34,7 +35,7 @@ export function OutingActionBar({ onOpenChat, onLeave, leaving, onEdit, onDelete
           stacked
           label={t('outings.detail.chatShort')}
           accessibilityLabel={t('outings.detail.chat')}
-          icon={<ChatsCircle {...icon} />}
+          icon={<Chats {...icon} />}
           onPress={onOpenChat}
         />
       ) : null}
@@ -63,7 +64,7 @@ export function OutingActionBar({ onOpenChat, onLeave, leaving, onEdit, onDelete
             stacked
             danger
             label={t('outings.detail.delete')}
-            icon={<Trash size={iconSizes.lg} color={colors.state.danger} />}
+            icon={<Trash {...icon} color={colors.state.danger} />}
             onPress={onDelete}
           />
         </>

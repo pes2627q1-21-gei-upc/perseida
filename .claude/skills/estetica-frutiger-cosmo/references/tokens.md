@@ -14,7 +14,7 @@ Estat dels valors: **acordats** amb la persona el 2026-10-13, llevat dels marcat
 | `surface.onGlass` (capa damunt d'un panell de vidre: botó premut, camp, xip; TG-650) | `rgba(255,255,255,.78)` | `rgba(10,20,48,.62)` | `rgba(255,255,255,.12)` | `rgba(255,107,94,.10)` |
 | `surface.glassSolid` (fallback opac, sense blur) | `#F4FBFE` | `#1B2350` | `#22305F` | `#3A141A` |
 | `surface.glassBorder` | `rgba(255,255,255,.65)` | `rgba(255,255,255,.28)` | `rgba(255,255,255,.28)` | `rgba(255,140,125,.30)` |
-| `surface.glassAction` (vidre tenyit dels panells que conviden a crear, TG-868; vora `gel.rim`) | `rgba(120,200,240,.75)` | `rgba(20,56,120,.72)` | `rgba(20,64,128,.80)` | `rgba(70,12,16,.80)` |
+| `surface.glassAction` (vidre tenyit dels panells que conviden a crear i de la targeta del detall d'una sortida, TG-868; vora `gel.rim`. A sobre, només `text.primary`: `secondary` i `brand` no arriben a 4,5:1) | `rgba(120,200,240,.75)` | `rgba(20,56,120,.72)` | `rgba(20,64,128,.80)` | `rgba(70,12,16,.80)` |
 | `surface.scrim` (vel darrere d'un diàleg: enfosqueix, no il·lumina) | `rgba(2,5,16,.55)` | `rgba(2,5,16,.55)` | `rgba(2,5,16,.55)` | `rgba(16,0,0,.6)` (sense blau) |
 | `text.primary` | `#10223F` | `#EAF4FF` | `#EAF4FF` | `#FFB3A7` |
 | `text.secondary` | `#3A4F6E` | `#B4C6E6` | `#B4C6E6` | `#E08A7E` |
