@@ -89,6 +89,7 @@ class PostService:
         ``client_id`` the author already used returns the post created the first time
         (TG-66), without storing another one.
         """
+        await self._check_write_rate(author.id)
         if image is not None and len(image) > POST_IMAGE_MAX_BYTES:
             raise PayloadTooLargeError(
                 IMAGE_TOO_LARGE,

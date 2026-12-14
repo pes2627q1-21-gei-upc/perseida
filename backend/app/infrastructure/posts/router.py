@@ -93,11 +93,13 @@ _RATE_LIMITED = _problem(
     "clients (comptador compartit), amb una ràfega de 100. La capçalera "
     "`Retry-After` indica quants segons cal esperar."
 )
-# Sent by the API (TG-645): per-user limit on editing, deleting, and commenting.
+# Sent by the API (TG-645, TG-859): per-user limit on creating/editing/deleting
+# posts and on likes/comments (separate counters per group).
 _WRITE_RATE_LIMITED = _problem(
-    "Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per "
-    "usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i "
-    "`POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`)."
+    "Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per "
+    "usuària cada 60 s en creació/edició/esborrat de publicacions o en "
+    "m'agrada/comentaris (quotes separades; configurable amb "
+    "`POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`)."
 )
 _INVALID_TEXT = (
     f"Text buit (`{POST_TEXT_EMPTY}`), de més de {POST_MAX_LENGTH} caràcters "
@@ -349,6 +351,7 @@ async def _read_new_feed_post(
             f"{_INVALID_TEXT} La imatge no és un JPEG, PNG o WebP vàlid "
             f"(`{INVALID_IMAGE}`)."
         ),
+        429: _WRITE_RATE_LIMITED,
         503: _problem(
             f"{_SESSION_ERRORS[503]['description']} No es pot desar la imatge "
             "(`MEDIA_UNAVAILABLE`)."

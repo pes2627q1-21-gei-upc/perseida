@@ -545,7 +545,11 @@
     "STORY_NOT_FOUND": "Esta foto ya no está disponible.",
     "MODERATION_REVIEW_CONFLICT": "Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado.",
     "MODERATION_REVIEW_NOT_FOUND": "Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista.",
-    "POST_REJECTED": "Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla."
+    "POST_REJECTED": "Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla.",
+    "COMMENT_NOT_FOUND": "Este comentario ya no existe.",
+    "COMMENT_FORBIDDEN": "Solo quien ha escrito este comentario puede borrarlo.",
+    "COMMENT_TEXT_EMPTY": "Escribe algo antes de comentar.",
+    "COMMENT_TEXT_TOO_LONG": "El comentario puede tener como máximo 500 caracteres."
   },
   "events": {
     "category": {

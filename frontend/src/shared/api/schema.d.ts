@@ -7087,6 +7087,15 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
@@ -7154,7 +7163,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -7230,7 +7239,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -7391,7 +7400,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -7466,7 +7475,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -7756,7 +7765,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -7856,7 +7865,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;

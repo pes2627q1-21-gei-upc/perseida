@@ -67,7 +67,7 @@ def get_post_interaction_service(
             state.redis,
             settings.posts_write_rate_limit,
             settings.posts_write_rate_limit_window_seconds,
-            key_prefix="posts",
+            key_prefix="post_interactions",
         ),
     )
 

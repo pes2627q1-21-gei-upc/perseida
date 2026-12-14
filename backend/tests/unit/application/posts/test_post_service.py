@@ -557,16 +557,19 @@ async def test_tg645_limiter_unavailable_fails_open_with_a_warning(
     assert len(warnings) == 2
 
 
-async def test_tg645_create_and_list_do_not_use_the_limiter(
-    service: PostService, limiter: FakeRateLimiter
+async def test_tg645_list_reads_do_not_use_the_limiter(
+    service: PostService, post_repo: FakePostRepository, limiter: FakeRateLimiter
 ) -> None:
-    # TG-645: el límit només aplica a PATCH i DELETE
+    # TG-645 / TG-859: el límit aplica a les escriptures (POST/PATCH/DELETE),
+    # mai a les lectures (list_posts, list_feed).
+    await post_repo.create(Post.create(event_id=EVENT_ID, author=AUTHOR, text="Hola"))
     limiter.allowed = False
 
-    await service.create_post(event_id=EVENT_ID, author=AUTHOR, text="Hola")
-    page = await service.list_posts(event_id=EVENT_ID, reader_id=AUTHOR_ID)
+    event_page = await service.list_posts(event_id=EVENT_ID, reader_id=AUTHOR_ID)
+    feed_page = await service.list_feed(reader_id=AUTHOR_ID)
 
-    assert len(page.posts) == 1
+    assert len(event_page.posts) == 1
+    assert len(feed_page.posts) == 1
     assert limiter.hits == []
 
 

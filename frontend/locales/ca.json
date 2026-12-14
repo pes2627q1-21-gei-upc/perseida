@@ -545,7 +545,11 @@
     "STORY_NOT_FOUND": "Aquesta foto ja no està disponible.",
     "MODERATION_REVIEW_CONFLICT": "Aquest contingut ja no està pendent de revisió: s'ha resolt, esborrat o editat.",
     "MODERATION_REVIEW_NOT_FOUND": "Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista.",
-    "POST_REJECTED": "Aquesta publicació s'ha rebutjat i no es pot editar; només la pots esborrar."
+    "POST_REJECTED": "Aquesta publicació s'ha rebutjat i no es pot editar; només la pots esborrar.",
+    "COMMENT_NOT_FOUND": "Aquest comentari ja no existeix.",
+    "COMMENT_FORBIDDEN": "Només qui ha escrit aquest comentari el pot esborrar.",
+    "COMMENT_TEXT_EMPTY": "Escriu alguna cosa abans de comentar.",
+    "COMMENT_TEXT_TOO_LONG": "El comentari pot tenir com a màxim 500 caràcters."
   },
   "events": {
     "category": {

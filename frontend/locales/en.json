@@ -545,7 +545,11 @@
     "STORY_NOT_FOUND": "This photo is no longer available.",
     "MODERATION_REVIEW_CONFLICT": "This content is no longer awaiting review: it was resolved, deleted or edited.",
     "MODERATION_REVIEW_NOT_FOUND": "This content is no longer in the review queue. Reload the list.",
-    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it."
+    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it.",
+    "COMMENT_NOT_FOUND": "This comment no longer exists.",
+    "COMMENT_FORBIDDEN": "Only the person who wrote this comment can delete it.",
+    "COMMENT_TEXT_EMPTY": "Write something before commenting.",
+    "COMMENT_TEXT_TOO_LONG": "The comment can be at most 500 characters long."
   },
   "events": {
     "category": {
