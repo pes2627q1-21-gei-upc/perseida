@@ -177,7 +177,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreferences }) {
                 onChange={toggleEvents}
               />
               {eventsOn && (
-                <View style={styles.nested}>
+                <View testID="event-categories" style={styles.nested}>
                   {CATEGORIES.map((name) => (
                     <SwitchRow
                       key={name}
@@ -302,7 +302,7 @@ function createStyles({ colors, spacing, typography, touch }: Theme) {
     rowLabel: { ...typography.body, color: colors.text.primary, flex: 1 },
     chips: { flexDirection: 'row', gap: spacing.sm },
     chip: { flex: 1 },
-    nested: { gap: spacing.sm, paddingLeft: spacing.lg },
+    nested: { gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.lg },
     hint: { ...typography.caption, color: colors.text.secondary },
     error: { ...typography.body, color: colors.text.primary, textAlign: 'center' },
   });
