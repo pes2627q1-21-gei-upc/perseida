@@ -34,9 +34,10 @@ Cap decisió tècnica nova. S'han enllaçat les polítiques existents i document
 
 ## Pendent / següents passos
 
-- [ ] Revisar la PR, aprovar-la i fusionar-la segons GitFlow.
+- [ ] Revisar i aprovar la [PR #330](https://github.com/pes2627q1-21-gei-upc/perseida/pull/330), esperar CI verda i fusionar-la segons GitFlow.
 
 ## US de Taiga
 
 - TG-916
 - Subtasques de Taiga: TG-917, TG-918, TG-919, TG-920, TG-921 i TG-922.
+- La US i les sis subtasques estan a `Ready for test`; la US apareix sense sprint assignat, tot i que les subtasques són a Sprint 3.
