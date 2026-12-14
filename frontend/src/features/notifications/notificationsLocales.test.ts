@@ -28,6 +28,7 @@ const KEYS = [
   'retry',
   'retryHint',
   'profileButton',
+  'profileDescription',
   // TG-880: one switch for each kind of notice.
   'switches.events',
   'switches.newFollowers',
@@ -106,6 +107,14 @@ describe('texts of the notification preferences (TG-74)', () => {
     ['en', en, 'Notifications'],
   ])('%s has the text of the profile button', (_l, locale, name) => {
     expect(text(locale, 'profileButton')).toBe(name);
+  });
+
+  it.each([
+    ['ca', ca, 'Tria què vols rebre i quan'],
+    ['es', es, 'Elige qué quieres recibir y cuándo'],
+    ['en', en, 'Choose what you get and when'],
+  ])('TG-882 %s says what the card of the profile is for', (_l, locale, description) => {
+    expect(text(locale, 'profileDescription')).toBe(description);
   });
 
   it.each([

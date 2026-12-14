@@ -10,7 +10,7 @@ import * as tokenStorage from '../../auth/tokenStorage';
 import { useNotificationPreferences } from '../../notifications/hooks/useNotificationPreferences';
 import { useSaveNotificationPreferences } from '../../notifications/hooks/useSaveNotificationPreferences';
 
-// TG-74 (task TG-677): with the real router, the «Notificacions» button of the profile reaches
+// TG-74 (task TG-677): with the real router, the «Notificacions» card of the profile reaches
 // the screen of the preferences, and the route only renders that screen.
 jest.mock('../../notifications/hooks/useNotificationPreferences');
 jest.mock('../../notifications/hooks/useSaveNotificationPreferences');
@@ -81,7 +81,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('Route of the notification preferences (TG-74)', () => {
-  it('TG-74 the «Notificacions» button of the profile opens the preferences screen', async () => {
+  it('TG-74 the «Notificacions» card of the profile opens the preferences screen', async () => {
     const app = await renderRouter(
       {
         '(app)/profile': withProviders(ProfileRoute),
@@ -90,7 +90,7 @@ describe('Route of the notification preferences (TG-74)', () => {
       { initialUrl: '/profile' },
     );
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Notificacions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Notificacions/ }));
 
     expect(app.getPathname()).toBe('/notification-preferences');
     expect(await screen.findByRole('switch', { name: 'Pluja de meteors' })).toBeOnTheScreen();
@@ -114,7 +114,7 @@ describe('Route of the notification preferences (TG-74)', () => {
       },
       { initialUrl: '/profile' },
     );
-    await fireEvent.press(await screen.findByRole('button', { name: 'Notificacions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Notificacions/ }));
     return app;
   };
 

@@ -82,14 +82,31 @@ afterEach(() => {
   mockPush.mockClear();
 });
 
-describe('ProfileScreen notifications button (TG-74)', () => {
-  it('TG-74 opens the notification preferences from the «Notificacions» button', async () => {
+describe('ProfileScreen notifications card (TG-74, TG-882)', () => {
+  const DESCRIPTION = 'Tria què vols rebre i quan';
+  // Title and description in the name, so the browser reads both too.
+  const card = () => screen.findByRole('button', { name: `Notificacions. ${DESCRIPTION}` });
+
+  beforeEach(() => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+  });
+
+  it('TG-74 opens the notification preferences from the «Notificacions» card', async () => {
     await renderProfile();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Notificacions' }));
+    await fireEvent.press(await card());
 
     expect(mockPush).toHaveBeenCalledWith('/notification-preferences');
+  });
+
+  it('TG-882 is a card with its title and what it is for, all of it pressable', async () => {
+    await renderProfile();
+
+    const pressable = await card();
+
+    expect(within(pressable).getByText('Notificacions')).toBeOnTheScreen();
+    expect(within(pressable).getByText(DESCRIPTION)).toBeOnTheScreen();
+    expect(pressable).toHaveStyle({ minHeight: 48 });
   });
 });
 
