@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import {
   AccessibilityInfo,
+  Dimensions,
   Platform,
   type StyleProp,
   StyleSheet,
@@ -13,6 +14,7 @@ import i18n from '../../../shared/i18n';
 import { colors, focusRingShadow } from '../../../shared/theme';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { LanguageMenu } from './LanguageMenu';
+import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 
 // SecureStore is native: an in-memory map stands in for the device storage.
 jest.mock('expo-secure-store', () => {
@@ -23,6 +25,8 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
   };
 });
+
+jest.mock('../../../shared/a11y/moveFocusTo', () => ({ moveFocusTo: jest.fn() }));
 
 let queryClient: QueryClient;
 
@@ -493,5 +497,64 @@ describe('LanguageMenu closes on a touch anywhere (TG-863)', () => {
     await fireEvent(screen.getByLabelText('Idioma'), 'accessibilityEscape');
 
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+});
+
+describe('LanguageMenu modal and keyboard (TG-863 review)', () => {
+  beforeEach(() => jest.mocked(moveFocusTo).mockClear());
+  const backdrop = () => screen.getByTestId('language-menu-backdrop');
+
+  // react-native-web gives every Pressable tabIndex 0, and the focus trap of the modal focuses
+  // the first element that takes it: the backdrop is out of the keyboard and after the list.
+  it('TG-863: the backdrop takes no keyboard focus and comes after the list', async () => {
+    await renderMenu();
+    await openMenu();
+
+    expect(backdrop().props.focusable).toBe(false);
+    expect(backdrop().props.tabIndex).toBe(-1);
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn.indexOf('English')).toBeLessThan(drawn.indexOf('language-menu-backdrop'));
+    expect(flat(screen.getByLabelText('Idioma').props.style).zIndex).toBeGreaterThan(0);
+  });
+
+  it('TG-863: on the web the dialog of the modal has a name', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const realDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { addEventListener: jest.fn(), removeEventListener: jest.fn() },
+    });
+
+    await renderMenu();
+    await openMenu();
+    expect(screen.getByTestId('language-menu-modal').props['aria-label']).toBe('Idioma');
+
+    await fireEvent.press(backdrop());
+    // The focus trap of the modal already gives the focus back on the web.
+    expect(moveFocusTo).not.toHaveBeenCalled();
+
+    if (realDocument) Object.defineProperty(globalThis, 'document', realDocument);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+
+  it('TG-863: closing gives the screen reader focus back to the button', async () => {
+    await renderMenu();
+    expect(moveFocusTo).not.toHaveBeenCalled();
+    await openMenu();
+
+    await fireEvent.press(backdrop());
+
+    expect(moveFocusTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-863: the list closes if the width of the window changes, as it would be misplaced', async () => {
+    const window = Dimensions.get('window');
+    await renderMenu();
+    await openMenu();
+
+    await act(async () => Dimensions.set({ window: { ...window, width: window.width + 100 } }));
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    await act(async () => Dimensions.set({ window }));
   });
 });
