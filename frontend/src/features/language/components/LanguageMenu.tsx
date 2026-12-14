@@ -18,6 +18,7 @@ import {
   type Language,
   SUPPORTED_LANGUAGES,
 } from '../../../shared/i18n';
+import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { focusRingShadow, type Theme, useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { useChangeLanguage } from '../hooks/useChangeLanguage';
@@ -47,6 +48,24 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
   const close = () => setOpen(false);
+
+  // A measure is only good for the width it was taken at (rotation, resized window). Adjusted
+  // while rendering, not in an effect, so the misplaced list is never drawn.
+  const [lastWidth, setLastWidth] = useState(width);
+  if (width !== lastWidth) {
+    setLastWidth(width);
+    setOpen(false);
+  }
+
+  // Back to the button when the list closes, or the screen reader starts again from the top.
+  // On the web the focus trap of the modal already does it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open && Platform.OS !== 'web' && buttonRef.current) {
+      moveFocusTo(buttonRef.current);
+    }
+    wasOpen.current = open;
+  }, [open]);
 
   const current: Language = isLanguage(i18n.language) ? i18n.language : DEFAULT_LANGUAGE;
   const code = current.toUpperCase();
@@ -127,16 +146,9 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
           // Stryker disable next-line BooleanLiteral: Android window flag, so the measure fits.
           statusBarTranslucent
           onRequestClose={close}
+          // On the web the modal is a dialog, and a dialog has a name (WCAG 4.1.2).
+          {...(Platform.OS === 'web' && { 'aria-label': t('profile.languageMenu.title') })}
         >
-          {/* Only for the pointer: the keyboard has Escape, Android its back button and
-              VoiceOver its escape gesture. */}
-          <Pressable
-            testID="language-menu-backdrop"
-            accessible={false}
-            focusable={false}
-            onPress={close}
-            style={StyleSheet.absoluteFill}
-          />
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={t('profile.languageMenu.title')}
@@ -170,6 +182,17 @@ export function LanguageMenu({ placement = 'card' }: { placement?: 'card' | 'inl
               );
             })}
           </View>
+          {/* Only for the pointer: the keyboard has Escape, Android its back button and
+              VoiceOver its escape gesture. After the list, so the focus trap of the web does not
+              start here. */}
+          <Pressable
+            testID="language-menu-backdrop"
+            accessible={false}
+            focusable={false}
+            tabIndex={-1}
+            onPress={close}
+            style={StyleSheet.absoluteFill}
+          />
         </Modal>
       )}
 
@@ -228,12 +251,17 @@ function createStyles({ colors, radii, spacing, typography, touch }: Theme) {
       alignItems: 'flex-end',
       gap: spacing.xs,
     },
-    // In the flow of the row; it is the frame the floating list hangs from. Over its siblings:
-    // at 360 px the sign-out button wraps under it and would cover the open list.
+    // In the flow of the row; it is the frame the status texts hang from. Over its siblings:
+    // at 360 px the sign-out button wraps under it and would cover them.
     rootInline: { alignItems: 'flex-end', zIndex: 1 },
-    // Under the button, over the page; the list above the status texts.
     // Over the whole screen; top and right are replaced by the place of the button once measured.
-    floatingList: { position: 'absolute', top: touch.min + spacing.xs, right: spacing.md },
+    // Over the backdrop, which comes after it.
+    floatingList: {
+      position: 'absolute',
+      top: touch.min + spacing.xs,
+      right: spacing.md,
+      zIndex: 1,
+    },
     floatingStatuses: {
       position: 'absolute',
       top: touch.min + spacing.xs,
