@@ -1,9 +1,10 @@
-import { CalendarDots, Chats, NotePencil, SignOut, Trash } from 'phosphor-react-native';
+import { Chats, NotePencil, SignOut, Trash } from 'phosphor-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
+import { CalendarGridIcon } from './CalendarGridIcon';
 
 interface Props {
   /** Only for who takes part: the chat of the outing. */
@@ -55,7 +56,7 @@ export function OutingActionBar({
           stacked
           label={t('outings.detail.calendarShort')}
           accessibilityLabel={t('outings.detail.calendar')}
-          icon={<CalendarDots {...icon} />}
+          icon={<CalendarGridIcon {...icon} />}
           onPress={onAddToCalendar}
           busy={addingToCalendar}
         />
@@ -109,7 +110,12 @@ function createStyles({ colors, radii, spacing }: Theme) {
       // Solid: the danger colour does not reach 4.5:1 on the translucent glass of every theme.
       backgroundColor: colors.surface.glassSolid,
     },
-    divider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.text.secondary },
+    divider: {
+      width: 1,
+      alignSelf: 'stretch',
+      backgroundColor: colors.gel.body[0],
+      opacity: 0.3,
+    },
   });
 }
 // Stryker restore all
