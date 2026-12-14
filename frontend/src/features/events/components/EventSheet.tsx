@@ -122,17 +122,27 @@ function CloseButton({ onClose }: { onClose: () => void }) {
       onPress={onClose}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={({ pressed }) => ({
+      style={{
         width: theme.touch.min,
         height: theme.touch.min,
-        borderRadius: theme.radii.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
-        boxShadow: focused ? focusRingShadow(theme.colors.focusRing) : undefined,
-      })}
+      }}
     >
-      <X size={theme.iconSizes.md} color={theme.colors.text.primary} />
+      {({ pressed }) => (
+        <View
+          pointerEvents="none"
+          style={{
+            width: theme.touch.min,
+            height: theme.touch.min,
+            borderRadius: theme.radii.pill,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
+            boxShadow: focused ? focusRingShadow(theme.colors.focusRing) : undefined,
+          }}
+        >
+          <X size={theme.iconSizes.md} color={theme.colors.text.primary} />
+        </View>
+      )}
     </Pressable>
   );
 }
