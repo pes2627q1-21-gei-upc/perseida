@@ -33,6 +33,11 @@ POST_RESPONSE_FIELDS = {
     "created_at",
     "edited_at",
     "image_url",
+    # TG-859: optional event tag, likes, and comments counters
+    "event",
+    "likes_count",
+    "liked_by_me",
+    "comments_count",
     "votes_count",
     "voted_by_me",
     # TG-81 (#712): the state of the post and, for its author, her pending edit
