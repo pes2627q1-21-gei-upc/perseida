@@ -8,7 +8,6 @@ from app.domain.notifications.models import (
     NotificationPreference,
 )
 from app.domain.notifications.reminders import DeliveryStatus, ReminderCandidate
-from app.domain.shared.location import Location
 
 
 class NotificationPreferenceRepository(Protocol):
@@ -23,17 +22,9 @@ class NotificationPreferenceRepository(Protocol):
         ...
 
     async def list_matching(
-        self, category: NotificationCategory, location: Location | None
+        self, category: NotificationCategory
     ) -> list[NotificationPreference]:
-        """Return the preferences that want an event of ``category`` at ``location``
-        (contract for TG-75).
-
-        A preference matches when it includes ``category`` and:
-
-        - the event has a location and the preference has one: the event is within
-          ``radius_km`` of it;
-        - the event has no location (``location=None``): every preference matches;
-        - the preference has no location: it matches any event.
+        """Return the preferences that include ``category`` (contract for TG-75).
 
         The lead time is not filtered here: the caller decides when to notify.
         """
@@ -45,7 +36,7 @@ class ReminderAudience(Protocol):
 
     async def candidates_for(self, event: AstronomicalEvent) -> list[ReminderCandidate]:
         """Return each active user with a registered device who is subscribed to
-        ``event``, whose saved preference matches it (category and place) or who
+        ``event``, whose saved preference matches it (category) or who
         never saved one. Each user appears once; the lead times are for the caller
         to decide (``reminder_lead_times``)."""
         ...

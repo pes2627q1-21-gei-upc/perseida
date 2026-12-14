@@ -8,7 +8,11 @@ from app.application.devices.device_service import PushService
 from app.application.shared.errors import ApplicationError
 from app.domain.devices.models import PushNotification
 from app.domain.direct_chat.models import DirectMessage
+from app.domain.notifications.ports import NotificationPreferenceRepository
 from app.infrastructure.direct_chat.user_directory import SqlSenderNameLookup
+from app.infrastructure.notifications.repository import (
+    SqlNotificationPreferenceRepository,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +31,9 @@ class FcmPushNotifier:
 
     Title: the sender's display name (``Perseida`` if unknown or the lookup fails).
     Body: the text, cut to 100 characters (99 plus an ellipsis). Data: the
-    conversation id so the app can open it.
+    conversation id so the app can open it. Nothing is sent when the recipient
+    turned off the notices of direct messages (TG-879), nor when that cannot be
+    read.
 
     Best effort: the message is already stored, so a push failure (FCM down, no
     database) is logged as ONE warning and never raised. Logs carry the error code
@@ -35,13 +41,21 @@ class FcmPushNotifier:
     """
 
     def __init__(
-        self, push_service: PushService, sender_names: SenderNameLookup
+        self,
+        push_service: PushService,
+        sender_names: SenderNameLookup,
+        preferences: NotificationPreferenceRepository,
     ) -> None:
         self._push = push_service
         self._names = sender_names
+        self._preferences = preferences
 
     async def notify(self, recipient_id: uuid.UUID, message: DirectMessage) -> None:
         try:
+            preference = await self._preferences.get(recipient_id)
+            # Never saved means every notice on.
+            if preference is not None and not preference.direct_messages:
+                return
             notification = PushNotification(
                 title=await self._title(message.sender_id),
                 body=_shorten(message.text),
@@ -73,4 +87,8 @@ def build_push_notifier(
     push_service: PushService, session_factory: async_sessionmaker[AsyncSession]
 ) -> FcmPushNotifier:
     """Wire the push notifier of the direct chat (outbox and REST/WS service)."""
-    return FcmPushNotifier(push_service, SqlSenderNameLookup(session_factory))
+    return FcmPushNotifier(
+        push_service,
+        SqlSenderNameLookup(session_factory),
+        SqlNotificationPreferenceRepository(session_factory),
+    )

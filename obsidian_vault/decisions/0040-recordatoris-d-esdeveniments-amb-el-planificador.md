@@ -16,6 +16,9 @@ TG-73 ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]) va deix
 
 ## Decisió
 
+> [!note] Canvi posterior (TG-864)
+> Ja no hi ha radi: la preferència coincideix només per categoria ([[0050-interruptors-per-tipus-d-avis-sense-proximitat]]).
+
 **Destinataris** (`SqlReminderAudience.candidates_for`, una sola consulta per esdeveniment). Rep l'avís l'usuari **actiu** (no suspès, ni *banned*, ni esborrat) amb **almenys un dispositiu** registrat i que compleixi un d'aquests tres casos:
 
 1. Està **subscrit** a l'esdeveniment ([[0031-fonts-d-esdeveniments-sota-demanda]] i la subscripció de TG-53), sense filtre de categoria ni de radi; fa servir les antelacions de la seva preferència o, si no en té, 1 dia.

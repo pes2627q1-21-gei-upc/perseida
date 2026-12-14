@@ -60,6 +60,10 @@ COUNT_ROWS_OF = text(
     "SELECT count(*) FROM notification_preferences WHERE user_id = :user_id"
 )
 ALL_CATEGORIES = ["lunar", "solar", "meteor_shower", "launch"]
+SWITCHES = ("new_followers", "photo_votes", "daily_image", "direct_messages")
+ALL_ON = dict.fromkeys(SWITCHES, True)
+# What an app not updated yet still sends: accepted and never stored (TG-875).
+OLD_LOCATION = {"latitude": 41.3874, "longitude": 2.1686, "radius_km": 50}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -167,10 +171,15 @@ def body(**overrides: Any) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "categories": ["lunar", "meteor_shower"],
         "lead_times": ["1d", "7d"],
-        "location": {"latitude": 41.3874, "longitude": 2.1686, "radius_km": 50},
+        **ALL_ON,
     }
     payload.update(overrides)
     return payload
+
+
+def saved(**overrides: Any) -> dict[str, Any]:
+    """The response to ``body(**overrides)``: the location is always empty."""
+    return {**body(**overrides), "location": None}
 
 
 async def count(connection: AsyncConnection) -> int:
@@ -306,6 +315,8 @@ async def test_an_unusable_account_is_a_403_and_saves_nothing(
             "location.radius_km",
             id="radius-too-big",
         ),
+        pytest.param({"new_followers": "no"}, "new_followers", id="text-switch"),
+        pytest.param({"direct_messages": 0}, "direct_messages", id="number-switch"),
         pytest.param({"colour": "blue"}, "colour", id="extra-field"),
         pytest.param({"id": str(uuid.uuid7())}, "id", id="extra-id"),
         pytest.param({"user_id": str(uuid.uuid7())}, "user_id", id="extra-user-id"),
@@ -332,6 +343,7 @@ async def test_put_with_invalid_data_is_a_422_with_the_field_and_saves_nothing(
         pytest.param({"categories": []}, id="no-categories-with-lead-times"),
         pytest.param({"categories": [], "lead_times": []}, id="nothing-at-all"),
         pytest.param({"location": None}, id="no-location"),
+        pytest.param({"location": OLD_LOCATION}, id="old-app-location"),
         pytest.param(
             {"location": {"latitude": -90, "longitude": 180, "radius_km": 1}},
             id="lower-limits",
@@ -351,7 +363,7 @@ async def test_put_with_valid_edge_cases_is_a_200(
     response = await client.put(URL, json=body(**overrides), headers=account.headers)
 
     assert response.status_code == 200, response.text
-    assert response.json() == body(**overrides)
+    assert response.json() == saved(**overrides)
 
 
 # --- GET -----------------------------------------------------------------------
@@ -371,7 +383,8 @@ async def test_get_without_a_stored_preference_returns_the_defaults_and_creates_
     assert sorted(payload["categories"]) == sorted(ALL_CATEGORIES)
     assert payload["lead_times"] == ["1d"]
     assert payload["location"] is None
-    assert set(payload) == {"categories", "lead_times", "location"}
+    assert {name: payload[name] for name in SWITCHES} == ALL_ON
+    assert set(payload) == {"categories", "lead_times", "location", *SWITCHES}
     assert await count(connection) == before
     assert await count_of(connection, account.user_id) == 0
 
@@ -379,19 +392,15 @@ async def test_get_without_a_stored_preference_returns_the_defaults_and_creates_
 async def test_get_after_put_returns_what_was_saved(client: AsyncClient) -> None:
     # TG-74
     account = await login(client)
-    saved = body(
-        categories=["launch"],
-        lead_times=["1h"],
-        location={"latitude": 42.0517, "longitude": 0.7296, "radius_km": 25},
-    )
+    sent = body(categories=["launch"], lead_times=["1h"], photo_votes=False)
     assert (
-        await client.put(URL, json=saved, headers=account.headers)
+        await client.put(URL, json=sent, headers=account.headers)
     ).status_code == 200
 
     response = await client.get(URL, headers=account.headers)
 
     assert response.status_code == 200
-    assert response.json() == saved
+    assert response.json() == {**sent, "location": None}
 
 
 # --- PUT -----------------------------------------------------------------------
@@ -406,7 +415,7 @@ async def test_put_returns_the_saved_preference_without_id_nor_dates(
     response = await client.put(URL, json=body(), headers=account.headers)
 
     assert response.status_code == 200, response.text
-    assert response.json() == body()
+    assert response.json() == saved()
 
 
 async def test_put_twice_with_the_same_body_is_idempotent(
@@ -435,13 +444,14 @@ async def test_put_replaces_everything_and_does_not_merge(
             {"u": uuid.UUID(account.user_id)},
         )
     ).scalar_one()
-    replacement = {"categories": ["solar"], "lead_times": ["1h"], "location": None}
+    replacement = body(categories=["solar"], lead_times=["1h"], daily_image=False)
 
     response = await client.put(URL, json=replacement, headers=account.headers)
 
     assert response.status_code == 200
-    assert response.json() == replacement
-    assert (await client.get(URL, headers=account.headers)).json() == replacement
+    expected = {**replacement, "location": None}
+    assert response.json() == expected
+    assert (await client.get(URL, headers=account.headers)).json() == expected
     assert await count_of(connection, account.user_id) == 1
     assert (
         await connection.execute(
@@ -457,13 +467,16 @@ async def test_the_user_comes_from_the_session_and_users_do_not_see_each_other(
     # TG-74: l'usuari surt de la sessió
     mine = await login(client, "Anna")
     other = await login(client, "Berta")
-    other_body = body(categories=["launch"], lead_times=["1h"], location=None)
+    other_body = body(categories=["launch"], lead_times=["1h"])
     await client.put(URL, json=other_body, headers=other.headers)
 
     await client.put(URL, json=body(), headers=mine.headers)
 
-    assert (await client.get(URL, headers=mine.headers)).json() == body()
-    assert (await client.get(URL, headers=other.headers)).json() == other_body
+    assert (await client.get(URL, headers=mine.headers)).json() == saved()
+    assert (await client.get(URL, headers=other.headers)).json() == {
+        **other_body,
+        "location": None,
+    }
     assert await count_of(connection, mine.user_id) == 1
     assert await count_of(connection, other.user_id) == 1
 
@@ -474,7 +487,7 @@ async def test_a_user_id_in_the_body_cannot_write_the_preference_of_another_user
     # TG-74: user_id al cos -> 422 i la fila de l'altre intacta
     mine = await login(client, "Anna")
     other = await login(client, "Berta")
-    other_body = body(categories=["launch"], lead_times=["1h"], location=None)
+    other_body = body(categories=["launch"], lead_times=["1h"])
     await client.put(URL, json=other_body, headers=other.headers)
 
     response = await client.put(
@@ -482,5 +495,27 @@ async def test_a_user_id_in_the_body_cannot_write_the_preference_of_another_user
     )
 
     assert_field_error(response, "user_id")
-    assert (await client.get(URL, headers=other.headers)).json() == other_body
+    assert (await client.get(URL, headers=other.headers)).json() == {
+        **other_body,
+        "location": None,
+    }
     assert await count_of(connection, mine.user_id) == 0
+
+
+async def test_tg875_an_old_app_saving_does_not_turn_the_switches_back_on(
+    client: AsyncClient,
+) -> None:
+    account = await login(client)
+    await client.put(URL, json=body(new_followers=False), headers=account.headers)
+    old_body = {
+        "categories": ["solar"],
+        "lead_times": ["1d"],
+        "location": OLD_LOCATION,
+    }
+
+    response = await client.put(URL, json=old_body, headers=account.headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == saved(
+        categories=["solar"], lead_times=["1d"], new_followers=False
+    )

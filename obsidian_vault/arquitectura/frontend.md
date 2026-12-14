@@ -643,6 +643,9 @@ Botó de la fitxa d'un esdeveniment (`EventSheet`) que lliura el `.ics` al calen
 
 ## Preferències de notificació (TG-74)
 
+> [!warning] Pendent de TG-864
+> El backend ja no desa la proximitat ([[0050-interruptors-per-tipus-d-avis-sense-proximitat]]); la pantalla descrita aquí encara la mostra fins a la PR de frontend (#880).
+
 Pantalla oculta `/notification-preferences` (a `HIDDEN_ROUTES`), oberta des del botó «Notificacions» del Perfil. No depèn que el dispositiu tingui push registrat ([[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens]]). Endpoint: `GET`/`PUT /api/users/me/notification-preferences`.
 
 - **Feature `features/notifications`:** `api/notificationPreferences.ts` (amb `withSession`; problem+json es converteix en `AppError`), hooks `useNotificationPreferences` i `useSaveNotificationPreferences` (en acabar bé posa la resposta a la memòria cau; **sense actualització optimista**) i `preferenceDraft.ts` (valors per defecte i `hasUnsavedChanges`).
