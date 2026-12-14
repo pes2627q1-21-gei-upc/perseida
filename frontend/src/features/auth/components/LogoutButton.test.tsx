@@ -49,6 +49,17 @@ describe('LogoutButton', () => {
     expect(screen.getByRole('button', { name: LOGOUT })).toBeOnTheScreen();
   });
 
+  it('TG-905: as icon only it keeps its name but shows no text', async () => {
+    await render(
+      <QueryClientProvider client={client}>
+        <LogoutButton iconOnly />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: LOGOUT })).toBeOnTheScreen();
+    expect(screen.queryByText(LOGOUT)).not.toBeOnTheScreen();
+  });
+
   it('signs out and goes to /login when pressed', async () => {
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
