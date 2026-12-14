@@ -110,11 +110,14 @@ function createStyles({ colors, radii, spacing }: Theme) {
       // Solid: the danger colour does not reach 4.5:1 on the translucent glass of every theme.
       backgroundColor: colors.surface.glassSolid,
     },
+    // Sunk into the bar: the shadow of the edge on one side, its light on the other.
     divider: {
-      width: 1,
       alignSelf: 'stretch',
-      backgroundColor: colors.gel.body[0],
-      opacity: 0.3,
+      marginVertical: spacing.xs,
+      borderLeftWidth: 1,
+      borderLeftColor: `${colors.text.secondary}26`,
+      borderRightWidth: 1,
+      borderRightColor: colors.surface.glassBorder,
     },
   });
 }
