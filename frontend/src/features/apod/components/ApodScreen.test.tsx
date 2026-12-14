@@ -9,10 +9,13 @@ import ApodScreen from '../../../app/(app)/apod';
 import i18n from '../../../shared/i18n';
 import { formatApodDate } from '../formatApodDate';
 import { apodKeys } from '../hooks/useApodToday';
+import { useDailyActivity } from '../hooks/useDailyActivity';
 import { keepInPlayer, PLAYER_REFERER } from './ApodVideo';
 
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// Counting the day on focus has its own tests (useDailyActivity.test.tsx).
+jest.mock('../hooks/useDailyActivity', () => ({ useDailyActivity: jest.fn() }));
 
 // The native WebView does not run under Jest: a plain View keeps its props for the assertions.
 jest.mock('react-native-webview', () => {
@@ -54,6 +57,15 @@ afterEach(() => {
 });
 
 describe('APOD screen', () => {
+  it('TG-862 counts the day of the streak when the image of the day is opened', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(apodImage));
+
+    await renderScreen();
+
+    expect(await screen.findByText(apodImage.title)).toBeTruthy();
+    expect(useDailyActivity).toHaveBeenCalled();
+  });
+
   it('TG-117 shows the loading state until the data arrives (criterion 4)', async () => {
     let respond!: (response: Response) => void;
     jest.spyOn(globalThis, 'fetch').mockImplementation(
