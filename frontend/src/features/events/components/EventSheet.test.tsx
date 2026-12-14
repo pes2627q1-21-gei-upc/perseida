@@ -87,6 +87,14 @@ async function renderSheet(
   );
 }
 
+function directButtonSurface(button: ReturnType<typeof screen.getByRole>) {
+  return screen
+    .root!.queryAll(
+      (node) => node.parent === button && node.type !== 'Text' && node.type !== 'RCTText',
+    )
+    .at(0);
+}
+
 afterEach(() => {
   // Linking.openURL is already a mock in jest-expo: clear its calls between tests.
   jest.clearAllMocks();
@@ -509,11 +517,10 @@ describe('EventSheet visible actions (TG-866)', () => {
       ];
       for (const label of labels) {
         const button = screen.getByRole('button', { name: label });
-        const style = StyleSheet.flatten(
-          typeof button.props.style === 'function'
-            ? button.props.style({ pressed: false })
-            : button.props.style,
-        );
+        const surface = directButtonSurface(button);
+        expect(surface).toBeDefined();
+        const style = StyleSheet.flatten(surface!.props.style);
+        expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
         expect(style.minHeight).toBeGreaterThanOrEqual(touch.min);
         expect(style.backgroundColor).toBe(colors.dia.surface.onGlass);
         expect(style.borderColor).toBe(colors.dia.text.primary);
@@ -534,8 +541,9 @@ describe('EventSheet visible actions (TG-866)', () => {
 
     const label = i18n.t('events.sheet.outings');
     const button = screen.getByRole('button', { name: label });
-    const opacity = () =>
-      StyleSheet.flatten(screen.getByRole('button', { name: label }).props.style).opacity;
+    const surface = () => directButtonSurface(screen.getByRole('button', { name: label }));
+    const opacity = () => StyleSheet.flatten(surface()!.props.style).opacity;
+    expect(surface()).toBeDefined();
     expect(opacity()).toBe(1);
     jest.useFakeTimers();
 

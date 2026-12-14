@@ -213,6 +213,7 @@ describe('QuietButton', () => {
       StyleSheet.flatten(surface().props.style as StyleProp<ViewStyle>)?.boxShadow;
 
     it('shows the focus ring of the theme when the keyboard reaches it, and drops it on leaving', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
       await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} />);
       const button = screen.getByRole('button', { name: 'Tanca la sessió' });
       expect(shadow()).not.toEqual(ring);
@@ -225,6 +226,7 @@ describe('QuietButton', () => {
     });
 
     it('keeps the ring while it is busy: a busy button can still have the focus', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
       await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} busy />);
 
       await fireEvent(screen.getByRole('button', { name: 'Tanca la sessió', busy: true }), 'focus');
