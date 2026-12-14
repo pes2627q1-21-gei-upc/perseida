@@ -55,7 +55,7 @@ Versions de llibreries: fixades amb pnpm; pregunta/verifica abans d'afegir-ne.
 
 ## NativeWind: estils de `Pressable`
 
-En producció nativa, `cssInterop` de NativeWind pot tractar com un objecte i eliminar el `style` funcional d'un `Pressable`. Mantén-hi els estils objecte i la geometria tàctil estàtica. Pinta els estats que depenen de `pressed` en una `View` interior retornada pel callback dels fills del `Pressable`. Prova que l'estil exterior no és una funció i que la superfície interior reflecteix `pressed` i `disabled`.
+En producció nativa, `cssInterop` de NativeWind pot tractar com un objecte i eliminar el `style` funcional d'un `Pressable`. Mantén-hi els estils objecte i la geometria tàctil estàtica; conserva també el fons base transparent quan els usos del component en depenguin. Pinta els estats que depenen de `pressed` en una `View` interior retornada pel callback dels fills del `Pressable`. Prova que l'estil exterior no és una funció i que la superfície interior reflecteix `pressed` i `disabled`.
 
 ## Panells estrets, text gran i focus
 
