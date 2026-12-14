@@ -9,7 +9,7 @@ fase: ci-mutants
 capa: frontend
 regressio: "frontend/src/features/events/components/EventSheet.test.tsx"
 commit: "38d11b93"
-llico: cap
+llico: convencio
 etiquetes: [error-testing, frontend, esdeveniments, mutants]
 ---
 

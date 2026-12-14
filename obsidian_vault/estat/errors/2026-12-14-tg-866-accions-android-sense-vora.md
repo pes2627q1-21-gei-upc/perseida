@@ -9,7 +9,7 @@ fase: prova-manual
 capa: frontend
 regressio: "frontend/src/shared/ui/QuietButton.test.tsx; frontend/src/features/events/components/EventSheet.test.tsx"
 commit: "6def396b, cbce7afd"
-llico: cap
+llico: skill
 etiquetes: [error-testing, frontend, esdeveniments, android, accessibilitat]
 ---
 

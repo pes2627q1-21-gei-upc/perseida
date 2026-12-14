@@ -53,6 +53,14 @@ Versions de llibreries: fixades amb pnpm; pregunta/verifica abans d'afegir-ne.
 - Els components purament visuals queden exclosos de cobertura (convencions/testing.md); no persegueixis cobertura amb snapshots buits.
 - Prova manual: mòbil petit, mòbil gran, tauleta, escriptori; els quatre temes (`dia`, `posta`, `nit`, `vermell`) i els quatre modes; reduced motion (vegeu `references/responsive.md`).
 
+## NativeWind: estils de `Pressable`
+
+En producció nativa, `cssInterop` de NativeWind pot tractar com un objecte i eliminar el `style` funcional d'un `Pressable`. Mantén-hi els estils objecte i la geometria tàctil estàtica. Pinta els estats que depenen de `pressed` en una `View` interior retornada pel callback dels fills del `Pressable`. Prova que l'estil exterior no és una funció i que la superfície interior reflecteix `pressed` i `disabled`.
+
+## Panells estrets, text gran i focus
+
+En panells laterals amb espai vertical limitat, mantén fixos el títol i les accions principals i desplaça el cos llarg, inclosos avisos i detalls. Prova un viewport curt amb `fontScale: 2` i comprova que el títol, les accions i el cos continuen accessibles en aquest ordre. Aquesta prova de component no demostra el comportament del sistema operatiu: quan el criteri inclogui TalkBack o l'escala nativa del text, registra també la verificació manual a la plataforma corresponent; deixa el criteri pendent si no hi ha dispositiu disponible.
+
 ## Checklist final
 - [ ] Protocol `vault-context` seguit; cap valor inventat (els «proposta a validar» de `tokens.md` confirmats per l'humà).
 - [ ] Zero colors, espais, radis, ombres o durades literals fora dels tokens.
