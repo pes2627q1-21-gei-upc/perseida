@@ -80,7 +80,11 @@ FOLLOW_LISTS_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "422", "5xx"]
 POSTS_OPERATIONS = (
     "POST /api/events/{event_id}/posts",
     "GET /api/events/{event_id}/posts",
+    "POST /api/posts",
+    "GET /api/posts",
     "PATCH /api/posts/{post_id}",
+    "POST /api/posts/{post_id}/comments",
+    "GET /api/posts/{post_id}/comments",
     # A valid vote still answers 404 (post or event not stored) or 422 (own photo,
     # without photo, of another event): the schema cannot say so (TG-67).
     "PUT /api/events/{event_id}/photo-vote",
