@@ -2,6 +2,7 @@ import { queryClient } from '../../shared/api/queryClient';
 import { isAppError } from '../../shared/errors';
 import { type Language, SUPPORTED_LANGUAGES } from '../../shared/i18n';
 import { registerExecutor } from '../../shared/offline/outbox';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 import { answerQuizToday, type QuizAnswer, type QuizToday } from './api/quiz';
 import { quizKeys, RELOAD_CODES } from './hooks/useQuiz';
 
@@ -26,8 +27,10 @@ export function registerQuizExecutors(): void {
         throw error;
       }
     },
-    // The question in the other languages is stale.
-    invalidates: ({ payload }) =>
-      SUPPORTED_LANGUAGES.filter((lang) => lang !== payload.lang).map(quizKeys.today),
+    // The question in the other languages is stale, and so are the achievements (TG-862).
+    invalidates: ({ payload }) => [
+      ...SUPPORTED_LANGUAGES.filter((lang) => lang !== payload.lang).map(quizKeys.today),
+      achievementKeys.mine(),
+    ],
   });
 }

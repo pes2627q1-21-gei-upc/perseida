@@ -1,9 +1,11 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
 import * as Sharing from 'expo-sharing';
 
 import { problemResponse } from '../../../../__mocks__/apod';
 import { AppError } from '../../../shared/errors';
+import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { exportEventCalendar } from './calendar';
 
 // TG-76 (task #683): deliver the .ics of an event to the phone (share sheet) and to the web
@@ -50,6 +52,16 @@ jest.mock('expo-file-system', () => {
   };
 });
 
+// SecureStore is native: an in-memory store stands in for the device keychain.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(),
   shareAsync: jest.fn(),
@@ -84,8 +96,56 @@ beforeEach(() => {
   shareAsync.mockReset().mockResolvedValue(undefined);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await clearTokens();
   jest.restoreAllMocks();
+});
+
+describe('exportEventCalendar with a session (TG-862)', () => {
+  it('then tells the server, so the export counts for the fites', async () => {
+    await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    const spy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) =>
+        (input as Request).method === 'POST' ? new Response(null, { status: 204 }) : icsResponse(),
+      );
+
+    await exportEventCalendar(EVENT_ID);
+
+    const record = spy.mock.calls
+      .map(([input]) => input as Request)
+      .find((r) => r.method === 'POST');
+    expect(record && new URL(record.url).pathname).toBe('/api/events/evt-123/calendar-exports');
+    expect(record?.headers.get('authorization')).toBe('Bearer access-1');
+  });
+
+  it('still exports when telling the server fails', async () => {
+    await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) =>
+        (input as Request).method === 'POST'
+          ? problemResponse(503, 'DATABASE_UNAVAILABLE')
+          : icsResponse(),
+      );
+
+    await expect(exportEventCalendar(EVENT_ID)).resolves.toBeUndefined();
+    expect(shareAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('still exports when the session cannot be read from the device', async () => {
+    const getItem = jest.mocked(SecureStore.getItemAsync);
+    const read = getItem.getMockImplementation();
+    getItem.mockRejectedValue(new Error('keychain unavailable'));
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => icsResponse());
+
+    try {
+      await expect(exportEventCalendar(EVENT_ID)).resolves.toBeUndefined();
+    } finally {
+      if (read) getItem.mockImplementation(read);
+    }
+    expect(shareAsync).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('exportEventCalendar on the phone (TG-76, criterion 12)', () => {

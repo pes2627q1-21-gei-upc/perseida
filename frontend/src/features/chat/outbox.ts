@@ -5,6 +5,7 @@ import { AppError, isAppError } from '../../shared/errors';
 import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox';
 import { getSocketState, send as sendFrame } from '../../shared/realtime/socketClient';
 import { ackedStatus } from '../../shared/moderation/moderationStatus';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 import { chatKeys } from './keys';
 
 /** How many attempts a retryable failure gets before the message is failed (TG-792). */
@@ -68,7 +69,8 @@ export function registerChatExecutors(): void {
         moderation_status: ackedStatus(frame.payload.moderation_status),
       };
     },
-    // The room gets the message by its id; the list of chats, with its last message, is read again.
-    invalidates: () => [chatKeys.rooms],
+    // The room gets the message by its id; the list of chats, with its last message, is read
+    // again, and so are the achievements, which count it (TG-865, TG-862).
+    invalidates: () => [chatKeys.rooms, achievementKeys.mine()],
   });
 }

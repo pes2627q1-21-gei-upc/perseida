@@ -9,7 +9,11 @@ from app.domain.achievements.models import (
     AchievementKind,
     UserAchievement,
 )
-from app.domain.achievements.ports import AchievementRepository, ActivityTotals
+from app.domain.achievements.ports import (
+    AchievementRepository,
+    ActivityJournal,
+    ActivityTotals,
+)
 from app.domain.achievements.rules import progress, unlockable
 from app.domain.follows.models import FollowCounts
 
@@ -37,11 +41,13 @@ class AchievementService:
         follow_counts: FollowCountsReader | None = None,
         *,
         totals: ActivityTotals | None = None,
+        journal: ActivityJournal | None = None,
     ) -> None:
         self._achievements = achievements
         self._streak_days = streak_days
         self._follow_counts = follow_counts
         self._totals = totals
+        self._journal = journal
 
     async def record_activity(
         self, user_id: uuid.UUID, activity: str, value: int
@@ -69,18 +75,34 @@ class AchievementService:
         """``ActivityLog`` entry point: unlock what the activity reaches."""
         await self.record_activity(user_id, activity, value)
 
-    async def done(self, user_id: uuid.UUID, activity: str) -> None:
+    async def done(
+        self, user_id: uuid.UUID, activity: str, subject_id: uuid.UUID | None = None
+    ) -> None:
         """``ActivityTracker`` entry point (TG-862): unlock what the user's total of
-        ``activity`` reaches. An activity without a total unlocks nothing."""
+        ``activity`` reaches. An activity without a total unlocks nothing; one done
+        on a subject is written down first, once per subject."""
         if self._totals is None:
             return
         try:
             kind = AchievementKind(activity)
         except ValueError:
             return
+        if subject_id is not None and self._journal is not None:
+            await self._journal.add(user_id, kind, subject_id)
         total = (await self._totals.of(user_id)).get(kind)
         if total is not None:
             await self.record_activity(user_id, kind, total)
+
+    async def shared(self, user_id: uuid.UUID, code: str) -> None:
+        """The user shared the fita ``code`` (TG-862). Only one the user has unlocked
+        counts, once each; an unknown or locked one counts for nothing."""
+        catalog = await self._achievements.list_catalog()
+        achievement = next((a for a in catalog if a.code == code), None)
+        if achievement is None:
+            return
+        if achievement.id not in await self._achievements.list_unlocked_ids(user_id):
+            return
+        await self.done(user_id, AchievementKind.ACHIEVEMENT_SHARED, achievement.id)
 
     async def list_progress(self, user_id: uuid.UUID) -> list[AchievementProgress]:
         """Return every catalog achievement with the user's progress on it.
