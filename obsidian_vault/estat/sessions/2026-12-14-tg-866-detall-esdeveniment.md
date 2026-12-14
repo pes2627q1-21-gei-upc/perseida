@@ -36,7 +36,8 @@ No s'ha pres cap decisió arquitectònica nova.
 
 ## Pendent / següents passos
 
-- [ ] Verificar l'APK final amb la correcció del tancament i la CI de la PR.
+- [x] Verificar l'APK final al Pixel: botons visibles i tancament des de la vora de l'àrea tàctil.
+- [ ] Confirmar la CI actualitzada de la PR.
 - [ ] Verificar iOS quan hi hagi un dispositiu disponible.
 - [ ] Revisió i aprovació humanes abans de fusionar; no moure la història a Done abans de la fusió.
 

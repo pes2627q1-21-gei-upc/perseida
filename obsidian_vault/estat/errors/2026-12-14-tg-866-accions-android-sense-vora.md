@@ -25,7 +25,7 @@ En producció nativa, la integració `cssInterop` de NativeWind processa el `sty
 
 ## Correcció i test de regressió
 
-`QuietButton` i el tancament mantenen un `Pressable` amb geometria estàtica i pinten la superfície en una `View` interior amb estil objecte. Els tests cobreixen superfície, mida, focus i pulsació. Una comparació al Pixel amb una APK neta ha reproduït la fallada i ha confirmat que la vista interior mostra vores, fons i espaiat; la navegació a les sortides funciona. Cal comprovar també l'APK final amb la correcció del tancament.
+`QuietButton` i el tancament mantenen un `Pressable` amb geometria estàtica i pinten la superfície en una `View` interior amb estil objecte. Els tests cobreixen superfície, mida, focus i pulsació. Una comparació al Pixel amb una APK neta ha reproduït la fallada i ha confirmat que la vista interior mostra vores, fons i espaiat; la navegació a les sortides funciona. Amb l'APK final s'ha comprovat també el tancament tocant a la vora de l'àrea tàctil.
 
 ## Lliçó
 
