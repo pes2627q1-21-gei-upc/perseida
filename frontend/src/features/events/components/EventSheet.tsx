@@ -224,41 +224,45 @@ function SheetBody({
   const source = safeHttpsUrl(event.source_url);
   const active = event.status === 'active';
   const follow = useFollow(event);
+  const header = (
+    <View style={[styles.header, { gap: spacing.md }]}>
+      <EventOrb category={event.category} active={active} />
+      <View style={[styles.headerText, { gap: spacing.xs }]}>
+        <Text
+          ref={titleRef}
+          accessibilityRole="header"
+          style={[typography.title, { color: colors.text.primary }]}
+        >
+          {event.title}
+        </Text>
+        <Text style={[typography.caption, { color: colors.text.secondary }]}>
+          {t(`events.category.${event.category}`)}
+        </Text>
+        {active && (
+          <Text style={[typography.caption, { color: colors.text.primary }]}>
+            {t('events.status.active')}
+          </Text>
+        )}
+      </View>
+      <SubscriptionStar
+        title={event.title}
+        subscribed={follow.subscribed}
+        disabled={follow.disabled}
+        onPress={follow.press}
+      />
+      <CloseButton onClose={onClose} />
+    </View>
+  );
 
   return (
     <GlassPanel fill={side} solid>
       <View style={[{ gap: spacing.md }, side && styles.fill]}>
+        {side && header}
         <ScrollView
           style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
           contentContainerStyle={{ gap: spacing.md }}
         >
-          <View style={[styles.header, { gap: spacing.md }]}>
-            <EventOrb category={event.category} active={active} />
-            <View style={[styles.headerText, { gap: spacing.xs }]}>
-              <Text
-                ref={titleRef}
-                accessibilityRole="header"
-                style={[typography.title, { color: colors.text.primary }]}
-              >
-                {event.title}
-              </Text>
-              <Text style={[typography.caption, { color: colors.text.secondary }]}>
-                {t(`events.category.${event.category}`)}
-              </Text>
-              {active && (
-                <Text style={[typography.caption, { color: colors.text.primary }]}>
-                  {t('events.status.active')}
-                </Text>
-              )}
-            </View>
-            <SubscriptionStar
-              title={event.title}
-              subscribed={follow.subscribed}
-              disabled={follow.disabled}
-              onPress={follow.press}
-            />
-            <CloseButton onClose={onClose} />
-          </View>
+          {!side && header}
           <SubscriptionError message={follow.error} />
           {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
           <View style={{ gap: spacing.xs }}>
