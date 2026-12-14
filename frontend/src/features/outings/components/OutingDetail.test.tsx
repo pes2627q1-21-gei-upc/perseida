@@ -84,10 +84,10 @@ describe('OutingDetail', () => {
         /^phosphor-react-native-trash-/,
       ),
     ).toBeOnTheScreen();
-    // A soft greyish blue, not the dark colour of the text.
+    // A groove in the bar: a very light grey line with a light one next to it.
     expect(bar.getByTestId('outing-actions-divider')).toHaveStyle({
-      backgroundColor: colors.dia.gel.body[0],
-      opacity: 0.3,
+      borderLeftColor: `${colors.dia.text.secondary}26`,
+      borderRightColor: colors.dia.surface.glassBorder,
     });
     expect(bar.getByText('Esborra')).toHaveStyle({ color: colors.dia.state.danger });
     expect(bar.getByText('Edita')).toHaveStyle({ color: colors.dia.text.primary });
