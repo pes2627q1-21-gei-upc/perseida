@@ -3,8 +3,8 @@
 from datetime import UTC, date, datetime
 
 import pytest
-from app.domain.notifications.daily_image import daily_image_day
 
+from app.domain.notifications.daily_image import daily_image_day
 from app.domain.notifications.notices import build_daily_image
 from app.domain.shared.language import Language
 

@@ -7,13 +7,12 @@ from unittest.mock import AsyncMock, MagicMock
 from app.application.notifications.daily_image_notification_service import (
     DailyImageNotificationService,
 )
-from app.infrastructure.notifications.daily_image import ApodDailyImageSource
-
 from app.application.notifications.event_notification_service import (
     EventNotificationService,
 )
 from app.application.stories.story_service import StoryService
 from app.domain.apod.models import Apod, MediaType
+from app.infrastructure.notifications.daily_image import ApodDailyImageSource
 from app.infrastructure.scheduler import jobs
 from tests.unit.infrastructure.scheduler.test_stories_purge_job import (
     RecordingScheduler,

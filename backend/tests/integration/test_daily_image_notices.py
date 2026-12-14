@@ -9,10 +9,6 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from app.infrastructure.notifications.daily_image import (
-    SqlDailyImageAudience,
-    SqlDailyImageLog,
-)
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
@@ -23,6 +19,10 @@ from sqlalchemy.ext.asyncio import (
 
 from alembic import command
 from app.domain.shared.language import Language
+from app.infrastructure.notifications.daily_image import (
+    SqlDailyImageAudience,
+    SqlDailyImageLog,
+)
 from app.infrastructure.persistence.config import DatabaseSettings
 
 pytestmark = pytest.mark.skipif(

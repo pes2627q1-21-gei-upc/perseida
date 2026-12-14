@@ -6,14 +6,14 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
+
+from app.application.devices.device_service import PushService
 from app.application.notifications.daily_image_notification_service import (
     DailyImageNotificationService,
 )
-from app.domain.notifications.daily_image import Recipient
-
-from app.application.devices.device_service import PushService
 from app.application.shared.errors import ExternalServiceError
 from app.domain.devices.models import Platform
+from app.domain.notifications.daily_image import Recipient
 from app.domain.shared.language import Language
 from tests.fakes.daily_image import (
     FailingFor,
