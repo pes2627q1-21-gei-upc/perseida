@@ -47,6 +47,7 @@ describe('roomless direct chat frames (TG-65 criterion 5)', () => {
   it.each([
     ['dm.message', message],
     ['dm.typing', typing],
+    ['chat.activity', { room: 'chat:event:e-1' }], // TG-865
   ])('delivers a %s event without sending a room subscribe', async (type, payload) => {
     const { result } = await connected();
     const listener = jest.fn();
