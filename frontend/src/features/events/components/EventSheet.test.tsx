@@ -466,15 +466,17 @@ describe('EventSheet visible actions (TG-866)', () => {
       </QueryClientProvider>,
     );
 
-    const button = screen.getByRole('button', { name: i18n.t('events.sheet.outings') });
-    const styleFor = (pressed: boolean) =>
-      StyleSheet.flatten(
-        typeof button.props.style === 'function'
-          ? button.props.style({ pressed })
-          : button.props.style,
-      );
-    expect(styleFor(false).opacity).toBe(1);
-    expect(styleFor(true).opacity).toBe(0.8);
+    const label = i18n.t('events.sheet.outings');
+    const button = screen.getByRole('button', { name: label });
+    const opacity = () =>
+      StyleSheet.flatten(screen.getByRole('button', { name: label }).props.style).opacity;
+    expect(opacity()).toBe(1);
+
+    await fireEvent(button, 'pressIn');
+    expect(opacity()).toBe(0.8);
+
+    await fireEvent(button, 'pressOut');
+    expect(opacity()).toBe(1);
   });
 });
 
