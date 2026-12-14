@@ -306,6 +306,29 @@ describe('Events map screen', () => {
     expect(html).toContain(launchEvent.id);
   });
 
+  it('TG-867 opens the summary of events returned by the extended date filter', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({
+      active: () => jsonResponse([]),
+      upcoming: () => jsonResponse([]),
+      search: () => jsonResponse([SECOND_LAUNCH]),
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(
+      screen.getByRole('radio', { name: i18n.t('events.search.range.days90') }),
+    );
+    await waitForMapHtml((page) => page.includes(SECOND_LAUNCH.id));
+
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: SECOND_LAUNCH.id }) } }),
+    );
+
+    expect(screen.getByRole('header', { name: SECOND_LAUNCH.title })).toBeTruthy();
+  });
+
   it('TG-867 shows the filtered empty state when Favorites has no matching events', async () => {
     jest.restoreAllMocks();
     mockEventsApi({ subscriptions: () => jsonResponse([]) });
