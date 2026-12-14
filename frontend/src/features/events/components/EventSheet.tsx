@@ -218,10 +218,6 @@ function SheetBody({
   return (
     <GlassPanel fill={side} solid>
       <View style={[{ gap: spacing.md }, side && styles.fill]}>
-        <View style={styles.closeRow}>
-          <CloseButton onClose={onClose} />
-        </View>
-
         <ScrollView
           style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
           contentContainerStyle={{ gap: spacing.md }}
@@ -251,6 +247,7 @@ function SheetBody({
               disabled={follow.disabled}
               onPress={follow.press}
             />
+            <CloseButton onClose={onClose} />
           </View>
           <SubscriptionError message={follow.error} />
           {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
@@ -635,7 +632,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: { width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center' },
-  closeRow: { alignItems: 'flex-end' },
   headerText: { flex: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'baseline' },
   dateValue: { flex: 1 },
