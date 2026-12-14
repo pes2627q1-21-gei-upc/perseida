@@ -13,13 +13,14 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-/** The Authorization header of every request sent. */
+/** The Authorization header of every request sent; only GET /api/apod answers. */
 function mockFetch(respond: () => Response) {
   const auth: (string | null)[] = [];
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     auth.push(request.headers.get('authorization'));
-    return respond();
+    const { pathname } = new URL(request.url);
+    return pathname === '/api/apod' ? respond() : new Response(null, { status: 404 });
   });
   return auth;
 }
