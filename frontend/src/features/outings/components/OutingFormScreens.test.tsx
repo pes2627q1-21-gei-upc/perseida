@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -19,7 +19,15 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
 };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// The screen gains focus whenever the test calls the last callback given to useFocusEffect.
+let mockFocus: () => void;
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (callback: () => void) => {
+    mockFocus = callback;
+  },
+}));
+let mockFormMounts = 0;
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -42,9 +50,13 @@ let mockSubmitted: OutingFormValues | undefined;
 let mockSubmitResult: unknown;
 jest.mock('./OutingForm', () => {
   const { Pressable, Text } = jest.requireActual('react-native');
+  const { useEffect } = jest.requireActual('react');
   return {
     OutingForm: (props: typeof mockFormProps) => {
       mockFormProps = props;
+      useEffect(() => {
+        mockFormMounts += 1;
+      }, []);
       return (
         <Pressable
           accessibilityRole="button"
@@ -104,6 +116,7 @@ beforeEach(async () => {
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockRouter.canGoBack.mockReturnValue(true);
   mockSubmitted = undefined;
+  mockFormMounts = 0;
   mockSubmitResult = undefined;
   answer = () => jsonResponse(myOuting);
   fetchSpy = jest
@@ -285,5 +298,30 @@ describe('EditOutingScreen', () => {
 
     await waitFor(() => expect(mockSubmitResult).toMatchObject({ code: 'OUTING_FORBIDDEN' }));
     expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+});
+
+// The tab layout keeps these screens mounted: without this, the form keeps what was typed the
+// time before (TG-868).
+describe('the outing forms on coming back', () => {
+  it('starts a new outing from an empty form every time', async () => {
+    await wrap(<NewOutingScreen />);
+    const first = mockFormProps.initial;
+
+    await act(async () => mockFocus());
+
+    expect(mockFormMounts).toBe(2);
+    expect(mockFormProps.initial).not.toBe(first);
+    expect(mockFormProps.initial.title).toBe('');
+  });
+
+  it('edits an outing from its saved values every time', async () => {
+    await wrap(<EditOutingScreen id={myOuting.id} />);
+    await screen.findByRole('button', { name: 'send form' });
+
+    await act(async () => mockFocus());
+
+    expect(mockFormMounts).toBe(2);
+    expect(mockFormProps.initial).toEqual(outingToValues(myOuting));
   });
 });
