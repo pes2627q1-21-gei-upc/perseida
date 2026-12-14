@@ -22,9 +22,11 @@ import {
   useCreateComment,
   useCreateFeedPost,
   useDeleteComment,
+  useDeleteFeedPost,
   useFeedPosts,
   usePostComments,
   useToggleLike,
+  useUpdateFeedPost,
 } from './useFeed';
 import { postKeys } from './usePosts';
 
@@ -486,5 +488,94 @@ describe('useCreateComment and useDeleteComment', () => {
       await result.current.mutateAsync(COMMENT_1.id);
     });
     expect(readFeedItems()[0]?.comments_count).toBe(0);
+  });
+});
+
+describe('edit and delete of an own post from the feed (TG-860, task #910)', () => {
+  const EVENT = { id: EVENT_ID, title: 'Perseids' };
+  const LINKED = makePost(1, { event: EVENT });
+  const invalidatedKeys = (spy: jest.SpyInstance) =>
+    spy.mock.calls.map(([filters]) => (filters as { queryKey: unknown }).queryKey);
+
+  it('sends the new text and reads again the feed and the list of its event', async () => {
+    const calls = mockFetch(() => jsonResponse(makePost(1, { text: 'Nou' })));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useUpdateFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ post: LINKED, text: 'Nou' });
+    });
+
+    expect(calls[0]!.method).toBe('PATCH');
+    expect(calls[0]!.url.pathname).toBe(`/api/posts/${LINKED.id}`);
+    expect(calls[0]!.body).toMatchObject({ text: 'Nou' });
+    expect(invalidatedKeys(invalidate)).toEqual([feedKeys.feed(), postKeys.list(EVENT_ID)]);
+  });
+
+  it('reads again only the feed after editing a post without event', async () => {
+    mockFetch(() => jsonResponse(POST_1));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useUpdateFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ post: POST_1, text: 'Nou' });
+    });
+
+    expect(invalidatedKeys(invalidate)).toEqual([feedKeys.feed()]);
+  });
+
+  it('queues the edit when offline and shows the new text in the feed', async () => {
+    onlineManager.setOnline(false);
+    seedFeedCache([POST_1, POST_2]);
+
+    const { result } = await renderHook(() => useUpdateFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ post: POST_1, text: 'Sense xarxa' });
+    });
+
+    const [, operation] = jest.mocked(enqueue).mock.calls[0]!;
+    expect(operation).toEqual({
+      kind: 'post.update',
+      resourceKey: POST_1.id,
+      payload: { text: 'Sense xarxa', client_updated_at: expect.any(String) },
+    });
+    expect(readFeedItems().map((post) => post.text)).toEqual(['Sense xarxa', POST_2.text]);
+  });
+
+  it('deletes the post and reads again the feed, the event list and its best photo', async () => {
+    const calls = mockFetch(() => new Response(null, { status: 204 }));
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+
+    const { result } = await renderHook(() => useDeleteFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(LINKED);
+    });
+
+    expect(calls[0]!.method).toBe('DELETE');
+    expect(calls[0]!.url.pathname).toBe(`/api/posts/${LINKED.id}`);
+    expect(calls[0]!.url.searchParams.get('client_updated_at')).not.toBeNull();
+    expect(invalidatedKeys(invalidate)).toEqual([
+      feedKeys.feed(),
+      postKeys.list(EVENT_ID),
+      postKeys.best(EVENT_ID),
+    ]);
+  });
+
+  it('queues the delete when offline and takes the post out of the feed', async () => {
+    onlineManager.setOnline(false);
+    seedFeedCache([LINKED, POST_2]);
+
+    const { result } = await renderHook(() => useDeleteFeedPost(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(LINKED);
+    });
+
+    const [, operation] = jest.mocked(enqueue).mock.calls[0]!;
+    expect(operation).toEqual({
+      kind: 'post.delete',
+      resourceKey: LINKED.id,
+      payload: { event_id: EVENT_ID, client_updated_at: expect.any(String) },
+    });
+    expect(readFeedItems().map((post) => post.id)).toEqual([POST_2.id]);
   });
 });

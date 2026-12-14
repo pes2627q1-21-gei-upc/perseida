@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Dimensions, StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet, Platform } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent } from '../../../../__mocks__/events';
@@ -104,6 +104,24 @@ afterEach(() => {
 });
 
 describe('NewPostModal (TG-860)', () => {
+  it('uses only aria-pressed for the event chips on the web (TG-666)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    mockFetch(() => jsonResponse(makePost(1), 201));
+    await renderModal(true);
+
+    const chip = screen.getByRole('button', { name: 'Cap esdeveniment' });
+    expect(chip.props['aria-pressed']).toBe(true);
+    expect(chip.props.accessibilityState?.selected).toBeUndefined();
+  });
+
+  it('lets a tap on a button work while the keyboard is open', async () => {
+    mockFetch(() => jsonResponse(makePost(1), 201));
+    await renderModal(true);
+
+    const scroll = findHostNodeByType(screen.toJSON(), 'RCTScrollView');
+    expect(scroll?.props?.keyboardShouldPersistTaps).toBe('handled');
+  });
+
   it('returns null without mounting when visible is false (TG-671)', async () => {
     await renderModal(false);
 

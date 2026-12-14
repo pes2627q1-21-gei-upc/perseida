@@ -70,6 +70,13 @@ afterEach(() => {
 });
 
 describe('PostCommentsModal (TG-860)', () => {
+  it('lets a tap on a button work while the keyboard is open', async () => {
+    mockFetch(() => jsonResponse(commentPage([])));
+    const { toJSON } = await renderModal(POST_ID);
+
+    expect(JSON.stringify(toJSON())).toContain('"keyboardShouldPersistTaps":"handled"');
+  });
+
   it('returns null without mounting the modal when postId is null (TG-671)', async () => {
     const calls = mockFetch(() => jsonResponse(commentPage([])));
     await renderModal(null);

@@ -151,7 +151,7 @@ describe('registerPostExecutors (TG-66)', () => {
       entry('post.update', POST.id, { event_id: EVENT_ID }),
     );
 
-    expect(keys).toEqual([postKeys.list(EVENT_ID)]);
+    expect(keys).toEqual([postKeys.list(EVENT_ID), feedKeys.feed()]);
   });
 
   it('post.create without event_id invalidates the general feed', () => {
@@ -176,7 +176,7 @@ describe('registerPostExecutors (TG-66)', () => {
       entry('post.delete', POST.id, { event_id: EVENT_ID }),
     );
 
-    expect(keys).toEqual([postKeys.list(EVENT_ID), postKeys.best(EVENT_ID)]);
+    expect(keys).toEqual([postKeys.list(EVENT_ID), feedKeys.feed(), postKeys.best(EVENT_ID)]);
   });
 
   it.each(['post.update', 'post.delete'])(
@@ -262,4 +262,42 @@ describe('a STALE_WRITE of a post in a list of several pages (TG-66, review of t
       pageParams: [undefined, 'c1'],
     });
   });
+});
+
+describe('a post edited or deleted from the feed (TG-860, task #910)', () => {
+  const seedFeed = () =>
+    queryClient.setQueryData(feedKeys.feed(), {
+      pages: [{ items: [POST, OTHER], next_cursor: null }],
+      pageParams: [undefined],
+    });
+
+  it.each(['post.update', 'post.delete'])('%s without event only invalidates the feed', (kind) => {
+    const keys = executor(kind).invalidates(entry(kind, POST.id, {}));
+
+    expect(keys).toEqual([feedKeys.feed()]);
+  });
+
+  it.each(['post.update', 'post.delete'])(
+    '%s puts the post as it is now on the server in the feed after a STALE_WRITE',
+    (kind) => {
+      const current = makePost(1, { text: 'Canviat abans', edited_at: AT });
+      seedFeed();
+
+      executor(kind).onStale!(entry(kind, POST.id, { client_updated_at: AT }), current);
+
+      const feed = queryClient.getQueryData<{ pages: { items: unknown[] }[] }>(feedKeys.feed());
+      expect(feed?.pages.flatMap((page) => page.items)).toEqual([current, OTHER]);
+    },
+  );
+
+  it.each(['post.update', 'post.delete'])(
+    '%s reads the feed again when the STALE_WRITE brings no post',
+    (kind) => {
+      seedFeed();
+
+      executor(kind).onStale!(entry(kind, POST.id, { client_updated_at: AT }), null);
+
+      expect(queryClient.getQueryState(feedKeys.feed())?.isInvalidated).toBe(true);
+    },
+  );
 });
