@@ -55,6 +55,12 @@ describe('OutingDetail', () => {
   it('keeps everything about the outing and its buttons in one card (TG-868)', async () => {
     await renderDetail();
 
+    // Tinted, so the light bar of actions stands out on it; the small labels in the dark colour,
+    // the only one that reads on the tint.
+    expect(screen.getByTestId('glass-panel')).toHaveStyle({
+      backgroundColor: colors.dia.surface.glassAction,
+    });
+    expect(screen.getByText('Organitza')).toHaveStyle({ color: colors.dia.text.primary });
     const card = within(screen.getByTestId('glass-panel'));
     expect(card.getByRole('header', { name: myOuting.title })).toBeOnTheScreen();
     expect(card.getByText('Organitza')).toBeOnTheScreen();
