@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import i18n from '../../../shared/i18n';
@@ -22,7 +23,7 @@ async function renderCard(post: Post, overrides: RenderOverrides = {}) {
   await render(
     <FeedPostCard
       post={post}
-      own={overrides.own ?? false}
+      own={'own' in overrides ? overrides.own : false}
       onOpenEvent={onOpenEvent}
       onToggleLike={onToggleLike}
       onOpenComments={onOpenComments}
@@ -42,10 +43,17 @@ describe('FeedPostCard (TG-860)', () => {
     const post = makePost(1);
     await renderCard(post);
 
-    expect(screen.getByText('Ana')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Ana' })).toBeOnTheScreen();
     expect(screen.getByText(formatEventDateTime(post.created_at, i18n.language))).toBeOnTheScreen();
     expect(screen.getByText('Publicació 1')).toBeOnTheScreen();
     expect(screen.queryByText('editada')).toBeNull();
+  });
+
+  it('does not make the author name a profile button on own posts', async () => {
+    await renderCard(makePost(1), { own: true });
+
+    expect(screen.getByText('Ana')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Ana' })).toBeNull();
   });
 
   it('uses a generic name when the author has no profile name', async () => {
@@ -69,17 +77,48 @@ describe('FeedPostCard (TG-860)', () => {
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
-  it('renders the photo when image_url is a valid API media path and hides invalid URLs', async () => {
-    await renderCard(makePost(1, { image_url: '/media/posts/a.jpg' }));
+  describe('photo aspect ratio', () => {
+    it('renders the photo with 4:3 default ratio and updates it on native load', async () => {
+      await renderCard(makePost(1, { image_url: '/media/posts/a.jpg' }));
 
-    const photo = screen.getByLabelText('Foto de la publicació de Ana');
-    expect(photo.props.source).toEqual({ uri: 'http://api.test/media/posts/a.jpg' });
-  });
+      const photo = () => screen.getByLabelText('Foto de la publicació de Ana');
+      expect(photo().props.source).toEqual({ uri: 'http://api.test/media/posts/a.jpg' });
+      expect(StyleSheet.flatten(photo().props.style).aspectRatio).toBe(4 / 3);
 
-  it('does not render a photo when image_url is external', async () => {
-    await renderCard(makePost(1, { image_url: 'https://evil.test/a.jpg' }));
+      await fireEvent(photo(), 'load', { nativeEvent: { source: { width: 800, height: 400 } } });
+      expect(StyleSheet.flatten(photo().props.style).aspectRatio).toBe(2);
+    });
 
-    expect(screen.queryByLabelText(/^Foto de la publicació/)).toBeNull();
+    it('updates aspect ratio from naturalWidth/naturalHeight on web load', async () => {
+      await renderCard(makePost(1, { image_url: '/media/posts/a.jpg' }));
+      const photo = () => screen.getByLabelText('Foto de la publicació de Ana');
+
+      await fireEvent(photo(), 'load', {
+        nativeEvent: { target: { naturalWidth: 600, naturalHeight: 600 } },
+      });
+      expect(StyleSheet.flatten(photo().props.style).aspectRatio).toBe(1);
+    });
+
+    it.each([
+      ['zero width (native)', { source: { width: 0, height: 400 } }],
+      ['zero height (native)', { source: { width: 800, height: 0 } }],
+      ['zero width (web)', { target: { naturalWidth: 0, naturalHeight: 600 } }],
+      ['zero height (web)', { target: { naturalWidth: 600, naturalHeight: 0 } }],
+      ['missing dimensions', {}],
+    ])('keeps default 4:3 ratio on load with %s', async (_label, nativeEvent) => {
+      await renderCard(makePost(1, { image_url: '/media/posts/a.jpg' }));
+      const photo = () => screen.getByLabelText('Foto de la publicació de Ana');
+
+      await fireEvent(photo(), 'load', { nativeEvent });
+
+      expect(StyleSheet.flatten(photo().props.style).aspectRatio).toBe(4 / 3);
+    });
+
+    it('does not render a photo when image_url is external', async () => {
+      await renderCard(makePost(1, { image_url: 'https://evil.test/a.jpg' }));
+
+      expect(screen.queryByLabelText(/^Foto de la publicació/)).toBeNull();
+    });
   });
 
   describe('event tag', () => {
@@ -87,7 +126,7 @@ describe('FeedPostCard (TG-860)', () => {
       const post = makePost(1, { event: { id: EVENT_ID, title: 'Perseids 2026' } });
       const { onOpenEvent } = await renderCard(post);
 
-      const tag = screen.getByRole('button', { name: /Perseids 2026/ });
+      const tag = screen.getByRole('button', { name: 'Perseids 2026' });
       expect(tag.props.accessibilityHint).toBe("Obre l'esdeveniment Perseids 2026");
 
       await fireEvent.press(tag);
@@ -103,30 +142,33 @@ describe('FeedPostCard (TG-860)', () => {
   });
 
   describe('likes and comments on approved posts', () => {
-    it('shows like button with aria-pressed=false and count, calling onToggleLike', async () => {
+    it('shows exact accessible labels, state and counts for like and comments buttons', async () => {
       const post = makePost(1, { likes_count: 3, liked_by_me: false, comments_count: 4 });
       const { onToggleLike, onOpenComments } = await renderCard(post);
 
-      const likeButton = screen.getByRole('button', { name: /Fes m'agrada/ });
+      const likeButton = screen.getByRole('button', { name: "Fes m'agrada, 3 m'agrada" });
       expect(likeButton.props['aria-pressed']).toBe(false);
+      expect(likeButton.props.accessibilityState).toEqual({ selected: false, disabled: false });
       expect(likeButton).toHaveTextContent(/3/);
 
       await fireEvent.press(likeButton);
       expect(onToggleLike).toHaveBeenCalledWith(post);
 
-      const commentsButton = screen.getByRole('button', { name: /Comentaris/ });
+      const commentsButton = screen.getByRole('button', { name: 'Comentaris (4)' });
+      expect(commentsButton.props.accessibilityHint).toBe('Obre els comentaris de la publicació');
       expect(commentsButton).toHaveTextContent(/4/);
 
       await fireEvent.press(commentsButton);
       expect(onOpenComments).toHaveBeenCalledWith(post);
     });
 
-    it('shows like button with aria-pressed=true when already liked', async () => {
+    it('shows like button as selected and pressed when already liked', async () => {
       const post = makePost(1, { likes_count: 7, liked_by_me: true });
       await renderCard(post);
 
-      const likeButton = screen.getByRole('button', { name: /Treu el m'agrada/ });
+      const likeButton = screen.getByRole('button', { name: "Treu el m'agrada, 7 m'agrada" });
       expect(likeButton.props['aria-pressed']).toBe(true);
+      expect(likeButton.props.accessibilityState).toEqual({ selected: true, disabled: false });
       expect(likeButton).toHaveTextContent(/7/);
     });
 
@@ -134,7 +176,8 @@ describe('FeedPostCard (TG-860)', () => {
       const post = makePost(1, { likes_count: 1, liked_by_me: false });
       const { onToggleLike } = await renderCard(post, { likeDisabled: true });
 
-      const likeButton = screen.getByRole('button', { name: /Fes m'agrada/ });
+      const likeButton = screen.getByRole('button', { name: "Fes m'agrada, 1 m'agrada" });
+      expect(likeButton.props.accessibilityState).toEqual({ selected: false, disabled: true });
       expect(likeButton).toBeDisabled();
 
       await fireEvent.press(likeButton);
@@ -181,6 +224,20 @@ describe('FeedPostCard (TG-860)', () => {
       await renderCard(post, { own: false });
       expect(screen.getByText('Text publicat')).toBeOnTheScreen();
       expect(screen.queryByText('Text revisat')).toBeNull();
+      expect(screen.queryByText('En revisió')).toBeNull();
+    });
+
+    it('hides ModerationNote and pending_revision when own is undefined or false', async () => {
+      const post = makePost(1, {
+        text: 'Text aprovat',
+        moderation_status: 'in_review',
+        pending_revision: { text: 'Borrador', status: 'in_review' },
+      });
+
+      await renderCard(post, { own: undefined });
+
+      expect(screen.getByText('Text aprovat')).toBeOnTheScreen();
+      expect(screen.queryByText('Borrador')).toBeNull();
       expect(screen.queryByText('En revisió')).toBeNull();
     });
   });

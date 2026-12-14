@@ -46,7 +46,11 @@ function mockFetch(respond: (call: Call) => Response) {
   return calls;
 }
 
-async function renderModal(visible: boolean, onClose = jest.fn(), onCreated = jest.fn()) {
+async function renderModal(
+  visible: boolean,
+  onClose = jest.fn(),
+  onCreated: jest.Mock | undefined = jest.fn(),
+) {
   await render(
     <QueryClientProvider client={client}>
       <NewPostModal visible={visible} onClose={onClose} onCreated={onCreated} />
@@ -91,7 +95,10 @@ describe('NewPostModal (TG-860)', () => {
     const { onClose, onCreated } = await renderModal(true);
 
     expect(screen.getByText('Nova publicació')).toBeOnTheScreen();
-    expect(screen.getByText('Cap esdeveniment')).toBeOnTheScreen();
+    expect(screen.getByText('Vincula a un esdeveniment (opcional)')).toBeOnTheScreen();
+    const noEventChip = screen.getByRole('button', { name: 'Cap esdeveniment' });
+    expect(noEventChip.props['aria-pressed']).toBe(true);
+    expect(noEventChip.props.accessibilityState).toEqual({ selected: true });
 
     await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Cel espectacular');
     await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
@@ -104,6 +111,37 @@ describe('NewPostModal (TG-860)', () => {
     });
     expect((calls[0]?.body as Record<string, unknown>).event_id).toBeUndefined();
     expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('links an optional event and allows clearing back to no event', async () => {
+    const created = makePost(2, { text: 'Sense vincle' });
+    const calls = mockFetch(() => jsonResponse(created, 201));
+    const { onClose } = await renderModal(true, jest.fn(), undefined);
+
+    const noEventChip = () => screen.getByRole('button', { name: 'Cap esdeveniment' });
+    const lunarChip = () => screen.getByRole('button', { name: lunarEvent.title });
+
+    expect(lunarChip().props['aria-pressed']).toBe(false);
+    expect(lunarChip().props.accessibilityState).toEqual({ selected: false });
+
+    await fireEvent.press(lunarChip());
+    expect(lunarChip().props['aria-pressed']).toBe(true);
+    expect(lunarChip().props.accessibilityState).toEqual({ selected: true });
+    expect(noEventChip().props['aria-pressed']).toBe(false);
+    expect(noEventChip().props.accessibilityState).toEqual({ selected: false });
+
+    // Deselect by pressing «Cap esdeveniment» again.
+    await fireEvent.press(noEventChip());
+    expect(noEventChip().props['aria-pressed']).toBe(true);
+    expect(noEventChip().props.accessibilityState).toEqual({ selected: true });
+    expect(lunarChip().props['aria-pressed']).toBe(false);
+
+    await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Sense vincle');
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect((calls[0]?.body as Record<string, unknown>).event_id).toBeUndefined();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -129,6 +167,15 @@ describe('NewPostModal (TG-860)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('handles missing events data gracefully showing only «Cap esdeveniment»', async () => {
+    mockUseMapEvents.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+    await renderModal(true);
+
+    expect(screen.getByRole('button', { name: 'Cap esdeveniment' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: lunarEvent.title })).toBeNull();
+    expect(screen.queryByRole('button', { name: launchEvent.title })).toBeNull();
+  });
+
   it('keeps the modal open and shows the server error when publishing fails', async () => {
     mockFetch(() => problemResponse(403, 'ACCOUNT_SUSPENDED'));
     const { onClose, onCreated } = await renderModal(true);
@@ -141,11 +188,14 @@ describe('NewPostModal (TG-860)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('calls onClose when pressing the close button', async () => {
+  it('calls onClose on close button press and Modal onRequestClose', async () => {
     const { onClose } = await renderModal(true);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
-
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    expect(screen.root).not.toBeNull();
+    if (screen.root) await fireEvent(screen.root, 'requestClose');
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

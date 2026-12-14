@@ -78,12 +78,13 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('shows the loading state while comments are being fetched', async () => {
+  it('shows the loading state without the empty state while comments are being fetched', async () => {
     mockFetch(() => new Promise<Response>(() => {}));
     await renderModal(POST_ID);
 
     expect(screen.getByText('Comentaris')).toBeOnTheScreen();
     expect(screen.getByText('Carregant els comentaris...')).toBeOnTheScreen();
+    expect(screen.queryByText('Encara no hi ha comentaris. Escriu el primer!')).toBeNull();
   });
 
   it('shows the empty state when there are no comments', async () => {
@@ -107,9 +108,21 @@ describe('PostCommentsModal (TG-860)', () => {
     await renderModal(POST_ID);
 
     const retry = await screen.findByRole('button', { name: 'Torna-ho a provar' });
+    expect(screen.queryByText('Encara no hi ha comentaris. Escriu el primer!')).toBeNull();
     await fireEvent.press(retry);
 
     expect(await screen.findByText('Després del reintent')).toBeOnTheScreen();
+  });
+
+  it('hides the retry button when loading comments fails with a non-retryable error', async () => {
+    mockFetch(() => problemResponse(404, 'POST_NOT_FOUND'));
+    await renderModal(POST_ID);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Aquesta publicació ja no existeix.',
+    );
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+    expect(screen.queryByText('Encara no hi ha comentaris. Escriu el primer!')).toBeNull();
   });
 
   it('lists comments with author, date and plain text, and loads the next page', async () => {
@@ -123,6 +136,7 @@ describe('PostCommentsModal (TG-860)', () => {
     await renderModal(POST_ID);
 
     expect(await screen.findByText('Primer comentari')).toBeOnTheScreen();
+    expect(screen.queryByText('Encara no hi ha comentaris. Escriu el primer!')).toBeNull();
     expect(screen.getByText('Ana')).toBeOnTheScreen();
     expect(
       screen.getByText(formatEventDateTime(comment1.created_at, i18n.language)),
@@ -136,23 +150,27 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(screen.queryByRole('button', { name: "Carrega'n més" })).toBeNull();
   });
 
-  it('creates a valid comment, updates the counter and clears the input on success', async () => {
+  it('creates a valid comment, updates counter accessibilityLabel, and clears the input', async () => {
     const created = makeComment(3, { post_id: POST_ID, text: 'Gran observació!' });
     const calls = mockFetch(({ method }) =>
       method === 'POST' ? jsonResponse(created, 201) : jsonResponse(commentPage([created])),
     );
     await renderModal(POST_ID);
-    await screen.findByLabelText('El teu comentari');
+    const input = await screen.findByLabelText('El teu comentari');
 
+    expect(input.props.placeholder).toBe('Escriu un comentari...');
     expect(screen.getByText('0/500')).toBeOnTheScreen();
-    const input = screen.getByLabelText('El teu comentari');
+    expect(screen.getByLabelText('0 de 500 caràcters')).toBeOnTheScreen();
     const send = screen.getByRole('button', { name: 'Envia' });
     expect(send).toBeDisabled();
 
+    await fireEvent(input, 'focus');
     await fireEvent.changeText(input, 'Gran observació!');
     expect(screen.getByText('16/500')).toBeOnTheScreen();
+    expect(screen.getByLabelText('16 de 500 caràcters')).toBeOnTheScreen();
     expect(send).not.toBeDisabled();
 
+    await fireEvent(input, 'blur');
     await fireEvent.press(send);
 
     await waitFor(() =>
@@ -162,6 +180,31 @@ describe('PostCommentsModal (TG-860)', () => {
       }),
     );
     await waitFor(() => expect(screen.getByLabelText('El teu comentari').props.value).toBe(''));
+  });
+
+  it('accepts a comment of exactly 500 characters (exact boundary)', async () => {
+    const exactText = 'a'.repeat(500);
+    const created = makeComment(4, { post_id: POST_ID, text: exactText });
+    const calls = mockFetch(({ method }) =>
+      method === 'POST' ? jsonResponse(created, 201) : jsonResponse(commentPage([])),
+    );
+    await renderModal(POST_ID);
+    const input = await screen.findByLabelText('El teu comentari');
+    const send = screen.getByRole('button', { name: 'Envia' });
+
+    await fireEvent.changeText(input, exactText);
+    expect(screen.getByText('500/500')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(send).not.toBeDisabled();
+
+    await fireEvent.press(send);
+
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'POST')).toMatchObject({
+        method: 'POST',
+        body: { text: exactText },
+      }),
+    );
   });
 
   it('rejects empty/whitespace and over-500-char comments without sending', async () => {
@@ -181,7 +224,7 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0);
   });
 
-  it('shows a translated error when creating a comment fails', async () => {
+  it('shows a translated error when creating a comment fails and clears it on edit', async () => {
     mockFetch(({ method }) =>
       method === 'POST' ? problemResponse(404, 'POST_NOT_FOUND') : jsonResponse(commentPage([])),
     );
@@ -191,7 +234,12 @@ describe('PostCommentsModal (TG-860)', () => {
     await fireEvent.changeText(input, 'Hola cel');
     await fireEvent.press(screen.getByRole('button', { name: 'Envia' }));
 
-    expect(await screen.findByText('Aquesta publicació ja no existeix.')).toBeOnTheScreen();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Aquesta publicació ja no existeix.',
+    );
+
+    await fireEvent.changeText(input, 'Hola cel editat');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows the delete button only for own comments and deletes on press', async () => {
@@ -227,12 +275,35 @@ describe('PostCommentsModal (TG-860)', () => {
     );
   });
 
-  it('calls onClose when pressing the close button', async () => {
+  it('shows a translated error alert when deleting a comment fails', async () => {
+    const ownComment = makeComment(1, {
+      post_id: POST_ID,
+      author: { id: OWN_USER_ID, name: 'Ana' },
+      text: 'Comentari propi',
+    });
+    mockFetch(({ method }) =>
+      method === 'DELETE'
+        ? problemResponse(403, 'COMMENT_FORBIDDEN')
+        : jsonResponse(commentPage([ownComment])),
+    );
+    await renderModal(POST_ID, OWN_USER_ID);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Esborra el comentari' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Només qui ha escrit aquest comentari el pot esborrar.',
+    );
+  });
+
+  it('calls onClose on close button press and Modal onRequestClose', async () => {
     mockFetch(() => jsonResponse(commentPage([])));
     const { onClose } = await renderModal(POST_ID);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
-
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    expect(screen.root).not.toBeNull();
+    if (screen.root) await fireEvent(screen.root, 'requestClose');
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
