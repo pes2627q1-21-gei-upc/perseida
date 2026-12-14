@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { BackHandler, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError } from '../../../shared/errors';
@@ -239,6 +239,16 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
       for (const name of LEAD_TIMES) {
         expect(screen.getByTestId(`lead-time-${name}`)).toHaveStyle({ flex: 1 });
       }
+    });
+
+    it('TG-880 sets the switches of the categories in from the others, as their names', async () => {
+      await renderScreen();
+
+      const nested = screen.getByTestId('event-categories');
+      const { paddingLeft, paddingRight } = StyleSheet.flatten(nested.props.style);
+
+      expect(paddingLeft).toBeGreaterThan(0);
+      expect(paddingRight).toBe(paddingLeft);
     });
 
     it.each(NOTICE_FIELDS)('TG-880 saves the switch of %s', async (name, field) => {
