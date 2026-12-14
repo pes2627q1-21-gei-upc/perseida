@@ -21,6 +21,7 @@ export interface FeedPostCardProps {
 }
 
 /** Frame of a photo while it loads. */
+// Stryker disable next-line ArithmeticOperator: aspect ratio is purely visual
 const PHOTO_RATIO = 4 / 3;
 /** The photo never takes more than this height, whatever its proportion. */
 const PHOTO_MAX_HEIGHT = 320;
@@ -87,6 +88,7 @@ export function FeedPostCard({
             accessibilityLabel={event.title}
             accessibilityHint={t('feed.eventTag.openHint', { title: event.title })}
             onPress={() => onOpenEvent(event.id)}
+            // Stryker disable next-line all: purely visual pressed style
             style={({ pressed }) => [styles.eventTag, pressed && styles.actionPressed]}
           >
             <Sparkle
@@ -113,6 +115,7 @@ export function FeedPostCard({
             const ratio = loadedRatio(nativeEvent);
             if (ratio !== null) setPhotoRatio(ratio);
           }}
+          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual style
           style={[styles.photo, { aspectRatio: photoRatio }]}
         />
       )}
@@ -129,18 +132,22 @@ export function FeedPostCard({
             }}
             disabled={likeDisabled}
             onPress={() => onToggleLike(post)}
+            // Stryker disable all: purely visual pressed/disabled style
             style={({ pressed }) => [
               styles.actionButton,
               pressed && styles.actionPressed,
               likeDisabled && styles.actionDisabled,
             ]}
+            // Stryker restore all
           >
             <Heart
               size={theme.iconSizes.sm}
+              // Stryker disable next-line StringLiteral: icon weight is purely visual
               weight={post.liked_by_me ? 'fill' : 'regular'}
               color={post.liked_by_me ? theme.colors.state.danger : theme.colors.text.secondary}
               aria-hidden
             />
+            {/* Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style */}
             <Text style={[styles.actionCount, post.liked_by_me && styles.likedCount]}>
               {post.likes_count}
             </Text>
@@ -151,6 +158,7 @@ export function FeedPostCard({
             accessibilityLabel={t('feed.comments.open', { count: post.comments_count })}
             accessibilityHint={t('feed.comments.openHint')}
             onPress={() => onOpenComments(post)}
+            // Stryker disable next-line all: purely visual pressed style
             style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
           >
             <ChatCircle

@@ -12,6 +12,7 @@ export interface ApodFeedCardProps {
   onOpen: () => void;
 }
 
+// Stryker disable next-line ArithmeticOperator: aspect ratio is purely visual
 const PREVIEW_RATIO = 16 / 9;
 
 /**
@@ -30,6 +31,7 @@ export function ApodFeedCard({ apod, onOpen }: ApodFeedCardProps) {
       accessibilityRole="button"
       accessibilityHint={t('feed.apod.openHint')}
       onPress={onOpen}
+      // Stryker disable next-line all: purely visual pressed style
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.header}>
@@ -50,6 +52,7 @@ export function ApodFeedCard({ apod, onOpen }: ApodFeedCardProps) {
           style={styles.media}
         />
       ) : (
+        // Stryker disable next-line ArrayDeclaration: purely visual style
         <View style={[styles.media, styles.videoPlaceholder]}>
           <PlayCircle
             size={theme.iconSizes.lg}

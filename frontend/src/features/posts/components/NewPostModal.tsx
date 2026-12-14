@@ -112,15 +112,18 @@ function EventOptionChip({ label, selected, onPress, styles, theme }: EventOptio
       aria-pressed={selected}
       accessibilityState={{ selected }}
       onPress={onPress}
+      // Stryker disable all: purely visual selected/pressed style
       style={({ pressed }) => [
         styles.chip,
         selected && styles.chipSelected,
         pressed && styles.chipPressed,
       ]}
+      // Stryker restore all
     >
       {selected && (
         <Check size={theme.iconSizes.sm} weight="bold" color={theme.colors.brand} aria-hidden />
       )}
+      {/* Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style */}
       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
     </Pressable>
   );

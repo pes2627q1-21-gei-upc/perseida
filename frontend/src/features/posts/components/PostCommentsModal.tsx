@@ -191,6 +191,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
                   }}
                   onFocus={() => setFocused(true)}
                   onBlur={() => setFocused(false)}
+                  // Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style
                   style={[styles.input, (focused || tooLong) && styles.inputFocused]}
                 />
 
