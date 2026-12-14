@@ -25,7 +25,7 @@ TG-74 va deixar les preferències amb categories d'esdeveniment, antelacions i u
 
 - Els recordatoris i `list_matching` filtren només per categoria; substitueix la condició de radi de [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
 - Es retira la proximitat lliurada a TG-74. El filtre «a prop meu» de la llista d'esdeveniments no canvia.
-- Els avisos de seguidors, vots i imatge del dia encara **no s'envien** (tasques #876 a #878).
+- L'enviament dels avisos de seguidors, vots i imatge del dia es decideix a [[0051-avisos-socials-i-de-la-imatge-del-dia]].
 - El camp obsolet `location` es podrà treure quan no quedin apps antigues.
 
 ## Alternatives descartades

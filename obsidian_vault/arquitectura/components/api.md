@@ -410,6 +410,8 @@ Reptes entre dos usuaris amb una conversa directa ([[model-de-domini#Minijoc amb
 
 Amb `direct_messages` apagat, el destinatari no rep el push d'un missatge privat (TG-879).
 
+Els avisos push de seguidor nou, vot a una foto i imatge del dia no tenen endpoints propis: els dos primers surten després de respondre a `POST /api/users/{user_id}/follow` i a `PUT /api/events/{event_id}/photo-vote`, i el tercer des del planificador ([[0051-avisos-socials-i-de-la-imatge-del-dia]]). La resposta d'aquests endpoints no canvia.
+
 ## Recordatoris d'esdeveniments (TG-75)
 
 Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].

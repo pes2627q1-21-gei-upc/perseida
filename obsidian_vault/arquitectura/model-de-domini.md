@@ -580,6 +580,18 @@ L'app els fa servir des de la pestanya Esdeveniments i el mapa: l'estrella de ca
 
 Taula `notification_preferences`; els interruptors són `boolean NOT NULL DEFAULT true` (migració `c2d8f4a7b910`). Port `NotificationPreferenceRepository`: `get`, `save` i `list_matching(category)`.
 
+## Avisos socials i de la imatge del dia (implementat)
+
+Decisió a [[0051-avisos-socials-i-de-la-imatge-del-dia]]. Els textos, en ca, es i en, són a `app/domain/notifications/notices.py`.
+
+| Avís | Quan | Port i adaptador | Interruptor |
+|---|---|---|---|
+| Seguidor nou | `FollowService.follow` torna qui segueix només si el seguiment és nou | `FollowerNotifier` · `FcmFollowerNotifier` | `new_followers` |
+| Vot a una foto | `PhotoVoteService.vote` torna l'autor de la foto només si el vot canvia | `PhotoVoteNotifier` · `FcmPhotoVoteNotifier` | `photo_votes` |
+| Imatge del dia | `DailyImageNotificationService.run()`, des del planificador | `DailyImageSource`, `DailyImageAudience` i `DailyImageLog` (`infrastructure/notifications/daily_image.py`) | `daily_image` |
+
+L'horari de la imatge del dia és una regla de domini (`daily_image_day`, `app/domain/notifications/daily_image.py`).
+
 ## Recordatoris d'esdeveniments i registre de lliuraments (implementat)
 
 Avisos push abans que comenci un esdeveniment (TG-75). Regles al domini de `notifications` (`app/domain/notifications/reminders.py`), cas d'ús a `app/application/notifications/event_notification_service.py` i adaptadors a `app/infrastructure/notifications/` (`delivery_log.py`, `reminder_audience.py`). Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]].
