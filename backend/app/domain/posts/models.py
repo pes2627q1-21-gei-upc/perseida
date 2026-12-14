@@ -12,6 +12,9 @@ from pydantic import (
 )
 
 from app.domain.posts.errors import (
+    COMMENT_MAX_LENGTH,
+    COMMENT_TEXT_EMPTY,
+    COMMENT_TEXT_TOO_LONG,
     POST_MAX_LENGTH,
     POST_REJECTED,
     POST_TEXT_EMPTY,
@@ -41,6 +44,15 @@ class PostAuthor(BaseModel):
     name: str | None
 
 
+class PostEventTag(BaseModel):
+    """Lightweight tag of the astronomical event linked to a post (TG-859)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: uuid.UUID
+    title: str
+
+
 class PostRevision(BaseModel):
     """An edit of an approved post that is not published yet.
 
@@ -68,7 +80,8 @@ class Post(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: uuid.UUID
-    event_id: uuid.UUID
+    event_id: uuid.UUID | None = None
+    event: PostEventTag | None = None
     author: PostAuthor
     text: str
     created_at: AwareDatetime
@@ -76,6 +89,9 @@ class Post(BaseModel):
     updated_at: AwareDatetime
     client_id: uuid.UUID | None = None
     image_path: str | None = None
+    likes_count: int = Field(default=0, ge=0)
+    liked_by_me: bool = False
+    comments_count: int = Field(default=0, ge=0)
     # Excluded from dumps so they reach neither responses nor inserts: the
     # repository saves and reads them explicitly (TG-81).
     moderation_status: ModerationStatus = Field(
@@ -83,6 +99,12 @@ class Post(BaseModel):
     )
     version: int = Field(default=1, ge=1, exclude=True)
     pending_revision: PostRevision | None = Field(default=None, exclude=True)
+
+    @model_validator(mode="after")
+    def _event_tag_matches_event_id(self) -> Self:
+        if self.event is not None and self.event.id != self.event_id:
+            raise ValueError("event tag id must match event_id")
+        return self
 
     @model_validator(mode="after")
     def _only_approved_has_revision(self) -> Self:
@@ -108,9 +130,10 @@ class Post(BaseModel):
     def create(
         cls,
         *,
-        event_id: uuid.UUID,
         author: PostAuthor,
         text: str,
+        event_id: uuid.UUID | None = None,
+        event: PostEventTag | None = None,
         id: uuid.UUID | None = None,
         now: AwareDatetime | None = None,
         client_id: uuid.UUID | None = None,
@@ -124,6 +147,7 @@ class Post(BaseModel):
         return cls(
             id=id or uuid.uuid7(),
             event_id=event_id,
+            event=event,
             author=author,
             text=text,
             created_at=created_at,
@@ -260,3 +284,74 @@ class PostRepositoryPage(BaseModel):
 
     posts: list[Post]
     next_cursor: PostCursor | None = None
+
+
+class PostLikeResult(BaseModel):
+    """Updated like state of a post after liking or unliking it (TG-859)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    likes_count: int = Field(ge=0)
+    liked_by_me: bool
+
+
+class PostComment(BaseModel):
+    """A plain-text comment written by a user on a community post (TG-859)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: uuid.UUID
+    post_id: uuid.UUID
+    author: PostAuthor
+    text: str
+    created_at: AwareDatetime
+
+    @field_validator("text")
+    @classmethod
+    def _validate_text(cls, value: str) -> str:
+        cleaned = clean_user_text(value)
+        if not has_visible_text(cleaned):
+            raise ValidationError(COMMENT_TEXT_EMPTY, "Comment text must not be empty")
+        if len(cleaned) > COMMENT_MAX_LENGTH:
+            raise ValidationError(
+                COMMENT_TEXT_TOO_LONG,
+                f"Comment text must have at most {COMMENT_MAX_LENGTH} characters",
+            )
+        return cleaned
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        post_id: uuid.UUID,
+        author: PostAuthor,
+        text: str,
+        id: uuid.UUID | None = None,
+        now: AwareDatetime | None = None,
+    ) -> Self:
+        """Create a new comment with generated UUIDv7 and UTC timestamp."""
+        return cls(
+            id=id or uuid.uuid7(),
+            post_id=post_id,
+            author=author,
+            text=text,
+            created_at=now or datetime.now(UTC),
+        )
+
+
+class CommentCursor(BaseModel):
+    """Exclusive position cursor for comment pagination (TG-859)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    created_at: AwareDatetime
+    id: uuid.UUID
+
+
+class CommentRepositoryPage(BaseModel):
+    """A paginated page of comments on a post (TG-859)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    comments: list[PostComment]
+    next_cursor: CommentCursor | None = None

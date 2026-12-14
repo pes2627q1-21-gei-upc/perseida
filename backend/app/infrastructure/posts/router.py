@@ -479,7 +479,11 @@ async def update_post(
     user = await users.get_profile(session.sub)
 
     async def with_votes(post: Post) -> PostResponse:
-        tallies = await votes.tallies(post.event_id, user.id, [post.id])
+        tallies = (
+            await votes.tallies(post.event_id, user.id, [post.id])
+            if post.event_id is not None
+            else {}
+        )
         return PostResponse.build(post, user.id, tallies.get(post.id))
 
     try:
@@ -535,7 +539,11 @@ async def delete_post(
         await posts.delete_post(post_id, user.id, client_updated_at=client_updated_at)
     except StaleWriteError as error:
         current = error.current
-        tallies = await votes.tallies(current.event_id, user.id, [current.id])
+        tallies = (
+            await votes.tallies(current.event_id, user.id, [current.id])
+            if current.event_id is not None
+            else {}
+        )
         raise with_current(
             error, PostResponse.build(current, user.id, tallies.get(current.id))
         ) from None

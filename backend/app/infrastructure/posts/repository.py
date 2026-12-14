@@ -220,3 +220,39 @@ class SqlPostRepository:
             last = posts[-1]
             next_cursor = PostCursor(created_at=last.created_at, id=last.id)
         return PostRepositoryPage(posts=posts, next_cursor=next_cursor)
+
+    async def list_feed(
+        self,
+        *,
+        before: PostCursor | None = None,
+        limit: int = 20,
+        reader_id: uuid.UUID,
+    ) -> PostRepositoryPage:
+        stmt = _with_author_name().where(
+            col(PostRow.hidden_at).is_(None),
+            or_(
+                col(PostRow.moderation_status) == ModerationStatus.APPROVED,
+                col(PostRow.user_id) == reader_id,
+            ),
+        )
+        if before is not None:
+            stmt = stmt.where(
+                tuple_(col(PostRow.created_at), col(PostRow.id))
+                < tuple_(before.created_at, before.id)
+            )
+        stmt = stmt.order_by(
+            col(PostRow.created_at).desc(), col(PostRow.id).desc()
+        ).limit(limit + 1)
+
+        async with self._session_factory() as session:
+            result = await session.execute(stmt)
+            records = result.all()
+
+        has_more = len(records) > limit
+        slice_records = records[:limit]
+        posts = [to_domain(rec[0], rec[1]) for rec in slice_records]
+        next_cursor = None
+        if has_more and posts:
+            last = posts[-1]
+            next_cursor = PostCursor(created_at=last.created_at, id=last.id)
+        return PostRepositoryPage(posts=posts, next_cursor=next_cursor)

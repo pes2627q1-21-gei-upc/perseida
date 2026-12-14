@@ -98,6 +98,33 @@ class FakePostRepository:
             next_cursor = PostCursor(created_at=last.created_at, id=last.id)
         return PostRepositoryPage(posts=slice_posts, next_cursor=next_cursor)
 
+    async def list_feed(
+        self,
+        *,
+        before: PostCursor | None = None,
+        limit: int = 20,
+        reader_id: uuid.UUID,
+    ) -> PostRepositoryPage:
+        matching = [
+            p
+            for p in self.posts.values()
+            if p.moderation_status is ModerationStatus.APPROVED
+            or p.author.id == reader_id
+        ]
+        matching.sort(key=lambda p: (p.created_at, p.id), reverse=True)
+        if before is not None:
+            matching = [
+                p
+                for p in matching
+                if (p.created_at, p.id) < (before.created_at, before.id)
+            ]
+        slice_posts = matching[:limit]
+        next_cursor = None
+        if len(matching) > limit:
+            last = slice_posts[-1]
+            next_cursor = PostCursor(created_at=last.created_at, id=last.id)
+        return PostRepositoryPage(posts=slice_posts, next_cursor=next_cursor)
+
 
 class FakeRateLimiter:
     """PostWriteRateLimiter fake: allows, denies or fails, and records every hit."""
