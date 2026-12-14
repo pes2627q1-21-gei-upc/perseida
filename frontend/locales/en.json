@@ -51,9 +51,16 @@
     },
     "empty": "There are no achievements in this category yet.",
     "gallery": {
-      "title": "Your badges"
+      "none": "You haven't earned any badge yet.",
+      "title": "Your badges",
+      "viewMore": "See more",
+      "viewMoreHint": "Shows the locked badges"
     },
     "loading": "Loading achievements...",
+    "locked": {
+      "none": "You already have every badge.",
+      "title": "Locked badges"
+    },
     "names": {
       "ambaixador_del_cosmos": "Cosmos ambassador",
       "astrofisic": "Astrophysicist",
@@ -94,14 +101,16 @@
     "progressA11y": "{{name}}, {{current}} of {{goal}}",
     "progressDays_one": "{{current}}/{{count}} day",
     "progressDays_other": "{{current}}/{{count}} days",
+    "quizButton": "Question of the day",
     "retry": "Try again",
     "retryHint": "Load the achievements again",
+    "screenTitle": "Awards",
     "shareText": "I unlocked \"{{name}}\" on Perseida!",
     "streakStart": "Open the astronomy picture of the day to start your streak.",
     "title": "Your next achievements",
     "trophy": {
       "openHint": "Opens the description",
-      "pending": "Pending achievement"
+      "locked": "Locked badge: {{name}}. {{description}} {{current}} of {{goal}}"
     }
   },
   "admin": {
@@ -408,11 +417,6 @@
   },
   "common": {
     "back": "Back"
-  },
-  "comingSoon": {
-    "badge": "Coming soon",
-    "gamificationDesc": "Complete daily quizzes, earn achievements, and build your stargazing streak.",
-    "gamificationTitle": "Gamification & challenges"
   },
   "directChat": {
     "blocked": "Blocked",

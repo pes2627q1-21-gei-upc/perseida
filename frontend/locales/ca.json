@@ -51,9 +51,16 @@
     },
     "empty": "Encara no hi ha fites en aquesta categoria.",
     "gallery": {
-      "title": "Les teves insígnies"
+      "none": "Encara no has aconseguit cap insígnia.",
+      "title": "Les teves insígnies",
+      "viewMore": "Veure més",
+      "viewMoreHint": "Mostra les insígnies bloquejades"
     },
     "loading": "Carregant les fites...",
+    "locked": {
+      "none": "Ja tens totes les insígnies.",
+      "title": "Insígnies bloquejades"
+    },
     "names": {
       "ambaixador_del_cosmos": "Ambaixador del cosmos",
       "astrofisic": "Astrofísic",
@@ -94,14 +101,16 @@
     "progressA11y": "{{name}}, {{current}} de {{goal}}",
     "progressDays_one": "{{current}}/{{count}} dia",
     "progressDays_other": "{{current}}/{{count}} dies",
+    "quizButton": "Pregunta del dia",
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les fites",
+    "screenTitle": "Fites",
     "shareText": "He desbloquejat \"{{name}}\" a Perseida!",
     "streakStart": "Obre la imatge astronòmica del dia per començar la teva ratxa.",
     "title": "Les teves properes fites",
     "trophy": {
       "openHint": "Obre la descripció",
-      "pending": "Fita pendent"
+      "locked": "Insígnia bloquejada: {{name}}. {{description}} {{current}} de {{goal}}"
     }
   },
   "admin": {
@@ -408,11 +417,6 @@
   },
   "common": {
     "back": "Torna"
-  },
-  "comingSoon": {
-    "badge": "Pròximament",
-    "gamificationDesc": "Completa qüestionaris diaris, aconsegueix assoliments i millora la teva ratxa d'observador.",
-    "gamificationTitle": "Gamificació i reptes"
   },
   "directChat": {
     "blocked": "Bloquejat",
