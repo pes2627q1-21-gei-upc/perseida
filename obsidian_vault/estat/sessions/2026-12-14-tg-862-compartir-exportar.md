@@ -26,4 +26,6 @@ Tercer PR de TG-862: les fites de compartir fites i d'exportar esdeveniments s'i
 
 - **L'exportació continua pública:** el `.ics` no demana sessió; l'avís és una petició a part.
 - **Un cop per subjecte:** tornar a compartir la mateixa fita o exportar el mateix esdeveniment no suma.
+- **Compartir al web (segona revisió de manelav):** `Share.share` de react-native-web resol `undefined`; `shareAchievement` llegeix `result?.action`, així que comptar-ho i no donar error.
+- **Totes les accions refresquen les fites (segona revisió):** el quiz (`useAnswerQuiz`), les subscripcions (`useToggleSubscription`), el minijoc (`useAnswerRound`) i les entrades de la cua sense connexió (`quiz.answer`, `subscription.*`, `chat.message`, `dm.message`) invaliden `achievementKeys.mine()`, com ja feia `follows/outbox.ts`.
 - **El comptador es mou a l'acte (revisió de manelav):** el perfil continua muntat a les pestanyes i no tornava a demanar les fites. Ara, després d'avisar el servidor, el diàleg de la fita i `useAddToCalendar` invaliden `achievementKeys.mine()`.
