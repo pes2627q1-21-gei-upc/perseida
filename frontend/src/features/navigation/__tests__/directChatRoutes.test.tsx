@@ -3,9 +3,7 @@ import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import DirectConversationRoute from '../../../app/(app)/chat/direct/[conversationId]';
-import DirectListRoute from '../../../app/(app)/chat/direct/index';
 
-const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
 const mockCanGoBack = jest.fn(() => false);
@@ -21,21 +19,12 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 jest.mock('expo-router', () => ({
   useRouter: () => ({
-    push: mockPush,
     replace: mockReplace,
     back: mockBack,
     canGoBack: mockCanGoBack,
   }),
   useLocalSearchParams: () => ({ conversationId: mockConversationId }),
 }));
-jest.mock('../../direct-chat/components/ConversationsScreen', () => {
-  const { Text: MockText } = jest.requireActual('react-native');
-  return {
-    ConversationsScreen: ({ onOpen }: { onOpen: (id: string) => void }) => (
-      <MockText onPress={() => onOpen('c-1')}>open</MockText>
-    ),
-  };
-});
 jest.mock('../../direct-chat/components/DirectConversationScreen', () => {
   const { Text: MockText } = jest.requireActual('react-native');
   const { useEffect: mockUseEffect } = jest.requireActual('react');
@@ -86,7 +75,7 @@ describe('direct chat routes (TG-65)', () => {
     mockList.mockReturnValue(query);
     await render(<DirectConversationRoute />, { wrapper });
     await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
-    expect(mockReplace).toHaveBeenCalledWith('/chat/direct');
+    expect(mockReplace).toHaveBeenCalledWith('/chat');
     expect(mockBack).not.toHaveBeenCalled();
   });
 
@@ -98,15 +87,6 @@ describe('direct chat routes (TG-65)', () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(mockReplace).not.toHaveBeenCalled();
   });
-  it('opens the selected conversation without exposing profile data in the route', async () => {
-    await render(<DirectListRoute />, { wrapper });
-    await fireEvent.press(screen.getByText('open'));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/chat/direct/[conversationId]',
-      params: { conversationId: 'c-1' },
-    });
-  });
-
   it('resolves the participant and blocked state from the server on a deep link', async () => {
     mockList.mockReturnValue({
       isPending: false,
@@ -122,7 +102,7 @@ describe('direct chat routes (TG-65)', () => {
     });
     await render(<DirectConversationRoute />, { wrapper });
     await fireEvent.press(screen.getByText('Laia true'));
-    expect(mockReplace).toHaveBeenCalledWith('/chat/direct');
+    expect(mockReplace).toHaveBeenCalledWith('/chat');
   });
 });
 

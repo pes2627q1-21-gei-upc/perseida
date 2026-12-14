@@ -342,7 +342,7 @@ describe('Minigame screen (TG-97)', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Torna al xat' }));
 
-    expect(mockRouter.replace).toHaveBeenCalledWith('/chat/direct');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/chat');
   });
   // Last: its fake timers must not reach the other tests (Stryker runs them in one go).
   it('sends what is answered when the minute is over', async () => {
