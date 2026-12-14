@@ -22,8 +22,8 @@ import { makeStory } from '../../../../__mocks__/stories';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
+import { focusRingShadow, readingMaxWidth, touch } from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
-import { readingMaxWidth, touch } from '../../../shared/theme';
 import { storyKeys } from '../../stories/hooks/useStories';
 import { exportEventCalendar } from '../api/calendar';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
@@ -190,6 +190,21 @@ describe('EventSheet', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a visible keyboard focus ring on the close button (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderSheet(launch);
+    const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
+
+    await fireEvent(close, 'focus');
+
+    const style = StyleSheet.flatten(
+      typeof close.props.style === 'function'
+        ? close.props.style({ pressed: false })
+        : close.props.style,
+    );
+    expect(style.boxShadow).toBe(focusRingShadow(colors.dia.focusRing));
   });
 
   it('at night lights up the close button while it is held, with the layer over the glass (TG-650)', async () => {
@@ -401,6 +416,7 @@ describe('EventSheet visible actions (TG-866)', () => {
   it.each([false, true])(
     'keeps calendar and event destination actions accessible and distinct on %s layout',
     async (side) => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       await render(
         <QueryClientProvider client={client}>
@@ -438,6 +454,28 @@ describe('EventSheet visible actions (TG-866)', () => {
       }
     },
   );
+
+  it('keeps visible pressed feedback on the filled action buttons (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(
+      <QueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <EventSheet event={launch} onClose={jest.fn()} onShowOutings={jest.fn()} />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+
+    const button = screen.getByRole('button', { name: i18n.t('events.sheet.outings') });
+    const styleFor = (pressed: boolean) =>
+      StyleSheet.flatten(
+        typeof button.props.style === 'function'
+          ? button.props.style({ pressed })
+          : button.props.style,
+      );
+    expect(styleFor(false).opacity).toBe(1);
+    expect(styleFor(true).opacity).toBe(0.8);
+  });
 });
 
 // TG-352 criterion 4: from the summary of an event to the places recommended for it.
