@@ -2,8 +2,7 @@
 who can receive the reminder of an event.
 
 The audience returns every candidate with their preference; the domain decides
-what each one wants. Distances are measured by PostGIS on ``geography``; the
-points are far from the edge of each radius. Every test runs in a transaction
+what each one wants. Every test runs in a transaction
 that is rolled back, and looks only at its own users.
 """
 
@@ -47,11 +46,8 @@ pytestmark = pytest.mark.skipif(
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 STARTS_AT = NOW + timedelta(days=1)
-# Barcelona, the place of the event in the radius tests.
+# The place of the events that have one.
 BARCELONA = Location(latitude=41.3874, longitude=2.1686)
-# Great-circle distances from Barcelona: Montserrat ~38 km, Madrid ~505 km.
-MONTSERRAT = Location(latitude=41.5934, longitude=1.8378)
-MADRID = Location(latitude=40.4168, longitude=-3.7038)
 
 LUNAR = NotificationCategory.LUNAR
 SOLAR = NotificationCategory.SOLAR
@@ -173,15 +169,11 @@ async def _prefer(
     *,
     categories: list[NotificationCategory] | None = None,
     lead_times: list[LeadTime] | None = None,
-    location: Location | None = None,
-    radius_km: int | None = None,
 ) -> NotificationPreference:
     preference = NotificationPreference.create(
         user_id=user,
         categories=[LUNAR] if categories is None else categories,
         lead_times=[LeadTime.ONE_DAY] if lead_times is None else lead_times,
-        location=location,
-        radius_km=radius_km,
         now=NOW,
     )
     await SqlNotificationPreferenceRepository(factory).save(preference)
@@ -250,52 +242,18 @@ async def test_tg75_a_preference_of_another_category_is_excluded(
     assert await _mine(audience, event, user) == {}
 
 
-async def test_tg75_a_preference_with_radius_matches_an_event_inside_it(
-    connection: AsyncConnection,
-    factory: async_sessionmaker[AsyncSession],
-    audience: SqlReminderAudience,
-) -> None:
-    user = await _user(connection)
-    await _prefer(factory, user, location=MONTSERRAT, radius_km=100)
-    event = await _store(connection, location=BARCELONA)
-
-    assert user in await _mine(audience, event, user)
-
-
-async def test_tg75_a_preference_with_radius_excludes_an_event_outside_it(
-    connection: AsyncConnection,
-    factory: async_sessionmaker[AsyncSession],
-    audience: SqlReminderAudience,
-) -> None:
-    user = await _user(connection)
-    await _prefer(factory, user, location=MADRID, radius_km=100)
-    event = await _store(connection, location=BARCELONA)
-
-    assert await _mine(audience, event, user) == {}
-
-
-async def test_tg75_a_preference_without_location_matches_any_event(
+async def test_tg875_a_preference_matches_an_event_wherever_it_happens(
     connection: AsyncConnection,
     factory: async_sessionmaker[AsyncSession],
     audience: SqlReminderAudience,
 ) -> None:
     user = await _user(connection)
     await _prefer(factory, user)
-    event = await _store(connection, location=BARCELONA)
+    located = await _store(connection, location=BARCELONA)
+    anywhere = await _store(connection, location=None)
 
-    assert user in await _mine(audience, event, user)
-
-
-async def test_tg75_an_event_without_location_matches_every_preference(
-    connection: AsyncConnection,
-    factory: async_sessionmaker[AsyncSession],
-    audience: SqlReminderAudience,
-) -> None:
-    user = await _user(connection)
-    await _prefer(factory, user, location=MADRID, radius_km=10)
-    event = await _store(connection, location=None)
-
-    assert user in await _mine(audience, event, user)
+    assert user in await _mine(audience, located, user)
+    assert user in await _mine(audience, anywhere, user)
 
 
 async def test_tg75_a_subscribed_user_is_a_candidate_whatever_the_preference(
@@ -304,17 +262,17 @@ async def test_tg75_a_subscribed_user_is_a_candidate_whatever_the_preference(
     audience: SqlReminderAudience,
 ) -> None:
     other_category = await _user(connection)
-    out_of_radius = await _user(connection)
+    matching = await _user(connection)
     no_preference = await _user(connection)
     await _prefer(factory, other_category, categories=[SOLAR])
-    await _prefer(factory, out_of_radius, location=MADRID, radius_km=100)
+    await _prefer(factory, matching)
     event = await _store(connection, location=BARCELONA)
-    for user in (other_category, out_of_radius, no_preference):
+    for user in (other_category, matching, no_preference):
         await _subscribe(connection, user, event)
 
-    found = await _mine(audience, event, other_category, out_of_radius, no_preference)
+    found = await _mine(audience, event, other_category, matching, no_preference)
 
-    assert set(found) == {other_category, out_of_radius, no_preference}
+    assert set(found) == {other_category, matching, no_preference}
     assert all(c.subscribed for c in found.values())
     assert found[no_preference].preference is None
     assert found[other_category].preference is not None

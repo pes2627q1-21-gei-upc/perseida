@@ -404,6 +404,14 @@ Reptes entre dos usuaris amb una conversa directa ([[model-de-domini#Minijoc amb
 - **Llista de converses:** `last_message_kind` (`text`, `minigame_challenge`, `minigame_result` o `null`) perquè l'app tradueixi la previsualització dels missatges del minijoc.
 - **Fora d'aquest PR:** l'app (PR 3 de TG-97).
 
+## Preferències de notificació (TG-74, TG-864)
+
+`GET` i `PUT /api/users/me/notification-preferences`, amb sessió (401, 403, 422 RFC 9457). Cos i resposta: `categories`, `lead_times`, `new_followers`, `photo_votes`, `daily_image` i `direct_messages`. Al `PUT`, un interruptor que no s'envia conserva el valor desat. `location` és obsolet: s'accepta, no es desa i la resposta sempre el torna `null` ([[0050-interruptors-per-tipus-d-avis-sense-proximitat]]).
+
+Amb `direct_messages` apagat, el destinatari no rep el push d'un missatge privat (TG-879).
+
+Els avisos push de seguidor nou, vot a una foto i imatge del dia no tenen endpoints propis: els dos primers surten després de respondre a `POST /api/users/{user_id}/follow` i a `PUT /api/events/{event_id}/photo-vote`, i el tercer des del planificador ([[0051-avisos-socials-i-de-la-imatge-del-dia]]). La resposta d'aquests endpoints no canvia.
+
 ## Recordatoris d'esdeveniments (TG-75)
 
 Tasca periòdica i endpoint de prova per als avisos push d'abans d'un esdeveniment. Decisió, destinataris i limitacions a [[0040-recordatoris-d-esdeveniments-amb-el-planificador]]; model i registre de lliuraments a [[model-de-domini#Recordatoris d'esdeveniments i registre de lliuraments (implementat)]]; planificador a [[backend-hexagonal#Planificador]].

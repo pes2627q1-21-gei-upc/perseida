@@ -1466,7 +1466,7 @@
           "notifications"
         ],
         "summary": "Preferències de notificació de l'usuari autenticat",
-        "description": "Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, retorna els valors per defecte (totes les categories, 1 dia abans i sense ubicació) sense crear res.",
+        "description": "Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, retorna els valors per defecte (totes les categories, 1 dia abans i tots els avisos activats) sense crear res.",
         "operationId": "get_notification_preferences",
         "responses": {
           "200": {
@@ -1605,7 +1605,7 @@
             }
           },
           "422": {
-            "description": "Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa de seguretat del domini, `NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE` o `NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE`.",
+            "description": "Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa de seguretat del domini, `NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED` o `NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED`.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10555,14 +10555,35 @@
                 "type": "null"
               }
             ],
-            "description": "Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc"
+            "description": "Obsolet (TG-875): les apps antigues encara l'envien; s'accepta i no es desa, i la resposta sempre és null",
+            "deprecated": true
+          },
+          "new_followers": {
+            "type": "boolean",
+            "title": "New Followers"
+          },
+          "photo_votes": {
+            "type": "boolean",
+            "title": "Photo Votes"
+          },
+          "daily_image": {
+            "type": "boolean",
+            "title": "Daily Image"
+          },
+          "direct_messages": {
+            "type": "boolean",
+            "title": "Direct Messages"
           }
         },
         "type": "object",
         "required": [
           "categories",
           "lead_times",
-          "location"
+          "location",
+          "new_followers",
+          "photo_votes",
+          "daily_image",
+          "direct_messages"
         ],
         "title": "NotificationPreferenceResponse"
       },
@@ -10593,7 +10614,56 @@
                 "type": "null"
               }
             ],
-            "description": "Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc"
+            "description": "Obsolet (TG-875): les apps antigues encara l'envien; s'accepta i no es desa, i la resposta sempre és null",
+            "deprecated": true
+          },
+          "new_followers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Followers",
+            "description": "Avisos de nous seguidors; si no s'envia, es conserva el valor desat"
+          },
+          "photo_votes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Votes",
+            "description": "Avisos de vots a les fotos; si no s'envia, es conserva el valor desat"
+          },
+          "daily_image": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Image",
+            "description": "Avisos de la imatge del dia; si no s'envia, es conserva el valor desat"
+          },
+          "direct_messages": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Messages",
+            "description": "Avisos de missatges privats; si no s'envia, es conserva el valor desat"
           }
         },
         "additionalProperties": false,

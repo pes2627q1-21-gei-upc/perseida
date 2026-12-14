@@ -57,7 +57,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           accessibilityLabel={t('admin.topBar.label')}
           style={[styles.column, styles.banner]}
         >
-          {/* Not clipped: the open language list hangs below the bar, over the page. */}
+          {/* Not clipped: the status texts of the language menu hang below the bar. */}
           <GlassPanel clip={false}>
             <View style={styles.bar}>
               {/* The name of the app is not translated (US #93). */}
@@ -115,7 +115,7 @@ function shellStyles(theme: Theme, insets: EdgeInsets) {
       paddingHorizontal: spacing.md,
     },
     skipText: { ...typography.bodyStrong, color: colors.text.primary },
-    // Over the page below, so the open language list is drawn on top of it.
+    // Over the page below, so the status texts of the language menu are drawn on top of it.
     banner: { zIndex: 1 },
     bar: {
       flexDirection: 'row',

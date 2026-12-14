@@ -38,6 +38,7 @@ from app.infrastructure.minigame.tables import (  # noqa: E402, F401
     MinigamePlayRow,
 )
 from app.infrastructure.notifications.tables import (  # noqa: E402, F401
+    DailyImageNoticeRow,
     EventNotificationDeliveryRow,
     NotificationPreferenceRow,
 )

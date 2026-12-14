@@ -30,7 +30,6 @@ class SqlReminderAudience:
             col(EventSubscriptionRow.event_id) == event.id,
         )
         has_device = exists().where(col(DeviceRegistrationRow.user_id) == user_id)
-        category = NotificationCategory(event.category.value)
         statement = (
             select(
                 user_id,
@@ -50,7 +49,7 @@ class SqlReminderAudience:
                 or_(
                     subscribed,
                     col(NotificationPreferenceRow.id).is_(None),
-                    preference_matches(category, event.location),
+                    preference_matches(NotificationCategory(event.category.value)),
                 ),
             )
         )

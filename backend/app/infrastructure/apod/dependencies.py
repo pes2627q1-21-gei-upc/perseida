@@ -1,11 +1,13 @@
 from typing import Annotated
 
 from fastapi import Depends
+from starlette.datastructures import State
 from starlette.requests import HTTPConnection
 
 from app.application.apod.apod_activity_service import ApodActivityService
 from app.application.apod.apod_service import ApodService
 from app.domain.apod.ports import ApodProvider
+from app.domain.shared.ports import Cache
 from app.infrastructure.apod.activity_registrar import UserStreakActivityRegistrar
 from app.infrastructure.apod.nasa_client import NasaApodClient
 from app.infrastructure.apod.nasa_feed_client import NasaApodFeedClient
@@ -18,7 +20,11 @@ from app.infrastructure.users.dependencies import UserServiceDep
 
 def get_apod_provider(conn: HTTPConnection, cache: CacheDep) -> ApodProvider:
     # Light objects over the lifespan resources (HTTP client, Redis, engine).
-    state = conn.app.state
+    return build_apod_provider(conn.app.state, cache)
+
+
+def build_apod_provider(state: State, cache: Cache) -> ApodProvider:
+    """The provider of the requests, also built by the lifespan for its job."""
     client = NasaApodClient(
         state.nasa_http,
         state.nasa_api_key,

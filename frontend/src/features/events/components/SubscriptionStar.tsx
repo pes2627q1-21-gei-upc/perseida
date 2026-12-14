@@ -1,7 +1,7 @@
 import { Star } from 'phosphor-react-native';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, Pressable, Text } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 
 import { useTheme } from '../../../shared/theme';
 
@@ -33,17 +33,31 @@ export function SubscriptionStar({ title, subscribed, disabled, onPress }: StarP
       aria-pressed={subscribed}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         minWidth: touch.min,
         minHeight: touch.min,
         borderRadius: radii.pill,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? colors.surface.onGlass : 'transparent',
-        opacity: disabled ? 0.5 : 1,
-      })}
+        backgroundColor: 'transparent',
+      }}
     >
-      <Star size={iconSizes.md} color={colors.brand} weight={subscribed ? 'fill' : 'regular'} />
+      {({ pressed }) => (
+        <View
+          pointerEvents="none"
+          style={{
+            minWidth: touch.min,
+            minHeight: touch.min,
+            borderRadius: radii.pill,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? colors.surface.onGlass : 'transparent',
+            opacity: disabled ? 0.5 : 1,
+          }}
+        >
+          <Star size={iconSizes.md} color={colors.brand} weight={subscribed ? 'fill' : 'regular'} />
+        </View>
+      )}
     </Pressable>
   );
 }

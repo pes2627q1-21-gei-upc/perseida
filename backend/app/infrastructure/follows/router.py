@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Path, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Path, Query, Response, status
 from pydantic import BaseModel, Field
 
 from app.application.auth.errors import SESSION_UNAVAILABLE
@@ -22,7 +22,10 @@ from app.domain.follows.errors import (
 )
 from app.infrastructure.api.schemas import ProblemDetails
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.follows.dependencies import FollowServiceDep
+from app.infrastructure.follows.dependencies import (
+    FollowerNotifierDep,
+    FollowServiceDep,
+)
 
 router = APIRouter(prefix="/users", tags=["follows"])
 
@@ -149,10 +152,17 @@ async def list_my_following_ids(
     },
 )
 async def follow_user(
-    user_id: _USER_ID, session: CurrentSessionDep, service: FollowServiceDep
+    user_id: _USER_ID,
+    session: CurrentSessionDep,
+    service: FollowServiceDep,
+    notifier: FollowerNotifierDep,
+    background: BackgroundTasks,
 ) -> Response:
     """Fa que la sessió segueixi l'usuari."""
-    await service.follow(session.sub, user_id)
+    follower_id = await service.follow(session.sub, user_id)
+    if follower_id is not None and notifier is not None:
+        # After the response: following does not wait for FCM (TG-876).
+        background.add_task(notifier.new_follower, follower_id, user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

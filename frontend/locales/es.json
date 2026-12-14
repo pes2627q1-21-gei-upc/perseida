@@ -51,9 +51,16 @@
     },
     "empty": "Todavía no hay logros en esta categoría.",
     "gallery": {
-      "title": "Tus insignias"
+      "none": "Todavía no has conseguido ninguna insignia.",
+      "title": "Tus insignias",
+      "viewMore": "Ver más",
+      "viewMoreHint": "Muestra las insignias bloqueadas"
     },
     "loading": "Cargando los logros...",
+    "locked": {
+      "none": "Ya tienes todas las insignias.",
+      "title": "Insignias bloqueadas"
+    },
     "names": {
       "ambaixador_del_cosmos": "Embajador del cosmos",
       "astrofisic": "Astrofísico",
@@ -94,14 +101,16 @@
     "progressA11y": "{{name}}, {{current}} de {{goal}}",
     "progressDays_one": "{{current}}/{{count}} día",
     "progressDays_other": "{{current}}/{{count}} días",
+    "quizButton": "Pregunta del día",
     "retry": "Vuelve a intentarlo",
     "retryHint": "Vuelve a cargar los logros",
+    "screenTitle": "Logros",
     "shareText": "¡He desbloqueado \"{{name}}\" en Perseida!",
     "streakStart": "Abre la imagen astronómica del día para empezar tu racha.",
     "title": "Tus próximos logros",
     "trophy": {
       "openHint": "Abre la descripción",
-      "pending": "Logro pendiente"
+      "locked": "Insignia bloqueada: {{name}}. {{description}} {{current}} de {{goal}}"
     }
   },
   "admin": {
@@ -408,11 +417,6 @@
   },
   "common": {
     "back": "Volver"
-  },
-  "comingSoon": {
-    "badge": "Próximamente",
-    "gamificationDesc": "Completa cuestionarios diarios, consigue logros y mejora tu racha de observador.",
-    "gamificationTitle": "Gamificación y retos"
   },
   "directChat": {
     "blocked": "Bloqueado",

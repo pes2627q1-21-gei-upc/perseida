@@ -31,7 +31,12 @@ from app.domain.chat.ports import (
     OutingParticipation,
     RepublishGuard,
 )
-from app.domain.realtime.models import Frame, FrameType, room_channel
+from app.domain.realtime.models import (
+    Frame,
+    FrameType,
+    direct_user_channel,
+    room_channel,
+)
 from app.domain.shared.errors import (
     ConflictError,
     ValidationError,
@@ -259,3 +264,18 @@ class ApprovedMessagePublisher:
             return
         message, target = found
         await publish_message(self._pubsub, message, target, None)
+        await self._tell_members(target)
+
+    async def _tell_members(self, target: RoomTarget) -> None:
+        """Tell each member, on her private channel, that the room has something
+        new (TG-865): the chat list is not in any room. Best effort, and it stops
+        at the first failure: the list is read again when it is opened."""
+        frame = Frame(type=FrameType.CHAT_ACTIVITY, payload={"room": target.room_name})
+        envelope = json.dumps(
+            {"from": None, "frame": frame.model_dump(mode="json", exclude_none=True)}
+        )
+        try:
+            for user_id in await self._repository.member_ids(target):
+                await self._pubsub.publish(direct_user_channel(user_id), envelope)
+        except ExternalServiceError as exc:
+            logger.warning("chat activity of %s not sent: %s", target.room_name, exc)

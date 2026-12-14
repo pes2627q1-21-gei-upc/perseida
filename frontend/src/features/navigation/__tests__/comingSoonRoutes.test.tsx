@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import GamificationScreen from '../../../app/(app)/gamification';
 import HomeScreen from '../../../app/(app)/index';
 import ProfileRoute from '../../../app/(app)/profile';
 
@@ -30,16 +29,6 @@ function renderRoute(Route: () => React.JSX.Element) {
 afterEach(() => mockPush.mockClear());
 
 describe('Tab routes (TG-385 #388)', () => {
-  it.each([
-    ['gamification', GamificationScreen, 'Gamificació i reptes', /^Completa qüestionaris diaris/],
-  ])('%s shows its translated «coming soon» screen', async (_name, Route, title, description) => {
-    await renderRoute(Route);
-
-    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
-    expect(screen.getByText(description)).toBeOnTheScreen();
-    expect(screen.getByText('Pròximament')).toBeOnTheScreen();
-  });
-
   it.each([
     ['Imatge del dia', '/apod'],
     ["Mapa d'esdeveniments", '/map'],

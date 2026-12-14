@@ -1,6 +1,6 @@
 """TG-73 (task #447): FcmPushNotifier, the FCM implementation of PushNotifier.
 
-Contract fixed here: ``FcmPushNotifier(push_service, sender_names)`` where
+Contract fixed here: ``FcmPushNotifier(push_service, sender_names, preferences)`` where
 ``sender_names`` has ``async display_name(user_id) -> str | None`` (protocol
 ``SenderNameLookup`` in the same module). Title = display name of the sender, or
 ``Perseida`` if unknown/blank (or the lookup fails). Body = the message text; if
@@ -11,6 +11,7 @@ logs carry no token.
 
 import logging
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 
@@ -19,11 +20,13 @@ from app.application.shared.errors import ExternalServiceError
 from app.domain.devices.models import Platform, PushNotification
 from app.domain.direct_chat.models import DirectMessage
 from app.domain.direct_chat.ports import PushNotifier
+from app.domain.notifications.models import NotificationPreference
 from app.infrastructure.direct_chat.fcm_push_notifier import (
     FcmPushNotifier,
     SenderNameLookup,
 )
 from tests.fakes.devices import FakePushSender, InMemoryDeviceRegistry
+from tests.fakes.notifications import FakeNotificationPreferenceRepository
 
 SENDER = uuid.uuid7()
 RECIPIENT = uuid.uuid7()
@@ -77,7 +80,7 @@ def spy() -> SpyPushService:
 
 
 def make(spy: SpyPushService, names: SenderNameLookup) -> FcmPushNotifier:
-    return FcmPushNotifier(spy, names)  # type: ignore[arg-type]
+    return FcmPushNotifier(spy, names, FakeNotificationPreferenceRepository())  # type: ignore[arg-type]
 
 
 async def test_tg73_notifier_satisfies_the_push_notifier_port(
@@ -180,7 +183,9 @@ async def test_tg73_logs_carry_no_device_token_when_fcm_is_down(
     await registry.register(RECIPIENT, token, Platform.ANDROID)
     sender = FakePushSender()
     sender.fail = True
-    notifier = FcmPushNotifier(PushService(registry, sender), names)
+    notifier = FcmPushNotifier(
+        PushService(registry, sender), names, FakeNotificationPreferenceRepository()
+    )
 
     with caplog.at_level(logging.DEBUG):
         await notifier.notify(RECIPIENT, message())
@@ -196,7 +201,9 @@ async def test_tg73_end_to_end_with_the_real_push_service_sends_to_every_device(
     await registry.register(RECIPIENT, "tok-android-1", Platform.ANDROID)
     await registry.register(RECIPIENT, "tok-ios-0001", Platform.IOS)
     sender = FakePushSender()
-    notifier = FcmPushNotifier(PushService(registry, sender), names)
+    notifier = FcmPushNotifier(
+        PushService(registry, sender), names, FakeNotificationPreferenceRepository()
+    )
 
     await notifier.notify(RECIPIENT, message("hola"))
 
@@ -211,8 +218,82 @@ async def test_tg73_a_recipient_without_devices_sends_nothing(
     names: FakeSenderNames,
 ) -> None:
     sender = FakePushSender()
-    notifier = FcmPushNotifier(PushService(InMemoryDeviceRegistry(), sender), names)
+    notifier = FcmPushNotifier(
+        PushService(InMemoryDeviceRegistry(), sender),
+        names,
+        FakeNotificationPreferenceRepository(),
+    )
 
     await notifier.notify(RECIPIENT, message())
 
     assert sender.calls == []
+
+
+# --- TG-879: the recipient can turn off the notices of direct messages ----------
+
+
+def preference(user_id: uuid.UUID, *, direct_messages: bool) -> NotificationPreference:
+    return NotificationPreference.create(
+        user_id=user_id,
+        categories=[],
+        lead_times=[],
+        now=datetime(2026, 12, 14, tzinfo=UTC),
+        direct_messages=direct_messages,
+    )
+
+
+async def test_tg879_no_push_when_the_recipient_turned_direct_messages_off(
+    spy: SpyPushService, names: FakeSenderNames
+) -> None:
+    preferences = FakeNotificationPreferenceRepository(
+        preference(RECIPIENT, direct_messages=False)
+    )
+
+    await FcmPushNotifier(spy, names, preferences).notify(RECIPIENT, message())  # type: ignore[arg-type]
+
+    assert spy.calls == []
+
+
+async def test_tg879_pushes_when_the_recipient_keeps_direct_messages_on(
+    spy: SpyPushService, names: FakeSenderNames
+) -> None:
+    preferences = FakeNotificationPreferenceRepository(
+        preference(RECIPIENT, direct_messages=True)
+    )
+
+    await FcmPushNotifier(spy, names, preferences).notify(RECIPIENT, message())  # type: ignore[arg-type]
+
+    assert [user for user, _ in spy.calls] == [RECIPIENT]
+
+
+async def test_tg879_the_switch_of_the_sender_does_not_matter(
+    spy: SpyPushService, names: FakeSenderNames
+) -> None:
+    preferences = FakeNotificationPreferenceRepository(
+        preference(SENDER, direct_messages=False)
+    )
+
+    await FcmPushNotifier(spy, names, preferences).notify(RECIPIENT, message())  # type: ignore[arg-type]
+
+    assert [user for user, _ in spy.calls] == [RECIPIENT]
+
+
+class BrokenPreferences(FakeNotificationPreferenceRepository):
+    async def get(self, user_id: uuid.UUID) -> NotificationPreference | None:
+        raise RuntimeError("database down")
+
+
+async def test_tg879_no_push_and_one_warning_if_the_switch_cannot_be_read(
+    spy: SpyPushService,
+    names: FakeSenderNames,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Someone who turned it off is never pushed; the message is stored anyway.
+    notifier = FcmPushNotifier(spy, names, BrokenPreferences())  # type: ignore[arg-type]
+
+    with caplog.at_level(logging.DEBUG):
+        await notifier.notify(RECIPIENT, message())
+
+    assert spy.calls == []
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1

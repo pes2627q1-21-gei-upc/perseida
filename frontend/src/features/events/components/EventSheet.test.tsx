@@ -22,6 +22,13 @@ import { makeStory } from '../../../../__mocks__/stories';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
+import {
+  focusRingShadow,
+  readingMaxWidth,
+  spacing,
+  touch,
+  typography,
+} from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
 import { storyKeys } from '../../stories/hooks/useStories';
 import { exportEventCalendar } from '../api/calendar';
@@ -57,6 +64,8 @@ const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
+const PRESSED_FEEDBACK_HOLD_MS = 400;
+const PRESSED_FEEDBACK_CHECKPOINT_MS = 150;
 
 const { active, upcoming } = classifyEvents([meteorShowerEvent], [launchEvent, solarEvent]);
 const [leonids] = active;
@@ -78,11 +87,35 @@ async function renderSheet(
   );
 }
 
+function directButtonSurface(button: ReturnType<typeof screen.getByRole>) {
+  return screen
+    .root!.queryAll(
+      (node) =>
+        node.parent === button &&
+        (node.type === 'View' || node.type === 'RCTView') &&
+        typeof node.props.style !== 'function',
+    )
+    .at(0);
+}
+
 afterEach(() => {
   // Linking.openURL is already a mock in jest-expo: clear its calls between tests.
   jest.clearAllMocks();
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
+
+function pausedLongPressUser(onHoldStarted: () => void) {
+  return userEvent.setup({
+    // Let userEvent advance the press to the check point, then let the test finish the hold.
+    advanceTimers: (ms) => {
+      jest.advanceTimersByTime(
+        ms === PRESSED_FEEDBACK_HOLD_MS ? PRESSED_FEEDBACK_CHECKPOINT_MS : ms,
+      );
+      if (ms === PRESSED_FEEDBACK_HOLD_MS) onHoldStarted();
+    },
+  });
+}
 
 describe('EventSheet', () => {
   it('shows nothing while no event is selected', async () => {
@@ -191,18 +224,63 @@ describe('EventSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('shows a visible keyboard focus ring on the close button (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderSheet(launch);
+    const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
+    const surface = directButtonSurface(close);
+    expect(surface).toBeDefined();
+    expect(typeof surface!.props.style).not.toBe('function');
+    expect(StyleSheet.flatten(close.props.style).width).toBeGreaterThanOrEqual(touch.min);
+    expect(StyleSheet.flatten(close.props.style).height).toBeGreaterThanOrEqual(touch.min);
+    expect(StyleSheet.flatten(surface!.props.style)).toMatchObject({
+      width: touch.min,
+      height: touch.min,
+      borderRadius: expect.any(Number),
+    });
+    const focusStyle = () => StyleSheet.flatten(surface!.props.style).boxShadow;
+
+    expect(focusStyle()).toBeUndefined();
+
+    await fireEvent(close, 'focus');
+
+    expect(focusStyle()).toBe(focusRingShadow(colors.dia.focusRing));
+
+    await fireEvent(close, 'blur');
+
+    expect(focusStyle()).toBeUndefined();
+  });
+
   it('at night lights up the close button while it is held, with the layer over the glass (TG-650)', async () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
     await renderSheet(launch);
     const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
-    expect(close).toHaveStyle({ backgroundColor: 'transparent' });
+    const surface = directButtonSurface(close);
+    expect(surface).toBeDefined();
+    expect(typeof surface!.props.style).not.toBe('function');
+    expect(StyleSheet.flatten(surface!.props.style)).toMatchObject({
+      width: touch.min,
+      height: touch.min,
+      backgroundColor: 'transparent',
+    });
+    jest.useFakeTimers();
 
     // While the finger is down (a long press holds it), the button shows the pressed layer.
-    const holding = userEvent.setup().longPress(close, { duration: 400 });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    let holdStarted!: () => void;
+    const started = new Promise<void>((resolve) => (holdStarted = resolve));
+    const holding = pausedLongPressUser(holdStarted).longPress(close, {
+      duration: PRESSED_FEEDBACK_HOLD_MS,
+    });
+    await started;
 
-    expect(close).toHaveStyle({ backgroundColor: colors.nit.surface.onGlass });
+    expect(StyleSheet.flatten(directButtonSurface(close)!.props.style)).toMatchObject({
+      backgroundColor: colors.nit.surface.onGlass,
+    });
+    jest.advanceTimersByTime(PRESSED_FEEDBACK_HOLD_MS - PRESSED_FEEDBACK_CHECKPOINT_MS);
     await holding;
+    expect(StyleSheet.flatten(directButtonSurface(close)!.props.style)).toMatchObject({
+      backgroundColor: 'transparent',
+    });
   });
 
   it('closes when the user taps outside it', async () => {
@@ -273,6 +351,14 @@ describe('EventSheet', () => {
     const style = StyleSheet.flatten(scroll.props.style);
     expect(style.flex).toBe(1);
     expect(style.maxHeight).toBeUndefined();
+  });
+
+  it('on wide screens uses a bounded share of the available width beside the list or map (TG-866)', async () => {
+    await renderSheet(launch, jest.fn(), true);
+
+    const panel = StyleSheet.flatten(screen.getByTestId('event-sheet-side').props.style);
+    expect(panel.width).toBe('50%');
+    expect(panel.maxWidth).toBe(readingMaxWidth);
   });
 
   it('on phones caps the content of the sheet at a share of the screen, without filling it', async () => {
@@ -385,6 +471,111 @@ describe('EventSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     await unmount();
     expect(remove).toHaveBeenCalled();
+  });
+});
+
+describe('EventSheet visible actions (TG-866)', () => {
+  it('keeps the event heading layout and text hierarchy styled (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderSheet(leonids);
+
+    const heading = screen.getByRole('header', { name: leonids.title });
+    const headerStyle = StyleSheet.flatten(heading.parent?.parent?.props.style);
+    const titleBlockStyle = StyleSheet.flatten(heading.parent?.props.style);
+    const headingStyle = StyleSheet.flatten(heading.props.style);
+    const categoryStyle = StyleSheet.flatten(
+      screen.getByText(i18n.t('events.category.meteor_shower')).props.style,
+    );
+    const statusStyle = StyleSheet.flatten(
+      screen.getByText(i18n.t('events.status.active')).props.style,
+    );
+
+    expect(headerStyle).toMatchObject({ flexDirection: 'row', gap: spacing.md });
+    expect(titleBlockStyle).toMatchObject({ flex: 1, gap: spacing.xs });
+    expect(headingStyle).toMatchObject({
+      ...typography.title,
+      color: colors.dia.text.primary,
+    });
+    expect(categoryStyle).toMatchObject({
+      ...typography.caption,
+      color: colors.dia.text.secondary,
+    });
+    expect(statusStyle).toMatchObject({
+      ...typography.caption,
+      color: colors.dia.text.primary,
+    });
+  });
+
+  it.each([false, true])(
+    'keeps calendar and event destination actions accessible and distinct on %s layout',
+    async (side) => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      await render(
+        <QueryClientProvider client={client}>
+          <SafeAreaProvider initialMetrics={SAFE_AREA}>
+            <EventSheet
+              event={launch}
+              onClose={jest.fn()}
+              side={side}
+              onShowOutings={jest.fn()}
+              onShowMeetingPoints={jest.fn()}
+              onShowZones={jest.fn()}
+              onShowDetails={jest.fn()}
+            />
+          </SafeAreaProvider>
+        </QueryClientProvider>,
+      );
+
+      const labels = [
+        i18n.t('events.calendar.add'),
+        i18n.t('events.sheet.outings'),
+        i18n.t('events.sheet.meetingPoints'),
+        i18n.t('events.sheet.zones'),
+        i18n.t('events.sheet.details'),
+      ];
+      for (const label of labels) {
+        const button = screen.getByRole('button', { name: label });
+        const surface = directButtonSurface(button);
+        expect(surface).toBeDefined();
+        const style = StyleSheet.flatten(surface!.props.style);
+        expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
+        expect(style.minHeight).toBeGreaterThanOrEqual(touch.min);
+        expect(style.backgroundColor).toBe(colors.dia.surface.onGlass);
+        expect(style.borderColor).toBe(colors.dia.text.primary);
+      }
+    },
+  );
+
+  it('keeps visible pressed feedback on the filled action buttons (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(
+      <QueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <EventSheet event={launch} onClose={jest.fn()} onShowOutings={jest.fn()} />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+
+    const label = i18n.t('events.sheet.outings');
+    const button = screen.getByRole('button', { name: label });
+    const surface = () => directButtonSurface(screen.getByRole('button', { name: label }));
+    const opacity = () => StyleSheet.flatten(surface()!.props.style).opacity;
+    expect(surface()).toBeDefined();
+    expect(opacity()).toBe(1);
+    jest.useFakeTimers();
+
+    let holdStarted!: () => void;
+    const started = new Promise<void>((resolve) => (holdStarted = resolve));
+    const holding = pausedLongPressUser(holdStarted).longPress(button, {
+      duration: PRESSED_FEEDBACK_HOLD_MS,
+    });
+    await started;
+    expect(opacity()).toBe(0.8);
+    jest.advanceTimersByTime(PRESSED_FEEDBACK_HOLD_MS - PRESSED_FEEDBACK_CHECKPOINT_MS);
+    await holding;
+    expect(opacity()).toBe(1);
   });
 });
 

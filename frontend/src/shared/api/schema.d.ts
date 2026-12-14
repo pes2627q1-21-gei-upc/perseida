@@ -285,7 +285,7 @@ export interface paths {
     };
     /**
      * Preferències de notificació de l'usuari autenticat
-     * @description Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, retorna els valors per defecte (totes les categories, 1 dia abans i sense ubicació) sense crear res.
+     * @description Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, retorna els valors per defecte (totes les categories, 1 dia abans i tots els avisos activats) sense crear res.
      */
     get: operations['get_notification_preferences'];
     /**
@@ -2761,8 +2761,19 @@ export interface components {
        * @description Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories
        */
       lead_times: components['schemas']['LeadTime'][];
-      /** @description Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc */
+      /**
+       * @deprecated
+       * @description Obsolet (TG-875): les apps antigues encara l'envien; s'accepta i no es desa, i la resposta sempre és null
+       */
       location: components['schemas']['NotificationLocationBody'] | null;
+      /** New Followers */
+      new_followers: boolean;
+      /** Photo Votes */
+      photo_votes: boolean;
+      /** Daily Image */
+      daily_image: boolean;
+      /** Direct Messages */
+      direct_messages: boolean;
     };
     /** NotificationPreferenceUpdate */
     NotificationPreferenceUpdate: {
@@ -2776,8 +2787,31 @@ export interface components {
        * @description Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories
        */
       lead_times: components['schemas']['LeadTime'][];
-      /** @description Punt i radi on es volen els esdeveniments; null vol dir a qualsevol lloc */
+      /**
+       * @deprecated
+       * @description Obsolet (TG-875): les apps antigues encara l'envien; s'accepta i no es desa, i la resposta sempre és null
+       */
       location?: components['schemas']['NotificationLocationBody'] | null;
+      /**
+       * New Followers
+       * @description Avisos de nous seguidors; si no s'envia, es conserva el valor desat
+       */
+      new_followers?: boolean | null;
+      /**
+       * Photo Votes
+       * @description Avisos de vots a les fotos; si no s'envia, es conserva el valor desat
+       */
+      photo_votes?: boolean | null;
+      /**
+       * Daily Image
+       * @description Avisos de la imatge del dia; si no s'envia, es conserva el valor desat
+       */
+      daily_image?: boolean | null;
+      /**
+       * Direct Messages
+       * @description Avisos de missatges privats; si no s'envia, es conserva el valor desat
+       */
+      direct_messages?: boolean | null;
     };
     /** OpenDirectConversationRequest */
     OpenDirectConversationRequest: {
@@ -5127,7 +5161,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa de seguretat del domini, `NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE` o `NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE`. */
+      /** @description Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa de seguretat del domini, `NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED` o `NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED`. */
       422: {
         headers: {
           [name: string]: unknown;

@@ -1,14 +1,15 @@
 import uuid
+from datetime import date
 from typing import Protocol
 
 from app.domain.events.models import AstronomicalEvent
+from app.domain.notifications.daily_image import Recipient
 from app.domain.notifications.models import (
     LeadTime,
     NotificationCategory,
     NotificationPreference,
 )
 from app.domain.notifications.reminders import DeliveryStatus, ReminderCandidate
-from app.domain.shared.location import Location
 
 
 class NotificationPreferenceRepository(Protocol):
@@ -23,17 +24,9 @@ class NotificationPreferenceRepository(Protocol):
         ...
 
     async def list_matching(
-        self, category: NotificationCategory, location: Location | None
+        self, category: NotificationCategory
     ) -> list[NotificationPreference]:
-        """Return the preferences that want an event of ``category`` at ``location``
-        (contract for TG-75).
-
-        A preference matches when it includes ``category`` and:
-
-        - the event has a location and the preference has one: the event is within
-          ``radius_km`` of it;
-        - the event has no location (``location=None``): every preference matches;
-        - the preference has no location: it matches any event.
+        """Return the preferences that include ``category`` (contract for TG-75).
 
         The lead time is not filtered here: the caller decides when to notify.
         """
@@ -45,7 +38,7 @@ class ReminderAudience(Protocol):
 
     async def candidates_for(self, event: AstronomicalEvent) -> list[ReminderCandidate]:
         """Return each active user with a registered device who is subscribed to
-        ``event``, whose saved preference matches it (category and place) or who
+        ``event``, whose saved preference matches it (category) or who
         never saved one. Each user appears once; the lead times are for the caller
         to decide (``reminder_lead_times``)."""
         ...
@@ -75,4 +68,30 @@ class ReminderDeliveryLog(Protocol):
         self, user_id: uuid.UUID, event_id: uuid.UUID, lead_time: LeadTime
     ) -> None:
         """Set the entry to failed; does nothing if there is none."""
+        ...
+
+
+class DailyImageSource(Protocol):
+    """The picture of the day that is published now (TG-878)."""
+
+    async def latest_date(self) -> date:
+        """Date of the newest picture: yesterday's until today's is published."""
+        ...
+
+
+class DailyImageAudience(Protocol):
+    """Who gets the picture of the day (TG-878)."""
+
+    async def recipients(self) -> list[Recipient]:
+        """Each active user with a registered device who did not turn it off."""
+        ...
+
+
+class DailyImageLog(Protocol):
+    """Which days were already announced (TG-878)."""
+
+    async def was_sent(self, day: date) -> bool: ...
+
+    async def claim(self, day: date) -> bool:
+        """Record the day: True when this call recorded it."""
         ...

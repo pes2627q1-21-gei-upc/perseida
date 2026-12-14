@@ -20,6 +20,11 @@ jest.mock('../../../shared/ui', () => {
   };
 });
 
+const LOCKED = /^Insígnia bloquejada/;
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+
 let queryClient: QueryClient;
 
 async function renderSection() {
@@ -44,6 +49,7 @@ beforeEach(() => {
 afterEach(async () => {
   queryClient.clear();
   jest.restoreAllMocks();
+  mockPush.mockClear();
   await act(async () => {
     await i18n.changeLanguage('ca');
   });
@@ -61,25 +67,55 @@ describe('AchievementsSection (TG-59 #580)', () => {
     expect(await screen.findByText('Primera llum')).toBeOnTheScreen();
   });
 
-  it('criterion 1: titled «Les teves insígnies», one trophy per achievement in the API order', async () => {
+  it('criterion 1: titled «Les teves insígnies», one badge per unlocked achievement', async () => {
     answerWith(mockAchievements);
 
     await renderSection();
 
     await screen.findByText('Primera llum');
     expect(screen.getByRole('header', { name: 'Les teves insígnies' })).toBeOnTheScreen();
-    // The four unlocked ones are buttons; the other five are padlocks, not buttons.
+    // The four unlocked ones are buttons, then «Veure més»; the locked ones are on their own view.
     const unlocked = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel);
     expect(unlocked).toEqual([
       'Primera llum',
       'Òrbita setmanal',
       'Primera alineació',
       "Caçador d'eclipsis",
+      'Veure més',
     ]);
-    expect(screen.getAllByLabelText('Fita pendent')).toHaveLength(5);
+    expect(screen.queryByLabelText(LOCKED)).not.toBeOnTheScreen();
   });
 
-  it('criterion 8: the trophies sit on a glass card, the title on the sky, so the names are legible', async () => {
+  it('TG-861: one header per category, in the order of the app', async () => {
+    answerWith([...mockAchievements].reverse());
+
+    await renderSection();
+
+    await screen.findByText('Primera llum');
+    const headers = within(screen.getByTestId('glass-panel')).getAllByRole('header');
+    expect(headers.map((header) => header.props.children)).toEqual(['Ratxes', 'Esdeveniments']);
+  });
+
+  it('TG-861: inside a category the badges follow their position', async () => {
+    answerWith([...mockAchievements].reverse());
+
+    await renderSection();
+
+    await screen.findByText('Primera llum');
+    const unlocked = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel);
+    expect(unlocked.slice(0, 2)).toEqual(['Primera llum', 'Òrbita setmanal']);
+  });
+
+  it('TG-861: a category with no achievements has no header', async () => {
+    answerWith([achievement({ code: 'primera_llum', unlocked: true })]);
+
+    await renderSection();
+
+    await screen.findByText('Primera llum');
+    expect(screen.queryByRole('header', { name: 'Quiz' })).not.toBeOnTheScreen();
+  });
+
+  it('criterion 8: the badges sit on a glass card, the title on the sky, so the names are legible', async () => {
     answerWith(mockAchievements);
 
     await renderSection();
@@ -87,32 +123,36 @@ describe('AchievementsSection (TG-59 #580)', () => {
     await screen.findByText('Primera llum');
     const card = within(screen.getByTestId('glass-panel'));
     expect(card.getAllByRole('button')).toHaveLength(4);
-    expect(card.getAllByLabelText('Fita pendent')).toHaveLength(5);
-    expect(card.queryByRole('header')).not.toBeOnTheScreen();
+    expect(card.queryByRole('header', { name: 'Les teves insígnies' })).not.toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Les teves insígnies' })).toBeOnTheScreen();
   });
 
-  it('criterion 3: the pending ones show no name, so the unlocked ones are told apart without colour', async () => {
+  it('TG-861: «Veure més» opens the view of the locked badges', async () => {
     answerWith(mockAchievements);
+    await renderSection();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Veure més' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/locked-achievements');
+  });
+
+  it('TG-861: with all unlocked there is no «Veure més»', async () => {
+    answerWith([achievement({ code: 'primera_llum', unlocked: true })]);
 
     await renderSection();
 
     await screen.findByText('Primera llum');
-    expect(screen.queryByText('Lluna plena')).not.toBeOnTheScreen();
-    expect(screen.queryByText('Telescopi nou')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Veure més' })).not.toBeOnTheScreen();
   });
 
-  it('with none unlocked it shows only the padlocks, with no message and nothing to press', async () => {
-    answerWith([
-      achievement({ code: 'primera_llum' }),
-      achievement({ code: 'lluna_plena', name: 'Lluna plena' }),
-    ]);
+  it('TG-861: with none unlocked it says so and offers «Veure més»', async () => {
+    answerWith([achievement({ code: 'primera_llum' })]);
 
     await renderSection();
 
-    expect(await screen.findAllByLabelText('Fita pendent')).toHaveLength(2);
-    expect(screen.queryByRole('button')).not.toBeOnTheScreen();
-    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+    expect(await screen.findByText('Encara no has aconseguit cap insígnia.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Veure més' })).toBeOnTheScreen();
+    expect(screen.queryByLabelText(LOCKED)).not.toBeOnTheScreen();
   });
 
   it('criterion 5: pressing an unlocked trophy opens its window with the description and «Compartir»', async () => {
@@ -178,7 +218,7 @@ describe('AchievementsSection (TG-59 #580)', () => {
     });
     expect(screen.getByRole('header', { name: 'Tus insignias' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Primera luz' })).toBeOnTheScreen();
-    expect(screen.getAllByLabelText('Logro pendiente')).toHaveLength(5);
+    expect(screen.getByRole('button', { name: 'Ver más' })).toBeOnTheScreen();
 
     await act(async () => {
       await i18n.changeLanguage('en');

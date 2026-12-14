@@ -33,16 +33,14 @@ pytestmark = pytest.mark.skipif(
 
 _INSERT = text(
     "INSERT INTO notification_preferences "
-    "(user_id, categories, lead_times, latitude, longitude, radius_km) "
-    "VALUES (:user_id, :categories, :lead_times, :latitude, :longitude, :radius_km)"
+    "(user_id, categories, lead_times) "
+    "VALUES (:user_id, :categories, :lead_times)"
 )
 _VALID: dict[str, Any] = {
     "categories": ["lunar", "solar"],
     "lead_times": ["1d"],
-    "latitude": None,
-    "longitude": None,
-    "radius_km": None,
 }
+SWITCHES = ("daily_image", "direct_messages", "new_followers", "photo_votes")
 
 
 def _alembic_config() -> Config:
@@ -157,8 +155,6 @@ async def test_tg74_deleting_the_user_deletes_the_preference(
         {"categories": []},
         {"lead_times": ["1h", "1d", "7d"]},
         {"lead_times": []},
-        {"latitude": -90.0, "longitude": -180.0, "radius_km": 1},
-        {"latitude": 90.0, "longitude": 180.0, "radius_km": 20000},
     ],
 )
 async def test_tg74_valid_values_are_accepted(
@@ -191,64 +187,38 @@ async def test_tg74_unknown_categories_and_lead_times_are_rejected(
             await _insert(connection, user_id, **values)
 
 
-@pytest.mark.parametrize(
-    "values",
-    [
-        {"latitude": 41.0},
-        {"longitude": 2.0},
-        {"radius_km": 50},
-        {"latitude": 41.0, "longitude": 2.0},
-        {"latitude": 41.0, "radius_km": 50},
-        {"longitude": 2.0, "radius_km": 50},
-    ],
-    ids=[
-        "only-latitude",
-        "only-longitude",
-        "only-radius",
-        "no-radius",
-        "no-longitude",
-        "no-latitude",
-    ],
-)
-async def test_tg74_an_incomplete_location_is_rejected(
-    connection: AsyncConnection, values: dict[str, Any]
+async def test_tg875_the_switches_are_on_when_not_given(
+    connection: AsyncConnection,
 ) -> None:
     user_id = await _user(connection)
 
-    with pytest.raises(IntegrityError):
-        async with connection.begin_nested():
-            await _insert(connection, user_id, **values)
+    await _insert(connection, user_id)
+
+    row = (
+        await connection.execute(
+            text("SELECT * FROM notification_preferences WHERE user_id = :u"),
+            {"u": user_id},
+        )
+    ).one()
+    assert [row._mapping[name] for name in SWITCHES] == [True] * len(SWITCHES)
 
 
-@pytest.mark.parametrize(
-    "values",
-    [
-        {"latitude": 90.1, "longitude": 2.0, "radius_km": 50},
-        {"latitude": -90.1, "longitude": 2.0, "radius_km": 50},
-        {"latitude": 41.0, "longitude": 180.1, "radius_km": 50},
-        {"latitude": 41.0, "longitude": -180.1, "radius_km": 50},
-        {"latitude": 41.0, "longitude": 2.0, "radius_km": 0},
-        {"latitude": 41.0, "longitude": 2.0, "radius_km": -5},
-        {"latitude": 41.0, "longitude": 2.0, "radius_km": 20001},
-    ],
-    ids=[
-        "latitude-above",
-        "latitude-below",
-        "longitude-above",
-        "longitude-below",
-        "radius-zero",
-        "radius-negative",
-        "radius-above",
-    ],
-)
-async def test_tg74_values_out_of_range_are_rejected(
-    connection: AsyncConnection, values: dict[str, Any]
+@pytest.mark.parametrize("switch", SWITCHES)
+async def test_tg875_a_switch_cannot_be_null(
+    connection: AsyncConnection, switch: str
 ) -> None:
     user_id = await _user(connection)
+    await _insert(connection, user_id)
 
     with pytest.raises(IntegrityError):
         async with connection.begin_nested():
-            await _insert(connection, user_id, **values)
+            await connection.execute(
+                text(
+                    f"UPDATE notification_preferences SET {switch} = NULL"
+                    " WHERE user_id = :u"
+                ),
+                {"u": user_id},
+            )
 
 
 async def _fetch(query: str) -> list[tuple[object, ...]]:
@@ -304,3 +274,66 @@ def test_tg74_migration_creates_notification_preferences_and_undoes_it() -> None
         ) != [(None,)]
     finally:
         command.upgrade(config, "head")
+
+
+COLUMNS = """
+    SELECT column_name FROM information_schema.columns
+    WHERE table_name = 'notification_preferences'"""
+
+
+async def _execute(query: str) -> None:
+    engine = create_async_engine(DatabaseSettings().database_url)
+    try:
+        async with engine.begin() as connection:
+            await connection.exec_driver_sql(query)
+    finally:
+        await engine.dispose()
+
+
+def _revision_before_column(column: str) -> str:
+    """The revision just before the one that adds ``column``."""
+    for revision in ScriptDirectory.from_config(_alembic_config()).walk_revisions():
+        source = Path(str(revision.module.__file__)).read_text(encoding="utf-8")
+        if f'"{column}"' in source and "add_column" in source:
+            return str(revision.down_revision)
+    raise AssertionError(f"no migration adds {column}")
+
+
+def test_tg875_migration_swaps_the_location_for_the_switches_and_back() -> None:
+    config = _alembic_config()
+    previous = _revision_before_column("new_followers")
+    location = {"latitude", "longitude", "radius_km"}
+    email = f"{uuid.uuid4().hex}@example.test"
+    try:
+        command.downgrade(config, previous)
+        assert location <= {name for (name,) in asyncio.run(_fetch(COLUMNS))}
+        asyncio.run(_execute(f"INSERT INTO users (email) VALUES ('{email}')"))
+        asyncio.run(
+            _execute(
+                "INSERT INTO notification_preferences"
+                " (user_id, categories, lead_times, latitude, longitude, radius_km)"
+                " SELECT id, ARRAY['lunar'], ARRAY['1d'], 41.0, 2.0, 50"
+                f" FROM users WHERE email = '{email}'"
+            )
+        )
+
+        command.upgrade(config, "head")
+
+        columns = {name for (name,) in asyncio.run(_fetch(COLUMNS))}
+        assert location.isdisjoint(columns)
+        assert set(SWITCHES) <= columns
+        # The preference saved before the migration stays, with every switch on.
+        assert asyncio.run(
+            _fetch(
+                f"SELECT {', '.join(SWITCHES)} FROM notification_preferences p"
+                f" JOIN users u ON u.id = p.user_id WHERE u.email = '{email}'"
+            )
+        ) == [(True,) * len(SWITCHES)]
+
+        command.downgrade(config, previous)
+        columns = {name for (name,) in asyncio.run(_fetch(COLUMNS))}
+        assert location <= columns
+        assert set(SWITCHES).isdisjoint(columns)
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_execute(f"DELETE FROM users WHERE email = '{email}'"))
