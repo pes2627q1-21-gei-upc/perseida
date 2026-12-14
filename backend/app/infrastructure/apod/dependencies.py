@@ -16,7 +16,7 @@ from app.infrastructure.apod.nasa_client import NasaApodClient
 from app.infrastructure.apod.nasa_feed_client import NasaApodFeedClient
 from app.infrastructure.apod.nasa_provider import NasaApodProvider
 from app.infrastructure.apod.repository import SqlApodRepository
-from app.infrastructure.cache.dependencies import CacheDep
+from app.infrastructure.cache.dependencies import CacheDep, get_cache
 from app.infrastructure.streaks.dependencies import StreakServiceDep
 from app.infrastructure.users.dependencies import UserServiceDep
 
@@ -62,10 +62,11 @@ def build_apod_translator(
 def get_apod_service(
     conn: HTTPConnection,
     provider: Annotated[ApodProvider, Depends(get_apod_provider)],
-    cache: CacheDep,
 ) -> ApodService:
     # Set by the lifespan; an app without it (unit tests) does not translate.
     translator: ApodTranslator | None = getattr(conn.app.state, "apod_translator", None)
+    # Redis only when there is something to translate.
+    cache = None if translator is None else get_cache(conn)
     return ApodService(provider=provider, translator=translator, cache=cache)
 
 
