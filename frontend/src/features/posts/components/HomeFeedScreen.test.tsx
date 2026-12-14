@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { apodImage, jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { commentPage, EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import { mockUserProfile } from '../../../../__mocks__/profile';
+import type { ServerFrame } from '../../../shared/realtime';
 import { saveTokens } from '../../auth/tokenStorage';
 import { HomeFeedScreen } from './HomeFeedScreen';
 
@@ -27,6 +28,27 @@ jest.mock('expo-secure-store', () => {
 jest.mock('../../events/hooks/useEvents', () => ({
   useMapEvents: () => ({ data: { active: [], upcoming: [], all: [] }, isLoading: false }),
 }));
+
+let mockSocketStatus = 'connecting';
+const mockSocket = {
+  listeners: new Set<(frame: ServerFrame) => void>(),
+  subscribePrivate: (listener: (frame: ServerFrame) => void) => {
+    mockSocket.listeners.add(listener);
+    return () => mockSocket.listeners.delete(listener);
+  },
+};
+jest.mock('../../../shared/realtime', () => ({
+  useSocket: () => ({
+    status: mockSocketStatus,
+    error: null,
+    reconnect: jest.fn(),
+    send: jest.fn(),
+    sendEphemeral: jest.fn(),
+    subscribe: jest.fn(() => () => undefined),
+    subscribePrivate: mockSocket.subscribePrivate,
+  }),
+}));
+jest.mock('../../auth/socketAuth', () => ({ socketAuth: {} }));
 
 const INITIAL_METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -101,6 +123,8 @@ async function renderHome() {
 beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   mockPush.mockReset();
+  mockSocket.listeners.clear();
+  mockSocketStatus = 'connecting';
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
 });
 
@@ -258,5 +282,97 @@ describe('HomeFeedScreen (TG-860)', () => {
     );
     expect(screen.getByText('Primera publicació del feed')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+  });
+
+  it('exposes testID="home-apod" on the APOD card to keep the Maestro E2E flow working', async () => {
+    mockApi();
+    await renderHome();
+
+    const apodCard = await screen.findByTestId('home-apod');
+    expect(apodCard).toBeOnTheScreen();
+    await fireEvent.press(apodCard);
+    expect(mockPush).toHaveBeenCalledWith('/apod');
+  });
+
+  it('configures pull-to-refresh with the translated feed.refresh label and refetches the feed', async () => {
+    let reads = 0;
+    const calls = mockApi({
+      posts: () => {
+        reads += 1;
+        return jsonResponse({ items: [reads === 1 ? POST_1 : POST_2], next_cursor: null });
+      },
+    });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+
+    const list = screen.getByLabelText('Publicacions de la comunitat');
+    const { refreshControl } = list.props;
+    expect(refreshControl).toBeDefined();
+    expect(
+      refreshControl.props.accessibilityLabel === 'Actualitza el feed' ||
+        refreshControl.props.title === 'Actualitza el feed',
+    ).toBe(true);
+
+    const feedCallsBefore = calls.filter(
+      (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+    ).length;
+
+    await act(async () => {
+      refreshControl.props.onRefresh();
+    });
+
+    expect(await screen.findByText('Segona publicació del feed')).toBeOnTheScreen();
+    const feedCallsAfter = calls.filter(
+      (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+    ).length;
+    expect(feedCallsAfter).toBeGreaterThan(feedCallsBefore);
+  });
+
+  it('subscribes the feed to post moderation verdicts and refetches when a post verdict arrives', async () => {
+    const pendingPost = makePost(1, {
+      author: { id: mockUserProfile.id, name: mockUserProfile.display_name },
+      text: 'Publicació pendent de moderació',
+      moderation_status: 'pending',
+    });
+    const approvedPost = { ...pendingPost, moderation_status: 'approved' as const };
+    let reads = 0;
+    const calls = mockApi({
+      posts: () => {
+        reads += 1;
+        return jsonResponse({
+          items: [reads === 1 ? pendingPost : approvedPost],
+          next_cursor: null,
+        });
+      },
+    });
+    await renderHome();
+
+    expect(await screen.findByText('Publicació pendent de moderació')).toBeOnTheScreen();
+    await waitFor(() => expect(mockSocket.listeners.size).toBeGreaterThan(0));
+
+    const feedCallsBefore = calls.filter(
+      (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+    ).length;
+
+    await act(async () => {
+      mockSocket.listeners.forEach((listener) =>
+        listener({
+          type: 'moderation.status',
+          payload: {
+            content_type: 'post',
+            content_id: pendingPost.id,
+            moderation_status: 'approved',
+          },
+        }),
+      );
+    });
+
+    await waitFor(() => {
+      const feedCallsAfter = calls.filter(
+        (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+      ).length;
+      expect(feedCallsAfter).toBeGreaterThan(feedCallsBefore);
+    });
   });
 });
