@@ -13,7 +13,8 @@ import { LanguageMenu } from '../../language';
 
 /**
  * Frame of every page of the admin panel (TG-77 criteri 6): the sky scene, a glass top bar with
- * the name of the app and the sign-out button, and the page under it. Made for a laptop: the
+ * the name of the app, and the page under it. The home also has the language menu and, at the
+ * bottom right, the sign-out button; the sections have a way back to the home instead (TG-905). Made for a laptop: the
  * content keeps to the desktop width and scrolls when the window is short. For the keyboard and
  * the screen reader (criteri 8): a link to skip the bar, and the bar and the page as regions.
  */
@@ -26,7 +27,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isHome = usePathname() === '/panel';
   const main = useRef<ComponentRef<typeof View>>(null);
   const [skipFocused, setSkipFocused] = useState(false);
-  const styles = shellStyles(theme, insets);
+  const styles = shellStyles(theme, insets, isHome);
 
   return (
     <SkyBackground>
@@ -81,8 +82,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               )}
               {/* The name of the app is not translated (US #93). */}
               <Text style={styles.appName}>Perseida</Text>
-              <LanguageMenu placement="inline" />
-              <LogoutButton />
+              {isHome && <LanguageMenu placement="inline" />}
             </View>
           </GlassPanel>
         </View>
@@ -97,6 +97,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
             {children}
           </View>
         </ScrollView>
+        {isHome && (
+          <View testID="logout-corner" style={styles.logoutCorner}>
+            <LogoutButton iconOnly />
+          </View>
+        )}
       </View>
     </SkyBackground>
   );
@@ -106,7 +111,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 // a changed padding, radius or font is not behaviour a unit test should pin down
 // (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
-function shellStyles(theme: Theme, insets: EdgeInsets) {
+function shellStyles(theme: Theme, insets: EdgeInsets, isHome: boolean) {
   const { spacing, colors, typography } = theme;
   return {
     root: {
@@ -145,7 +150,19 @@ function shellStyles(theme: Theme, insets: EdgeInsets) {
       gap: spacing.md,
     },
     appName: { ...typography.title, color: colors.text.primary, flexGrow: 1 },
-    scroll: { paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.lg },
+    // On the home, room under the content so the floating button never covers it.
+    scroll: {
+      paddingTop: spacing.lg,
+      paddingBottom: insets.bottom + spacing.lg + (isHome ? theme.touch.min + spacing.md : 0),
+    },
+    // Solid behind the button: it floats over whatever scrolls under it.
+    logoutCorner: {
+      position: 'absolute',
+      right: insets.right + spacing.md,
+      bottom: insets.bottom + spacing.md,
+      borderRadius: theme.radii.pill,
+      backgroundColor: colors.surface.glassSolid,
+    },
   } as const;
 }
 // Stryker restore all
