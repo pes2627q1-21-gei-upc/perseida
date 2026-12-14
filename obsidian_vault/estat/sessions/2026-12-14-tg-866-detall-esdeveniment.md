@@ -30,6 +30,7 @@ No s'ha pres cap decisió arquitectònica nova.
 - [[2026-12-14-tg-866-long-press-fake-timer-timeout]]
 - [[2026-12-14-tg-866-mutants-estils-fitxa]]
 - [[2026-12-14-tg-866-accions-android-sense-vora]]
+- [[2026-12-14-tg-866-sonar-default-inabastable]]
 
 ## Pendent / següents passos
 
