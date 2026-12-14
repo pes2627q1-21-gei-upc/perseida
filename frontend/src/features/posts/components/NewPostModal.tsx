@@ -1,13 +1,17 @@
 import { Check } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../shared/theme';
 import { useMapEvents } from '../../events/hooks/useEvents';
+import { newClientId } from '../../offline/sendOrQueue';
 import { useCreateFeedPost } from '../hooks/useFeed';
 import { FeedModalShell } from './FeedModalShell';
 import { PostForm } from './PostForm';
+
+/** Share of the window height the scrollable body may take so the modal fits on screen. */
+const CONTENT_MAX_HEIGHT_RATIO = 0.7;
 
 export interface NewPostModalProps {
   visible: boolean;
@@ -32,9 +36,11 @@ interface ContentProps {
 function NewPostModalContent({ onClose, onCreated }: ContentProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { height } = useWindowDimensions();
   const styles = createStyles(theme);
 
   const [selectedEventId, setSelectedEventId] = useState<string | undefined>(undefined);
+  const [clientId] = useState(newClientId);
   const eventsQuery = useMapEvents();
   const createPost = useCreateFeedPost();
 
@@ -46,7 +52,11 @@ function NewPostModalContent({ onClose, onCreated }: ContentProps) {
       closeLabel={t('feed.compose.close')}
       onClose={onClose}
     >
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView
+        // Stryker disable next-line MethodExpression: rounding pixel height is purely visual
+        style={{ maxHeight: Math.round(height * CONTENT_MAX_HEIGHT_RATIO) }}
+        contentContainerStyle={styles.body}
+      >
         <View style={styles.eventSection}>
           <Text style={styles.sectionLabel}>{t('feed.compose.eventLabel')}</Text>
           <View style={styles.chips}>
@@ -73,7 +83,7 @@ function NewPostModalContent({ onClose, onCreated }: ContentProps) {
         <PostForm
           mode="create"
           onSubmit={async (text, image) => {
-            await createPost.mutateAsync({ text, eventId: selectedEventId, image });
+            await createPost.mutateAsync({ text, eventId: selectedEventId, image, clientId });
             onCreated?.();
             onClose();
           }}

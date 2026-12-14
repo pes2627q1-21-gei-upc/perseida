@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, isAppError } from '../../../shared/errors';
 import { type Theme, useTheme } from '../../../shared/theme';
-import { GelButton, QuietButton } from '../../../shared/ui';
+import { ConfirmDialog, GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { authorName } from '../authorName';
 import { useCreateComment, useDeleteComment, usePostComments } from '../hooks/useFeed';
@@ -53,6 +53,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [submitError, setSubmitError] = useState<string | undefined>(undefined);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const length = characterCount(text);
   const tooLong = length > COMMENT_MAX_LENGTH;
@@ -137,7 +138,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
                     label={t('feed.comments.delete')}
                     icon={<Trash size={theme.iconSizes.sm} color={theme.colors.text.secondary} />}
                     disabled={deleteComment.isPending}
-                    onPress={() => deleteComment.mutate(comment.id)}
+                    onPress={() => setPendingDeleteId(comment.id)}
                   />
                 </View>
               )}
@@ -198,6 +199,22 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
           </Text>
         )}
       </View>
+
+      {pendingDeleteId !== null && (
+        <ConfirmDialog
+          visible
+          title={t('feed.comments.delete')}
+          message={t('feed.comments.confirmDelete')}
+          confirmLabel={t('posts.item.delete')}
+          cancelLabel={t('posts.form.cancel')}
+          busy={deleteComment.isPending}
+          onCancel={() => setPendingDeleteId(null)}
+          onConfirm={() => {
+            deleteComment.mutate(pendingDeleteId);
+            setPendingDeleteId(null);
+          }}
+        />
+      )}
     </FeedModalShell>
   );
 }
