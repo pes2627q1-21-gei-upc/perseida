@@ -1,14 +1,14 @@
 ---
 titol: "TG-866: les accions del detall semblen text pla al Pixel"
 tipus: error-testing
-estat: obert
+estat: corregit
 data: "2026-12-14"
 us: ["TG-866"]
 font: "Prova manual al Pixel amb APK E2E local"
 fase: prova-manual
 capa: frontend
-regressio: "Pendent: comprovació visual en dispositiu Android"
-commit: ""
+regressio: "frontend/src/shared/ui/QuietButton.test.tsx; frontend/src/features/events/components/EventSheet.test.tsx"
+commit: "6def396b, cbce7afd"
 llico: cap
 etiquetes: [error-testing, frontend, esdeveniments, android, accessibilitat]
 ---
@@ -21,12 +21,12 @@ En una APK E2E local instal·lada al Pixel, «Afegeix al calendari» i «Sortide
 
 ## Causa
 
-Pendent d'identificar. El mapa de fonts generat durant la compilació conté la variant `emphasized` al codi del component i als punts d'ús. Els tests Jest comproven les propietats declarades, però no el resultat de pintura natiu. Una revisió independent ha assenyalat que el fons translúcid es pot confondre amb el panell sòlid, sense que això expliqui per si sol la manca de vora.
+En producció nativa, la integració `cssInterop` de NativeWind processa el `style` funcional de `Pressable` com un objecte i el deixa buit. A Jest, el wrapper de producció no s'aplica; per això els tests veien els estils declarats mentre el Pixel no els pintava. El botó de tancar feia servir el mateix patró i perdia també la geometria tàctil.
 
 ## Correcció i test de regressió
 
-Pendents. Cal reproduir-ho, identificar la causa i verificar en Android el resultat visual, el contrast, el focus i les àrees tàctils abans de donar per complet el criteri.
+`QuietButton` i el tancament mantenen un `Pressable` amb geometria estàtica i pinten la superfície en una `View` interior amb estil objecte. Els tests cobreixen superfície, mida, focus i pulsació. Una comparació al Pixel amb una APK neta ha reproduït la fallada i ha confirmat que la vista interior mostra vores, fons i espaiat; la navegació a les sortides funciona. Cal comprovar també l'APK final amb la correcció del tancament.
 
 ## Lliçó
 
-Els estils declarats en tests de components no demostren que un control sigui visualment identificable en un dispositiu real.
+Els estils declarats en tests de components no demostren que un control sigui visible en una build nativa de producció. Amb aquesta versió de NativeWind, evita posar un callback `style` directament a `Pressable`; comprova el resultat en dispositiu i conserva els estats i la semàntica accessibles.
