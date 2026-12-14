@@ -1,10 +1,10 @@
 import json
 import uuid
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime
 from pydantic import ValidationError as PydanticValidationError
 from starlette.datastructures import UploadFile
 
@@ -15,6 +15,11 @@ from app.application.shared.error_codes import (
     INVALID_SESSION,
 )
 from app.domain.posts.errors import (
+    COMMENT_FORBIDDEN,
+    COMMENT_MAX_LENGTH,
+    COMMENT_NOT_FOUND,
+    COMMENT_TEXT_EMPTY,
+    COMMENT_TEXT_TOO_LONG,
     IMAGE_TOO_LARGE,
     INVALID_IMAGE,
     POST_FORBIDDEN,
@@ -26,9 +31,7 @@ from app.domain.posts.errors import (
     POST_TEXT_TOO_LONG,
 )
 from app.domain.posts.models import Post, PostAuthor
-from app.domain.posts.votes import PhotoTally
 from app.domain.shared.errors import StaleWriteError
-from app.domain.shared.moderation import ModerationStatus
 from app.domain.users.models import User
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.api.stale_write import (
@@ -38,10 +41,29 @@ from app.infrastructure.api.stale_write import (
     with_current,
 )
 from app.infrastructure.auth.dependencies import CurrentSessionDep
-from app.infrastructure.posts.dependencies import PhotoVoteServiceDep, PostServiceDep
+from app.infrastructure.posts.dependencies import (
+    PhotoVoteServiceDep,
+    PostInteractionServiceDep,
+    PostServiceDep,
+)
+from app.infrastructure.posts.schemas import (
+    CommentPageResponse,
+    FeedPostCreateRequest,
+    PostCommentCreateRequest,
+    PostCommentResponse,
+    PostCreateRequest,
+    PostLikeResponse,
+    PostPageResponse,
+    PostStaleWriteProblem,
+    PostUpdateRequest,
+)
+from app.infrastructure.posts.schemas import (
+    PostResponse as PostResponse,
+)
 from app.infrastructure.users.dependencies import UserServiceDep
 
-# Community text posts under an event (TG-628). Every endpoint needs a session.
+# Community text posts under an event (TG-628) and general feed/interactions (TG-859).
+# Every endpoint needs a session.
 router = APIRouter(tags=["posts"])
 
 
@@ -71,9 +93,9 @@ _RATE_LIMITED = _problem(
     "clients (comptador compartit), amb una ràfega de 100. La capçalera "
     "`Retry-After` indica quants segons cal esperar."
 )
-# Sent by the API (TG-645): per-user limit on editing and deleting posts.
+# Sent by the API (TG-645): per-user limit on editing, deleting, and commenting.
 _WRITE_RATE_LIMITED = _problem(
-    "Massa edicions o esborrats (`RATE_LIMITED`): per defecte, més de 10 per "
+    "Massa escriptures (`RATE_LIMITED`): per defecte, més de 10 per "
     "usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i "
     "`POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`)."
 )
@@ -81,133 +103,24 @@ _INVALID_TEXT = (
     f"Text buit (`{POST_TEXT_EMPTY}`), de més de {POST_MAX_LENGTH} caràcters "
     f"(`{POST_TEXT_TOO_LONG}`) o cos mal format (`VALIDATION_ERROR`)."
 )
+_INVALID_COMMENT_TEXT = (
+    f"Text buit (`{COMMENT_TEXT_EMPTY}`), de més de {COMMENT_MAX_LENGTH} caràcters "
+    f"(`{COMMENT_TEXT_TOO_LONG}`) o cos mal format (`VALIDATION_ERROR`)."
+)
 _NOT_AUTHOR = (
     f"El compte és suspès (`{ACCOUNT_SUSPENDED}`) o esborrat (`{ACCOUNT_DELETED}`), "
     f"o la publicació no és de la usuària de la sessió (`{POST_FORBIDDEN}`)."
 )
+_NOT_COMMENT_AUTHOR = (
+    f"El compte és suspès (`{ACCOUNT_SUSPENDED}`) o esborrat (`{ACCOUNT_DELETED}`), "
+    f"o el comentari no és de la usuària de la sessió (`{COMMENT_FORBIDDEN}`)."
+)
+_POST_NOT_FOUND = _problem(f"La publicació no existeix (`{POST_NOT_FOUND}`).")
 _POST_ERRORS: dict[int | str, dict[str, Any]] = {
     **_SESSION_ERRORS,
     403: _problem(_NOT_AUTHOR),
-    404: _problem(f"La publicació no existeix (`{POST_NOT_FOUND}`)."),
+    404: _POST_NOT_FOUND,
 }
-
-
-class PostTextRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    text: str = Field(
-        ...,
-        description=(
-            f"Text pla de la publicació: d'1 a {POST_MAX_LENGTH} caràcters un cop "
-            "retallats els blancs dels extrems. Mai s'interpreta com a HTML."
-        ),
-    )
-
-
-class PostCreateRequest(PostTextRequest):
-    client_id: uuid.UUID | None = Field(
-        None,
-        description=(
-            "Clau d'idempotència que genera el client. Si l'autora ja ha creat una "
-            "publicació amb aquesta clau, es retorna aquella tal com es va crear "
-            "la primera vegada (201), encara que el cos d'aquest reenviament sigui "
-            "diferent, i no se'n crea cap altra."
-        ),
-    )
-
-
-class PostUpdateRequest(PostTextRequest):
-    client_updated_at: AwareDatetime | None = Field(
-        None, description=CLIENT_UPDATED_AT_DESCRIPTION
-    )
-
-
-class PostAuthorResponse(BaseModel):
-    id: uuid.UUID = Field(..., description="Identificador de l'autora")
-    name: str | None = Field(
-        ...,
-        description=(
-            "Nom del perfil de l'autora; `null` si no en té. Mai és el correu: "
-            "l'app hi posa un nom genèric."
-        ),
-    )
-
-
-class PostRevisionResponse(BaseModel):
-    text: str = Field(..., description="Text nou, encara no publicat")
-    status: Literal["pending", "in_review", "rejected"] = Field(
-        ...,
-        description=(
-            "`pending` mentre s'avalua; `in_review` si la revisa una persona; "
-            "`rejected` si una persona l'ha rebutjada (TG-812)"
-        ),
-    )
-
-
-class PostResponse(BaseModel):
-    id: uuid.UUID = Field(..., description="Identificador de la publicació")
-    author: PostAuthorResponse
-    text: str = Field(..., description="Text pla; el client no l'ha de renderitzar")
-    created_at: AwareDatetime
-    edited_at: AwareDatetime | None = Field(
-        ..., description="Última edició; `null` si no s'ha editat mai"
-    )
-    image_url: str | None = Field(
-        ...,
-        description=(
-            "Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per "
-            "nginx-proxy-manager al mateix domini; `null` si no en té (TG-96)."
-        ),
-    )
-    votes_count: int = Field(
-        ...,
-        ge=0,
-        description="Vots per a la millor foto de l'esdeveniment (TG-67); 0 sense foto",
-    )
-    voted_by_me: bool = Field(
-        ..., description="La usuària de la sessió ha votat aquesta foto (TG-67)"
-    )
-
-    moderation_status: ModerationStatus = Field(
-        ..., description="Estat de moderació de `text` (TG-81)"
-    )
-    pending_revision: PostRevisionResponse | None = Field(
-        ...,
-        description=(
-            "Edició d'una publicació aprovada encara no publicada; només la rep "
-            "l'autora, per a la resta sempre `null` (TG-81)."
-        ),
-    )
-
-    @classmethod
-    def build(
-        cls, post: Post, reader_id: uuid.UUID, tally: PhotoTally | None = None
-    ) -> Self:
-        revision = post.pending_revision
-        shown = revision if revision and reader_id == post.author.id else None
-        return cls(
-            id=post.id,
-            author=PostAuthorResponse(id=post.author.id, name=post.author.name),
-            text=post.text,
-            created_at=post.created_at,
-            edited_at=post.edited_at,
-            image_url=None if post.image_path is None else f"/media/{post.image_path}",
-            moderation_status=post.moderation_status,
-            pending_revision=(
-                None
-                if shown is None
-                else PostRevisionResponse(text=shown.text, status=shown.status.value)
-            ),
-            votes_count=0 if tally is None else tally.votes,
-            voted_by_me=tally is not None and tally.voted_by_me,
-        )
-
-
-class PostStaleWriteProblem(ProblemDetails):
-    """The 409 ``STALE_WRITE`` of a post, with the post as it is now."""
-
-    current: PostResponse = Field(..., description="La publicació tal com és ara")
-
 
 _STALE_WRITE = stale_write_problem(
     STALE_WRITE_DESCRIPTION, "PostStaleWriteProblem", PostStaleWriteProblem
@@ -232,13 +145,6 @@ _EDIT_CONFLICT: dict[str, Any] = {
         }
     },
 }
-
-
-class PostPageResponse(BaseModel):
-    items: list[PostResponse] = Field(..., description="De la més nova a la més antiga")
-    next_cursor: str | None = Field(
-        ..., description="Cursor opac de la pàgina següent; `null` si no n'hi ha més"
-    )
 
 
 def _author(user: User) -> PostAuthor:
@@ -283,6 +189,47 @@ _CREATE_BODY: dict[str, Any] = {
     }
 }
 
+_FEED_CREATE_BODY: dict[str, Any] = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["text"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "description": "Text pla de la publicació.",
+                        },
+                        "event_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": (
+                                "Identificador opcional de l'esdeveniment vinculat."
+                            ),
+                        },
+                        "client_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Clau d'idempotència, com al cos JSON.",
+                        },
+                        "image": {
+                            "type": "string",
+                            "format": "binary",
+                            "description": (
+                                f"Imatge opcional: JPEG, PNG o WebP de fins a {_MB} MB."
+                            ),
+                        },
+                    },
+                }
+            },
+            "application/json": {"schema": FeedPostCreateRequest.model_json_schema()},
+        },
+    }
+}
+
 
 def _invalid_field(field: str, kind: str, message: str) -> RequestValidationError:
     return RequestValidationError(
@@ -300,9 +247,10 @@ def _json_or_none(raw: bytes) -> object:
 
 
 _FORM_PARTS = frozenset({"text", "image", "client_id"})
+_FEED_FORM_PARTS = frozenset({"text", "image", "client_id", "event_id"})
 
 
-def _form_client_id(value: UploadFile | str | None) -> uuid.UUID | None:
+def _form_uuid(value: UploadFile | str | None, field: str) -> uuid.UUID | None:
     if value is None:
         return None
     try:
@@ -310,7 +258,30 @@ def _form_client_id(value: UploadFile | str | None) -> uuid.UUID | None:
             return uuid.UUID(value)
     except ValueError:
         pass
-    raise _invalid_field("client_id", "uuid_parsing", "client_id must be a UUID")
+    raise _invalid_field(field, "uuid_parsing", f"{field} must be a UUID")
+
+
+async def _read_multipart(
+    request: Request, *, allowed_parts: frozenset[str], max_fields: int
+) -> tuple[str, bytes | None, uuid.UUID | None, uuid.UUID | None]:
+    async with request.form(max_files=1, max_fields=max_fields) as form:
+        for name in form:
+            if name not in allowed_parts:
+                raise _invalid_field(name, "extra_forbidden", "Unknown form part")
+            if len(form.getlist(name)) > 1:
+                raise _invalid_field(name, "too_long", "Part must appear only once")
+        text = form.get("text")
+        image = form.get("image")
+        if not isinstance(text, str):
+            raise _invalid_field("text", "string_type", "Text must be a form field")
+        client_id = _form_uuid(form.get("client_id"), "client_id")
+        event_id = _form_uuid(form.get("event_id"), "event_id")
+        if image is None:
+            return text, None, client_id, event_id
+        if not isinstance(image, UploadFile):
+            raise _invalid_field("image", "file_type", "Image must be a file")
+        # One byte over the limit is enough to know it is too large.
+        return text, await image.read(POST_IMAGE_MAX_BYTES + 1), client_id, event_id
 
 
 async def _read_new_post(
@@ -328,26 +299,276 @@ async def _read_new_post(
                 body=_json_or_none(raw),
             ) from exc
         return body.text, None, body.client_id
-    # A form with more parts than the known ones is refused (400) before reading.
-    async with request.form(max_files=1, max_fields=2) as form:
-        # Like the JSON body (extra="forbid"): another name, or the same one twice,
-        # is refused instead of dropped, so a misnamed photo is never lost with a 201.
-        for name in form:
-            if name not in _FORM_PARTS:
-                raise _invalid_field(name, "extra_forbidden", "Unknown form part")
-            if len(form.getlist(name)) > 1:
-                raise _invalid_field(name, "too_long", "Part must appear only once")
-        text = form.get("text")
-        image = form.get("image")
-        if not isinstance(text, str):
-            raise _invalid_field("text", "string_type", "Text must be a form field")
-        client_id = _form_client_id(form.get("client_id"))
-        if image is None:
-            return text, None, client_id
-        if not isinstance(image, UploadFile):
-            raise _invalid_field("image", "file_type", "Image must be a file")
-        # One byte over the limit is enough to know it is too large.
-        return text, await image.read(POST_IMAGE_MAX_BYTES + 1), client_id
+    text, image, client_id, _ = await _read_multipart(
+        request, allowed_parts=_FORM_PARTS, max_fields=2
+    )
+    return text, image, client_id
+
+
+async def _read_new_feed_post(
+    request: Request,
+) -> tuple[str, bytes | None, uuid.UUID | None, uuid.UUID | None]:
+    """The text, optional image, client_id, and optional event_id of a feed post."""
+    content_type = request.headers.get("content-type", "")
+    if not content_type.startswith("multipart/form-data"):
+        raw = await request.body()
+        try:
+            body = FeedPostCreateRequest.model_validate_json(raw)
+        except PydanticValidationError as exc:
+            raise RequestValidationError(
+                [{**error, "loc": ("body", *error["loc"])} for error in exc.errors()],
+                body=_json_or_none(raw),
+            ) from exc
+        return body.text, None, body.client_id, body.event_id
+    return await _read_multipart(request, allowed_parts=_FEED_FORM_PARTS, max_fields=3)
+
+
+@router.post(
+    "/posts",
+    operation_id="create_post",
+    response_model=PostResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crea una publicació al feed general",
+    description=(
+        "Crea una publicació de la usuària de la sessió al feed general, "
+        "opcionalment vinculada a un esdeveniment (`event_id`). Amb "
+        "`multipart/form-data` pot portar una imatge (`image`) i amb JSON només text."
+    ),
+    response_description="La publicació creada.",
+    openapi_extra=_FEED_CREATE_BODY,
+    responses={
+        **_SESSION_ERRORS,
+        400: _UNREADABLE_BODY,
+        404: _EVENT_NOT_FOUND,
+        413: _problem(f"La imatge passa de {_MB} MB (`{IMAGE_TOO_LARGE}`)."),
+        422: _problem(
+            f"{_INVALID_TEXT} La imatge no és un JPEG, PNG o WebP vàlid "
+            f"(`{INVALID_IMAGE}`)."
+        ),
+        429: _RATE_LIMITED,
+        503: _problem(
+            f"{_SESSION_ERRORS[503]['description']} No es pot desar la imatge "
+            "(`MEDIA_UNAVAILABLE`)."
+        ),
+    },
+)
+async def create_post(
+    request: Request,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    posts: PostServiceDep,
+) -> PostResponse:
+    """Crea una publicació general o vinculada a un esdeveniment."""
+    user = await users.get_profile(session.sub)
+    text, image, client_id, event_id = await _read_new_feed_post(request)
+    post = await posts.create_post(
+        event_id, _author(user), text, image, client_id=client_id
+    )
+    return PostResponse.build(post, user.id)
+
+
+@router.get(
+    "/posts",
+    operation_id="list_feed_posts",
+    response_model=PostPageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Feed general de publicacions",
+    description=(
+        "Llista les publicacions del feed general (amb o sense esdeveniment "
+        "vinculat), de la més nova a la més antiga, paginades per cursor."
+    ),
+    response_description="Una pàgina de publicacions del feed.",
+    responses={
+        **_SESSION_ERRORS,
+        422: _problem(
+            "Cursor invàlid (`INVALID_CURSOR`) o `limit` fora de rang "
+            "(`VALIDATION_ERROR`)."
+        ),
+        429: _RATE_LIMITED,
+    },
+)
+async def list_feed_posts(
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    posts: PostServiceDep,
+    cursor: Annotated[
+        str | None,
+        Query(max_length=256, description="`next_cursor` de la pàgina anterior"),
+    ] = None,
+    limit: Annotated[
+        int, Query(ge=1, le=50, description="Publicacions per pàgina")
+    ] = 20,
+) -> PostPageResponse:
+    """Llista una pàgina de publicacions del feed general."""
+    user = await users.get_profile(session.sub)
+    page = await posts.list_feed(cursor=cursor, limit=limit, reader_id=user.id)
+    return PostPageResponse(
+        items=[PostResponse.build(p, user.id) for p in page.posts],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.post(
+    "/posts/{post_id}/like",
+    operation_id="like_post",
+    response_model=PostLikeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Fes m'agrada a una publicació",
+    description=(
+        "Registra un m'agrada de la usuària de la sessió sobre una publicació "
+        "aprovada (operació idempotent)."
+    ),
+    response_description="Comptador actualitzat de m'agrada.",
+    responses={
+        **_SESSION_ERRORS,
+        404: _POST_NOT_FOUND,
+        422: _problem("Identificador de publicació invàlid (`VALIDATION_ERROR`)."),
+        429: _RATE_LIMITED,
+    },
+)
+async def like_post(
+    post_id: uuid.UUID,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    interactions: PostInteractionServiceDep,
+) -> PostLikeResponse:
+    """Registra un m'agrada a una publicació aprovada."""
+    user = await users.get_profile(session.sub)
+    result = await interactions.like_post(post_id, user.id)
+    return PostLikeResponse(
+        likes_count=result.likes_count, liked_by_me=result.liked_by_me
+    )
+
+
+@router.delete(
+    "/posts/{post_id}/like",
+    operation_id="unlike_post",
+    response_model=PostLikeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Treu el m'agrada d'una publicació",
+    description=(
+        "Elimina el m'agrada de la usuària de la sessió sobre una publicació "
+        "aprovada (operació idempotent)."
+    ),
+    response_description="Comptador actualitzat de m'agrada.",
+    responses={
+        **_SESSION_ERRORS,
+        404: _POST_NOT_FOUND,
+        422: _problem("Identificador de publicació invàlid (`VALIDATION_ERROR`)."),
+        429: _RATE_LIMITED,
+    },
+)
+async def unlike_post(
+    post_id: uuid.UUID,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    interactions: PostInteractionServiceDep,
+) -> PostLikeResponse:
+    """Elimina el m'agrada d'una publicació aprovada."""
+    user = await users.get_profile(session.sub)
+    result = await interactions.unlike_post(post_id, user.id)
+    return PostLikeResponse(
+        likes_count=result.likes_count, liked_by_me=result.liked_by_me
+    )
+
+
+@router.post(
+    "/posts/{post_id}/comments",
+    operation_id="create_post_comment",
+    response_model=PostCommentResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Comenta una publicació",
+    description="Crea un comentari de text pla en una publicació aprovada.",
+    response_description="El comentari creat.",
+    responses={
+        **_SESSION_ERRORS,
+        400: _UNREADABLE_BODY,
+        404: _POST_NOT_FOUND,
+        422: _problem(_INVALID_COMMENT_TEXT),
+        429: _WRITE_RATE_LIMITED,
+    },
+)
+async def create_post_comment(
+    post_id: uuid.UUID,
+    body: PostCommentCreateRequest,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    interactions: PostInteractionServiceDep,
+) -> PostCommentResponse:
+    """Crea un comentari en una publicació aprovada."""
+    user = await users.get_profile(session.sub)
+    comment = await interactions.create_comment(post_id, _author(user), body.text)
+    return PostCommentResponse.build(comment)
+
+
+@router.get(
+    "/posts/{post_id}/comments",
+    operation_id="list_post_comments",
+    response_model=CommentPageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Llista els comentaris d'una publicació",
+    description=(
+        "Llista els comentaris d'una publicació aprovada, del més nou al més "
+        "antic, paginats per cursor."
+    ),
+    response_description="Una pàgina de comentaris.",
+    responses={
+        **_SESSION_ERRORS,
+        404: _POST_NOT_FOUND,
+        422: _problem(
+            "Cursor invàlid (`INVALID_CURSOR`) o `limit` fora de rang "
+            "(`VALIDATION_ERROR`)."
+        ),
+        429: _RATE_LIMITED,
+    },
+)
+async def list_post_comments(
+    post_id: uuid.UUID,
+    _session: CurrentSessionDep,
+    interactions: PostInteractionServiceDep,
+    cursor: Annotated[
+        str | None,
+        Query(max_length=256, description="`next_cursor` de la pàgina anterior"),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=50, description="Comentaris per pàgina")] = 20,
+) -> CommentPageResponse:
+    """Llista una pàgina de comentaris d'una publicació aprovada."""
+    page = await interactions.list_comments(post_id, cursor=cursor, limit=limit)
+    return CommentPageResponse(
+        items=[PostCommentResponse.build(c) for c in page.comments],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.delete(
+    "/posts/{post_id}/comments/{comment_id}",
+    operation_id="delete_post_comment",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Esborra un comentari propi",
+    description="Esborra un comentari d'una publicació aprovada. Només l'autora.",
+    response_description="Comentari esborrat.",
+    response_class=Response,
+    responses={
+        **_SESSION_ERRORS,
+        403: _problem(_NOT_COMMENT_AUTHOR),
+        404: _problem(
+            f"La publicació (`{POST_NOT_FOUND}`) o el comentari "
+            f"(`{COMMENT_NOT_FOUND}`) no existeix."
+        ),
+        422: _problem("Identificador invàlid (`VALIDATION_ERROR`)."),
+        429: _WRITE_RATE_LIMITED,
+    },
+)
+async def delete_post_comment(
+    post_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    session: CurrentSessionDep,
+    users: UserServiceDep,
+    interactions: PostInteractionServiceDep,
+) -> None:
+    """Esborra un comentari de la usuària de la sessió."""
+    user = await users.get_profile(session.sub)
+    await interactions.delete_comment(post_id, comment_id, user.id)
 
 
 @router.post(

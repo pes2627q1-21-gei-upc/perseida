@@ -5,6 +5,7 @@ from fastapi import Depends
 from starlette.requests import HTTPConnection
 
 from app.application.posts.photo_vote_service import PhotoVoteService
+from app.application.posts.post_interaction_service import PostInteractionService
 from app.application.posts.post_service import PostService
 from app.domain.posts.ports import PhotoVoteNotifier
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
@@ -17,7 +18,11 @@ from app.infrastructure.notifications.repository import (
 from app.infrastructure.posts.config import PostsSettings
 from app.infrastructure.posts.photo_vote_repository import SqlPhotoVoteRepository
 from app.infrastructure.posts.push_notifier import FcmPhotoVoteNotifier
-from app.infrastructure.posts.repository import SqlPostRepository
+from app.infrastructure.posts.repository import (
+    SqlPostCommentRepository,
+    SqlPostLikeRepository,
+    SqlPostRepository,
+)
 from app.infrastructure.users.repository import SqlUserRepository
 
 
@@ -46,6 +51,30 @@ def get_post_service(conn: HTTPConnection, settings: PostsSettingsDep) -> PostSe
 
 
 PostServiceDep = Annotated[PostService, Depends(get_post_service)]
+
+
+def get_post_interaction_service(
+    conn: HTTPConnection, settings: PostsSettingsDep
+) -> PostInteractionService:
+    """Likes and comments on posts (TG-859), over the session factory and Redis."""
+    state = conn.app.state
+    factory = state.session_factory
+    return PostInteractionService(
+        SqlPostRepository(factory),
+        SqlPostLikeRepository(factory),
+        SqlPostCommentRepository(factory),
+        RedisSendRateLimiter(
+            state.redis,
+            settings.posts_write_rate_limit,
+            settings.posts_write_rate_limit_window_seconds,
+            key_prefix="posts",
+        ),
+    )
+
+
+PostInteractionServiceDep = Annotated[
+    PostInteractionService, Depends(get_post_interaction_service)
+]
 
 
 def get_photo_vote_service(conn: HTTPConnection) -> PhotoVoteService:
