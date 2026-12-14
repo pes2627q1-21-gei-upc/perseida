@@ -28,6 +28,7 @@ No s'ha pres cap decisió arquitectònica nova.
 ## Canvis al vault
 
 - [[2026-12-14-tg-866-long-press-fake-timer-timeout]]
+- [[2026-12-14-tg-866-mutants-estils-fitxa]]
 
 ## Pendent / següents passos
 
