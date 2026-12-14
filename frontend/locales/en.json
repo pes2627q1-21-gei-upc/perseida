@@ -1061,8 +1061,7 @@
       "message": "Your changes will be lost.",
       "keep": "Keep editing",
       "discard": "Leave without saving"
-    },
-    "profileDescription": "Choose what you get and when"
+    }
   },
   "reports": {
     "dialog": {

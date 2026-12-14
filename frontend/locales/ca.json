@@ -1061,8 +1061,7 @@
       "message": "Els canvis que has fet es perdran.",
       "keep": "Continua editant",
       "discard": "Surt sense desar"
-    },
-    "profileDescription": "Tria què vols rebre i quan"
+    }
   },
   "reports": {
     "dialog": {

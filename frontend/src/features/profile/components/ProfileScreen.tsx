@@ -194,14 +194,12 @@ function NotificationsCard() {
   const styles = createStyles(theme);
   const router = useRouter();
   const title = t('notifications.profileButton');
-  const description = t('notifications.profileDescription');
 
   return (
     <GlassPanel>
       <Pressable
         accessibilityRole="button"
-        // Both texts in the name: react-native-web does not read accessibilityHint.
-        accessibilityLabel={`${title}. ${description}`}
+        accessibilityLabel={title}
         onPress={() => router.push('/notification-preferences')}
         style={({ pressed }) => [styles.cardRow, pressed && styles.cardPressed]}
       >
@@ -209,10 +207,7 @@ function NotificationsCard() {
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Bell size={theme.iconSizes.md} color={theme.colors.brand} />
         </View>
-        <View style={styles.cardText}>
-          <Text style={styles.cardTitle}>{title}</Text>
-          <Text style={styles.secondaryText}>{description}</Text>
-        </View>
+        <Text style={[styles.cardTitle, styles.cardText]}>{title}</Text>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <CaretRight size={theme.iconSizes.md} color={theme.colors.text.secondary} />
         </View>
