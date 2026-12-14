@@ -22,7 +22,13 @@ import { makeStory } from '../../../../__mocks__/stories';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
-import { focusRingShadow, readingMaxWidth, touch } from '../../../shared/theme';
+import {
+  focusRingShadow,
+  readingMaxWidth,
+  spacing,
+  touch,
+  typography,
+} from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
 import { storyKeys } from '../../stories/hooks/useStories';
 import { exportEventCalendar } from '../api/calendar';
@@ -211,15 +217,22 @@ describe('EventSheet', () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
     await renderSheet(launch);
     const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
+    const focusStyle = () =>
+      StyleSheet.flatten(
+        typeof close.props.style === 'function'
+          ? close.props.style({ pressed: false })
+          : close.props.style,
+      ).boxShadow;
+
+    expect(focusStyle()).toBeUndefined();
 
     await fireEvent(close, 'focus');
 
-    const style = StyleSheet.flatten(
-      typeof close.props.style === 'function'
-        ? close.props.style({ pressed: false })
-        : close.props.style,
-    );
-    expect(style.boxShadow).toBe(focusRingShadow(colors.dia.focusRing));
+    expect(focusStyle()).toBe(focusRingShadow(colors.dia.focusRing));
+
+    await fireEvent(close, 'blur');
+
+    expect(focusStyle()).toBeUndefined();
   });
 
   it('at night lights up the close button while it is held, with the layer over the glass (TG-650)', async () => {
@@ -435,6 +448,37 @@ describe('EventSheet', () => {
 });
 
 describe('EventSheet visible actions (TG-866)', () => {
+  it('keeps the event heading layout and text hierarchy styled (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderSheet(leonids);
+
+    const heading = screen.getByRole('header', { name: leonids.title });
+    const headerStyle = StyleSheet.flatten(heading.parent?.parent?.props.style);
+    const titleBlockStyle = StyleSheet.flatten(heading.parent?.props.style);
+    const headingStyle = StyleSheet.flatten(heading.props.style);
+    const categoryStyle = StyleSheet.flatten(
+      screen.getByText(i18n.t('events.category.meteor_shower')).props.style,
+    );
+    const statusStyle = StyleSheet.flatten(
+      screen.getByText(i18n.t('events.status.active')).props.style,
+    );
+
+    expect(headerStyle).toMatchObject({ flexDirection: 'row', gap: spacing.md });
+    expect(titleBlockStyle).toMatchObject({ flex: 1, gap: spacing.xs });
+    expect(headingStyle).toMatchObject({
+      ...typography.title,
+      color: colors.dia.text.primary,
+    });
+    expect(categoryStyle).toMatchObject({
+      ...typography.caption,
+      color: colors.dia.text.secondary,
+    });
+    expect(statusStyle).toMatchObject({
+      ...typography.caption,
+      color: colors.dia.text.primary,
+    });
+  });
+
   it.each([false, true])(
     'keeps calendar and event destination actions accessible and distinct on %s layout',
     async (side) => {
