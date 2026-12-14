@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
 import { BackHandler, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -267,6 +268,29 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
       // react-native-web ignores thumbColor while the switch is on and paints its own teal.
       const { activeThumbColor, thumbTintColor } = mainSwitch('events').props;
       expect(activeThumbColor).toBe(thumbTintColor);
+    });
+
+    it('TG-880 paints a switch that is off in a light grey with a dark thumb', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+      loaded({ ...stored, photo_votes: false });
+      await renderScreen();
+
+      const off = mainSwitch('photoVotes').props;
+      expect(off.tintColor).toBe('#C3D0E2');
+      expect(off.thumbTintColor).toBe('#3A4F6E');
+      const on = mainSwitch('newFollowers').props;
+      expect(on.onTintColor).toBe('#096AA3');
+      expect(on.thumbTintColor).toBe('#FFFFFF');
+    });
+
+    it('TG-880 keeps the colours of a switch that is off on the dark theme', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+      loaded({ ...stored, photo_votes: false });
+      await renderScreen();
+
+      const off = mainSwitch('photoVotes').props;
+      expect(off.tintColor).toBe('#B4C6E6');
+      expect(off.thumbTintColor).toBe('#22305F');
     });
 
     it('TG-880 no longer offers «A prop meu»', async () => {
