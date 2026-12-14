@@ -375,6 +375,27 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
+    it.each(['the arrow', 'the button of Android'])(
+      'TG-881 does not leave with %s while the changes are being saved',
+      async (way) => {
+        // The request is already sent: «leave without saving» could not stop it.
+        saveState = { ...saveState, isPending: true };
+        mockSaveHook();
+        await renderScreen();
+        await change();
+
+        if (way === 'the arrow') await fireEvent.press(back());
+        else
+          await act(() => {
+            expect(androidBack()).toBe(true);
+          });
+
+        expect(dialogTitle()).toBeNull();
+        expect(mockRouter.back).not.toHaveBeenCalled();
+        expect(mockRouter.replace).not.toHaveBeenCalled();
+      },
+    );
+
     it('TG-881 goes back at once when nothing has changed', async () => {
       await renderScreen();
 
