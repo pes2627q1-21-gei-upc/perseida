@@ -434,6 +434,20 @@ describe('OutingsScreen with no outings yet (TG-868)', () => {
   });
 });
 
+describe('OutingsScreen with outings already (TG-868)', () => {
+  it.each([
+    ['person', undefined],
+    ['event', 'event-1'],
+  ])('heads the list with the only new outing button, with a plus (%s)', async (_, eventId) => {
+    await renderScreen({ eventId });
+    const list = await screen.findByLabelText('Llista de sortides');
+
+    const button = within(list).getByRole('button', { name: 'Crea una sortida' });
+    expect(within(button).getByTestId(/^phosphor-react-native-plus-/)).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
+  });
+});
+
 describe('OutingsScreen errors and navigation', () => {
   it('shows the text of the error code and invites to try again when it is transient', async () => {
     fetchSpy.mockImplementation(async () => problemResponse(503, 'SESSION_UNAVAILABLE'));
