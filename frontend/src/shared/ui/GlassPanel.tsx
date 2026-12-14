@@ -22,7 +22,7 @@ interface Props {
    * text show through (TG-833). On iOS and the web the blur does its job and the glass is kept.
    */
   solid?: boolean;
-  /** The tinted glass and border of a panel that invites to create (TG-868). */
+  /** Tinted glass and border: a panel that invites to create, or the card of an outing (TG-868). */
   action?: boolean;
 }
 
