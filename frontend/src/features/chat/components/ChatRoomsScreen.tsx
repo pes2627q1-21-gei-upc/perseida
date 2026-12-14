@@ -5,9 +5,11 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
+import { useSocket } from '../../../shared/realtime';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, SkyBackground, StatusPanel } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
+import { socketAuth } from '../../auth/socketAuth';
 import { ConversationRow } from '../../direct-chat/components/ConversationRow';
 import { UnreadTotal } from '../../direct-chat/components/UnreadTotal';
 import { conversationEntry } from '../../direct-chat/conversationRow';
@@ -18,6 +20,7 @@ import { useRooms } from '../hooks/useChat';
 import { useOutingsById } from '../../outings/hooks/useOutings';
 import { buildChatList, buildRoomList, roomEntryId, roomEntryPath } from '../roomList';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
+import { ConnectionClosedNotice } from './ConnectionClosedNotice';
 import { ReloadFailedAlert } from './ReloadFailedAlert';
 import { RoomListItem } from './RoomListItem';
 
@@ -39,6 +42,9 @@ export function ChatRoomsScreen() {
   const rooms = useRooms();
   const conversations = useConversations();
   const currentUser = useCurrentUser();
+  const socket = useSocket(socketAuth);
+  // Without an error it is only that nobody has opened it yet (the first render).
+  const connectionLost = socket.status === 'closed' && socket.error !== null;
   // Only to give the rooms of outings a title: if one fails its row keeps a generic one.
   const outingIds = useMemo(
     () =>
@@ -203,8 +209,13 @@ export function ChatRoomsScreen() {
             </Text>
             <UnreadTotal count={directs?.reduce((sum, row) => sum + row.unreadCount, 0)} />
           </View>
+          {connectionLost && (
+            <View style={styles.notice}>
+              <ConnectionClosedNotice onReconnect={socket.reconnect} />
+            </View>
+          )}
           {reloadError && (
-            <View style={styles.reloadAlert}>
+            <View style={styles.notice}>
               <ReloadFailedAlert
                 code={reloadError.code}
                 onRetry={reloadError.retryable ? () => void reload() : undefined}
@@ -250,7 +261,7 @@ function createStyles({ colors, spacing, typography }: Theme) {
       gap: spacing.md,
     },
     title: { ...typography.headline, flex: 1, color: colors.text.primary },
-    reloadAlert: { marginTop: spacing.md },
+    notice: { marginTop: spacing.md },
     emptyContent: { gap: spacing.md },
     emptyText: { ...typography.body, color: colors.text.primary },
   });
