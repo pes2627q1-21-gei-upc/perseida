@@ -121,7 +121,7 @@ describe('OutingsScreen of the person', () => {
 
     await renderScreen();
 
-    expect(await screen.findByText('Encara no has creat cap sortida.')).toBeOnTheScreen();
+    expect(await screen.findByText('Crea la teva primera sortida')).toBeOnTheScreen();
   });
 
   it('opens the outing the person taps', async () => {
@@ -334,7 +334,7 @@ describe('OutingsScreen of an event', () => {
     await renderScreen({ eventId: 'event-1' });
 
     expect(
-      await screen.findByText('Encara no hi ha cap sortida per a aquest esdeveniment.'),
+      await screen.findByText("Crea la primera sortida d'aquest esdeveniment"),
     ).toBeOnTheScreen();
   });
 
@@ -370,7 +370,7 @@ describe('OutingsScreen with no outings yet (TG-868)', () => {
 
   it('puts the new outing button in the panel of the message, not at the foot (person)', async () => {
     await renderScreen();
-    const message = await screen.findByText('Encara no has creat cap sortida.');
+    const message = await screen.findByText('Crea la teva primera sortida');
 
     expect(
       within(panelOf(message)).getByRole('button', { name: 'Crea una sortida' }),
@@ -379,9 +379,7 @@ describe('OutingsScreen with no outings yet (TG-868)', () => {
 
   it('puts the new outing button in the panel of the message, not at the foot (event)', async () => {
     await renderScreen({ eventId: 'event-1' });
-    const message = await screen.findByText(
-      'Encara no hi ha cap sortida per a aquest esdeveniment.',
-    );
+    const message = await screen.findByText("Crea la primera sortida d'aquest esdeveniment");
 
     expect(
       within(panelOf(message)).getByRole('button', { name: 'Crea una sortida' }),
@@ -390,14 +388,14 @@ describe('OutingsScreen with no outings yet (TG-868)', () => {
 
   it('shows only one new outing button when there are no outings (person)', async () => {
     await renderScreen();
-    await screen.findByText('Encara no has creat cap sortida.');
+    await screen.findByText('Crea la teva primera sortida');
 
     expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
   });
 
   it('shows only one new outing button when there are no outings (event)', async () => {
     await renderScreen({ eventId: 'event-1' });
-    await screen.findByText('Encara no hi ha cap sortida per a aquest esdeveniment.');
+    await screen.findByText("Crea la primera sortida d'aquest esdeveniment");
 
     expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
   });
@@ -405,7 +403,7 @@ describe('OutingsScreen with no outings yet (TG-868)', () => {
   // Only the icon name is asserted: the weight suffix (`-undefined` for the default weight) is a phosphor detail.
   it('draws a plus icon inside the new outing button (person) (TG-868, criterion 3)', async () => {
     await renderScreen();
-    await screen.findByText('Encara no has creat cap sortida.');
+    await screen.findByText('Crea la teva primera sortida');
 
     expect(
       within(screen.getByRole('button', { name: 'Crea una sortida' })).getByTestId(
@@ -416,13 +414,23 @@ describe('OutingsScreen with no outings yet (TG-868)', () => {
 
   it('draws a plus icon inside the new outing button (event) (TG-868, criterion 3)', async () => {
     await renderScreen({ eventId: 'event-1' });
-    await screen.findByText('Encara no hi ha cap sortida per a aquest esdeveniment.');
+    await screen.findByText("Crea la primera sortida d'aquest esdeveniment");
 
     expect(
       within(screen.getByRole('button', { name: 'Crea una sortida' })).getByTestId(
         /^phosphor-react-native-plus-/,
       ),
     ).toBeOnTheScreen();
+  });
+
+  it('draws the new outing button as a big circle (TG-868, criterion 3)', async () => {
+    await renderScreen();
+    await screen.findByText('Crea la teva primera sortida');
+
+    expect(screen.getByRole('button', { name: 'Crea una sortida' })).toHaveStyle({
+      width: 96,
+      minHeight: 96,
+    });
   });
 });
 

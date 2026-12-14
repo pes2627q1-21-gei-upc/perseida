@@ -61,6 +61,12 @@ describe('GelIconButton (TG-469)', () => {
     expect(style.width).toBe(style.minHeight);
   });
 
+  it('is a 96 pt circle with large, for the only action of a screen (TG-868)', async () => {
+    await render(<GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} large />);
+
+    expect(screen.getByRole('button', { name: LABEL })).toHaveStyle({ width: 96, minHeight: 96 });
+  });
+
   it('draws the icon on a positioned layer above the gel layers, so the web does not paint it behind them', async () => {
     await render(<GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} />);
 
