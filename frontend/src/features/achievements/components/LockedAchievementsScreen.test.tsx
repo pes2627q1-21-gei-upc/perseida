@@ -83,4 +83,28 @@ describe('LockedAchievementsScreen (TG-861)', () => {
 
     expect(await screen.findByRole('button', { name: 'Torna-ho a provar' })).toBeOnTheScreen();
   });
+
+  it('asks again when retry is pressed', async () => {
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => problemResponse(503, 'DATABASE_UNAVAILABLE'));
+    await renderScreen();
+    const retry = await screen.findByRole('button', { name: 'Torna-ho a provar' });
+    fetchSpy.mockImplementation(async () => jsonResponse(mockAchievements));
+
+    await fireEvent.press(retry);
+
+    expect(await screen.findByText('Lluna plena')).toBeOnTheScreen();
+  });
+
+  it('offers no retry when the error cannot be retried', async () => {
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => problemResponse(403, 'FORBIDDEN'));
+
+    await renderScreen();
+
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).not.toBeOnTheScreen();
+  });
 });
