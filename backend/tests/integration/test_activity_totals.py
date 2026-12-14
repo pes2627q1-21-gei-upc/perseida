@@ -187,10 +187,10 @@ async def test_tg862_exports_and_shares_are_counted_once_per_subject(
     journal = SqlActivityJournal(factory)
     event_id, fita_a, fita_b = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 
-    await journal.add(me.id, "event_exported", event_id)
-    await journal.add(me.id, "event_exported", event_id)
-    await journal.add(me.id, "achievement_shared", fita_a)
-    await journal.add(me.id, "achievement_shared", fita_b)
+    await journal.add(me.id, AchievementKind.EVENT_EXPORTED, event_id)
+    await journal.add(me.id, AchievementKind.EVENT_EXPORTED, event_id)
+    await journal.add(me.id, AchievementKind.ACHIEVEMENT_SHARED, fita_a)
+    await journal.add(me.id, AchievementKind.ACHIEVEMENT_SHARED, fita_b)
 
     totals = await SqlActivityTotals(factory).of(me.id)
 
