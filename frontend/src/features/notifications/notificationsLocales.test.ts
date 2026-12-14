@@ -19,7 +19,11 @@ const KEYS = [
   'noLeadTimesHint',
   'save',
   'saving',
-  'saved',
+  // TG-881: the question before leaving with changes.
+  'leave.title',
+  'leave.message',
+  'leave.keep',
+  'leave.discard',
   'loadingLabel',
   'retry',
   'retryHint',

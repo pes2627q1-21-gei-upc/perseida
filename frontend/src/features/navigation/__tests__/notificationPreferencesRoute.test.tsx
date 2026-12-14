@@ -105,4 +105,45 @@ describe('Route of the notification preferences (TG-74)', () => {
     // Events and its four categories, plus the four other notices (TG-880).
     expect(await screen.findAllByRole('switch')).toHaveLength(9);
   });
+
+  const openFromProfile = async () => {
+    const app = await renderRouter(
+      {
+        '(app)/profile': withProviders(ProfileRoute),
+        '(app)/notification-preferences': withProviders(NotificationPreferencesRoute),
+      },
+      { initialUrl: '/profile' },
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notificacions' }));
+    return app;
+  };
+
+  it('TG-881 the arrow goes back to the profile', async () => {
+    const app = await openFromProfile();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Torna' }));
+
+    expect(app.getPathname()).toBe('/profile');
+  });
+
+  it('TG-881 saving goes back to the profile', async () => {
+    const mutate = jest.fn((draft, options) => options.onSuccess(draft));
+    jest.mocked(useSaveNotificationPreferences).mockReturnValue({
+      mutate,
+      reset: jest.fn(),
+      isPending: false,
+      isError: false,
+      error: null,
+    } as unknown as ReturnType<typeof useSaveNotificationPreferences>);
+    const app = await openFromProfile();
+
+    await fireEvent(
+      await screen.findByRole('switch', { name: 'Nous seguidors' }),
+      'valueChange',
+      false,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Desa' }));
+
+    expect(app.getPathname()).toBe('/profile');
+  });
 });

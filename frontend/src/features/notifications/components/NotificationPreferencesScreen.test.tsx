@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError } from '../../../shared/errors';
@@ -11,6 +12,16 @@ import { NotificationPreferencesScreen } from './NotificationPreferencesScreen';
 // TG-74 (task TG-677): the screen of the notification preferences, on top of the hooks of TG-676.
 jest.mock('../hooks/useNotificationPreferences');
 jest.mock('../hooks/useSaveNotificationPreferences');
+const mockRouter = { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn() };
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useRouter: () => mockRouter,
+    // The screen under test is always the focused one.
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  };
+});
+
 const mockLoad = jest.mocked(useNotificationPreferences);
 const mockSave = jest.mocked(useSaveNotificationPreferences);
 
@@ -79,6 +90,8 @@ function renderScreen() {
 
 beforeEach(async () => {
   await i18n.changeLanguage('ca');
+  jest.clearAllMocks();
+  mockRouter.canGoBack.mockReturnValue(true);
   saveState = { isPending: false, isSuccess: false, isError: false, error: null };
   mockSaveHook();
   loaded();
@@ -310,41 +323,124 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(screen.getByRole('button', { name: t('notifications.saving') })).toBeDisabled();
   });
 
-  it('TG-74 announces the saved state in a polite live region, with no timer', async () => {
-    jest.useFakeTimers();
-    try {
-      saveState = { ...saveState, isSuccess: true };
-      mockSaveHook();
+  describe('leaving the screen (TG-881)', () => {
+    const back = () => screen.getByRole('button', { name: t('common.back') });
+    const dialogTitle = () => screen.queryByText(t('notifications.leave.title'));
+    const answer = (name: 'keep' | 'discard') =>
+      screen.getByRole('button', { name: t(`notifications.leave.${name}`) });
+    const change = () => fireEvent(mainSwitch('photoVotes'), 'valueChange', false);
+    /** The handler the screen gave to the back button of Android. */
+    let androidBack: () => unknown;
+
+    beforeEach(() => {
+      jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_name, handler) => {
+        androidBack = handler as () => unknown;
+        return { remove: jest.fn() };
+      });
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('TG-881 goes back at once when nothing has changed', async () => {
       await renderScreen();
 
-      const saved = screen.getByText(t('notifications.saved'));
-      expect(saved).toBeOnTheScreen();
-      expect(saved.props.accessibilityLiveRegion).toBe('polite');
+      await fireEvent.press(back());
 
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+      expect(dialogTitle()).toBeNull();
+    });
+
+    it('TG-881 goes to the profile when there is nowhere to go back to', async () => {
+      mockRouter.canGoBack.mockReturnValue(false);
+      await renderScreen();
+
+      await fireEvent.press(back());
+
+      expect(mockRouter.replace).toHaveBeenCalledWith('/profile');
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 asks before leaving with changes not saved', async () => {
+      await renderScreen();
+      await change();
+
+      await fireEvent.press(back());
+
+      expect(dialogTitle()).toBeOnTheScreen();
+      expect(screen.getByText(t('notifications.leave.message'))).toBeOnTheScreen();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 stays with the changes on «Continua editant»', async () => {
+      await renderScreen();
+      await change();
+      await fireEvent.press(back());
+
+      await fireEvent.press(answer('keep'));
+
+      expect(dialogTitle()).toBeNull();
+      expect(mainSwitch('photoVotes')).not.toBeChecked();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 leaves and forgets the changes on «Surt sense desar»', async () => {
+      await renderScreen();
+      await change();
+      await fireEvent.press(back());
+
+      await fireEvent.press(answer('discard'));
+
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+      expect(dialogTitle()).toBeNull();
+      // The tabs keep the screen mounted: coming back shows what is saved.
+      expect(mainSwitch('photoVotes')).toBeChecked();
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 does the same with the back button of Android', async () => {
+      await renderScreen();
+      await change();
+
+      let handled: unknown;
       await act(async () => {
-        jest.advanceTimersByTime(60_000);
+        handled = androidBack();
       });
-      expect(screen.getByText(t('notifications.saved'))).toBeOnTheScreen();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
 
-  it('TG-74 hides the saved state when the person changes something again', async () => {
-    saveState = { ...saveState, isSuccess: true };
-    mockSaveHook();
-    const reset = jest.fn();
-    mockSave.mockReturnValue({
-      mutate,
-      reset,
-      ...saveState,
-    } as unknown as ReturnType<typeof useSaveNotificationPreferences>);
-    await renderScreen();
-    expect(screen.getByText(t('notifications.saved'))).toBeOnTheScreen();
+      expect(handled).toBe(true);
+      expect(dialogTitle()).toBeOnTheScreen();
+    });
 
-    await fireEvent(category('launch'), 'valueChange', true);
+    it('TG-881 goes back after saving, with no message', async () => {
+      await renderScreen();
+      await change();
+      await fireEvent.press(saveButton());
+      expect(mockRouter.back).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(reset).toHaveBeenCalled());
+      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
+      await act(async () => mutate.mock.calls[0][1].onSuccess(sent));
+
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+      expect(mainSwitch('photoVotes')).not.toBeChecked();
+      expect(dialogTitle()).toBeNull();
+    });
+
+    it.each(['loading', 'error'])('TG-881 can go back while %s', async (state) => {
+      mockLoad.mockReturnValue({
+        data: undefined,
+        isPending: state === 'loading',
+        isError: state === 'error',
+        error:
+          state === 'error'
+            ? new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true })
+            : null,
+        refetch,
+      } as unknown as ReturnType<typeof useNotificationPreferences>);
+      await renderScreen();
+
+      await fireEvent.press(back());
+
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('TG-74 shows a translated alert when saving fails and keeps the draft', async () => {
