@@ -139,7 +139,24 @@ describe('OutingsScreen of the person', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Crea una sortida' }));
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/outings/new');
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/outings/new',
+      params: { openedAt: expect.any(String) },
+    });
+  });
+});
+
+describe('OutingsScreen opening the form (TG-868)', () => {
+  it('marks each opening, so the form starts again', async () => {
+    await renderScreen();
+    const button = await screen.findByRole('button', { name: 'Crea una sortida' });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1);
+
+    await fireEvent.press(button);
+    now.mockReturnValue(2);
+    await fireEvent.press(button);
+
+    expect(mockRouter.push.mock.calls.map(([href]) => href.params.openedAt)).toEqual(['1', '2']);
   });
 });
 
@@ -267,7 +284,10 @@ describe('OutingsScreen when the next page fails (TG-644)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Crea una sortida' }));
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/outings/new');
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/outings/new',
+      params: { openedAt: expect.any(String) },
+    });
   });
 
   it('offers no retry when the error is final, and keeps the list and the new outing button', async () => {
@@ -347,7 +367,7 @@ describe('OutingsScreen of an event', () => {
 
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/outings/new',
-      params: { eventId: 'event-1' },
+      params: { eventId: 'event-1', openedAt: expect.any(String) },
     });
   });
 });
