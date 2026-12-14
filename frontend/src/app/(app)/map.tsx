@@ -51,8 +51,8 @@ export default function MapScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const [filter, setFilter] = useState<EventFilter>('all');
-  const [selectedEvent, setSelectedEvent] = useState<ClassifiedEvent | null>(null);
-  const [selectedOuting, setSelectedOuting] = useState<Outing | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedOutingId, setSelectedOutingId] = useState<string | null>(null);
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [range, setRange] = useState<SearchRange>(30);
   const [nearOn, setNearOn] = useState(false);
@@ -92,17 +92,22 @@ export default function MapScreen() {
     () => new Set(subscriptions.data?.map((event) => event.id) ?? []),
     [subscriptions.data],
   );
-  const filteredSearchEvents = favoritesOnly
-    ? searchedEvents.filter((event) => followedIds.has(event.id))
-    : searchedEvents;
-  const events =
-    filter === 'outings'
-      ? NO_EVENTS
-      : searchEnabled
-        ? filteredSearchEvents.filter((event) => filter === 'all' || event.status === filter)
-        : data
-          ? filterEvents(data, filter)
-          : NO_EVENTS;
+  const filteredSearchEvents = useMemo(
+    () =>
+      favoritesOnly ? searchedEvents.filter((event) => followedIds.has(event.id)) : searchedEvents,
+    [favoritesOnly, followedIds, searchedEvents],
+  );
+  const events = useMemo(
+    () =>
+      filter === 'outings'
+        ? NO_EVENTS
+        : searchEnabled
+          ? filteredSearchEvents.filter((event) => filter === 'all' || event.status === filter)
+          : data
+            ? filterEvents(data, filter)
+            : NO_EVENTS,
+    [data, filter, filteredSearchEvents, searchEnabled],
+  );
   const markers = useMemo(
     () => [
       ...toMapMarkers(events, (event) => describeEvent(event, t)),
@@ -117,30 +122,44 @@ export default function MapScreen() {
   const outingsWarning = outingsError
     ? errorMessage(t, outingsError.code, outingsError.retryable)
     : undefined;
+  const selectedEvent = useMemo(
+    () =>
+      selectedEventId
+        ? (data?.all.find((event) => event.id === selectedEventId) ??
+          searchedEvents.find((event) => event.id === selectedEventId) ??
+          null)
+        : null,
+    [data?.all, searchedEvents, selectedEventId],
+  );
+  const selectedOuting = useMemo(
+    () =>
+      selectedOutingId ? (outings.find((outing) => outing.id === selectedOutingId) ?? null) : null,
+    [outings, selectedOutingId],
+  );
   const closeSheet = useCallback(() => {
-    setSelectedEvent(null);
-    setSelectedOuting(null);
+    setSelectedEventId(null);
+    setSelectedOutingId(null);
   }, []);
   const selectMapItem = useCallback(
     (id: string) => {
-      const event =
-        events.find((item) => item.id === id) ?? data?.all.find((item) => item.id === id);
-      if (event) {
-        setSelectedEvent(event);
-        setSelectedOuting(null);
+      const eventId =
+        events.find((item) => item.id === id)?.id ?? data?.all.find((item) => item.id === id)?.id;
+      if (eventId) {
+        setSelectedEventId(eventId);
+        setSelectedOutingId(null);
         return;
       }
-      const outing = outings.find((item) => item.id === id);
-      if (outing) {
-        setSelectedEvent(null);
-        setSelectedOuting(outing);
+      const outingId = outings.find((item) => item.id === id)?.id;
+      if (outingId) {
+        setSelectedEventId(null);
+        setSelectedOutingId(outingId);
       }
     },
     [data?.all, events, outings],
   );
   const openReminder = useCallback((event: ClassifiedEvent) => {
-    setSelectedEvent(event);
-    setSelectedOuting(null);
+    setSelectedEventId(event.id);
+    setSelectedOutingId(null);
   }, []);
   const sheetActions = useEventSheetActions();
   // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available

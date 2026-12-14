@@ -1,9 +1,18 @@
 import { CaretDown, CaretUp } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, type AppError } from '../../../shared/errors';
 import { focusRingShadow, useTheme } from '../../../shared/theme';
 import {
@@ -69,6 +78,7 @@ export function MapControls({
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: viewportHeight } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const [disclosureFocused, setDisclosureFocused] = useState(false);
 
@@ -90,6 +100,7 @@ export function MapControls({
     retry: t('events.retry'),
     retryHint: t('events.retryHint'),
   };
+  useAnnounceOnIos(expanded ? subscriptionMessage : undefined);
 
   return (
     <View
@@ -98,133 +109,194 @@ export function MapControls({
         {
           paddingTop: theme.spacing.sm,
           paddingBottom: insets.bottom + theme.spacing.sm,
-          paddingLeft: insets.left + theme.spacing.md,
-          paddingRight: insets.right + theme.spacing.md,
+          paddingLeft: 0,
+          paddingRight: 0,
         },
       ]}
     >
       <View testID="map-controls-panel" style={styles.panel}>
         <GlassPanel>
-          <View style={{ gap: theme.spacing.sm }}>
-            {outingsWarning ? (
-              <Text
-                accessibilityRole="alert"
-                accessibilityLiveRegion="polite"
-                style={[theme.typography.caption, { color: theme.colors.text.primary }]}
-              >
-                {outingsWarning}
-              </Text>
-            ) : null}
-            <GelSegmented
-              options={filters}
-              value={filter}
-              onChange={onFilterChange}
-              accessibilityLabel={t('events.filter.label')}
-              kind="choice"
-              wrap
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('events.search.mapFilters')}
-              accessibilityState={{ expanded }}
-              aria-expanded={expanded}
-              onPress={() => setExpanded((current) => !current)}
-              onFocus={() => setDisclosureFocused(true)}
-              onBlur={() => setDisclosureFocused(false)}
-              style={({ pressed }) => [
-                styles.disclosure,
-                {
-                  minHeight: theme.touch.min,
-                  paddingHorizontal: theme.spacing.md,
-                  borderRadius: theme.radii.pill,
-                  borderColor: theme.colors.surface.glassBorder,
-                  backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
-                  boxShadow: disclosureFocused
-                    ? focusRingShadow(theme.colors.focusRing)
-                    : undefined,
-                },
-              ]}
-            >
-              <View
-                pointerEvents="none"
-                style={[styles.disclosureContent, { gap: theme.spacing.sm }]}
-              >
-                <Text style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}>
-                  {t('events.search.mapFilters')}
+          <View
+            testID="map-controls-content"
+            style={{ paddingLeft: insets.left, paddingRight: insets.right }}
+          >
+            <View style={{ gap: theme.spacing.sm }}>
+              {outingsWarning ? (
+                <Text
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={[theme.typography.caption, { color: theme.colors.text.primary }]}
+                >
+                  {outingsWarning}
                 </Text>
-                {expanded ? (
-                  <CaretUp size={theme.iconSizes.sm} color={theme.colors.text.primary} />
-                ) : (
-                  <CaretDown size={theme.iconSizes.sm} color={theme.colors.text.primary} />
-                )}
-              </View>
-            </Pressable>
-            {expanded ? (
-              <View style={{ gap: theme.spacing.md }}>
-                {subscriptionsError ? (
+              ) : null}
+              <GelSegmented
+                options={filters}
+                value={filter}
+                onChange={onFilterChange}
+                accessibilityLabel={t('events.filter.label')}
+                kind="choice"
+                wrap
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('events.search.mapFilters')}
+                accessibilityState={{ expanded }}
+                aria-expanded={expanded}
+                onPress={() => setExpanded((current) => !current)}
+                onFocus={() => setDisclosureFocused(true)}
+                onBlur={() => setDisclosureFocused(false)}
+                style={({ pressed }) => [
+                  styles.disclosure,
+                  {
+                    minHeight: theme.touch.min,
+                    paddingHorizontal: theme.spacing.md,
+                    borderRadius: theme.radii.pill,
+                    borderColor: theme.colors.surface.glassBorder,
+                    backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
+                    boxShadow: disclosureFocused
+                      ? focusRingShadow(theme.colors.focusRing)
+                      : undefined,
+                  },
+                ]}
+              >
+                <View
+                  pointerEvents="none"
+                  style={[styles.disclosureContent, { gap: theme.spacing.sm }]}
+                >
+                  <Text style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}>
+                    {t('events.search.mapFilters')}
+                  </Text>
+                  {expanded ? (
+                    <CaretUp size={theme.iconSizes.sm} color={theme.colors.text.primary} />
+                  ) : (
+                    <CaretDown size={theme.iconSizes.sm} color={theme.colors.text.primary} />
+                  )}
+                </View>
+              </Pressable>
+              {expanded ? (
+                <ScrollView
+                  testID="map-advanced-filters-scroll"
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  style={{ maxHeight: Math.max(theme.touch.min * 2, viewportHeight * 0.45) }}
+                  contentContainerStyle={{ gap: theme.spacing.md }}
+                >
+                  {subscriptionsError ? (
+                    <View style={{ gap: theme.spacing.sm }}>
+                      <Text
+                        style={[theme.typography.caption, { color: theme.colors.text.secondary }]}
+                      >
+                        {t('events.subscription.unavailable')}
+                      </Text>
+                      <Text
+                        accessibilityRole="alert"
+                        accessibilityLiveRegion="polite"
+                        style={[theme.typography.body, { color: theme.colors.text.primary }]}
+                      >
+                        {subscriptionMessage}
+                      </Text>
+                      {onRetrySubscriptions ? (
+                        <QuietButton
+                          label={statusTexts.retry}
+                          accessibilityHint={statusTexts.retryHint}
+                          onPress={onRetrySubscriptions}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
                   <View style={{ gap: theme.spacing.sm }}>
                     <Text
-                      style={[theme.typography.caption, { color: theme.colors.text.secondary }]}
+                      style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}
                     >
-                      {t('events.subscription.unavailable')}
+                      {t('events.search.categories')}
                     </Text>
+                    <View
+                      accessibilityRole="group"
+                      accessibilityLabel={t('events.search.categories')}
+                      style={{ gap: theme.spacing.sm }}
+                    >
+                      {[MAP_EVENT_CATEGORIES.slice(0, 2), MAP_EVENT_CATEGORIES.slice(2)].map(
+                        (row) => (
+                          <View
+                            key={row[0]}
+                            style={[styles.categoryRow, { gap: theme.spacing.sm }]}
+                          >
+                            {row.map((category) => (
+                              <View key={category} style={styles.categoryChip}>
+                                <GelChip
+                                  label={t(`events.category.${category}`)}
+                                  selected={categories.includes(category)}
+                                  onPress={() => onCategoryToggle(category)}
+                                />
+                              </View>
+                            ))}
+                          </View>
+                        ),
+                      )}
+                    </View>
+                  </View>
+                  <View style={{ gap: theme.spacing.sm }}>
                     <Text
-                      accessibilityRole="alert"
-                      accessibilityLiveRegion="polite"
-                      style={[theme.typography.body, { color: theme.colors.text.primary }]}
+                      style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}
                     >
-                      {subscriptionMessage}
+                      {t('events.search.range.label')}
                     </Text>
-                    {onRetrySubscriptions ? (
-                      <QuietButton
-                        label={statusTexts.retry}
-                        accessibilityHint={statusTexts.retryHint}
-                        onPress={onRetrySubscriptions}
+                    <GelSegmented
+                      kind="choice"
+                      accessibilityLabel={t('events.search.range.label')}
+                      value={String(range)}
+                      onChange={(value) =>
+                        onRangeChange(value === '7' ? 7 : value === '30' ? 30 : 90)
+                      }
+                      options={ranges}
+                    />
+                  </View>
+                  <View style={{ gap: theme.spacing.xs }}>
+                    <View
+                      style={[
+                        styles.switchRow,
+                        { gap: theme.spacing.md, minHeight: theme.touch.min },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          theme.typography.bodyStrong,
+                          styles.switchLabel,
+                          { color: theme.colors.text.primary },
+                        ]}
+                      >
+                        {t('events.search.near.label')}
+                      </Text>
+                      <Switch
+                        accessibilityLabel={t('events.search.near.label')}
+                        accessibilityState={{ disabled: nearDisabled }}
+                        value={nearOn}
+                        disabled={nearDisabled}
+                        onValueChange={onNearChange}
+                        hitSlop={{
+                          top: Math.ceil((theme.touch.min - SWITCH_HEIGHT) / 2),
+                          bottom: Math.ceil((theme.touch.min - SWITCH_HEIGHT) / 2),
+                        }}
+                        trackColor={{
+                          false: theme.colors.text.secondary,
+                          true: theme.colors.gel.body[0],
+                        }}
+                        thumbColor={
+                          nearOn ? theme.colors.gel.text : theme.colors.surface.glassSolid
+                        }
                       />
+                    </View>
+                    {locationMessage ? (
+                      <Text
+                        accessibilityLiveRegion="polite"
+                        aria-live="polite"
+                        style={[theme.typography.caption, { color: theme.colors.text.secondary }]}
+                      >
+                        {locationMessage}
+                      </Text>
                     ) : null}
                   </View>
-                ) : null}
-                <View style={{ gap: theme.spacing.sm }}>
-                  <Text style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}>
-                    {t('events.search.categories')}
-                  </Text>
-                  <View
-                    accessibilityRole="group"
-                    accessibilityLabel={t('events.search.categories')}
-                    style={{ gap: theme.spacing.sm }}
-                  >
-                    {[MAP_EVENT_CATEGORIES.slice(0, 2), MAP_EVENT_CATEGORIES.slice(2)].map(
-                      (row) => (
-                        <View key={row[0]} style={[styles.categoryRow, { gap: theme.spacing.sm }]}>
-                          {row.map((category) => (
-                            <View key={category} style={styles.categoryChip}>
-                              <GelChip
-                                label={t(`events.category.${category}`)}
-                                selected={categories.includes(category)}
-                                onPress={() => onCategoryToggle(category)}
-                              />
-                            </View>
-                          ))}
-                        </View>
-                      ),
-                    )}
-                  </View>
-                </View>
-                <View style={{ gap: theme.spacing.sm }}>
-                  <Text style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}>
-                    {t('events.search.range.label')}
-                  </Text>
-                  <GelSegmented
-                    kind="choice"
-                    accessibilityLabel={t('events.search.range.label')}
-                    value={String(range)}
-                    onChange={(value) =>
-                      onRangeChange(value === '7' ? 7 : value === '30' ? 30 : 90)
-                    }
-                    options={ranges}
-                  />
-                </View>
-                <View style={{ gap: theme.spacing.xs }}>
                   <View
                     style={[
                       styles.switchRow,
@@ -238,14 +310,14 @@ export function MapControls({
                         { color: theme.colors.text.primary },
                       ]}
                     >
-                      {t('events.search.near.label')}
+                      {t('events.search.favorites')}
                     </Text>
                     <Switch
-                      accessibilityLabel={t('events.search.near.label')}
-                      accessibilityState={{ disabled: nearDisabled }}
-                      value={nearOn}
-                      disabled={nearDisabled}
-                      onValueChange={onNearChange}
+                      accessibilityLabel={t('events.search.favorites')}
+                      accessibilityState={{ disabled: favoritesDisabled }}
+                      value={favoritesOnly}
+                      disabled={favoritesDisabled}
+                      onValueChange={onFavoritesChange}
                       hitSlop={{
                         top: Math.ceil((theme.touch.min - SWITCH_HEIGHT) / 2),
                         bottom: Math.ceil((theme.touch.min - SWITCH_HEIGHT) / 2),
@@ -254,52 +326,14 @@ export function MapControls({
                         false: theme.colors.text.secondary,
                         true: theme.colors.gel.body[0],
                       }}
-                      thumbColor={nearOn ? theme.colors.gel.text : theme.colors.surface.glassSolid}
+                      thumbColor={
+                        favoritesOnly ? theme.colors.gel.text : theme.colors.surface.glassSolid
+                      }
                     />
                   </View>
-                  {locationMessage ? (
-                    <Text
-                      accessibilityLiveRegion="polite"
-                      aria-live="polite"
-                      style={[theme.typography.caption, { color: theme.colors.text.secondary }]}
-                    >
-                      {locationMessage}
-                    </Text>
-                  ) : null}
-                </View>
-                <View
-                  style={[styles.switchRow, { gap: theme.spacing.md, minHeight: theme.touch.min }]}
-                >
-                  <Text
-                    style={[
-                      theme.typography.bodyStrong,
-                      styles.switchLabel,
-                      { color: theme.colors.text.primary },
-                    ]}
-                  >
-                    {t('events.search.favorites')}
-                  </Text>
-                  <Switch
-                    accessibilityLabel={t('events.search.favorites')}
-                    accessibilityState={{ disabled: favoritesDisabled }}
-                    value={favoritesOnly}
-                    disabled={favoritesDisabled}
-                    onValueChange={onFavoritesChange}
-                    hitSlop={{
-                      top: Math.ceil((theme.touch.min - SWITCH_HEIGHT) / 2),
-                      bottom: Math.ceil((theme.touch.min - SWITCH_HEIGHT) / 2),
-                    }}
-                    trackColor={{
-                      false: theme.colors.text.secondary,
-                      true: theme.colors.gel.body[0],
-                    }}
-                    thumbColor={
-                      favoritesOnly ? theme.colors.gel.text : theme.colors.surface.glassSolid
-                    }
-                  />
-                </View>
-              </View>
-            ) : null}
+                </ScrollView>
+              ) : null}
+            </View>
           </View>
         </GlassPanel>
       </View>
