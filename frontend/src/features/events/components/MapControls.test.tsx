@@ -25,6 +25,18 @@ async function renderControls(
   return render(
     <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width } }}>
       <MapControls
+        {...{
+          categories: [],
+          onCategoryToggle: jest.fn(),
+          range: 30,
+          onRangeChange: jest.fn(),
+          nearOn: false,
+          onNearChange: jest.fn(),
+          nearDisabled: false,
+          favoritesOnly: false,
+          onFavoritesChange: jest.fn(),
+          favoritesDisabled: false,
+        }}
         filter="all"
         onFilterChange={props.onFilterChange ?? jest.fn()}
         outingsWarning={props.outingsWarning}

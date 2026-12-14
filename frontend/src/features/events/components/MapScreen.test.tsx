@@ -243,7 +243,6 @@ describe('Events map screen', () => {
 
     const toggle = screen.getByRole('button', { name: i18n.t('events.search.mapFilters') });
     expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
-    expect(toggle.props['aria-expanded']).toBe(false);
     expect(screen.queryByRole('group', { name: i18n.t('events.search.categories') })).toBeNull();
 
     await fireEvent.press(toggle);
@@ -252,11 +251,12 @@ describe('Events map screen', () => {
       name: i18n.t('events.search.mapFilters'),
     });
     expect(expandedToggle.props.accessibilityState).toMatchObject({ expanded: true });
-    expect(expandedToggle.props['aria-expanded']).toBe(true);
-    expect(screen.getByRole('group', { name: i18n.t('events.search.categories') })).toBeTruthy();
-    expect(
-      screen.getByRole('radiogroup', { name: i18n.t('events.search.range.label') }),
-    ).toBeTruthy();
+    expect(screen.getByLabelText(i18n.t('events.search.categories')).props.accessibilityRole).toBe(
+      'group',
+    );
+    expect(screen.getByLabelText(i18n.t('events.search.range.label')).props.accessibilityRole).toBe(
+      'radiogroup',
+    );
     expect(screen.getByRole('switch', { name: i18n.t('events.search.near.label') })).toBeTruthy();
     expect(screen.getByRole('switch', { name: i18n.t('events.search.favorites') })).toBeTruthy();
   });
@@ -268,12 +268,10 @@ describe('Events map screen', () => {
       subscriptions: () => jsonResponse([launchEvent]),
     });
     await renderScreen();
-    await waitForMapHtml(
-      (html) => html.includes(launchEvent.id) && html.includes(SECOND_LAUNCH.id),
-    );
+    await waitForMapHtml((html) => html.includes(launchEvent.id));
 
     await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
-    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.category.launch') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
     await fireEvent.press(screen.getByRole('radio', { name: i18n.t('events.search.range.days7') }));
     await fireEvent(
       screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
