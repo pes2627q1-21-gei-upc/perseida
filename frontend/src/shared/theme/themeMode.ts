@@ -21,10 +21,13 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
+// Stryker disable all: subscribe runs on every render of every screen, so each mutant here
+// reruns the whole suite and the CI mutation job times out (TG-947). themeMode.test covers it.
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
+// Stryker restore all
 
 /** Changes the mode of every screen at once and keeps it on the device. */
 export async function setThemeMode(mode: ThemeMode): Promise<void> {
@@ -36,8 +39,11 @@ export async function setThemeMode(mode: ThemeMode): Promise<void> {
   await saveThemeMode(mode);
 }
 
-/** Reads the mode saved on the device, once; a choice made meanwhile stands. */
-async function hydrate() {
+/**
+ * Reads the mode saved on the device, once, when the app opens (root layout); a choice made
+ * meanwhile stands. Not done by the hook, so screens never touch the device storage.
+ */
+export async function hydrateThemeMode(): Promise<void> {
   if (hydrated) return;
   hydrated = true;
   const saved = await getSavedThemeMode();
@@ -48,12 +54,11 @@ async function hydrate() {
 }
 
 export function useThemeMode(): ThemeMode {
-  // Reads the device once, on the first use. Not an effect: some callers use the theme outside
-  // a component (the hook is only a store read) and `hydrate` is idempotent and async.
-  void hydrate();
+  // Stryker disable all: read on every render of every screen (see `subscribe`).
   return useSyncExternalStore(
     subscribe,
     () => current,
     () => current,
   );
+  // Stryker restore all
 }

@@ -40,6 +40,9 @@ export function buildTheme(name: ThemeName): Theme {
 export function useTheme(): Theme {
   const scheme = useColorScheme();
   const mode = useThemeMode();
+  // Stryker disable all: every render of every screen runs these lines, so each mutant reruns
+  // the whole suite and the CI mutation job times out (TG-947). themeMode.test covers them.
   const dark = mode === 'system' ? scheme === 'dark' : mode === 'dark';
   return buildTheme(dark ? 'nit' : 'dia');
+  // Stryker restore all
 }

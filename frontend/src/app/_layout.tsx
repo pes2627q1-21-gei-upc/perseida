@@ -15,10 +15,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useReminderPresentation } from '../features/notifications/reminderPresentation';
 import { queryClient } from '../shared/api/queryClient';
 import '../shared/i18n';
-import { useTheme } from '../shared/theme';
+import { hydrateThemeMode, useTheme } from '../shared/theme';
 
 // Intercepts OAuth deep link redirection (perseida:// or web callback) and dismisses web browser
 WebBrowser.maybeCompleteAuthSession();
+
+// The theme chosen in the profile (TG-947) is read from the device once, when the app opens.
+void hydrateThemeMode();
 
 export default function RootLayout() {
   const theme = useTheme();
