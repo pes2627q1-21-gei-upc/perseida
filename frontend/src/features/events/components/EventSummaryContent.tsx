@@ -108,8 +108,8 @@ export function EventSummaryContent({
   const source = safeHttpsUrl(event.source_url);
   const follow = useFollow(event);
   return (
-    <View style={[{ gap: spacing.md }, styles.fill]}>
-      <View style={[styles.header, { gap: spacing.md }]}>
+    <View style={styles.fill}>
+      <View style={[styles.header, { gap: spacing.md, marginBottom: spacing.md }]}>
         <EventOrb category={event.category} active={event.status === 'active'} />
         <View style={[styles.headerText, { gap: spacing.xs }]}>
           <Text
@@ -162,13 +162,15 @@ export function EventSummaryContent({
         )}
         <EventPhotoCarousel eventId={event.id} />
       </ScrollView>
-      <EventActionBar
-        eventId={event.id}
-        onShowChat={onShowChat}
-        onShowZones={onShowZones}
-        onShowOutings={onShowOutings}
-        onShowDetails={onShowDetails}
-      />
+      <View testID="event-action-bar-slot" style={{ marginTop: spacing.xs }}>
+        <EventActionBar
+          eventId={event.id}
+          onShowChat={onShowChat}
+          onShowZones={onShowZones}
+          onShowOutings={onShowOutings}
+          onShowDetails={onShowDetails}
+        />
+      </View>
     </View>
   );
 }
