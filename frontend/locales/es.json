@@ -1007,12 +1007,9 @@
       "photo": "Foto de la publicación de {{author}}"
     },
     "list": {
-      "empty": "Todavía no hay publicaciones. ¡Comparte la primera!",
       "loading": "Cargando las publicaciones",
-      "more": "Cargar más",
       "retry": "Reintentar",
-      "retryHint": "Vuelve a cargar las publicaciones",
-      "title": "Publicaciones"
+      "retryHint": "Vuelve a cargar las publicaciones"
     },
     "viewer": {
       "close": "Cierra la foto"
@@ -1026,13 +1023,6 @@
       "label": "Vota",
       "count_one": "{{count}} voto",
       "count_other": "{{count}} votos"
-    },
-    "best": {
-      "title": "Mejor foto",
-      "caption_one": "De {{author}} · {{count}} voto",
-      "caption_other": "De {{author}} · {{count}} votos",
-      "error": "No se ha podido cargar la mejor foto.",
-      "retry": "Vuelve a cargar la mejor foto"
     }
   },
   "quiz": {
@@ -1292,18 +1282,7 @@
       "confirmDelete": "¿Quieres borrar esta foto? No se puede deshacer."
     },
     "row": {
-      "title": "Fotos de las últimas 24 h",
-      "add": "Añadir",
-      "addLabel": "Añadir una foto",
-      "loading": "Cargando las fotos",
-      "empty": "Todavía no hay fotos. ¡Comparte la primera!",
-      "retry": "Volver a intentarlo",
-      "retryHint": "Vuelve a cargar las fotos",
-      "sent": "Foto enviada. Se está revisando.",
-      "inReview": "En revisión",
-      "photo": "Foto de {{author}} del evento",
-      "photoInReview": "{{label}}, en revisión",
-      "photoUnseen": "{{label}}, sin ver"
+      "photo": "Foto de {{author}} del evento"
     },
     "timeLeft": {
       "hours_one": "Queda {{count}} h",

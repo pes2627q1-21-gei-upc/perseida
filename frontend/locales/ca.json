@@ -1007,12 +1007,9 @@
       "photo": "Foto de la publicació de {{author}}"
     },
     "list": {
-      "empty": "Encara no hi ha publicacions. Comparteix la primera!",
       "loading": "Carregant les publicacions",
-      "more": "Carrega'n més",
       "retry": "Torna-ho a provar",
-      "retryHint": "Torna a carregar les publicacions",
-      "title": "Publicacions"
+      "retryHint": "Torna a carregar les publicacions"
     },
     "viewer": {
       "close": "Tanca la foto"
@@ -1026,13 +1023,6 @@
       "label": "Vota",
       "count_one": "{{count}} vot",
       "count_other": "{{count}} vots"
-    },
-    "best": {
-      "title": "Millor foto",
-      "caption_one": "De {{author}} · {{count}} vot",
-      "caption_other": "De {{author}} · {{count}} vots",
-      "error": "No s'ha pogut carregar la millor foto.",
-      "retry": "Torna a carregar la millor foto"
     }
   },
   "quiz": {
@@ -1292,18 +1282,7 @@
       "confirmDelete": "Vols esborrar aquesta foto? No es pot desfer."
     },
     "row": {
-      "title": "Fotos de les últimes 24 h",
-      "add": "Afegeix",
-      "addLabel": "Afegeix una foto",
-      "loading": "Carregant les fotos",
-      "empty": "Encara no hi ha fotos. Comparteix la primera!",
-      "retry": "Torna-ho a provar",
-      "retryHint": "Torna a carregar les fotos",
-      "sent": "Foto enviada. S’està revisant.",
-      "inReview": "En revisió",
-      "photo": "Foto de {{author}} de l’esdeveniment",
-      "photoInReview": "{{label}}, en revisió",
-      "photoUnseen": "{{label}}, sense veure"
+      "photo": "Foto de {{author}} de l’esdeveniment"
     },
     "timeLeft": {
       "hours_one": "Queda {{count}} h",
