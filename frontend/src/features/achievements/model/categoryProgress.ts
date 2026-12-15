@@ -12,7 +12,9 @@ export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategory[] = [
 export interface CategoryProgress {
   category: AchievementCategory;
   /**
-   * The achievement the user is going for: the first one not unlocked, by position. When the
+   * The achievement the user is going for: the first one not unlocked, by position, that is
+   * not already at its goal (TG-930: one at 1/1 still locked is waiting to be awarded, so the
+   * next one is shown). When every locked one is at its goal, the first of them. When the
    * whole category is done, its last one. Null if the catalogue has none of this category.
    */
   achievement: Achievement | null;
@@ -26,7 +28,8 @@ export function categoryProgress(achievements: readonly Achievement[]): Category
     const ofCategory = achievements
       .filter((item) => item.category === category)
       .sort((a, b) => a.position - b.position);
-    const next = ofCategory.find((item) => !item.unlocked);
+    const locked = ofCategory.filter((item) => !item.unlocked);
+    const next = locked.find((item) => item.current < item.goal) ?? locked[0];
     if (next) return { category, achievement: next, completed: false };
     const last = ofCategory.at(-1) ?? null;
     return { category, achievement: last, completed: last !== null };

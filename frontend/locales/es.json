@@ -47,7 +47,8 @@
     "dialog": {
       "close": "Cerrar",
       "share": "Compartir",
-      "shareHint": "Comparte el logro \"{{name}}\""
+      "shareHint": "Comparte el logro \"{{name}}\"",
+      "copied": "Texto copiado al portapapeles."
     },
     "empty": "Todavía no hay logros en esta categoría.",
     "gallery": {

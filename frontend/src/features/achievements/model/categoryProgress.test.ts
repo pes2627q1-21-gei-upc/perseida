@@ -63,4 +63,45 @@ describe('categoryProgress (TG-57 criteria 1 and 2)', () => {
       null,
     ]);
   });
+  it('TG-930 skips a locked achievement that already reached its goal and shows the next one', () => {
+    const reached = achievement({
+      code: 'cel_clar',
+      category: 'quiz',
+      position: 2,
+      current: 1,
+      goal: 1,
+    });
+    const next = achievement({
+      code: 'astronom_aprenent',
+      category: 'quiz',
+      position: 3,
+      current: 1,
+      goal: 10,
+    });
+
+    const quiz = categoryProgress([reached, next]).find((entry) => entry.category === 'quiz');
+
+    expect(quiz).toMatchObject({ completed: false, achievement: { code: 'astronom_aprenent' } });
+  });
+
+  it('TG-930 keeps the first locked one when every locked achievement reached its goal', () => {
+    const first = achievement({
+      code: 'cel_clar',
+      category: 'quiz',
+      position: 2,
+      current: 1,
+      goal: 1,
+    });
+    const second = achievement({
+      code: 'astronom_aprenent',
+      category: 'quiz',
+      position: 3,
+      current: 10,
+      goal: 10,
+    });
+
+    const quiz = categoryProgress([first, second]).find((entry) => entry.category === 'quiz');
+
+    expect(quiz?.achievement?.code).toBe('cel_clar');
+  });
 });

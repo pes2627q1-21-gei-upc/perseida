@@ -47,7 +47,8 @@
     "dialog": {
       "close": "Close",
       "share": "Share",
-      "shareHint": "Share the achievement \"{{name}}\""
+      "shareHint": "Share the achievement \"{{name}}\"",
+      "copied": "Text copied to the clipboard."
     },
     "empty": "There are no achievements in this category yet.",
     "gallery": {
