@@ -82,9 +82,14 @@ function createStyles({ colors, spacing, typography }: Theme) {
   return StyleSheet.create({
     body: {
       gap: spacing.md,
+      // Room for the glow of the gel button (0 8px 20px): the ScrollView clips it square.
+      paddingHorizontal: spacing.md,
+      paddingBottom: spacing.lg,
     },
     eventSection: {
       gap: spacing.xs,
+      marginTop: spacing.lg,
+      marginBottom: spacing.lg,
     },
     sectionLabel: {
       ...typography.bodyStrong,
