@@ -59,10 +59,9 @@ export function ContentMenu({
         <ActionIconButton
           label={t('reports.menu.report')}
           icon={<Flag size={iconSizes.sm} color={colors.text.primary} />}
-          onPress={() => {
-            // Once reported, pressing again neither opens the dialog nor hides the notice.
-            if (!sent) setReporting(true);
-          }}
+          // Once reported, the flag is off: it neither opens the dialog nor hides the notice.
+          disabled={sent}
+          onPress={() => setReporting(true)}
         />
       </View>
       {sent && (

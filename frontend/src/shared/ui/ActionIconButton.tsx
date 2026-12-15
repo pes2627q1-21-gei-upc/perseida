@@ -3,8 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import { focusRingShadow, useTheme } from '../theme';
 
-/** Side of the round glass that holds the icon (iconSizes.lg). */
-const CIRCLE = 32;
+/** Opacity of the button while it is disabled or busy (the same as GelIconButton). */
+const DISABLED_OPACITY = 0.6;
 /** Size of the small label under the icon. */
 const LABEL_SIZE = 11;
 
@@ -20,11 +20,13 @@ interface Props {
   accessibilityHint?: string;
   /** An action is in progress: announced as busy, taps are ignored (it keeps the focus). */
   busy?: boolean;
+  /** The action is not available now (for example, already done): announced as disabled, taps ignored. */
+  disabled?: boolean;
 }
 
 /**
  * Compact secondary action (TG-929): a 32 pt glass circle with an icon and a small label under
- * it, inside a touch target of at least 44 pt. Gel stays for the main action of a screen.
+ * it, inside a touch target of at least `touch.min`. Gel stays for the main action of a screen.
  */
 export function ActionIconButton({
   testID,
@@ -34,15 +36,17 @@ export function ActionIconButton({
   tone = 'default',
   accessibilityHint,
   busy = false,
+  disabled = false,
 }: Props) {
   const theme = useTheme();
   const { surface, text, state, focusRing } = theme.colors;
+  const inactive = busy || disabled;
   const [focused, setFocused] = useState(false);
   const color = tone === 'danger' ? state.danger : text.primary;
 
-  // Visual only, not mutated.
-  // Stryker disable all
   const look = {
+    // Purely decorative layout, not mutated.
+    // Stryker disable all
     button: {
       minHeight: theme.touch.min,
       minWidth: theme.touch.min,
@@ -50,37 +54,42 @@ export function ActionIconButton({
       justifyContent: 'center' as const,
       paddingHorizontal: theme.spacing.xs,
     },
+    // Stryker restore all
     column: {
+      // Stryker disable all
       alignItems: 'center' as const,
       gap: theme.spacing.xs,
       borderRadius: theme.radii.md,
+      // Stryker restore all
       boxShadow: focused ? focusRingShadow(focusRing) : undefined,
     },
     circle: (pressed: boolean) => ({
-      width: CIRCLE,
-      height: CIRCLE,
+      // Stryker disable all
+      width: theme.iconSizes.lg,
+      height: theme.iconSizes.lg,
       borderRadius: theme.radii.pill,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
       borderWidth: 1,
+      // Stryker restore all
       borderColor: tone === 'danger' ? state.danger : surface.glassBorder,
       backgroundColor: pressed ? surface.onGlass : surface.glassSolid,
-      opacity: busy ? 0.6 : 1,
+      opacity: inactive ? DISABLED_OPACITY : 1,
     }),
     // On solid glass: the label is drawn outside the circle, over scenes (the sky of the dusk
     // theme gives 2.33:1 to the text colour) that a card or a panel do not always cover.
     label: {
+      // Stryker disable all
       ...theme.typography.caption,
       fontSize: LABEL_SIZE,
-      lineHeight: 14,
-      color,
       backgroundColor: surface.glassSolid,
       borderRadius: theme.radii.sm,
       paddingHorizontal: theme.spacing.xs,
       overflow: 'hidden' as const,
+      // Stryker restore all
+      color,
     },
   };
-  // Stryker restore all
 
   return (
     <Pressable
@@ -88,10 +97,11 @@ export function ActionIconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ busy }}
+      accessibilityState={{ busy, disabled }}
       onPress={() => {
-        if (!busy) onPress();
+        if (!inactive) onPress();
       }}
+      disabled={disabled}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={look.button}
