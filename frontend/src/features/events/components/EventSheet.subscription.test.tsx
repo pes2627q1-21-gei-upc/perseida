@@ -221,7 +221,7 @@ describe('EventSheet: follow the event (issue #666)', () => {
     expect(within(node!).getByText(t('events.sheet.start'))).toBeTruthy();
   });
 
-  it('puts the subscription notices after the header and before the carousel of photos and the start (TG-960)', async () => {
+  it('puts the subscription notices after the header and before the start and the section of photos, which closes the scroll (TG-962)', async () => {
     api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
     await renderSheet(launch);
     await screen.findByText(t('events.subscription.unavailable'));
@@ -230,8 +230,8 @@ describe('EventSheet: follow the event (issue #666)', () => {
     const order = [
       tree.indexOf(JSON.stringify(launchEvent.title)),
       tree.indexOf(JSON.stringify(t('events.subscription.unavailable'))),
-      tree.indexOf('"event-photo-carousel"'),
       tree.indexOf(JSON.stringify(t('events.sheet.start'))),
+      tree.indexOf('"event-photo-carousel"'),
     ];
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);

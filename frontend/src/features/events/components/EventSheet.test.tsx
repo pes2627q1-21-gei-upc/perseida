@@ -517,11 +517,11 @@ describe('EventSheet layout of the summary (TG-957)', () => {
     const at = (text: string) => tree.indexOf(JSON.stringify(text));
     const order = [
       at(eclipse.title),
-      tree.indexOf('"event-photo-carousel"'),
       at('Inici'),
       at(where()),
       at(eclipse.summary),
       at('Més informació'),
+      tree.indexOf('"event-photo-carousel"'),
       tree.indexOf('"event-action-bar"'),
     ];
     expect(order.every((index) => index >= 0)).toBe(true);

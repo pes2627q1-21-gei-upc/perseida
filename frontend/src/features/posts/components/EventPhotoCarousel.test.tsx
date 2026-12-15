@@ -48,7 +48,6 @@ jest.mock('./NewPostModal', () => ({
 const OTHER = { id: '01a1bd9a-0000-7000-8000-0000000000bb', name: 'Bru' };
 const ADD = 'Publica en aquest esdeveniment';
 const LOADING = 'Carregant les publicacions';
-const EMPTY = "Encara no hi ha fotos d'aquest esdeveniment";
 const PHOTO_ANA = 'Foto de la publicació de Ana';
 const PHOTO_BRU = 'Foto de la publicació de Bru';
 const PHOTO_CEL = 'Foto de la publicació de Cel';
@@ -92,6 +91,21 @@ function photoNames() {
   return within(screen.getByTestId('event-photo-carousel'))
     .queryAllByRole('button')
     .map((b) => b.props.accessibilityLabel);
+}
+
+type Node = ReturnType<typeof screen.getByTestId>;
+
+/** The closest ancestor that is a native view (the composites in between do not count). */
+function hostParent(node: Node) {
+  let parent: Node | null = node.parent;
+  while (parent && typeof parent.type !== 'string') parent = parent.parent;
+  return parent;
+}
+
+/** With no photo there is no empty-state text at all: neither the old sentence nor its raw key. */
+function expectNoEmptyText() {
+  expect(screen.queryByText(/Encara no hi ha fotos/)).toBeNull();
+  expect(screen.queryByText('posts.strip.empty')).toBeNull();
 }
 
 function sizeOf(node: { props: { style?: unknown } }) {
@@ -161,13 +175,14 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
     expect(photoNames()).toEqual([PHOTO_ANA]);
   });
 
-  it('shows big photos, taller than wide, much bigger than a touch target', async () => {
+  it('shows small square thumbnails (width equal to height, touch.large), not tall rectangles', async () => {
     mockApi(() => page([photo(1)]));
     await renderCarousel();
 
     const { width, height } = sizeOf(await screen.findByRole('button', { name: PHOTO_ANA }));
-    expect(width).toBeGreaterThanOrEqual(touch.min * 2);
-    expect(height).toBeGreaterThan(width!);
+    expect(width).toBe(touch.large);
+    expect(height).toBe(width);
+    expect(width).toBeGreaterThanOrEqual(touch.min);
   });
 
   it('lays the photos out in a horizontal row (a FlatList)', async () => {
@@ -183,7 +198,16 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
     expect(within(row).queryByRole('button', { name: ADD })).toBeNull();
   });
 
-  it('has the add button, at least touch.min, next to the title and not among the photos', async () => {
+  it('has the title alone in its row: the add button is not next to the title', async () => {
+    mockApi(() => page([photo(1)]));
+    await renderCarousel();
+
+    await screen.findByRole('button', { name: PHOTO_ANA });
+    const title = screen.getByRole('header', { name: "Publicacions de l'esdeveniment" });
+    expect(within(title.parent!).queryByRole('button', { name: ADD })).toBeNull();
+  });
+
+  it('has a round add button, at least touch.min, outside the list and beside it in the same row', async () => {
     mockApi(() => page([photo(1)]));
     await renderCarousel();
 
@@ -192,9 +216,34 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
     const { width, height, minWidth, minHeight } = sizeOf(add);
     expect(width ?? minWidth).toBeGreaterThanOrEqual(touch.min);
     expect(height ?? minHeight).toBeGreaterThanOrEqual(touch.min);
-    const title = screen.getByRole('header', { name: "Publicacions de l'esdeveniment" });
-    // The title and the button share the row of the title.
-    expect(within(title.parent!).getByRole('button', { name: ADD })).toBeTruthy();
+    expect(width).toBe(height);
+    expect(StyleSheet.flatten(add.props.style as never).borderRadius).toBeGreaterThanOrEqual(
+      width! / 2,
+    );
+
+    const list = screen.getByTestId('event-photo-carousel');
+    // Not inside the list, so scrolling the photos never moves it...
+    expect(within(list).queryByRole('button', { name: ADD })).toBeNull();
+    // ...and a direct sibling of the list, in a row where the list takes the free space.
+    const row = hostParent(list)!;
+    expect(hostParent(add)).toBe(row);
+    expect(StyleSheet.flatten(row.props.style as never).flexDirection).toBe('row');
+    expect(StyleSheet.flatten(list.props.style as never).flex).toBe(1);
+  });
+
+  it('keeps the title row (header) above the row of photos and the add button', async () => {
+    mockApi(() => page([photo(1)]));
+    await renderCarousel();
+
+    await screen.findByRole('button', { name: PHOTO_ANA });
+    const tree = JSON.stringify(screen.toJSON());
+    const order = [
+      tree.indexOf(JSON.stringify("Publicacions de l'esdeveniment")),
+      tree.indexOf('"event-photo-carousel"'),
+      tree.indexOf(JSON.stringify(ADD)),
+    ];
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
   });
 
   it('has no «see all» button', async () => {
@@ -240,30 +289,33 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
       expect(screen.getByRole('button', { name: ADD })).toBeTruthy();
     });
 
-    it('says so, politely, when the event has no photos, and still offers the add button', async () => {
+    it('shows only the add button, with no text, when the event has no photos', async () => {
       mockApi(() => page([]));
       await renderCarousel();
 
-      const empty = await screen.findByText(EMPTY);
-      expect(empty.props.accessibilityLiveRegion).toBe('polite');
+      await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
       expect(screen.getByRole('button', { name: ADD })).toBeTruthy();
-      expect(screen.queryByLabelText(LOADING)).toBeNull();
+      expectNoEmptyText();
+      expect(photoNames()).toEqual([]);
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('shows the empty message when there are only text posts', async () => {
+    it('shows only the add button, with no text, when there are only text posts', async () => {
       mockApi(() => page([makePost(1, { text: 'Només text' })]));
       await renderCarousel();
 
-      expect(await screen.findByText(EMPTY)).toBeTruthy();
+      await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
+      expect(screen.getByRole('button', { name: ADD })).toBeTruthy();
       expect(screen.queryByText('Només text')).toBeNull();
+      expectNoEmptyText();
     });
 
-    it('does not show the empty message when there is a photo', async () => {
+    it('does not show any empty text when there is a photo', async () => {
       mockApi(() => page([photo(1)]));
       await renderCarousel();
 
       await screen.findByRole('button', { name: PHOTO_ANA });
-      expect(screen.queryByText(EMPTY)).toBeNull();
+      expectNoEmptyText();
     });
 
     it('shows a transient error in a live region, reads it out and retries', async () => {
@@ -293,7 +345,7 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
 
       expect(await screen.findByRole('alert')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
-      expect(screen.queryByText(EMPTY)).toBeNull();
+      expectNoEmptyText();
     });
   });
 
@@ -374,16 +426,17 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
 
       expect(await screen.findByRole('button', { name: PHOTO_ANA })).toBeTruthy();
       expect(cursors).toEqual([null, 'c1', 'c2']);
-      expect(screen.queryByText(EMPTY)).toBeNull();
+      expectNoEmptyText();
     });
 
-    it('gives up after the limit of pages without a photo and says it is empty', async () => {
+    it('gives up after the limit of pages without a photo and keeps only the add button, with no text', async () => {
       // Every page is text only and always has a next one.
       mockApi(() => page([makePost(1, { text: 'Només text' })], `c${cursors.length}`));
       await renderCarousel();
 
-      expect(await screen.findByText(EMPTY)).toBeTruthy();
       await waitFor(() => expect(cursors).toHaveLength(MAX_EMPTY_PAGES));
+      await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
+      expectNoEmptyText();
       // Nothing else is asked for afterwards.
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(cursors).toHaveLength(MAX_EMPTY_PAGES);
