@@ -24,3 +24,11 @@ etiquetes: [sessio, frontend, backend, sortides]
 ## Canvi posterior: review de la PR 331 (15/12/2026)
 
 La review va detectar que `GET /api/outings/{outing_id}/calendar.ics` no comprovava l'estat del compte: un compte suspès o esborrat amb el token encara vàlid podia baixar el fitxer. Ara crida `get_profile`, com el detall, i respon 403. El calendari dels esdeveniments és públic i no canvia.
+
+## Segona review de la PR 331 (15/12/2026)
+
+- Els errors del detall s'anuncien als lectors de pantalla: [[2026-12-15-tg-868-error-del-detall-sense-anunciar]].
+- Una sortida que acaba quan comença té un bloc d'una hora a l'`.ics`: [[2026-12-15-tg-868-ics-dtend-igual-a-dtstart]].
+- Nota d'error del defecte de la primera review: [[2026-12-15-tg-868-ics-sense-estat-del-compte]].
+- [[frontend]] i [[api]] actualitzats (lliurament a `shared/calendar/handIcs.ts`, regla de `DTEND` i 403).
+- Fusió de `develop`: conflicte al frontmatter de [[frontend]]. La fallada de la CI era el test intermitent de [[2026-12-14-tg-860-anunci-de-la-millor-foto-intermitent]], ja corregit a `develop`.
