@@ -286,5 +286,8 @@ test('the real config keeps the theme render path out and still mutates the them
   assert.equal(excludedByConfig('src/shared/theme/useTheme.ts', patterns), true);
   assert.equal(excludedByConfig('src/shared/theme/themeMode.ts', patterns), true);
   assert.equal(excludedByConfig('src/shared/theme/themeStorage.ts', patterns), false);
-  assert.equal(excludedByConfig('src/features/profile/components/ThemeModeCard.tsx', patterns), false);
+  assert.equal(
+    excludedByConfig('src/features/profile/components/ThemeModeCard.tsx', patterns),
+    false,
+  );
 });

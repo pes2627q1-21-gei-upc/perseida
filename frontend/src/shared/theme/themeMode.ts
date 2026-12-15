@@ -21,13 +21,10 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
-// Stryker disable all: subscribe runs on every render of every screen, so each mutant here
-// reruns the whole suite and the CI mutation job times out (TG-947). themeMode.test covers it.
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
-// Stryker restore all
 
 /** Changes the mode of every screen at once and keeps it on the device. */
 export async function setThemeMode(mode: ThemeMode): Promise<void> {
@@ -54,11 +51,9 @@ export async function hydrateThemeMode(): Promise<void> {
 }
 
 export function useThemeMode(): ThemeMode {
-  // Stryker disable all: read on every render of every screen (see `subscribe`).
   return useSyncExternalStore(
     subscribe,
     () => current,
     () => current,
   );
-  // Stryker restore all
 }
