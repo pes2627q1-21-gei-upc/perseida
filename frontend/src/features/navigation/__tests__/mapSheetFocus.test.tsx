@@ -18,7 +18,8 @@ import * as tokenStorage from '../../auth/tokenStorage';
 
 // Changed requirement of the person, trying the app on a phone (TG-352): the sheet of the map is
 // a Modal, so it must not cover the screen it opens, and coming back it must be there again with
-// the same event or outing. With the real router: only it moves the focus away from the map.
+// the same outing. With the real router: only it moves the focus away from the map.
+// TG-964 (US TG-950): an event no longer has a sheet: its marker opens the page of its summary.
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -102,11 +103,12 @@ afterEach(() => {
 });
 
 async function renderMap() {
-  await renderRouter(
+  return renderRouter(
     {
       '(app)/_layout': AppLayout,
       '(app)/index': stub('home-route'),
       '(app)/events/index': stub('events-route'),
+      '(app)/events/summary/[id]': stub('summary-route'),
       '(app)/chat': stub('chat-route'),
       '(app)/gamification': stub('gamification-route'),
       '(app)/profile': stub('profile-route'),
@@ -134,25 +136,24 @@ async function select(id: string) {
 }
 
 describe('The sheet of the map over the screens it opens (TG-352)', () => {
-  it.each([['the outings of the event', 'events.sheet.actionOutings', 'outings-route']])(
-    'does not cover %s, and is there again with the same event coming back',
-    async (_, key, route) => {
-      await renderMap();
-      await select(launchEvent.id);
-      expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+  it('opens the page of the summary of an event, with no sheet over it nor behind it (TG-964)', async () => {
+    const app = await renderMap();
+    await select(launchEvent.id);
 
-      await fireEvent.press(screen.getByRole('button', { name: i18n.t(key) }));
-      expect(await screen.findByText(route)).toBeOnTheScreen();
-      // A hidden Modal renders nothing, even out of the accessibility tree.
-      expect(screen.queryByTestId('event-sheet', { includeHiddenElements: true })).toBeNull();
+    expect(await screen.findByText('summary-route')).toBeOnTheScreen();
+    expect(app.getPathname()).toBe(`/events/summary/${launchEvent.id}`);
+    // A hidden Modal renders nothing, even out of the accessibility tree.
+    expect(screen.queryByTestId('event-sheet', { includeHiddenElements: true })).toBeNull();
 
-      await act(async () => {
-        router.back();
-      });
+    await act(async () => {
+      router.back();
+    });
 
-      expect(await screen.findByRole('header', { name: launchEvent.title })).toBeTruthy();
-    },
-  );
+    // Back on the map, the summary is not open: the page was the summary.
+    expect(app.getPathname()).toBe('/map');
+    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
+    expect(screen.queryByTestId('event-sheet', { includeHiddenElements: true })).toBeNull();
+  });
 
   it('does not cover the page of the outing, and is there again with it coming back', async () => {
     await renderMap();

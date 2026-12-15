@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import {
   AccessibilityInfo,
   AppState,
@@ -17,6 +16,7 @@ import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__moc
 import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
 import { buildTheme, spacing, touch } from '../../../shared/theme';
+import { eventKeys } from '../hooks/useEvents';
 import { saveTokens } from '../../auth/tokenStorage';
 import { formatEventWhen } from '../formatEvent';
 import { EventsScreen } from './EventsScreen';
@@ -949,65 +949,6 @@ describe('Events tab: subscriptions (TG-53)', () => {
     });
   });
 
-  // Review of the PR #218: the row and the summary each kept their own error, so one could
-  // still say the follow failed after the other one had followed the event.
-  describe('one error of the star for each event, in the row and in the summary', () => {
-    /** The stars of an event: the row's first, then the summary's once it is open. */
-    // Only the error of the star: the summary also asks for things this file does not answer.
-    const followErrors = () => screen.queryAllByText(ALREADY_ENDED);
-    const stars = () => screen.getAllByRole('button', { name: follow(launchEvent.title) });
-
-    async function openSummary() {
-      await fireEvent.press(
-        screen.getByRole('button', { name: new RegExp(`^${launchEvent.title}, `) }),
-      );
-      await waitFor(() => expect(stars()).toHaveLength(2));
-    }
-
-    it('clears the error of the row when the summary follows the event', async () => {
-      let calls = 0;
-      subscriptionsApi.subscribe = () => {
-        calls += 1;
-        return calls === 1
-          ? problemResponse(409, 'EVENT_ALREADY_ENDED')
-          : new Response(null, { status: 201 });
-      };
-      await renderScreen();
-      await fireEvent.press(
-        await screen.findByRole('button', { name: follow(launchEvent.title), disabled: false }),
-      );
-      expect(await screen.findByRole('alert')).toHaveTextContent(ALREADY_ENDED);
-
-      await openSummary();
-      await fireEvent.press(stars()[1]);
-
-      await waitFor(() => expect(followErrors()).toHaveLength(0));
-      expect(calls).toBe(2);
-    });
-
-    it('shows the error of the summary in the row too, and a new try in the row clears both', async () => {
-      let calls = 0;
-      subscriptionsApi.subscribe = () => {
-        calls += 1;
-        return calls === 1
-          ? problemResponse(409, 'EVENT_ALREADY_ENDED')
-          : new Promise<Response>(() => undefined);
-      };
-      await renderScreen();
-      await screen.findByRole('button', { name: follow(launchEvent.title), disabled: false });
-      await openSummary();
-
-      await fireEvent.press(stars()[1]);
-
-      // In the summary and in the row.
-      await waitFor(() => expect(followErrors()).toHaveLength(2));
-
-      await fireEvent.press(stars()[0]);
-
-      await waitFor(() => expect(followErrors()).toHaveLength(0));
-    });
-  });
-
   describe('Mine: states (criterion 7)', () => {
     it('shows that the subscriptions are loading', async () => {
       subscriptionsApi.mine = () => new Promise<Response>(() => undefined);
@@ -1092,21 +1033,37 @@ function fullMoonRow() {
   return screen.getByRole('button', { name: /^Full Moon, Lluna, / });
 }
 
-// Under Jest a Modal that is not visible renders nothing: a closed sheet is not in the tree.
-describe('Events tab: summary of an event from the list (TG-671)', () => {
-  it('opens the summary of the event when its row is pressed on All (phones: a modal sheet)', async () => {
+// TG-964 (US TG-950): the summary of an event is a page (EventSummaryScreen), over the whole
+// screen and the same on phones and wide screens: the list no longer mounts a sheet nor a side
+// panel. A row leaves the event in the cache of the summary and goes to /events/summary/<id>.
+describe('Events tab: summary of an event from the list (TG-671, TG-964)', () => {
+  it('goes to the summary page of the event when its row is pressed on All', async () => {
     await renderScreen();
     await screen.findByText(lunarEvent.title);
 
-    expect(screen.queryByTestId('event-sheet')).toBeNull();
     await fireEvent.press(fullMoonRow());
 
-    expect(screen.getByTestId('event-sheet').props.visible).toBe(true);
-    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${lunarEvent.id}`);
+    // Neither a sheet nor a panel opens over or beside the list.
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
     expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.queryByRole('header', { name: lunarEvent.title })).toBeNull();
   });
 
-  it('opens the summary of the event when its row is pressed on Mine', async () => {
+  it('leaves the event of the row in the cache of the summary, as the page reads it', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    await fireEvent.press(fullMoonRow());
+
+    expect(client.getQueryData(eventKeys.summary(lunarEvent.id))).toMatchObject({
+      id: lunarEvent.id,
+      title: lunarEvent.title,
+    });
+  });
+
+  it('goes to the summary page of the event when its row is pressed on Mine', async () => {
     subscriptionsApi.mine = () => jsonResponse([solarEvent]);
     await renderScreen();
     await screen.findByText(launchEvent.title);
@@ -1117,11 +1074,14 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
       screen.getByRole('button', { name: new RegExp(`^${solarEvent.title}, `) }),
     );
 
-    expect(screen.getByTestId('event-sheet').props.visible).toBe(true);
-    expect(screen.getByRole('header', { name: solarEvent.title })).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${solarEvent.id}`);
+    expect(client.getQueryData(eventKeys.summary(solarEvent.id))).toMatchObject({
+      id: solarEvent.id,
+    });
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
   });
 
-  it('does not open the summary when the star is pressed', async () => {
+  it('does not go to the page when the star is pressed', async () => {
     await renderScreen();
     const star = await screen.findByRole('button', {
       name: follow(lunarEvent.title),
@@ -1130,10 +1090,11 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
 
     await fireEvent.press(star);
 
-    expect(screen.queryByTestId('event-sheet')).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.stringContaining('/events/summary/'));
+    expect(client.getQueryData(eventKeys.summary(lunarEvent.id))).toBeUndefined();
   });
 
-  it('goes back to the list with its filters as they were when the summary is closed', async () => {
+  it('keeps the list as it was, with its filters, while the page is open over it', async () => {
     await renderScreen();
     await screen.findByText(lunarEvent.title);
     await fireEvent.press(screen.getByRole('checkbox', { name: t('events.category.lunar') }));
@@ -1141,9 +1102,7 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     const list = screen.getByLabelText(CATEGORIES());
 
     await fireEvent.press(fullMoonRow());
-    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
 
-    expect(screen.queryByTestId('event-sheet')).toBeNull();
     expect(
       screen.getByRole('checkbox', { name: t('events.category.lunar'), checked: true }),
     ).toBeTruthy();
@@ -1151,110 +1110,25 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     expect(screen.getByLabelText(CATEGORIES())).toBe(list);
   });
 
-  it('hides the sheet while another screen is on top, as on the map', async () => {
-    const view = await renderScreen();
-    await screen.findByText(lunarEvent.title);
-    await fireEvent.press(fullMoonRow());
+  it.each([
+    ['phones', false],
+    ['wide screens', true],
+  ])(
+    'does the same on %s: it never mounts a sheet or a side panel for an event',
+    async (_, wide) => {
+      mockWide = wide;
+      await renderScreen();
+      await screen.findByText(lunarEvent.title);
+      const tabs = screen.getByLabelText(t('events.tabs.label'));
 
-    mockFocused = false;
-    await view.rerender(
-      <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <QueryClientProvider client={client}>
-          <EventsScreen />
-        </QueryClientProvider>
-      </SafeAreaProvider>,
-    );
+      await fireEvent.press(fullMoonRow());
 
-    expect(screen.queryByTestId('event-sheet')).toBeNull();
-  });
-
-  it('opens the outings of the event from its summary', async () => {
-    await renderScreen();
-    await screen.findByText(lunarEvent.title);
-    await fireEvent.press(fullMoonRow());
-
-    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.actionOutings') }));
-
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/outings',
-      params: { eventId: lunarEvent.id },
-    });
-  });
-
-  // Review of TG-671: the tab stays mounted under other screens, and a side panel left mounted
-  // would take their Escape (web) and back button (Android).
-  it('on wide screens unmounts the side panel while another screen is on top, and shows it again on coming back', async () => {
-    mockWide = true;
-    const tree = () => (
-      <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <QueryClientProvider client={client}>
-          <EventsScreen />
-        </QueryClientProvider>
-      </SafeAreaProvider>
-    );
-    const view = await renderScreen();
-    await screen.findByText(lunarEvent.title);
-    await fireEvent.press(fullMoonRow());
-
-    mockFocused = false;
-    await view.rerender(tree());
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-
-    mockFocused = true;
-    await view.rerender(tree());
-    expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
-    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
-  });
-
-  it('on wide screens opens the summary beside the list, which stays mounted', async () => {
-    mockWide = true;
-    await renderScreen();
-    await screen.findByText(lunarEvent.title);
-    const tabs = screen.getByLabelText(t('events.tabs.label'));
-
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-    await fireEvent.press(fullMoonRow());
-
-    expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
-    expect(screen.queryByTestId('event-sheet')).toBeNull();
-    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
-    expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
-
-    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
-
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-    expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
-  });
-
-  it('on wide screens keeps the list opened summary full-height, scrollable, focused and closable (TG-866)', async () => {
-    mockWide = true;
-    const sendFocus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
-    await renderScreen();
-    await screen.findByText(lunarEvent.title);
-    await fireEvent.press(fullMoonRow());
-
-    const panel = screen.getByTestId('event-sheet-side');
-    expect(StyleSheet.flatten(panel.parent!.props.style)).toMatchObject({
-      flex: 1,
-      flexDirection: 'row',
-    });
-    const scroll = screen
-      .root!.queryAll((node) => node.type === 'RCTScrollView')
-      .find((node) => {
-        let ancestor = node.parent;
-        while (ancestor && ancestor !== panel) ancestor = ancestor.parent;
-        return ancestor === panel;
-      });
-    expect(scroll).toBeDefined();
-    expect(StyleSheet.flatten(scroll!.props.style)).toMatchObject({ flex: 1 });
-    expect(StyleSheet.flatten(scroll!.props.style).maxHeight).toBeUndefined();
-    expect(sendFocus).toHaveBeenCalledWith(expect.anything(), 'focus');
-    expect(screen.getByRole('button', { name: t('events.sheet.actionOutings') })).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
-
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-  });
+      expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${lunarEvent.id}`);
+      expect(screen.queryByTestId('event-sheet')).toBeNull();
+      expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+      expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
+    },
+  );
 });
 
 /** The scroll view of the list: the host that holds the title and the tabs. */
@@ -1265,7 +1139,7 @@ function listOf() {
 }
 
 // Layout of the screen (review of the mutants of the PR #211).
-describe('Events tab: layout with the summary (TG-671)', () => {
+describe('Events tab: layout (TG-671, TG-964)', () => {
   it('fills the screen with the list, in a column on phones', async () => {
     await renderScreen();
     await screen.findByText(lunarEvent.title);
@@ -1276,35 +1150,12 @@ describe('Events tab: layout with the summary (TG-671)', () => {
     expect(listOf().props.showsVerticalScrollIndicator).toBe(false);
   });
 
-  it('puts the list and the side panel in a row on wide screens', async () => {
+  it('keeps the list in a column on wide screens too: there is no side panel to put beside it', async () => {
     mockWide = true;
     await renderScreen();
     await screen.findByText(lunarEvent.title);
 
-    expect(StyleSheet.flatten(listOf().parent!.props.style)).toMatchObject({
-      flex: 1,
-      flexDirection: 'row',
-    });
-  });
-
-  it('keeps the side panel above the floating tab bar, whose height has the bottom safe area', async () => {
-    mockWide = true;
-    await render(
-      <SafeAreaProvider
-        initialMetrics={{ ...SAFE_AREA, insets: { top: 0, left: 0, right: 0, bottom: 20 } }}
-      >
-        <BottomTabBarHeightContext.Provider value={80}>
-          <QueryClientProvider client={client}>
-            <EventsScreen />
-          </QueryClientProvider>
-        </BottomTabBarHeightContext.Provider>
-      </SafeAreaProvider>,
-    );
-    await screen.findByText(lunarEvent.title);
-    await fireEvent.press(fullMoonRow());
-
-    const panel = StyleSheet.flatten(screen.getByTestId('event-sheet-side').props.style);
-    expect(panel.paddingBottom).toBe(20 + spacing.md + Math.max(0, 80 - 20));
+    expect(StyleSheet.flatten(listOf().parent!.props.style).flexDirection).toBeUndefined();
   });
 });
 
