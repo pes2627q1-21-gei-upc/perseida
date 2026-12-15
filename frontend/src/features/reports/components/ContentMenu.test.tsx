@@ -234,4 +234,21 @@ describe('ContentMenu, after the report is sent (TG-80 criteri 1)', () => {
     expect(screen.queryByTestId('confirm-dialog')).toBeNull();
     expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
   });
+
+  it('once sent, the flag is disabled: pressing it does not open the dialog', async () => {
+    await renderMenu();
+    await sendReport();
+
+    expect(trigger()).toBeDisabled();
+    await fireEvent.press(trigger());
+
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
+  });
+
+  it('before sending, the flag is enabled', async () => {
+    await renderMenu();
+
+    expect(trigger()).toBeEnabled();
+  });
 });

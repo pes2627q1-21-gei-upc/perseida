@@ -134,4 +134,34 @@ describe('ActionIconButton (TG-929 accions compactes amb icones)', () => {
     await fireEvent(button, 'blur');
     expect(ring()).toBe(before);
   });
+
+  function circleOpacity() {
+    const circle = screen.root!.queryAll((node) => {
+      const style = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+      return style?.width === 32 && style?.height === 32;
+    })[0]!;
+    return StyleSheet.flatten(circle.props.style as StyleProp<ViewStyle>)?.opacity;
+  }
+
+  it('when disabled, is announced as disabled, ignores taps and is dimmed like the other buttons', async () => {
+    const onPress = jest.fn();
+    await render(<ActionIconButton label={LABEL} icon={icon} onPress={onPress} disabled />);
+    const button = screen.getByRole('button', { name: LABEL });
+
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(button);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(circleOpacity()).toBe(0.6);
+  });
+
+  it('is enabled and fully opaque by default; busy dims it too', async () => {
+    const view = await render(<ActionIconButton label={LABEL} icon={icon} onPress={jest.fn()} />);
+    expect(screen.getByRole('button', { name: LABEL }).props.accessibilityState).toMatchObject({
+      disabled: false,
+    });
+    expect(circleOpacity()).toBe(1);
+
+    await view.rerender(<ActionIconButton label={LABEL} icon={icon} onPress={jest.fn()} busy />);
+    expect(circleOpacity()).toBe(0.6);
+  });
 });
