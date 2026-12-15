@@ -53,8 +53,13 @@ function NewPostModalContent({ onClose, onCreated }: ContentProps) {
       onClose={onClose}
     >
       <ScrollView
-        // Stryker disable next-line MethodExpression: rounding pixel height is purely visual
-        style={{ maxHeight: Math.round(height * CONTENT_MAX_HEIGHT_RATIO) }}
+        // The scroll area reaches the panel edge (negative margin = the panel padding) and the body
+        // pads itself again: fields stay aligned with the title and the button glow is not clipped.
+        // Stryker disable next-line MethodExpression,ObjectLiteral: pixel sizes are purely visual
+        style={{
+          maxHeight: Math.round(height * CONTENT_MAX_HEIGHT_RATIO),
+          marginHorizontal: -theme.spacing.md,
+        }}
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
       >
