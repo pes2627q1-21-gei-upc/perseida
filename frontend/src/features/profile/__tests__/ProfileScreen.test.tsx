@@ -108,6 +108,22 @@ describe('ProfileScreen notifications card (TG-74, TG-882)', () => {
   });
 });
 
+describe('ProfileScreen theme selector (TG-947)', () => {
+  it('TG-947: the theme selector comes right below «Notificacions»', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    const notifications = await screen.findByRole('button', { name: 'Notificacions' });
+    const theme = screen.getByRole('radiogroup', { name: 'Tema' });
+    const order = screen.root.findAll(
+      (node) => node === notifications.instance || node === theme.instance,
+    );
+    expect(order[0]).toBe(notifications.instance);
+    expect(order[1]).toBe(theme.instance);
+  });
+});
+
 describe('ProfileScreen actions (TG-863)', () => {
   it('TG-863: «Notificacions» and «Tanca la sessió» are apart, so they do not overlap', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));

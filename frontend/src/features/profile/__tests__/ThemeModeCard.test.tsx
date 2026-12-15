@@ -1,0 +1,77 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
+
+import i18n from '../../../shared/i18n';
+import { setThemeMode, useThemeMode } from '../../../shared/theme';
+import { ThemeModeCard } from '../components/ThemeModeCard';
+
+jest.mock('../../../shared/theme/themeStorage', () => ({
+  getSavedThemeMode: jest.fn(async () => null),
+  saveThemeMode: jest.fn(async () => undefined),
+}));
+
+function Probe() {
+  return <ReactNative.Text testID="mode">{useThemeMode()}</ReactNative.Text>;
+}
+
+beforeEach(async () => {
+  await i18n.changeLanguage('ca');
+  jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+});
+
+afterEach(async () => {
+  await act(async () => setThemeMode('system'));
+  jest.restoreAllMocks();
+});
+
+describe('ThemeModeCard (TG-947)', () => {
+  it('is a radio group named «Tema» with Clar, Fosc and Sistema', () => {
+    render(<ThemeModeCard />);
+
+    expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Clar' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Fosc' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Sistema' })).toBeOnTheScreen();
+  });
+
+  it('starts on «Sistema» and tells the selected option by state, not only by colour', () => {
+    render(<ThemeModeCard />);
+
+    expect(screen.getByRole('radio', { name: 'Sistema' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Fosc' })).not.toBeChecked();
+  });
+
+  it('changes the app theme when an option is chosen', async () => {
+    render(
+      <>
+        <ThemeModeCard />
+        <Probe />
+      </>,
+    );
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Fosc' }));
+
+    expect(screen.getByRole('radio', { name: 'Fosc' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Sistema' })).not.toBeChecked();
+    expect(screen.getByTestId('mode')).toHaveTextContent('dark');
+  });
+
+  it('has touch targets of at least 44 points', () => {
+    render(<ThemeModeCard />);
+
+    expect(screen.getByRole('radio', { name: 'Clar' })).toHaveStyle({ minHeight: 48 });
+  });
+
+  it.each([
+    ['es', 'Tema', 'Claro', 'Oscuro', 'Sistema'],
+    ['en', 'Theme', 'Light', 'Dark', 'System'],
+  ])('is translated to %s', async (lng, title, light, dark, system) => {
+    await i18n.changeLanguage(lng);
+    render(<ThemeModeCard />);
+
+    expect(screen.getByRole('radiogroup', { name: title })).toBeOnTheScreen();
+    for (const name of [light, dark, system]) {
+      expect(screen.getByRole('radio', { name })).toBeOnTheScreen();
+    }
+  });
+});
