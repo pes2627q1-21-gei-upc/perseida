@@ -1,10 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import * as ReactNative from 'react-native';
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import i18n from '../../../shared/i18n';
+import { colors } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
 import { formatEventDateTime } from '../../events/formatEvent';
 import type { Post } from '../api/posts';
@@ -319,5 +327,134 @@ describe('PostItem, the photo of a post (TG-96)', () => {
     await renderItem(makePost(1, { image_url: 'https://evil.test/a.jpg' }), false);
 
     expect(screen.queryByLabelText(/^Foto de la publicació/)).toBeNull();
+  });
+});
+
+/** Whether `node` is `ancestor` or sits inside it. */
+function isInside(node: { parent: unknown }, ancestor: unknown) {
+  let current: { parent: unknown } | null = node;
+  while (current) {
+    if (current === ancestor) return true;
+    current = current.parent as { parent: unknown } | null;
+  }
+  return false;
+}
+
+/** The phosphor icon of a button, found by the name of the icon in the class of its svg. */
+function hasIcon(button: ReturnType<typeof screen.getByRole>, name: string) {
+  return (
+    screen.root!.queryAll(
+      (node) =>
+        typeof node.props.className === 'string' &&
+        node.props.className.startsWith(`${name}-`) &&
+        isInside(node, button),
+    ).length > 0
+  );
+}
+
+function labelOf(button: ReturnType<typeof screen.getByRole>, text: string) {
+  return within(button).getByText(text);
+}
+
+describe('PostItem, compact actions with icons (TG-929)', () => {
+  it('own post: «Edita» is a button with a pencil icon and its small label', async () => {
+    await renderItem(makePost(1), true);
+
+    const edit = screen.getByRole('button', { name: 'Edita' });
+    expect(hasIcon(edit, 'note-pencil')).toBe(true);
+    const fontSize = StyleSheet.flatten(
+      labelOf(edit, 'Edita').props.style as StyleProp<TextStyle>,
+    )?.fontSize;
+    expect(fontSize).toBeLessThanOrEqual(12);
+  });
+
+  it('own post: «Esborra» is a button with a trash icon and its small label', async () => {
+    await renderItem(makePost(1), true);
+
+    const remove = screen.getByRole('button', { name: 'Esborra' });
+    expect(hasIcon(remove, 'trash')).toBe(true);
+    const fontSize = StyleSheet.flatten(
+      labelOf(remove, 'Esborra').props.style as StyleProp<TextStyle>,
+    )?.fontSize;
+    expect(fontSize).toBeLessThanOrEqual(12);
+  });
+
+  it('«Esborra» uses the danger colour and «Edita» does not', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderItem(makePost(1), true);
+
+    const colorOf = (button: ReturnType<typeof screen.getByRole>, text: string) =>
+      StyleSheet.flatten(labelOf(button, text).props.style as StyleProp<TextStyle>)?.color;
+    expect(colorOf(screen.getByRole('button', { name: 'Esborra' }), 'Esborra')).toBe(
+      colors.dia.state.danger,
+    );
+    expect(colorOf(screen.getByRole('button', { name: 'Edita' }), 'Edita')).not.toBe(
+      colors.dia.state.danger,
+    );
+  });
+
+  it('both are touch targets of at least 44 pt', async () => {
+    await renderItem(makePost(1), true);
+
+    for (const name of ['Edita', 'Esborra']) {
+      const style = StyleSheet.flatten(
+        screen.getByRole('button', { name }).props.style as StyleProp<ViewStyle>,
+      );
+      expect(style?.minHeight).toBeGreaterThanOrEqual(44);
+      expect(style?.minWidth).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('they sit together at the right of the card', async () => {
+    await renderItem(makePost(1), true);
+
+    const edit = screen.getByRole('button', { name: 'Edita' });
+    const remove = screen.getByRole('button', { name: 'Esborra' });
+    expect(edit.parent).toBe(remove.parent);
+    expect(
+      StyleSheet.flatten(edit.parent?.props.style as StyleProp<ViewStyle>)?.justifyContent,
+    ).toBe('flex-end');
+  });
+
+  it('keep their hints', async () => {
+    await renderItem(makePost(1), true);
+
+    expect(screen.getByRole('button', { name: 'Edita' }).props.accessibilityHint).toBe(
+      'Edita el text de la teva publicació',
+    );
+    expect(screen.getByRole('button', { name: 'Esborra' }).props.accessibilityHint).toBe(
+      "Demana confirmació abans d'esborrar la publicació",
+    );
+  });
+
+  it('«Edita» still opens the inline editor and hides the actions meanwhile', async () => {
+    await renderItem(makePost(1), true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Edita' }));
+
+    expect(screen.getByLabelText('La teva publicació')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Esborra' })).toBeNull();
+  });
+
+  it('«Esborra» still asks before deleting, and cancelling deletes nothing', async () => {
+    const calls = mockFetch(() => new Response(null, { status: 204 }));
+    await renderItem(makePost(1), true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Esborra' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/esborrar/i);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel·la' }));
+    expect(calls).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+  });
+
+  it("someone else's post: only «Denunciar», with a flag, and never edit or delete", async () => {
+    await renderItem(makePost(1), false);
+
+    const report = screen.getByRole('button', { name: 'Denunciar' });
+    expect(hasIcon(report, 'flag')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Edita' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Esborra' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
   });
 });
