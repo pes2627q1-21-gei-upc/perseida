@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { apodImage, jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { commentPage, EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import { mockUserProfile } from '../../../../__mocks__/profile';
+import { makeStory, STORY_EVENT_ID } from '../../../../__mocks__/stories';
 import type { ServerFrame } from '../../../shared/realtime';
 import { saveTokens } from '../../auth/tokenStorage';
 import { HomeFeedScreen } from './HomeFeedScreen';
@@ -76,6 +77,8 @@ function mockApi(
   overrides: Partial<{
     apod: () => Response | Promise<Response>;
     posts: (url: URL) => Response | Promise<Response>;
+    activeEvents: () => Response | Promise<Response>;
+    stories: () => Response | Promise<Response>;
     like: () => Response | Promise<Response>;
   }> = {},
 ) {
@@ -87,6 +90,12 @@ function mockApi(
 
     if (url.pathname === '/api/apod') {
       return overrides.apod ? overrides.apod() : jsonResponse(apodImage);
+    }
+    if (url.pathname === '/api/events/active') {
+      return overrides.activeEvents ? overrides.activeEvents() : jsonResponse([]);
+    }
+    if (url.pathname.endsWith('/stories')) {
+      return overrides.stories ? overrides.stories() : jsonResponse({ stories: [] });
     }
     if (url.pathname === '/api/users/me') {
       return jsonResponse(mockUserProfile);
@@ -153,6 +162,34 @@ describe('HomeFeedScreen (TG-860)', () => {
     expect(await screen.findByText(apodImage.title)).toBeOnTheScreen();
     await fireEvent.press(screen.getByText(apodImage.title));
     expect(mockPush).toHaveBeenCalledWith('/apod');
+  });
+
+  it('shows active stories above feed posts and returns to the feed after closing one (TG-948 criteria 1 and 3)', async () => {
+    const story = makeStory(1, { expires_at: '2026-12-15T20:00:00Z' });
+    mockApi({
+      activeEvents: () => jsonResponse([{ id: STORY_EVENT_ID }]),
+      stories: () => jsonResponse({ stories: [story] }),
+    });
+
+    await renderHome();
+
+    const storyButton = await screen.findByRole('button', { name: /Foto de Laia/ });
+    expect(screen.getByTestId('feed-stories-scroll').props.horizontal).toBe(true);
+    expect(screen.getByRole('header', { name: 'Fotos de les últimes 24 h' })).toBeOnTheScreen();
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    await fireEvent.press(storyButton);
+    expect(screen.getByTestId('story-viewer')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca la foto' }));
+    expect(screen.queryByTestId('story-viewer')).toBeNull();
+    expect(screen.getByText('Primera publicació del feed')).toBeOnTheScreen();
+  });
+
+  it('does not render a stories tray when there are no active stories (TG-948 criterion 4)', async () => {
+    mockApi();
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Fotos de les últimes 24 h' })).toBeNull();
   });
 
   it('TG-869 asks for the APOD card in the language of the app', async () => {
