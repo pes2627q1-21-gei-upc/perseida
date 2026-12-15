@@ -4,9 +4,14 @@ import { render, screen } from '@testing-library/react-native';
 // Fresh module per call: the safe-link regex is a module-level constant, so it is built when the
 // module loads. Reloading it for every test makes Stryker's per-test coverage attribute the
 // regex mutants to all the cases below, not only to the first test of the file.
+// React stays the one of the test renderer: the theme (TG-947) reads a store with a hook, and a
+// second copy of React in the isolated registry would have no renderer to run it.
 const load = (): typeof import('./UserAvatar') => {
   let loaded: typeof import('./UserAvatar') | undefined;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const sharedReact = require('react');
   jest.isolateModules(() => {
+    jest.doMock('react', () => sharedReact);
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     loaded = require('./UserAvatar');
   });

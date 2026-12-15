@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { getSavedThemeMode, saveThemeMode } from './themeStorage';
 
@@ -48,9 +48,9 @@ async function hydrate() {
 }
 
 export function useThemeMode(): ThemeMode {
-  useEffect(() => {
-    void hydrate();
-  }, []);
+  // Reads the device once, on the first use. Not an effect: some callers use the theme outside
+  // a component (the hook is only a store read) and `hydrate` is idempotent and async.
+  void hydrate();
   return useSyncExternalStore(
     subscribe,
     () => current,
