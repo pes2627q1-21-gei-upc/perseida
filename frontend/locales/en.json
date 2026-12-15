@@ -1140,9 +1140,7 @@
       "title": "Report this content"
     },
     "menu": {
-      "close": "Close menu",
-      "report": "Report",
-      "trigger": "More actions"
+      "report": "Report"
     },
     "sent": "Report sent. Thank you."
   },

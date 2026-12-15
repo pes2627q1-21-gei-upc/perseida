@@ -221,12 +221,11 @@ describe('OutingDetailScreen', () => {
 });
 
 describe('OutingDetailScreen, report (TG-80 criteris 1 i 3)', () => {
-  it('offers «Més accions» to someone who is not the author and reports the outing', async () => {
+  it('offers «Denunciar» to someone who is not the author and reports the outing', async () => {
     me = () => jsonResponse(SOMEONE_ELSE);
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Més accions' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Denunciar' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
@@ -244,7 +243,7 @@ describe('OutingDetailScreen, report (TG-80 criteris 1 i 3)', () => {
     await renderScreen();
 
     expect(await screen.findByRole('button', { name: 'Edita' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
   });
 
   it('offers nothing to report while it is not known who is looking (it could be the author)', async () => {
@@ -252,7 +251,7 @@ describe('OutingDetailScreen, report (TG-80 criteris 1 i 3)', () => {
     await renderScreen();
 
     expect(await screen.findByRole('header', { name: myOuting.title })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
   });
 });
 

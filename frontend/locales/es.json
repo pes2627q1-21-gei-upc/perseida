@@ -1140,9 +1140,7 @@
       "title": "Denuncia este contenido"
     },
     "menu": {
-      "close": "Cierra el menú",
-      "report": "Denunciar",
-      "trigger": "Más acciones"
+      "report": "Denunciar"
     },
     "sent": "Denuncia enviada. Gracias."
   },
