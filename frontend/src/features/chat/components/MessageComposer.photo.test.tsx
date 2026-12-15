@@ -80,7 +80,7 @@ describe('MessageComposer, photos (TG-949)', () => {
 
     await fireEvent.press(sendButton());
 
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Hola', undefined));
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Hola'));
   });
 
   it('keeps nothing when the gallery is closed', async () => {

@@ -69,6 +69,7 @@ describe('conversationEntry (TG-865)', () => {
     last_message_at: '2026-11-22T12:00:00Z',
     last_message_sender_id: 'laia',
     last_message_hidden: false,
+    last_message_has_image: false,
     last_message_moderation_status: 'approved',
     last_message_kind: 'text',
     unread_count: 2,

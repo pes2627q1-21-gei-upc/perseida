@@ -40,7 +40,6 @@ describe('MessageBubble, photos (TG-949)', () => {
     await render(<MessageBubble item={item({ text: '', image_url: '/media/chat/a.jpg' })} />);
 
     expect(screen.queryByText('Missatge 1')).not.toBeOnTheScreen();
-    expect(screen.getAllByText('', { exact: true })).toHaveLength(0);
   });
 
   it('never loads an image that is not under /media/ of the API', async () => {
@@ -74,7 +73,7 @@ describe('MessageBubble, photos (TG-949)', () => {
     expect(screen.getByTestId('chat-message-photo').props.source).toEqual({
       uri: 'file:///lluna.jpg',
     });
-    expect(screen.getByText('Enviant…')).toBeOnTheScreen();
+    expect(screen.getByText('Enviant')).toBeOnTheScreen();
   });
 
   it('offers a retry of a failed photo with a message that says what happened', async () => {

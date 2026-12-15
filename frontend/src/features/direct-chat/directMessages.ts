@@ -21,6 +21,7 @@ export function directEvent(value: Record<string, unknown> | undefined): DirectM
     conversation_id: value.conversation_id,
     sender_id: value.sender_id,
     text: value.text,
+    ...(typeof value.image_url === 'string' && { image_url: value.image_url }),
     sent_at: value.sent_at,
     // A live message is never hidden: moderation hides it later (TG-740).
     hidden: false,
@@ -38,6 +39,7 @@ export function asChatMessage(message: DirectMessage, name: string | null = null
     room_id: message.conversation_id,
     author: { id: message.sender_id, name },
     text: message.text,
+    ...(message.image_url && { image_url: message.image_url }),
     sent_at: message.sent_at,
     hidden: message.hidden,
     moderation_status: message.moderation_status,

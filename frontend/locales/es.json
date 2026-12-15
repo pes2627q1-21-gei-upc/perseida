@@ -384,13 +384,22 @@
       "failed": "No se ha podido enviar el mensaje.",
       "retry": "Reintentar",
       "discard": "Descartar",
-      "hidden": "Mensaje ocultado por moderación"
+      "hidden": "Mensaje ocultado por moderación",
+      "photoOnly": "Foto",
+      "withPhoto": "{{text}} (con foto)"
     },
     "composer": {
       "label": "Escribe un mensaje",
       "send": "Enviar",
       "counter": "{{count}} de {{max}} caracteres",
-      "tooLong": "El mensaje puede tener como máximo {{max}} caracteres."
+      "tooLong": "El mensaje puede tener como máximo {{max}} caracteres.",
+      "photo": {
+        "attach": "Adjunta una foto",
+        "preview": "Foto para enviar",
+        "remove": "Quita la foto",
+        "tooLarge": "La foto puede ocupar como máximo 5 MB.",
+        "unsupported": "Solo se pueden enviar fotos JPEG, PNG o WebP."
+      }
     },
     "messages": {
       "label": "Mensajes del chat",
@@ -429,6 +438,7 @@
     "list": {
       "title": "Conversaciones",
       "unknownUser": "Usuario",
+      "photo": "Foto",
       "minigameChallenge": "Reto en el minijuego de astronomía",
       "minigameResult": "Resultado del minijuego de astronomía"
     },

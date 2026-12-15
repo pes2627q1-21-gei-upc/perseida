@@ -7,6 +7,7 @@ import { getSocketState, send as sendFrame } from '../../shared/realtime/socketC
 import { ackedStatus } from '../../shared/moderation/moderationStatus';
 import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 import { chatKeys } from './keys';
+import { forgetPhoto, uploadedPhotoOf } from './photoUpload';
 
 /** How many attempts a retryable failure gets before the message is failed (TG-792). */
 const MAX_ATTEMPTS = 3;
@@ -48,12 +49,18 @@ export function registerChatExecutors(): void {
     canSend: () => getSocketState().status === 'open',
     send: async (entry: OutboxEntry) => {
       const { target, text } = entry.payload as { target: string; text: string };
+      // A photo is uploaded first (once); a failed upload stops here with its own code (TG-949).
+      const photo = await uploadedPhotoOf(entry);
       // One attempt on the socket: the outbox decides the retries (TG-792, D1).
       const frame = await sendFrame(
         {
           type: 'message',
           room: target,
-          payload: { text, client_message_id: entry.idempotencyKey },
+          payload: {
+            text,
+            ...(photo && { image: photo.image }),
+            client_message_id: entry.idempotencyKey,
+          },
         },
         { attempts: 1 },
       ).catch((error: unknown) => {
@@ -63,10 +70,12 @@ export function registerChatExecutors(): void {
         throw new AppError({ kind: 'http', code: 'INVALID_RESPONSE', retryable: false });
       }
       // A new message waits for its verdict; a retry of a stored one may already have one (TG-81).
+      forgetPhoto(entry);
       return {
         id: frame.payload.id,
         sent_at: frame.payload.sent_at,
         moderation_status: ackedStatus(frame.payload.moderation_status),
+        ...(photo && { image_url: photo.image_url }),
       };
     },
     // The room gets the message by its id; the list of chats, with its last message, is read

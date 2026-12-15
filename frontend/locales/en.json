@@ -384,13 +384,22 @@
       "failed": "The message could not be sent.",
       "retry": "Retry",
       "discard": "Discard",
-      "hidden": "Message hidden by moderation"
+      "hidden": "Message hidden by moderation",
+      "photoOnly": "Photo",
+      "withPhoto": "{{text}} (with photo)"
     },
     "composer": {
       "label": "Write a message",
       "send": "Send",
       "counter": "{{count}} of {{max}} characters",
-      "tooLong": "A message can be up to {{max}} characters long."
+      "tooLong": "A message can be up to {{max}} characters long.",
+      "photo": {
+        "attach": "Attach a photo",
+        "preview": "Photo to send",
+        "remove": "Remove the photo",
+        "tooLarge": "A photo can be up to 5 MB.",
+        "unsupported": "Only JPEG, PNG or WebP photos can be sent."
+      }
     },
     "messages": {
       "label": "Chat messages",
@@ -429,6 +438,7 @@
     "list": {
       "title": "Conversations",
       "unknownUser": "User",
+      "photo": "Photo",
       "minigameChallenge": "Astronomy minigame challenge",
       "minigameResult": "Astronomy minigame result"
     },
