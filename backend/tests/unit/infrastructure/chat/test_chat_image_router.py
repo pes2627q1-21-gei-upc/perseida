@@ -25,6 +25,7 @@ from tests.fakes.auth import (
     FakeTokenCodec,
     InMemorySessionStore,
 )
+from tests.fakes.chat_image_uploads import FakeChatImageUploads
 from tests.fakes.stories import FakeStoryImageStore, FakeStoryRateLimiter
 from tests.fakes.users import InMemoryUserRepository
 
@@ -52,7 +53,7 @@ async def _client(
         InMemoryUserRepository(ME)
     )
     app.dependency_overrides[get_chat_image_service] = lambda: ChatImageService(
-        store, limiter
+        store, limiter, FakeChatImageUploads()
     )
     tokens = await auth.login("google-id-token")
     async with AsyncClient(

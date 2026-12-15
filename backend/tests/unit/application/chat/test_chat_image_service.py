@@ -12,6 +12,7 @@ from app.application.shared.errors import (
 )
 from app.domain.shared.errors import ValidationError
 from app.domain.shared.images import IMAGE_MAX_BYTES, IMAGE_TOO_LARGE, INVALID_IMAGE
+from tests.fakes.chat_image_uploads import FakeChatImageUploads
 from tests.fakes.stories import FakeStoryImageStore, FakeStoryRateLimiter
 
 USER = uuid.uuid7()
@@ -21,9 +22,12 @@ PHOTO = b"\xff\xd8 a photo of the moon"
 def _service(
     store: FakeStoryImageStore | None = None,
     limiter: FakeStoryRateLimiter | None = None,
+    uploads: FakeChatImageUploads | None = None,
 ) -> ChatImageService:
     return ChatImageService(
-        store or FakeStoryImageStore(), limiter or FakeStoryRateLimiter()
+        store or FakeStoryImageStore(),
+        limiter or FakeStoryRateLimiter(),
+        uploads or FakeChatImageUploads(),
     )
 
 
@@ -82,3 +86,31 @@ async def test_the_store_failing_propagates() -> None:
 
     with pytest.raises(ExternalServiceError):
         await _service(Broken()).upload(USER, PHOTO)
+
+
+async def test_the_upload_is_registered_to_its_author() -> None:
+    uploads = FakeChatImageUploads()
+
+    path = await _service(uploads=uploads).upload(USER, PHOTO)
+
+    assert uploads.owners == {path: USER}
+
+
+async def test_a_refused_photo_is_not_registered() -> None:
+    uploads = FakeChatImageUploads()
+
+    with pytest.raises(ValidationError):
+        await _service(FakeStoryImageStore(invalid=True), uploads=uploads).upload(
+            USER, PHOTO
+        )
+
+    assert uploads.owners == {}
+
+
+async def test_the_uploads_registry_being_down_fails_the_upload() -> None:
+    # A photo nobody could send is worse than a retry: the app uploads again.
+    uploads = FakeChatImageUploads()
+    uploads.down = True
+
+    with pytest.raises(ExternalServiceError):
+        await _service(uploads=uploads).upload(USER, PHOTO)

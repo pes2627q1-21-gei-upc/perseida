@@ -6,7 +6,10 @@ import pytest
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.domain.direct_chat.models import DirectMessage
+from app.application.shared.errors import ExternalServiceError
 from app.domain.shared.errors import ConflictError, ValidationError
+from app.domain.shared.images import CHAT_IMAGE_NOT_UPLOADED
+from tests.fakes.chat_image_uploads import FakeChatImageUploads
 from tests.fakes.direct_chat import DirectChatHarness
 
 ALICE = uuid.uuid7()
@@ -23,7 +26,14 @@ def env() -> DirectChatHarness:
 
 
 @pytest.fixture
-def service(env: DirectChatHarness) -> DirectChatService:
+def uploads() -> FakeChatImageUploads:
+    return FakeChatImageUploads({IMAGE: ALICE, OTHER_IMAGE: ALICE})
+
+
+@pytest.fixture
+def service(
+    env: DirectChatHarness, uploads: FakeChatImageUploads
+) -> DirectChatService:
     return DirectChatService(
         env.conversations,
         env.messages,
@@ -32,6 +42,7 @@ def service(env: DirectChatHarness) -> DirectChatService:
         env.chat,
         env.broadcaster,
         env.push,
+        image_uploads=uploads,
     )
 
 
@@ -97,3 +108,78 @@ async def test_the_overview_previews_a_photo_without_text(
 
     assert overview.last_message_preview == ""
     assert overview.last_message_has_image is True
+
+
+# --- who uploaded the photo (ADR-0053) -------------------------------------------
+
+
+async def test_a_photo_uploaded_by_someone_else_is_refused(
+    service: DirectChatService, env: DirectChatHarness, uploads: FakeChatImageUploads
+) -> None:
+    uploads.owners[IMAGE] = BOB
+
+    with pytest.raises(ValidationError) as exc:
+        await _send(service, env, "", IMAGE, uuid.uuid4())
+
+    assert exc.value.code == CHAT_IMAGE_NOT_UPLOADED
+    assert env.messages.messages == []
+
+
+async def test_a_photo_nobody_uploaded_is_refused(
+    service: DirectChatService, env: DirectChatHarness, uploads: FakeChatImageUploads
+) -> None:
+    uploads.owners.clear()
+
+    with pytest.raises(ValidationError) as exc:
+        await _send(service, env, "hola", IMAGE, uuid.uuid4())
+
+    assert exc.value.code == CHAT_IMAGE_NOT_UPLOADED
+    assert env.messages.messages == []
+
+
+async def test_without_a_registry_no_photo_is_accepted(
+    env: DirectChatHarness,
+) -> None:
+    service = DirectChatService(
+        env.conversations,
+        env.messages,
+        env.blocks,
+        env.users,
+        env.chat,
+        env.broadcaster,
+        env.push,
+    )
+
+    with pytest.raises(ValidationError) as exc:
+        await _send(service, env, "", IMAGE, uuid.uuid4())
+
+    assert exc.value.code == CHAT_IMAGE_NOT_UPLOADED
+
+
+async def test_the_registry_being_down_is_a_service_error_and_stores_nothing(
+    service: DirectChatService, env: DirectChatHarness, uploads: FakeChatImageUploads
+) -> None:
+    uploads.down = True
+
+    with pytest.raises(ExternalServiceError):
+        await _send(service, env, "", IMAGE, uuid.uuid4())
+
+    assert env.messages.messages == []
+
+
+async def test_a_retry_of_a_stored_message_does_not_ask_again(
+    service: DirectChatService, env: DirectChatHarness, uploads: FakeChatImageUploads
+) -> None:
+    key = uuid.uuid4()
+    first = await _send(service, env, "", IMAGE, key)
+    uploads.owners.clear()
+
+    assert await _send(service, env, "", IMAGE, key) == first
+
+
+async def test_a_text_message_never_asks_the_registry(
+    service: DirectChatService, env: DirectChatHarness, uploads: FakeChatImageUploads
+) -> None:
+    await _send(service, env, "hola", None, uuid.uuid4())
+
+    assert uploads.lookups == []

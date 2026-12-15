@@ -14,6 +14,7 @@ from app.domain.shared.images import INVALID_IMAGE
 from app.infrastructure.chat.ws_handler import CHAT_ROOM_PREFIX, ChatWsHandler
 from app.infrastructure.direct_chat.ws_handler import DirectWsHandler
 from tests.fakes.chat import ChatFakes
+from tests.fakes.chat_image_uploads import FakeChatImageUploads
 from tests.fakes.direct_chat import DirectChatHarness
 from tests.fakes.pubsub import FakePubSub
 from tests.fakes.users import InMemoryUserRepository
@@ -29,7 +30,15 @@ def env() -> ChatFakes:
 
 @pytest.fixture
 def handler(env: ChatFakes) -> ChatWsHandler:
-    service = ChatService(env, env, env, env, env, outing_participants=env)
+    service = ChatService(
+        env,
+        env,
+        env,
+        env,
+        env,
+        outing_participants=env,
+        image_uploads=FakeChatImageUploads({IMAGE: env.user}),
+    )
     users = UserService(InMemoryUserRepository(account(env.user, SUB)))
     return ChatWsHandler(lambda: service, lambda: users)
 
@@ -102,6 +111,7 @@ async def test_a_direct_message_with_a_photo_and_no_text() -> None:
         env.chat,
         env.broadcaster,
         env.push,
+        image_uploads=FakeChatImageUploads({IMAGE: alice}),
     )
     users = UserService(InMemoryUserRepository(account(alice, SUB)))
     handler = DirectWsHandler(lambda: service, lambda: users, FakePubSub(), env.chat)
