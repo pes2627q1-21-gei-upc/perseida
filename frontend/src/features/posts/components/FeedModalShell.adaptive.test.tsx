@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import i18n from '../../../shared/i18n';
 import { FeedModalShell } from './FeedModalShell';
@@ -40,6 +40,20 @@ jest.mock('react-native/Libraries/Modal/Modal', () => {
 
 function modalAnimation() {
   return mockModal.props.animationType;
+}
+
+function styleOf(node: { props: { style?: unknown } }) {
+  return StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
+}
+
+async function renderPlainShell(props: { closeButton?: boolean } = {}) {
+  const onClose = jest.fn();
+  await render(
+    <FeedModalShell title="Comentaris" closeLabel={CLOSE} onClose={onClose} {...props}>
+      <Text>contingut</Text>
+    </FeedModalShell>,
+  );
+  return onClose;
 }
 
 async function renderShell(onClose = jest.fn()) {
@@ -134,5 +148,146 @@ describe('FeedModalShell adaptive layout (TG-940)', () => {
     await renderShell();
 
     expect(screen.getByText('Comentaris').props.accessibilityRole).toBeUndefined();
+  });
+
+  it('keeps the card fading in on a wide screen when motion is not reduced', async () => {
+    mockScreen.wide = true;
+    await renderShell();
+
+    expect(modalAnimation()).toBe('fade');
+  });
+
+  it('closes from the Modal back handler', async () => {
+    mockScreen.wide = false;
+    const onClose = await renderShell();
+
+    (mockModal.props.onRequestClose as () => void)();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a single escape action on the narrow header, labelled with the close label', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+
+    expect(screen.getByTestId('feed-sheet-header').props.accessibilityActions).toEqual([
+      { name: 'escape', label: CLOSE },
+    ]);
+  });
+
+  it('closes on the escape action and ignores any other accessibility action', async () => {
+    mockScreen.wide = false;
+    const onClose = await renderShell();
+    const act = screen.getByTestId('feed-sheet-header').props.onAccessibilityAction;
+
+    act({ nativeEvent: { actionName: 'activate' } });
+    expect(onClose).not.toHaveBeenCalled();
+
+    act({ nativeEvent: { actionName: 'escape' } });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the wide card header as a plain row with the title as the heading', async () => {
+    mockScreen.wide = true;
+    await renderShell();
+
+    const header = screen.getByTestId('feed-sheet-header');
+    expect(header.props.accessibilityActions).toBeUndefined();
+    expect(header.props.accessibilityRole).toBeUndefined();
+    expect(screen.getByText('Comentaris').props.accessibilityRole).toBe('header');
+  });
+
+  it('has the dimmed backdrop only on the narrow sheet, and tapping it closes', async () => {
+    mockScreen.wide = false;
+    const onClose = await renderShell();
+    await fireEvent.press(
+      screen.getByTestId('feed-sheet-backdrop', { includeHiddenElements: true }),
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    mockScreen.wide = true;
+    await renderShell();
+    expect(screen.queryByTestId('feed-sheet-backdrop', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('keeps the plain layout (not adaptive) fading, with the title as heading and a close button', async () => {
+    mockMotion.reduced = true;
+    const onClose = await renderPlainShell();
+
+    expect(modalAnimation()).toBe('fade');
+    expect(screen.queryByTestId('feed-sheet-handle')).toBeNull();
+    expect(screen.getByText('Comentaris').props.accessibilityRole).toBe('header');
+    await fireEvent.press(screen.getByRole('button', { name: CLOSE }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the close button of the plain layout when asked to', async () => {
+    await renderPlainShell({ closeButton: false });
+
+    expect(screen.queryByRole('button', { name: CLOSE })).toBeNull();
+  });
+
+  it('lays the narrow sheet out at the bottom of the screen, taller and edge to edge', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+
+    const sheet = screen.getByTestId('feed-sheet');
+    expect(styleOf(sheet).maxHeight).toBe('92%');
+    expect(styleOf(sheet).borderTopLeftRadius).toBeDefined();
+    expect(styleOf(sheet.parent as never).justifyContent).toBe('flex-end');
+    expect(styleOf(sheet.parent as never).padding).toBe(0);
+  });
+
+  it('lays the wide card and the plain layout out centred, not at the bottom', async () => {
+    mockScreen.wide = true;
+    await renderShell();
+    const card = screen.getByTestId('feed-sheet');
+    expect(styleOf(card).maxHeight).toBe('90%');
+    expect(styleOf(card).borderTopLeftRadius).toBeUndefined();
+    expect(styleOf(card.parent as never).justifyContent).toBe('center');
+
+    mockScreen.wide = false;
+    await renderPlainShell();
+    const plain = screen.getAllByTestId('feed-sheet').at(-1) as never;
+    expect(styleOf(plain).maxHeight).toBe('90%');
+    expect(styleOf((plain as { parent: never }).parent).justifyContent).toBe('center');
+  });
+
+  it('centres the title only on the adaptive layout', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+    expect(styleOf(screen.getByText('Comentaris')).textAlign).toBe('center');
+  });
+
+  it('does not centre the title on the plain layout', async () => {
+    await renderPlainShell();
+    expect(styleOf(screen.getByText('Comentaris')).textAlign).toBeUndefined();
+  });
+
+  it('adds a spacer before the title only on the wide adaptive card', async () => {
+    mockScreen.wide = true;
+    await renderShell();
+    expect(screen.getByTestId('feed-sheet-header').children).toHaveLength(3);
+  });
+
+  it('adds no spacer on the narrow sheet or on the plain layout', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+    expect(screen.getByTestId('feed-sheet-header').children).toHaveLength(1);
+
+    mockScreen.wide = true;
+    await renderPlainShell();
+    // plain layout: title + close button
+    expect(screen.getAllByTestId('feed-sheet-header').at(-1)?.children).toHaveLength(2);
+  });
+
+  it('makes the narrow header focusable and keeps the backdrop out of the accessibility tree', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+
+    expect(screen.getByTestId('feed-sheet-header').props.accessible).toBe(true);
+    expect(
+      screen.getByTestId('feed-sheet-backdrop', { includeHiddenElements: true }).props.accessible,
+    ).toBe(false);
   });
 });
