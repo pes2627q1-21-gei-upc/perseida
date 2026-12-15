@@ -39,7 +39,11 @@ export function AchievementsScreen() {
           <Text accessibilityRole="header" style={styles.screenTitle}>
             {t('achievements.screenTitle')}
           </Text>
-          <GelButton label={t('achievements.quizButton')} onPress={() => router.push('/quiz')} />
+          <GelButton
+            testID="achievements-quiz"
+            label={t('achievements.quizButton')}
+            onPress={() => router.push('/quiz')}
+          />
           <AchievementProgressSection />
           <AchievementsSection />
         </View>

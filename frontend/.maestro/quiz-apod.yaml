@@ -26,9 +26,11 @@ appId: app.perseida
 - tapOn:
     id: tab-gamification
 - extendedWaitUntil:
-    visible: "(Pregunta del dia|Pregunta del día|Daily question)"
+    visible:
+      id: achievements-quiz
     timeout: 30000
-- tapOn: "(Pregunta del dia|Pregunta del día|Daily question)"
+- tapOn:
+    id: achievements-quiz
 - extendedWaitUntil:
     visible:
       id: quiz-option-0
