@@ -4,7 +4,7 @@ import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
-import { focusRingShadow, touch } from '../../../shared/theme';
+import { focusRingShadow, spacing, touch } from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
 import ca from '../../../../locales/ca.json';
 import en from '../../../../locales/en.json';
@@ -134,6 +134,47 @@ describe('EventActionBar (TG-955)', () => {
       label.details(),
     ]);
     expect(StyleSheet.flatten(bar().props.style).flexDirection).toBe('row');
+  });
+
+  describe('wrapping (WCAG 1.4.4, 1.4.10)', () => {
+    // The longest short label (Calendari, caption of 12) needs about 56 pt; touch.min + spacing.md
+    // (64 pt) holds it with room, and five of them with their gaps (336 pt) still fit in a row on a
+    // normal phone, while at 320 pt or with large text they go to a second row.
+    const MIN_ACTION_WIDTH = touch.min + spacing.md;
+    const styleOf = (node: { props: { style?: unknown } }) =>
+      StyleSheet.flatten(
+        (typeof node.props.style === 'function'
+          ? (node.props.style as (state: { pressed: boolean }) => unknown)({ pressed: false })
+          : node.props.style) as never,
+      ) as Record<string, unknown>;
+
+    it('lets the row of actions wrap onto a second row', async () => {
+      await renderBar();
+
+      const style = styleOf(bar());
+      expect(style.flexDirection).toBe('row');
+      expect(style.flexWrap).toBe('wrap');
+    });
+
+    it('gives every action a minimum width that holds its label, and lets it grow', async () => {
+      await renderBar();
+
+      for (const button of within(bar()).getAllByRole('button')) {
+        const style = styleOf(button);
+        expect(style.minWidth).toBeGreaterThanOrEqual(MIN_ACTION_WIDTH);
+        expect(style.flexGrow).toBe(1);
+        // `flex: 1` would force the five into one row (basis 0) and break words instead of wrapping.
+        expect(style.flex).toBeUndefined();
+      }
+    });
+
+    it('never cuts a label with numberOfLines', async () => {
+      await renderBar();
+
+      for (const text of [label.chat, label.calendar, label.zones, label.outings, label.details]) {
+        expect(within(bar()).getByText(text()).props.numberOfLines).toBeUndefined();
+      }
+    });
   });
 
   it('shows the label of every action as visible text', async () => {

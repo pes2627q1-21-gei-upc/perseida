@@ -5,7 +5,8 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
-import { touch } from '../../../shared/theme';
+import { focusRingShadow, touch } from '../../../shared/theme';
+import { colors } from '../../../shared/theme/colors';
 import { saveTokens } from '../../auth/tokenStorage';
 import { EventPhotoCarousel } from './EventPhotoCarousel';
 
@@ -37,10 +38,14 @@ jest.mock('./PhotoViewerModal', () => ({
   },
 }));
 jest.mock('./NewPostModal', () => ({
-  NewPostModal: (props: { visible: boolean; eventId?: string }) => {
-    const { Text: MockText } = jest.requireActual<typeof import('react-native')>('react-native');
+  NewPostModal: (props: { visible: boolean; eventId?: string; onClose: () => void }) => {
+    const { Pressable: MockPressable, Text: MockText } =
+      jest.requireActual<typeof import('react-native')>('react-native');
     return props.visible ? (
-      <MockText testID="new-post-modal">{props.eventId ?? 'no-event'}</MockText>
+      <>
+        <MockText testID="new-post-modal">{props.eventId ?? 'no-event'}</MockText>
+        <MockPressable testID="new-post-modal-close" onPress={props.onClose} />
+      </>
     ) : null;
   },
 }));
@@ -278,6 +283,95 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
     await fireEvent.press(screen.getByRole('button', { name: ADD }));
 
     expect(screen.getByTestId('new-post-modal')).toHaveTextContent(EVENT_ID);
+  });
+
+  it('closes the new post modal and it disappears', async () => {
+    mockApi(() => page([makePost(1)]));
+    await renderCarousel();
+    await fireEvent.press(screen.getByRole('button', { name: ADD }));
+    expect(screen.getByTestId('new-post-modal')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('new-post-modal-close'));
+
+    expect(screen.queryByTestId('new-post-modal')).toBeNull();
+  });
+
+  describe('focus ring (2.4.7)', () => {
+    const ring = focusRingShadow(colors.dia.focusRing);
+    const rings = () => JSON.stringify(screen.toJSON()).split(ring).length - 1;
+
+    it('shows the focus ring on the focused thumbnail only, and blur removes it', async () => {
+      mockApi(() => page([bru(2), photo(1)]));
+      await renderCarousel();
+      const first = await screen.findByRole('button', { name: PHOTO_BRU });
+      expect(rings()).toBe(0);
+
+      await fireEvent(first, 'focus');
+      expect(rings()).toBe(1);
+      expect(StyleSheet.flatten(first.props.style as never).boxShadow).toBe(ring);
+      expect(
+        StyleSheet.flatten(screen.getByRole('button', { name: PHOTO_ANA }).props.style as never)
+          .boxShadow,
+      ).toBeUndefined();
+      expect(
+        StyleSheet.flatten(screen.getByRole('button', { name: ADD }).props.style as never)
+          .boxShadow,
+      ).toBeUndefined();
+
+      await fireEvent(first, 'blur');
+      expect(rings()).toBe(0);
+    });
+
+    it('shows the focus ring on the add button only, and blur removes it', async () => {
+      mockApi(() => page([photo(1)]));
+      await renderCarousel();
+      await screen.findByRole('button', { name: PHOTO_ANA });
+      const add = screen.getByRole('button', { name: ADD });
+      expect(rings()).toBe(0);
+
+      await fireEvent(add, 'focus');
+      expect(rings()).toBe(1);
+      expect(StyleSheet.flatten(add.props.style as never).boxShadow).toBe(ring);
+      expect(
+        StyleSheet.flatten(screen.getByRole('button', { name: PHOTO_ANA }).props.style as never)
+          .boxShadow,
+      ).toBeUndefined();
+
+      await fireEvent(add, 'blur');
+      expect(rings()).toBe(0);
+    });
+  });
+
+  describe('without photos', () => {
+    const listFlex = () =>
+      StyleSheet.flatten(screen.getByTestId('event-photo-carousel').props.style as never).flex;
+
+    it('gives the list no room (flex 0) and keeps the add button alone on the left', async () => {
+      mockApi(() => page([]));
+      await renderCarousel();
+      await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
+
+      expect(photoNames()).toEqual([]);
+      expect(listFlex()).toBe(0);
+      const add = screen.getByRole('button', { name: ADD });
+      const row = hostParent(screen.getByTestId('event-photo-carousel'))!;
+      expect(hostParent(add)).toBe(row);
+      expect(StyleSheet.flatten(row.props.style as never).flexDirection).toBe('row');
+      // Row order: the (empty) list comes first, then the add button, so the button is at the start.
+      const tree = JSON.stringify(screen.toJSON());
+      expect(tree.indexOf('"event-photo-carousel"')).toBeLessThan(
+        tree.indexOf(JSON.stringify(ADD)),
+      );
+      expect(StyleSheet.flatten(row.props.style as never).justifyContent).toBeUndefined();
+    });
+
+    it('gives the list the free space (flex 1) once there are photos', async () => {
+      mockApi(() => page([photo(1)]));
+      await renderCarousel();
+      await screen.findByRole('button', { name: PHOTO_ANA });
+
+      expect(listFlex()).toBe(1);
+    });
   });
 
   describe('states', () => {

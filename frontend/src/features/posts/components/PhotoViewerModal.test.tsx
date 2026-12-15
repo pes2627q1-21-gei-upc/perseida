@@ -51,7 +51,7 @@ describe('PhotoViewerModal (TG-950 T2)', () => {
       (file as { posts?: { viewer?: { close?: string } } }).posts?.viewer?.close;
 
     expect(close(ca)).toBe('Tanca la foto');
-    expect(close(es)).toBe('Cierra la foto');
+    expect(close(es)).toBe('Cerrar la foto');
     expect(close(en)).toBe('Close photo');
   });
 
