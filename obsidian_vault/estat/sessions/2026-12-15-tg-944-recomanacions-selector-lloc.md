@@ -32,8 +32,12 @@ Corregir els exemples de recomanacions perquè n'hi hagi diversos que compleixin
 
 - Docker frontend: typecheck, lint i 78 proves enfocades correctes.
 - Docker backend: 118 proves dels mòduls de meeting points correctes.
+- Docker frontend complet amb l'entorn E2E net: 457 suites i 6.297 proves correctes.
+- Docker Stryker del frontend: 90,48% de mutació (llindar mínim 70%).
+- Després del primer CI, corregides les línies massa llargues dels tests nous i el format pendent d'un test existent del router. Actualitzades quatre expectatives antigues dels tests per reflectir els tres locals del mock.
+- Docker local: Ruff i 12 proves unitàries focals correctes després d'actualitzar les expectatives.
+- CI GitHub del commit `dfdfcc4e`: backend, E2E admin, frontend, Stryker i Sonar correctes.
 - APK Android E2E: build correcte; prova manual Pixel 10 Pro amb pin, coordenades i tres locals recomanats.
-- Suite completa frontend: 6.292 proves passades en una execució inicial; tres suites que heretaven `EXPO_PUBLIC_E2E_BUILD=true` passen quan s'executen amb la variable netejada. La suite completa s'està repetint amb l'entorn net.
 
 ## Canvis al vault
 
@@ -43,12 +47,11 @@ Corregir els exemples de recomanacions perquè n'hi hagi diversos que compleixin
 - [[2026-12-15-tg-944-expo-go-native-module-missing]]
 - Aquesta nota de sessió.
 
-## Pendent / següents passos
+## Estat de lliurament
 
-- Confirmar el resultat de la suite completa frontend Docker.
-- Actualitzar la descripció de la PR #341 amb aquestes captures i passar-la a Ready for review quan acabin les verificacions; llavors posar TG-944 a `Ready for test`.
+- PR #341 en Ready for review amb CI verd i captures a la descripció; TG-944 en `Ready for test`.
 
 ## US de Taiga
 
-- TG-944 — `In progress`.
-- PR #341 — esborrany, assignada a Oriol Orbea Suari, etiqueta `bug` i cinc revisors habituals.
+- TG-944 — `Ready for test`.
+- PR #341 — Ready for review, assignada a Oriol Orbea Suari, etiqueta `bug` i cinc revisors habituals.
