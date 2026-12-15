@@ -25,7 +25,7 @@ describe('useEventSheetActions', () => {
 
     result.current.onShowChat('event-1');
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/chat/event-1');
+    expect(mockRouter.push).toHaveBeenCalledWith('/chat/event-1?from=summary');
   });
 
   it('opens the zones recommended for the event', async () => {

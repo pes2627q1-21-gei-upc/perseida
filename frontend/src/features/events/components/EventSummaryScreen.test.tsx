@@ -165,7 +165,7 @@ describe('EventSummaryScreen: the page (TG-964)', () => {
 
 describe('EventSummaryScreen: the buttons of the action bar (TG-964)', () => {
   it.each([
-    ['go-Chat', `/chat/${launchEvent.id}`],
+    ['go-Chat', `/chat/${launchEvent.id}?from=summary`],
     ['go-Zones', `/zones/${launchEvent.id}`],
     ['go-Details', `/events/${launchEvent.id}`],
     ['go-Outings', { pathname: '/outings', params: { eventId: launchEvent.id } }],
