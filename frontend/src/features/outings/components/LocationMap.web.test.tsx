@@ -19,6 +19,7 @@ jest.mock('react-leaflet', () => {
   const { View: MockView } = jest.requireActual('react-native');
   return {
     MapContainer: (props: object) => <MockView testID="map" {...props} />,
+    Marker: (props: object) => <MockView testID="marker" {...props} />,
     TileLayer: (props: object) => <MockView testID="tiles" {...props} />,
     ZoomControl: (props: object) => <MockView testID="zoom" {...props} />,
     AttributionControl: (props: object) => <MockView testID="attribution" {...props} />,
@@ -54,6 +55,19 @@ describe('LocationMap (web)', () => {
     expect(map.props.center).toEqual([41.4, 2.1]);
     expect(map.props.zoom).toBe(8);
     expect(map.props.style.background).toBe(colors.dia.map.background);
+  });
+
+  it('draws a persistent marker at the selected location', async () => {
+    const selectedLocation = { latitude: 41.39, longitude: 2.17 };
+    const props = {
+      start: START,
+      label: LABEL,
+      onCameraChange: jest.fn(),
+      selectedLocation,
+    };
+    await render(<LocationMap {...props} />);
+
+    expect(screen.getByTestId('marker').props.position).toEqual([41.39, 2.17]);
   });
 
   it('labels the map region for screen readers', async () => {

@@ -58,6 +58,32 @@ describe('buildPickerHtml', () => {
     expect(build()).not.toContain('L.marker');
   });
 
+  it('draws the selected place as a pin that stays at its coordinates', () => {
+    const input = {
+      camera: CAMERA,
+      label: 'Mapa per triar el lloc',
+      background: '#0A1020',
+      zoom: ZOOM,
+      selectedLocation: { latitude: 41.39, longitude: 2.17 },
+      reduceMotion: false,
+    };
+
+    expect(buildPickerHtml(input)).toContain('L.marker([41.39,2.17]');
+  });
+
+  it('leaves the selected pin still when the system asks for reduced motion', () => {
+    const input = {
+      camera: CAMERA,
+      label: 'Mapa per triar el lloc',
+      background: '#0A1020',
+      zoom: ZOOM,
+      selectedLocation: { latitude: 41.39, longitude: 2.17 },
+      reduceMotion: true,
+    };
+
+    expect(buildPickerHtml(input)).toContain('animation: none');
+  });
+
   it('names the map region, escaping the label in the attribute', () => {
     const html = build({ label: 'Mapa "x" <b>' });
 
