@@ -542,6 +542,8 @@ Every message has `id`, `room_id`, `author {id, name}`, `text` (already cleaned 
 | `CHAT_RATE_LIMIT_MESSAGES` | Messages allowed per user and window (10 by default) |
 | `CHAT_RATE_LIMIT_WINDOW_SECONDS` | Window in seconds (10 by default) |
 | `CHAT_MESSAGE_MAX_LENGTH` | Maximum length of a message, 1 to 1000 (1000 by default) |
+| `CHAT_IMAGE_RATE_LIMIT` | Chat photo uploads per user and window (10 by default, TG-949) |
+| `CHAT_IMAGE_RATE_LIMIT_WINDOW_SECONDS` | Window in seconds (60 by default) |
 
 **Redis keys and channels.** `ratelimit:chat:<user_id>` (fixed-window counter, TTL = the window), `chat:republished:<author_id>:<client_message_id>` (10 s, so a retry of a stored message is not fanned out again in a loop) and channel `room:chat:event:<event_id>`.
 

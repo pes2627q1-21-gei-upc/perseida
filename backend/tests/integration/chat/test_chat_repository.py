@@ -180,6 +180,7 @@ def _message(
     sent_at: datetime,
     body: str = "Hola",
     client_message_id: uuid.UUID | None = None,
+    image_path: str | None = None,
 ) -> ChatMessage:
     return ChatMessage(
         id=uuid.uuid7(),
@@ -187,6 +188,7 @@ def _message(
         author=ChatAuthor(id=author.id, name=author.display_name),
         client_message_id=client_message_id or uuid.uuid4(),
         text=body,
+        image_path=image_path,
         sent_at=sent_at,
     )
 
@@ -953,9 +955,11 @@ async def test_tg949_a_photo_only_message_is_persisted_and_listed(
     repo: ChatRepository, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
     author = await _user(sessions)
-    room = await _room_with(repo, sessions)
+    event = await _event(sessions)
+    await _subscribe(sessions, author, event)
+    room = await repo.get_or_create_room(RoomTarget.event(event.id))
     path = f"chat/{uuid.uuid7()}.jpg"
-    message = _message(room, author, NOW, "").model_copy(update={"image_path": path})
+    message = _message(room, author, NOW, "", image_path=path)
 
     await repo.add_message(message)
 
