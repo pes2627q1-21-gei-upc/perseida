@@ -1,7 +1,10 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Trash } from 'phosphor-react-native';
 import { useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { z } from 'zod';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, isAppError } from '../../../shared/errors';
@@ -14,9 +17,23 @@ import { FeedModalShell } from './FeedModalShell';
 
 export const COMMENT_MAX_LENGTH = 500;
 
+/** Characters as the server counts them (code points), so an emoji counts once, not twice. */
 function characterCount(text: string): number {
   return [...text.trim()].length;
 }
+
+/** Codes of the text field: the client and the server share them, so they share their text. */
+const TEXT_CODES = ['COMMENT_TEXT_EMPTY', 'COMMENT_TEXT_TOO_LONG'];
+
+// Convenience validation only: the messages are error codes, translated with errorMessage.
+const schema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, 'COMMENT_TEXT_EMPTY')
+    .refine((text) => characterCount(text) <= COMMENT_MAX_LENGTH, 'COMMENT_TEXT_TOO_LONG'),
+});
+type FormValues = z.input<typeof schema>;
 
 export interface PostCommentsModalProps {
   postId: string | null;
@@ -50,18 +67,22 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
   const createComment = useCreateComment(postId);
   const deleteComment = useDeleteComment(postId);
 
-  const [text, setText] = useState('');
+  const { control, handleSubmit, reset, setError, clearErrors, formState } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { text: '' },
+  });
   const [focused, setFocused] = useState(false);
   const [submitError, setSubmitError] = useState<string | undefined>(undefined);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  const length = characterCount(text);
+  const length = characterCount(useWatch({ control, name: 'text' }));
   const tooLong = length > COMMENT_MAX_LENGTH;
-  const validationError = tooLong ? errorMessage(t, 'COMMENT_TEXT_TOO_LONG', false) : undefined;
+  const fieldCode = tooLong ? 'COMMENT_TEXT_TOO_LONG' : formState.errors.text?.message;
+  const fieldError = fieldCode ? errorMessage(t, fieldCode, false) : undefined;
   const deleteError = deleteComment.error
     ? errorMessage(t, deleteComment.error.code, deleteComment.error.retryable)
     : undefined;
-  const formError = validationError ?? submitError ?? deleteError;
+  const formError = fieldError ?? submitError ?? deleteError;
   useAnnounceOnIos(formError);
 
   const items = commentsQuery.data?.pages.flatMap((page) => page.items) ?? [];
@@ -70,27 +91,23 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
     : undefined;
   useAnnounceOnIos(loadError);
 
-  const handleSubmit = async () => {
-    if (length === 0) {
-      setSubmitError(errorMessage(t, 'COMMENT_TEXT_EMPTY', false));
-      return;
-    }
-    if (tooLong) {
-      setSubmitError(errorMessage(t, 'COMMENT_TEXT_TOO_LONG', false));
-      return;
-    }
+  const submit = handleSubmit(async ({ text }) => {
     setSubmitError(undefined);
     try {
       await createComment.mutateAsync(text);
-      setText('');
+      reset({ text: '' });
     } catch (error) {
-      setSubmitError(
-        isAppError(error)
-          ? errorMessage(t, error.code, error.retryable)
-          : errorMessage(t, 'GENERIC_FINAL', false),
-      );
+      if (isAppError(error) && TEXT_CODES.includes(error.code)) {
+        setError('text', { message: error.code });
+      } else {
+        setSubmitError(
+          isAppError(error)
+            ? errorMessage(t, error.code, error.retryable)
+            : errorMessage(t, 'GENERIC_FINAL', false),
+        );
+      }
     }
-  };
+  });
 
   return (
     <FeedModalShell
@@ -162,21 +179,33 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
       </ScrollView>
 
       <View style={styles.composer}>
-        <TextInput
-          accessibilityLabel={t('feed.comments.label')}
-          placeholder={t('feed.comments.placeholder')}
-          placeholderTextColor={theme.colors.text.secondary}
-          multiline
-          textAlignVertical="top"
-          value={text}
-          onChangeText={(next) => {
-            setText(next);
-            setSubmitError(undefined);
-          }}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          // Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style
-          style={[styles.input, (focused || tooLong) && styles.inputFocused]}
+        <Controller
+          control={control}
+          name="text"
+          render={({ field: { onChange, onBlur, value } }) => (
+            <TextInput
+              accessibilityLabel={t('feed.comments.label')}
+              // The error goes in the hint, so it is read when the field gets the focus.
+              accessibilityHint={fieldError}
+              placeholder={t('feed.comments.placeholder')}
+              placeholderTextColor={theme.colors.text.secondary}
+              multiline
+              textAlignVertical="top"
+              value={value}
+              onChangeText={(next) => {
+                onChange(next);
+                clearErrors('text');
+                setSubmitError(undefined);
+              }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => {
+                setFocused(false);
+                onBlur();
+              }}
+              // Stryker disable next-line ArrayDeclaration,ConditionalExpression,LogicalOperator: purely visual style
+              style={[styles.input, (focused || tooLong) && styles.inputFocused]}
+            />
+          )}
         />
 
         <View style={styles.composerFooter}>
@@ -193,7 +222,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
             label={t('feed.comments.send')}
             busy={createComment.isPending}
             disabled={length === 0 || tooLong}
-            onPress={() => void handleSubmit()}
+            onPress={() => void submit()}
           />
         </View>
 
