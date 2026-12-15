@@ -38,6 +38,16 @@ describe('ActionIconButton (TG-929 accions compactes amb icones)', () => {
     expect(roundStyle?.borderRadius).toBeGreaterThanOrEqual(16);
   });
 
+  it.each(['default', 'danger'] as const)(
+    'paints the %s label on solid glass, so it reads at 4.5:1 on any scene (WCAG 1.4.3)',
+    async (tone) => {
+      await render(<ActionIconButton label={LABEL} icon={icon} tone={tone} onPress={jest.fn()} />);
+
+      const style = StyleSheet.flatten(screen.getByText(LABEL).props.style as StyleProp<TextStyle>);
+      expect(style?.backgroundColor).toBe(colors.dia.surface.glassSolid);
+    },
+  );
+
   it('calls onPress when tapped', async () => {
     const onPress = jest.fn();
     await render(<ActionIconButton label={LABEL} icon={icon} onPress={onPress} />);
