@@ -43,6 +43,7 @@ Playwright va obrir l'app Expo executada amb Docker. Les respostes d'API es van 
 ## Verificació
 
 - Docker: `pnpm test --runInBand` — 466 suites, 6.445 tests aprovats.
+- Docker: cobertura focalitzada en els quatre fitxers de producció modificats — 99,09 % de sentències, 96,42 % de branques, 97,82 % de funcions i 99,02 % de línies. Els tres mòduls de stories nous tenen 100 %.
 - Docker: `pnpm typecheck` i `pnpm lint` — aprovats.
 - Docker/Stryker: 95,00 % sobre 100 mutants (llindar 70 %); hi va haver un mutant amb timeout.
 - Playwright: safata, overflow, visor/tancament i absència de safata buida verificats a 413 × 921.
@@ -56,7 +57,8 @@ Els tests van quedar en commits `test:` abans dels commits `feat:` corresponents
 
 - TG-948 s'ha refinat amb criteris comprovables i tres subtasques que sumen 8 SP.
 - La US roman en curs; no s'ha marcat com a Done.
-- Pendent en acabar aquesta sessió: publicar la branca `feature/TG-948-stories-feed`, obrir PR cap a `develop` i esperar CI/review.
+- Les crides a Taiga per tancar les subtasques fallen amb «project not found»; els estats no s'han pogut actualitzar.
+- PR [#346](https://github.com/pes2627q1-21-gei-upc/perseida/pull/346), cap a `develop`, assignada a Uri i amb cinc revisors habituals. La CI i la review estan pendents; no s'ha fusionat.
 
 ## Notes relacionades
 
