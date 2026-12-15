@@ -97,6 +97,47 @@ describe('useEventStories (TG-68 criterion 10)', () => {
 });
 
 describe('useFeedStories (TG-948)', () => {
+  it('limits concurrent story requests while retaining stories from every active event', async () => {
+    const eventIds = Array.from(
+      { length: 6 },
+      (_, index) => `01a1bd9a-0000-7000-8000-${String(index + 11).padStart(12, '0')}`,
+    );
+    const pending: Array<() => void> = [];
+    let activeRequests = 0;
+    let peakRequests = 0;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === '/api/events/active') return jsonResponse(eventIds.map((id) => ({ id })));
+      if (path.endsWith('/stories')) {
+        activeRequests += 1;
+        peakRequests = Math.max(peakRequests, activeRequests);
+        return new Promise<Response>((resolve) => {
+          pending.push(() => {
+            activeRequests -= 1;
+            resolve(jsonResponse({ stories: [] }));
+          });
+        });
+      }
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    renderHook(() => useFeedStories(), { wrapper });
+
+    try {
+      await waitFor(() => expect(pending).toHaveLength(4));
+      expect(peakRequests).toBe(4);
+      expect(activeRequests).toBe(4);
+      await act(async () => pending.splice(0).forEach((release) => release()));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      await act(async () => pending.splice(0).forEach((release) => release()));
+      await waitFor(() => expect(activeRequests).toBe(0));
+      expect(peakRequests).toBe(4);
+    } finally {
+      await act(async () => pending.splice(0).forEach((release) => release()));
+    }
+  });
+
   it('loads stories for every active event, retries transient failures and filters expired items', async () => {
     const secondEventId = '01a1bd9a-0000-7000-8000-0000000000e2';
     const firstStory = makeStory(1, { expires_at: new Date(Date.now() + 60_000).toISOString() });
