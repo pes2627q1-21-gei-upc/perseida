@@ -571,7 +571,7 @@
       "active": "Ara mateix no hi ha cap esdeveniment actiu.",
       "all": "No hi ha esdeveniments actius ni en els pròxims 30 dies.",
       "noLocation": "Cap d'aquests esdeveniments té una ubicació al mapa.",
-      "showAgenda": "Veure l'Agenda",
+      "showAgenda": "Veure els esdeveniments",
       "upcoming": "No hi ha esdeveniments en els pròxims 30 dies.",
       "outings": "No hi ha sortides properes."
     },
@@ -953,7 +953,7 @@
     "home": "Inici",
     "profile": "Perfil",
     "short": {
-      "events": "Agenda",
+      "events": "Esdeveniments",
       "gamification": "Fites"
     }
   },

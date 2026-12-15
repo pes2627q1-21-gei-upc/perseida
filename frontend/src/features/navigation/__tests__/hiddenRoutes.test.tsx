@@ -73,7 +73,7 @@ describe('Sub-routes hidden from the tab bar (TG-385 #388)', () => {
     const tabs = screen.getAllByRole(role);
     expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Inici',
-      'Agenda, Esdeveniments',
+      'Esdeveniments',
       'Xat',
       'Fites, Gamificació',
       'Perfil',

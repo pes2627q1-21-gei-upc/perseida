@@ -183,13 +183,7 @@ describe('AppLayout Tab Navigation Structure (TG-385 #388)', () => {
       const labels = mockTabsScreens
         .filter((s) => !s.options.tabBarButton)
         .map((s) => s.options.tabBarAccessibilityLabel);
-      expect(labels).toEqual([
-        'Inici',
-        'Agenda, Esdeveniments',
-        'Xat',
-        'Fites, Gamificació',
-        'Perfil',
-      ]);
+      expect(labels).toEqual(['Inici', 'Esdeveniments', 'Xat', 'Fites, Gamificació', 'Perfil']);
     });
   });
 
@@ -206,8 +200,8 @@ describe('AppLayout Tab Navigation Structure (TG-385 #388)', () => {
     it.each([
       [
         'ca',
-        ['Inici', 'Agenda', 'Xat', 'Fites', 'Perfil'],
-        ['Inici', 'Agenda, Esdeveniments', 'Xat', 'Fites, Gamificació', 'Perfil'],
+        ['Inici', 'Esdeveniments', 'Xat', 'Fites', 'Perfil'],
+        ['Inici', 'Esdeveniments', 'Xat', 'Fites, Gamificació', 'Perfil'],
         ['Inici', 'Esdeveniments', 'Xat', 'Gamificació', 'Perfil'],
       ],
       [
