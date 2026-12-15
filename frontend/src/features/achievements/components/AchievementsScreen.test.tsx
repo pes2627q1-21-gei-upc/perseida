@@ -49,4 +49,12 @@ describe('AchievementsScreen (TG-861)', () => {
 
     expect(mockPush).toHaveBeenCalledWith('/quiz');
   });
+
+  it('exposes the question of the day by id, so the E2E flow does not depend on the language', async () => {
+    await renderScreen();
+
+    await fireEvent.press(screen.getByTestId('achievements-quiz'));
+
+    expect(mockPush).toHaveBeenCalledWith('/quiz');
+  });
 });
