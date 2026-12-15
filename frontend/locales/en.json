@@ -472,6 +472,10 @@
     "WEATHER_UNAVAILABLE": "We can't check the weather right now. Please try again in a while.",
     "ASTEROID_NOT_FOUND": "We couldn't find this asteroid.",
     "ASTEROID_DATA_UNAVAILABLE": "We can't check the asteroids right now. Please try again in a while.",
+    "COMMENT_FORBIDDEN": "Only the person who wrote this comment can delete it.",
+    "COMMENT_NOT_FOUND": "This comment no longer exists.",
+    "COMMENT_TEXT_EMPTY": "Write something before commenting.",
+    "COMMENT_TEXT_TOO_LONG": "The comment can be at most 500 characters long.",
     "POST_FORBIDDEN": "Only the person who wrote this post can edit or delete it.",
     "POST_NOT_FOUND": "This post no longer exists.",
     "POST_TEXT_EMPTY": "Write something before posting.",
@@ -544,11 +548,7 @@
     "STORY_NOT_FOUND": "This photo is no longer available.",
     "MODERATION_REVIEW_CONFLICT": "This content is no longer awaiting review: it was resolved, deleted or edited.",
     "MODERATION_REVIEW_NOT_FOUND": "This content is no longer in the review queue. Reload the list.",
-    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it.",
-    "COMMENT_NOT_FOUND": "This comment no longer exists.",
-    "COMMENT_FORBIDDEN": "Only the person who wrote this comment can delete it.",
-    "COMMENT_TEXT_EMPTY": "Write something before commenting.",
-    "COMMENT_TEXT_TOO_LONG": "The comment can be at most 500 characters long."
+    "POST_REJECTED": "This post was rejected and can't be edited; you can only delete it."
   },
   "events": {
     "category": {
@@ -737,6 +737,66 @@
         "unavailable": "We couldn't get your location. Check that location is turned on and try again.",
         "notVisible": "There is no data for this eclipse from your location."
       }
+    }
+  },
+  "feed": {
+    "title": "Community",
+    "list": {
+      "label": "Community posts"
+    },
+    "loading": "Loading posts...",
+    "empty": "No posts yet. Share the first one!",
+    "retry": "Try again",
+    "retryHint": "Reload the feed",
+    "more": "Load more",
+    "refresh": "Refresh feed",
+    "apod": {
+      "title": "Picture of the day",
+      "openHint": "Open the astronomy picture of the day",
+      "loading": "Loading picture of the day...",
+      "unavailable": "Picture of the day is unavailable right now."
+    },
+    "eventTag": {
+      "openHint": "Open event {{title}}"
+    },
+    "like": {
+      "add": "Like",
+      "remove": "Unlike",
+      "count_one": "{{count}} like",
+      "count_other": "{{count}} likes"
+    },
+    "comments": {
+      "title": "Comments",
+      "open": "Comments ({{count}})",
+      "openHint": "Open post comments",
+      "close": "Close",
+      "loading": "Loading comments...",
+      "empty": "No comments yet. Write the first one!",
+      "more": "Load more",
+      "retry": "Try again",
+      "placeholder": "Write a comment...",
+      "label": "Your comment",
+      "send": "Send",
+      "counter": "{{count}} of {{max}} characters",
+      "delete": "Delete comment",
+      "confirmDelete": "Delete this comment? This cannot be undone.",
+      "count_one": "{{count}} comment",
+      "count_other": "{{count}} comments"
+    },
+    "compose": {
+      "open": "New post",
+      "title": "New post",
+      "close": "Close",
+      "placeholder": "Share what you're observing in the sky...",
+      "eventLabel": "Link to an event (optional)",
+      "noEvent": "No event",
+      "published": "Post published."
+    },
+    "shortcuts": {
+      "quizTitle": "Question of the day",
+      "quizHint": "Open the daily astronomy quiz",
+      "outingsTitle": "My outings",
+      "outingsHint": "Open your observation outings"
     }
   },
   "follows": {
