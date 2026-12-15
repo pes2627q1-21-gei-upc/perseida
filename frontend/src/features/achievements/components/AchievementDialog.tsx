@@ -64,6 +64,7 @@ function DialogContent({
   const client = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const CategoryIcon = CATEGORY_ICONS[achievement.category];
   const name = achievementName(achievement);
   const shareError = failed ? errorMessage(t, 'SHARE_FAILED', true) : undefined;
@@ -73,12 +74,14 @@ function DialogContent({
   const share = async () => {
     setSharing(true);
     setFailed(false);
+    setCopied(false);
     try {
       // Once recorded, the achievements are read again: the profile behind stays mounted (TG-862).
-      await shareAchievement(name, t, async () => {
+      const outcome = await shareAchievement(name, t, async () => {
         await recordAchievementShare(achievement.code);
         await client.invalidateQueries({ queryKey: achievementKeys.mine() });
       });
+      setCopied(outcome === 'copied');
     } catch {
       // shareAchievement only throws SHARE_FAILED; closing the menu is not an error.
       setFailed(true);
@@ -114,6 +117,15 @@ function DialogContent({
             style={styles.error}
           >
             {shareError}
+          </Text>
+        ) : null}
+        {copied ? (
+          <Text
+            role="status"
+            accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+            style={styles.description}
+          >
+            {t('achievements.dialog.copied')}
           </Text>
         ) : null}
         <View style={styles.actions}>

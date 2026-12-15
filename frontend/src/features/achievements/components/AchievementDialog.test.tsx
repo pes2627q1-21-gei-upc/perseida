@@ -113,7 +113,9 @@ describe('AchievementDialog (TG-59 #578)', () => {
 
   it('the share button is busy while the menu is open and free again afterwards', async () => {
     let finish!: () => void;
-    shareMock.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    shareMock.mockImplementation(
+      () => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))),
+    );
     await renderDialog();
     const busy = (value: boolean) =>
       expect(screen.getByRole('button', { name: 'Compartir' })).toHaveProp(
@@ -214,7 +216,10 @@ describe('AchievementDialog (TG-59 #578)', () => {
   });
 
   it('TG-862 once shared, the fita is recorded and the achievements on screen are refreshed', async () => {
-    shareMock.mockImplementation(async (_name, _t, record) => record?.());
+    shareMock.mockImplementation(async (_name, _t, record) => {
+      await record?.();
+      return undefined;
+    });
     const invalidate = jest.spyOn(client, 'invalidateQueries');
     await renderDialog();
 
