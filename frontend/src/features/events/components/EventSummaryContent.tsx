@@ -139,7 +139,9 @@ export function EventSummaryContent({
             label={t('events.sheet.end')}
             value={formatEventDateTime(event.ends_at, i18n.language)}
           />
-          <Text style={[typography.caption, { color: colors.text.secondary }]}>
+          <Text
+            style={[typography.caption, { marginTop: spacing.sm, color: colors.text.secondary }]}
+          >
             {formatEventWhere(event.location, t, i18n.language)}
           </Text>
         </View>
