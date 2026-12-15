@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
+import { DEFAULT_LANGUAGE, type Language, SUPPORTED_LANGUAGES } from '../../../shared/i18n';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '../../../shared/ui';
 import { useApodToday } from '../../apod/hooks/useApodToday';
@@ -20,19 +21,24 @@ import { FeedPostCard } from './FeedPostCard';
 import { NewPostModal } from './NewPostModal';
 import { PostCommentsModal } from './PostCommentsModal';
 
+function appLanguage(code: string): Language {
+  return SUPPORTED_LANGUAGES.find((language) => language === code) ?? DEFAULT_LANGUAGE;
+}
+
 /**
  * Main home screen with the general astronomical feed, highlighted APOD card, like/comment
  * interactions, and new-post modal (TG-860).
  */
 export function HomeFeedScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
 
-  const apod = useApodToday();
+  // The card shows the title in the language of the app, like the APOD screen (TG-869).
+  const apod = useApodToday(appLanguage(i18n.language));
   const profile = useUserProfile();
   const feed = useFeedPosts();
   useFeedModerationUpdates();
