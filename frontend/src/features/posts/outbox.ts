@@ -3,37 +3,46 @@ import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox'
 import { isResource } from '../offline/isResource';
 import { createFeedPost } from './api/feed';
 import { createPost, deletePost, type Post, updatePost } from './api/posts';
-import { feedKeys } from './hooks/useFeed';
+import { changeFeedPosts, feedKeys } from './hooks/useFeed';
 import { changePosts, postKeys } from './hooks/usePosts';
 
-/** Like the hooks: after a change the list of the posts of the event is stale. */
-const invalidates = ({ payload }: OutboxEntry) => [postKeys.list(payload.event_id as string)];
+/** The event of the post kept, if it has one: a post of the feed may have none (TG-860). */
+const eventOf = ({ payload }: OutboxEntry) => payload.event_id as string | undefined;
+
+/** Like the hooks: after a change the feed and the list of the event are stale. */
+const invalidates = (entry: OutboxEntry) => {
+  const eventId = eventOf(entry);
+  return eventId ? [postKeys.list(eventId), feedKeys.feed()] : [feedKeys.feed()];
+};
+
+/** Puts the post as it is now on the server in the lists it is in. */
+function replacePost(entry: OutboxEntry, current: unknown) {
+  const replace = (items: Post[]) =>
+    items.map((post) => (post.id === entry.resourceKey ? (current as Post) : post));
+  const eventId = eventOf(entry);
+  if (eventId) changePosts(queryClient, eventId, replace);
+  changeFeedPosts(queryClient, replace);
+}
+
+const readAgain = (entry: OutboxEntry) =>
+  invalidates(entry).forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
 
 /**
- * After a STALE_WRITE, the list of the event shows the post as it is now on the server; without
- * one in the answer, the list is read again.
+ * After a STALE_WRITE, the lists show the post as it is now on the server; without one in the
+ * answer, they are read again.
  */
-function onStale({ resourceKey, payload }: OutboxEntry, current: unknown) {
-  const eventId = payload.event_id as string;
+function onStale(entry: OutboxEntry, current: unknown) {
   if (!isResource(current)) {
-    void queryClient.invalidateQueries({ queryKey: postKeys.list(eventId) });
+    readAgain(entry);
     return;
   }
-  replacePost(eventId, resourceKey, current);
+  replacePost(entry, current);
 }
 
-/** Puts the post as it is now on the server in the list of its event. */
-function replacePost(eventId: string, resourceKey: string | null, current: unknown) {
-  changePosts(queryClient, eventId, (items) =>
-    items.map((post) => (post.id === resourceKey ? (current as Post) : post)),
-  );
-}
-
-/** A stale delete also brings the post back to the list it was taken out of: read it again. */
-function onStaleDelete({ resourceKey, payload }: OutboxEntry, current: unknown) {
-  const eventId = payload.event_id as string;
-  if (isResource(current)) replacePost(eventId, resourceKey, current);
-  void queryClient.invalidateQueries({ queryKey: postKeys.list(eventId) });
+/** A stale delete also brings the post back to the lists it was taken out of: read them again. */
+function onStaleDelete(entry: OutboxEntry, current: unknown) {
+  if (isResource(current)) replacePost(entry, current);
+  readAgain(entry);
 }
 
 /** TG-66: what the outbox kept of the posts is sent with the same API functions. */
@@ -47,10 +56,7 @@ export function registerPostExecutors(): void {
         await createFeedPost(payload.text as string, { clientId: payload.client_id as string });
       }
     },
-    invalidates: ({ payload }) => {
-      const eventId = payload.event_id as string | undefined;
-      return eventId ? [postKeys.list(eventId), feedKeys.feed()] : [feedKeys.feed()];
-    },
+    invalidates,
   });
   registerExecutor('post.update', {
     send: async ({ resourceKey, payload }) =>
@@ -66,10 +72,10 @@ export function registerPostExecutors(): void {
     send: ({ resourceKey, payload }) =>
       deletePost(resourceKey!, payload.client_updated_at as string),
     // The deleted post may be the best photo of the event (TG-857).
-    invalidates: (entry) => [
-      ...invalidates(entry),
-      postKeys.best(entry.payload.event_id as string),
-    ],
+    invalidates: (entry) => {
+      const eventId = eventOf(entry);
+      return eventId ? [...invalidates(entry), postKeys.best(eventId)] : invalidates(entry);
+    },
     onStale: onStaleDelete,
   });
 }

@@ -1,4 +1,4 @@
-import { Bell, User } from 'phosphor-react-native';
+import { Bell, Compass, User } from 'phosphor-react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -176,6 +176,19 @@ export function ProfileScreen() {
               <AchievementsSection withViewMore={false} />
 
               <View style={styles.logout}>
+                <QuietButton
+                  label={t('feed.shortcuts.outingsTitle')}
+                  accessibilityHint={t('feed.shortcuts.outingsHint')}
+                  onPress={() => router.push('/outings')}
+                  icon={
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <Compass size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                    </View>
+                  }
+                />
                 <QuietButton
                   label={t('notifications.profileButton')}
                   onPress={() => router.push('/notification-preferences')}

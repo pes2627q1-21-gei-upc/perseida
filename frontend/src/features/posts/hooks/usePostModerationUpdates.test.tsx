@@ -3,7 +3,8 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import type { ServerFrame } from '../../../shared/realtime';
-import { usePostModerationUpdates } from './usePostModerationUpdates';
+import { feedKeys } from './useFeed';
+import { useFeedModerationUpdates, usePostModerationUpdates } from './usePostModerationUpdates';
 import { postKeys } from './usePosts';
 
 let mockStatus = 'open';
@@ -38,6 +39,7 @@ function wrapper({ children }: { children: ReactNode }) {
 const emit = (frame: ServerFrame) => mockSocket.listeners.forEach((listener) => listener(frame));
 const invalidated = (eventId: string) =>
   client.getQueryState(postKeys.list(eventId))?.isInvalidated;
+const feedInvalidated = () => client.getQueryState(feedKeys.feed())?.isInvalidated;
 const moderation = (contentType: string) => ({
   type: 'moderation.status',
   payload: { content_type: contentType, content_id: POST_ID, moderation_status: 'approved' },
@@ -46,15 +48,20 @@ const moderation = (contentType: string) => ({
 // setQueryData leaves the posts read, as if a request had just answered.
 const readNow = (eventId: string) =>
   client.setQueryData(postKeys.list(eventId), { pages: [], pageParams: [] });
+const readFeedNow = () => client.setQueryData(feedKeys.feed(), { pages: [], pageParams: [] });
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   readNow(EVENT_ID);
   readNow(OTHER_EVENT_ID);
+  readFeedNow();
   mockSocket.listeners.clear();
   mockStatus = 'open';
 });
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 describe('tg81 usePostModerationUpdates (TG-81): the author sees the verdict of her post', () => {
   it('tg81 moderation status: a moderation.status of a post reads the posts of the event again', async () => {
@@ -131,5 +138,81 @@ describe('tg81 usePostModerationUpdates (TG-81): the author sees the verdict of 
     readNow(EVENT_ID);
     await rerender({});
     expect(invalidated(EVENT_ID)).toBe(false);
+  });
+});
+
+describe('useFeedModerationUpdates (TG-860): the author sees post verdicts in the general feed', () => {
+  it('invalidates feedKeys.feed() when a moderation.status frame for a post arrives', async () => {
+    await renderHook(() => useFeedModerationUpdates(), { wrapper });
+    readFeedNow();
+
+    await act(async () => emit(moderation('post')));
+
+    expect(feedInvalidated()).toBe(true);
+    expect(invalidated(EVENT_ID)).toBe(false);
+  });
+
+  it.each(['chat_message', 'direct_message'])(
+    'ignores moderation.status frames for %s',
+    async (contentType) => {
+      await renderHook(() => useFeedModerationUpdates(), { wrapper });
+      readFeedNow();
+
+      await act(async () => emit(moderation(contentType)));
+
+      expect(feedInvalidated()).toBe(false);
+    },
+  );
+
+  it('ignores non-moderation frames even with a post payload', async () => {
+    await renderHook(() => useFeedModerationUpdates(), { wrapper });
+    readFeedNow();
+
+    await act(async () => emit({ ...moderation('post'), type: 'dm.message' }));
+
+    expect(feedInvalidated()).toBe(false);
+  });
+
+  it('stops listening on unmount', async () => {
+    const { unmount } = await renderHook(() => useFeedModerationUpdates(), { wrapper });
+    expect(mockSocket.listeners.size).toBe(1);
+
+    await unmount();
+
+    expect(mockSocket.listeners.size).toBe(0);
+  });
+
+  it('invalidates feedKeys.feed() when starting with the socket already open', async () => {
+    await renderHook(() => useFeedModerationUpdates(), { wrapper });
+
+    expect(feedInvalidated()).toBe(true);
+    expect(invalidated(EVENT_ID)).toBe(false);
+  });
+
+  it('invalidates feedKeys.feed() when the socket transitions to open', async () => {
+    mockStatus = 'connecting';
+    const { rerender } = await renderHook(() => useFeedModerationUpdates(), { wrapper });
+    expect(feedInvalidated()).toBe(false);
+
+    mockStatus = 'open';
+    await rerender({});
+
+    expect(feedInvalidated()).toBe(true);
+  });
+
+  it('invalidates feedKeys.feed() once when reconnecting to open', async () => {
+    const { rerender } = await renderHook(() => useFeedModerationUpdates(), { wrapper });
+    readFeedNow();
+    mockStatus = 'reconnecting';
+    await rerender({});
+    expect(feedInvalidated()).toBe(false);
+
+    mockStatus = 'open';
+    await rerender({});
+    expect(feedInvalidated()).toBe(true);
+
+    readFeedNow();
+    await rerender({});
+    expect(feedInvalidated()).toBe(false);
   });
 });
