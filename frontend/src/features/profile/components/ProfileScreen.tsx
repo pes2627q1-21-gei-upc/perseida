@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
-import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
+import { fontFamilies, readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
@@ -262,7 +262,7 @@ function createStyles({ colors, radii, spacing, typography }: Theme) {
 
   return StyleSheet.create({
     scroll: { alignItems: 'center', paddingHorizontal: spacing.md },
-    container: { width: '100%', maxWidth: breakpoints.phone, gap: spacing.md },
+    container: { width: '100%', maxWidth: readingMaxWidth, gap: spacing.md },
     screenTitle: {
       ...typography.headline,
       color: colors.text.primary,
