@@ -106,7 +106,8 @@ export function FeedModalShell({
               >
                 {adaptive && wide && <View style={styles.headerSpacer} />}
                 <Text
-                  accessibilityRole="header"
+                  // On a bottom sheet the header View is the heading: a nested heading is invalid HTML
+                  accessibilityRole={bottomSheet ? undefined : 'header'}
                   style={[styles.title, adaptive && styles.titleCentred]}
                 >
                   {title}
