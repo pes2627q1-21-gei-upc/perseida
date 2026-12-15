@@ -169,6 +169,14 @@ describe('EventDetailsScreen sheet', () => {
     expect(mockFocus).toHaveBeenLastCalledWith(expect.anything(), true);
   });
 
+  it('says what the page is under the bar', async () => {
+    show({ data: launchDetails });
+    await open();
+
+    expect(t('events.details.title')).toBe("Detalls de l'esdeveniment");
+    expect(screen.getByText(t('events.details.subtitle'))).toBeOnTheScreen();
+  });
+
   it('still has a page when the event is not among the ones of the app', async () => {
     mockEvents = undefined;
     show({ data: launchDetails });

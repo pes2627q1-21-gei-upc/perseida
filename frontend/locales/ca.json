@@ -647,7 +647,8 @@
       "empty": "Encara no segueixes cap esdeveniment. Toca l'estrella d'un esdeveniment per seguir-lo."
     },
     "details": {
-      "title": "Fitxa tècnica",
+      "title": "Detalls de l'esdeveniment",
+      "subtitle": "Què és, quan es veu i les seves dades tècniques.",
       "loading": "Carregant la fitxa tècnica",
       "retry": "Torna-ho a provar",
       "retryHint": "Torna a carregar la fitxa tècnica",

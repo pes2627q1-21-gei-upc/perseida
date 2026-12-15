@@ -647,7 +647,8 @@
       "empty": "Aún no sigues ningún evento. Toca la estrella de un evento para seguirlo."
     },
     "details": {
-      "title": "Ficha técnica",
+      "title": "Detalles del evento",
+      "subtitle": "Qué es, cuándo se ve y sus datos técnicos.",
       "loading": "Cargando la ficha técnica",
       "retry": "Vuelve a intentarlo",
       "retryHint": "Vuelve a cargar la ficha técnica",

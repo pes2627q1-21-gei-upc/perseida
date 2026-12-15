@@ -45,6 +45,23 @@ describe('InstrumentCard', () => {
     );
   });
 
+  it('lets a long word with no spaces break instead of being cut by the card', async () => {
+    await render(
+      <InstrumentCard
+        label="Tipus de missió"
+        valueText="Government/Top-Secret"
+        unitText={null}
+        a11yLabel="Tipus de missió: Government/Top-Secret"
+      />,
+    );
+
+    const value = screen.getByText('Government/Top-Secret', HIDDEN);
+    expect(StyleSheet.flatten(value.props.style).wordBreak).toBe('break-word');
+    // The body can shrink under its content: without it the long word pushes past the card.
+    const body = value.parent?.parent;
+    expect(StyleSheet.flatten(body?.props.style).minWidth).toBe(0);
+  });
+
   it('shows no unit when it has none', async () => {
     await render(
       <InstrumentCard
