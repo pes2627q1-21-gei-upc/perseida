@@ -1,5 +1,5 @@
 import { Plus } from 'phosphor-react-native';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Image, Pressable, Text, View } from 'react-native';
 
@@ -42,11 +42,14 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
 
   const canAsk = posts.hasNextPage && !posts.isFetchingNextPage && !posts.isFetchNextPageError;
   const giveUp = pages.length >= MAX_EMPTY_PAGES;
+  // Two `endReached` in a row both pass `canAsk` before React shows `isFetchingNextPage`; by default
+  // TanStack would cancel the request in flight and send it again, so the second call is ignored.
   const { fetchNextPage } = posts;
+  const askNext = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
   const searching = posts.isSuccess && photos.length === 0 && canAsk && !giveUp;
   useEffect(() => {
-    if (searching) void fetchNextPage();
-  }, [searching, fetchNextPage, pages.length]);
+    if (searching) askNext();
+  }, [searching, askNext, pages.length]);
 
   const textStyle = [typography.body, { color: colors.text.primary }];
   const size = touch.large;
@@ -72,7 +75,7 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: spacing.sm, alignItems: 'center' }}
           onEndReached={() => {
-            if (canAsk) void fetchNextPage();
+            if (canAsk) askNext();
           }}
           ListFooterComponent={
             posts.isPending || posts.isFetchingNextPage ? (
