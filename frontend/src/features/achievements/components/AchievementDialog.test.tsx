@@ -247,6 +247,16 @@ describe('AchievementDialog (TG-59 #578)', () => {
     expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
   });
 
+  it('TG-930 when the text was only copied (web without share menu) it says so, not as an error', async () => {
+    shareMock.mockResolvedValue('copied');
+    await renderDialog();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Compartir' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Text copiat al porta-retalls.');
+    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+  });
+
   it('a real failure of the share menu is explained inside the dialog', async () => {
     shareMock.mockRejectedValue(
       new AppError({ kind: 'http', code: 'SHARE_FAILED', status: 0, retryable: true }),
