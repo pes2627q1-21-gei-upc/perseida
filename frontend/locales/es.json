@@ -1007,7 +1007,7 @@
       "retryHint": "Vuelve a cargar las publicaciones"
     },
     "viewer": {
-      "close": "Cierra la foto"
+      "close": "Cerrar la foto"
     },
     "strip": {
       "title": "Publicaciones del evento",

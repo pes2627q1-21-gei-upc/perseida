@@ -37,7 +37,7 @@ function Action({ label, busy, onPress, icon }: ActionProps) {
       onPress={onPress}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      style={{ flex: 1, minWidth: touch.min, minHeight: touch.min }}
+      style={{ flexGrow: 1, minWidth: touch.min + spacing.md, minHeight: touch.min }}
     >
       {({ pressed }) => (
         <View
@@ -93,7 +93,10 @@ export function EventActionBar({
   const calendar = useCalendarAction(eventId);
   return (
     <View style={{ gap: spacing.sm }}>
-      <View testID="event-action-bar" style={{ flexDirection: 'row', gap: spacing.xs }}>
+      <View
+        testID="event-action-bar"
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}
+      >
         {onShowChat && (
           <Action
             label={t('events.sheet.actionChat')}
