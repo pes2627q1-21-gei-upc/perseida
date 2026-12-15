@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 export function useEventSheetActions() {
   const router = useRouter();
   return {
+    onShowChat: (eventId: string) => router.push(`/chat/${eventId}`),
     onShowOutings: (eventId: string) => router.push({ pathname: '/outings', params: { eventId } }),
     onShowMeetingPoints: (eventId: string) => router.push(`/meeting-points/${eventId}`),
     onShowZones: (eventId: string) => router.push(`/zones/${eventId}`),

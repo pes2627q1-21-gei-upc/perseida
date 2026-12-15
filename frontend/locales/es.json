@@ -597,7 +597,12 @@
       "outings": "Salidas de este evento",
       "meetingPoints": "Puntos de encuentro",
       "zones": "Zonas para observar",
-      "details": "Ficha técnica"
+      "details": "Ficha técnica",
+      "actionChat": "Chat",
+      "actionCalendar": "Calendario",
+      "actionZones": "Zonas",
+      "actionOutings": "Salidas",
+      "actionDetails": "Ficha"
     },
     "calendar": {
       "add": "Añadir al calendario",

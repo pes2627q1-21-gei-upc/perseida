@@ -597,7 +597,12 @@
       "outings": "Sortides d'aquest esdeveniment",
       "meetingPoints": "Punts de trobada",
       "zones": "Zones per observar",
-      "details": "Fitxa tècnica"
+      "details": "Fitxa tècnica",
+      "actionChat": "Chat",
+      "actionCalendar": "Calendari",
+      "actionZones": "Zones",
+      "actionOutings": "Sortides",
+      "actionDetails": "Fitxa"
     },
     "calendar": {
       "add": "Afegeix al calendari",

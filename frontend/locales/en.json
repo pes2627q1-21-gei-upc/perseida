@@ -597,7 +597,12 @@
       "outings": "Outings for this event",
       "meetingPoints": "Meeting points",
       "zones": "Places to observe",
-      "details": "Technical sheet"
+      "details": "Technical sheet",
+      "actionChat": "Chat",
+      "actionCalendar": "Calendar",
+      "actionZones": "Zones",
+      "actionOutings": "Outings",
+      "actionDetails": "Details"
     },
     "calendar": {
       "add": "Add to calendar",
