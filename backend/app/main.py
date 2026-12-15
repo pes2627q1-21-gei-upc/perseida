@@ -27,8 +27,11 @@ from app.infrastructure.api.error_handlers import (
 )
 from app.infrastructure.api.openapi import install_openapi_cleanup
 from app.infrastructure.api.security_headers import SecurityHeadersMiddleware
-from app.infrastructure.apod.config import NasaSettings
-from app.infrastructure.apod.dependencies import build_apod_provider
+from app.infrastructure.apod.config import NasaSettings, TranslatorSettings
+from app.infrastructure.apod.dependencies import (
+    build_apod_provider,
+    build_apod_translator,
+)
 from app.infrastructure.apod.router import router as apod_router
 from app.infrastructure.asteroids.config import JplSettings
 from app.infrastructure.asteroids.dependencies import build_jpl_client, jpl_timeout
@@ -204,6 +207,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     auth_settings = AuthSettings()
     settings = DatabaseSettings()
     nasa_settings = NasaSettings()
+    translator_settings = TranslatorSettings()
     events_settings = EventsSettings()
     spotwise_settings = SpotwiseSettings()
     open_meteo_settings = OpenMeteoSettings()
@@ -303,6 +307,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         transport=e2e_transport(e2e_mode),
                     ) as jpl_http,
                     build_moderation_http(e2e_transport(e2e_mode)) as moderation_http,
+                    # LibreTranslate is an internal service too: same client (TG-869).
+                    build_moderation_http(e2e_transport(e2e_mode)) as translator_http,
                 ):
                     # Spotwise without a token: its example answer (TG-352).
                     app.state.space_search = build_space_search(
@@ -362,6 +368,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     app.state.nasa_timeout_seconds = nasa_timeout
                     app.state.nasa_apod_feed_url = nasa_settings.nasa_apod_feed_url
                     app.state.nasa_apod_api_url = nasa_settings.nasa_apod_api_url
+                    app.state.apod_translator = build_apod_translator(
+                        translator_settings, translator_http
+                    )
                     dispatcher = DirectOutboxDispatcher(
                         session_factory,
                         DirectMessagePubSubBroadcaster(

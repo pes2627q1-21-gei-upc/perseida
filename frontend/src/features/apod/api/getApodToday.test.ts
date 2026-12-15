@@ -14,11 +14,12 @@ jest.mock('expo-secure-store', () => {
 });
 
 /** The Authorization header of every request sent; only GET /api/apod answers. */
-function mockFetch(respond: () => Response) {
+function mockFetch(respond: () => Response, urls: URL[] = []) {
   const auth: (string | null)[] = [];
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     auth.push(request.headers.get('authorization'));
+    urls.push(new URL(request.url));
     const { pathname } = new URL(request.url);
     return pathname === '/api/apod' ? respond() : new Response(null, { status: 404 });
   });
@@ -34,13 +35,13 @@ describe('getApodToday', () => {
   it('returns the APOD of the contract', async () => {
     mockFetch(() => jsonResponse(apodImage));
 
-    await expect(getApodToday()).resolves.toEqual(apodImage);
+    await expect(getApodToday('ca')).resolves.toEqual(apodImage);
   });
 
   it('rejects with a non-retryable AppError when a 200 comes without a body', async () => {
     mockFetch(() => new Response(null, { status: 200 }));
 
-    const failure = await getApodToday().catch((error: unknown) => error);
+    const failure = await getApodToday('ca').catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(AppError);
     expect(failure).toMatchObject({ code: 'INVALID_RESPONSE', status: 200, retryable: false });
@@ -50,7 +51,7 @@ describe('getApodToday', () => {
     await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
     const auth = mockFetch(() => jsonResponse(apodImage));
 
-    await getApodToday();
+    await getApodToday('ca');
 
     expect(auth).toEqual(['Bearer access-1']);
   });
@@ -58,7 +59,19 @@ describe('getApodToday', () => {
   it('still reads the APOD without a session, as a public page', async () => {
     const auth = mockFetch(() => jsonResponse(apodImage));
 
-    await expect(getApodToday()).resolves.toEqual(apodImage);
+    await expect(getApodToday('ca')).resolves.toEqual(apodImage);
     expect(auth).toEqual([null]);
   });
+
+  it.each(['ca', 'es', 'en'] as const)(
+    'TG-869 asks for the title and the explanation in %s',
+    async (lang) => {
+      const urls: URL[] = [];
+      mockFetch(() => jsonResponse(apodImage), urls);
+
+      await getApodToday(lang);
+
+      expect(urls.map((url) => url.searchParams.get('lang'))).toEqual([lang]);
+    },
+  );
 });

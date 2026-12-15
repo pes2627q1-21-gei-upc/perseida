@@ -14,6 +14,7 @@ export {
   SUPPORTED_LANGUAGES,
 } from './detectLanguage';
 export type { Language } from './detectLanguage';
+export { appLanguage } from './appLanguage';
 
 // The texts are bundled, so init is synchronous and t() never runs before they are loaded.
 void i18n.use(initReactI18next).init({

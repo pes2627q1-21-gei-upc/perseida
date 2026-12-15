@@ -1,7 +1,9 @@
+from collections.abc import Sequence
 from datetime import date
 from typing import Protocol
 
 from app.domain.apod.models import Apod
+from app.domain.shared.language import Language
 
 
 class ApodProvider(Protocol):
@@ -58,4 +60,20 @@ class DailyActivityRegistrar(Protocol):
 
     async def register(self, subject: str) -> None:
         """Register the day activity of the user with Google subject ``subject``."""
+        ...
+
+
+class ApodTranslator(Protocol):
+    """Translates the texts of an APOD, which the NASA writes in English (TG-869).
+
+    Which service does it is the adapter's business.
+    """
+
+    async def translate(self, texts: Sequence[str], target: Language) -> list[str]:
+        """Return ``texts`` translated from English into ``target``, in order.
+
+        Raises:
+            ExternalServiceError: if the service fails or its answer is unusable
+                (``app.application.shared.errors``).
+        """
         ...
