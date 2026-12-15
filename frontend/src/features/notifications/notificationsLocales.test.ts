@@ -16,25 +16,24 @@ const KEYS = [
   'leadTimes.1h',
   'leadTimes.1d',
   'leadTimes.7d',
-  'noCategoriesHint',
   'noLeadTimesHint',
   'save',
   'saving',
-  'saved',
+  // TG-881: the question before leaving with changes.
+  'leave.title',
+  'leave.message',
+  'leave.keep',
+  'leave.discard',
   'loadingLabel',
   'retry',
   'retryHint',
   'profileButton',
-  'proximity.title',
-  'proximity.useLocation',
-  'proximity.saved',
-  'proximity.clear',
-  'proximity.radiusLabel',
-  'proximity.radius.50',
-  'proximity.radius.100',
-  'proximity.radius.500',
-  'proximity.denied',
-  'proximity.unavailable',
+  // TG-880: one switch for each kind of notice.
+  'switches.events',
+  'switches.newFollowers',
+  'switches.photoVotes',
+  'switches.dailyImage',
+  'switches.directMessages',
   // TG-75 (task TG-776): the Android channel of the event reminders.
   'reminders.channel',
   'reminders.channelDescription',
@@ -56,8 +55,6 @@ const ERROR_CODES = [
   'NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED',
   'NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED',
   'NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED',
-  'NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE',
-  'NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE',
 ];
 
 describe('texts of the notification preferences (TG-74)', () => {
@@ -91,11 +88,28 @@ describe('texts of the notification preferences (TG-74)', () => {
   });
 
   it.each([
+    ['ca', ca, 'En què vols rebre avisos', "Quan t'avisem dels esdeveniments"],
+    ['es', es, 'En qué quieres recibir avisos', 'Cuándo te avisamos de los eventos'],
+    ['en', en, 'What to notify you about', 'When we let you know about events'],
+  ])('%s has the titles of the two sections', (_l, locale, categories, leadTimes) => {
+    expect(text(locale, 'categoriesTitle')).toBe(categories);
+    expect(text(locale, 'leadTimesTitle')).toBe(leadTimes);
+  });
+
+  it.each(Object.entries(locales))('TG-880 %s keeps no text of the proximity filter', (_l, l) => {
+    expect(text(l, 'proximity')).toBeUndefined();
+  });
+
+  it.each([
     ['ca', ca, 'Notificacions'],
     ['es', es, 'Notificaciones'],
     ['en', en, 'Notifications'],
   ])('%s has the text of the profile button', (_l, locale, name) => {
     expect(text(locale, 'profileButton')).toBe(name);
+  });
+
+  it.each(Object.entries(locales))('TG-882 %s keeps no description of the card', (_l, l) => {
+    expect(text(l, 'profileDescription')).toBeUndefined();
   });
 
   it.each([

@@ -352,7 +352,11 @@ describe('Minigame screen (TG-97)', () => {
       round: [() => jsonResponse({ ...round('2026-12-09T10:01:00Z'), seconds_left: 45 })],
     });
     await renderScreen();
-    await fireEvent.press(await screen.findByRole('button', { name: 'Comença' }));
+    // La primera passada d'Stryker corre tots els tests en paral·lel i més lent que en local:
+    // el 1 s per defecte de findByRole no n'hi ha prou per al botó (flaky a la CI de la #311).
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Comença' }, { timeout: 5000 }),
+    );
     await screen.findByText('Pregunta 1?');
 
     expect(screen.getByLabelText('Queden 45 segons')).toBeTruthy();

@@ -57,6 +57,21 @@ describe('configureReminderPresentation (TG-75: foreground banner and Android ch
   });
 
   it.each([
+    ['a new follower', { type: 'new_follower', user_id: 'u-1' }],
+    ['a vote to a photo', { type: 'photo_vote', event_id: 'e-1' }],
+    ['the picture of the day', { type: 'daily_image', date: '2026-12-14' }],
+  ])('TG-892 also shows %s while the app is open', async (_name, data) => {
+    await configureReminderPresentation(t);
+
+    await expect(N.__getHandler()!.handleNotification(notificationWith(data))).resolves.toEqual({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    });
+  });
+
+  it.each([
     ['a chat push', { type: 'chat_message', room_id: 'r1' }],
     ['a push without data', undefined],
     ['a reminder without event id', { type: 'event_reminder' }],

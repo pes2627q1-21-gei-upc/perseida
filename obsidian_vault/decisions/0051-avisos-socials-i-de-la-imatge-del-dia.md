@@ -39,7 +39,7 @@ TG-864 demana avisar quan algú et segueix, quan et voten una foto i quan hi ha 
 - L'hora és la d'Espanya per a tothom; no es guarda el fus de cada persona.
 - En el primer desplegament, si és dins l'horari, l'avís surt a la primera execució.
 - Algú pot provocar avisos repetits seguint i deixant de seguir, o retirant i tornant a posar el vot. S'accepta; hi ha el límit de peticions del proxy al seguiment ([[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent]]) i l'interruptor del destinatari.
-- En tocar l'avís, obrir el perfil, l'esdeveniment o la imatge queda pendent a l'app.
+- En tocar l'avís, l'app obre el perfil, l'esdeveniment o la imatge ([[frontend#Tocar un avís (TG-75, TG-864)]]).
 
 ## Alternatives descartades
 
