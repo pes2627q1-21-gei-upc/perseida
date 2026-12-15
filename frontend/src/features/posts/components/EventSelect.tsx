@@ -1,8 +1,9 @@
 import { CaretDown } from 'phosphor-react-native';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { iconSizes, useTheme } from '../../../shared/theme';
 
 /** The list scrolls on its own past this height, so a long list does not push the form away. */
@@ -55,16 +56,29 @@ export function EventSelect({ value, onChange, events }: Props) {
   const { colors, radii, spacing, touch, typography } = useTheme();
   const [open, setOpen] = useState(false);
 
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
+
   // Escape closes the open list on the web (WCAG 2.1.2); only while open, so the key stays free.
+  // It listens on keyup in capture and stops the event: the Modal of react-native-web closes on
+  // the Escape keyup (bubbling), and it would close the whole modal and lose the text.
   useEffect(() => {
     if (!open || Platform.OS !== 'web') return;
     const onKey = (keyEvent: KeyboardEvent) => {
-      if (keyEvent.key === 'Escape') setOpen(false);
+      if (keyEvent.key !== 'Escape') return;
+      keyEvent.stopPropagation();
+      setOpen(false);
     };
-    // The listener comes off the same window it went on.
-    const page = window;
-    page.addEventListener('keydown', onKey);
-    return () => page.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey, true);
+    return () => window.removeEventListener('keyup', onKey, true);
+  }, [open]);
+
+  // Back to the button when the list closes, or the screen reader starts again from the top.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open && Platform.OS !== 'web' && buttonRef.current) {
+      moveFocusTo(buttonRef.current);
+    }
+    wasOpen.current = open;
   }, [open]);
 
   const chosen = events.find((event) => event.id === value);
@@ -78,8 +92,9 @@ export function EventSelect({ value, onChange, events }: Props) {
   return (
     <View style={{ gap: spacing.sm }}>
       <Pressable
+        ref={buttonRef}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={`${t('feed.compose.eventLabel')}: ${label}`}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((current) => !current)}
         style={{
