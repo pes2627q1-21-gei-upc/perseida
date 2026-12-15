@@ -6,6 +6,9 @@ import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
 import { focusRingShadow, touch } from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
+import ca from '../../../../locales/ca.json';
+import en from '../../../../locales/en.json';
+import es from '../../../../locales/es.json';
 import { exportEventCalendar } from '../api/calendar';
 import { EventActionBar } from './EventActionBar';
 
@@ -19,15 +22,28 @@ jest.mock('phosphor-react-native', () => {
     {
       get: (target, name) =>
         typeof name === 'string' && /^[A-Z]/.test(name)
-          ? () => createElement(View, { testID: `icon-${name}` })
+          ? (props: { size?: number; color?: string }) =>
+              createElement(View, { testID: `icon-${name}`, size: props.size, color: props.color })
           : Reflect.get(target, name),
     },
   );
 });
 jest.mock('../api/calendar');
+// The Zones icon is our own telescope drawn with react-native-svg (TelescopeIcon, same contract as
+// the phosphor ones: size and color). The mock marks it with the testID `telescope-icon`.
+jest.mock('./TelescopeIcon', () => {
+  const { View } = jest.requireActual('react-native');
+  const { createElement } = jest.requireActual('react');
+  return {
+    __esModule: true,
+    TelescopeIcon: (props: { size: number; color: string }) =>
+      createElement(View, { testID: 'telescope-icon', size: props.size, color: props.color }),
+  };
+});
 
 // TG-955 (US TG-950): the summary of an event ends in a bar of five actions, each with its icon
-// and its visible label: Chat, Calendar, Zones, Outings and Technical sheet.
+// and its short visible label (also its accessible name, 2.5.3): Chat, Calendar, Zones, Outings
+// and Sheet.
 const EVENT_ID = 'event-1';
 const exportMock = jest.mocked(exportEventCalendar);
 const networkError = () =>
@@ -36,11 +52,11 @@ const notFound = () =>
   new AppError({ kind: 'http', code: 'EVENT_NOT_FOUND', status: 404, retryable: false });
 
 const label = {
-  chat: () => i18n.t('events.sheet.chat'),
-  calendar: () => i18n.t('events.sheet.calendar'),
-  zones: () => i18n.t('events.sheet.zones'),
-  outings: () => i18n.t('events.sheet.outings'),
-  details: () => i18n.t('events.sheet.details'),
+  chat: () => i18n.t('events.sheet.actionChat'),
+  calendar: () => i18n.t('events.sheet.actionCalendar'),
+  zones: () => i18n.t('events.sheet.actionZones'),
+  outings: () => i18n.t('events.sheet.actionOutings'),
+  details: () => i18n.t('events.sheet.actionDetails'),
   preparing: () => i18n.t('events.calendar.preparing'),
   retry: () => i18n.t('events.calendar.retry'),
 };
@@ -84,10 +100,26 @@ afterEach(() => {
 });
 
 describe('EventActionBar (TG-955)', () => {
-  it('has the five translated labels of the actions defined', () => {
-    for (const key of ['chat', 'calendar', 'zones', 'outings', 'details']) {
-      expect(i18n.t(`events.sheet.${key}`)).not.toBe(`events.sheet.${key}`);
+  it('has the five short labels of the actions translated in ca, es and en', () => {
+    const keys = ['actionChat', 'actionCalendar', 'actionZones', 'actionOutings', 'actionDetails'];
+    for (const [language, locale] of Object.entries({ ca, es, en })) {
+      const sheet = (locale.events as unknown as { sheet: Record<string, string> }).sheet;
+      for (const key of keys) {
+        expect(`${language}: ${typeof sheet[key]}`).toBe(`${language}: string`);
+        expect(sheet[key].trim()).not.toBe('');
+        expect(sheet[key]).not.toBe(`events.sheet.${key}`);
+      }
     }
+  });
+
+  it('has the short labels of the design in Catalan', () => {
+    expect([
+      label.chat(),
+      label.calendar(),
+      label.zones(),
+      label.outings(),
+      label.details(),
+    ]).toEqual(['Chat', 'Calendari', 'Zones', 'Sortides', 'Fitxa']);
   });
 
   it('shows five buttons in a row: Chat, Calendar, Zones, Outings, Technical sheet', async () => {
@@ -123,12 +155,33 @@ describe('EventActionBar (TG-955)', () => {
     await renderBar();
 
     const iconOf = (name: string) =>
-      within(screen.getByRole('button', { name })).getAllByTestId(/^icon-/)[0].props.testID;
+      within(screen.getByRole('button', { name })).getAllByTestId(/^(icon-|telescope-icon$)/)[0]
+        .props.testID;
     expect(iconOf(label.chat())).toBe('icon-Chats');
     expect(iconOf(label.calendar())).toBe('icon-CalendarBlank');
-    expect(iconOf(label.zones())).toBe('icon-Binoculars');
+    expect(iconOf(label.zones())).toBe('telescope-icon');
     expect(iconOf(label.outings())).toBe('icon-UsersThree');
     expect(iconOf(label.details())).toBe('icon-FileText');
+  });
+
+  it('gives the telescope the same size and color as the other icons', async () => {
+    await renderBar();
+
+    const propsOf = (name: string, id: string | RegExp) => {
+      const { size, color } = within(screen.getByRole('button', { name })).getByTestId(id).props;
+      return { size, color };
+    };
+    const telescope = propsOf(label.zones(), 'telescope-icon');
+    expect(typeof telescope.size).toBe('number');
+    expect(typeof telescope.color).toBe('string');
+    expect(telescope).toEqual(propsOf(label.chat(), 'icon-Chats'));
+    expect(telescope).toEqual(propsOf(label.outings(), 'icon-UsersThree'));
+  });
+
+  it('does not use the Binoculars icon of phosphor any more', async () => {
+    await renderBar();
+
+    expect(screen.queryByTestId('icon-Binoculars')).toBeNull();
   });
 
   it.each([
