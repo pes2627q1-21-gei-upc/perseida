@@ -1139,9 +1139,7 @@
       "title": "Denuncia aquest contingut"
     },
     "menu": {
-      "close": "Tanca el menú",
-      "report": "Denunciar",
-      "trigger": "Més accions"
+      "report": "Denunciar"
     },
     "sent": "Denúncia enviada. Gràcies."
   },
