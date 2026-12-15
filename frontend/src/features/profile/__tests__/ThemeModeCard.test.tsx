@@ -1,9 +1,26 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
 
 import i18n from '../../../shared/i18n';
 import { setThemeMode, useThemeMode } from '../../../shared/theme';
 import { ThemeModeCard } from '../components/ThemeModeCard';
+
+// Each icon becomes a tagged view, so the test can tell which one each option draws.
+jest.mock('phosphor-react-native', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const icon = (name: string) => {
+    function Icon() {
+      return <View testID={`icon-${name}`} />;
+    }
+    return Icon;
+  };
+  return {
+    ...jest.requireActual<object>('phosphor-react-native'),
+    Desktop: icon('desktop'),
+    Moon: icon('moon'),
+    Sun: icon('sun'),
+  };
+});
 
 jest.mock('../../../shared/theme/themeStorage', () => ({
   getSavedThemeMode: jest.fn(async () => null),
@@ -55,6 +72,20 @@ describe('ThemeModeCard (TG-947)', () => {
     expect(screen.getByRole('radio', { name: 'Fosc' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Sistema' })).not.toBeChecked();
     expect(screen.getByTestId('mode')).toHaveTextContent('dark');
+  });
+
+  it('draws a sun for «Clar», a moon for «Fosc» and a screen for «Sistema»', async () => {
+    await render(<ThemeModeCard />);
+
+    expect(
+      within(screen.getByRole('radio', { name: 'Clar' })).getByTestId('icon-sun'),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('radio', { name: 'Fosc' })).getByTestId('icon-moon'),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('radio', { name: 'Sistema' })).getByTestId('icon-desktop'),
+    ).toBeTruthy();
   });
 
   it('has touch targets of at least 44 points', async () => {
