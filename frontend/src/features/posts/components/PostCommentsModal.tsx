@@ -117,11 +117,12 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      // While the delete confirmation is open, Escape cancels it and must not close the sheet.
+      if (event.key === 'Escape' && pendingDeleteId === null) onClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, pendingDeleteId]);
 
   return (
     <FeedModalShell
@@ -132,10 +133,6 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
       sheetProps={{
         ...swipe.panHandlers,
         testID: 'feed-comments-sheet',
-        accessibilityActions: [{ name: 'escape', label: t('feed.comments.close') }],
-        onAccessibilityAction: (event) => {
-          if (event.nativeEvent.actionName === 'escape') onClose();
-        },
       }}
     >
       <ScrollView

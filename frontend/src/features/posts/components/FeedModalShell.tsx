@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -67,11 +68,36 @@ export function FeedModalShell({
         accessibilityViewIsModal
         style={[styles.backdrop, bottomSheet && styles.backdropBottom]}
       >
+        {bottomSheet && (
+          // Tapping the dimmed area outside the sheet closes it. It sits behind the sheet, so
+          // taps on the sheet never reach it. Screen readers use the header's escape action.
+          <Pressable
+            testID="feed-sheet-backdrop"
+            accessible={false}
+            onPress={onClose}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
         <View style={[styles.sheet, bottomSheet && styles.sheetBottom]} {...sheetProps}>
           <GlassPanel solid>
             <View style={styles.container}>
               {bottomSheet && <View testID="feed-sheet-handle" style={styles.handle} />}
-              <View style={styles.header}>
+              <View
+                testID="feed-sheet-header"
+                style={styles.header}
+                // On a bottom sheet the header is the element that screen readers focus, so its
+                // escape action is here: the close button is not shown on that layout.
+                {...(bottomSheet
+                  ? {
+                      accessible: true,
+                      accessibilityLabel: title,
+                      accessibilityActions: [{ name: 'escape', label: closeLabel }],
+                      onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
+                        if (event.nativeEvent.actionName === 'escape') onClose();
+                      },
+                    }
+                  : {})}
+              >
                 {adaptive && wide && <View style={styles.headerSpacer} />}
                 <Text
                   accessibilityRole="header"
