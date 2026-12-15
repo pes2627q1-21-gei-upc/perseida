@@ -368,6 +368,9 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Un canvi a un fitxer molt importat (p. ex. useTheme, TG-947) fa que Stryker executi gairebé
+          # tots els tests a la primera passada i el procés es queda sense memòria amb l'heap per defecte.
+          NODE_OPTIONS: --max-old-space-size=8192
         run: |
           if [[ "$HEAD_REF" == release/* ]]; then
             pnpm test:mutation --base-branch origin/develop
