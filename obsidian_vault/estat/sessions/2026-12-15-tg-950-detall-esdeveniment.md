@@ -43,7 +43,8 @@ Totes les va prendre la persona, que és qui decideix el disseny.
 
 ## Deute explícit
 
-- **Sense ús a producció, no esborrat**: `PostItem`, `PhotoVote`, `usePhotoVotes` i `PostModerationListener`. Les històries (`StoryBubble`, `StoryViewer`, `useStories`) les reutilitza el feed de l'inici (TG-948, de l'Oriol), que va obligar a recuperar les claus `stories.row.*` en fusionar `develop`.
+- **Review de la PR (2026-12-16):** s'esborren `PostItem` (amb els seus tests), `PhotoVote`, `usePhotoVotes` i `PostModerationListener`; l'esdeveniment del resum passa a `gcTime: Infinity` (test `test:` abans del `fix:`); i queda decidit i escrit a [[frontend]] que no hi ha pujada d'històries ni vot de la millor foto al detall. **Cal una US nova per reubicar la pujada d'històries.** Cap d'aquests canvis s'ha executat en local (la persona ho va prohibir): ho valida la CI.
+- Les històries (`StoryBubble`, `StoryViewer`, `useStories`) les reutilitza el feed de l'inici (TG-948, de l'Oriol), que va obligar a recuperar les claus `stories.row.*` en fusionar `develop`.
 - El botó de xat de les sortides té el mateix problema d'historial de pestanya que tenia el resum (enrere porta a la llista de sales); no s'ha tocat.
 - Un esdeveniment de la llista (fins a 90 dies) fora dels 30 dies del mapa no es pot recuperar en recarregar la pàgina del resum.
 - La ruta `/meeting-points` i `features/meeting-points` no tenen entrada des del resum.
@@ -66,7 +67,8 @@ Totes les va prendre la persona, que és qui decideix el disseny.
 
 ## Pendent / següents passos
 
-- [ ] Decidir què fer amb el codi d'històries i de vot de fotos sense ús.
+- [x] Decidir què fer amb el codi sense ús (review de la PR, 2026-12-16).
+- [ ] Obrir la US per reubicar la pujada d'històries.
 - [ ] Obrir la PR des de `feature/TG-950-detall-esdeveniment` cap a `develop`, quan la persona ho demani.
 - [ ] Revisió per una persona que no sigui l'autora i CI verda.
 - [ ] Tancar les subtasques de Taiga (TG-955 a TG-958 i TG-960 a TG-964) i passar la US a «Ready for test».
