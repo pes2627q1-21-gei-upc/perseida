@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { commentPage, makeComment, makePost } from '../../../../__mocks__/posts';
@@ -364,11 +364,19 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('calls onClose on close button press and Modal onRequestClose', async () => {
+  it('calls onClose from the accessible escape action and Modal onRequestClose (TG-940)', async () => {
     mockFetch(() => jsonResponse(commentPage([])));
     const { onClose } = await renderModal(POST_ID);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
+    act(() => {
+      (
+        screen.getByTestId('feed-sheet-header').props.onAccessibilityAction as (
+          event: unknown,
+        ) => void
+      )({
+        nativeEvent: { actionName: 'escape' },
+      });
+    });
     expect(onClose).toHaveBeenCalledTimes(1);
 
     expect(screen.root).not.toBeNull();

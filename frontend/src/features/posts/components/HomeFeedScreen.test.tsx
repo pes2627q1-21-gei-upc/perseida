@@ -209,7 +209,16 @@ describe('HomeFeedScreen (TG-860)', () => {
     // Open comments modal.
     await fireEvent.press(screen.getByRole('button', { name: /Comentaris/ }));
     expect(await screen.findByText('Comentaris')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
+    // TG-940: the comments sheet has no close button; its accessible escape action closes it.
+    await act(async () => {
+      (
+        screen.getByTestId('feed-sheet-header').props.onAccessibilityAction as (
+          event: unknown,
+        ) => void
+      )({
+        nativeEvent: { actionName: 'escape' },
+      });
+    });
 
     // Open new post modal.
     await fireEvent.press(screen.getByRole('button', { name: 'Nova publicació' }));
