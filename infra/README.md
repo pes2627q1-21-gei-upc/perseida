@@ -366,11 +366,14 @@ The E2E Compose stack uses its own disposable `e2e_media` volume: a one-shot `me
 
 ```bash
 docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+bash infra/scripts/test-e2e-media.sh
 docker compose -f infra/docker-compose.e2e.yml ps
 curl -i http://127.0.0.1:8000/api/health
 # Use the image_url path returned by the API:
 curl -i http://127.0.0.1:8000/media/posts/<uuid>.jpg
 ```
+
+The integration check writes a probe file through the API, verifies that Nginx serves it, and confirms the gateway mount is read-only. CI runs it against the real E2E services.
 
 If the API accepts a post but the gateway does not serve `/media/`, the post and photo remain in the E2E database and volume; restoring the media route makes the same photo available without reposting. Stopping the gateway also removes access to the API in this Compose stack, so a negative test should disable only the static media route while leaving the API proxy active. Remove all E2E containers and disposable volumes after testing:
 

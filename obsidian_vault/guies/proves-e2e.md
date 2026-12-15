@@ -85,7 +85,10 @@ El Compose E2E desa les imatges en el volum efímer `e2e_media`. El servei d'un 
 
 ```bash
 docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+bash infra/scripts/test-e2e-media.sh
 ```
+
+La prova d'integració escriu un fitxer de control amb l'API uid `1001`, comprova que el gateway el serveix i confirma que el muntatge és només de lectura. El job `e2e-admin` l'executa a la CI després d'aixecar Compose.
 
 Per provar un Pixel físic, compila un APK release E2E per a ARM64 (a Windows, fes-ho des de WSL o un entorn Linux per evitar les rutes natives llargues):
 

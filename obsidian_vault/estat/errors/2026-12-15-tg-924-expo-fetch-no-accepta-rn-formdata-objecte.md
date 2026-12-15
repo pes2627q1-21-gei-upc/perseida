@@ -32,7 +32,7 @@ Per a Android/iOS, el client crea `new File(image.uri)` amb `expo-file-system`, 
 
 ## Test de regressió
 
-`posts.test.ts` verifica que la foto del dispositiu s'envia com un Expo `File` compatible amb `Blob`. Les set proves de la suite passen. Al Pixel, quatre imatges sintètiques de proporcions diferents van retornar `201` en crear la publicació i `200` en carregar el fitxer de media.
+`posts.test.ts` verifica que la foto del dispositiu s'envia com un Expo `File` compatible amb `Blob`. Les set proves de la suite passen. Al Pixel, quatre imatges sintètiques de proporcions diferents van retornar `201` al feed i `200` en carregar el fitxer de media. També s'han pujat al feed de l'esdeveniment imatges vertical, horitzontal i quadrada; la llista es va recarregar i s'han vist conservant les proporcions.
 
 ## Lliçó
 

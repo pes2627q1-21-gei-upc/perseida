@@ -366,11 +366,14 @@ El Compose E2E usa su propio volumen desechable `e2e_media`: un servicio puntual
 
 ```bash
 docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+bash infra/scripts/test-e2e-media.sh
 docker compose -f infra/docker-compose.e2e.yml ps
 curl -i http://127.0.0.1:8000/api/health
 # Usa la ruta image_url que devuelve la API:
 curl -i http://127.0.0.1:8000/media/posts/<uuid>.jpg
 ```
+
+La prueba de integración escribe un archivo de control con la API, comprueba que Nginx lo sirve y verifica que el montaje del gateway es de solo lectura. CI la ejecuta con los servicios E2E reales.
 
 Si la API acepta una publicación pero el gateway no sirve `/media/`, la publicación y la foto siguen en la base de datos y el volumen E2E; al restaurar la ruta, la misma foto vuelve a estar disponible sin republicar. Si se detiene el gateway también se pierde el acceso a la API en este Compose, así que para una prueba negativa desactiva solo la ruta estática de media y deja activo el proxy de la API. Al terminar, elimina los contenedores y volúmenes desechables E2E:
 

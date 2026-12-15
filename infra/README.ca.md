@@ -366,11 +366,14 @@ El Compose E2E fa servir el seu volum efímer `e2e_media`: un servei puntual `me
 
 ```bash
 docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+bash infra/scripts/test-e2e-media.sh
 docker compose -f infra/docker-compose.e2e.yml ps
 curl -i http://127.0.0.1:8000/api/health
 # Fes servir el camí image_url que retorna l'API:
 curl -i http://127.0.0.1:8000/media/posts/<uuid>.jpg
 ```
+
+La prova d'integració escriu un fitxer de control amb l'API, comprova que Nginx el serveix i verifica que el muntatge del gateway és només de lectura. La CI l'executa amb els serveis E2E reals.
 
 Si l'API accepta una publicació però el gateway no serveix `/media/`, la publicació i la foto continuen a la base de dades i al volum E2E; quan es restaura la ruta, la mateixa foto torna a estar disponible sense republicar. Aturar tot el gateway també talla l'accés a l'API en aquest Compose; per a una prova negativa, desactiva només la ruta estàtica de media i deixa actiu el proxy de l'API. En acabar, elimina els contenidors i volums efímers E2E:
 

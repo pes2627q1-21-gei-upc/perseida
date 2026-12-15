@@ -21,6 +21,7 @@ Implementar el pla aprovat de TG-924: servir fotos desades per l'API E2E al gate
 - Afegida a Nginx E2E la ruta `/media/` i les mateixes capçaleres de seguretat que la configuració de producció.
 - Documentat l'entorn E2E i la prova negativa/recuperació als README d'Infra, la guia E2E i la nota del component Nginx.
 - Afegides proves de regressió a `PostItem.test.tsx` per a fotos verticals, horitzontals, quadrades i molt allargades. La implementació existent conserva `contain` i limita l'alçada de la targeta a 320 px.
+- Afegit `infra/scripts/test-e2e-media.sh` i connectat al job `e2e-admin`: comprova amb serveis Docker reals que l'API uid 1001 escriu al volum, Nginx serveix el fitxer i el muntatge del gateway no és escrivible.
 - Confirmat que el backend limita cada fitxer a 5 MiB, recodifica amb un costat màxim de 2.048 px i rebutja més de 60 megapíxels abans de descodificar. No hi ha un límit independent de proporció.
 - La prova manual va trobar que l'Expo SDK 58 rebutja les parts FormData antigues de React Native (`Unsupported FormDataPart implementation`). El codi mòbil ara crea un `File` d'Expo FileSystem a partir de l'URI, compatible amb `Blob`; s'ha afegit una prova de regressió.
 - Compilat un APK E2E release ARM64 en un contenidor Docker temporal i instal·lat al Pixel 10 Pro connectat.
@@ -36,10 +37,12 @@ Implementar el pla aprovat de TG-924: servir fotos desades per l'API E2E al gate
 - `PostItem.test.tsx`: 29 proves correctes en un contenidor Docker; inclou els quatre casos TG-924.
 - `posts.test.ts`: 7 proves correctes; `tsc --noEmit` i ESLint per als fitxers mòbils modificats correctes.
 - `docker compose -f infra/docker-compose.e2e.yml config --quiet` i `nginx -t`: correctes.
+- `bash infra/scripts/test-e2e-media.sh`: correcte amb Compose local; comprova escriptura de l'API, lectura del gateway i muntatge de només lectura.
 - Compose E2E iniciat amb el gateway; l'API pot escriure al volum amb uid 1001. La petició d'una foto sintètica retorna 200.
 - Prova negativa: amb la ruta `/media/` temporalment desactivada, la foto retorna 404 i `/api/health` retorna 200. Restaurada la ruta, la mateixa foto torna a retornar 200 sense republicar. S'ha eliminat el fitxer de prova de gateway.
-- Al Pixel 10 Pro, quatre fotos sintètiques (vertical, horitzontal, quadrada i molt allargada) s'han publicat amb `POST` 201; els fitxers han respost `GET` 200 i s'han vist al feed mantenint orientació i proporció. La foto molt allargada queda limitada a 320 dp d'alçada.
-- S'ha tornat a obrir el feed per comprovar que les fotos es carreguen des de `/media/` sense tornar-les a publicar.
+- Al Pixel 10 Pro, quatre fotos sintètiques (vertical, horitzontal, quadrada i molt allargada) s'han publicat al feed amb `POST` 201; els fitxers han respost `GET` 200 i mantenen orientació i proporció. La foto molt allargada queda limitada a 320 dp d'alçada.
+- Des de la vista de l'esdeveniment seeded, s'han publicat fotos sintètiques vertical, horitzontal i quadrada (`POST` 201); la llista s'ha recarregat (`GET` 200) i les tres fotos s'han vist amb la proporció correcta, sense retallar ni desbordar.
+- Reobertes les pantalles del feed i de l'esdeveniment, les imatges continuen carregant-se des de `/media/` sense tornar-les a publicar.
 - No s'ha canviat `stay_on_while_plugged_in`: el valor inicial i final és `15`.
 - `git diff --check`: correcte.
 
@@ -54,10 +57,11 @@ Implementar el pla aprovat de TG-924: servir fotos desades per l'API E2E al gate
 
 ## Pendent / següents passos
 
-- Netejats el Compose E2E, els volums temporals, els contenidors i la imatge de construcció de Docker, els APK temporals, les fotos de prova del Pixel i la instal·lació E2E. S'ha eliminat `adb reverse`; l'ajust del dispositiu continua a `15`.
-- TG-925–TG-928 i TG-924 són a `Ready for test`. La PR a `develop` i la CI resten pendents; TG-924 no passa a `Done` fins després de la revisió i integració.
+- Netejats el Compose E2E i el seu volum, els volums i la imatge temporals de Docker, l'APK, les imatges locals i les fotos sintètiques del Pixel. S'ha desinstal·lat l'APK E2E i eliminat `adb reverse`; l'ajust del dispositiu continua a `15`.
+- La PR #337 apunta a `develop` i continua en draft mentre acaba la CI del nou test d'integració; després, només quedarà pendent la revisió d'una altra persona. Les subtasques i TG-924 es tanquen després de la revisió i integració.
 
 ## US de Taiga
 
 - TG-924 — `Ready for test`.
 - Subtasques TG-925, TG-926, TG-927 i TG-928 — `Ready for test`.
+- PR #337 — draft durant la CI; assignada a l'autora, amb els cinc reviewers habituals i etiquetes `bug`, `enhancement` i `documentation`.
