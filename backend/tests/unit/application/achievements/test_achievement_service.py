@@ -247,6 +247,38 @@ async def test_the_unlock_moment_is_never_taken_from_another_user() -> None:
     assert items[0].unlocked_at is None
 
 
+# TG-930: an achievement the totals already reach, but never written down, is awarded
+async def test_listing_awards_the_achievement_whose_goal_is_already_reached() -> None:
+    repo = FakeAchievementRepository(STREAK_3, STREAK_7)
+
+    items = await _service(repo, _Streak(days=5)).list_progress(USER_ID)
+
+    by_id = {item.achievement.id: item for item in items}
+    assert by_id[STREAK_3.id].unlocked is True
+    assert by_id[STREAK_3.id].unlocked_at is not None
+    assert by_id[STREAK_7.id].unlocked is False
+    assert await repo.list_unlocked_ids(USER_ID) == {STREAK_3.id}
+
+
+async def test_listing_again_does_not_award_what_is_already_unlocked() -> None:
+    repo = FakeAchievementRepository(STREAK_3, STREAK_7)
+    service = _service(repo, _Streak(days=5))
+    await service.list_progress(USER_ID)
+    calls = len(repo.unlock_calls)
+
+    await service.list_progress(USER_ID)
+
+    assert len(repo.unlock_calls) == calls
+
+
+async def test_listing_awards_nothing_when_no_goal_is_reached() -> None:
+    repo = FakeAchievementRepository(STREAK_3, STREAK_7)
+
+    await _service(repo, _Streak(days=2)).list_progress(USER_ID)
+
+    assert repo.unlock_calls == []
+
+
 # --- TG-862: the totals of the activities ------------------------------------------
 
 QUIZ_1 = _achievement(AchievementKind.QUIZ_COMPLETED, 1, 2)

@@ -122,3 +122,14 @@ class OutingParticipants(Protocol):
         """Return, in one query, the ids of ``outing_ids`` that ``user_id`` takes
         part in."""
         ...
+
+
+class OutingCalendarRenderer(Protocol):
+    """Renders an outing as an iCalendar document (TG-868)."""
+
+    def render(self, outing: Outing) -> str:
+        """Return ``outing`` as an iCalendar (RFC 5545) document.
+
+        Pure: no I/O.
+        """
+        ...

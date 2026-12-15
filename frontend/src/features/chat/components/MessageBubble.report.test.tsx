@@ -47,7 +47,7 @@ function bubble(item: MessageItem | PendingItem) {
 
 /** The button is hidden from the screen reader (the action «report» says it), but it is there to touch. */
 function moreActions() {
-  return screen.getByRole('button', { name: 'Més accions', includeHiddenElements: true });
+  return screen.getByRole('button', { name: 'Denunciar', includeHiddenElements: true });
 }
 
 async function sendReport(reason = 'Brossa') {
@@ -66,12 +66,11 @@ beforeEach(() => {
 afterEach(() => client.clear());
 
 describe('MessageBubble, report a message of the room (TG-80 criteri 1)', () => {
-  it('offers «Més accions» next to the message of someone else and reports it as a chat message', async () => {
+  it('offers «Denunciar» next to the message of someone else and reports it as a chat message', async () => {
     const item = messageItem();
     await renderBubble(item);
 
     await fireEvent.press(moreActions());
-    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await sendReport('Assetjament');
 
     await waitFor(() => expect(mockCreateReport).toHaveBeenCalledTimes(1));
@@ -87,7 +86,6 @@ describe('MessageBubble, report a message of the room (TG-80 criteri 1)', () => 
     await renderBubble(item, { reportType: 'direct_message' });
 
     await fireEvent.press(moreActions());
-    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await sendReport();
 
     await waitFor(() => expect(mockCreateReport).toHaveBeenCalledTimes(1));
@@ -150,7 +148,7 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
     await renderBubble(item);
 
     expect(
-      screen.queryByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+      screen.queryByRole('button', { name: 'Denunciar', includeHiddenElements: true }),
     ).toBeNull();
     expect(bubble(item).props.accessibilityActions).toBeUndefined();
     await fireEvent(bubble(item), 'longPress');
@@ -164,7 +162,7 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
       await renderBubble(item);
 
       expect(
-        screen.queryByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+        screen.queryByRole('button', { name: 'Denunciar', includeHiddenElements: true }),
       ).toBeNull();
       expect(bubble(item).props.accessibilityActions).toBeUndefined();
       await fireEvent(bubble(item), 'longPress');
@@ -184,21 +182,20 @@ describe('MessageBubble, where there is nothing to report (TG-80 criteri 3)', ()
 });
 
 describe('MessageBubble, one way to report for the screen reader (TG-80 criteri 1, a11y)', () => {
-  it('hides the button «Més accions» from the screen reader: the action «report» already covers it', async () => {
+  it('hides the button «Denunciar» from the screen reader: the action «report» already covers it', async () => {
     await renderBubble(messageItem());
 
     // Without the hidden elements the button is not in the accessibility tree...
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
     // ...but it is on the screen, for whoever touches it.
     expect(moreActions()).toBeOnTheScreen();
   });
 
-  it('still opens the menu when touched, and says the report was sent in the accessibility tree', async () => {
+  it('still opens the dialog when touched, and says the report was sent in the accessibility tree', async () => {
     const item = messageItem();
     await renderBubble(item);
 
     await fireEvent.press(moreActions());
-    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await sendReport();
 
     expect(await screen.findByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();

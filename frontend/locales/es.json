@@ -47,7 +47,8 @@
     "dialog": {
       "close": "Cerrar",
       "share": "Compartir",
-      "shareHint": "Comparte el logro \"{{name}}\""
+      "shareHint": "Comparte el logro \"{{name}}\"",
+      "copied": "Texto copiado al portapapeles."
     },
     "empty": "Todavía no hay logros en esta categoría.",
     "gallery": {
@@ -1134,9 +1135,7 @@
       "title": "Denuncia este contenido"
     },
     "menu": {
-      "close": "Cierra el menú",
-      "report": "Denunciar",
-      "trigger": "Más acciones"
+      "report": "Denunciar"
     },
     "sent": "Denuncia enviada. Gracias."
   },
@@ -1158,14 +1157,17 @@
       "unknownAuthor": "Una usuaria de Perseida",
       "start": "Inicio",
       "end": "Fin",
-      "place": "Local",
       "where": "Lugar",
       "event": "Evento",
-      "edit": "Edita",
-      "delete": "Borra",
+      "edit": "Editar",
+      "delete": "Borrar",
       "join": "Apúntame",
       "leave": "Salir de la salida",
       "chat": "Chat de la salida",
+      "chatShort": "Chat",
+      "leaveShort": "Salir",
+      "calendarShort": "Calendario",
+      "calendar": "Calendario: añadir la salida",
       "joined": "Te has apuntado a la salida.",
       "left": "Has dejado la salida."
     },

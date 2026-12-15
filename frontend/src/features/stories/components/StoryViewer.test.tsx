@@ -1,11 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+import * as ReactNative from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 import { problemResponse } from '../../../../__mocks__/apod';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { makeStory, STORY_EVENT_ID } from '../../../../__mocks__/stories';
 import i18n from '../../../shared/i18n';
+import { colors } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
 import type { Story } from '../api/stories';
 import { StoryViewer } from './StoryViewer';
@@ -240,5 +249,79 @@ describe('StoryViewer, large text and reflow (WCAG 1.4.4 and 1.4.10)', () => {
 
     expect(screen.getByText(QUESTION)).toBeOnTheScreen();
     expect(within(scroll()).queryByText(QUESTION)).toBeNull();
+  });
+});
+
+describe('StoryViewer, delete as a compact icon (TG-929)', () => {
+  const deleteButton = () => screen.getByRole('button', { name: DELETE });
+
+  it('is a button with a trash icon and a small label «Esborra»', async () => {
+    await renderViewer({ own: true });
+
+    const button = deleteButton();
+    const trash = screen.root!.queryAll((node) => {
+      if (typeof node.props.className !== 'string' || !node.props.className.startsWith('trash-')) {
+        return false;
+      }
+      for (let up = node.parent; up; up = up.parent) if (up === button) return true;
+      return false;
+    });
+    expect(trash.length).toBeGreaterThan(0);
+    const fontSize = StyleSheet.flatten(
+      within(button).getByText(DELETE).props.style as StyleProp<TextStyle>,
+    )?.fontSize;
+    expect(fontSize).toBeLessThanOrEqual(12);
+  });
+
+  it('uses the danger colour of the theme', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderViewer({ own: true });
+
+    const style = StyleSheet.flatten(
+      within(deleteButton()).getByText(DELETE).props.style as StyleProp<TextStyle>,
+    );
+    expect(style?.color).toBe(colors.dia.state.danger);
+  });
+
+  it('is a touch target of at least 44 pt', async () => {
+    await renderViewer({ own: true });
+
+    const style = StyleSheet.flatten(deleteButton().props.style as StyleProp<ViewStyle>);
+    expect(style?.minHeight).toBeGreaterThanOrEqual(44);
+    expect(style?.minWidth).toBeGreaterThanOrEqual(44);
+  });
+
+  it('sits at the right of the column', async () => {
+    await renderViewer({ own: true });
+
+    const button = deleteButton();
+    const own = StyleSheet.flatten(button.props.style as StyleProp<ViewStyle>);
+    const parent = StyleSheet.flatten(button.parent?.props.style as StyleProp<ViewStyle>);
+    expect(own?.alignSelf === 'flex-end' || parent?.justifyContent === 'flex-end').toBe(true);
+  });
+
+  it('keeps its hint', async () => {
+    await renderViewer({ own: true });
+
+    expect(deleteButton().props.accessibilityHint).toBe(i18n.t('stories.viewer.deleteHint'));
+  });
+
+  it('while deleting, is busy and a new tap does not ask again', async () => {
+    mockDelete(() => pending.neverAnswered());
+    await renderViewer({ own: true });
+    await confirmDelete();
+    await waitFor(() => expect(deleteButton()).toBeBusy());
+
+    await fireEvent.press(deleteButton());
+
+    expect(screen.queryByText(QUESTION)).toBeNull();
+  });
+
+  it('still asks for confirmation before deleting', async () => {
+    await renderViewer({ own: true });
+
+    await pressDelete();
+
+    expect(screen.getByText(QUESTION)).toBeOnTheScreen();
   });
 });

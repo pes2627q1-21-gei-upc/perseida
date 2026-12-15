@@ -47,7 +47,8 @@
     "dialog": {
       "close": "Tancar",
       "share": "Compartir",
-      "shareHint": "Comparteix la fita \"{{name}}\""
+      "shareHint": "Comparteix la fita \"{{name}}\"",
+      "copied": "Text copiat al porta-retalls."
     },
     "empty": "Encara no hi ha fites en aquesta categoria.",
     "gallery": {
@@ -1134,9 +1135,7 @@
       "title": "Denuncia aquest contingut"
     },
     "menu": {
-      "close": "Tanca el menú",
-      "report": "Denunciar",
-      "trigger": "Més accions"
+      "report": "Denunciar"
     },
     "sent": "Denúncia enviada. Gràcies."
   },
@@ -1158,7 +1157,6 @@
       "unknownAuthor": "Una usuària de Perseida",
       "start": "Inici",
       "end": "Fi",
-      "place": "Local",
       "where": "Lloc",
       "event": "Esdeveniment",
       "edit": "Edita",
@@ -1166,6 +1164,10 @@
       "join": "Apunta-m'hi",
       "leave": "Surt de la sortida",
       "chat": "Xat de la sortida",
+      "chatShort": "Xat",
+      "leaveShort": "Surt",
+      "calendarShort": "Calendari",
+      "calendar": "Calendari: afegeix la sortida",
       "joined": "T'has apuntat a la sortida.",
       "left": "Has deixat la sortida."
     },

@@ -103,4 +103,14 @@ describe('glass colours', () => {
       });
     },
   );
+
+  // TG-868: «delete» is written in the danger colour, on the solid glass of the bar of actions.
+  it.each(['dia', 'posta', 'nit', 'vermell'] as const)(
+    '%s: the danger colour reads at 4.5:1 on the solid glass',
+    (name) => {
+      const { surface, state } = colors[name];
+
+      expect(contrast(hex(state.danger), hex(surface.glassSolid))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

@@ -97,9 +97,8 @@ describe('DirectConversationScreen, report (TG-80 criteris 1 i 3)', () => {
     await renderScreen([theirs]);
 
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+      screen.getByRole('button', { name: 'Denunciar', includeHiddenElements: true }),
     );
-    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Assetjament' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
@@ -135,7 +134,7 @@ describe('DirectConversationScreen, report (TG-80 criteris 1 i 3)', () => {
     expect(screen.getByText('Hola meu')).toBeOnTheScreen();
     expect(screen.getByText('Encara no enviat')).toBeOnTheScreen();
     expect(
-      screen.queryByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+      screen.queryByRole('button', { name: 'Denunciar', includeHiddenElements: true }),
     ).toBeNull();
   });
 
@@ -143,7 +142,7 @@ describe('DirectConversationScreen, report (TG-80 criteris 1 i 3)', () => {
     await renderScreen([mine, theirs]);
 
     expect(
-      screen.getAllByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+      screen.getAllByRole('button', { name: 'Denunciar', includeHiddenElements: true }),
     ).toHaveLength(1);
   });
 });

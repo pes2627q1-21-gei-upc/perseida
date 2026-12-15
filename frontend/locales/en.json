@@ -47,7 +47,8 @@
     "dialog": {
       "close": "Close",
       "share": "Share",
-      "shareHint": "Share the achievement \"{{name}}\""
+      "shareHint": "Share the achievement \"{{name}}\"",
+      "copied": "Text copied to the clipboard."
     },
     "empty": "There are no achievements in this category yet.",
     "gallery": {
@@ -1134,9 +1135,7 @@
       "title": "Report this content"
     },
     "menu": {
-      "close": "Close menu",
-      "report": "Report",
-      "trigger": "More actions"
+      "report": "Report"
     },
     "sent": "Report sent. Thank you."
   },
@@ -1158,14 +1157,17 @@
       "unknownAuthor": "A Perseida user",
       "start": "Start",
       "end": "End",
-      "place": "Venue",
       "where": "Place",
       "event": "Event",
       "edit": "Edit",
       "delete": "Delete",
       "join": "Join",
       "leave": "Leave the outing",
-      "chat": "Outing chat",
+      "chat": "Chat of the outing",
+      "chatShort": "Chat",
+      "leaveShort": "Leave",
+      "calendarShort": "Calendar",
+      "calendar": "Calendar: add the outing",
       "joined": "You joined the outing.",
       "left": "You left the outing."
     },

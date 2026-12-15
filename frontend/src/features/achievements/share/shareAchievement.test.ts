@@ -113,4 +113,55 @@ describe('shareAchievement (TG-59 #579)', () => {
       }),
     ).resolves.toBeUndefined();
   });
+  describe('TG-930 the browser without a share menu (navigator.share)', () => {
+    const notSupported = () =>
+      jest
+        .spyOn(Share, 'share')
+        .mockRejectedValue(new Error('Share is not supported in this browser'));
+    const withClipboard = (writeText: jest.Mock) =>
+      Object.defineProperty(globalThis.navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+    afterEach(() => {
+      Reflect.deleteProperty(globalThis.navigator, 'clipboard');
+    });
+
+    it('copies the text to the clipboard and says it was copied', async () => {
+      notSupported();
+      const writeText = jest.fn(async () => undefined);
+      withClipboard(writeText);
+
+      await expect(shareAchievement('Lluna plena', i18n.t)).resolves.toBe('copied');
+
+      expect(writeText).toHaveBeenCalledWith('He desbloquejat "Lluna plena" a Perseida!');
+    });
+
+    it('does not count a copy as a share', async () => {
+      notSupported();
+      withClipboard(jest.fn(async () => undefined));
+      const record = jest.fn(async () => undefined);
+
+      await shareAchievement('Lluna plena', i18n.t, record);
+
+      expect(record).not.toHaveBeenCalled();
+    });
+
+    it('is still SHARE_FAILED when there is no clipboard either', async () => {
+      notSupported();
+
+      await expect(shareAchievement('Lluna plena', i18n.t)).rejects.toMatchObject({
+        code: 'SHARE_FAILED',
+      });
+    });
+
+    it('is SHARE_FAILED when the clipboard refuses the text', async () => {
+      notSupported();
+      withClipboard(jest.fn(async () => Promise.reject(new Error('denied'))));
+
+      await expect(shareAchievement('Lluna plena', i18n.t)).rejects.toMatchObject({
+        code: 'SHARE_FAILED',
+      });
+    });
+  });
 });
