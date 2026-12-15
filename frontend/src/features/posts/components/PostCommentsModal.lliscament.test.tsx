@@ -154,6 +154,12 @@ describe('PostCommentsModal accessible close (TG-940)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('hides the dimmed area from screen readers: the escape action is its alternative', async () => {
+    await renderModal();
+
+    expect(screen.queryByTestId(BACKDROP)).toBeNull();
+  });
+
   it('closes when the dimmed area outside the sheet is tapped on a narrow screen', async () => {
     const { onClose } = await renderModal();
 

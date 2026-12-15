@@ -23,7 +23,9 @@ jest.mock('react-native-reanimated', () => ({
 }));
 
 // The Modal the shell renders, so the test can read the props it was given.
-const mockModal: { props: { animationType?: string } } = { props: {} };
+const mockModal: {
+  props: { animationType?: string; transparent?: boolean; onRequestClose?: unknown };
+} = { props: {} };
 jest.mock('react-native/Libraries/Modal/Modal', () => {
   const React = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -99,5 +101,31 @@ describe('FeedModalShell adaptive layout (TG-940)', () => {
     await renderShell();
 
     expect(modalAnimation()).toBe('slide');
+  });
+
+  it('marks the sheet as the modal view on both layouts, so the rest of the screen is hidden', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+    expect(screen.getByTestId('feed-sheet').props.accessibilityViewIsModal).toBe(true);
+
+    mockScreen.wide = true;
+    await renderShell();
+    expect(screen.getByTestId('feed-sheet').props.accessibilityViewIsModal).toBe(true);
+  });
+
+  it('gives the Modal a transparent view and a back-button handler', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+
+    expect(mockModal.props.transparent).toBe(true);
+    expect(typeof mockModal.props.onRequestClose).toBe('function');
+  });
+
+  it('does not animate the card on a wide screen with reduced motion, as a fade is still motion', async () => {
+    mockScreen.wide = true;
+    mockMotion.reduced = true;
+    await renderShell();
+
+    expect(modalAnimation()).toBe('none');
   });
 });
