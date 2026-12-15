@@ -28,6 +28,7 @@ describe('ThemeModeCard (TG-947)', () => {
   it('is a radio group named «Tema» with Clar, Fosc and Sistema', async () => {
     await render(<ThemeModeCard />);
 
+    expect(screen.getByText('Tema')).toBeOnTheScreen();
     expect(screen.getByLabelText('Tema').props.accessibilityRole).toBe('radiogroup');
     expect(screen.getByRole('radio', { name: 'Clar' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Fosc' })).toBeOnTheScreen();
@@ -69,6 +70,7 @@ describe('ThemeModeCard (TG-947)', () => {
     await i18n.changeLanguage(lng);
     await render(<ThemeModeCard />);
 
+    expect(screen.getByText(title)).toBeOnTheScreen();
     expect(screen.getByLabelText(title).props.accessibilityRole).toBe('radiogroup');
     for (const name of [light, dark, system]) {
       expect(screen.getByRole('radio', { name })).toBeOnTheScreen();

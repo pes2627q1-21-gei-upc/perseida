@@ -1,4 +1,6 @@
 import type * as ThemeStorage from './themeStorage';
+// A static import, so Stryker's related-tests run (findRelatedTests) knows this test covers it.
+import * as WebThemeStorage from './themeStorage.web';
 
 function fakeStorage() {
   const data = new Map<string, string>();
@@ -18,7 +20,7 @@ function setLocalStorage(value: unknown) {
 }
 
 function loadModule(): typeof ThemeStorage {
-  return jest.requireActual<typeof ThemeStorage>('./themeStorage.web');
+  return WebThemeStorage satisfies typeof ThemeStorage;
 }
 
 let local: ReturnType<typeof fakeStorage>;
