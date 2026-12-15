@@ -42,7 +42,7 @@ Implementar el pla aprovat de TG-924: servir fotos desades per l'API E2E al gate
 - Prova negativa: amb la ruta `/media/` temporalment desactivada, la foto retorna 404 i `/api/health` retorna 200. Restaurada la ruta, la mateixa foto torna a retornar 200 sense republicar. S'ha eliminat el fitxer de prova de gateway.
 - Al Pixel 10 Pro, quatre fotos sintètiques (vertical, horitzontal, quadrada i molt allargada) s'han publicat al feed amb `POST` 201; els fitxers han respost `GET` 200 i mantenen orientació i proporció. La foto molt allargada queda limitada a 320 dp d'alçada.
 - Des de la vista de l'esdeveniment seeded, s'han publicat fotos sintètiques vertical, horitzontal i quadrada (`POST` 201); la llista s'ha recarregat (`GET` 200) i les tres fotos s'han vist amb la proporció correcta, sense retallar ni desbordar.
-- Reobertes les pantalles del feed i de l'esdeveniment, les imatges continuen carregant-se des de `/media/` sense tornar-les a publicar.
+- En reobrir el feed i després de cada recàrrega de la llista de l'esdeveniment, les imatges s'han carregat des de `/media/` sense tornar-les a publicar.
 - No s'ha canviat `stay_on_while_plugged_in`: el valor inicial i final és `15`.
 - `git diff --check`: correcte.
 
@@ -58,10 +58,10 @@ Implementar el pla aprovat de TG-924: servir fotos desades per l'API E2E al gate
 ## Pendent / següents passos
 
 - Netejats el Compose E2E i el seu volum, els volums i la imatge temporals de Docker, l'APK, les imatges locals i les fotos sintètiques del Pixel. S'ha desinstal·lat l'APK E2E i eliminat `adb reverse`; l'ajust del dispositiu continua a `15`.
-- La PR #337 apunta a `develop` i continua en draft mentre acaba la CI del nou test d'integració; després, només quedarà pendent la revisió d'una altra persona. Les subtasques i TG-924 es tanquen després de la revisió i integració.
+- La PR #337 apunta a `develop`, és Ready for review i totes les comprovacions de CI/Sonar han passat. Només queda pendent l'aprovació d'una altra persona; les subtasques i TG-924 es tanquen després de la revisió i integració.
 
 ## US de Taiga
 
 - TG-924 — `Ready for test`.
 - Subtasques TG-925, TG-926, TG-927 i TG-928 — `Ready for test`.
-- PR #337 — draft durant la CI; assignada a l'autora, amb els cinc reviewers habituals i etiquetes `bug`, `enhancement` i `documentation`.
+- PR #337 — Ready for review; assignada a Oriol Orbea Suari, amb els cinc reviewers habituals i etiquetes `bug`, `enhancement` i `documentation`.
