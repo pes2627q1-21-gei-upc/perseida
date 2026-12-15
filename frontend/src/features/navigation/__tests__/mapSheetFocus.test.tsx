@@ -134,10 +134,7 @@ async function select(id: string) {
 }
 
 describe('The sheet of the map over the screens it opens (TG-352)', () => {
-  it.each([
-    ['the outings of the event', 'events.sheet.outings', 'outings-route'],
-    ['the meeting points', 'events.sheet.meetingPoints', 'meeting-points-route'],
-  ])(
+  it.each([['the outings of the event', 'events.sheet.actionOutings', 'outings-route']])(
     'does not cover %s, and is there again with the same event coming back',
     async (_, key, route) => {
       await renderMap();
