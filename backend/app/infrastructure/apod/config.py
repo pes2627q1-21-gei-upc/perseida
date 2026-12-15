@@ -51,8 +51,10 @@ class TranslatorSettings(BaseSettings):
     # Plain HTTP inside the Compose network, like the moderation service.
     libretranslate_url: str | None = None
     libretranslate_api_key: SecretStr | None = None
+    # Well under the 10 s the app waits: a slow translator still leaves time to
+    # answer in English (review of #329).
     libretranslate_timeout_seconds: float = Field(
-        default=10.0, gt=0, allow_inf_nan=False
+        default=4.0, gt=0, allow_inf_nan=False
     )
 
     @field_validator("libretranslate_url")

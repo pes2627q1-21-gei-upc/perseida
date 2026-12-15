@@ -137,6 +137,9 @@ services:
     networks:
       - gateway
       - internal
+    # La VM només té 1 CPU: mitja per a la traducció i la resta per a l'API. Amb la cache de
+    # 30 dies, només tradueix un APOD per idioma i dia.
+    cpus: "0.5"
     mem_limit: 1500m
     healthcheck:
       test: ["CMD-SHELL", "./venv/bin/python scripts/healthcheck.py"]
