@@ -262,6 +262,7 @@ Privats, amb sessió (401, 403 i 503 com `GET /api/users/me`). Només subscripto
 
 | Endpoint | Què fa |
 |---|---|
+| `POST /api/chat/images` | Puja la foto d'un missatge de xat (TG-949, [[0053-fotos-als-xats|ADR-0053]]): `multipart/form-data` amb `image` (JPEG, PNG o WebP, 5 MB); 201 `{image, image_url}`; `413 IMAGE_TOO_LARGE`, `422 INVALID_IMAGE`, `429 RATE_LIMITED`, `503 MEDIA_UNAVAILABLE`. La referència va al camp `image` del frame `message` o `dm.send` |
 | `GET /api/chat/rooms` | Sales dels esdeveniments subscrits i, des de TG-668, de les sortides on es participa, amb el darrer missatge. `ChatRoomResponse` porta `kind` (`event` o `outing`) i `outing_id`, i `event_id` pot ser `null` (canvi de contracte) |
 | `PUT /api/outings/{outing_id}/chat/room` | Obre (o crea) la sala d'una sortida; idempotent, 200. `403 FORBIDDEN` si no s'hi participa; `404 OUTING_NOT_FOUND` |
 | `GET /api/outings/{outing_id}/chat/messages` | Historial paginat d'una sortida (`before`, `limit` 1 a 50); cal participar-hi. Mateixos 422 que el d'esdeveniment |
@@ -307,7 +308,7 @@ L'autora pot saber si el seu contingut s'està avaluant o està en revisió. Dec
 
 **REST.** `moderation_status` (`pending`, `in_review` o `approved`) és obligatori a:
 
-- `ChatMessageResponse`: historials del xat d'esdeveniment i de sortida i darrer missatge de `GET /api/chat/rooms`.
+- `ChatMessageResponse` i `DirectMessageResponse` porten `image_url` (TG-949; `null` sense foto o si el missatge és ocult). `ChatMessageResponse`: historials del xat d'esdeveniment i de sortida i darrer missatge de `GET /api/chat/rooms`.
 - `DirectMessageResponse`: historial del directe.
 - `PostResponse`: `POST`, llistat i `PATCH` de publicacions.
 
