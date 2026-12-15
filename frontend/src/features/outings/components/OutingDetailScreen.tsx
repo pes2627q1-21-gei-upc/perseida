@@ -16,7 +16,7 @@ import { OutingDetail } from './OutingDetail';
 import { OutingsFrame, ScrollColumn } from './OutingsFrame';
 import { OutingsStatus } from './OutingsStatus';
 
-/** What went wrong deleting: announced as an alert under the outing, which stays. */
+/** What went wrong with an action: announced as an alert under the outing, which stays. */
 interface Failure {
   code: string;
   retryable: boolean;
@@ -50,6 +50,8 @@ export function OutingDetailScreen({ id }: { id: string }) {
   const [notice, setNotice] = useState<'joined' | 'left' | null>(null);
   const noticeText = notice ? t(`outings.detail.${notice}`) : undefined;
   useAnnounceOnIos(noticeText);
+  const failureText = failure ? errorMessage(t, failure.code, failure.retryable) : undefined;
+  useAnnounceOnIos(failureText);
   const isAuthor = Boolean(outing.data && me.data && me.data.id === outing.data.author.id);
 
   // Only once it is known who is looking: the author must never be offered to report their own.
@@ -139,12 +141,13 @@ export function OutingDetailScreen({ id }: { id: string }) {
                 {reportableId ? (
                   <ContentMenu contentType="outing" contentId={reportableId} />
                 ) : null}
-                {failure ? (
+                {failureText ? (
                   <Text
                     accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
                     style={[typography.body, { color: colors.state.danger }]}
                   >
-                    {errorMessage(t, failure.code, failure.retryable)}
+                    {failureText}
                   </Text>
                 ) : null}
               </View>
