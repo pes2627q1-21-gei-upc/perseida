@@ -228,11 +228,10 @@ describe('PostItem', () => {
 });
 
 describe('PostItem, report (TG-80 criteris 1 i 3)', () => {
-  it('offers «Més accions» on the post of someone else and reports it as a post', async () => {
+  it('offers «Denunciar» on the post of someone else and reports it as a post', async () => {
     const post = makePost(1);
     await renderItem(post, false);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Més accions' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     expect(screen.getByRole('header', { name: 'Denuncia aquest contingut' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('radio', { name: 'Contingut ofensiu' }));
@@ -252,7 +251,7 @@ describe('PostItem, report (TG-80 criteris 1 i 3)', () => {
   it('offers no way to report the own post of the person', async () => {
     await renderItem(makePost(1), true);
 
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
   });
 });

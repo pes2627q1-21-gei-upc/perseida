@@ -131,7 +131,7 @@ describe('EventPosts', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Edita' })).toHaveLength(2));
   });
 
-  it('offers «Més accions» only on the posts of others once the session owner is known (TG-80 criteri 3)', async () => {
+  it('offers «Denunciar» only on the posts of others once the session owner is known (TG-80 criteri 3)', async () => {
     mockApi(() =>
       jsonResponse({
         items: [makePost(2, { author: OTHER, text: 'De Bru' }), makePost(1)],
@@ -142,25 +142,25 @@ describe('EventPosts', () => {
 
     expect(await screen.findByText('De Bru')).toBeTruthy();
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Edita' })).toHaveLength(1));
-    expect(screen.getAllByRole('button', { name: 'Més accions' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Denunciar' })).toHaveLength(1);
   });
 
-  it('offers no «Més accions» while the session owner is not known yet (TG-80 criteri 3)', async () => {
+  it('offers no «Denunciar» while the session owner is not known yet (TG-80 criteri 3)', async () => {
     mockApiWithMe(() => pending.neverAnswered());
     await renderPosts();
 
     await screen.findByTestId('event-posts-list');
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edita' })).toBeNull();
   });
 
-  it('offers no «Més accions» when the session owner could not be loaded (TG-80 criteri 3)', async () => {
+  it('offers no «Denunciar» when the session owner could not be loaded (TG-80 criteri 3)', async () => {
     mockApiWithMe(() => problemResponse(503, 'SERVICE_UNAVAILABLE'));
     await renderPosts();
 
     await screen.findByTestId('event-posts-list');
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
   });
 
   it('keeps the posts and warns when the next page fails, without the full retry', async () => {

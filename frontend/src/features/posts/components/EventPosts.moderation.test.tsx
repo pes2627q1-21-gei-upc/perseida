@@ -182,7 +182,7 @@ describe('tg81 EventPosts: the connection only while a post of hers waits (TG-81
     async (status) => {
       mockApi(() => status, { author: PAU });
       await renderPosts();
-      expect(await screen.findByRole('button', { name: 'Més accions' })).toBeTruthy();
+      expect(await screen.findByRole('button', { name: 'Denunciar' })).toBeTruthy();
 
       expect(mockSocket.uses).toBe(0);
       expect(mockSocket.listeners.size).toBe(0);

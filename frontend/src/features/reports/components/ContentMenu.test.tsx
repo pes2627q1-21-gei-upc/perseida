@@ -23,13 +23,13 @@ async function renderMenu() {
   );
 }
 
+/** The only button of the component: «Denunciar», with a flag, which opens the dialog (TG-929). */
 function trigger() {
-  return screen.getByRole('button', { name: 'Més accions' });
+  return screen.getByRole('button', { name: 'Denunciar' });
 }
 
 async function openReportDialog() {
   await fireEvent.press(trigger());
-  await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
 }
 
 beforeEach(() => {
@@ -43,56 +43,48 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('ContentMenu (TG-80 criteri 1)', () => {
-  it('is a discreet button named «Més accions» and shows no option yet', async () => {
+describe('ContentMenu (TG-80 criteri 1, TG-929)', () => {
+  it('is no longer a menu: a single button «Denunciar» with the flag and its label', async () => {
     await renderMenu();
 
     expect(trigger()).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
+    expect(screen.getByText('Denunciar')).toBeOnTheScreen();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Més accions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tanca el menú' })).toBeNull();
     expect(screen.queryByTestId('confirm-dialog')).toBeNull();
   });
 
-  it('the button is a comfortable touch target (WCAG 2.5.8)', async () => {
+  it('the button is a touch target of at least 44 pt (WCAG 2.5.8)', async () => {
     await renderMenu();
 
     const style = StyleSheet.flatten(trigger().props.style);
-    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+    expect(style.minHeight).toBeGreaterThanOrEqual(44);
+    expect(style.minWidth).toBeGreaterThanOrEqual(44);
   });
 
-  it('the button says whether the menu is open (WCAG 4.1.2)', async () => {
+  it('is aligned to the right of its container', async () => {
     await renderMenu();
 
-    expect(trigger()).toBeCollapsed();
+    let node: ReturnType<typeof trigger> | null = trigger();
+    let aligned = false;
+    while (node) {
+      if (StyleSheet.flatten(node.props.style)?.alignSelf === 'flex-end') aligned = true;
+      node = node.parent;
+    }
+    expect(aligned).toBe(true);
+  });
+
+  it('does not say it is expanded: there is nothing to expand', async () => {
+    await renderMenu();
+
+    expect(trigger().props.accessibilityState?.expanded).toBeUndefined();
+  });
+
+  it('«Denunciar» opens the report dialog at once, with no panel in between', async () => {
+    await renderMenu();
+
     await fireEvent.press(trigger());
-    expect(trigger()).toBeExpanded();
-    await fireEvent.press(screen.getByRole('button', { name: 'Tanca el menú' }));
-    expect(trigger()).toBeCollapsed();
-  });
-
-  it('opens a small menu with the only option «Denunciar»', async () => {
-    await renderMenu();
-
-    await fireEvent.press(trigger());
-
-    expect(screen.getByRole('button', { name: 'Denunciar' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Tanca el menú' })).toBeOnTheScreen();
-  });
-
-  it('closes the menu with «Tanca el menú» and opens no dialog', async () => {
-    await renderMenu();
-    await fireEvent.press(trigger());
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Tanca el menú' }));
-
-    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
-    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
-    expect(trigger()).toBeOnTheScreen();
-  });
-
-  it('«Denunciar» opens the report dialog and the menu goes away', async () => {
-    await renderMenu();
-
-    await openReportDialog();
 
     expect(screen.getByRole('header', { name: 'Denuncia aquest contingut' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Tanca el menú' })).toBeNull();
@@ -114,7 +106,7 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
       contentId: CONTENT_ID,
       reason: 'spam',
     });
-    // The dialog is gone: the confirmation lives in the menu, which is still there, as a live region.
+    // The dialog is gone: the confirmation lives next to the button, which is still there, as a live region.
     expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
     expect(trigger()).toBeOnTheScreen();
   });
@@ -161,18 +153,31 @@ describe('ContentMenu (TG-80 criteri 1)', () => {
     expect(screen.queryByText('Denúncia enviada. Gràcies.')).toBeNull();
   });
 
-  it('after a new try the old confirmation is gone', async () => {
-    await renderMenu();
-    await openReportDialog();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
-    await fireEvent.press(
-      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+  it('hides the button from the screen reader, but not from the screen, when hiddenFromScreenReader is set', async () => {
+    await render(
+      <QueryClientProvider client={client}>
+        <ContentMenu contentType="outing" contentId={CONTENT_ID} hiddenFromScreenReader />
+      </QueryClientProvider>,
     );
-    await screen.findByText('Denúncia enviada. Gràcies.');
 
-    await fireEvent.press(trigger());
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Denunciar', includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+  });
 
-    expect(screen.queryByText('Denúncia enviada. Gràcies.')).toBeNull();
+  it('opens the dialog when asked from outside (reportRequest grows), once', async () => {
+    const menu = (request: number) => (
+      <QueryClientProvider client={client}>
+        <ContentMenu contentType="outing" contentId={CONTENT_ID} reportRequest={request} />
+      </QueryClientProvider>
+    );
+    const view = await render(menu(0));
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+
+    await view.rerender(menu(1));
+
+    expect(screen.getByRole('header', { name: 'Denuncia aquest contingut' })).toBeOnTheScreen();
   });
 });
 
@@ -204,7 +209,6 @@ describe('ContentMenu, after the report is sent (TG-80 criteri 1)', () => {
     );
     const view = await render(menu(0));
     await fireEvent.press(trigger());
-    await fireEvent.press(screen.getByRole('button', { name: 'Denunciar' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
     await fireEvent.press(
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
@@ -216,16 +220,5 @@ describe('ContentMenu, after the report is sent (TG-80 criteri 1)', () => {
 
     expect(screen.queryByTestId('confirm-dialog')).toBeNull();
     expect(screen.getByText('Denúncia enviada. Gràcies.')).toBeOnTheScreen();
-  });
-
-  it('never shows the option «Denunciar» together with the confirmation', async () => {
-    await renderMenu();
-    await sendReport();
-
-    await fireEvent.press(trigger());
-
-    const confirmation = screen.queryByText('Denúncia enviada. Gràcies.');
-    const option = screen.queryByRole('button', { name: 'Denunciar' });
-    expect(confirmation !== null && option !== null).toBe(false);
   });
 });
