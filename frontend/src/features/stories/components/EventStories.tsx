@@ -1,19 +1,19 @@
 import { Plus } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
-import { authorName } from '../../posts/authorName';
-import { mediaUrl, pickPostImage } from '../../posts/postImage';
+import { pickPostImage } from '../../posts/postImage';
 import type { Story } from '../api/stories';
 import { useSeenStories } from '../hooks/useSeenStories';
 import { useCreateStory, useEventStories } from '../hooks/useStories';
-import { BUBBLE_SIZE, StoryBubble } from './StoryBubble';
+import { StoryPhotoBubble } from './StoryPhotoBubble';
+import { StoryBubble } from './StoryBubble';
 import { StoryViewer } from './StoryViewer';
 
 /**
@@ -56,34 +56,6 @@ export function EventStories({ eventId }: { eventId: string }) {
   useAnnounceOnIos(listError);
   const textStyle = [typography.body, { color: colors.text.primary }];
 
-  const bubble = (story: Story) => {
-    const author = authorName(story.author, t);
-    const reviewing = story.status !== 'approved';
-    const unseen = seen !== undefined && !seen.has(story.id);
-    let label = t('stories.row.photo', { author });
-    if (reviewing) label = t('stories.row.photoInReview', { label });
-    if (unseen) label = t('stories.row.photoUnseen', { label });
-    return (
-      <StoryBubble
-        key={story.id}
-        caption={reviewing ? t('stories.row.inReview') : author}
-        accessibilityLabel={label}
-        ring={unseen}
-        ringTestID={`story-ring-${story.id}`}
-        onPress={() => {
-          setOpen(story);
-          void markSeen(story.id);
-        }}
-      >
-        <Image
-          testID={`story-image-${story.id}`}
-          source={{ uri: mediaUrl(story.image_url) }}
-          style={styles.photo}
-        />
-      </StoryBubble>
-    );
-  };
-
   return (
     <View style={{ gap: spacing.sm }}>
       <Text accessibilityRole="header" style={[typography.title, { color: colors.text.primary }]}>
@@ -107,7 +79,15 @@ export function EventStories({ eventId }: { eventId: string }) {
             <Plus size={iconSizes.lg} color={colors.text.primary} weight="bold" />
           )}
         </StoryBubble>
-        {stories.data?.map(bubble)}
+        {stories.data?.map((story) => (
+          <StoryPhotoBubble
+            key={story.id}
+            story={story}
+            seen={seen}
+            markSeen={markSeen}
+            onOpen={setOpen}
+          />
+        ))}
       </ScrollView>
 
       {stories.isPending && (
@@ -165,9 +145,3 @@ export function EventStories({ eventId }: { eventId: string }) {
     </View>
   );
 }
-
-// Visual styles, not mutated.
-// Stryker disable all
-const styles = StyleSheet.create({
-  photo: { width: BUBBLE_SIZE, height: BUBBLE_SIZE },
-});
