@@ -148,6 +148,7 @@ describe('LocationField', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Tria aquest lloc' }));
 
       expect(mockMapProps.selectedLocation).toEqual({ latitude: 41.39, longitude: 2.17 });
+      expect(mockMapProps.start).toMatchObject({ latitude: 41.39, longitude: 2.17, zoom: 12 });
     });
 
     it('are filled when the location of the device is used', async () => {

@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react-native';
 
-import { colors } from '../../../shared/theme';
+import { colors, duration, touch } from '../../../shared/theme';
 import { BASE_MAP_ATTRIBUTION, BASE_MAP_TILES } from '../../../shared/map/mapTiles';
 import { LocationMap } from './LocationMap.web';
 
 const mockSetView = jest.fn();
+const mockDivIcon = jest.fn((options: Record<string, unknown>) => options);
+let mockReduceMotion = false;
 let mockHandlers: { moveend?: () => void } = {};
 const mockMap = {
   setView: mockSetView,
@@ -31,7 +33,10 @@ jest.mock('react-leaflet', () => {
   };
 });
 jest.mock('leaflet', () => ({
-  divIcon: (options: Record<string, unknown>) => options,
+  divIcon: (options: Record<string, unknown>) => mockDivIcon(options),
+}));
+jest.mock('../../../shared/ui/useCalmMotion', () => ({
+  useCalmMotion: () => mockReduceMotion,
 }));
 jest.mock('leaflet/dist/leaflet.css', () => ({}), { virtual: true });
 
@@ -40,6 +45,8 @@ const START = { latitude: 41.4, longitude: 2.1, zoom: 8 };
 
 afterEach(() => {
   mockSetView.mockClear();
+  mockDivIcon.mockClear();
+  mockReduceMotion = false;
   mockHandlers = {};
 });
 
@@ -70,7 +77,42 @@ describe('LocationMap (web)', () => {
     };
     await render(<LocationMap {...props} />);
 
-    expect(screen.getByTestId('marker').props.position).toEqual([41.39, 2.17]);
+    expect(screen.getByTestId('marker').props).toMatchObject({
+      position: [41.39, 2.17],
+      interactive: false,
+      keyboard: false,
+      icon: {
+        className: 'pm-location-marker',
+        html: expect.stringContaining('pm-location-pin__core'),
+        iconSize: [touch.min, touch.min],
+        iconAnchor: [touch.min / 2, touch.min * 0.8],
+      },
+    });
+    expect(screen.getByTestId('marker').props.icon.html).toContain(
+      `animation: pm-location-pin-enter ${duration.base}ms`,
+    );
+  });
+
+  it('does not build a marker icon before a location is selected', async () => {
+    await render(<LocationMap start={START} label={LABEL} onCameraChange={jest.fn()} />);
+
+    expect(mockDivIcon).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('marker')).toBeNull();
+  });
+
+  it('keeps the web pin still when reduced motion is enabled', async () => {
+    mockReduceMotion = true;
+    await render(
+      <LocationMap
+        start={START}
+        label={LABEL}
+        onCameraChange={jest.fn()}
+        selectedLocation={{ latitude: 41.39, longitude: 2.17 }}
+      />,
+    );
+
+    expect(screen.getByTestId('marker').props.icon.html).toContain('animation: none;');
+    expect(screen.getByTestId('marker').props.icon.html).not.toContain('pm-location-pin-enter');
   });
 
   it('labels the map region for screen readers', async () => {

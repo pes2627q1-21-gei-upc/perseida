@@ -3,13 +3,16 @@ import {
   LEAFLET_CSS_SRI,
   LEAFLET_JS,
   LEAFLET_JS_SRI,
+  scriptJson,
 } from '../../../shared/map/leaflet';
 import {
   BASE_MAP_MAX_ZOOM,
   BASE_MAP_TILES,
   MAP_ATTRIBUTION_PREFIX,
 } from '../../../shared/map/mapTiles';
+import { touch } from '../../../shared/theme';
 import { buildPickerHtml } from './pickerHtml';
+import { selectedLocationMarkerHtml } from './selectedLocationMarker';
 
 const CAMERA = { latitude: 41.4, longitude: 2.1, zoom: 8 };
 const ZOOM = { zoomIn: 'Apropa', zoomOut: 'Allunya' };
@@ -68,7 +71,13 @@ describe('buildPickerHtml', () => {
       reduceMotion: false,
     };
 
-    expect(buildPickerHtml(input)).toContain('L.marker([41.39,2.17]');
+    const html = buildPickerHtml(input);
+    expect(html).toContain('L.marker([41.39,2.17]');
+    expect(html).toContain(`html: ${scriptJson(selectedLocationMarkerHtml)}`);
+    expect(html).toContain(`iconSize: [${touch.min}, ${touch.min}]`);
+    expect(html).toContain(`iconAnchor: [${touch.min / 2}, ${touch.min * 0.8}]`);
+    expect(html).toContain('interactive: false');
+    expect(html).toContain('keyboard: false');
   });
 
   it('leaves the selected pin still when the system asks for reduced motion', () => {
