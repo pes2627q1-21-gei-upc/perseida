@@ -14,6 +14,32 @@ const CLOSE = 'Tanca';
 const mockScreen = { wide: false };
 jest.mock('../../events/useIsWide', () => ({ useIsWide: () => mockScreen.wide }));
 
+// The system's reduced-motion setting: the sheet appears at once instead of sliding up.
+const mockMotion = { reduced: false };
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../../../__mocks__/react-native-reanimated'),
+  useReducedMotion: () => mockMotion.reduced,
+}));
+
+// The Modal the shell renders, so the test can read the props it was given.
+const mockModal: { props: { animationType?: string } } = { props: {} };
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const React = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: (props: { visible?: boolean; children?: unknown; animationType?: string }) => {
+      mockModal.props = props;
+      return props.visible ? React.createElement(View, null, props.children) : null;
+    },
+  };
+});
+
+function modalAnimation() {
+  return mockModal.props.animationType;
+}
+
 async function renderShell(onClose = jest.fn()) {
   await render(
     <FeedModalShell title="Comentaris" closeLabel={CLOSE} onClose={onClose} adaptive>
@@ -29,6 +55,7 @@ beforeAll(() => {
 
 afterEach(() => {
   mockScreen.wide = false;
+  mockMotion.reduced = false;
 });
 
 describe('FeedModalShell adaptive layout (TG-940)', () => {
@@ -48,5 +75,29 @@ describe('FeedModalShell adaptive layout (TG-940)', () => {
     expect(screen.getByRole('button', { name: CLOSE })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: CLOSE }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes the narrow header as a heading with the title as its label', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+
+    const header = screen.getByTestId('feed-sheet-header');
+    expect(header.props.accessibilityRole).toBe('header');
+    expect(header.props.accessibilityLabel).toBe('Comentaris');
+  });
+
+  it('shows the narrow sheet without animation when the system asks for reduced motion', async () => {
+    mockScreen.wide = false;
+    mockMotion.reduced = true;
+    await renderShell();
+
+    expect(modalAnimation()).toBe('none');
+  });
+
+  it('slides the narrow sheet in when reduced motion is off', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+
+    expect(modalAnimation()).toBe('slide');
   });
 });

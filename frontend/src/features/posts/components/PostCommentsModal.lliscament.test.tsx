@@ -24,10 +24,15 @@ jest.mock('expo-secure-store', () => {
 
 const POST_ID = makePost(1).id;
 const OWN_USER_ID = '01a1bd9a-0000-7000-8000-0000000000aa';
+const SHEET = 'feed-comments-sheet';
 const HEADER = 'feed-sheet-header';
 const BACKDROP = 'feed-sheet-backdrop';
 const LIST = 'feed-comments-list';
 const SWIPE_DISTANCE = 240;
+
+// On a wide screen the sheet is a card: the swipe to dismiss does not apply.
+const mockWide = { wide: false };
+jest.mock('../../events/useIsWide', () => ({ useIsWide: () => mockWide.wide }));
 
 let client: QueryClient;
 let createPanResponder: jest.SpyInstance;
@@ -84,6 +89,17 @@ afterEach(() => {
 });
 
 describe('PostCommentsModal swipe to dismiss (TG-940)', () => {
+  afterEach(() => {
+    mockWide.wide = false;
+  });
+
+  it('does not attach the swipe to the card on a wide screen', async () => {
+    mockWide.wide = true;
+    await renderModal();
+
+    expect(screen.getByTestId(SHEET).props.onMoveShouldSetResponder).toBeUndefined();
+  });
+
   it('claims a deliberate downward drag while the list is at the top', async () => {
     await renderModal();
 
@@ -141,7 +157,9 @@ describe('PostCommentsModal accessible close (TG-940)', () => {
   it('closes when the dimmed area outside the sheet is tapped on a narrow screen', async () => {
     const { onClose } = await renderModal();
 
-    await fireEvent.press(screen.getByTestId(BACKDROP));
+    // The dimmed area is hidden from screen readers (the sheet is the modal view): the escape
+    // action covers them. Sighted users tap it, so the test reaches it as a user would.
+    await fireEvent.press(screen.getByTestId(BACKDROP, { includeHiddenElements: true }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
