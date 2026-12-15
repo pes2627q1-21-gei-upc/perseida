@@ -28,7 +28,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 
 **arquitectura/**: [[visio-general]], [[arquitectura-fisica]], [[backend-hexagonal]], [[frontend]], [[model-de-domini]], [[serveis-externs]], [[contracte-spotwise]], [[contracte-esdeveniments]], [[contracte-quiz]], [[contracte-zones-recomanades]]
 
-**arquitectura/components/**: [[api]], [[postgres]], [[redis]], [[nginx-proxy-manager]], [[moderation]], [[chat]]
+**arquitectura/components/**: [[api]], [[postgres]], [[redis]], [[nginx-proxy-manager]], [[moderation]], [[chat]], [[libretranslate]]
 
 **decisions/**
 - [[0001-monorepo-quatre-directoris|ADR-0001 Monorepo]]

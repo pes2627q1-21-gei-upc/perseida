@@ -2,8 +2,8 @@
 titol: "Serveis externs"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-02"
-us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54", "TG-75", "TG-55"]
+data: "2026-12-15"
+us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54", "TG-75", "TG-55", "TG-869"]
 font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [arquitectura, integracions, nasa, google, fcm, esdeveniments]
 ---
@@ -22,7 +22,7 @@ Serveis de tercers que Perseida no reimplementa. L'API els consulta des del back
 | Launch Library 2 (The Space Devs) | Llançaments de coets (esdeveniments `launch`) | API |
 | USNO (US Naval Observatory) | Eclipsis solars (esdeveniments `solar`) i les seves circumstàncies locals (TG-55) | API |
 | Spotwise (grup 21B) | Punts de trobada: biblioteques i cafeteries de Barcelona (TG-352) | API |
-| LibreTranslate (contenidor propi, opcional) | Traducció del títol i l'explicació de l'APOD (TG-869) | API |
+| LibreTranslate (contenidor propi, opcional, [[libretranslate]]) | Traducció del títol i l'explicació de l'APOD (TG-869) | API |
 
 ## NASA
 

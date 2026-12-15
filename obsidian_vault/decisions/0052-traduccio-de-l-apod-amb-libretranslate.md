@@ -26,6 +26,7 @@ Opcions valorades: Azure Translator, Google Cloud Translation, MyMemory i LibreT
 
 ## Conseqüències
 
-- Cal activar el perfil `translation` i posar `LIBRETRANSLATE_URL=http://libretranslate:5000` al servidor; fins llavors l'APOD continua en anglès.
-- El contenidor necessita memòria (límit de 1,5 GB) i baixa els models la primera vegada: per això també és a la xarxa `gateway`.
+- A producció s'activa amb les variables de GitHub `COMPOSE_PROFILES=translation` i `LIBRETRANSLATE_URL=http://libretranslate:5000`, opcionals al CD; fins llavors l'APOD continua en anglès. Vegeu [[libretranslate]].
+- El contenidor té límits de mitja CPU (la VM només en té una) i 1,5 GB, i baixa els models la primera vegada: per això també és a la xarxa `gateway`.
+- El client espera com a molt **4 s**, molt per sota dels 10 s de l'app: si el traductor va lent, l'app rep l'anglès a temps (review de la #329).
 - La qualitat de la traducció és la d'un model obert, inferior a la dels serveis comercials.

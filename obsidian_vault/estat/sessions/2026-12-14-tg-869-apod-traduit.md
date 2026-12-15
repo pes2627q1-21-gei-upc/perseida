@@ -22,6 +22,14 @@ Mostrar el títol i la descripció de l'APOD en català, castellà o anglès, am
 - Frontend: `getApodToday(lang)` i `useApodToday(lang)` amb una clau per idioma; la pantalla hi passa l'idioma de l'app.
 - Infra: servei `libretranslate` a `infra/docker-compose.yml` i variables comentades als `.env.example`.
 
+## Review de la #329 (raquelrubiosuarez, 15/12/2026)
+
+- **Activació a producció:** `COMPOSE_PROFILES`, `LIBRETRANSLATE_URL` i `LIBRETRANSLATE_TIMEOUT_SECONDS` són a `ENV_OPTIONAL` de `cd.yml`, documentades a `cd.yml` i `infra/.env.example`.
+- **Temps d'espera:** 4 s per defecte, per sota dels 10 s de l'app.
+- **CPU:** el contenidor té mitja CPU.
+- **Vault:** nota [[libretranslate]], `arquitectura-fisica.md`, la clau de [[redis]] i `serveis-externs.md`.
+- **Catàleg d'errors:** `APOD_TRANSLATION_UNAVAILABLE` (no arriba mai a la resposta).
+
 ## Pendent
 
-- Activar el perfil `translation` i `LIBRETRANSLATE_URL` al servidor (decisió de l'equip pels recursos).
+- Crear les variables `COMPOSE_PROFILES=translation` i `LIBRETRANSLATE_URL=http://libretranslate:5000` a GitHub perquè el CD l'activi.
