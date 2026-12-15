@@ -30,7 +30,7 @@ describe('MessageBubble, a message hidden by moderation (TG-740)', () => {
     await render(<MessageBubble item={hiddenItem()} />);
 
     expect(
-      screen.queryByRole('button', { name: 'Més accions', includeHiddenElements: true }),
+      screen.queryByRole('button', { name: 'Denunciar', includeHiddenElements: true }),
     ).toBeNull();
   });
 });

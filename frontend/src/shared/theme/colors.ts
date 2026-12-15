@@ -15,6 +15,8 @@ export interface ThemeColors {
     onGlass: string;
     glassSolid: string;
     glassBorder: string;
+    /** Tinted glass of a panel that invites to create, to stand out from the cards (TG-868). */
+    glassAction: string;
     scrim: string;
   };
   text: { primary: string; secondary: string };
@@ -73,6 +75,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(255,255,255,0.78)',
       glassSolid: '#F4FBFE',
       glassBorder: 'rgba(255,255,255,0.65)',
+      glassAction: 'rgba(120,200,240,0.75)',
       scrim: 'rgba(2,5,16,0.55)',
     },
     text: { primary: '#10223F', secondary: '#3A4F6E' },
@@ -116,6 +119,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(10,20,48,0.62)',
       glassSolid: '#1B2350',
       glassBorder: 'rgba(255,255,255,0.28)',
+      glassAction: 'rgba(20,56,120,0.72)',
       scrim: 'rgba(2,5,16,0.55)',
     },
     text: { primary: '#EAF4FF', secondary: '#B4C6E6' },
@@ -159,6 +163,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(255,255,255,0.12)',
       glassSolid: '#22305F',
       glassBorder: 'rgba(255,255,255,0.28)',
+      glassAction: 'rgba(20,64,128,0.80)',
       scrim: 'rgba(2,5,16,0.55)',
     },
     text: { primary: '#EAF4FF', secondary: '#B4C6E6' },
@@ -203,6 +208,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(255,107,94,0.10)',
       glassSolid: '#3A141A',
       glassBorder: 'rgba(255,140,125,0.30)',
+      glassAction: 'rgba(70,12,16,0.80)',
       scrim: 'rgba(16,0,0,0.6)',
     },
     text: { primary: '#FFB3A7', secondary: '#E08A7E' },

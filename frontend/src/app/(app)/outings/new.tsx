@@ -4,6 +4,6 @@ import { NewOutingScreen } from '../../../features/outings/components/NewOutingS
 
 /** `/outings/new`, linked to an event with `?eventId=` (TG-629). */
 export default function NewOutingRoute() {
-  const { eventId } = useLocalSearchParams<{ eventId?: string }>();
-  return <NewOutingScreen eventId={eventId} />;
+  const { eventId, openedAt } = useLocalSearchParams<{ eventId?: string; openedAt?: string }>();
+  return <NewOutingScreen eventId={eventId} openedAt={openedAt} />;
 }

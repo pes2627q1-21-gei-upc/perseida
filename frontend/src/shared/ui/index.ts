@@ -1,3 +1,4 @@
+export { ActionIconButton } from './ActionIconButton';
 export { Avatar } from './Avatar';
 export { GelButton } from './GelButton';
 export { GelChip } from './GelChip';

@@ -47,7 +47,8 @@
     "dialog": {
       "close": "Tancar",
       "share": "Compartir",
-      "shareHint": "Comparteix la fita \"{{name}}\""
+      "shareHint": "Comparteix la fita \"{{name}}\"",
+      "copied": "Text copiat al porta-retalls."
     },
     "empty": "Encara no hi ha fites en aquesta categoria.",
     "gallery": {
@@ -472,6 +473,10 @@
     "WEATHER_UNAVAILABLE": "Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona.",
     "ASTEROID_NOT_FOUND": "No hem trobat aquest asteroide.",
     "ASTEROID_DATA_UNAVAILABLE": "Ara no podem consultar els asteroides. Torna-ho a provar d'aquí a una estona.",
+    "COMMENT_FORBIDDEN": "Només qui ha escrit aquest comentari el pot esborrar.",
+    "COMMENT_NOT_FOUND": "Aquest comentari ja no existeix.",
+    "COMMENT_TEXT_EMPTY": "Escriu alguna cosa abans de comentar.",
+    "COMMENT_TEXT_TOO_LONG": "El comentari pot tenir com a màxim 500 caràcters.",
     "POST_FORBIDDEN": "Només qui ha escrit aquesta publicació la pot editar o esborrar.",
     "POST_NOT_FOUND": "Aquesta publicació ja no existeix.",
     "POST_TEXT_EMPTY": "Escriu alguna cosa abans de publicar.",
@@ -611,6 +616,8 @@
     },
     "search": {
       "categories": "Categories",
+      "favorites": "Favorits",
+      "mapFilters": "Filtres",
       "range": {
         "label": "Període",
         "days7": "7 dies",
@@ -731,6 +738,66 @@
         "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar.",
         "notVisible": "No hi ha dades d'aquest eclipsi des de la teva ubicació."
       }
+    }
+  },
+  "feed": {
+    "title": "Comunitat",
+    "list": {
+      "label": "Publicacions de la comunitat"
+    },
+    "loading": "Carregant les publicacions...",
+    "empty": "Encara no hi ha publicacions. Comparteix la primera!",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar el feed",
+    "more": "Carrega'n més",
+    "refresh": "Actualitza el feed",
+    "apod": {
+      "title": "Imatge del dia",
+      "openHint": "Obre la imatge astronòmica del dia",
+      "loading": "Carregant la imatge del dia...",
+      "unavailable": "La imatge del dia no està disponible ara mateix."
+    },
+    "eventTag": {
+      "openHint": "Obre l'esdeveniment {{title}}"
+    },
+    "like": {
+      "add": "Fes m'agrada",
+      "remove": "Treu el m'agrada",
+      "count_one": "{{count}} m'agrada",
+      "count_other": "{{count}} m'agrada"
+    },
+    "comments": {
+      "title": "Comentaris",
+      "open": "Comentaris ({{count}})",
+      "openHint": "Obre els comentaris de la publicació",
+      "close": "Tanca",
+      "loading": "Carregant els comentaris...",
+      "empty": "Encara no hi ha comentaris. Escriu el primer!",
+      "more": "Carrega'n més",
+      "retry": "Torna-ho a provar",
+      "placeholder": "Escriu un comentari...",
+      "label": "El teu comentari",
+      "send": "Envia",
+      "counter": "{{count}} de {{max}} caràcters",
+      "delete": "Esborra el comentari",
+      "confirmDelete": "Vols esborrar aquest comentari? No es pot desfer.",
+      "count_one": "{{count}} comentari",
+      "count_other": "{{count}} comentaris"
+    },
+    "compose": {
+      "open": "Nova publicació",
+      "title": "Nova publicació",
+      "close": "Tanca",
+      "placeholder": "Comparteix què observes al cel...",
+      "eventLabel": "Vincula a un esdeveniment (opcional)",
+      "noEvent": "Cap esdeveniment",
+      "published": "Publicació enviada."
+    },
+    "shortcuts": {
+      "quizTitle": "Pregunta del dia",
+      "quizHint": "Obre el quiz diari d'astronomia",
+      "outingsTitle": "Les meves sortides",
+      "outingsHint": "Obre les teves sortides d'observació"
     }
   },
   "follows": {
@@ -1073,9 +1140,7 @@
       "title": "Denuncia aquest contingut"
     },
     "menu": {
-      "close": "Tanca el menú",
-      "report": "Denunciar",
-      "trigger": "Més accions"
+      "report": "Denunciar"
     },
     "sent": "Denúncia enviada. Gràcies."
   },
@@ -1086,8 +1151,8 @@
       "label": "Llista de sortides"
     },
     "empty": {
-      "mine": "Encara no has creat cap sortida.",
-      "event": "Encara no hi ha cap sortida per a aquest esdeveniment."
+      "mine": "Crea la teva primera sortida",
+      "event": "Crea la primera sortida d'aquest esdeveniment"
     },
     "loading": "Carregant sortides",
     "retry": "Torna-ho a provar",
@@ -1097,7 +1162,6 @@
       "unknownAuthor": "Una usuària de Perseida",
       "start": "Inici",
       "end": "Fi",
-      "place": "Local",
       "where": "Lloc",
       "event": "Esdeveniment",
       "edit": "Edita",
@@ -1105,6 +1169,10 @@
       "join": "Apunta-m'hi",
       "leave": "Surt de la sortida",
       "chat": "Xat de la sortida",
+      "chatShort": "Xat",
+      "leaveShort": "Surt",
+      "calendarShort": "Calendari",
+      "calendar": "Calendari: afegeix la sortida",
       "joined": "T'has apuntat a la sortida.",
       "left": "Has deixat la sortida."
     },

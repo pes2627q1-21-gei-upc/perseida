@@ -124,6 +124,7 @@ async def test_tg81_c8_status_and_version_round_trip_by_id_and_by_event(
     post = await _post(user_repo, event_repo, moderation_status=status, version=version)
     await post_repo.create(post)
 
+    assert post.event_id is not None
     by_id = await post_repo.get_by_id(post.id)
     page = await post_repo.list_by_event(post.event_id, reader_id=post.author.id)
 
@@ -157,6 +158,7 @@ async def test_tg81_c14_pending_revision_round_trips_by_id_and_by_event(
         "Text nou en revisió",
         status.value,
     )
+    assert post.event_id is not None
     by_id = await post_repo.get_by_id(post.id)
     page = await post_repo.list_by_event(post.event_id, reader_id=post.author.id)
     assert by_id is not None
@@ -174,6 +176,7 @@ async def test_tg81_c14_post_without_revision_reads_none(
     post = await _post(user_repo, event_repo, moderation_status=status)
     await post_repo.create(post)
 
+    assert post.event_id is not None
     by_id = await post_repo.get_by_id(post.id)
     page = await post_repo.list_by_event(post.event_id, reader_id=post.author.id)
 

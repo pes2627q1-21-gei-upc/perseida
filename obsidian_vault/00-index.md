@@ -15,10 +15,11 @@ Cada nota té frontmatter (`tipus`, `estat`, `us`, `font`); llegeix-lo abans del
 
 ## Per on començar (agents i persones)
 
-1. [[visio-general]]
-2. [[arquitectura-fisica]] i [[backend-hexagonal]]
-3. [[definition-of-done]] i [[actualitzacio-del-vault]]
-4. [[llegir-el-vault-com-a-agent]]
+1. [[onboarding-enginyeria]]
+2. [[visio-general]]
+3. [[arquitectura-fisica]] i [[backend-hexagonal]]
+4. [[definition-of-done]] i [[actualitzacio-del-vault]]
+5. [[llegir-el-vault-com-a-agent]]
 
 ## Fonts de veritat
 
@@ -90,7 +91,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 
 **estat/**: les sessions de treball són a `estat/sessions/` i el registre d'errors de testing a `estat/errors/` ([[errors-de-testing.base]]); l'estat de les US és a Taiga
 
-**guies/**: [[llegir-el-vault-com-a-agent]], [[arrencada]], [[proves-e2e]], [[skills-de-disseny-de-tercers]], [[pr-apilades-amb-gh-stack]]
+**guies/**: [[onboarding-enginyeria]], [[llegir-el-vault-com-a-agent]], [[arrencada]], [[proves-e2e]], [[skills-de-disseny-de-tercers]], [[pr-apilades-amb-gh-stack]]
 
 ## Plantilles
 

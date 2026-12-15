@@ -47,7 +47,8 @@
     "dialog": {
       "close": "Cerrar",
       "share": "Compartir",
-      "shareHint": "Comparte el logro \"{{name}}\""
+      "shareHint": "Comparte el logro \"{{name}}\"",
+      "copied": "Texto copiado al portapapeles."
     },
     "empty": "Todavía no hay logros en esta categoría.",
     "gallery": {
@@ -472,6 +473,10 @@
     "WEATHER_UNAVAILABLE": "Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato.",
     "ASTEROID_NOT_FOUND": "No hemos encontrado este asteroide.",
     "ASTEROID_DATA_UNAVAILABLE": "Ahora no podemos consultar los asteroides. Vuelve a intentarlo en un rato.",
+    "COMMENT_FORBIDDEN": "Solo quien ha escrito este comentario puede borrarlo.",
+    "COMMENT_NOT_FOUND": "Este comentario ya no existe.",
+    "COMMENT_TEXT_EMPTY": "Escribe algo antes de comentar.",
+    "COMMENT_TEXT_TOO_LONG": "El comentario puede tener como máximo 500 caracteres.",
     "POST_FORBIDDEN": "Solo quien ha escrito esta publicación puede editarla o borrarla.",
     "POST_NOT_FOUND": "Esta publicación ya no existe.",
     "POST_TEXT_EMPTY": "Escribe algo antes de publicar.",
@@ -611,6 +616,8 @@
     },
     "search": {
       "categories": "Categorías",
+      "favorites": "Favoritos",
+      "mapFilters": "Filtros",
       "range": {
         "label": "Período",
         "days7": "7 días",
@@ -731,6 +738,66 @@
         "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo.",
         "notVisible": "No hay datos de este eclipse desde tu ubicación."
       }
+    }
+  },
+  "feed": {
+    "title": "Comunidad",
+    "list": {
+      "label": "Publicaciones de la comunidad"
+    },
+    "loading": "Cargando las publicaciones...",
+    "empty": "Todavía no hay publicaciones. ¡Comparte la primera!",
+    "retry": "Volver a intentarlo",
+    "retryHint": "Volver a cargar el feed",
+    "more": "Cargar más",
+    "refresh": "Actualizar el feed",
+    "apod": {
+      "title": "Imagen del día",
+      "openHint": "Abre la imagen astronómica del día",
+      "loading": "Cargando la imagen del día...",
+      "unavailable": "La imagen del día no está disponible ahora mismo."
+    },
+    "eventTag": {
+      "openHint": "Abre el evento {{title}}"
+    },
+    "like": {
+      "add": "Me gusta",
+      "remove": "Quitar me gusta",
+      "count_one": "{{count}} me gusta",
+      "count_other": "{{count}} me gusta"
+    },
+    "comments": {
+      "title": "Comentarios",
+      "open": "Comentarios ({{count}})",
+      "openHint": "Abre los comentarios de la publicación",
+      "close": "Cerrar",
+      "loading": "Cargando los comentarios...",
+      "empty": "Todavía no hay comentarios. ¡Escribe el primero!",
+      "more": "Cargar más",
+      "retry": "Volver a intentarlo",
+      "placeholder": "Escribe un comentario...",
+      "label": "Tu comentario",
+      "send": "Enviar",
+      "counter": "{{count}} de {{max}} caracteres",
+      "delete": "Borrar comentario",
+      "confirmDelete": "¿Quieres borrar este comentario? No se puede deshacer.",
+      "count_one": "{{count}} comentario",
+      "count_other": "{{count}} comentarios"
+    },
+    "compose": {
+      "open": "Nueva publicación",
+      "title": "Nueva publicación",
+      "close": "Cerrar",
+      "placeholder": "Comparte qué observas en el cielo...",
+      "eventLabel": "Vincular a un evento (opcional)",
+      "noEvent": "Ningún evento",
+      "published": "Publicación enviada."
+    },
+    "shortcuts": {
+      "quizTitle": "Pregunta del día",
+      "quizHint": "Abre el quiz diario de astronomía",
+      "outingsTitle": "Mis salidas",
+      "outingsHint": "Abre tus salidas de observación"
     }
   },
   "follows": {
@@ -1073,9 +1140,7 @@
       "title": "Denuncia este contenido"
     },
     "menu": {
-      "close": "Cierra el menú",
-      "report": "Denunciar",
-      "trigger": "Más acciones"
+      "report": "Denunciar"
     },
     "sent": "Denuncia enviada. Gracias."
   },
@@ -1086,8 +1151,8 @@
       "label": "Lista de salidas"
     },
     "empty": {
-      "mine": "Aún no has creado ninguna salida.",
-      "event": "Aún no hay ninguna salida para este evento."
+      "mine": "Crea tu primera salida",
+      "event": "Crea la primera salida de este evento"
     },
     "loading": "Cargando salidas",
     "retry": "Vuelve a intentarlo",
@@ -1097,14 +1162,17 @@
       "unknownAuthor": "Una usuaria de Perseida",
       "start": "Inicio",
       "end": "Fin",
-      "place": "Local",
       "where": "Lugar",
       "event": "Evento",
-      "edit": "Edita",
-      "delete": "Borra",
+      "edit": "Editar",
+      "delete": "Borrar",
       "join": "Apúntame",
       "leave": "Salir de la salida",
       "chat": "Chat de la salida",
+      "chatShort": "Chat",
+      "leaveShort": "Salir",
+      "calendarShort": "Calendario",
+      "calendar": "Calendario: añadir la salida",
       "joined": "Te has apuntado a la salida.",
       "left": "Has dejado la salida."
     },

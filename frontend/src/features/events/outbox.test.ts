@@ -8,6 +8,7 @@ import {
   registerExecutor,
 } from '../../shared/offline/outbox';
 import { saveTokens } from '../auth/tokenStorage';
+import { achievementKeys } from '../achievements/hooks/useMyAchievements';
 import { chatKeys } from '../chat/hooks/useChat';
 import { eventKeys } from './hooks/useEvents';
 import { registerSubscriptionExecutors } from './outbox';
@@ -95,11 +96,12 @@ describe('registerSubscriptionExecutors (TG-66)', () => {
   });
 
   it.each(['subscription.subscribe', 'subscription.unsubscribe'])(
-    '%s invalidates the subscriptions and the rooms of the chat, like the hook',
+    '%s invalidates the subscriptions, the rooms of the chat and the achievements, like the hook',
     (kind) => {
       expect(executor(kind).invalidates(entry(kind))).toEqual([
         eventKeys.subscriptions(),
         chatKeys.rooms,
+        achievementKeys.mine(),
       ]);
     },
   );

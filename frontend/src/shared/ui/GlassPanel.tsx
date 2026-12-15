@@ -22,13 +22,21 @@ interface Props {
    * text show through (TG-833). On iOS and the web the blur does its job and the glass is kept.
    */
   solid?: boolean;
+  /** Tinted glass and border: a panel that invites to create, or the card of an outing (TG-868). */
+  action?: boolean;
 }
 
 /**
  * Floating glass layer (receptes.md). The background opacity of surface.glass is what
  * gives the contrast, not the blur. With "Reduce transparency" it becomes opaque.
  */
-export function GlassPanel({ children, fill = false, solid = false, clip = true }: Props) {
+export function GlassPanel({
+  children,
+  fill = false,
+  solid = false,
+  clip = true,
+  action = false,
+}: Props) {
   const theme = useTheme();
   const reduceTransparency = useReduceTransparency() || (solid && Platform.OS === 'android');
   const { surface } = theme.colors;
@@ -43,7 +51,7 @@ export function GlassPanel({ children, fill = false, solid = false, clip = true 
         fill && styles.fill,
         {
           borderRadius: theme.radii.lg,
-          borderColor: surface.glassBorder,
+          borderColor: action ? theme.colors.gel.rim : surface.glassBorder,
           boxShadow: `0 10px 32px ${theme.colors.accentGlow}4D`,
         },
       ]}
@@ -61,7 +69,11 @@ export function GlassPanel({ children, fill = false, solid = false, clip = true 
           fill && styles.fill,
           rounded,
           {
-            backgroundColor: reduceTransparency ? surface.glassSolid : surface.glass,
+            backgroundColor: reduceTransparency
+              ? surface.glassSolid
+              : action
+                ? surface.glassAction
+                : surface.glass,
             padding: theme.spacing.md,
           },
         ]}

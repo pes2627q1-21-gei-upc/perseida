@@ -79,6 +79,16 @@ def test_tg67_photo_votes_migration_follows_the_minigame_messages() -> None:
     assert migration.down_revision == "d8f2a6c3e914"
 
 
+def test_tg862_user_activities_migration_follows_the_daily_image_notices() -> None:
+    # Review of #315: it hung from a7e3c9b5d214 like TG-864 (#308), which merged first;
+    # now after the newest head of develop (TG-864 #309, d9a1c3e5f7b2): one head only.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("e4b7c2d9f150")
+
+    assert migration is not None
+    assert migration.down_revision == "d9a1c3e5f7b2"
+
+
 @pytest.mark.skipif(
     not os.getenv("POSTGRES_HOST"),
     reason="PostgreSQL integration test requires POSTGRES_HOST",
@@ -581,3 +591,12 @@ def test_tg62_migration_creates_follows_and_undoes_it() -> None:
         ]
     finally:
         command.upgrade(config, "head")
+
+
+def test_tg859_post_feed_migration_follows_user_activities() -> None:
+    # TG-859 (#319) and TG-862 (#313) both hung from d9a1c3e5f7b2: two heads.
+    script = ScriptDirectory.from_config(_alembic_config())
+    migration = script.get_revision("f8b4e2a1c9d3")
+
+    assert migration is not None
+    assert migration.down_revision == "e4b7c2d9f150"
