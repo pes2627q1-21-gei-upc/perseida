@@ -2,7 +2,7 @@
 titol: "Model de domini"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-14"
+data: "2026-12-15"
 us: ["TG-85", "TG-40", "TG-70", "TG-113", "TG-45", "TG-135", "TG-351", "TG-60", "TG-56", "TG-628", "TG-629", "TG-53", "TG-64", "TG-58", "TG-654", "TG-51", "TG-399", "TG-400", "TG-469", "TG-470", "TG-65", "TG-73", "TG-669", "TG-668", "TG-80", "TG-75", "TG-78", "TG-740", "TG-55", "TG-96", "TG-66", "TG-81", "TG-68", "TG-812", "TG-859"]
 font: "incepció 2 §7 (diagrama de classes UML, inc2_18.png); Taiga: backlog (llistat de US, 2026-10-07); decisions de Raquel a TG-351, tasca #474 (09/11/2026); TG-50 i ADR-0031 (10/11/2026); TG-56, tasques #537 a #541 (decisió de l'equip: el dia de la ratxa és UTC, 11/11/2026); TG-628, tasques #630 a #635 (17/11/2026); TG-53, tasques #557 a #560 i decisions de la persona responsable (17/11/2026); TG-64, tasques #448 i #450 (persistència del xat, 18/11/2026); TG-58, tasques #570 a #573 (motor de fites, 18/11/2026); TG-654 (client_message_id a chat_messages, 2026-11-19); TG-51, tasques #549 a #551 (llistat filtrable, 19/11/2026); TG-399 i TG-400 (domini del xat directe, 2026-11-21); TG-469 (autor {id, name} al missatge del xat, 2026-11-21); TG-470 (autor als missatges, ADR-0033, 2026-11-20); TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-70, tasques #495, #496, #498 i #499 (zones d'observació, 2026-11-25); TG-73 i backend/app/domain/devices (30/11/2026); TG-669 i backend/app/application/users (01/12/2026); TG-668 i ADR-0038 (01/12/2026); TG-75 i ADR-0040 (02/12/2026); TG-78 i backend/app/domain/users, migració add_user_suspension (04/12/2026); TG-740 (ocultar el contingut denunciat, 03/12/2026); TG-55 i ADR-0043 (04/12/2026); TG-96 i ADR-0044 (imatges de les publicacions, 03/12/2026); TG-81 (#707): backend/app/domain (05/12/2026); TG-81 (#708): backend/app/infrastructure (migració a3f1c9d2b845, repositoris i cua) i backend/app/domain/moderation (06/12/2026); TG-81 (#709): encuament en la mateixa transacció i fora la moderació síncrona (07/12/2026); TG-81 (#712): estat de moderació a l'API i pending_revision per a l'autora (08/12/2026); TG-68, tasques #836 a #841 i decisions de la persona responsable (07/12/2026), branca feature/TG-68-Publicacions-de-24-hores-backend; TG-812 (#844–#848, ADR-0049, 11/12/2026); TG-859 (#897–#901, feed general, m'agrada i comentaris, migració f8b4e2a1c9d3, 14/12/2026)"
 etiquetes: [arquitectura, domini, uml, model]
@@ -466,7 +466,7 @@ Endpoints complets i contracte a [[api#Publicacions d'esdeveniment (TG-628)]].
 > [!note] Canvi del criteri 3 de TG-628 (08/12/2026, TG-81 tasca 3/8)
 > El criteri deia que el `PATCH` «edita el text i desa `edited_at`». Amb la moderació, `edited_at` només es mou quan es publica un text editat. Una publicació mai aprovada canvia el text sense `edited_at`, perquè ningú més no n'havia vist l'anterior. Una d'aprovada el desa quan se n'aprova la revisió ([[#Estats de moderació del contingut (TG-81)]]). Per tant, l'etiqueta «editat» de l'app només surt quan els altres han vist un text anterior. Decisió de la persona responsable.
 
-A l'app (`src/features/posts/`), la secció `EventPosts` va al final de la fitxa de l'esdeveniment (vegeu [[frontend]]).
+A l'app (`src/features/posts/`), el resum de l'esdeveniment mostra les fotos de les seves publicacions amb `EventPhotoCarousel` (vegeu [[frontend]], «Resum de l'esdeveniment (TG-950)»).
 
 ### Last-write-wins de sortides i publicacions (TG-66)
 
