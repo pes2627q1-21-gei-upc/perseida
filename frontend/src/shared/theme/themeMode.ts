@@ -15,6 +15,8 @@ export function isThemeMode(value: unknown): value is ThemeMode {
 // choice cannot live in the state of the profile screen.
 let current: ThemeMode = 'system';
 let hydrated = false;
+// Set when the person picks a mode: a reading of the device still pending must not undo it.
+let chosen = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -29,6 +31,7 @@ function subscribe(listener: () => void) {
 /** Changes the mode of every screen at once and keeps it on the device. */
 export async function setThemeMode(mode: ThemeMode): Promise<void> {
   hydrated = true;
+  chosen = true;
   if (mode !== current) {
     current = mode;
     emit();
@@ -44,6 +47,7 @@ export async function hydrateThemeMode(): Promise<void> {
   if (hydrated) return;
   hydrated = true;
   const saved = await getSavedThemeMode();
+  if (chosen) return;
   if (saved && saved !== current) {
     current = saved;
     emit();
