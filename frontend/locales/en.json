@@ -548,6 +548,7 @@
     "MINIGAME_NOT_STARTED": "The game hasn't started. Open the challenge again.",
     "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again.",
     "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
+    "CHAT_IMAGE_NOT_UPLOADED": "This photo was not uploaded from your account or it has expired. Pick it again and send it again.",
     "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
     "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while.",
     "STALE_WRITE": "The server has a newer version, and that one was kept.",
