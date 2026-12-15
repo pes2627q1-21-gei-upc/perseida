@@ -370,7 +370,7 @@ describe('PostCommentsModal (TG-860)', () => {
 
     act(() => {
       (
-        screen.getByTestId('feed-comments-sheet').props.onAccessibilityAction as (
+        screen.getByTestId('feed-sheet-header').props.onAccessibilityAction as (
           event: unknown,
         ) => void
       )({

@@ -202,7 +202,7 @@ describe('HomeFeedScreen (TG-860)', () => {
     // TG-940: the comments sheet has no close button; its accessible escape action closes it.
     await act(async () => {
       (
-        screen.getByTestId('feed-comments-sheet').props.onAccessibilityAction as (
+        screen.getByTestId('feed-sheet-header').props.onAccessibilityAction as (
           event: unknown,
         ) => void
       )({

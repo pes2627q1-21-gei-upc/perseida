@@ -24,7 +24,8 @@ jest.mock('expo-secure-store', () => {
 
 const POST_ID = makePost(1).id;
 const OWN_USER_ID = '01a1bd9a-0000-7000-8000-0000000000aa';
-const SHEET = 'feed-comments-sheet';
+const HEADER = 'feed-sheet-header';
+const BACKDROP = 'feed-sheet-backdrop';
 const LIST = 'feed-comments-list';
 const SWIPE_DISTANCE = 240;
 
@@ -126,15 +127,31 @@ describe('PostCommentsModal swipe to dismiss (TG-940)', () => {
 describe('PostCommentsModal accessible close (TG-940)', () => {
   it('closes with the accessible escape action of the sheet (screen readers)', async () => {
     const { onClose } = await renderModal();
-    const sheet = screen.getByTestId(SHEET);
+    const header = screen.getByTestId(HEADER);
 
-    act(() => {
-      (sheet.props.onAccessibilityAction as (event: unknown) => void)({
+    await act(async () => {
+      (header.props.onAccessibilityAction as (event: unknown) => void)({
         nativeEvent: { actionName: 'escape' },
       });
     });
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes when the dimmed area outside the sheet is tapped on a narrow screen', async () => {
+    const { onClose } = await renderModal();
+
+    await fireEvent.press(screen.getByTestId(BACKDROP));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close when the sheet itself is tapped', async () => {
+    const { onClose } = await renderModal();
+
+    await fireEvent.press(screen.getByTestId(LIST));
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('has no visible close button: the swipe and the escape action replace it', async () => {
