@@ -1,3 +1,4 @@
+import { Trash } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -6,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { ConfirmDialog, QuietButton } from '../../../shared/ui';
+import { ActionIconButton, ConfirmDialog, QuietButton } from '../../../shared/ui';
 import { authorName } from '../../posts/authorName';
 import { mediaUrl } from '../../posts/postImage';
 import type { Story } from '../api/stories';
@@ -27,7 +28,7 @@ interface Props {
  */
 export function StoryViewer({ eventId, story, own, onClose }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, typography } = useTheme();
+  const { colors, iconSizes, spacing, typography } = useTheme();
   const remove = useDeleteStory(eventId);
   const [asking, setAsking] = useState(false);
   // The time left is the one at the moment of opening.
@@ -99,15 +100,19 @@ export function StoryViewer({ eventId, story, own, onClose }: Props) {
             )}
 
             {own && (
-              <QuietButton
-                label={t('stories.viewer.delete')}
-                accessibilityHint={t('stories.viewer.deleteHint')}
-                busy={remove.isPending}
-                onPress={() => {
-                  remove.reset();
-                  setAsking(true);
-                }}
-              />
+              <View style={styles.end}>
+                <ActionIconButton
+                  label={t('stories.viewer.delete')}
+                  tone="danger"
+                  icon={<Trash size={iconSizes.sm} color={colors.state.danger} />}
+                  accessibilityHint={t('stories.viewer.deleteHint')}
+                  busy={remove.isPending}
+                  onPress={() => {
+                    remove.reset();
+                    setAsking(true);
+                  }}
+                />
+              </View>
             )}
           </View>
         </ScrollView>
@@ -134,5 +139,6 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
+  end: { flexDirection: 'row', justifyContent: 'flex-end' },
   photo: { flex: 1, width: '100%', minHeight: 240 },
 });
