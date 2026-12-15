@@ -154,8 +154,7 @@ export function MessageComposer({
           <GelIconButton
             testID="chat-send"
             label={t('chat.composer.send')}
-            // Stryker disable next-line StringLiteral: icon weight, visual only.
-            icon={<PaperPlaneRight size={iconSizes.md} color={colors.gel.text} weight="fill" />}
+            icon={<PaperPlaneRight size={iconSizes.md} color={colors.gel.text} />}
             onPress={() => void send()}
             disabled={!canSend}
             busy={busy || sending}

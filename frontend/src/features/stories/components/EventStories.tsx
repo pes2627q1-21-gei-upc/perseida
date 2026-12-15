@@ -104,7 +104,7 @@ export function EventStories({ eventId }: { eventId: string }) {
           {create.isPending ? (
             <ActivityIndicator color={colors.text.primary} />
           ) : (
-            <Plus size={iconSizes.lg} color={colors.text.primary} />
+            <Plus size={iconSizes.lg} color={colors.text.primary} weight="bold" />
           )}
         </StoryBubble>
         {stories.data?.map(bubble)}

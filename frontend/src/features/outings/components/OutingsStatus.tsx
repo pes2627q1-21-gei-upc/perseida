@@ -65,7 +65,7 @@ export function OutingsStatus(props: Props) {
                   label={t('outings.new')}
                   onPress={props.onCreate}
                   large
-                  icon={<Plus size={iconSizes.lg} color={colors.gel.text} />}
+                  icon={<Plus size={iconSizes.lg} color={colors.gel.text} weight="bold" />}
                 />
               </>
             )}

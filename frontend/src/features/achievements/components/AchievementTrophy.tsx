@@ -42,12 +42,7 @@ export function AchievementTrophy({ achievement, onPress }: Props) {
         style={styles.row}
       >
         <View style={[styles.circle, styles.circlePending]}>
-          <LockSimpleIcon
-            size={theme.iconSizes.md}
-            color={theme.colors.text.secondary}
-            // Stryker disable next-line StringLiteral: icon weight, visual only.
-            weight="bold"
-          />
+          <LockSimpleIcon size={theme.iconSizes.md} color={theme.colors.text.secondary} />
         </View>
         <View style={styles.texts}>
           <Text style={styles.name}>{name}</Text>

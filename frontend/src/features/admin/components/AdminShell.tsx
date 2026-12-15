@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { ArrowLeft } from 'phosphor-react-native';
+import { CaretLeft } from 'phosphor-react-native';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -77,7 +77,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                       accessibilityElementsHidden
                       importantForAccessibility="no-hide-descendants"
                     >
-                      <ArrowLeft size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                      <CaretLeft size={theme.iconSizes.md} color={theme.colors.text.primary} />
                     </View>
                   }
                 />

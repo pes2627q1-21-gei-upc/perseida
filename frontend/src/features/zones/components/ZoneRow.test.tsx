@@ -121,4 +121,13 @@ describe('ZoneRow (TG-72)', () => {
     ).toBeGreaterThan(0);
     expect(screen.queryAllByTestId(/^icon-/)).toEqual([]);
   });
+
+  it('TG-938: draws its three icons in regular weight, not duotone', async () => {
+    await render(<ZoneRow zone={darkValley} />);
+
+    for (const name of ['MapPin', 'Star', 'Cloud']) {
+      const icon = screen.getByTestId(`icon-${name}`, { includeHiddenElements: true });
+      expect((icon.props as { weight?: string }).weight ?? 'regular').toBe('regular');
+    }
+  });
 });

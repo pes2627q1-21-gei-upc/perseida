@@ -54,7 +54,7 @@ export function FeedModalShell({
   const bottomSheet = adaptive && !wide;
   const showClose = adaptive ? wide : closeButton;
 
-  const closeIcon = <X size={theme.iconSizes.sm} color={theme.colors.text.primary} />;
+  const closeIcon = <X size={theme.iconSizes.md} color={theme.colors.text.primary} />;
 
   return (
     <Modal
