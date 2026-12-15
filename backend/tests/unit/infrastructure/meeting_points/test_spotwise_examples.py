@@ -9,9 +9,13 @@ import httpx
 import pytest
 from pydantic import SecretStr, ValidationError
 
-import app.infrastructure.meeting_points.examples as examples_module
-from app.domain.meeting_points.models import MeetingPointProfile, SessionProfile
+from app.domain.meeting_points.models import (
+    MeetingPointProfile,
+    SessionProfile,
+    recommend,
+)
 from app.domain.shared.location import Location
+from app.infrastructure.meeting_points import examples as examples_module
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.dependencies import build_space_search
 from app.infrastructure.meeting_points.examples import ExampleSpaceSearch
@@ -43,6 +47,19 @@ async def test_tg352_c3_the_mock_returns_the_example_spaces(
     spaces = await ExampleSpaceSearch().search(near, SessionProfile.of(profile))
 
     assert spaces == list(EXAMPLE_SPACES)
+
+
+async def test_tg944_example_search_has_multiple_watch_party_recommendations() -> None:
+    spaces = await ExampleSpaceSearch().search(
+        Location(latitude=41.404, longitude=2.171),
+        SessionProfile.of(MeetingPointProfile.WATCH_PARTY),
+    )
+
+    recommended = recommend(spaces, SessionProfile.of(MeetingPointProfile.WATCH_PARTY))
+
+    assert len(recommended) >= 2
+    assert all(space.group_friendly is True and space.wifi for space in recommended)
+    assert all(space.id != 31 for space in recommended)
 
 
 def test_tg352_c3_the_mock_answer_is_the_spotwise_example() -> None:

@@ -123,3 +123,23 @@ describe('PostForm, a photo with the post (TG-96)', () => {
     expect(screen.queryByRole('button', { name: ADD })).toBeNull();
   });
 });
+
+describe('PostForm, photo button and children with a photo (TG-943)', () => {
+  it('TG-943 the photo button is a button of its own and disappears once a photo is chosen', async () => {
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+    expect(screen.getByRole('button', { name: ADD })).toBeOnTheScreen();
+
+    await addPhoto();
+
+    expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+    expect(screen.getByRole('button', { name: REMOVE })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Publica' })).toBeOnTheScreen();
+  });
+
+  it('TG-943 edit mode never offers a photo', async () => {
+    await render(<PostForm mode="edit" initialText="Hola" onSubmit={jest.fn()} />);
+
+    expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+    expect(pick).not.toHaveBeenCalled();
+  });
+});

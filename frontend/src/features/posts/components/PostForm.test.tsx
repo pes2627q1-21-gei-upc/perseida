@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Text } from 'react-native';
 
 import { AppError } from '../../../shared/errors';
 import { POST_MAX_LENGTH, PostForm } from './PostForm';
@@ -257,5 +257,70 @@ describe('PostForm (edit)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Només qui ha escrit aquesta publicació la pot editar o esborrar.',
     );
+  });
+});
+
+describe('PostForm, photo button and children (TG-943)', () => {
+  const ADD = 'Afegeix una foto';
+
+  // Document-order index of the first host node whose accessibility label or text matches.
+  function order(label: string): number {
+    const labels: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      const node = n as { props?: Record<string, unknown>; children?: unknown[] };
+      const props = node.props ?? {};
+      labels.push(String(props.accessibilityLabel ?? ''));
+      (node.children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON());
+    return labels.indexOf(label);
+  }
+
+  it('TG-943 create: «Afegeix una foto» is a wide button of its own below the counter', async () => {
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    const add = screen.getByRole('button', { name: ADD });
+    expect(add).toBeOnTheScreen();
+    expect(order('0 de 1000 caràcters')).toBeGreaterThanOrEqual(0);
+    expect(order('0 de 1000 caràcters')).toBeLessThan(order(ADD));
+    expect(order(ADD)).toBeLessThan(order('Publica'));
+  });
+
+  it('TG-943 create: «Publica» is alone in the action row, without the photo button', async () => {
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    const publish = screen.getByRole('button', { name: 'Publica' });
+    const add = screen.getByRole('button', { name: ADD });
+    expect(publish.parent).not.toBe(add.parent);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('TG-943 edit: has no photo button', async () => {
+    await render(
+      <PostForm mode="edit" initialText="Hola" onSubmit={jest.fn()} onCancel={jest.fn()} />,
+    );
+
+    expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Desa' })).toBeOnTheScreen();
+  });
+
+  it('TG-943 draws its children between the photo block and «Publica»', async () => {
+    await render(
+      <PostForm mode="create" onSubmit={jest.fn()}>
+        <Text accessibilityLabel="extra-children">Fill</Text>
+      </PostForm>,
+    );
+
+    expect(screen.getByText('Fill')).toBeOnTheScreen();
+    expect(order(ADD)).toBeLessThan(order('extra-children'));
+    expect(order('extra-children')).toBeLessThan(order('Publica'));
+  });
+
+  it('TG-943 works without children', async () => {
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Publica' })).toBeOnTheScreen();
   });
 });

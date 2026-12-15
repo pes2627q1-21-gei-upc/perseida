@@ -192,7 +192,7 @@ async def test_tg352_c6_no_results_is_an_empty_list(
 async def test_tg352_c6_an_invalid_space_is_dropped_and_logged(
     client: SpotwiseSpaceClient, caplog: pytest.LogCaptureFixture, invalid: Any
 ) -> None:
-    respx.get(SPACES_URL).respond(json=[example()[0], invalid, example()[1]])
+    respx.get(SPACES_URL).respond(json=[*example(), invalid])
     caplog.set_level(logging.DEBUG)
 
     spaces = await client.search(NEAR, WATCH_PARTY)
@@ -287,7 +287,7 @@ async def test_tg352_c6_the_first_space_keeps_its_fields(
 ) -> None:
     respx.get(SPACES_URL).respond(json=example())
 
-    (first, _) = await client.search(NEAR, WATCH_PARTY)
+    (first, *_) = await client.search(NEAR, WATCH_PARTY)
 
     assert first == LIBRARY_12
     assert first.location == Location(latitude=41.4045, longitude=2.1712)

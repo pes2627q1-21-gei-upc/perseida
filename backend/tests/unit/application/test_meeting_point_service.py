@@ -7,7 +7,13 @@ from app.application.meeting_points.meeting_point_service import MeetingPointSer
 from app.application.shared.errors import ExternalServiceError
 from app.domain.meeting_points.models import MeetingPointProfile, SessionProfile
 from app.domain.shared.location import Location
-from tests.factories.meeting_points import EXAMPLE_SPACES, LIBRARY_12, make_space
+from tests.factories.meeting_points import (
+    CAFE_32,
+    CAFE_33,
+    EXAMPLE_SPACES,
+    LIBRARY_12,
+    make_space,
+)
 from tests.fakes.cache import FakeCache
 from tests.fakes.meeting_points import FakeSpaceSearch
 
@@ -30,7 +36,7 @@ async def test_tg352_c4_watch_party_searches_with_its_profile_and_filters() -> N
 
     result = await service.recommend(MeetingPointProfile.WATCH_PARTY, NEAR)
 
-    assert result == [LIBRARY_12]
+    assert result == [LIBRARY_12, CAFE_32, CAFE_33]
     ((_, profile),) = search.calls
     assert profile == SessionProfile.of(MeetingPointProfile.WATCH_PARTY)
 
@@ -109,7 +115,7 @@ async def test_tg352_a_hit_returns_the_cached_result_without_calling_spotwise() 
         MeetingPointProfile.WATCH_PARTY, Location(latitude=41.4041, longitude=2.1709)
     )
 
-    assert result == first_result == [LIBRARY_12]
+    assert result == first_result == [LIBRARY_12, CAFE_32, CAFE_33]
     assert second_search.calls == []
 
 

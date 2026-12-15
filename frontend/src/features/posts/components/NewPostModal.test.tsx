@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Dimensions, StyleSheet, Platform } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent } from '../../../../__mocks__/events';
@@ -22,6 +22,32 @@ const mockUseMapEvents = jest.fn();
 jest.mock('../../events/hooks/useEvents', () => ({
   useMapEvents: () => mockUseMapEvents(),
 }));
+
+const LABEL = 'Vincula a un esdeveniment (opcional)';
+const NONE_SELECTED = `${LABEL}: Cap esdeveniment seleccionat`;
+
+type Json = NonNullable<ReturnType<typeof screen.toJSON>>;
+
+/** Document-order position of the first host node that matches, to check the field order. */
+function position(match: (props: Record<string, unknown>, text: string) => boolean): number {
+  const nodes: { props: Record<string, unknown>; text: string }[] = [];
+  const textOf = (n: Json | string): string =>
+    typeof n === 'string'
+      ? n
+      : Array.isArray(n)
+        ? n.map(textOf).join('')
+        : (n.children ?? []).map((c) => textOf(c as Json | string)).join('');
+  const walk = (n: Json | string | null) => {
+    if (!n || typeof n === 'string') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    nodes.push({ props: n.props as Record<string, unknown>, text: textOf(n) });
+    (n.children ?? []).forEach((c) => walk(c as Json | string));
+  };
+  walk(screen.toJSON());
+  const index = nodes.findIndex((n) => match(n.props, n.text));
+  if (index < 0) throw new Error('node not found in the rendered tree');
+  return index;
+}
 
 let client: QueryClient;
 
@@ -104,14 +130,32 @@ afterEach(() => {
 });
 
 describe('NewPostModal (TG-860)', () => {
-  it('uses only aria-pressed for the event chips on the web (TG-666)', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
+  it('TG-943 shows the event selector closed, with no event chips (replaces the pills)', async () => {
     mockFetch(() => jsonResponse(makePost(1), 201));
     await renderModal(true);
 
-    const chip = screen.getByRole('button', { name: 'Cap esdeveniment' });
-    expect(chip.props['aria-pressed']).toBe(true);
-    expect(chip.props.accessibilityState?.selected).toBeUndefined();
+    const trigger = screen.getByRole('button', { name: NONE_SELECTED });
+    expect(trigger.props.accessibilityState?.expanded).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Cap esdeveniment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: `${LABEL}: ${lunarEvent.title}` })).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('TG-943 orders the fields: text, add photo, link to an event, publish', async () => {
+    mockFetch(() => jsonResponse(makePost(1), 201));
+    await renderModal(true);
+
+    const text = position((p) => p.accessibilityLabel === 'La teva publicació');
+    const photo = position((p) => p.accessibilityLabel === 'Afegeix una foto' || false);
+    const label = position((p, t) => t === 'Vincula a un esdeveniment (opcional)' && !p.onPress);
+    const select = position(
+      (p, t) => p.accessibilityRole === 'button' && t === 'Cap esdeveniment seleccionat',
+    );
+    const publish = position((p) => p.accessibilityLabel === 'Publica' || false);
+    expect(text).toBeLessThan(photo);
+    expect(photo).toBeLessThan(label);
+    expect(label).toBeLessThan(select);
+    expect(select).toBeLessThan(publish);
   });
 
   it('lets a tap on a button work while the keyboard is open', async () => {
@@ -135,9 +179,7 @@ describe('NewPostModal (TG-860)', () => {
 
     expect(screen.getByText('Nova publicació')).toBeOnTheScreen();
     expect(screen.getByText('Vincula a un esdeveniment (opcional)')).toBeOnTheScreen();
-    const noEventChip = screen.getByRole('button', { name: 'Cap esdeveniment' });
-    expect(noEventChip.props['aria-pressed']).toBe(true);
-    expect(noEventChip.props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByRole('button', { name: NONE_SELECTED })).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Cel espectacular');
     await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
@@ -158,23 +200,14 @@ describe('NewPostModal (TG-860)', () => {
     const calls = mockFetch(() => jsonResponse(created, 201));
     const { onClose } = await renderModal(true, jest.fn(), undefined);
 
-    const noEventChip = () => screen.getByRole('button', { name: 'Cap esdeveniment' });
-    const lunarChip = () => screen.getByRole('button', { name: lunarEvent.title });
+    await fireEvent.press(screen.getByRole('button', { name: NONE_SELECTED }));
+    await fireEvent.press(screen.getByRole('radio', { name: lunarEvent.title }));
+    expect(screen.getByRole('button', { name: `${LABEL}: ${lunarEvent.title}` })).toBeOnTheScreen();
 
-    expect(lunarChip().props['aria-pressed']).toBe(false);
-    expect(lunarChip().props.accessibilityState).toEqual({ selected: false });
-
-    await fireEvent.press(lunarChip());
-    expect(lunarChip().props['aria-pressed']).toBe(true);
-    expect(lunarChip().props.accessibilityState).toEqual({ selected: true });
-    expect(noEventChip().props['aria-pressed']).toBe(false);
-    expect(noEventChip().props.accessibilityState).toEqual({ selected: false });
-
-    // Deselect by pressing «Cap esdeveniment» again.
-    await fireEvent.press(noEventChip());
-    expect(noEventChip().props['aria-pressed']).toBe(true);
-    expect(noEventChip().props.accessibilityState).toEqual({ selected: true });
-    expect(lunarChip().props['aria-pressed']).toBe(false);
+    // Back to «Cap esdeveniment» from the dropdown.
+    await fireEvent.press(screen.getByRole('button', { name: `${LABEL}: ${lunarEvent.title}` }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cap esdeveniment' }));
+    expect(screen.getByRole('button', { name: NONE_SELECTED })).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Sense vincle');
     await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
@@ -192,7 +225,8 @@ describe('NewPostModal (TG-860)', () => {
     const calls = mockFetch(() => jsonResponse(created, 201));
     const { onClose, onCreated } = await renderModal(true);
 
-    await fireEvent.press(screen.getByRole('button', { name: lunarEvent.title }));
+    await fireEvent.press(screen.getByRole('button', { name: NONE_SELECTED }));
+    await fireEvent.press(screen.getByRole('radio', { name: lunarEvent.title }));
     await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Lluna brillant');
     await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
 
@@ -206,13 +240,14 @@ describe('NewPostModal (TG-860)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('handles missing events data gracefully showing only «Cap esdeveniment»', async () => {
+  it('handles missing events data gracefully offering only «Cap esdeveniment»', async () => {
     mockUseMapEvents.mockReturnValue({ data: undefined, isLoading: true, isError: false });
     await renderModal(true);
 
-    expect(screen.getByRole('button', { name: 'Cap esdeveniment' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: lunarEvent.title })).toBeNull();
-    expect(screen.queryByRole('button', { name: launchEvent.title })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: NONE_SELECTED }));
+
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: 'Cap esdeveniment' })).toBeOnTheScreen();
   });
 
   it('keeps the modal open and shows the server error when publishing fails', async () => {
@@ -227,6 +262,82 @@ describe('NewPostModal (TG-860)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  describe('Escape on the web (TG-943 review)', () => {
+    type Handler = (event: unknown) => void;
+    let capture: Handler[];
+    let bubbling: Handler[];
+
+    // The Modal of react-native-web closes on a `keyup` listener of `document` in the bubbling
+    // phase (ModalContent.js); jest renders the native Modal, so that listener is reproduced here
+    // and wired to the same onRequestClose. The window dispatches capture handlers first.
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'web');
+      capture = [];
+      bubbling = [];
+      const win = globalThis as unknown as Record<string, unknown>;
+      const w = win.window as Record<string, unknown>;
+      // The jest window has no listeners of its own: a minimal pair stands in.
+      w.addEventListener = (type: string, h: Handler, o?: unknown) => {
+        if (type === 'keyup' && (o === true || (o as { capture?: boolean })?.capture))
+          capture.push(h);
+      };
+      w.removeEventListener = (type: string, h: Handler, o?: unknown) => {
+        if (type === 'keyup' && (o === true || (o as { capture?: boolean })?.capture))
+          capture = capture.filter((x) => x !== h);
+      };
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        value: {
+          addEventListener: (type: string, h: Handler) => type === 'keyup' && bubbling.push(h),
+          removeEventListener: (type: string, h: Handler) => {
+            if (type === 'keyup') bubbling = bubbling.filter((x) => x !== h);
+          },
+        },
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(globalThis, 'document');
+      const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+      // Left as no-ops: the unmount of the render cleans up after this hook.
+      w.addEventListener = () => undefined;
+      w.removeEventListener = () => undefined;
+    });
+
+    async function pressEscape() {
+      let stopped = false;
+      const event = { key: 'Escape', stopPropagation: () => (stopped = true) };
+      capture.forEach((h) => h(event));
+      if (!stopped && screen.root) {
+        // The Modal listener: close through onRequestClose.
+        bubbling.forEach(() => undefined);
+        await fireEvent(screen.root, 'requestClose');
+      }
+      return stopped;
+    }
+
+    it('Escape with the event list open closes only the list, not the modal', async () => {
+      const { onClose } = await renderModal(true);
+      await fireEvent.press(screen.getByRole('button', { name: NONE_SELECTED }));
+      expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
+
+      const stopped = await act(async () => pressEscape());
+
+      expect(stopped).toBe(true);
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('Escape with the list closed reaches the document, so the modal closes', async () => {
+      const { onClose } = await renderModal(true);
+
+      const stopped = await act(async () => pressEscape());
+
+      expect(stopped).toBe(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('calls onClose on close button press and Modal onRequestClose', async () => {
     const { onClose } = await renderModal(true);
 
@@ -238,7 +349,7 @@ describe('NewPostModal (TG-860)', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('caps the ScrollView height below the window height and renders all 20 event chips with PostForm', async () => {
+  it('caps the ScrollView height below the window height and lists all 20 events in the dropdown with PostForm', async () => {
     const manyEvents = Array.from({ length: 20 }, (_, index) => ({
       ...launchEvent,
       id: `01950000-0000-7000-8000-0000000000${String(index + 1).padStart(2, '0')}`,
@@ -265,9 +376,10 @@ describe('NewPostModal (TG-860)', () => {
     expect(flattened?.maxHeight as number).toBeGreaterThan(0);
     expect(flattened?.maxHeight as number).toBeLessThanOrEqual(windowHeight * 0.75);
 
-    expect(screen.getByRole('button', { name: 'Cap esdeveniment' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: NONE_SELECTED }));
+    expect(screen.getByRole('radio', { name: 'Cap esdeveniment' })).toBeOnTheScreen();
     for (const event of manyEvents) {
-      expect(screen.getByRole('button', { name: event.title })).toBeOnTheScreen();
+      expect(screen.getByRole('radio', { name: event.title })).toBeOnTheScreen();
     }
     expect(screen.getByLabelText('La teva publicació')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Publica' })).toBeOnTheScreen();

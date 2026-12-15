@@ -790,6 +790,7 @@
       "placeholder": "Comparte qué observas en el cielo...",
       "eventLabel": "Vincular a un evento (opcional)",
       "noEvent": "Ningún evento",
+      "noEventSelected": "Ningún evento seleccionado",
       "published": "Publicación enviada."
     },
     "shortcuts": {

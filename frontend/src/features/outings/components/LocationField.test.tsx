@@ -7,7 +7,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { isOnGlass } from '../../../../__mocks__/onGlass';
-import { otherSpace, spotwiseLibrary, unvotedCafe } from '../../../../__mocks__/meetingPoints';
+import {
+  otherSpace,
+  spotwiseBar,
+  spotwiseCafe,
+  spotwiseLibrary,
+  unvotedCafe,
+  watchPartyRecommendations,
+} from '../../../../__mocks__/meetingPoints';
 import i18n from '../../../shared/i18n';
 import { saveTokens } from '../../auth/tokenStorage';
 import type { MeetingPoint } from '../../meeting-points/api/meetingPoints';
@@ -26,6 +33,7 @@ jest.mock('expo-secure-store', () => {
 
 let mockMapProps: {
   start: { latitude: number; longitude: number; zoom: number };
+  selectedLocation?: { latitude: number; longitude: number } | null;
   label: string;
   onCameraChange: (camera: { latitude: number; longitude: number; zoom: number }) => void;
 };
@@ -125,6 +133,22 @@ describe('LocationField', () => {
 
       expect(screen.getByLabelText('Latitud').props.value).toBe(latitude(41.39));
       expect(screen.getByLabelText('Longitud').props.value).toBe(latitude(2.17));
+    });
+
+    it('keeps the chosen centre as the selected map location', async () => {
+      function Controlled() {
+        const [value, setValue] = useState<{ latitude: number; longitude: number } | null>(null);
+        return <LocationField value={value} onChange={setValue} />;
+      }
+      await render(<Controlled />);
+      await act(async () =>
+        mockMapProps.onCameraChange({ latitude: 41.39, longitude: 2.17, zoom: 12 }),
+      );
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Tria aquest lloc' }));
+
+      expect(mockMapProps.selectedLocation).toEqual({ latitude: 41.39, longitude: 2.17 });
+      expect(mockMapProps.start).toMatchObject({ latitude: 41.39, longitude: 2.17, zoom: 12 });
     });
 
     it('are filled when the location of the device is used', async () => {
@@ -362,17 +386,15 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
   };
   /** Six places: only the first five are offered. Synthetic data. */
   const sixPoints: MeetingPoint[] = [
-    spotwiseLibrary,
-    unvotedCafe,
-    otherSpace,
+    ...watchPartyRecommendations,
     {
-      ...unvotedCafe,
+      ...spotwiseCafe,
       id: 15,
-      name: "Bar d'exemple",
+      name: "Terrassa d'exemple amb wifi",
       location: { latitude: 41.42, longitude: 2.19 },
     },
     {
-      ...otherSpace,
+      ...spotwiseBar,
       id: 16,
       name: "Sala d'exemple",
       location: { latitude: 41.43, longitude: 2.2 },
@@ -380,7 +402,7 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     {
       ...spotwiseLibrary,
       id: 17,
-      name: "Ateneu d'exemple",
+      name: "Ateneu d'exemple amb wifi",
       location: { latitude: 41.44, longitude: 2.21 },
     },
   ];
@@ -448,7 +470,7 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     expect(pointRequests()).toEqual([]);
   });
 
-  it('shows the first five watch party places around the chosen place', async () => {
+  it('shows several valid watch-party places and omits incomplete examples', async () => {
     await renderField(jest.fn(), CHOSEN);
 
     await fireEvent.press(screen.getByRole('button', { name: recommend() }));
@@ -457,6 +479,8 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
       expect(await screen.findByRole('button', { name: chooseName(point) })).toBeTruthy();
     }
     expect(screen.queryByText(sixPoints[5].name)).toBeNull();
+    expect(screen.queryByText(unvotedCafe.name)).toBeNull();
+    expect(screen.queryByText(otherSpace.name)).toBeNull();
     expect(pointRequests()).toHaveLength(1);
     const [search] = pointRequests();
     expect(search.get('profile')).toBe('watch_party');
@@ -523,15 +547,15 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     await moveMapTo(CENTRE);
     await fireEvent.press(screen.getByRole('button', { name: recommend() }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: chooseName(unvotedCafe) }));
+    await fireEvent.press(await screen.findByRole('button', { name: chooseName(spotwiseCafe) }));
 
     expect(onChange).toHaveBeenCalledTimes(1);
     // Only the coordinates: neither the name nor the address of the place.
     expect(onChange.mock.calls[0][0]).toEqual({
-      latitude: unvotedCafe.location.latitude,
-      longitude: unvotedCafe.location.longitude,
+      latitude: spotwiseCafe.location.latitude,
+      longitude: spotwiseCafe.location.longitude,
     });
-    expect(mockMapProps.start).toMatchObject(unvotedCafe.location);
+    expect(mockMapProps.start).toMatchObject(spotwiseCafe.location);
   });
 
   it('tells the name and address of the local chosen (TG-661)', async () => {
@@ -543,12 +567,12 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     );
     await fireEvent.press(screen.getByRole('button', { name: recommend() }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: chooseName(unvotedCafe) }));
+    await fireEvent.press(await screen.findByRole('button', { name: chooseName(spotwiseCafe) }));
 
     expect(onPlaceChange).toHaveBeenCalledTimes(1);
     expect(onPlaceChange).toHaveBeenCalledWith({
-      name: unvotedCafe.name,
-      address: unvotedCafe.address,
+      name: spotwiseCafe.name,
+      address: spotwiseCafe.address,
     });
   });
 
@@ -561,13 +585,13 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     await moveMapTo(CENTRE);
     await fireEvent.press(screen.getByRole('button', { name: recommend() }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: chooseName(otherSpace) }));
+    await fireEvent.press(await screen.findByRole('button', { name: chooseName(spotwiseBar) }));
 
     expect(screen.getByLabelText('Latitud').props.value).toBe(
-      formatCoordinate(otherSpace.location.latitude, 'ca'),
+      formatCoordinate(spotwiseBar.location.latitude, 'ca'),
     );
     expect(screen.getByLabelText('Longitud').props.value).toBe(
-      formatCoordinate(otherSpace.location.longitude, 'ca'),
+      formatCoordinate(spotwiseBar.location.longitude, 'ca'),
     );
   });
 
@@ -592,7 +616,7 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     );
     await fireEvent.press(screen.getByRole('button', { name: recommend() }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: chooseName(unvotedCafe) }));
+    await fireEvent.press(await screen.findByRole('button', { name: chooseName(spotwiseCafe) }));
 
     // The search was around the place the outing already had.
     const [search] = pointRequests();
@@ -600,16 +624,16 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     expect(Number(search.get('lon'))).toBe(existing.longitude);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({
-      latitude: unvotedCafe.location.latitude,
-      longitude: unvotedCafe.location.longitude,
+      latitude: spotwiseCafe.location.latitude,
+      longitude: spotwiseCafe.location.longitude,
     });
     expect(screen.getByLabelText('Latitud').props.value).toBe(
-      formatCoordinate(unvotedCafe.location.latitude, 'ca'),
+      formatCoordinate(spotwiseCafe.location.latitude, 'ca'),
     );
     expect(screen.getByLabelText('Longitud').props.value).toBe(
-      formatCoordinate(unvotedCafe.location.longitude, 'ca'),
+      formatCoordinate(spotwiseCafe.location.longitude, 'ca'),
     );
-    expect(mockMapProps.start).toMatchObject(unvotedCafe.location);
+    expect(mockMapProps.start).toMatchObject(spotwiseCafe.location);
   });
 
   it('shows the message of unavailability when Spotwise does not answer', async () => {
@@ -735,7 +759,7 @@ describe('LocationField recommended places (TG-352, criterion 7; TG-661)', () =>
     await renderField(jest.fn(), CHOSEN);
     await fireEvent.press(screen.getByRole('button', { name: recommend() }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: chooseName(unvotedCafe) }));
+    await fireEvent.press(await screen.findByRole('button', { name: chooseName(spotwiseCafe) }));
 
     expect(screen.queryByLabelText(i18n.t('meetingPoints.list.label'))).toBeNull();
     expect(screen.queryByRole('button', { name: chooseName(spotwiseLibrary) })).toBeNull();
