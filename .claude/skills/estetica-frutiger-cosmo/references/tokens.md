@@ -100,7 +100,7 @@ Verifica l'existència i fixa la versió amb `pnpm` abans d'afegir els paquets (
 | `touch.min` | 44 pt (iOS) / 48 dp (Android); `hitSlop` si la icona és més petita |
 | `touch.large` | 96: diàmetre del botó rodó quan és l'única acció d'una pantalla (`GelIconButton` amb `large`, icona `iconSizes.lg`; p. ex. «Crea una sortida» de l'estat buit, TG-868) |
 | `iconSizes` | `sm 20, md 24, lg 32` |
-| Icones | **Phosphor** (`phosphor-react-native`, 3.0.6 verificada a npm el 2026-10-13; depèn de `react-native-svg`): pes `regular` a la UI, `duotone` a les icones d'acció principal i `fill` per a l'estat seleccionat. Verifica la versió abans d'afegir-la |
+| Icones | **Phosphor** (`phosphor-react-native`, 3.0.6 verificada a npm el 2026-10-13; depèn de `react-native-svg`): pes `regular` a la UI, `fill` per a l'estat actiu o seleccionat, `bold` només a marques petites (`Check`, `Plus`) i `duotone` només a il·lustracions grans d'estat buit; mides només amb `iconSizes`; un mateix concepte, la mateixa icona arreu (TG-938). Verifica la versió abans d'afegir-la |
 | `duration` | `fast 120 ms`, `base 220 ms`, `slow 420 ms` |
 | `spring` | rebot suau: `damping 14, stiffness 160, mass 1` (tile que creix: escala 1 → 1.06). Equival a `dampingRatio` ≈ 0,55 (14 / (2·√160)) |
 | `easing` *(proposta a validar al dispositiu)* | `out` `cubic-bezier(0.23, 1, 0.32, 1)` (entrada i sortida); `inOut` `cubic-bezier(0.77, 0, 0.175, 1)` (moviment en pantalla); `sheet` `cubic-bezier(0.32, 0.72, 0, 1)`. Mai `ease-in` |

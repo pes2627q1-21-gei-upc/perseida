@@ -554,8 +554,16 @@ Ruta `/panel/users` (`src/app/(admin)/panel/users.tsx`), només per a `admin`. C
 - **`busy`:** s'anuncia ocupat, ignora tocs i manté el focus.
 - **`buttonRef`:** ref del `Pressable` (com `QuietButton`) perquè qui el fa servir pugui tornar-hi el focus quan el control desapareix. `OwnPostContent` hi retorna el focus (`moveFocusTo`) en tancar la confirmació d'esborrar (a «Esborra») i en sortir de l'edició (a «Edita», o a «Esborra» si ja no es pot editar), però no al primer pintat ni en obrir l'edició (WCAG 2.4.3).
 - **Contrast:** l'etiqueta es pinta fora del cercle i, per tant, sobre el que hi hagi darrere (al xat i a la sortida, directament sobre el cel, on el text primari del tema posta fa 2,33:1 sobre la part baixa). Per això l'etiqueta porta fons `surface.glassSolid` (fix de TG-929): sobre aquest vidre fa 6,2:1 o més als quatre temes, també en `danger`.
-- **On s'usa:** `ContentMenu` (bandera «Denunciar»), `PostItem` («Edita» amb `NotePencil` i «Esborra» amb `Trash` en `danger`, alineats a la dreta) i `StoryViewer` («Esborra» amb `Trash` en `danger`).
-- **Pendent:** les accions pròpies de la sortida (`OutingDetail`: editar, esborrar) encara no l'adopten; es farà en una US posterior quan es fusioni la PR que les toca.
+- **On s'usa:** `ContentMenu` (bandera «Denunciar»), `PostItem` («Edita» amb `NotePencil` i «Esborra» amb `Trash` en `danger`, alineats a la dreta) i `StoryViewer` («Esborra» amb `Trash` en `danger`); des de TG-938 també `PostCommentsModal` («Esborra» un comentari propi).
+- **Pendent:** les accions de la sortida (`OutingActionBar`) continuen amb `QuietButton stacked` a propòsit (TG-938): la barra té cinc accions i han de ser coherents entre elles.
+
+### Icones: regla d'ús (TG-938)
+
+- **Família:** només Phosphor (`phosphor-react-native`). Cap SVG propi per a accions: `CalendarGridIcon` s'ha eliminat i la sortida usa `CalendarPlus`.
+- **Mida:** només tokens `iconSizes` (`sm` 20 dins del cercle de 32 de `ActionIconButton`, `md` 24 a capçaleres i botons només d'icona, `lg` 32 a la barra d'accions de la sortida i al botó gran de 96).
+- **Pes:** `regular` per defecte; `fill` per a l'estat actiu (pestanya, m'agrada, subscrit); `bold` només a marques petites (`Check`, `Plus`, `UserCheck`/`UserPlus`); `duotone` només a il·lustracions grans d'estat buit (`ChatsCircle`, `PlayCircle`).
+- **Una acció, un aspecte:** esborrar (post, story, comentari) és `ActionIconButton` en `danger`; tancar és `X` `md`; tornar és `CaretLeft` `md`, també a l'admin; afegir és `Plus` `bold`. La barra d'accions de la sortida (`OutingActionBar`) manté `QuietButton stacked` per a les cinc accions, perquè hi siguin coherents entre elles.
+- **Significats que es conserven:** `SignOut` (tancar sessió i sortir d'una sortida) i `Star` (subscripció i puntuació de zona) segueixen amb dos usos per decisió de la persona.
 
 ### Denúncies: acció «Denunciar» a l'app (TG-80)
 
