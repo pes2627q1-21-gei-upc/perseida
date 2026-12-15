@@ -60,7 +60,7 @@ export function FeedModalShell({
     <Modal
       visible
       transparent
-      animationType={bottomSheet ? (reducedMotion ? 'none' : 'slide') : 'fade'}
+      animationType={adaptive && reducedMotion ? 'none' : bottomSheet ? 'slide' : 'fade'}
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
@@ -79,6 +79,7 @@ export function FeedModalShell({
           />
         )}
         <View
+          testID="feed-sheet"
           accessibilityViewIsModal
           style={[styles.sheet, bottomSheet && styles.sheetBottom]}
           {...sheetProps}
