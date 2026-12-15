@@ -124,7 +124,12 @@ export function LocationField({ value, onChange, onPlaceChange, error }: Props) 
         {t('outings.picker.hint')}
       </Text>
       <View style={[styles.map, { height: MAP_HEIGHT, borderRadius: radii.md }]}>
-        <LocationMap start={start} label={t('outings.picker.label')} onCameraChange={setCenter} />
+        <LocationMap
+          start={start}
+          label={t('outings.picker.label')}
+          onCameraChange={setCenter}
+          selectedLocation={value}
+        />
         <View
           pointerEvents="none"
           accessibilityElementsHidden
@@ -138,7 +143,9 @@ export function LocationField({ value, onChange, onPlaceChange, error }: Props) 
         <QuietButton
           label={t('outings.picker.choose')}
           onPress={() => {
-            onChange({ latitude: center.latitude, longitude: center.longitude });
+            const place = { latitude: center.latitude, longitude: center.longitude };
+            setStart(center);
+            onChange(place);
             onPlaceChange?.(null);
           }}
         />
