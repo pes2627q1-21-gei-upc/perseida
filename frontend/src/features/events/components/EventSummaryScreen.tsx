@@ -4,7 +4,7 @@ import { type Text, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { SkyBackground, StatusPanel, TopBar } from '../../../shared/ui';
+import { GlassPanel, SkyBackground, StatusPanel, TopBar } from '../../../shared/ui';
 import { useGoBack } from '../../navigation/useGoBack';
 import { useFocusOnWeb } from '../details/useFocusOnWeb';
 import { useEventSheetActions } from '../hooks/useEventSheetActions';
@@ -48,14 +48,16 @@ export function EventSummaryScreen({ eventId }: { eventId: string }) {
             },
           ]}
         >
-          <EventSummaryContent
-            event={summary.event}
-            titleRef={titleRef}
-            onShowChat={actions.onShowChat}
-            onShowZones={actions.onShowZones}
-            onShowOutings={actions.onShowOutings}
-            onShowDetails={actions.onShowDetails}
-          />
+          <GlassPanel action fill>
+            <EventSummaryContent
+              event={summary.event}
+              titleRef={titleRef}
+              onShowChat={actions.onShowChat}
+              onShowZones={actions.onShowZones}
+              onShowOutings={actions.onShowOutings}
+              onShowDetails={actions.onShowDetails}
+            />
+          </GlassPanel>
         </View>
       ) : (
         <View style={[styles.status, { paddingTop: barBottom }]}>

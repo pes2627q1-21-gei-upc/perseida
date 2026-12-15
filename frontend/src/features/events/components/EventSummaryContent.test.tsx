@@ -12,7 +12,7 @@ import {
   solarEvent,
 } from '../../../../__mocks__/events';
 import i18n from '../../../shared/i18n';
-import { spacing, typography } from '../../../shared/theme';
+import { radii, spacing, typography } from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
 import { classifyEvents } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
@@ -239,6 +239,16 @@ describe('EventSummaryContent layout (TG-957, TG-964)', () => {
     const block = screen.getByText(where()).parent!;
     expect(within(block).getByText('Inici')).toBeTruthy();
     expect(within(block).getByText('Fi')).toBeTruthy();
+  });
+
+  it('shows the actions on a solid rounded bar, like the actions of an outing', async () => {
+    await renderContent(launch, { onShowOutings: jest.fn() });
+
+    const bar = StyleSheet.flatten(screen.getByTestId('event-action-bar').props.style);
+    expect(bar).toMatchObject({
+      borderRadius: radii.lg,
+      backgroundColor: colors.dia.surface.glassSolid,
+    });
   });
 
   it('keeps the action bar out of the scroll, fixed at the bottom', async () => {

@@ -89,13 +89,21 @@ export function EventActionBar({
   onShowDetails,
 }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, typography } = useTheme();
+  const { colors, radii, spacing, typography } = useTheme();
   const calendar = useCalendarAction(eventId);
   return (
     <View style={{ gap: spacing.sm }}>
       <View
         testID="event-action-bar"
-        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: spacing.xs,
+          padding: spacing.sm,
+          borderRadius: radii.lg,
+          // Solid, like the actions of an outing: the text keeps its contrast on every theme.
+          backgroundColor: colors.surface.glassSolid,
+        }}
       >
         {onShowChat && (
           <Action
