@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { apodImage, jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -159,6 +160,14 @@ describe('HomeFeedScreen (TG-860)', () => {
 
     const list = await screen.findByLabelText('Publicacions de la comunitat');
     expect(list.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
+  it('gives the feed list the full device width like Outings and Pending (TG-936)', async () => {
+    mockApi();
+    await renderHome();
+
+    const list = await screen.findByLabelText('Publicacions de la comunitat');
+    expect(StyleSheet.flatten(list.props.style)).toMatchObject({ width: '100%' });
   });
 
   it('keeps showing feed posts when the APOD request fails', async () => {
