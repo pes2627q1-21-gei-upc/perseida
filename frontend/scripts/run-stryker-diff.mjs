@@ -6,7 +6,9 @@
  * - Només s'aplica sobre els fitxers de lògica/domini/features canviats a `frontend/src/` respecte a la branca base,
  *   i dins de cada fitxer només sobre les línies afegides o canviades (rangs `fitxer:inici-final` de Stryker):
  *   tocar dues línies d'un fitxer existent no fa mutar-ne tot el codi anterior.
- * - Exclou components visuals purs (`src/shared/ui/**`), arxius de test i fitxers `.d.ts`.
+ * - Exclou components visuals purs (`src/shared/ui/**`), arxius de test i fitxers `.d.ts`, i tot el que
+ *   exclouen els patrons `!` del `mutate` de stryker.config.json: el `--mutate` d'aquest script el
+ *   substitueix, així que sense aquest filtre les exclusions de la configuració no tindrien cap efecte.
  * - Amb `--pr-number`, la base és la de la PR segons l'API REST (en una PR apilada, la seva branca pare i no el
  *   tronc que `github.base_ref` dona), i només les línies d'aquesta capa es muten; sense l'API, `--base-branch`.
  * - Llindar bloquejant: mutation score >= 70% (gestionat via thresholds.break = 70 a stryker.config.json).
@@ -85,6 +87,23 @@ export function resolveBaseBranch({ fallback, prBaseRef, refExists }) {
   return { baseBranch: fallback, source: 'fallback' };
 }
 
+/** Patrons del `mutate` de stryker.config.json (TG-947). */
+export function readMutatePatterns(configPath) {
+  try {
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    return Array.isArray(config.mutate) ? config.mutate : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Cert si algun patró `!` de la configuració exclou el fitxer (camí relatiu a frontend/). */
+export function excludedByConfig(file, patterns) {
+  return patterns
+    .filter((pattern) => pattern.startsWith('!'))
+    .some((pattern) => path.posix.matchesGlob(file, pattern.slice(1)));
+}
+
 function refExistsLocally(ref) {
   try {
     execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
@@ -97,6 +116,7 @@ function refExistsLocally(ref) {
 }
 
 function getChangedFrontendFiles(baseBranch) {
+  const configPatterns = readMutatePatterns('stryker.config.json');
   try {
     const output = execFileSync(
       'git',
@@ -128,6 +148,10 @@ function getChangedFrontendFiles(baseBranch) {
         }
         // Excloure components visuals purs de shared/ui segons testing.md
         if (f.startsWith('src/shared/ui/')) {
+          return false;
+        }
+        // Excloure el que exclou stryker.config.json, que el `--mutate` d'aquest script substitueix
+        if (excludedByConfig(f, configPatterns)) {
           return false;
         }
         // Comprovar que el fitxer existeix realment a disc

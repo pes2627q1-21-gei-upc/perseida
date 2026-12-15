@@ -958,6 +958,12 @@
     }
   },
   "profile": {
+    "theme": {
+      "title": "Tema",
+      "light": "Clar",
+      "dark": "Fosc",
+      "system": "Sistema"
+    },
     "language": {
       "ca": "Català",
       "en": "English",

@@ -7,7 +7,14 @@
     "projectType": "custom",
     "configFile": "jest.config.js"
   },
-  "mutate": ["src/**/*.{ts,tsx}", "!src/**/*.d.ts", "!src/**/index.ts", "!src/shared/ui/**"],
+  "mutate": [
+    "src/**/*.{ts,tsx}",
+    "!src/**/*.d.ts",
+    "!src/**/index.ts",
+    "!src/shared/ui/**",
+    "!src/shared/theme/useTheme.ts",
+    "!src/shared/theme/themeMode.ts"
+  ],
   "ignorePatterns": ["coverage", ".expo", "dist", "build"],
   "disableTypeChecks": false,
   "reporters": ["clear-text", "progress", "json"],

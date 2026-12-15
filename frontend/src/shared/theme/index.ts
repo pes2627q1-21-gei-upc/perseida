@@ -16,3 +16,11 @@ export {
 export { tabBarHeight } from './tabBar';
 export { fontFamilies, typography } from './typography';
 export { buildTheme, type Theme, useTheme } from './useTheme';
+export {
+  hydrateThemeMode,
+  isThemeMode,
+  setThemeMode,
+  THEME_MODES,
+  type ThemeMode,
+  useThemeMode,
+} from './themeMode';

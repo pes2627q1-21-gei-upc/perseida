@@ -60,6 +60,13 @@ flowchart LR
 - `react-native-css-interop@0.2.7` (motor de NativeWind) té un patch de pnpm que treu el registre d'`ImageBackground` (obsolet a RN 0.88); es retira quan NativeWind ho corregeixi.
 - Web: `pnpm web` serveix la mateixa app amb React Native Web; NativeWind necessita `darkMode: 'class'` a `tailwind.config.js` (amb `media` la web queda en blanc).
 
+## Selector de tema (TG-947)
+
+- **Modes:** «Clar» (`dia`), «Fosc» (`nit`) i «Sistema» (per defecte; segueix `useColorScheme`). «Seguir Sol», `posta` i el mode vermell queden per a una altra US.
+- **Estat:** `src/shared/theme/themeMode.ts` és un petit store llegit amb `useSyncExternalStore` (`useThemeMode`, `setThemeMode`); `useTheme()` el combina amb el sistema. S'hidrata una sola vegada des del dispositiu.
+- **Persistència local** (sense camp al backend ni dependència nova): `themeStorage.ts` (`expo-secure-store`, clau `perseida.themeMode`) i `themeStorage.web.ts` (`localStorage`), com `languageStorage`.
+- **UI:** `ThemeModeCard` (`features/profile`) just sota de la targeta de Notificacions: `GelSegmented` en mode `choice` (grup de ràdio, estat marcat, tàctil ≥ 48, focus visible) amb icones Sun, Moon i Desktop; textos `profile.theme.*` en ca/es/en.
+
 ## Navegació per pestanyes i perfil (TG-385)
 
 El grup `(app)` és una barra de pestanyes (`Tabs` d'Expo Router) a `src/app/(app)/_layout.tsx`, que també fa de guard de sessió (TG-43). Cinc pestanyes, declarades a `src/features/navigation/navigationConfig.ts` (`TAB_CONFIG`: ruta, clau i18n `nav.*`, icona Phosphor):
