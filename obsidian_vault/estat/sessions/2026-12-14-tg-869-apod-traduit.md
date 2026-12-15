@@ -29,6 +29,7 @@ Mostrar el títol i la descripció de l'APOD en català, castellà o anglès, am
 - **CPU:** el contenidor té mitja CPU.
 - **Vault:** nota [[libretranslate]], `arquitectura-fisica.md`, la clau de [[redis]] i `serveis-externs.md`.
 - **Catàleg d'errors:** `APOD_TRANSLATION_UNAVAILABLE` (no arriba mai a la resposta).
+- **Feed (TG-860, ja a develop):** la targeta de l'APOD de `HomeFeedScreen` també demana l'APOD en l'idioma de l'app.
 
 ## Pendent
 
