@@ -36,7 +36,7 @@ export function FeedModalShell({ title, closeLabel, onClose, children }: FeedMod
                 </Text>
                 <QuietButton
                   label={closeLabel}
-                  icon={<X size={theme.iconSizes.sm} color={theme.colors.text.primary} />}
+                  icon={<X size={theme.iconSizes.md} color={theme.colors.text.primary} />}
                   onPress={onClose}
                 />
               </View>
