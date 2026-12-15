@@ -9,7 +9,8 @@ from app.domain.direct_chat.models import DirectMessage
 from app.domain.shared.errors import ValidationError
 from app.domain.shared.images import INVALID_IMAGE, is_chat_image_path, media_url
 
-IMAGE = f"chat/{uuid.uuid7()}.jpg"
+UUID = "0193c1a0-7b2e-7c3a-9d4e-5f6a7b8c9d0e"
+IMAGE = f"chat/{UUID}.jpg"
 AUTHOR = ChatAuthor(id=uuid.uuid7(), name="Ada")
 
 
@@ -66,9 +67,9 @@ def test_a_text_message_has_no_photo(build) -> None:  # type: ignore[no-untyped-
         "../chat/x.jpg",
         "chat/../posts/x.jpg",
         "chat/not-a-uuid.jpg",
-        f"chat/{uuid.uuid7()}.gif",
-        f"/media/chat/{uuid.uuid7()}.jpg",
-        f"https://evil.example/chat/{uuid.uuid7()}.jpg",
+        f"chat/{UUID}.gif",
+        f"/media/chat/{UUID}.jpg",
+        f"https://evil.example/chat/{UUID}.jpg",
     ],
 )
 def test_only_a_stored_chat_photo_can_be_attached(build, path: str) -> None:  # type: ignore[no-untyped-def]
@@ -79,7 +80,7 @@ def test_only_a_stored_chat_photo_can_be_attached(build, path: str) -> None:  # 
 
 
 def test_is_chat_image_path_accepts_jpg_and_png() -> None:
-    assert is_chat_image_path(f"chat/{uuid.uuid7()}.png")
+    assert is_chat_image_path(f"chat/{UUID}.png")
     assert is_chat_image_path(IMAGE)
     assert not is_chat_image_path("chat/x.jpg")
 

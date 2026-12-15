@@ -7264,6 +7264,124 @@
         }
       }
     },
+    "/api/chat/images": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Puja una foto per enviar-la a un xat",
+        "description": "Desa la foto del camp `image` (`multipart/form-data`, JPEG, PNG o WebP) recodificada sense metadades i en retorna la referència. Després s'envia el missatge pel WebSocket amb aquesta referència al camp `image` i el `client_message_id` de sempre: un reintent no duplica res. És el mateix per a les sales i per al xat directe. La foto no es modera encara.",
+        "operationId": "upload_chat_image",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Foto: JPEG, PNG o WebP de fins a 5 MB."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "La referència i l'adreça de la foto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatImageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessió absent, invàlida o revocada (`INVALID_SESSION`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No es pot desar la foto (`MEDIA_UNAVAILABLE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "La foto passa de 5 MB (`IMAGE_TOO_LARGE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La foto no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`), o el formulari no porta només el fitxer `image` (`VALIDATION_ERROR`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Massa fotos (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (`CHAT_IMAGE_RATE_LIMIT`, `CHAT_IMAGE_RATE_LIMIT_WINDOW_SECONDS`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/direct-conversations": {
       "get": {
         "tags": [
@@ -9766,6 +9884,26 @@
         ],
         "title": "ChatHistoryResponse"
       },
+      "ChatImageResponse": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "description": "Referència de la foto pujada (`chat/<uuid>.jpg` o `.png`): s'envia al camp `image` del frame `message` (sales) o `dm.send` (xat directe)."
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url",
+            "description": "Adreça pública de la foto (`/media/...`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "image_url"
+        ],
+        "title": "ChatImageResponse"
+      },
       "ChatMessageResponse": {
         "properties": {
           "id": {
@@ -9787,6 +9925,18 @@
             "type": "string",
             "title": "Text",
             "description": "Text del missatge, ja netejat pel servidor."
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Foto del missatge (TG-949): ruta `/media/chat/<uuid>.jpg` o `.png`, servida per nginx-proxy-manager; `null` si és només text. Si hi ha foto, `text` pot ser buit."
           },
           "sent_at": {
             "type": "string",
@@ -10048,6 +10198,11 @@
             "title": "Last Message Hidden",
             "default": false
           },
+          "last_message_has_image": {
+            "type": "boolean",
+            "title": "Last Message Has Image",
+            "default": false
+          },
           "last_message_at": {
             "anyOf": [
               {
@@ -10270,6 +10425,18 @@
           "text": {
             "type": "string",
             "title": "Text"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Foto del missatge (TG-949): ruta `/media/chat/<uuid>.jpg` o `.png`, servida per nginx-proxy-manager; `null` si és només text. Si hi ha foto, `text` pot ser buit."
           },
           "sent_at": {
             "type": "string",

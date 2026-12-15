@@ -207,3 +207,44 @@ def test_tg654_c5_messages_from_before_the_migration_get_a_distinct_key() -> Non
             _fetch(f"DELETE FROM astronomical_events WHERE id = '{event}' RETURNING id")
         )
         asyncio.run(_fetch(f"DELETE FROM users WHERE id = '{user}' RETURNING id"))
+
+
+def test_tg949_messages_have_a_nullable_image_path_and_a_text_or_photo_check() -> None:
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    for table, check in (
+        ("chat_messages", "ck_chat_messages_text_length"),
+        ("direct_messages", "ck_direct_messages_text_not_empty"),
+    ):
+        column = asyncio.run(
+            _fetch(
+                "SELECT is_nullable::text, character_maximum_length FROM "
+                f"information_schema.columns WHERE table_name = '{table}' "
+                "AND column_name = 'image_path'"
+            )
+        )
+        assert column == [("YES", 255)]
+        definition = asyncio.run(
+            _fetch(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                f"WHERE conname = '{check}'"
+            )
+        )
+        assert "image_path IS NOT NULL" in str(definition[0][0])
+
+
+def test_tg949_the_migration_can_be_undone_and_redone() -> None:
+    # upgrade -> downgrade -> upgrade (ADR-0025: the CD rollback needs it).
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    try:
+        command.downgrade(config, "f8b4e2a1c9d3")
+        gone = asyncio.run(
+            _fetch(
+                "SELECT 1 FROM information_schema.columns WHERE "
+                "table_name = 'chat_messages' AND column_name = 'image_path'"
+            )
+        )
+        assert gone == []
+    finally:
+        command.upgrade(config, "head")

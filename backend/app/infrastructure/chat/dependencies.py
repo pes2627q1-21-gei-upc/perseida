@@ -4,7 +4,9 @@ from typing import Annotated
 from fastapi import Depends
 from starlette.requests import HTTPConnection
 
+from app.application.chat.chat_image_service import ChatImageService
 from app.application.chat.chat_service import ChatService
+from app.domain.shared.images import CHAT_IMAGE_FOLDER
 from app.infrastructure.achievements.dependencies import get_achievement_service
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
 from app.infrastructure.chat.config import ChatSettings
@@ -14,6 +16,7 @@ from app.infrastructure.chat.republish_guard import RedisRepublishGuard
 from app.infrastructure.events.subscription_repository import (
     SqlEventSubscriptionRepository,
 )
+from app.infrastructure.images.image_store import LocalImageStore
 from app.infrastructure.outings.participant_repository import (
     SqlOutingParticipantRepository,
 )
@@ -47,3 +50,20 @@ def get_chat_service(conn: HTTPConnection, settings: ChatSettingsDep) -> ChatSer
 
 
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
+
+
+def get_chat_image_service(
+    conn: HTTPConnection, settings: ChatSettingsDep
+) -> ChatImageService:
+    return ChatImageService(
+        LocalImageStore(settings.media_root, folder=CHAT_IMAGE_FOLDER),
+        RedisSendRateLimiter(
+            conn.app.state.redis,
+            settings.chat_image_rate_limit,
+            settings.chat_image_rate_limit_window_seconds,
+            key_prefix="chat-image",
+        ),
+    )
+
+
+ChatImageServiceDep = Annotated[ChatImageService, Depends(get_chat_image_service)]

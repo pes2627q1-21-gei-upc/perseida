@@ -148,15 +148,21 @@ class ModerationWorker:
         if evaluator is None:
             return Verdict.ALLOW, None
         try:
-            if target.text is not None:
+            # A blank text (a chat photo with no caption, TG-949) has nothing to say.
+            if target.text:
                 text = await evaluator.evaluate_text(target.text)
                 if text.verdict is Verdict.FLAGGED:
                     return Verdict.FLAGGED, text.category
                 if target.image_path is None:
                     return text.verdict, None
             if target.image_path is None:
-                # Unreachable: a target always has a text or an image.
-                return Verdict.FLAGGED, None
+                # Only a blank text: there is nothing to evaluate. The photos of the
+                # chats are not moderated yet (ADR-0053, follow-up US).
+                return (
+                    (Verdict.ALLOW, None)
+                    if target.text is not None
+                    else (Verdict.FLAGGED, None)
+                )
             image = await self._images.read(target.image_path)
             if image is None:
                 # Its file is gone: a person decides, it is never approved unseen.

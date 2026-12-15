@@ -15,6 +15,7 @@ from typing import Any, Literal
 from app.application.chat.chat_service import ChatService
 from app.application.realtime.errors import VALIDATION_ERROR
 from app.application.realtime.room_handler import RoomRequest
+from app.application.shared.message_content import message_content_of
 from app.application.users.user_service import UserService
 from app.domain.chat.models import RoomTarget
 from app.domain.shared.errors import ValidationError
@@ -105,9 +106,7 @@ class ChatWsHandler:
         self, request: RoomRequest, payload: dict[str, Any]
     ) -> dict[str, Any]:
         target = self._target_of(request.room)
-        text = payload.get("text")
-        if not isinstance(text, str):
-            raise ValidationError(VALIDATION_ERROR, "The message needs a text.")
+        text, image_path = message_content_of(payload)
         client_message_id = _client_message_id_of(payload)
         profile = await self._profile_of(request)
         message = await self._service().send_message(
@@ -117,6 +116,7 @@ class ChatWsHandler:
             client_message_id=client_message_id,
             author_name=profile.display_name,
             origin=request.conn_id,
+            image_path=image_path,
         )
         stored = message.model_dump(mode="json")
         # TG-81: the status is excluded from the dump; on a retry it is the real one

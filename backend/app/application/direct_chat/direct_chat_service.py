@@ -110,6 +110,7 @@ class DirectChatService:
         *,
         client_message_id: uuid.UUID,
         origin: str | None = None,
+        image_path: str | None = None,
     ) -> DirectMessage:
         """Validate and accept a message and its delivery intent atomically.
 
@@ -120,6 +121,9 @@ class DirectChatService:
         the outbox worker retries pending delivery independently.
 
         ``origin`` is the id of the sender's connection (not echoed back to it).
+
+        ``image_path`` is the photo uploaded before (TG-949); a message may be only a
+        photo, with an empty ``text``. A retry must carry the same photo.
 
         Raises:
             NotFoundError: CONVERSATION_NOT_FOUND if it does not exist or
@@ -139,6 +143,7 @@ class DirectChatService:
             sender_id=user_id,
             text=text,
             client_message_id=client_message_id,
+            image_path=image_path,
         )
         stored = await self._messages.find_by_client_id(user_id, client_message_id)
         new = stored is None
@@ -147,6 +152,7 @@ class DirectChatService:
         if (
             stored.conversation_id != message.conversation_id
             or stored.text != message.text
+            or stored.image_path != message.image_path
         ):
             raise ConflictError(DIRECT_IDEMPOTENCY_CONFLICT)
         if new:
@@ -276,6 +282,9 @@ class DirectChatService:
                 None if last is None else "" if last.hidden else _preview(last.text)
             ),
             last_message_hidden=last is not None and last.hidden,
+            last_message_has_image=(
+                last is not None and last.image_path is not None and not last.hidden
+            ),
             last_message_at=last.sent_at if last else None,
             last_message_sender_id=last.sender_id if last else None,
             last_message_moderation_status=last.moderation_status if last else None,

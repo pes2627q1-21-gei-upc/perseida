@@ -19,7 +19,7 @@ from tests.fakes.pubsub import FakePubSub
 from tests.fakes.users import InMemoryUserRepository
 from tests.unit.infrastructure.chat.test_chat_ws_handler import SUB, account
 
-IMAGE = f"chat/{uuid.uuid7()}.jpg"
+IMAGE = "chat/0193c1a0-7b2e-7c3a-9d4e-5f6a7b8c9d0e.jpg"
 
 
 @pytest.fixture

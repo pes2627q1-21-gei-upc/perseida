@@ -1358,6 +1358,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/chat/images': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Puja una foto per enviar-la a un xat
+     * @description Desa la foto del camp `image` (`multipart/form-data`, JPEG, PNG o WebP) recodificada sense metadades i en retorna la referència. Després s'envia el missatge pel WebSocket amb aquesta referència al camp `image` i el `client_message_id` de sempre: un reintent no duplica res. És el mateix per a les sales i per al xat directe. La foto no es modera encara.
+     */
+    post: operations['upload_chat_image'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/direct-conversations': {
     parameters: {
       query?: never;
@@ -2018,6 +2038,19 @@ export interface components {
        */
       next_cursor?: string | null;
     };
+    /** ChatImageResponse */
+    ChatImageResponse: {
+      /**
+       * Image
+       * @description Referència de la foto pujada (`chat/<uuid>.jpg` o `.png`): s'envia al camp `image` del frame `message` (sales) o `dm.send` (xat directe).
+       */
+      image: string;
+      /**
+       * Image Url
+       * @description Adreça pública de la foto (`/media/...`).
+       */
+      image_url: string;
+    };
     /** ChatMessageResponse */
     ChatMessageResponse: {
       /**
@@ -2038,6 +2071,11 @@ export interface components {
        * @description Text del missatge, ja netejat pel servidor.
        */
       text: string;
+      /**
+       * Image Url
+       * @description Foto del missatge (TG-949): ruta `/media/chat/<uuid>.jpg` o `.png`, servida per nginx-proxy-manager; `null` si és només text. Si hi ha foto, `text` pot ser buit.
+       */
+      image_url?: string | null;
       /**
        * Sent At
        * Format: date-time
@@ -2175,6 +2213,11 @@ export interface components {
        * @default false
        */
       last_message_hidden: boolean;
+      /**
+       * Last Message Has Image
+       * @default false
+       */
+      last_message_has_image: boolean;
       /** Last Message At */
       last_message_at: string | null;
       /** Last Message Sender Id */
@@ -2275,6 +2318,11 @@ export interface components {
       sender_id: string;
       /** Text */
       text: string;
+      /**
+       * Image Url
+       * @description Foto del missatge (TG-949): ruta `/media/chat/<uuid>.jpg` o `.png`, servida per nginx-proxy-manager; `null` si és només text. Si hi ha foto, `text` pot ser buit.
+       */
+      image_url?: string | null;
       /**
        * Sent At
        * Format: date-time
@@ -9319,6 +9367,99 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  upload_chat_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description Foto: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image: string;
+        };
+      };
+    };
+    responses: {
+      /** @description La referència i l'adreça de la foto. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatImageResponse'];
+        };
+      };
+      /** @description El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La foto passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La foto no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`), o el formulari no porta només el fitxer `image` (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa fotos (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (`CHAT_IMAGE_RATE_LIMIT`, `CHAT_IMAGE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot desar la foto (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;

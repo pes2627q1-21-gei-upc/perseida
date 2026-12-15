@@ -5,12 +5,12 @@ import uuid
 import pytest
 
 from app.application.chat.chat_service import ChatService
-from app.domain.chat.models import RoomTarget
+from app.domain.chat.models import ChatMessage, RoomTarget
 from app.domain.shared.errors import ConflictError, ValidationError
 from tests.fakes.chat import ChatFakes
 
-IMAGE = f"chat/{uuid.uuid7()}.jpg"
-OTHER_IMAGE = f"chat/{uuid.uuid7()}.png"
+IMAGE = "chat/0193c1a0-7b2e-7c3a-9d4e-5f6a7b8c9d0e.jpg"
+OTHER_IMAGE = "chat/0193c1a0-7b2e-7c3a-9d4e-5f6a7b8c9d0f.png"
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ async def _send(
     text: str,
     image_path: str | None,
     key: uuid.UUID,
-):  # type: ignore[no-untyped-def]
+) -> ChatMessage:
     return await service.send_message(
         env.user,
         RoomTarget.event(env.event),
