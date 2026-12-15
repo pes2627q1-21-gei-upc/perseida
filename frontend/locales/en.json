@@ -1014,6 +1014,11 @@
       "retryHint": "Loads the posts again",
       "title": "Posts"
     },
+    "strip": {
+      "title": "Event posts",
+      "empty": "No photos for this event yet",
+      "add": "Post to this event"
+    },
     "vote": {
       "label": "Vote",
       "count_one": "{{count}} vote",

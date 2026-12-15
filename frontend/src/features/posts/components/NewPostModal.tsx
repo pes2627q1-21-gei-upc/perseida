@@ -17,29 +17,32 @@ export interface NewPostModalProps {
   visible: boolean;
   onClose: () => void;
   onCreated?: () => void;
+  /** Event chosen when it opens (TG-950); the person can still change or remove it. */
+  eventId?: string;
 }
 
 /**
  * Modal for composing a new post in the general feed, with an optional astronomical event link
  * (TG-860). Returns null when not visible so no empty Modal mounts (TG-671).
  */
-export function NewPostModal({ visible, onClose, onCreated }: NewPostModalProps) {
+export function NewPostModal({ visible, onClose, onCreated, eventId }: NewPostModalProps) {
   if (!visible) return null;
-  return <NewPostModalContent onClose={onClose} onCreated={onCreated} />;
+  return <NewPostModalContent onClose={onClose} onCreated={onCreated} eventId={eventId} />;
 }
 
 interface ContentProps {
   onClose: () => void;
   onCreated?: () => void;
+  eventId?: string;
 }
 
-function NewPostModalContent({ onClose, onCreated }: ContentProps) {
+function NewPostModalContent({ onClose, onCreated, eventId }: ContentProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { height } = useWindowDimensions();
   const styles = createStyles(theme);
 
-  const [selectedEventId, setSelectedEventId] = useState<string | undefined>(undefined);
+  const [selectedEventId, setSelectedEventId] = useState<string | undefined>(eventId);
   const [clientId] = useState(newClientId);
   const eventsQuery = useMapEvents();
   const createPost = useCreateFeedPost();

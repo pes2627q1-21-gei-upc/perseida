@@ -1014,6 +1014,11 @@
       "retryHint": "Vuelve a cargar las publicaciones",
       "title": "Publicaciones"
     },
+    "strip": {
+      "title": "Publicaciones del evento",
+      "empty": "Aún no hay fotos de este evento",
+      "add": "Publica en este evento"
+    },
     "vote": {
       "label": "Vota",
       "count_one": "{{count}} voto",
