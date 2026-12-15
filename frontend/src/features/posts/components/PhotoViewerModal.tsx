@@ -41,7 +41,7 @@ function PhotoViewerContent({ photo, onClose }: { photo: ViewerPhoto; onClose: (
   return (
     <FeedModalShell
       title={t('posts.strip.title')}
-      closeLabel={t('stories.viewer.closeLabel')}
+      closeLabel={t('posts.viewer.close')}
       onClose={onClose}
     >
       <View style={styles.body}>

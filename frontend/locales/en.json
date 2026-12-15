@@ -1014,6 +1014,9 @@
       "retryHint": "Loads the posts again",
       "title": "Posts"
     },
+    "viewer": {
+      "close": "Close photo"
+    },
     "strip": {
       "title": "Event posts",
       "empty": "No photos for this event yet",

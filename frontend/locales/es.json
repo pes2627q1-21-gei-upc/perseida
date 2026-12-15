@@ -1014,6 +1014,9 @@
       "retryHint": "Vuelve a cargar las publicaciones",
       "title": "Publicaciones"
     },
+    "viewer": {
+      "close": "Cierra la foto"
+    },
     "strip": {
       "title": "Publicaciones del evento",
       "empty": "Aún no hay fotos de este evento",

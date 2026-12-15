@@ -1014,6 +1014,9 @@
       "retryHint": "Torna a carregar les publicacions",
       "title": "Publicacions"
     },
+    "viewer": {
+      "close": "Tanca la foto"
+    },
     "strip": {
       "title": "Publicacions de l'esdeveniment",
       "empty": "Encara no hi ha fotos d'aquest esdeveniment",
