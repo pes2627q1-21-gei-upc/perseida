@@ -235,6 +235,62 @@ describe('PostItem', () => {
   });
 });
 
+describe('PostItem, the focus goes back to the action after a confirmation or an edit (TG-929 criteri 7)', () => {
+  let sendFocus: jest.SpyInstance;
+  beforeEach(() => {
+    sendFocus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+  });
+
+  function focusedElement() {
+    const call = sendFocus.mock.calls.at(-1) as [unknown, string] | undefined;
+    expect(call?.[1]).toBe('focus');
+    // The mocked View the ref points to: it carries the props of the button.
+    return (call?.[0] as { props?: { accessibilityLabel?: string } } | undefined)?.props
+      ?.accessibilityLabel;
+  }
+
+  it('cancelling the delete confirmation gives the focus back to «Esborra»', async () => {
+    await renderItem(makePost(1), true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Esborra' }));
+    sendFocus.mockClear();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel·la' }));
+
+    await waitFor(() => expect(sendFocus).toHaveBeenCalledTimes(1));
+    expect(focusedElement()).toBe('Esborra');
+  });
+
+  it('cancelling the edit gives the focus back to «Edita»', async () => {
+    mockFetch(() => jsonResponse(makePost(1)));
+    await renderItem(makePost(1), true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edita' }));
+    sendFocus.mockClear();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel·la' }));
+
+    await waitFor(() => expect(sendFocus).toHaveBeenCalledTimes(1));
+    expect(focusedElement()).toBe('Edita');
+  });
+
+  it('saving the edit gives the focus back to «Edita»', async () => {
+    mockFetch(() => jsonResponse(makePost(1, { text: 'Corregit' })));
+    await renderItem(makePost(1), true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edita' }));
+    await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Corregit');
+    sendFocus.mockClear();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Desa' }));
+
+    await waitFor(() => expect(sendFocus).toHaveBeenCalledTimes(1));
+    expect(focusedElement()).toBe('Edita');
+  });
+
+  it('does not move the focus when it is first drawn', async () => {
+    await renderItem(makePost(1), true);
+    expect(sendFocus).not.toHaveBeenCalled();
+  });
+});
+
 describe('PostItem, report (TG-80 criteris 1 i 3)', () => {
   it('offers «Denunciar» on the post of someone else and reports it as a post', async () => {
     const post = makePost(1);

@@ -1,6 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { type ComponentRef, createRef } from 'react';
 import * as ReactNative from 'react-native';
-import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 import { colors } from '../theme';
 import { ActionIconButton } from './ActionIconButton';
@@ -163,5 +171,19 @@ describe('ActionIconButton (TG-929 accions compactes amb icones)', () => {
 
     await view.rerender(<ActionIconButton label={LABEL} icon={icon} onPress={jest.fn()} busy />);
     expect(circleOpacity()).toBe(0.6);
+  });
+});
+
+describe('ActionIconButton, buttonRef (TG-929 review, criteri 7)', () => {
+  it('hands its Pressable to buttonRef, so the caller can give it the focus', async () => {
+    const ref = createRef<ComponentRef<typeof Pressable>>();
+    await render(
+      <ActionIconButton label={LABEL} icon={icon} onPress={jest.fn()} buttonRef={ref} />,
+    );
+
+    expect(
+      (ref.current as unknown as { props: { accessibilityLabel: string } }).props
+        .accessibilityLabel,
+    ).toBe(LABEL);
   });
 });
