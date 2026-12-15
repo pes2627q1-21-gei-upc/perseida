@@ -31,7 +31,7 @@ describe('outgoingOf with a photo (TG-949)', () => {
     expect(outgoingOf(entry({ payload: { target: 't', text: 'Hola' } }))?.image).toBeUndefined();
   });
 
-  it.each(['IMAGE_TOO_LARGE', 'INVALID_IMAGE'])(
+  it.each(['IMAGE_TOO_LARGE', 'INVALID_IMAGE', 'CHAT_IMAGE_NOT_UPLOADED'])(
     'does not offer a retry for %s: sending the same photo again would fail the same',
     (code) => {
       const outgoing = outgoingOf(entry({ status: 'failed', errorCode: code }));
