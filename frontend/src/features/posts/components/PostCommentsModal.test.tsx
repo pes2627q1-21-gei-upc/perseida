@@ -231,6 +231,24 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0);
   });
 
+  it('reads the text error in the hint of the field when the server rejects the text', async () => {
+    mockFetch(({ method }) =>
+      method === 'POST'
+        ? problemResponse(422, 'COMMENT_TEXT_TOO_LONG')
+        : jsonResponse(commentPage([])),
+    );
+    await renderModal(POST_ID);
+    const input = await screen.findByLabelText('El teu comentari');
+
+    await fireEvent.changeText(input, 'Hola cel');
+    await fireEvent.press(screen.getByRole('button', { name: 'Envia' }));
+
+    const message = 'El comentari pot tenir com a màxim 500 caràcters.';
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByLabelText('El teu comentari').props.accessibilityHint).toContain(message);
+    expect(screen.getByLabelText('El teu comentari').props.value).toBe('Hola cel');
+  });
+
   it('shows a translated error when creating a comment fails and clears it on edit', async () => {
     mockFetch(({ method }) =>
       method === 'POST' ? problemResponse(404, 'POST_NOT_FOUND') : jsonResponse(commentPage([])),
