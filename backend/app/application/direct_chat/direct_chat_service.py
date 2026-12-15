@@ -7,6 +7,7 @@ from app.application.direct_chat.models import (
     ConversationOverview,
     DirectHistoryPage,
 )
+from app.application.shared.chat_image_access import require_uploaded_by
 from app.application.shared.cursor import decode_cursor, encode_cursor
 from app.application.shared.error_codes import RATE_LIMITED, USER_NOT_FOUND
 from app.application.shared.errors import (
@@ -43,7 +44,11 @@ from app.domain.shared.errors import (
     ValidationError,
 )
 from app.domain.shared.moderation import ModerationStatus
-from app.domain.shared.ports import ActivityTracker, SendRateLimiter
+from app.domain.shared.ports import (
+    ActivityTracker,
+    ChatImageUploads,
+    SendRateLimiter,
+)
 
 # Namespace of the idempotency keys of the minigame messages: one message per
 # challenge and kind, whatever the retries.
@@ -75,6 +80,7 @@ class DirectChatService:
         push: PushNotifier,
         *,
         tracker: ActivityTracker | None = None,
+        image_uploads: ChatImageUploads | None = None,
     ) -> None:
         self._conversations = conversations
         self._messages = messages
@@ -84,6 +90,7 @@ class DirectChatService:
         self._broadcaster = broadcaster
         self._push = push
         self._tracker = tracker
+        self._image_uploads = image_uploads
 
     async def open_conversation(
         self, user_id: uuid.UUID, other_user_id: uuid.UUID
@@ -123,7 +130,8 @@ class DirectChatService:
         ``origin`` is the id of the sender's connection (not echoed back to it).
 
         ``image_path`` is the photo uploaded before (TG-949); a message may be only a
-        photo, with an empty ``text``. A retry must carry the same photo.
+        photo, with an empty ``text``. A retry must carry the same photo. A new
+        message may only carry a photo that ``user_id`` uploaded.
 
         Raises:
             NotFoundError: CONVERSATION_NOT_FOUND if it does not exist or
@@ -132,8 +140,11 @@ class DirectChatService:
             ValidationError: VALIDATION_ERROR for an empty or too long text.
             ConflictError: DIRECT_IDEMPOTENCY_CONFLICT if the key was used with
                 another conversation or text.
+            ValidationError: CHAT_IMAGE_NOT_UPLOADED if the photo was not uploaded by
+                ``user_id`` (or its claim expired).
             RateLimitedError: RATE_LIMITED if the sender sent too much.
-            ExternalServiceError: if the limiter or a store is unavailable.
+            ExternalServiceError: if the limiter, the registry of uploads or a store
+                is unavailable.
         """
         conversation = await self._participant_conversation(user_id, conversation_id)
         recipient_id = conversation.other_participant(user_id)
@@ -245,6 +256,10 @@ class DirectChatService:
     async def _store(
         self, message: DirectMessage, *, origin: str | None
     ) -> DirectMessage:
+        if message.image_path is not None:
+            await require_uploaded_by(
+                self._image_uploads, message.sender_id, message.image_path
+            )
         # Fail closed: a limiter that is down propagates before anything is stored.
         if not await self._limiter.hit(message.sender_id):
             raise RateLimitedError(RATE_LIMITED)

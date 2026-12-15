@@ -14,6 +14,8 @@ _CHAT_IMAGE_PATH = re.compile(
     r"[0-9a-f]{12}\.(?:jpg|png)$"
 )
 MEDIA_URL_PREFIX = "/media/"
+# A message may only carry a photo that its sender uploaded (ADR-0053).
+CHAT_IMAGE_NOT_UPLOADED = "CHAT_IMAGE_NOT_UPLOADED"
 
 
 def is_chat_image_path(value: str) -> bool:

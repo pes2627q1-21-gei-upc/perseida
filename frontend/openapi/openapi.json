@@ -7270,7 +7270,7 @@
           "chat"
         ],
         "summary": "Puja una foto per enviar-la a un xat",
-        "description": "Desa la foto del camp `image` (`multipart/form-data`, JPEG, PNG o WebP) recodificada sense metadades i en retorna la referència. Després s'envia el missatge pel WebSocket amb aquesta referència al camp `image` i el `client_message_id` de sempre: un reintent no duplica res. És el mateix per a les sales i per al xat directe. La foto no es modera encara.",
+        "description": "Desa la foto del camp `image` (`multipart/form-data`, JPEG, PNG o WebP) recodificada sense metadades i en retorna la referència. Després s'envia el missatge pel WebSocket amb aquesta referència al camp `image` i el `client_message_id` de sempre: un reintent no duplica res. És el mateix per a les sales i per al xat directe. Només qui l'ha pujada la pot enviar, durant unes hores (`CHAT_IMAGE_UPLOAD_TTL_SECONDS`, 6 h per defecte); després el missatge es refusa amb `CHAT_IMAGE_NOT_UPLOADED`. La foto no es modera encara.",
         "operationId": "upload_chat_image",
         "requestBody": {
           "content": {

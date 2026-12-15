@@ -6,6 +6,7 @@ import uuid
 
 from app.application.chat.errors import RateLimitedError
 from app.application.realtime.errors import PUBSUB_UNAVAILABLE, RATE_LIMITED
+from app.application.shared.chat_image_access import require_uploaded_by
 from app.application.shared.cursor import decode_cursor, encode_cursor
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import (
@@ -43,7 +44,12 @@ from app.domain.shared.errors import (
 )
 from app.domain.shared.images import media_url
 from app.domain.shared.moderation import ModerationStatus
-from app.domain.shared.ports import ActivityTracker, PubSub, SendRateLimiter
+from app.domain.shared.ports import (
+    ActivityTracker,
+    ChatImageUploads,
+    PubSub,
+    SendRateLimiter,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +73,7 @@ class ChatService:
         outing_participants: OutingParticipation,
         message_max_length: int = MESSAGE_MAX_LENGTH,
         tracker: ActivityTracker | None = None,
+        image_uploads: ChatImageUploads | None = None,
     ) -> None:
         if not 1 <= message_max_length <= MESSAGE_MAX_LENGTH:
             raise ValueError("message_max_length must be between 1 and 1000")
@@ -78,6 +85,7 @@ class ChatService:
         self._pubsub = pubsub
         self._republish_guard = republish_guard
         self._tracker = tracker
+        self._image_uploads = image_uploads
 
     async def get_or_create_room(
         self, user_id: uuid.UUID, target: RoomTarget
@@ -129,7 +137,9 @@ class ChatService:
         ``author_name`` is the sender's profile name (``None`` if it has none).
 
         ``image_path`` is the photo uploaded before (TG-949); a message may be only a
-        photo, with an empty ``text``. A retry must carry the same photo.
+        photo, with an empty ``text``. A retry must carry the same photo. A new
+        message may only carry a photo that ``user_id`` uploaded
+        (CHAT_IMAGE_NOT_UPLOADED, ValidationError); a retry is not asked again.
 
         ``origin`` is the id of the sender's connection. It only goes in ``from``
         of the envelope when a retry republishes an approved message, so that the
@@ -161,6 +171,8 @@ class ChatService:
             await self._publish(existing, target, origin)
             await self._mark_published(user_id, client_message_id)
             return existing
+        if image_path is not None:
+            await require_uploaded_by(self._image_uploads, user_id, image_path)
         if not await self._limiter.hit(user_id):
             raise RateLimitedError(RATE_LIMITED)
         stored = await self._repository.add_message(message)

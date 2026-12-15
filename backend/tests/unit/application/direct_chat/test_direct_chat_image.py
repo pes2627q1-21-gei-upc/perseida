@@ -5,8 +5,8 @@ import uuid
 import pytest
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
-from app.domain.direct_chat.models import DirectMessage
 from app.application.shared.errors import ExternalServiceError
+from app.domain.direct_chat.models import DirectMessage
 from app.domain.shared.errors import ConflictError, ValidationError
 from app.domain.shared.images import CHAT_IMAGE_NOT_UPLOADED
 from tests.fakes.chat_image_uploads import FakeChatImageUploads
@@ -31,9 +31,7 @@ def uploads() -> FakeChatImageUploads:
 
 
 @pytest.fixture
-def service(
-    env: DirectChatHarness, uploads: FakeChatImageUploads
-) -> DirectChatService:
+def service(env: DirectChatHarness, uploads: FakeChatImageUploads) -> DirectChatService:
     return DirectChatService(
         env.conversations,
         env.messages,

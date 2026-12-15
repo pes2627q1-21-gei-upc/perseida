@@ -5,8 +5,8 @@ import uuid
 import pytest
 
 from app.application.chat.chat_service import ChatService
-from app.domain.chat.models import ChatMessage, RoomTarget
 from app.application.shared.errors import ExternalServiceError
+from app.domain.chat.models import ChatMessage, RoomTarget
 from app.domain.shared.errors import ConflictError, ValidationError
 from app.domain.shared.images import CHAT_IMAGE_NOT_UPLOADED
 from tests.fakes.chat import ChatFakes

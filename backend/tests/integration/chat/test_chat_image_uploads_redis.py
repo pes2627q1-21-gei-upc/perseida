@@ -65,7 +65,7 @@ async def test_an_expired_claim_is_gone(redis: Redis, path: str) -> None:
 
 
 async def test_a_redis_that_is_down_is_an_external_service_error(path: str) -> None:
-    class Down(Redis):  # type: ignore[type-arg]
+    class Down(Redis):
         async def get(self, *args: object, **kwargs: object) -> None:
             raise RedisError("down")
 

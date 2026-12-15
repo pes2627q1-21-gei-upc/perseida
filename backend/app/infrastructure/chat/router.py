@@ -357,7 +357,10 @@ async def _read_image(request: Request) -> bytes:
         "recodificada sense metadades i en retorna la referència. Després "
         "s'envia el missatge pel WebSocket amb aquesta referència al camp `image` "
         "i el `client_message_id` de sempre: un reintent no duplica res. És el mateix "
-        "per a les sales i per al xat directe. La foto no es modera encara."
+        "per a les sales i per al xat directe. Només qui l'ha pujada la pot enviar, "
+        "durant unes hores (`CHAT_IMAGE_UPLOAD_TTL_SECONDS`, 6 h per defecte); "
+        "després el missatge es refusa amb `CHAT_IMAGE_NOT_UPLOADED`. La foto no es "
+        "modera encara."
     ),
     response_description="La referència i l'adreça de la foto.",
     openapi_extra=_UPLOAD_BODY,
