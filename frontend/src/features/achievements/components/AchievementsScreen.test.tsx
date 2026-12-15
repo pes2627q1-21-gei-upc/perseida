@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '../../../shared/i18n';
+import { readingMaxWidth } from '../../../shared/theme';
 import { AchievementsScreen } from './AchievementsScreen';
 
 const mockPush = jest.fn();
@@ -56,5 +57,14 @@ describe('AchievementsScreen (TG-861)', () => {
     await fireEvent.press(screen.getByTestId('achievements-quiz'));
 
     expect(mockPush).toHaveBeenCalledWith('/quiz');
+  });
+
+  it('lets the content use the responsive reading width while keeping side gutters', async () => {
+    await renderScreen();
+
+    expect(screen.getByRole('header', { name: 'Fites' }).parent!).toHaveStyle({
+      width: '100%',
+      maxWidth: readingMaxWidth,
+    });
   });
 });
