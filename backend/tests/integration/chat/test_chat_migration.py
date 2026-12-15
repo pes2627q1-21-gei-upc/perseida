@@ -4,6 +4,7 @@ event_chat_rooms and chat_messages, their keys, cascades and the history index.
 
 import asyncio
 import os
+from uuid import uuid4
 
 import pytest
 from alembic.script import Script, ScriptDirectory
@@ -248,3 +249,87 @@ def test_tg949_the_migration_can_be_undone_and_redone() -> None:
         assert gone == []
     finally:
         command.upgrade(config, "head")
+
+
+def test_tg949_undoing_the_migration_keeps_the_photo_only_messages() -> None:
+    # upgrade -> downgrade -> upgrade with a photo-only message in each table: the
+    # rows stay (and the outbox row of the direct one), with a short marker as text.
+    config = _alembic_config()
+    command.upgrade(config, "head")
+    user, other, event, room = (uuid4() for _ in range(4))
+    conversation, chat_message, direct_message = uuid4(), uuid4(), uuid4()
+    low, high = sorted((user, other))
+    try:
+        for statement in (
+            "INSERT INTO users (id, email) VALUES"
+            f" ('{user}', 'tg949-a@example.test'), ('{other}', 'tg949-b@example.test')",
+            "INSERT INTO astronomical_events (id, source, external_id, title, summary,"
+            " category, starts_at, ends_at) VALUES"
+            f" ('{event}', 'catalog', 'tg949-down', 'Event', 'Summary', 'lunar',"
+            " now(), now() + interval '1 hour')",
+            f"INSERT INTO chat_rooms (id, event_id) VALUES ('{room}', '{event}')",
+            "INSERT INTO chat_messages (id, room_id, author_id, text, image_path,"
+            f" client_message_id) VALUES ('{chat_message}', '{room}', '{user}', '',"
+            f" 'chat/a.jpg', '{uuid4()}')",
+            "INSERT INTO direct_conversations (id, user_a_id, user_b_id) VALUES"
+            f" ('{conversation}', '{low}', '{high}')",
+            "INSERT INTO direct_messages (id, conversation_id, sender_id, text,"
+            f" image_path, client_message_id) VALUES ('{direct_message}',"
+            f" '{conversation}', '{user}', '', 'chat/b.jpg', '{uuid4()}')",
+            "INSERT INTO direct_message_outbox (message_id) VALUES"
+            f" ('{direct_message}')",
+        ):
+            asyncio.run(_fetch(statement + " RETURNING 1"))
+
+        command.downgrade(config, "f8b4e2a1c9d3")
+
+        for table, message in (
+            ("chat_messages", chat_message),
+            ("direct_messages", direct_message),
+        ):
+            rows = asyncio.run(
+                _fetch(f"SELECT text FROM {table} WHERE id = '{message}'")
+            )
+            assert rows == [("[foto]",)]
+        assert asyncio.run(
+            _fetch(
+                "SELECT count(*) FROM direct_message_outbox"
+                f" WHERE message_id = '{direct_message}'"
+            )
+        ) == [(1,)]
+        for check in (
+            "ck_chat_messages_text_length",
+            "ck_direct_messages_text_not_empty",
+        ):
+            definition = asyncio.run(
+                _fetch(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+                    f" WHERE conname = '{check}'"
+                )
+            )
+            assert "image_path" not in str(definition[0][0])
+
+        command.upgrade(config, "head")
+        kept = asyncio.run(
+            _fetch(f"SELECT text FROM chat_messages WHERE id = '{chat_message}'")
+        )
+        assert kept == [("[foto]",)]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(
+            _fetch(
+                f"DELETE FROM direct_messages WHERE id = '{direct_message}' RETURNING 1"
+            )
+        )
+        asyncio.run(
+            _fetch(
+                "DELETE FROM direct_conversations"
+                f" WHERE id = '{conversation}' RETURNING 1"
+            )
+        )
+        asyncio.run(
+            _fetch(f"DELETE FROM astronomical_events WHERE id = '{event}' RETURNING 1")
+        )
+        asyncio.run(
+            _fetch(f"DELETE FROM users WHERE id IN ('{user}', '{other}') RETURNING 1")
+        )
