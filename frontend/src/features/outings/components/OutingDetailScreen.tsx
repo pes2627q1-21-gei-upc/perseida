@@ -95,7 +95,12 @@ export function OutingDetailScreen({ id }: { id: string }) {
                 <OutingDetail
                   outing={outing.data}
                   isAuthor={isAuthor}
-                  onEdit={() => router.push(`/outings/${id}/edit`)}
+                  onEdit={() =>
+                    router.push({
+                      pathname: '/outings/[id]/edit',
+                      params: { id, openedAt: String(Date.now()) },
+                    })
+                  }
                   onDelete={() => {
                     setFailure(null);
                     setNotice(null);

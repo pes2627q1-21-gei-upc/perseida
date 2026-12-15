@@ -142,7 +142,10 @@ describe('OutingDetailScreen', () => {
 
       await fireEvent.press(await screen.findByRole('button', { name: 'Edita' }));
 
-      expect(mockRouter.push).toHaveBeenCalledWith(`/outings/${myOuting.id}/edit`);
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/outings/[id]/edit',
+        params: { id: myOuting.id, openedAt: expect.any(String) },
+      });
     });
 
     it('is asked before the outing is deleted, and nothing is deleted if they cancel', async () => {

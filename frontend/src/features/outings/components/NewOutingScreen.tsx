@@ -10,12 +10,17 @@ import { OutingsFrame, ScrollColumn } from './OutingsFrame';
 /**
  * Create an outing (TG-629). Opened from the outings of an event, it starts linked to that
  * event. Once created, its detail opens in place of this screen, so back does not return here.
+ *
+ * The tab layout keeps this screen mounted: `openedAt` changes each time the form is opened, and
+ * only then does it start again. Coming back from another screen keeps what was typed (TG-868).
  */
-export function NewOutingScreen({ eventId }: { eventId?: string }) {
+export function NewOutingScreen({ eventId, openedAt }: { eventId?: string; openedAt?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const create = useCreateOuting();
-  const initial = useMemo(() => newOutingValues(eventId ?? null), [eventId]);
+  // Taken again on each opening, so the proposed start is never an old one.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `openedAt` is what asks for new values
+  const initial = useMemo(() => newOutingValues(eventId ?? null), [eventId, openedAt]);
 
   async function submit(values: OutingFormValues) {
     const created = await create.mutateAsync(toDraft(values));
@@ -29,7 +34,7 @@ export function NewOutingScreen({ eventId }: { eventId?: string }) {
     <OutingsFrame title={t('outings.form.newTitle')}>
       {(topInset) => (
         <ScrollColumn topInset={topInset}>
-          <OutingForm initial={initial} onSubmit={submit} />
+          <OutingForm key={openedAt} initial={initial} onSubmit={submit} />
         </ScrollColumn>
       )}
     </OutingsFrame>

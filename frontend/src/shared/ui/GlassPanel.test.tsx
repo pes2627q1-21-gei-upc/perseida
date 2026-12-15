@@ -102,4 +102,16 @@ describe('GlassPanel clipping (TG-95 criteri 3)', () => {
 
     expect(layers().wrapper.overflow).toBe('hidden');
   });
+
+  it('is the tinted glass with its own border with action, to invite to create (TG-868)', async () => {
+    await render(
+      <GlassPanel action>
+        <Text>Dins</Text>
+      </GlassPanel>,
+    );
+
+    const { wrapper, content } = layers();
+    expect(content.backgroundColor).toBe(colors.dia.surface.glassAction);
+    expect(wrapper.borderColor).toBe(colors.dia.gel.rim);
+  });
 });

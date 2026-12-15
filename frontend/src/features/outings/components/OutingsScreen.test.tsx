@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
+import { colors } from '../../../shared/theme/colors';
 import { saveTokens } from '../../auth/tokenStorage';
 import { OutingsScreen } from './OutingsScreen';
 
@@ -121,7 +123,7 @@ describe('OutingsScreen of the person', () => {
 
     await renderScreen();
 
-    expect(await screen.findByText('Encara no has creat cap sortida.')).toBeOnTheScreen();
+    expect(await screen.findByText('Crea la teva primera sortida')).toBeOnTheScreen();
   });
 
   it('opens the outing the person taps', async () => {
@@ -137,7 +139,24 @@ describe('OutingsScreen of the person', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Crea una sortida' }));
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/outings/new');
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/outings/new',
+      params: { openedAt: expect.any(String) },
+    });
+  });
+});
+
+describe('OutingsScreen opening the form (TG-868)', () => {
+  it('marks each opening, so the form starts again', async () => {
+    await renderScreen();
+    const button = await screen.findByRole('button', { name: 'Crea una sortida' });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1);
+
+    await fireEvent.press(button);
+    now.mockReturnValue(2);
+    await fireEvent.press(button);
+
+    expect(mockRouter.push.mock.calls.map(([href]) => href.params.openedAt)).toEqual(['1', '2']);
   });
 });
 
@@ -265,7 +284,10 @@ describe('OutingsScreen when the next page fails (TG-644)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Crea una sortida' }));
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/outings/new');
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/outings/new',
+      params: { openedAt: expect.any(String) },
+    });
   });
 
   it('offers no retry when the error is final, and keeps the list and the new outing button', async () => {
@@ -334,7 +356,7 @@ describe('OutingsScreen of an event', () => {
     await renderScreen({ eventId: 'event-1' });
 
     expect(
-      await screen.findByText('Encara no hi ha cap sortida per a aquest esdeveniment.'),
+      await screen.findByText("Crea la primera sortida d'aquest esdeveniment"),
     ).toBeOnTheScreen();
   });
 
@@ -345,8 +367,145 @@ describe('OutingsScreen of an event', () => {
 
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/outings/new',
-      params: { eventId: 'event-1' },
+      params: { eventId: 'event-1', openedAt: expect.any(String) },
     });
+  });
+});
+
+type Node = ReturnType<typeof screen.getByText>;
+
+/**
+ * The host View that draws a text: the panel the message sits in. RNTL has no layout to measure,
+ * so "in the same panel as the message" is the closest the tree can tell (TG-868, criterion 1).
+ */
+function panelOf(text: Node): Node {
+  let node: Node | null = text;
+  while (node && !(typeof node.type === 'string' && node.type === 'View')) node = node.parent;
+  if (!node) throw new Error('the message is not drawn inside a View');
+  return node;
+}
+
+describe('OutingsScreen with no outings yet (TG-868)', () => {
+  beforeEach(() => {
+    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([])));
+  });
+
+  it('puts the new outing button in the panel of the message, not at the foot (person)', async () => {
+    await renderScreen();
+    const message = await screen.findByText('Crea la teva primera sortida');
+
+    expect(
+      within(panelOf(message)).getByRole('button', { name: 'Crea una sortida' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('puts the new outing button in the panel of the message, not at the foot (event)', async () => {
+    await renderScreen({ eventId: 'event-1' });
+    const message = await screen.findByText("Crea la primera sortida d'aquest esdeveniment");
+
+    expect(
+      within(panelOf(message)).getByRole('button', { name: 'Crea una sortida' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows only one new outing button when there are no outings (person)', async () => {
+    await renderScreen();
+    await screen.findByText('Crea la teva primera sortida');
+
+    expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
+  });
+
+  it('shows only one new outing button when there are no outings (event)', async () => {
+    await renderScreen({ eventId: 'event-1' });
+    await screen.findByText("Crea la primera sortida d'aquest esdeveniment");
+
+    expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
+  });
+
+  // Only the icon name is asserted: the weight suffix (`-undefined` for the default weight) is a phosphor detail.
+  it('draws a plus icon inside the new outing button (person) (TG-868, criterion 3)', async () => {
+    await renderScreen();
+    await screen.findByText('Crea la teva primera sortida');
+
+    expect(
+      within(screen.getByRole('button', { name: 'Crea una sortida' })).getByTestId(
+        /^phosphor-react-native-plus-/,
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('draws a plus icon inside the new outing button (event) (TG-868, criterion 3)', async () => {
+    await renderScreen({ eventId: 'event-1' });
+    await screen.findByText("Crea la primera sortida d'aquest esdeveniment");
+
+    expect(
+      within(screen.getByRole('button', { name: 'Crea una sortida' })).getByTestId(
+        /^phosphor-react-native-plus-/,
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('draws the new outing button as a big circle (TG-868, criterion 3)', async () => {
+    await renderScreen();
+    await screen.findByText('Crea la teva primera sortida');
+
+    expect(screen.getByRole('button', { name: 'Crea una sortida' })).toHaveStyle({
+      width: 96,
+      minHeight: 96,
+    });
+  });
+});
+
+describe('OutingsScreen with outings already (TG-868)', () => {
+  it.each([
+    ['person', undefined],
+    ['event', 'event-1'],
+  ])('heads the list with the only new outing button, with a plus (%s)', async (_, eventId) => {
+    await renderScreen({ eventId });
+    const list = await screen.findByLabelText('Llista de sortides');
+
+    const button = within(list).getByRole('button', { name: 'Crea una sortida' });
+    expect(within(button).getByTestId(/^phosphor-react-native-plus-/)).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: 'Crea una sortida' })).toHaveLength(1);
+  });
+});
+
+describe('OutingsScreen create cards (TG-868)', () => {
+  const tintOfPanelAround = (text: string) => {
+    let node: Node | null = screen.getByText(text);
+    while (node && node.props.testID !== 'glass-panel') node = node.parent;
+    return StyleSheet.flatten(node?.props.style).backgroundColor;
+  };
+
+  it('draws the empty state on the tinted glass', async () => {
+    fetchSpy.mockImplementation(async () => jsonResponse(outingPage([])));
+    await renderScreen();
+    await screen.findByText('Crea la teva primera sortida');
+
+    expect(tintOfPanelAround('Crea la teva primera sortida')).toBe(colors.dia.surface.glassAction);
+  });
+
+  it('draws the bar over the list on the tinted glass', async () => {
+    await renderScreen();
+    await screen.findByLabelText('Llista de sortides');
+
+    expect(tintOfPanelAround('Crea una sortida')).toBe(colors.dia.surface.glassAction);
+  });
+});
+
+describe('OutingsScreen foot (TG-868)', () => {
+  it('keeps what is under the list clear of the bottom of the phone', async () => {
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{ ...SAFE_AREA, insets: { ...SAFE_AREA.insets, bottom: 34 } }}
+      >
+        <QueryClientProvider client={client}>
+          <OutingsScreen />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+
+    expect(await screen.findByTestId('outings-foot')).toHaveStyle({ paddingBottom: 34 });
   });
 });
 
