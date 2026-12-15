@@ -45,7 +45,7 @@ function startOf(value: OutingLocation | null): MapCamera {
  */
 export function LocationField({ value, onChange, onPlaceChange, error }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, radii, spacing, typography } = useTheme();
+  const { colors, iconSizes, radii, spacing, typography } = useTheme();
   const [start, setStart] = useState(() => startOf(value));
   const [center, setCenter] = useState(start);
   const [locating, setLocating] = useState(false);
@@ -131,7 +131,7 @@ export function LocationField({ value, onChange, onPlaceChange, error }: Props) 
           importantForAccessibility="no-hide-descendants"
           style={[StyleSheet.absoluteFill, styles.reticle]}
         >
-          <Crosshair size={32} color={colors.accentGlow} />
+          <Crosshair size={iconSizes.lg} color={colors.accentGlow} />
         </View>
       </View>
       <View style={[styles.buttons, { gap: spacing.sm }]}>
