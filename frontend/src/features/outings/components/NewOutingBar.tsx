@@ -25,7 +25,7 @@ export function NewOutingBar({ onPress }: { onPress: () => void }) {
           <Text style={styles.label}>{label}</Text>
           {/* Decorative: the bar is the button, this circle only draws the +. */}
           <View style={styles.circle}>
-            <Plus size={theme.iconSizes.md} color={theme.colors.gel.text} />
+            <Plus size={theme.iconSizes.md} color={theme.colors.gel.text} weight="bold" />
           </View>
         </View>
       </GlassPanel>
