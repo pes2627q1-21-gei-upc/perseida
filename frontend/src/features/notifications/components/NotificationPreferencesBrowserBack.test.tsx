@@ -12,13 +12,30 @@ import { NotificationPreferencesScreen } from './NotificationPreferencesScreen';
 jest.mock('../hooks/useNotificationPreferences');
 jest.mock('../hooks/useSaveNotificationPreferences');
 const mockRouter = { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn() };
+// The screen keeps the focus unless a test takes it away (another tab) and gives it back.
+const mockFocus = { focused: true, listeners: new Set<() => void>() };
 jest.mock('expo-router', () => {
-  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  const { useEffect, useState } = jest.requireActual<typeof import('react')>('react');
   return {
     useRouter: () => mockRouter,
-    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const [focused, setFocused] = useState(mockFocus.focused);
+      useEffect(() => {
+        const sync = () => setFocused(mockFocus.focused);
+        mockFocus.listeners.add(sync);
+        return () => {
+          mockFocus.listeners.delete(sync);
+        };
+      }, []);
+      useEffect(() => (focused ? effect() : undefined), [effect, focused]);
+    },
   };
 });
+const setFocus = (focused: boolean) =>
+  act(async () => {
+    mockFocus.focused = focused;
+    mockFocus.listeners.forEach((sync) => sync());
+  });
 
 type Listener = (event: { preventDefault: () => void }) => void;
 
@@ -122,6 +139,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('ca');
   jest.clearAllMocks();
   saving = false;
+  mockFocus.focused = true;
   depthOnLeave = [];
   browser = fakeBrowser();
   jest.replaceProperty(Platform, 'OS', 'web');
@@ -169,6 +187,19 @@ describe('leaving the preferences with the browser (TG-881)', () => {
     expect(browser.depth()).toBe(1);
     expect(votes()).not.toBeChecked();
     expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('TG-881 keeps asking after leaving the screen and coming back with changes', async () => {
+    await renderScreen();
+    await change();
+    await setFocus(false);
+    await setFocus(true);
+
+    await browser.pressBack();
+
+    expect(dialogTitle()).toBeOnTheScreen();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(browser.asksOnClose()).toBe(true);
   });
 
   it('TG-881 leaves at once when the changes were undone', async () => {
