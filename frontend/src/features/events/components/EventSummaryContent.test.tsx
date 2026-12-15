@@ -251,6 +251,15 @@ describe('EventSummaryContent layout (TG-957, TG-964)', () => {
     });
   });
 
+  it('leaves more room between the end time and the place than between the dates', async () => {
+    await renderContent(launch, { onShowOutings: jest.fn() });
+
+    const place = screen.getByText(
+      formatEventWhere(launch.location, i18n.t.bind(i18n), i18n.language),
+    );
+    expect(StyleSheet.flatten(place.props.style)).toMatchObject({ marginTop: spacing.sm });
+  });
+
   it('keeps the action bar out of the scroll, fixed at the bottom', async () => {
     await renderContent(launch, { onShowOutings: jest.fn() });
 
