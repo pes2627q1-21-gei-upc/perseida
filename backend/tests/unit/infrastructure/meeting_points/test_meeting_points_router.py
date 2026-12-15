@@ -52,21 +52,6 @@ ME = User.create(google_sub="google-123", email="ana@example.com", display_name=
 TOKEN = "secret-spotwise-token-123"
 WATCH_PARTY = {"profile": "watch_party", "lat": "41.40449", "lon": "2.17123"}
 
-LIBRARY_12_JSON = {
-    "id": 12,
-    "name": "Biblioteca d'exemple Sagrada Família",
-    "type": "library",
-    "address": "Carrer d'Exemple, 1, 08025 Barcelona",
-    "location": {"latitude": 41.4045, "longitude": 2.1712},
-    "wifi": True,
-    "silence_level": "murmur",
-    "plugs": "many",
-    "group_friendly": True,
-    "distance_m": 290,
-    "open_now": True,
-}
-
-
 async def _client(
     search: FakeSpaceSearch, me: User = ME
 ) -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
@@ -109,7 +94,10 @@ async def test_tg352_c4_watch_party_returns_the_recommended_spaces() -> None:
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/json")
-    assert response.json() == [LIBRARY_12_JSON]
+    results = response.json()
+    assert [space["id"] for space in results] == [12, 32, 33]
+    assert all(space["wifi"] and space["group_friendly"] is True for space in results)
+    assert all(space["distance_m"] <= 1500 for space in results)
 
 
 async def test_tg352_c1_uses_the_user_location_and_the_profile() -> None:

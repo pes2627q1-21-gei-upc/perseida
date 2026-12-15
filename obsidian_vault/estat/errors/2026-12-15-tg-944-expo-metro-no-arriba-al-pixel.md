@@ -1,7 +1,7 @@
 ---
 titol: "TG-944: el Pixel no podia descarregar el bundle d'Expo Go"
 tipus: error-testing
-estat: obert
+estat: corregit
 data: "2026-12-15"
 us: ["TG-944"]
 font: "Verificació manual de TG-944 al Pixel 10 Pro amb l'entorn Docker local"
@@ -33,6 +33,8 @@ Arrencar Metro en mode LAN dins Docker, conservar el port publicat a localhost i
 ## Test de regressió
 
 Prova manual al Pixel 10 Pro: obrir l'app, entrar a «Nova sortida», confirmar el centre i comprovar pin i coordenades; capturar-ne l'evidència.
+
+Prova real amb l’APK E2E natiu al Pixel: Metro en mode LAN i `adb reverse` han permès carregar l’app i validar el selector.
 
 ## Lliçó
 
