@@ -1,8 +1,9 @@
 import { NotePencil, Trash } from 'phosphor-react-native';
-import { type ReactNode, useState } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type StyleProp, StyleSheet, Text, type TextStyle, View } from 'react-native';
+import { Pressable, type StyleProp, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
+import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { type AppError, errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
@@ -52,6 +53,20 @@ export function OwnPostContent({
     ? errorMessage(t, remove.error.code, remove.error.retryable)
     : undefined;
   useAnnounceOnIos(removeError);
+  const editRef = useRef<ComponentRef<typeof Pressable>>(null);
+  const deleteRef = useRef<ComponentRef<typeof Pressable>>(null);
+  const previousMode = useRef<Mode>(mode);
+
+  // The control that had the focus is gone when the mode changes, so on coming back to the view
+  // the focus returns to its origin: the pencil (or the bin if there is no pencil any more) after
+  // editing, the bin after the confirmation (WCAG 2.4.3). Not on the first paint nor on opening.
+  useEffect(() => {
+    const before = previousMode.current;
+    previousMode.current = mode;
+    if (mode !== 'view' || before === 'view') return;
+    const node = before === 'edit' ? (editRef.current ?? deleteRef.current) : deleteRef.current;
+    if (node) moveFocusTo(node);
+  }, [mode]);
 
   return (
     <>
@@ -83,6 +98,7 @@ export function OwnPostContent({
         <View style={[styles.actions, { gap: spacing.md }]}>
           {canEdit && (
             <ActionIconButton
+              buttonRef={editRef}
               label={t('posts.item.edit')}
               accessibilityHint={t('posts.item.editHint')}
               icon={<NotePencil size={iconSizes.sm} color={colors.text.primary} />}
@@ -90,6 +106,7 @@ export function OwnPostContent({
             />
           )}
           <ActionIconButton
+            buttonRef={deleteRef}
             label={t('posts.item.delete')}
             accessibilityHint={t('posts.item.deleteHint')}
             tone="danger"

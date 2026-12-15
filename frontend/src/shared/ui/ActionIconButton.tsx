@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { focusRingShadow, useTheme } from '../theme';
@@ -22,6 +22,8 @@ interface Props {
   busy?: boolean;
   /** The action is not available now (for example, already done): announced as disabled, taps ignored. */
   disabled?: boolean;
+  /** Ref of the button, to move the focus back to it (WCAG 2.4.3). */
+  buttonRef?: Ref<ComponentRef<typeof Pressable>>;
 }
 
 /**
@@ -37,6 +39,7 @@ export function ActionIconButton({
   accessibilityHint,
   busy = false,
   disabled = false,
+  buttonRef,
 }: Props) {
   const theme = useTheme();
   const { surface, text, state, focusRing } = theme.colors;
@@ -93,6 +96,7 @@ export function ActionIconButton({
 
   return (
     <Pressable
+      ref={buttonRef}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
