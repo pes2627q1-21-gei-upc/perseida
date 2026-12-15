@@ -176,6 +176,11 @@ describe('HomeFeedScreen (TG-860)', () => {
 
     const storyButton = await screen.findByRole('button', { name: /Foto de Laia/ });
     expect(screen.getByTestId('feed-stories-scroll').props.horizontal).toBe(true);
+    expect(StyleSheet.flatten(screen.getByTestId('feed-stories-scroll').props.style)).toMatchObject(
+      {
+        width: '100%',
+      },
+    );
     expect(screen.getByRole('header', { name: 'Fotos de les últimes 24 h' })).toBeOnTheScreen();
     expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
     await fireEvent.press(storyButton);
