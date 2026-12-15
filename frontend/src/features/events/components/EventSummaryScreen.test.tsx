@@ -5,9 +5,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { launchEvent } from '../../../../__mocks__/events';
 import { AppError } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
-import { readingMaxWidth } from '../../../shared/theme';
+import { buildTheme, readingMaxWidth } from '../../../shared/theme';
 import { classifyEvents } from '../classifyEvents';
 import { EventSummaryScreen } from './EventSummaryScreen';
+
+const theme = buildTheme('dia');
 
 // TG-964 (US TG-950): the summary of an event is a full page, the same on phones and wide screens,
 // over the opaque sky and with a top bar like the technical sheet (EventDetailsScreen). The event
@@ -144,6 +146,24 @@ describe('EventSummaryScreen: the page (TG-964)', () => {
     expect(screen.getByTestId('event-summary-column')).toContainElement(
       screen.getByTestId('event-summary-content'),
     );
+  });
+
+  it('puts the content on a glass card, the same as the page of an outing', async () => {
+    await open();
+
+    expect(screen.getByTestId('glass-panel')).toContainElement(
+      screen.getByTestId('event-summary-content'),
+    );
+  });
+
+  it('shows the actions on a solid rounded bar, like the actions of an outing', async () => {
+    await open();
+
+    const bar = StyleSheet.flatten(screen.getByTestId('event-action-bar').props.style);
+    expect(bar).toMatchObject({
+      borderRadius: theme.radii.lg,
+      backgroundColor: theme.colors.surface.glassSolid,
+    });
   });
 
   it('gives the title of the content to the focus of the web, once the event is there', async () => {
