@@ -790,6 +790,7 @@
       "placeholder": "Share what you're observing in the sky...",
       "eventLabel": "Link to an event (optional)",
       "noEvent": "No event",
+      "noEventSelected": "No event selected",
       "published": "Post published."
     },
     "shortcuts": {

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ImageSquare, X } from 'phosphor-react-native';
-import { useState } from 'react';
+import { Plus, X } from 'phosphor-react-native';
+import { type ReactNode, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -51,9 +51,11 @@ interface Props {
   onSubmit: (text: string, image?: PostImage) => Promise<unknown>;
   /** Edit only: leaves the form without saving. */
   onCancel?: () => void;
+  /** Drawn between the photo block and the action row (TG-943), e.g. an event selector. */
+  children?: ReactNode;
 }
 
-export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) {
+export function PostForm({ mode, initialText = '', onSubmit, onCancel, children }: Props) {
   const { t } = useTranslation();
   const { colors, radii, spacing, touch, typography } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -152,6 +154,14 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
           {`${length}/${POST_MAX_LENGTH}`}
         </Text>
       </View>
+      {mode === 'create' && !image && (
+        // A wide button of its own: the parent stretches it to the full width of the form.
+        <QuietButton
+          label={t('posts.form.addPhoto')}
+          icon={<Plus size={iconSizes.md} color={colors.text.primary} />}
+          onPress={() => void addPhoto()}
+        />
+      )}
       {image && (
         <View style={[styles.row, { gap: spacing.md }]}>
           <Image
@@ -169,16 +179,10 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
           />
         </View>
       )}
+      {children}
       <View style={[styles.row, styles.actions, { gap: spacing.md }]}>
         {mode === 'edit' && onCancel && (
           <QuietButton label={t('posts.form.cancel')} onPress={onCancel} />
-        )}
-        {mode === 'create' && !image && (
-          <QuietButton
-            label={t('posts.form.addPhoto')}
-            icon={<ImageSquare size={iconSizes.md} color={colors.text.primary} />}
-            onPress={() => void addPhoto()}
-          />
         )}
         <GelButton
           label={t(mode === 'create' ? 'posts.form.publish' : 'posts.form.save')}
