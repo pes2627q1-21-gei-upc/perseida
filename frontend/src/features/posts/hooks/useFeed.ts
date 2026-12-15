@@ -1,11 +1,13 @@
 import {
   type InfiniteData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
 
 import { offlineAware } from '../../../shared/api/offlineAware';
+import { patchQueryData } from '../../../shared/api/patchQueryData';
 import type { AppError } from '../../../shared/errors';
 import { newClientId, sendOrQueue } from '../../offline/sendOrQueue';
 import {
@@ -20,8 +22,8 @@ import {
   type PostLikeResult,
   unlikePost,
 } from '../api/feed';
-import type { Post, PostImage, PostPage } from '../api/posts';
-import { postKeys } from './usePosts';
+import { deletePost, type Post, type PostImage, type PostPage, updatePost } from '../api/posts';
+import { changePosts, postKeys } from './usePosts';
 
 export const feedKeys = {
   feed: () => [...postKeys.all, 'feed'] as const,
@@ -109,6 +111,95 @@ export function useCreateFeedPost() {
         tasks.push(client.invalidateQueries({ queryKey: postKeys.list(variables.eventId) }));
       }
       return Promise.all(tasks);
+    },
+  });
+}
+
+/** Changes the posts of the cached general feed (kept offline). */
+export function changeFeedPosts(client: QueryClient, change: (items: Post[]) => Post[]) {
+  patchQueryData<InfiniteData<PostPage>>(
+    client,
+    feedKeys.feed(),
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) => ({ ...page, items: change(page.items) })),
+      },
+  );
+}
+
+/** The lists a post of the feed is in: the feed and, when linked to an event, that of the event. */
+function listsOf(post: Post) {
+  return post.event ? [feedKeys.feed(), postKeys.list(post.event.id)] : [feedKeys.feed()];
+}
+
+/** Changes a post in every cached list it is in. */
+function changeEverywhere(client: QueryClient, post: Post, change: (items: Post[]) => Post[]) {
+  changeFeedPosts(client, change);
+  if (post.event) changePosts(client, post.event.id, change);
+}
+
+/** What the outbox keeps of the event of a post: nothing for a post without one. */
+function eventOf(post: Post) {
+  return post.event ? { event_id: post.event.id } : {};
+}
+
+/** Edits an own post from the feed; offline it goes to the outbox and resolves `null` (TG-66). */
+export function useUpdateFeedPost() {
+  const client = useQueryClient();
+  return useMutation<Post | null, AppError, { post: Post; text: string }>({
+    networkMode: 'always',
+    mutationFn: async ({ post, text }) => {
+      const clientUpdatedAt = new Date().toISOString();
+      const updated = await sendOrQueue(
+        client,
+        {
+          kind: 'post.update',
+          resourceKey: post.id,
+          payload: { ...eventOf(post), text, client_updated_at: clientUpdatedAt },
+        },
+        () => updatePost(post.id, text, clientUpdatedAt),
+      );
+      if (updated === null) {
+        changeEverywhere(client, post, (items) =>
+          items.map((item) => (item.id === post.id ? { ...item, text } : item)),
+        );
+      }
+      return updated;
+    },
+    onSuccess: (updated, { post }) => {
+      if (updated === null) return;
+      return Promise.all(listsOf(post).map((queryKey) => client.invalidateQueries({ queryKey })));
+    },
+  });
+}
+
+/** Deletes an own post from the feed; offline it goes out of the lists at once (TG-66). */
+export function useDeleteFeedPost() {
+  const client = useQueryClient();
+  return useMutation<void | null, AppError, Post>({
+    networkMode: 'always',
+    mutationFn: async (post) => {
+      const clientUpdatedAt = new Date().toISOString();
+      const deleted = await sendOrQueue(
+        client,
+        {
+          kind: 'post.delete',
+          resourceKey: post.id,
+          payload: { ...eventOf(post), client_updated_at: clientUpdatedAt },
+        },
+        () => deletePost(post.id, clientUpdatedAt),
+      );
+      if (deleted === null) {
+        changeEverywhere(client, post, (items) => items.filter((item) => item.id !== post.id));
+      }
+      return deleted;
+    },
+    onSuccess: (deleted, post) => {
+      if (deleted === null) return;
+      // The deleted post may be the best photo of its event (TG-857).
+      const keys = post.event ? [...listsOf(post), postKeys.best(post.event.id)] : listsOf(post);
+      return Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
     },
   });
 }
