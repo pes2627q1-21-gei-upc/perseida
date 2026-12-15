@@ -17,6 +17,11 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
+jest.mock('../../events/hooks/useEvents', () => ({
+  ...jest.requireActual('../../events/hooks/useEvents'),
+  useMapEvents: () => ({ data: { active: [], upcoming: [], all: [] }, isLoading: false }),
+}));
+
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
@@ -26,10 +31,6 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
   };
 });
-
-jest.mock('../../events/hooks/useEvents', () => ({
-  useMapEvents: () => ({ data: { active: [], upcoming: [], all: [] }, isLoading: false }),
-}));
 
 let mockSocketStatus = 'connecting';
 const mockSocket = {
@@ -165,7 +166,7 @@ describe('HomeFeedScreen (TG-860)', () => {
   });
 
   it('shows active stories above feed posts and returns to the feed after closing one (TG-948 criteria 1 and 3)', async () => {
-    const story = makeStory(1, { expires_at: '2026-12-15T20:00:00Z' });
+    const story = makeStory(1, { expires_at: new Date(Date.now() + 60_000).toISOString() });
     mockApi({
       activeEvents: () => jsonResponse([{ id: STORY_EVENT_ID }]),
       stories: () => jsonResponse({ stories: [story] }),
