@@ -15,12 +15,10 @@ import { PhotoViewerModal, type ViewerPhoto } from './PhotoViewerModal';
 
 /** Pages asked for by itself while the event has no photo yet (the rest wait for the scroll). */
 const MAX_EMPTY_PAGES = 5;
-/** A photo is a tall frame (3:4), so the next one peeks out of the row. */
-const PHOTO_RATIO = 4 / 3;
 
 /**
- * The photos of an event as one carousel (TG-950): big tall photos, all the pages as it scrolls,
- * each opening a big view, and a «+» next to the title to post to this event.
+ * The photos of an event as one carousel (TG-950): square thumbnails, all the pages as it scrolls,
+ * each opening a big view, and a fixed «+» beside them to post to this event.
  */
 export function EventPhotoCarousel({ eventId }: { eventId: string }) {
   const { t } = useTranslation();
@@ -51,20 +49,63 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
   }, [searching, fetchNextPage, pages.length]);
 
   const textStyle = [typography.body, { color: colors.text.primary }];
-  const width = touch.large * 2;
+  const size = touch.large;
   const ring = (id: string) => ({
     boxShadow: focused === id ? focusRingShadow(colors.focusRing) : undefined,
   });
 
   return (
     <View style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Text
-          accessibilityRole="header"
-          style={[typography.title, { flex: 1, color: colors.text.primary }]}
-        >
+      <View>
+        <Text accessibilityRole="header" style={[typography.title, { color: colors.text.primary }]}>
           {t('posts.strip.title')}
         </Text>
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <FlatList
+          testID="event-photo-carousel"
+          style={{ flex: photos.length > 0 ? 1 : 0 }}
+          horizontal
+          data={photos}
+          keyExtractor={(photo) => photo.id}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: spacing.sm, alignItems: 'center' }}
+          onEndReached={() => {
+            if (canAsk) void fetchNextPage();
+          }}
+          ListFooterComponent={
+            posts.isPending || posts.isFetchingNextPage ? (
+              <ActivityIndicator
+                color={colors.text.primary}
+                accessibilityLabel={t('posts.list.loading')}
+              />
+            ) : undefined
+          }
+          renderItem={({ item: photo }) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('posts.item.photo', { author: photo.author })}
+              onPress={() => setViewed({ uri: photo.uri, author: photo.author })}
+              onFocus={() => setFocused(photo.id)}
+              onBlur={() => setFocused(null)}
+              style={{
+                width: size,
+                height: size,
+                borderRadius: radii.md,
+                overflow: 'hidden',
+                ...ring(photo.id),
+              }}
+            >
+              <Image
+                source={{ uri: photo.uri }}
+                accessible={false}
+                resizeMode="cover"
+                style={{ width: '100%', height: '100%' }}
+              />
+            </Pressable>
+          )}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('posts.strip.add')}
@@ -74,7 +115,7 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
           style={{
             width: touch.min,
             height: touch.min,
-            borderRadius: radii.md,
+            borderRadius: radii.pill,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: colors.surface.onGlass,
@@ -84,49 +125,6 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
           <Plus size={iconSizes.md} color={colors.text.primary} />
         </Pressable>
       </View>
-
-      <FlatList
-        testID="event-photo-carousel"
-        horizontal
-        data={photos}
-        keyExtractor={(photo) => photo.id}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: spacing.sm, alignItems: 'center' }}
-        onEndReached={() => {
-          if (canAsk) void fetchNextPage();
-        }}
-        ListFooterComponent={
-          posts.isPending || posts.isFetchingNextPage ? (
-            <ActivityIndicator
-              color={colors.text.primary}
-              accessibilityLabel={t('posts.list.loading')}
-            />
-          ) : undefined
-        }
-        renderItem={({ item: photo }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('posts.item.photo', { author: photo.author })}
-            onPress={() => setViewed({ uri: photo.uri, author: photo.author })}
-            onFocus={() => setFocused(photo.id)}
-            onBlur={() => setFocused(null)}
-            style={{
-              width,
-              height: width * PHOTO_RATIO,
-              borderRadius: radii.md,
-              overflow: 'hidden',
-              ...ring(photo.id),
-            }}
-          >
-            <Image
-              source={{ uri: photo.uri }}
-              accessible={false}
-              resizeMode="cover"
-              style={{ width: '100%', height: '100%' }}
-            />
-          </Pressable>
-        )}
-      />
 
       {loadError && (
         <View style={{ gap: spacing.sm, alignItems: 'flex-start' }}>
@@ -142,15 +140,6 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
           )}
         </View>
       )}
-
-      {posts.isSuccess &&
-        photos.length === 0 &&
-        !posts.isFetchingNextPage &&
-        (!canAsk || giveUp) && (
-          <Text accessibilityLiveRegion="polite" style={textStyle}>
-            {t('posts.strip.empty')}
-          </Text>
-        )}
 
       <PhotoViewerModal photo={viewed} onClose={() => setViewed(null)} />
       <NewPostModal visible={composing} eventId={eventId} onClose={() => setComposing(false)} />

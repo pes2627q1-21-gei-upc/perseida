@@ -255,7 +255,6 @@ function SheetBody({
           {!side && header}
           <SubscriptionError message={follow.error} />
           {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
-          <EventPhotoCarousel eventId={event.id} />
           <View style={{ gap: spacing.xs }}>
             <DateRow
               label={t('events.sheet.start')}
@@ -284,6 +283,7 @@ function SheetBody({
               </Text>
             </Pressable>
           )}
+          <EventPhotoCarousel eventId={event.id} />
         </ScrollView>
         <EventActionBar
           eventId={event.id}
