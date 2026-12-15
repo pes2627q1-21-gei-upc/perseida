@@ -18,6 +18,7 @@ import { MapTopBar } from '../../features/events/components/MapTopBar';
 import { toMapMarkers, toOutingMarkers } from '../../features/events/eventMarkers';
 import { describeEvent } from '../../features/events/formatEvent';
 import { useEventSearch } from '../../features/events/hooks/useEventSearch';
+import { useOpenEvent } from '../../features/events/hooks/useOpenEvent';
 import { useEventSheetActions } from '../../features/events/hooks/useEventSheetActions';
 import { useMapEvents } from '../../features/events/hooks/useEvents';
 import { useReminderEvent } from '../../features/events/hooks/useReminderEvent';
@@ -51,7 +52,6 @@ export default function MapScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const [filter, setFilter] = useState<EventFilter>('all');
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedOutingId, setSelectedOutingId] = useState<string | null>(null);
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [range, setRange] = useState<SearchRange>(30);
@@ -122,45 +122,38 @@ export default function MapScreen() {
   const outingsWarning = outingsError
     ? errorMessage(t, outingsError.code, outingsError.retryable)
     : undefined;
-  const selectedEvent = useMemo(
-    () =>
-      selectedEventId
-        ? (data?.all.find((event) => event.id === selectedEventId) ??
-          searchedEvents.find((event) => event.id === selectedEventId) ??
-          null)
-        : null,
-    [data?.all, searchedEvents, selectedEventId],
-  );
   const selectedOuting = useMemo(
     () =>
       selectedOutingId ? (outings.find((outing) => outing.id === selectedOutingId) ?? null) : null,
     [outings, selectedOutingId],
   );
+  const openEvent = useOpenEvent();
   const closeSheet = useCallback(() => {
-    setSelectedEventId(null);
     setSelectedOutingId(null);
   }, []);
   const selectMapItem = useCallback(
     (id: string) => {
-      const eventId =
-        events.find((item) => item.id === id)?.id ?? data?.all.find((item) => item.id === id)?.id;
-      if (eventId) {
-        setSelectedEventId(eventId);
+      const event =
+        events.find((item) => item.id === id) ??
+        data?.all.find((item) => item.id === id) ??
+        searchedEvents.find((item) => item.id === id);
+      if (event) {
         setSelectedOutingId(null);
+        openEvent(event);
         return;
       }
       const outingId = outings.find((item) => item.id === id)?.id;
-      if (outingId) {
-        setSelectedEventId(null);
-        setSelectedOutingId(outingId);
-      }
+      if (outingId) setSelectedOutingId(outingId);
     },
-    [data?.all, events, outings],
+    [data?.all, events, openEvent, outings, searchedEvents],
   );
-  const openReminder = useCallback((event: ClassifiedEvent) => {
-    setSelectedEventId(event.id);
-    setSelectedOutingId(null);
-  }, []);
+  const openReminder = useCallback(
+    (event: ClassifiedEvent) => {
+      setSelectedOutingId(null);
+      openEvent(event);
+    },
+    [openEvent],
+  );
   const sheetActions = useEventSheetActions();
   // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available
   // (it may exist but be over).
@@ -297,21 +290,12 @@ export default function MapScreen() {
             outingsWarning={outingsWarning}
           />
         </View>
-        {wide && (
-          <EventSheet
-            side
-            event={selectedEvent}
-            outing={selectedOuting}
-            onClose={closeSheet}
-            {...sheetActions}
-          />
-        )}
+        {wide && <EventSheet side outing={selectedOuting} onClose={closeSheet} {...sheetActions} />}
       </View>
       {/* On phones the sheet is a Modal, over every screen: it hides while another screen is
           on top and comes back, with the same event, on going back to the map (TG-352). */}
       {!wide && (
         <EventSheet
-          event={focused ? selectedEvent : null}
           outing={focused ? selectedOuting : null}
           onClose={closeSheet}
           {...sheetActions}

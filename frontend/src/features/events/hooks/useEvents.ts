@@ -18,6 +18,7 @@ export const eventKeys = {
   upcoming: (days: number) => [...eventKeys.all, 'upcoming', days] as const,
   search: (filters: EventSearchFilters) => [...eventKeys.all, 'search', filters] as const,
   subscriptions: () => [...eventKeys.all, 'subscriptions'] as const,
+  summary: (id: string) => [...eventKeys.all, 'summary', id] as const,
   detail: (id: string, lang: Language, coords: Coords | null) =>
     [...eventKeys.all, 'detail', id, lang, coords] as const,
 };

@@ -737,6 +737,9 @@
         "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar.",
         "notVisible": "No hi ha dades d'aquest eclipsi des de la teva ubicació."
       }
+    },
+    "summary": {
+      "title": "Esdeveniments"
     }
   },
   "feed": {

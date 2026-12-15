@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   BackHandler,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -23,33 +22,19 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { errorMessage } from '../../../shared/errors';
-import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { focusRingShadow, readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
+import { GlassPanel, QuietButton } from '../../../shared/ui';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 import { UserName } from '../../profile/components/UserName';
-import { EventPhotoCarousel } from '../../posts/components/EventPhotoCarousel';
-import type { ClassifiedEvent } from '../classifyEvents';
-import { formatEventDateTime, formatEventWhere } from '../formatEvent';
-import {
-  useMySubscriptions,
-  useSubscriptionErrors,
-  useToggleSubscription,
-} from '../hooks/useSubscriptions';
-import { EventActionBar } from './EventActionBar';
-import { EventOrb } from './EventOrb';
-import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
+import { formatEventDateTime } from '../formatEvent';
 
 /** The content scrolls inside the sheet past this share of the screen. */
 const MAX_CONTENT_SHARE = 0.6;
 /** The sheet rises this far as it fades in. */
 const ENTER_OFFSET = 24;
 interface Props {
-  /** The event to show; `null` hides the sheet (unless there is an outing). */
-  event: ClassifiedEvent | null;
   /** An outing to show instead of an event (TG-646). */
   outing?: Outing | null;
   onClose: () => void;
@@ -70,7 +55,6 @@ interface Props {
 }
 
 interface BodyProps {
-  event: ClassifiedEvent | null;
   outing: Outing | null;
   onOpenOuting?: (outingId: string) => void;
   onClose: () => void;
@@ -143,157 +127,6 @@ function CloseButton({ onClose }: { onClose: () => void }) {
         </View>
       )}
     </Pressable>
-  );
-}
-
-/**
- * Follows or stops following the event from its summary (issue #666): the star of the list, with
- * the same subscriptions, so both show the same state. Disabled until they arrive, since its state
- * could be wrong. A failure puts the star back and says why below the header.
- */
-function useFollow(event: ClassifiedEvent) {
-  const subscriptions = useMySubscriptions();
-  const toggle = useToggleSubscription();
-  // The same error as the row of the list: a new try, here or there, clears it.
-  const error = useSubscriptionErrors().get(event.id);
-  const subscribed = subscriptions.data?.some((item) => item.id === event.id) ?? false;
-
-  function press() {
-    toggle.mutate({ event, subscribed: !subscribed });
-  }
-
-  return {
-    subscribed,
-    disabled: subscriptions.data === undefined,
-    error,
-    press,
-    // Without the subscriptions the star stays disabled: the summary says why (review of #218).
-    unavailable: subscriptions.isError && subscriptions.data === undefined ? subscriptions : null,
-  };
-}
-
-/**
- * Why the star is disabled when the subscriptions failed, with a retry if it may work. Inline in
- * the sheet, which is already glass: no panel of its own, and it never grows (review of #218).
- */
-function SubscriptionsUnavailable({
-  subscriptions,
-}: {
-  subscriptions: NonNullable<ReturnType<typeof useFollow>['unavailable']>;
-}) {
-  const { t } = useTranslation();
-  const { colors, spacing, typography } = useTheme();
-  const { error } = subscriptions;
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <Text style={[typography.caption, { color: colors.text.secondary }]}>
-        {t('events.subscription.unavailable')}
-      </Text>
-      <SubscriptionError message={errorMessage(t, error.code, error.retryable)} />
-      {error.retryable ? (
-        <GelButton
-          label={t('events.retry')}
-          accessibilityHint={t('events.retryHint')}
-          onPress={() => void subscriptions.refetch()}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-type EventBodyProps = Omit<BodyProps, 'event' | 'outing' | 'onOpenOuting'> & {
-  event: ClassifiedEvent;
-};
-
-/** What the summary says: the same in the bottom sheet and in the side panel. */
-function SheetBody({
-  event,
-  onClose,
-  onShowOutings,
-  onShowChat,
-  onShowZones,
-  onShowDetails,
-  titleRef,
-  side = false,
-}: EventBodyProps) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme();
-  const { height } = useWindowDimensions();
-  const { colors, spacing, typography } = theme;
-  const source = safeHttpsUrl(event.source_url);
-  const follow = useFollow(event);
-  const header = (
-    <View style={[styles.header, { gap: spacing.md }]}>
-      <EventOrb category={event.category} active={event.status === 'active'} />
-      <View style={[styles.headerText, { gap: spacing.xs }]}>
-        <Text
-          ref={titleRef}
-          accessibilityRole="header"
-          style={[typography.title, { color: colors.text.primary }]}
-        >
-          {event.title}
-        </Text>
-      </View>
-      <SubscriptionStar
-        title={event.title}
-        subscribed={follow.subscribed}
-        disabled={follow.disabled}
-        onPress={follow.press}
-      />
-      <CloseButton onClose={onClose} />
-    </View>
-  );
-
-  return (
-    <GlassPanel fill={side} solid>
-      <View style={[{ gap: spacing.md }, side && styles.fill]}>
-        {side && header}
-        <ScrollView
-          style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
-          contentContainerStyle={{ gap: spacing.md }}
-        >
-          {!side && header}
-          <SubscriptionError message={follow.error} />
-          {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
-          <View style={{ gap: spacing.xs }}>
-            <DateRow
-              label={t('events.sheet.start')}
-              value={formatEventDateTime(event.starts_at, i18n.language)}
-            />
-            <DateRow
-              label={t('events.sheet.end')}
-              value={formatEventDateTime(event.ends_at, i18n.language)}
-            />
-            <Text style={[typography.caption, { color: colors.text.secondary }]}>
-              {formatEventWhere(event.location, t, i18n.language)}
-            </Text>
-          </View>
-          <Text style={[typography.body, { color: colors.text.primary }]}>{event.summary}</Text>
-          {source && (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={t('events.sheet.moreInfo')}
-              onPress={() => {
-                Linking.openURL(source).catch(() => undefined);
-              }}
-              style={[styles.link, { minHeight: theme.touch.min }]}
-            >
-              <Text style={[typography.bodyStrong, styles.linkText, { color: colors.brand }]}>
-                {t('events.sheet.moreInfo')}
-              </Text>
-            </Pressable>
-          )}
-          <EventPhotoCarousel eventId={event.id} />
-        </ScrollView>
-        <EventActionBar
-          eventId={event.id}
-          onShowChat={onShowChat}
-          onShowZones={onShowZones}
-          onShowOutings={onShowOutings}
-          onShowDetails={onShowDetails}
-        />
-      </View>
-    </GlassPanel>
   );
 }
 
@@ -380,32 +213,12 @@ function OutingSheetBody({
   );
 }
 
-/** An event or an outing, in the same shell. */
-function Body({
-  event,
-  outing,
-  onOpenOuting,
-  onShowChat,
-  onShowZones,
-  onShowDetails,
-  ...rest
-}: BodyProps) {
-  if (outing) return <OutingSheetBody outing={outing} onOpenOuting={onOpenOuting} {...rest} />;
-  return event ? (
-    <SheetBody
-      key={event.id}
-      event={event}
-      onShowChat={onShowChat}
-      onShowZones={onShowZones}
-      onShowDetails={onShowDetails}
-      {...rest}
-    />
-  ) : null;
+function Body({ outing, onOpenOuting, ...rest }: BodyProps) {
+  return outing ? <OutingSheetBody outing={outing} onOpenOuting={onOpenOuting} {...rest} /> : null;
 }
 
 /** Phones: a sheet from the bottom, over the screen. */
 function BottomSheet({
-  event,
   outing,
   onClose,
   onShowOutings,
@@ -456,7 +269,6 @@ function BottomSheet({
         ]}
       >
         <Body
-          event={event}
           outing={outing}
           onClose={onClose}
           onShowOutings={onShowOutings}
@@ -477,7 +289,6 @@ function BottomSheet({
  * where it was, usually the marker (WCAG 2.2: 2.4.3 focus order).
  */
 function SidePanel({
-  event,
   outing,
   onClose,
   onShowOutings,
@@ -507,7 +318,7 @@ function SidePanel({
       heading.tabIndex = -1;
       heading.focus();
     }
-  }, [event?.id, outing?.id]);
+  }, [outing?.id]);
 
   // Only on close: choosing another marker keeps the panel open and must not move the focus back.
   useEffect(
@@ -546,7 +357,6 @@ function SidePanel({
       }}
     >
       <Body
-        event={event}
         outing={outing}
         onClose={onClose}
         onShowOutings={onShowOutings}
@@ -571,7 +381,6 @@ function SidePanel({
  * also by tapping outside it. No sounds.
  */
 export function EventSheet({
-  event,
   outing = null,
   onClose,
   onShowOutings,
@@ -582,9 +391,8 @@ export function EventSheet({
   side = false,
   bottomInset = 0,
 }: Props) {
-  const shown = event !== null || outing !== null;
+  const shown = outing !== null;
   const body = {
-    event,
     outing,
     onClose,
     onShowOutings,

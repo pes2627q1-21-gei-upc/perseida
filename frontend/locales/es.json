@@ -737,6 +737,9 @@
         "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo.",
         "notVisible": "No hay datos de este eclipse desde tu ubicación."
       }
+    },
+    "summary": {
+      "title": "Eventos"
     }
   },
   "feed": {

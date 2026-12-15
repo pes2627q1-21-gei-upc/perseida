@@ -737,6 +737,9 @@
         "unavailable": "We couldn't get your location. Check that location is turned on and try again.",
         "notVisible": "There is no data for this eclipse from your location."
       }
+    },
+    "summary": {
+      "title": "Events"
     }
   },
   "feed": {
