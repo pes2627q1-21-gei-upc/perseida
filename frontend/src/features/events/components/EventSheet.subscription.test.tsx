@@ -37,8 +37,8 @@ jest.mock('expo-blur', () => {
     BlurView: (props: object) => createElement(View, { ...props, testID: 'blur-view' }),
   };
 });
-// The posts of the event are tested on their own; here they would only add requests.
-jest.mock('../../posts/components/EventPosts', () => ({ EventPosts: () => null }));
+// The photos of the event are tested on their own; here they would only add requests.
+jest.mock('../../posts/components/EventPostsStrip', () => ({ EventPostsStrip: () => null }));
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },

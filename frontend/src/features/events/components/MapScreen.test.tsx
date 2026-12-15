@@ -777,37 +777,14 @@ describe('Events map screen', () => {
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
     );
 
-    await fireEvent.press(screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.sheet.actionOutings') }),
+    );
 
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/outings',
       params: { eventId: launchEvent.id },
     });
-  });
-
-  it('opens the meeting points of the event from its summary (TG-352, criterion 4)', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
-
-    await fireEvent.press(
-      screen.getByRole('button', { name: i18n.t('events.sheet.meetingPoints') }),
-    );
-
-    // The route is /meeting-points/<eventId>, given as a path or as a pathname with params.
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
-    const [target] = mockRouter.push.mock.calls[0] as [
-      string | { pathname: string; params: { eventId: string } },
-    ];
-    const path =
-      typeof target === 'string'
-        ? target
-        : target.pathname.replace('[eventId]', target.params.eventId);
-    expect(path).toBe(`/meeting-points/${launchEvent.id}`);
   });
 
   it('opens the zones of the event from its summary (TG-72)', async () => {
@@ -819,7 +796,7 @@ describe('Events map screen', () => {
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
     );
 
-    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.sheet.zones') }));
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.sheet.actionZones') }));
 
     // The route is /zones/<eventId>, given as a path or as a pathname with params.
     expect(mockRouter.push).toHaveBeenCalledTimes(1);
@@ -836,9 +813,8 @@ describe('Events map screen', () => {
   // Found trying the app on a phone (TG-352): the sheet is a Modal, so it must not cover the
   // screen just opened; changed requirement of the person: coming back, the sheet is there again.
   it.each([
-    ['the outings', 'events.sheet.outings'],
-    ['the meeting points', 'events.sheet.meetingPoints'],
-    ['the zones', 'events.sheet.zones'],
+    ['the outings', 'events.sheet.actionOutings'],
+    ['the zones', 'events.sheet.actionZones'],
   ])(
     'hides the summary while %s are shown, and shows it again coming back (TG-352)',
     async (_, key) => {

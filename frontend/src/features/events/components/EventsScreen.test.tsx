@@ -1173,7 +1173,7 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     await screen.findByText(lunarEvent.title);
     await fireEvent.press(fullMoonRow());
 
-    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.outings') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.actionOutings') }));
 
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/outings',
@@ -1249,7 +1249,7 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     expect(StyleSheet.flatten(scroll!.props.style)).toMatchObject({ flex: 1 });
     expect(StyleSheet.flatten(scroll!.props.style).maxHeight).toBeUndefined();
     expect(sendFocus).toHaveBeenCalledWith(expect.anything(), 'focus');
-    expect(screen.getByRole('button', { name: t('events.sheet.outings') })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: t('events.sheet.actionOutings') })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: t('events.sheet.close') }));
 

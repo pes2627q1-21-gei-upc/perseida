@@ -20,14 +20,6 @@ describe('useEventSheetActions', () => {
     });
   });
 
-  it('opens the meeting points of the event', async () => {
-    const { result } = await renderHook(() => useEventSheetActions());
-
-    result.current.onShowMeetingPoints('event-1');
-
-    expect(mockRouter.push).toHaveBeenCalledWith('/meeting-points/event-1');
-  });
-
   it('opens the chat of the event (TG-955)', async () => {
     const { result } = await renderHook(() => useEventSheetActions());
 
@@ -50,6 +42,18 @@ describe('useEventSheetActions', () => {
     result.current.onShowDetails('event-1');
 
     expect(mockRouter.push).toHaveBeenCalledWith('/events/event-1');
+  });
+
+  it('no longer has an action for the meeting points (TG-957)', async () => {
+    const { result } = await renderHook(() => useEventSheetActions());
+
+    expect(Object.keys(result.current).sort()).toEqual([
+      'onOpenOuting',
+      'onShowChat',
+      'onShowDetails',
+      'onShowOutings',
+      'onShowZones',
+    ]);
   });
 
   it('opens the page of an outing', async () => {
