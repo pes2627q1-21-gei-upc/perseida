@@ -260,6 +260,16 @@ describe('EventSummaryContent layout (TG-957, TG-964)', () => {
     expect(StyleSheet.flatten(place.props.style)).toMatchObject({ marginTop: spacing.sm });
   });
 
+  it('keeps the actions close to the photos, with less room than between the other blocks', async () => {
+    await renderContent(launch, { onShowOutings: jest.fn() });
+
+    const slot = StyleSheet.flatten(screen.getByTestId('event-action-bar-slot').props.style);
+    expect(slot).toMatchObject({ marginTop: spacing.xs });
+    expect(screen.getByTestId('event-action-bar-slot')).toContainElement(
+      screen.getByTestId('event-action-bar'),
+    );
+  });
+
   it('keeps the action bar out of the scroll, fixed at the bottom', async () => {
     await renderContent(launch, { onShowOutings: jest.fn() });
 
