@@ -31,7 +31,7 @@ export function ZoneRow({ zone }: Props) {
     <View accessible accessibilityLabel={label} style={styles.row}>
       {/* Decorative: everything reaches screen readers through the label. */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <MapPin size={iconSizes.md} color={colors.text.primary} weight="duotone" />
+        <MapPin size={iconSizes.md} color={colors.text.primary} />
       </View>
       <View style={styles.text}>
         <Text style={styles.name}>{zone.name}</Text>
@@ -39,13 +39,13 @@ export function ZoneRow({ zone }: Props) {
         <View style={styles.line}>
           <View style={styles.item}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Star size={iconSizes.sm} color={colors.text.secondary} weight="duotone" />
+              <Star size={iconSizes.sm} color={colors.text.secondary} />
             </View>
             <Text style={styles.detail}>{score}</Text>
           </View>
           <View style={styles.item}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Cloud size={iconSizes.sm} color={colors.text.secondary} weight="duotone" />
+              <Cloud size={iconSizes.sm} color={colors.text.secondary} />
             </View>
             <Text style={styles.detail}>{clouds}</Text>
           </View>

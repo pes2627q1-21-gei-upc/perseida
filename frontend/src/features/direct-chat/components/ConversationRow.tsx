@@ -78,7 +78,7 @@ export function ConversationRow({ conversation, now, onPress }: Props) {
         </View>
         {blockedByMe && (
           <View style={styles.blocked}>
-            <Prohibit size={theme.iconSizes.sm} color={colors.text.secondary} weight="bold" />
+            <Prohibit size={theme.iconSizes.sm} color={colors.text.secondary} />
             <Text style={styles.blockedText}>{t('directChat.blocked')}</Text>
           </View>
         )}
