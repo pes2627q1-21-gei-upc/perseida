@@ -7,6 +7,7 @@ import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting } from '../../../../__mocks__/outings';
 import { deferredResponse, pendingResponses } from '../../../../__mocks__/pendingResponses';
 import { AppError } from '../../../shared/errors';
+import i18n from '../../../shared/i18n';
 import { saveTokens } from '../../auth/tokenStorage';
 import { OutingDetailScreen } from './OutingDetailScreen';
 
@@ -310,5 +311,24 @@ describe('OutingDetailScreen, adding the outing to the calendar (TG-868)', () =>
 
     await press();
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('reads the failure out: a polite live region and out loud on iOS, every time', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockExport.mockRejectedValue(
+      new AppError({ kind: 'http', code: 'SHARE_FAILED', status: 0, retryable: true }),
+    );
+    await renderScreen();
+    const text = i18n.t('errors.SHARE_FAILED');
+
+    await press();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(text);
+    expect(alert.props.accessibilityLiveRegion).toBe('polite');
+    const readOut = () => announce.mock.calls.filter(([message]) => message === text);
+    expect(readOut()).toHaveLength(1);
+
+    await press();
+    await waitFor(() => expect(readOut()).toHaveLength(2));
   });
 });
