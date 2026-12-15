@@ -30,6 +30,7 @@ import {
   typography,
 } from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
+import { postKeys } from '../../posts/hooks/usePosts';
 import { storyKeys } from '../../stories/hooks/useStories';
 import { exportEventCalendar } from '../api/calendar';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
@@ -945,6 +946,10 @@ describe('EventSheet add to calendar (TG-76)', () => {
     // The same for the 24-hour photos (TG-68): one, already loaded, so they announce nothing.
     client.setQueryDefaults(storyKeys.all, { staleTime: Infinity });
     client.setQueryData(storyKeys.list(event.id), [makeStory(1)]);
+    // And the best photo (TG-67): none yet. Without it, its failed request announces an error
+    // whenever it lands before the assertion.
+    client.setQueryDefaults(postKeys.best(event.id), { staleTime: Infinity });
+    client.setQueryData(postKeys.best(event.id), { post: null });
     const sheet = (shown: ClassifiedEvent) => (
       <QueryClientProvider client={client}>
         <SafeAreaProvider initialMetrics={SAFE_AREA}>

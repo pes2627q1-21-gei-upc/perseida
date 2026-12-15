@@ -1,7 +1,9 @@
 import { queryClient } from '../../shared/api/queryClient';
 import { type OutboxEntry, registerExecutor } from '../../shared/offline/outbox';
 import { isResource } from '../offline/isResource';
+import { createFeedPost } from './api/feed';
 import { createPost, deletePost, type Post, updatePost } from './api/posts';
+import { feedKeys } from './hooks/useFeed';
 import { changePosts, postKeys } from './hooks/usePosts';
 
 /** Like the hooks: after a change the list of the posts of the event is stale. */
@@ -37,14 +39,18 @@ function onStaleDelete({ resourceKey, payload }: OutboxEntry, current: unknown) 
 /** TG-66: what the outbox kept of the posts is sent with the same API functions. */
 export function registerPostExecutors(): void {
   registerExecutor('post.create', {
-    send: async ({ payload }) =>
-      void (await createPost(
-        payload.event_id as string,
-        payload.text as string,
-        undefined,
-        payload.client_id as string,
-      )),
-    invalidates,
+    send: async ({ payload }) => {
+      const eventId = payload.event_id as string | undefined;
+      if (eventId) {
+        await createPost(eventId, payload.text as string, undefined, payload.client_id as string);
+      } else {
+        await createFeedPost(payload.text as string, { clientId: payload.client_id as string });
+      }
+    },
+    invalidates: ({ payload }) => {
+      const eventId = payload.event_id as string | undefined;
+      return eventId ? [postKeys.list(eventId), feedKeys.feed()] : [feedKeys.feed()];
+    },
   });
   registerExecutor('post.update', {
     send: async ({ resourceKey, payload }) =>

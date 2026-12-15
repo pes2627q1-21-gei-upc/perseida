@@ -23,3 +23,21 @@ export function makePost(n: number, overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+export function makeComment(n: number, overrides: Record<string, unknown> = {}) {
+  return {
+    id: `01a1bd9a-0000-7000-8000-cc${String(n).padStart(10, '0')}`,
+    post_id: makePost(1).id,
+    author: { id: '01a1bd9a-0000-7000-8000-0000000000aa', name: 'Ana' },
+    text: `Comentari ${n}`,
+    created_at: '2026-11-17T10:05:00Z',
+    ...overrides,
+  };
+}
+
+export function commentPage(
+  items: ReturnType<typeof makeComment>[],
+  nextCursor: string | null = null,
+) {
+  return { items, next_cursor: nextCursor };
+}
