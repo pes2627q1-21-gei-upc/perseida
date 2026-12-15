@@ -112,7 +112,9 @@ async def test_tg668_the_message_is_published_in_the_room_of_the_outing(
     assert envelope["frame"]["type"] == "message"
     assert envelope["frame"]["room"] == room
     assert envelope["frame"]["payload"] == {
-        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        **message.model_dump(
+            mode="json", exclude={"client_message_id", "hidden", "image_path"}
+        ),
         "moderation_status": "approved",
     }
 

@@ -21,6 +21,9 @@ class ConversationOverview(BaseModel):
     # the notice in the language of the user.
     last_message_preview: str | None
     last_message_hidden: bool = False
+    # TG-949: the last message has a photo (the app writes «Foto» as its preview
+    # when the text is empty).
+    last_message_has_image: bool = False
     last_message_at: AwareDatetime | None
     last_message_sender_id: uuid.UUID | None
     # TG-81: null without messages; the others only ever read `approved`.

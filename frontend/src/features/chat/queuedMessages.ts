@@ -16,8 +16,11 @@ const PERMANENT_CODES = new Set([
   'ACCOUNT_DELETED',
   'ACCOUNT_SUSPENDED',
   'CHAT_IDEMPOTENCY_CONFLICT',
+  'CHAT_IMAGE_NOT_UPLOADED',
   'CHAT_MESSAGE_TOO_LONG',
   'FORBIDDEN',
+  'IMAGE_TOO_LARGE',
+  'INVALID_IMAGE',
   'INVALID_RESPONSE',
   'USER_BLOCKED',
   'VALIDATION_ERROR',
@@ -29,6 +32,13 @@ export function textOf(entry: OutboxEntry): string {
   return typeof text === 'string' ? text : '';
 }
 
+/** The local address of the photo a queued message carries (TG-949), if it has one. */
+export function imageOf(entry: OutboxEntry): string | undefined {
+  const { image } = entry.payload;
+  const uri = (image as { uri?: unknown } | null | undefined)?.uri;
+  return typeof uri === 'string' ? uri : undefined;
+}
+
 /**
  * The bubble of a queued message of the person: `sending` while it waits or goes out, and `failed`
  * with its code once the outbox gives up. Null when it has no client_message_id to retry it by.
@@ -37,11 +47,14 @@ export function outgoingOf(entry: OutboxEntry): OutgoingMessage | null {
   if (entry.idempotencyKey === null) return null;
   const clientMessageId = entry.idempotencyKey;
   const text = textOf(entry);
-  if (entry.status !== 'failed') return { clientMessageId, text, status: 'sending' };
+  const image = imageOf(entry);
+  const photo = image === undefined ? {} : { image };
+  if (entry.status !== 'failed') return { clientMessageId, text, ...photo, status: 'sending' };
   const code = entry.errorCode ?? UNKNOWN_FAILURE;
   return {
     clientMessageId,
     text,
+    ...photo,
     status: 'failed',
     error: { code, retryable: !PERMANENT_CODES.has(code) },
   };

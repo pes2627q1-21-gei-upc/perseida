@@ -17,6 +17,7 @@ from app.domain.chat.errors import (
     MESSAGE_MAX_LENGTH,
 )
 from app.domain.shared.errors import ValidationError
+from app.domain.shared.images import INVALID_IMAGE, is_chat_image_path
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.domain.shared.text import clean_user_text, has_visible_text
 
@@ -99,14 +100,18 @@ class ChatAuthor(BaseModel):
 
 
 class ChatMessage(BaseModel):
-    """A text message sent by a user to a room. Messages are never edited."""
+    """A message sent by a user to a room: a text, a photo or both (TG-949).
+    Messages are never edited."""
 
     model_config = ConfigDict(frozen=True)
 
     id: uuid.UUID
     room_id: uuid.UUID
     author: ChatAuthor
+    # Empty when the message is only a photo.
     text: str
+    # Path of the photo (``chat/<uuid>.jpg|png``) uploaded before the message.
+    image_path: str | None = None
     sent_at: AwareDatetime
     # Idempotency key chosen by the sender: unique per author, so a retry of the
     # same send never stores a second message (it is not published to the room).
@@ -130,13 +135,27 @@ class ChatMessage(BaseModel):
     def _clean_text(cls, value: str) -> str:
         cleaned = clean_user_text(value)
         if not has_visible_text(cleaned):
-            raise ValidationError(CHAT_MESSAGE_EMPTY, "Message must not be empty")
+            # Only a photo may have no text: ``_text_or_photo`` checks it.
+            return ""
         if len(cleaned) > MESSAGE_MAX_LENGTH:
             raise ValidationError(
                 CHAT_MESSAGE_TOO_LONG,
                 f"Message must have at most {MESSAGE_MAX_LENGTH} characters",
             )
         return cleaned
+
+    @field_validator("image_path")
+    @classmethod
+    def _stored_photo(cls, value: str | None) -> str | None:
+        if value is not None and not is_chat_image_path(value):
+            raise ValidationError(INVALID_IMAGE, "The photo is not an uploaded one")
+        return value
+
+    @model_validator(mode="after")
+    def _text_or_photo(self) -> Self:
+        if not self.text and self.image_path is None:
+            raise ValidationError(CHAT_MESSAGE_EMPTY, "Message must not be empty")
+        return self
 
     @classmethod
     def create(
@@ -146,6 +165,7 @@ class ChatMessage(BaseModel):
         author: ChatAuthor,
         text: str,
         client_message_id: uuid.UUID,
+        image_path: str | None = None,
     ) -> ChatMessage:
         """Build a new message; the server sets its id and ``sent_at``."""
         return cls(
@@ -153,6 +173,7 @@ class ChatMessage(BaseModel):
             room_id=room_id,
             author=author,
             text=text,
+            image_path=image_path,
             sent_at=datetime.now(UTC),
             client_message_id=client_message_id,
         )

@@ -43,7 +43,7 @@ Totes les va prendre la persona, que és qui decideix el disseny.
 
 ## Deute explícit
 
-- **Sense ús a producció, no esborrat**: `PostItem`, `PhotoVote`, `usePhotoVotes`, `StoryBubble`, `StoryViewer`, `useStories` (i la seva API) i `PostModerationListener`. Mentre hi siguin, no hi ha cap lloc de l'app des d'on pujar una història. Cal decidir si les històries tornen o se les retira.
+- **Sense ús a producció, no esborrat**: `PostItem`, `PhotoVote`, `usePhotoVotes` i `PostModerationListener`. Les històries (`StoryBubble`, `StoryViewer`, `useStories`) les reutilitza el feed de l'inici (TG-948, de l'Oriol), que va obligar a recuperar les claus `stories.row.*` en fusionar `develop`.
 - El botó de xat de les sortides té el mateix problema d'historial de pestanya que tenia el resum (enrere porta a la llista de sales); no s'ha tocat.
 - Un esdeveniment de la llista (fins a 90 dies) fora dels 30 dies del mapa no es pot recuperar en recarregar la pàgina del resum.
 - La ruta `/meeting-points` i `features/meeting-points` no tenen entrada des del resum.

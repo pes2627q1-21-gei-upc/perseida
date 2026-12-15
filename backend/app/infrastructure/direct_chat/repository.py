@@ -247,6 +247,7 @@ class SqlDirectConversationRepository:
                     conversation_id=row.conversation_id,
                     sender_id=row.sender_id,
                     text=row.text,
+                    image_path=row.image_path,
                     sent_at=row.sent_at,
                     client_message_id=row.client_message_id,
                     hidden=row.hidden_at is not None,

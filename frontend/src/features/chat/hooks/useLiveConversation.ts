@@ -323,6 +323,7 @@ export function useLiveConversation({
         room_id: roomId,
         author: { id: me.id, name: me.display_name },
         text: textOf(entry),
+        ...(ack.image_url && { image_url: ack.image_url }),
         sent_at: ack.sent_at,
         hidden: false,
         // Pending when new; a retry of a stored one says where it is (TG-81).

@@ -89,3 +89,27 @@ class SendRateLimiter(Protocol):
             ExternalServiceError: if the counter is unavailable.
         """
         ...
+
+
+class ChatImageUploads(Protocol):
+    """Who uploaded each chat photo, for a few hours (TG-949, ADR-0053).
+
+    The upload registers it and a message with a photo is accepted only from the
+    person who did, so a path that leaks cannot be sent by anyone else.
+    """
+
+    async def register(self, user_id: uuid.UUID, path: str) -> None:
+        """Remember that ``user_id`` uploaded the photo at ``path``.
+
+        Raises:
+            ExternalServiceError: if the registry is unavailable.
+        """
+        ...
+
+    async def uploaded_by(self, path: str) -> uuid.UUID | None:
+        """The uploader of the photo at ``path``; None if unknown or expired.
+
+        Raises:
+            ExternalServiceError: if the registry is unavailable.
+        """
+        ...

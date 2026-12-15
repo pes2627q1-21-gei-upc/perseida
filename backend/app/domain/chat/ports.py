@@ -120,3 +120,18 @@ class OutingParticipation(Protocol):
     async def is_participant(self, user_id: uuid.UUID, outing_id: uuid.UUID) -> bool:
         """Return whether ``user_id`` takes part in ``outing_id``."""
         ...
+
+
+class ChatImageStore(Protocol):
+    """Where the photos of the chats are kept (TG-949, ADR-0053)."""
+
+    async def save(self, data: bytes) -> str:
+        """Check, shrink and re-encode an uploaded photo, and keep it.
+
+        Returns the path of the stored file, relative to the media root.
+
+        Raises:
+            ValidationError: ``INVALID_IMAGE`` if it is not a whole JPEG, PNG or WebP.
+            ExternalServiceError: ``MEDIA_UNAVAILABLE`` if it cannot be written.
+        """
+        ...

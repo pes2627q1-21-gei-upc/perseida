@@ -3,9 +3,17 @@
 import uuid
 from typing import Self
 
-from pydantic import AwareDatetime, BaseModel, Field, model_validator
+from pydantic import (
+    AliasChoices,
+    AwareDatetime,
+    BaseModel,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.domain.direct_chat.models import DirectMessageKind
+from app.domain.shared.images import media_url
 from app.domain.shared.moderation import ModerationStatus
 
 
@@ -25,6 +33,15 @@ class DirectMessageResponse(BaseModel):
     conversation_id: uuid.UUID
     sender_id: uuid.UUID
     text: str
+    image_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("image_url", "image_path"),
+        description=(
+            "Foto del missatge (TG-949): ruta `/media/chat/<uuid>.jpg` o `.png`, "
+            "servida per nginx-proxy-manager; `null` si és només text. Si hi ha foto, "
+            "`text` pot ser buit."
+        ),
+    )
     sent_at: AwareDatetime
     moderation_status: ModerationStatus = Field(
         description=(
@@ -54,11 +71,20 @@ class DirectMessageResponse(BaseModel):
         description="El repte d'un missatge del minijoc; null per a un text.",
     )
 
+    @field_validator("image_url")
+    @classmethod
+    def _as_url(cls, value: str | None) -> str | None:
+        # The domain holds the relative path; an address is already one.
+        if value is None or value.startswith("/media/"):
+            return value
+        return media_url(value)
+
     @model_validator(mode="after")
     def _hide_the_text(self) -> Self:
-        # The text of a hidden message never leaves the server.
+        # The text and the photo of a hidden message never leave the server.
         if self.hidden:
             self.text = ""
+            self.image_url = None
         return self
 
 

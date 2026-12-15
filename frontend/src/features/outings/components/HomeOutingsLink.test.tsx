@@ -25,6 +25,7 @@ jest.mock('expo-secure-store', () => {
 });
 
 jest.mock('../../events/hooks/useEvents', () => ({
+  useActiveEvents: () => ({ data: [], isLoading: false }),
   useMapEvents: () => ({ data: { active: [], upcoming: [], all: [] }, isLoading: false }),
 }));
 

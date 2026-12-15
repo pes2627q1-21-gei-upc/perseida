@@ -61,6 +61,9 @@ QUIZ_ANSWER_EXPECTED_STATUSES = ["2xx", "401", "403", "409", "422", "5xx"]
 OUTING_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "422", "5xx"]
 # A string the schema accepts can still be blank once trimmed (POST_TEXT_EMPTY) or
 # not be a cursor issued by the API (INVALID_CURSOR): both are a declared 422 (TG-628).
+# Random bytes are a valid multipart body but not an image: a declared 422 INVALID_IMAGE
+# (TG-949).
+CHAT_IMAGE_EXPECTED_STATUSES = ["2xx", "401", "403", "413", "422", "429", "5xx"]
 POSTS_EXPECTED_STATUSES = ["2xx", "401", "403", "404", "422", "5xx"]
 # Filters the schema accepts can still be a declared 422 together: a range of more
 # than 90 days, ``from`` after ``to`` or lat without lon (TG-51).
@@ -223,6 +226,14 @@ def api_schema() -> Iterator[Any]:
                         "checks": {
                             "positive_data_acceptance": {
                                 "expected-statuses": QUIZ_ANSWER_EXPECTED_STATUSES
+                            }
+                        },
+                    },
+                    {
+                        "include-name": "POST /api/chat/images",
+                        "checks": {
+                            "positive_data_acceptance": {
+                                "expected-statuses": CHAT_IMAGE_EXPECTED_STATUSES
                             }
                         },
                     },

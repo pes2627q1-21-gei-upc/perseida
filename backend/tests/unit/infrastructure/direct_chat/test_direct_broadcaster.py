@@ -56,6 +56,7 @@ async def test_tg81_ws_the_dm_message_frame_carries_the_approved_status() -> Non
                 exclude={
                     "client_message_id",
                     "hidden",
+                    "image_path",
                     "kind",
                     "minigame_challenge_id",
                 },

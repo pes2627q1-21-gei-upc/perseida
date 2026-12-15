@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   type AccessibilityActionEvent,
   AccessibilityInfo,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -28,6 +29,8 @@ import { type BubbleSurface, bubbleSurface } from '../bubbleSurface';
 import type { MessageItem, PendingItem } from '../chatItems';
 import { dateTimeFormat } from '../dateFormat';
 import { rowSurface } from '../rowSurface';
+import { loadedRatio, PHOTO_MAX_HEIGHT, PHOTO_RATIO } from '../../posts/photoRatio';
+import { mediaUrl } from '../../posts/postImage';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { UserName } from '../../profile/components/UserName';
 import type { ReportedContentType } from '../../reports/api/reports';
@@ -222,6 +225,22 @@ export function MessageBubble({
   const canRetry = !failed || (failure?.retryable ?? true);
   useAnnounceOnIos(problem || undefined);
 
+  // The photo of the message (TG-949): the address of the API for a sent one, the local one while
+  // it is on its way. A hidden message shows none.
+  const photoUri = hidden
+    ? undefined
+    : item.kind === 'message'
+      ? mediaUrl(item.message.image_url ?? null)
+      : item.image;
+  const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
+  /** What a screen reader says of the text: a photo with no text is «Foto». */
+  const withPhoto = (written: string) => {
+    if (photoUri === undefined) return written;
+    return written === ''
+      ? t('chat.message.photoOnly')
+      : t('chat.message.withPhoto', { text: written });
+  };
+
   let label: string;
   let author: string | undefined;
   let time: string | undefined;
@@ -230,14 +249,14 @@ export function MessageBubble({
     time = dateTimeFormat(i18n.language, { timeStyle: 'short' }).format(
       new Date(item.message.sent_at),
     );
-    const shown = hidden ? t('chat.message.hidden') : item.message.text;
+    const shown = hidden ? t('chat.message.hidden') : withPhoto(item.message.text);
     label = t('chat.message.label', { author: name, time, text: shown });
     if (moderation !== 'approved') label += `. ${moderationNoteLabel(t, moderation)}`;
     author = item.showAuthor && !mine ? name : undefined;
   } else {
     label = t(sending ? 'chat.message.sendingLabel' : 'chat.message.pendingLabel', {
       author: you,
-      text: item.text,
+      text: withPhoto(item.text),
     });
   }
   let text = item.kind === 'message' ? item.message.text : item.text;
@@ -268,9 +287,25 @@ export function MessageBubble({
         style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOthers]}
       >
         <BubbleSkin surface={surface} sending={sending} styles={styles} />
-        <Text selectable style={styles.body}>
-          {text}
-        </Text>
+        {photoUri !== undefined && (
+          <Image
+            testID="chat-message-photo"
+            source={{ uri: photoUri }}
+            // The bubble is read as one element, with «Foto» in its name: the image adds nothing.
+            accessible={false}
+            resizeMode="contain"
+            onLoad={({ nativeEvent }) => {
+              const ratio = loadedRatio(nativeEvent);
+              if (ratio !== null) setPhotoRatio(ratio);
+            }}
+            style={[styles.photo, { aspectRatio: photoRatio }]}
+          />
+        )}
+        {(text !== '' || photoUri === undefined) && (
+          <Text selectable style={styles.body}>
+            {text}
+          </Text>
+        )}
         {time !== undefined && <Text style={styles.meta}>{time}</Text>}
         {sending && (
           <View style={styles.status}>
@@ -327,6 +362,8 @@ export function MessageBubble({
 // pin down (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
 const ENTER_OFFSET = 8;
+/** The photo is never narrower than this, so a bubble that is only a photo keeps a usable size. */
+const PHOTO_MIN_WIDTH = 200;
 const PULSE_LOW = 0.35;
 const HIGHLIGHT_INSET = 18;
 
@@ -375,6 +412,12 @@ function createStyles(
     author: { ...typography.caption, color: colors.text.primary },
     authorLink: { paddingHorizontal: spacing.md },
     body: { ...typography.body, color: surface.text },
+    photo: {
+      width: '100%',
+      minWidth: PHOTO_MIN_WIDTH,
+      maxHeight: PHOTO_MAX_HEIGHT,
+      borderRadius: radii.md,
+    },
     meta: { ...typography.caption, ...meta, color: surface.secondaryText },
     status: { ...meta, gap: spacing.xs },
     statusText: { ...typography.caption, color: surface.secondaryText },

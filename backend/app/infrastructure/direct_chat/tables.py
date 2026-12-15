@@ -76,7 +76,9 @@ class DirectMessageRow(SQLModel, table=True):
         ),
         # Safety net on top of the domain; the maximum is enforced by the column
         # type (String(1000)).
-        CheckConstraint("length(text) >= 1", name="text_not_empty"),
+        CheckConstraint(
+            "length(text) >= 1 OR image_path IS NOT NULL", name="text_not_empty"
+        ),
         # TG-97: a minigame message points to its challenge; a text one, never.
         CheckConstraint(
             "kind IN ('text', 'minigame_challenge', 'minigame_result')", name="kind"
@@ -123,6 +125,10 @@ class DirectMessageRow(SQLModel, table=True):
         )
     )
     text: str = Field(sa_column=Column(String(1000), nullable=False))
+    # Photo uploaded before the message (TG-949), relative to the media root.
+    image_path: str | None = Field(
+        default=None, sa_column=Column(String(255), nullable=True)
+    )
     sent_at: datetime = Field(
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=sa_text("now()")

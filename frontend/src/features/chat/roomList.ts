@@ -21,7 +21,14 @@ export interface RoomListEntry {
   category?: EventCategory;
   /** Absent while the room does not exist yet or nobody has written in it. */
   /** `hidden`: moderation hid it, and its text is empty (TG-740). */
-  lastMessage?: { authorName: string | null; text: string; sentAt: string; hidden?: boolean };
+  lastMessage?: {
+    authorName: string | null;
+    text: string;
+    sentAt: string;
+    hidden?: boolean;
+    /** It carries a photo (TG-949): with no text, the row says «Foto». */
+    hasImage?: boolean;
+  };
 }
 
 /** One row of the single list of chats (TG-865): a room or a private chat. */
@@ -108,5 +115,6 @@ function lastMessage(last: NonNullable<ChatRoom['last_message']>) {
     text: last.text,
     sentAt: last.sent_at,
     ...(last.hidden && { hidden: true }),
+    ...(last.image_url && !last.hidden && { hasImage: true }),
   };
 }

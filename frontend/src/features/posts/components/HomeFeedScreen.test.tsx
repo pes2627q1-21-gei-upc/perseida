@@ -7,6 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { apodImage, jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { commentPage, EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import { mockUserProfile } from '../../../../__mocks__/profile';
+import { makeStory, STORY_EVENT_ID } from '../../../../__mocks__/stories';
+import { colors } from '../../../shared/theme';
 import type { ServerFrame } from '../../../shared/realtime';
 import { saveTokens } from '../../auth/tokenStorage';
 import { HomeFeedScreen } from './HomeFeedScreen';
@@ -14,6 +16,11 @@ import { HomeFeedScreen } from './HomeFeedScreen';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+}));
+
+jest.mock('../../events/hooks/useEvents', () => ({
+  ...jest.requireActual('../../events/hooks/useEvents'),
+  useMapEvents: () => ({ data: { active: [], upcoming: [], all: [] }, isLoading: false }),
 }));
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
@@ -25,10 +32,6 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
   };
 });
-
-jest.mock('../../events/hooks/useEvents', () => ({
-  useMapEvents: () => ({ data: { active: [], upcoming: [], all: [] }, isLoading: false }),
-}));
 
 let mockSocketStatus = 'connecting';
 const mockSocket = {
@@ -76,6 +79,9 @@ function mockApi(
   overrides: Partial<{
     apod: () => Response | Promise<Response>;
     posts: (url: URL) => Response | Promise<Response>;
+    activeEvents: () => Response | Promise<Response>;
+    stories: () => Response | Promise<Response>;
+    user: () => Response | Promise<Response>;
     like: () => Response | Promise<Response>;
   }> = {},
 ) {
@@ -88,8 +94,14 @@ function mockApi(
     if (url.pathname === '/api/apod') {
       return overrides.apod ? overrides.apod() : jsonResponse(apodImage);
     }
+    if (url.pathname === '/api/events/active') {
+      return overrides.activeEvents ? overrides.activeEvents() : jsonResponse([]);
+    }
+    if (url.pathname.endsWith('/stories')) {
+      return overrides.stories ? overrides.stories() : jsonResponse({ stories: [] });
+    }
     if (url.pathname === '/api/users/me') {
-      return jsonResponse(mockUserProfile);
+      return overrides.user ? overrides.user() : jsonResponse(mockUserProfile);
     }
     if (url.pathname === '/api/posts' && request.method === 'GET') {
       return overrides.posts
@@ -153,6 +165,110 @@ describe('HomeFeedScreen (TG-860)', () => {
     expect(await screen.findByText(apodImage.title)).toBeOnTheScreen();
     await fireEvent.press(screen.getByText(apodImage.title));
     expect(mockPush).toHaveBeenCalledWith('/apod');
+  });
+
+  it('shows active stories above feed posts and returns to the feed after closing one (TG-948 criteria 1 and 3)', async () => {
+    const story = makeStory(1, { expires_at: new Date(Date.now() + 60_000).toISOString() });
+    mockApi({
+      activeEvents: () => jsonResponse([{ id: STORY_EVENT_ID }]),
+      stories: () => jsonResponse({ stories: [story] }),
+    });
+
+    await renderHome();
+
+    const storyButton = await screen.findByRole('button', {
+      name: 'Foto de Laia de l’esdeveniment, sense veure',
+    });
+    const scroll = screen.getByTestId('feed-stories-scroll');
+    const tray = screen.getByRole('header', { name: 'Fotos de les últimes 24 h' });
+    const ring = screen.getByTestId(`story-ring-${makeStory(1).id}`, {
+      includeHiddenElements: true,
+    });
+    const image = screen.getByTestId(`story-image-${makeStory(1).id}`, {
+      includeHiddenElements: true,
+    });
+    expect(tray).toBeOnTheScreen();
+    expect(storyButton.props.accessibilityLabel).toBe(
+      'Foto de Laia de l’esdeveniment, sense veure',
+    );
+    expect(StyleSheet.flatten(scroll.parent!.props.style)).toMatchObject({ width: '100%' });
+    expect(scroll.props.horizontal).toBe(true);
+    expect(scroll.props.showsHorizontalScrollIndicator).toBe(false);
+    expect(scroll.props.contentContainerStyle.gap).toBeGreaterThan(0);
+    expect(scroll.props.contentContainerStyle.padding).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(tray.props.style).color).toBe(colors.dia.text.primary);
+    expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(colors.dia.brand);
+    expect(image.props.source).toEqual({ uri: 'http://api.test/media/stories/photo-1.jpg' });
+    expect(image.props.style).toMatchObject({ width: 64, height: 64 });
+    expect(screen.getByText('Laia')).toBeOnTheScreen();
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    await fireEvent.press(storyButton);
+    expect(screen.getByTestId('story-viewer')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca la foto' }));
+    expect(screen.queryByTestId('story-viewer')).toBeNull();
+    expect(screen.getByText('Primera publicació del feed')).toBeOnTheScreen();
+  });
+
+  it('labels review stories and marks an owned story as seen when opened', async () => {
+    const story = makeStory(2, {
+      author: { ...makeStory(2).author, id: mockUserProfile.id },
+      status: 'pending',
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    mockApi({
+      activeEvents: () => jsonResponse([{ id: STORY_EVENT_ID }]),
+      stories: () => jsonResponse({ stories: [story] }),
+    });
+
+    await renderHome();
+
+    const storyButton = await screen.findByRole('button', {
+      name: 'Foto de Laia de l’esdeveniment, en revisió, sense veure',
+    });
+    expect(screen.getByText('En revisió')).toBeOnTheScreen();
+    await fireEvent.press(storyButton);
+
+    expect(screen.getByText('S’està revisant: només la veus tu.')).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Foto de Laia de l’esdeveniment, en revisió' }),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId(`story-ring-${story.id}`, { includeHiddenElements: true }).props.style,
+      ).borderColor,
+    ).toBe('transparent');
+  });
+
+  it('keeps the story viewer usable while the current user is still loading', async () => {
+    let resolveUser!: (response: Response) => void;
+    const pendingUser = new Promise<Response>((resolve) => {
+      resolveUser = resolve;
+    });
+    const story = makeStory(3, { expires_at: new Date(Date.now() + 60_000).toISOString() });
+    mockApi({
+      user: () => pendingUser,
+      activeEvents: () => jsonResponse([{ id: STORY_EVENT_ID }]),
+      stories: () => jsonResponse({ stories: [story] }),
+    });
+
+    await renderHome();
+    await fireEvent.press(await screen.findByRole('button', { name: /Foto de Laia/ }));
+
+    expect(screen.getByTestId('story-viewer')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Esborra' })).toBeNull();
+    resolveUser(jsonResponse(mockUserProfile));
+    expect(await screen.findByText('The Orion Nebula')).toBeOnTheScreen();
+  });
+
+  it('does not render a stories tray when there are no active stories (TG-948 criterion 4)', async () => {
+    mockApi();
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Fotos de les últimes 24 h' })).toBeNull();
   });
 
   it('TG-869 asks for the APOD card in the language of the app', async () => {

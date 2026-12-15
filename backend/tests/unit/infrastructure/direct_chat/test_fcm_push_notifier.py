@@ -297,3 +297,19 @@ async def test_tg879_no_push_and_one_warning_if_the_switch_cannot_be_read(
     assert spy.calls == []
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warnings) == 1
+
+
+async def test_tg949_a_photo_without_text_is_announced_with_a_camera(
+    spy: SpyPushService, names: FakeSenderNames
+) -> None:
+    photo = DirectMessage.create(
+        conversation_id=CONVERSATION,
+        sender_id=SENDER,
+        text="",
+        client_message_id=uuid.uuid4(),
+        image_path="chat/0193c1a0-7b2e-7c3a-9d4e-5f6a7b8c9d0e.jpg",
+    )
+
+    await make(spy, names).notify(RECIPIENT, photo)
+
+    assert spy.calls[0][1].body == "\U0001f4f7"

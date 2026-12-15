@@ -1,8 +1,8 @@
 """Spotwise spaces for the meeting point tests (TG-352).
 
-``LIBRARY_12`` and ``STUDY_ROOM_31`` are the two spaces of the Spotwise
-example answer (``tests/fixtures/spotwise_espais_watch_party.json``) once
-converted to the domain.
+``LIBRARY_12``, ``CAFE_32``, ``CAFE_33`` and ``STUDY_ROOM_31`` are the four
+spaces of the Spotwise example answer
+(``tests/fixtures/spotwise_espais_watch_party.json``) once converted to the domain.
 """
 
 from typing import Any
@@ -38,7 +38,35 @@ STUDY_ROOM_31 = Space(
     open_now=False,
 )
 
-EXAMPLE_SPACES = (LIBRARY_12, STUDY_ROOM_31)
+CAFE_32 = Space(
+    id=32,
+    name="Cafeteria d'exemple Sagrada Família",
+    type=SpaceType.CAFE,
+    address="Carrer d'Exemple, 8, 08025 Barcelona",
+    location=Location(latitude=41.4031, longitude=2.1738),
+    wifi=True,
+    silence=SilenceLevel.MURMUR,
+    plugs=PlugLevel.FEW,
+    group_friendly=True,
+    distance_m=420,
+    open_now=True,
+)
+
+CAFE_33 = Space(
+    id=33,
+    name="Cafè d'exemple Monumental",
+    type=SpaceType.CAFE,
+    address="Carrer d'Exemple, 12, 08013 Barcelona",
+    location=Location(latitude=41.4007, longitude=2.1796),
+    wifi=True,
+    silence=SilenceLevel.NOISY,
+    plugs=PlugLevel.NONE,
+    group_friendly=True,
+    distance_m=860,
+    open_now=True,
+)
+
+EXAMPLE_SPACES = (LIBRARY_12, CAFE_32, CAFE_33, STUDY_ROOM_31)
 
 
 def make_space(**overrides: Any) -> Space:

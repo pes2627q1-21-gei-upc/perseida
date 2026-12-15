@@ -1,11 +1,12 @@
-import { PaperPlaneRight } from 'phosphor-react-native';
+import { ImageSquare, PaperPlaneRight, X } from 'phosphor-react-native';
 import { type ComponentRef, type RefObject, useContext, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
-import { GelIconButton, useReduceTransparency } from '../../../shared/ui';
+import { GelIconButton, QuietButton, useReduceTransparency } from '../../../shared/ui';
+import { type ChatImage, pickChatImage } from '../chatImage';
 import { type ComposerSurface, composerSurface } from '../composerSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 
@@ -22,10 +23,11 @@ function characterCount(text: string) {
 
 interface Props {
   /**
-   * Sends the trimmed text; the field is emptied once it resolves. It does not reject: the bubble
-   * of the message is where the outcome of the send lives.
+   * Sends the trimmed text, and the photo if one was attached (TG-949); the field is emptied once
+   * it resolves. It does not reject: the bubble of the message is where the outcome of the send
+   * lives.
    */
-  onSend: (text: string) => Promise<unknown> | void;
+  onSend: (text: string, image?: ChatImage) => Promise<unknown> | void;
   /** Optional transient typing signal for direct conversations. */
   onTyping?: (isTyping: boolean) => void;
   /** The parent is busy (e.g. joining the room): nothing can be sent. */
@@ -68,25 +70,44 @@ export function MessageComposer({
   const textRef = useRef('');
   const [sending, setSending] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [photo, setPhoto] = useState<ChatImage>();
+  const [photoProblem, setPhotoProblem] = useState<'tooLarge' | 'unsupported'>();
 
   const count = characterCount(text);
   const tooLong = count > MESSAGE_MAX_LENGTH;
-  const canSend = count > 0 && !tooLong && !busy && !sending && !disabledReason;
+  const canSend =
+    (count > 0 || photo !== undefined) && !tooLong && !busy && !sending && !disabledReason;
   const tooLongText = tooLong
     ? t('chat.composer.tooLong', {
         max: new Intl.NumberFormat(i18n.language).format(MESSAGE_MAX_LENGTH),
       })
     : '';
+  const photoProblemText = photoProblem ? t(`chat.composer.photo.${photoProblem}`) : '';
   useAnnounceOnIos(tooLongText || undefined);
+  useAnnounceOnIos(photoProblemText || undefined);
   useAnnounceOnIos(disabledReason);
+
+  /** Opens the gallery; a photo that cannot be sent is refused here, with its reason. */
+  async function attach() {
+    const picked = await pickChatImage();
+    if (picked.kind === 'canceled') return;
+    if (picked.kind === 'picked') {
+      setPhoto(picked.image);
+      setPhotoProblem(undefined);
+    } else {
+      setPhotoProblem(picked.kind);
+    }
+  }
 
   async function send() {
     if (!canSend || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
     const sent = text;
+    const sentPhoto = photo;
     try {
-      await onSend(sent.trim());
+      await (sentPhoto ? onSend(sent.trim(), sentPhoto) : onSend(sent.trim()));
+      setPhoto((current) => (current === sentPhoto ? undefined : current));
       // The field stays editable while the send is on its way. Takes out the text that was sent
       // from the start of the field and keeps what was added after it, so it is neither lost nor
       // sent twice. If the sent text was edited, the field is kept whole: nothing is thrown away.
@@ -131,7 +152,36 @@ export function MessageComposer({
             {tooLongText}
           </Text>
         )}
+        {photoProblemText !== '' && (
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.alert}>
+            {photoProblemText}
+          </Text>
+        )}
+        {photo && (
+          <View style={styles.photoRow}>
+            <Image
+              testID="chat-photo-preview"
+              source={{ uri: photo.uri }}
+              accessibilityLabel={t('chat.composer.photo.preview')}
+              style={styles.thumbnail}
+            />
+            <QuietButton
+              label={t('chat.composer.photo.remove')}
+              icon={<X size={iconSizes.md} color={colors.text.primary} />}
+              onPress={() => setPhoto(undefined)}
+              disabled={sending}
+            />
+          </View>
+        )}
         <View style={styles.row}>
+          <QuietButton
+            testID="chat-attach"
+            label={t('chat.composer.photo.attach')}
+            iconOnly
+            icon={<ImageSquare size={iconSizes.md} color={colors.text.primary} />}
+            onPress={() => void attach()}
+            disabled={busy || sending}
+          />
           <TextInput
             testID="chat-message-input"
             ref={field}
@@ -154,8 +204,7 @@ export function MessageComposer({
           <GelIconButton
             testID="chat-send"
             label={t('chat.composer.send')}
-            // Stryker disable next-line StringLiteral: icon weight, visual only.
-            icon={<PaperPlaneRight size={iconSizes.md} color={colors.gel.text} weight="fill" />}
+            icon={<PaperPlaneRight size={iconSizes.md} color={colors.gel.text} />}
             onPress={() => void send()}
             disabled={!canSend}
             busy={busy || sending}
@@ -177,6 +226,7 @@ export function MessageComposer({
 // (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
 const VISIBLE_LINES = 5;
+const PREVIEW_SIZE = 72;
 function createStyles(
   { colors, radii, spacing, touch, typography }: Theme,
   surface: ComposerSurface,
@@ -210,6 +260,14 @@ function createStyles(
     reason: { ...typography.body, color: colors.text.secondary },
     alert: { ...typography.body, color: colors.state.danger },
     row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+    photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    thumbnail: {
+      width: PREVIEW_SIZE,
+      height: PREVIEW_SIZE,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      borderColor: colors.surface.glassBorder,
+    },
     field: {
       ...typography.body,
       flex: 1,

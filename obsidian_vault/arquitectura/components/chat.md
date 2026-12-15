@@ -2,8 +2,8 @@
 titol: "Component: chat"
 tipus: component
 estat: vigent
-data: "2026-12-14"
-us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668", "TG-101", "TG-81", "TG-865"]
+data: "2026-12-15"
+us: ["TG-64", "TG-654", "TG-469", "TG-470", "TG-65", "TG-73", "TG-668", "TG-101", "TG-81", "TG-865", "TG-949"]
 font: "backend/app/{domain,application,infrastructure}/chat; ADR-0030 i ADR-0033; Taiga: US TG-64 i tasca TG-470; TG-65 i backend/app/infrastructure/direct_chat (23/11/2026); TG-668 i ADR-0038 (01/12/2026); TG-81 (#712): canal direct-user i trama moderation.status (08/12/2026); TG-865 (#893): trama chat.activity (14/12/2026)"
 etiquetes: [component, chat, websocket, backend, redis, postgres]
 ---
@@ -113,6 +113,10 @@ Redis `PUBLISH` dona el nombre de subscripcions al canal intern del destinatari 
 
 Des de la 6/8 de TG-81, `direct-user:<user_id>` ja no és només del directe: és el canal privat de la persona. Hi arriba també la trama `moderation.status`, que avisa l'autora del veredicte dels seus missatges (xat d'esdeveniment, de sortida i directe) i publicacions. Com que cada socket ja hi està subscrit en autenticar-se, l'avís arriba sigui on sigui de l'app. Contracte a [[api#Estat de moderació a l'API (TG-81, tasca 6/8)]] i qui l'envia a [[moderation#Avís del veredicte a l'autora (TG-81, tasca 6/8)]]. Des de TG-865 també hi arriba `chat.activity`, que avisa cada membre d'una sala d'esdeveniment o de sortida que hi ha un missatge aprovat nou, perquè la llista de xats es torni a llegir ([[0030-protocol-websocket-i-revocacio-per-pub-sub#Actualització (TG-865)]]). El backend de TG-65 és a la pila de PR (PR 151 per a l'API i el WebSocket); la disponibilitat del client s'ha de verificar amb la seva pila.
 
+## Fotos als missatges (TG-949)
+
+Un missatge (de sala, de sortida o directe) pot portar una foto, sola o amb text ([[0053-fotos-als-xats|ADR-0053]]). L'app puja la foto a `POST /api/chat/images` (JPEG, PNG o WebP fins a 5 MB, recodificada a `/media/chat/<uuid>.jpg|png`) i envia el frame `message` o `dm.send` amb `image` (la referència) i el `client_message_id`. La cua persistent del client (ADR-0046) puja la foto una sola vegada i reintenta el frame. Les respostes i els frames porten `image_url` (el frame només si hi ha foto); un missatge ocultat no el porta. La llista de converses porta `last_message_has_image`. Només qui ha pujat la foto la pot enviar (registre a Redis amb TTL, `CHAT_IMAGE_UPLOAD_TTL_SECONDS`, 6 h; si no, `CHAT_IMAGE_NOT_UPLOADED`). **Les fotos no passen per moderació d'imatge** (US de seguiment TG-959); el worker aprova sense avaluar un missatge de xat sense text (excepció temporal limitada als xats). Les fotos es serveixen a `/media/chat/...` sense autenticació (ADR-0053). Configuració: `CHAT_IMAGE_RATE_LIMIT` (10) i `CHAT_IMAGE_RATE_LIMIT_WINDOW_SECONDS` (60), `MEDIA_ROOT`.
+
 ## Decisions relacionades
 
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux]]
@@ -146,4 +150,4 @@ en curs: backend implementat (REST, WebSocket, persistència, límit de freqüè
 
 ## Enllaços
 
-- [[api]], [[redis]], [[postgres]], [[moderation]], [[backend-hexagonal]]
+- [[0053-fotos-als-xats]], [[api]], [[redis]], [[postgres]], [[moderation]], [[backend-hexagonal]]

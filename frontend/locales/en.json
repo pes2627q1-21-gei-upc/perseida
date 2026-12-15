@@ -384,13 +384,22 @@
       "failed": "The message could not be sent.",
       "retry": "Retry",
       "discard": "Discard",
-      "hidden": "Message hidden by moderation"
+      "hidden": "Message hidden by moderation",
+      "photoOnly": "Photo",
+      "withPhoto": "{{text}} (with photo)"
     },
     "composer": {
       "label": "Write a message",
       "send": "Send",
       "counter": "{{count}} of {{max}} characters",
-      "tooLong": "A message can be up to {{max}} characters long."
+      "tooLong": "A message can be up to {{max}} characters long.",
+      "photo": {
+        "attach": "Attach a photo",
+        "preview": "Photo to send",
+        "remove": "Remove the photo",
+        "tooLarge": "A photo can be up to 5 MB.",
+        "unsupported": "Only JPEG, PNG or WebP photos can be sent."
+      }
     },
     "messages": {
       "label": "Chat messages",
@@ -429,6 +438,7 @@
     "list": {
       "title": "Conversations",
       "unknownUser": "User",
+      "photo": "Photo",
       "minigameChallenge": "Astronomy minigame challenge",
       "minigameResult": "Astronomy minigame result"
     },
@@ -538,6 +548,7 @@
     "MINIGAME_NOT_STARTED": "The game hasn't started. Open the challenge again.",
     "MINIGAME_ANSWERS_INVALID": "The answers couldn't be sent. Please try again.",
     "INVALID_IMAGE": "The image is not valid. Choose a JPEG, PNG or WebP photo.",
+    "CHAT_IMAGE_NOT_UPLOADED": "This photo was not uploaded from your account or it has expired. Pick it again and send it again.",
     "IMAGE_TOO_LARGE": "The image can be at most 5 MB.",
     "MEDIA_UNAVAILABLE": "The image could not be saved. Please try again in a while.",
     "STALE_WRITE": "The server has a newer version, and that one was kept.",
@@ -1279,7 +1290,18 @@
       "confirmDelete": "Delete this photo? This cannot be undone."
     },
     "row": {
-      "photo": "Photo of the event by {{author}}"
+      "title": "Photos from the last 24 h",
+      "add": "Add",
+      "addLabel": "Add a photo",
+      "loading": "Loading the photos",
+      "empty": "No photos yet. Share the first one!",
+      "retry": "Try again",
+      "retryHint": "Loads the photos again",
+      "sent": "Photo sent. It is being reviewed.",
+      "inReview": "In review",
+      "photo": "Photo of the event by {{author}}",
+      "photoInReview": "{{label}}, in review",
+      "photoUnseen": "{{label}}, not seen"
     },
     "timeLeft": {
       "hours_one": "{{count}} h left",

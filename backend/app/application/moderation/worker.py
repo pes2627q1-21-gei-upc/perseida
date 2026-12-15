@@ -9,6 +9,7 @@ from app.application.shared.errors import ExternalServiceError
 from app.domain.moderation.models import (
     RETRY_MAX_DELAY,
     UNEXPECTED_FAILURE_LIMIT,
+    ContentKind,
     ModerationTarget,
     QueueItem,
     Verdict,
@@ -25,6 +26,9 @@ from app.domain.moderation.ports import (
 from app.domain.shared.errors import ValidationError
 
 logger = logging.getLogger(__name__)
+
+# Kinds whose message may be only a photo (TG-949). Temporary, see ``_verdict``.
+_PHOTO_ONLY_KINDS = frozenset({ContentKind.CHAT_MESSAGE, ContentKind.DIRECT_MESSAGE})
 
 
 def _utc_now() -> datetime:
@@ -81,7 +85,7 @@ class ModerationWorker:
             await self._queue.complete(item.id)
             return
         try:
-            verdict, category = await self._verdict(target)
+            verdict, category = await self._verdict(item.kind, target)
         except ExternalServiceError as error:
             await self._postpone(item, error.code)
             return
@@ -142,12 +146,23 @@ class ModerationWorker:
             )
             await self._queue.fail(item.id, self._now() + RETRY_MAX_DELAY)
 
-    async def _verdict(self, target: ModerationTarget) -> tuple[Verdict, str | None]:
+    async def _verdict(
+        self, kind: ContentKind, target: ModerationTarget
+    ) -> tuple[Verdict, str | None]:
         """The verdict and, only for a flagged text, its category (TG-812)."""
         evaluator = self._evaluator
         if evaluator is None:
             return Verdict.ALLOW, None
         try:
+            if (
+                kind in _PHOTO_ONLY_KINDS
+                and target.text == ""
+                and not target.image_path
+            ):
+                # TEMPORARY (ADR-0053, TG-959): a chat photo with no caption has no
+                # text to evaluate and its photo is not moderated yet. No other kind
+                # gets this exception.
+                return Verdict.ALLOW, None
             if target.text is not None:
                 text = await evaluator.evaluate_text(target.text)
                 if text.verdict is Verdict.FLAGGED:

@@ -159,12 +159,7 @@ export function ProfileScreen() {
                   <View style={styles.chips}>
                     {roleText ? (
                       <View style={styles.chip}>
-                        <User
-                          size={theme.typography.caption.lineHeight}
-                          color={theme.colors.brand}
-                          // Stryker disable next-line StringLiteral: icon weight, visual only.
-                          weight="bold"
-                        />
+                        <User size={theme.iconSizes.sm} color={theme.colors.brand} />
                         <Text style={styles.roleText}>{roleText}</Text>
                       </View>
                     ) : null}

@@ -51,6 +51,14 @@ const MINIGAME_PREVIEW = {
   minigame_result: 'directChat.list.minigameResult',
 } as const;
 
+/** The text of the row: the minigame card, the photo when there is no text, or the text itself. */
+function previewOf(t: Translate, row: ConversationOverview): string {
+  const kind = row.last_message_kind;
+  if (kind && kind !== 'text') return t(MINIGAME_PREVIEW[kind]);
+  const preview = row.last_message_preview ?? '';
+  return preview === '' && row.last_message_has_image ? t('directChat.list.photo') : preview;
+}
+
 /** A conversation of the API as a row of the list of chats; `meId` tells my messages apart. */
 export function conversationEntry(
   t: Translate,
@@ -58,7 +66,6 @@ export function conversationEntry(
   meId: string,
 ): DirectListEntry {
   const avatarUrl = row.other_avatar_url ? safeHttpsUrl(row.other_avatar_url) : undefined;
-  const kind = row.last_message_kind;
   return {
     kind: 'direct',
     id: row.conversation_id,
@@ -71,7 +78,7 @@ export function conversationEntry(
     ...(row.last_message_preview !== null && row.last_message_at !== null
       ? {
           lastMessage: {
-            preview: kind && kind !== 'text' ? t(MINIGAME_PREVIEW[kind]) : row.last_message_preview,
+            preview: previewOf(t, row),
             sentAt: row.last_message_at,
             fromMe: row.last_message_sender_id === meId,
             hidden: row.last_message_hidden,
