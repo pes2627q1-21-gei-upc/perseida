@@ -13,6 +13,7 @@ import { ConfirmDialog, GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { authorName } from '../authorName';
 import { useCreateComment, useDeleteComment, usePostComments } from '../hooks/useFeed';
+import { useIsWide } from '../../events/useIsWide';
 import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { FeedModalShell } from './FeedModalShell';
 
@@ -114,6 +115,8 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
   // TG-940: the sheet closes by swipe down, by the accessible escape action and, on the web,
   // by Escape. The close button is gone, so these three are the only ways out.
   const swipe = useSwipeToDismiss(onClose);
+  // The swipe belongs to the bottom sheet only: on a wide screen the card closes with its button.
+  const wide = useIsWide();
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -131,7 +134,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
       onClose={onClose}
       adaptive
       sheetProps={{
-        ...swipe.panHandlers,
+        ...(wide ? {} : swipe.panHandlers),
         testID: 'feed-comments-sheet',
       }}
     >

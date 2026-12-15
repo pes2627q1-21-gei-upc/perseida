@@ -11,6 +11,8 @@ import {
   type ViewProps,
 } from 'react-native';
 
+import { useReducedMotion } from 'react-native-reanimated';
+
 import { useIsWide } from '../../events/useIsWide';
 import { radii, readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
@@ -48,6 +50,7 @@ export function FeedModalShell({
   const theme = useTheme();
   const styles = createStyles(theme);
   const wide = useIsWide();
+  const reducedMotion = useReducedMotion();
   const bottomSheet = adaptive && !wide;
   const showClose = adaptive ? wide : closeButton;
 
@@ -57,15 +60,12 @@ export function FeedModalShell({
     <Modal
       visible
       transparent
-      animationType={bottomSheet ? 'slide' : 'fade'}
+      animationType={bottomSheet ? (reducedMotion ? 'none' : 'slide') : 'fade'}
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
         // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: platform keyboard layout
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        // The modal view is the whole backdrop, so every control of the sheet is reachable by
-        // screen readers, not hidden as a sibling of the sheet.
-        accessibilityViewIsModal
         style={[styles.backdrop, bottomSheet && styles.backdropBottom]}
       >
         {bottomSheet && (
@@ -78,7 +78,11 @@ export function FeedModalShell({
             style={StyleSheet.absoluteFill}
           />
         )}
-        <View style={[styles.sheet, bottomSheet && styles.sheetBottom]} {...sheetProps}>
+        <View
+          accessibilityViewIsModal
+          style={[styles.sheet, bottomSheet && styles.sheetBottom]}
+          {...sheetProps}
+        >
           <GlassPanel solid>
             <View style={styles.container}>
               {bottomSheet && <View testID="feed-sheet-handle" style={styles.handle} />}
@@ -90,6 +94,7 @@ export function FeedModalShell({
                 {...(bottomSheet
                   ? {
                       accessible: true,
+                      accessibilityRole: 'header',
                       accessibilityLabel: title,
                       accessibilityActions: [{ name: 'escape', label: closeLabel }],
                       onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
