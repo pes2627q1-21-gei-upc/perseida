@@ -27,19 +27,16 @@ export function ThemeModeCard() {
     {
       value: 'light',
       label: t('profile.theme.light'),
-      // Stryker disable next-line ArrowFunction: decorative icon, the label carries the meaning.
       icon: (c) => <Sun size={iconSize} color={c} />,
     },
     {
       value: 'dark',
       label: t('profile.theme.dark'),
-      // Stryker disable next-line ArrowFunction: decorative icon, the label carries the meaning.
       icon: (c) => <Moon size={iconSize} color={c} />,
     },
     {
       value: 'system',
       label: t('profile.theme.system'),
-      // Stryker disable next-line ArrowFunction: decorative icon, the label carries the meaning.
       icon: (c) => <Desktop size={iconSize} color={c} />,
     },
   ];
