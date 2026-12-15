@@ -62,6 +62,7 @@ MESSAGE_KEYS = {
     "room_id",
     "author",
     "text",
+    "image_url",
     "sent_at",
     "hidden",
     "moderation_status",

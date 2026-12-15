@@ -71,9 +71,11 @@ class ChatMessageRow(SQLModel, table=True):
             "moderation_status IN ('pending', 'approved', 'in_review', 'rejected')",
             name="moderation_status",
         ),
-        # Safety net on top of the domain; the maximum is enforced by the column
-        # type (String(1000)).
-        CheckConstraint("length(text) >= 1", name="text_length"),
+        # Safety net on top of the domain (the maximum is the column type,
+        # String(1000)): a message has a text or a photo (TG-949).
+        CheckConstraint(
+            "length(text) >= 1 OR image_path IS NOT NULL", name="text_length"
+        ),
         # Idempotency (TG-654): one key per author; it also serves the lookup.
         UniqueConstraint("author_id", "client_message_id"),
         # History by keyset: newest first inside a room (also serves the room FK).
@@ -106,6 +108,10 @@ class ChatMessageRow(SQLModel, table=True):
         )
     )
     text: str = Field(sa_column=Column(String(1000), nullable=False))
+    # Photo uploaded before the message (TG-949), relative to the media root.
+    image_path: str | None = Field(
+        default=None, sa_column=Column(String(255), nullable=True)
+    )
     # The domain sends the value; the default follows ADR-0023.
     sent_at: datetime = Field(
         sa_column=Column(

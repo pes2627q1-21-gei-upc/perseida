@@ -340,7 +340,9 @@ async def test_tg459_published_envelope_carries_the_origin_of_the_connection(
     assert envelope["frame"]["type"] == "message"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
     assert envelope["frame"]["payload"] == {
-        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        **message.model_dump(
+            mode="json", exclude={"client_message_id", "hidden", "image_path"}
+        ),
         "moderation_status": "approved",
     }
 
@@ -466,7 +468,9 @@ async def test_tg654_an_identical_retry_republishes_the_original_message(
     assert envelope["from"] == "conn-2"
     assert envelope["frame"]["room"] == f"chat:event:{env.event}"
     assert envelope["frame"]["payload"] == {
-        **first.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        **first.model_dump(
+            mode="json", exclude={"client_message_id", "hidden", "image_path"}
+        ),
         "moderation_status": "approved",
     }
     assert env.calls == [
@@ -1001,7 +1005,7 @@ async def test_tg81_t5_a_retry_of_an_approved_message_is_published_as_before(
             "room": f"chat:event:{env.event}",
             "payload": {
                 **stored.model_dump(
-                    mode="json", exclude={"client_message_id", "hidden"}
+                    mode="json", exclude={"client_message_id", "hidden", "image_path"}
                 ),
                 "moderation_status": "approved",
             },
@@ -1036,7 +1040,8 @@ async def test_tg81_t5_the_publisher_fans_out_an_approved_message_without_origin
                 "room": room,
                 "payload": {
                     **message.model_dump(
-                        mode="json", exclude={"client_message_id", "hidden"}
+                        mode="json",
+                        exclude={"client_message_id", "hidden", "image_path"},
                     ),
                     "moderation_status": "approved",
                 },
@@ -1115,7 +1120,9 @@ async def test_tg81_ws_the_frame_of_the_publisher_carries_the_approved_status(
     payload = json.loads(env.published[0])["frame"]["payload"]
     assert payload["moderation_status"] == "approved"
     assert payload == {
-        **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        **message.model_dump(
+            mode="json", exclude={"client_message_id", "hidden", "image_path"}
+        ),
         "moderation_status": "approved",
     }
 

@@ -14,6 +14,8 @@ export interface SendFailure {
 export interface OutgoingMessage {
   clientMessageId: string;
   text: string;
+  /** The photo it carries, as a local address (TG-949). */
+  image?: string;
   status: 'sending' | 'failed';
   /** Why it was refused (`failed`). */
   error?: SendFailure;

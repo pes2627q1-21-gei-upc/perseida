@@ -84,6 +84,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0050-interruptors-per-tipus-d-avis-sense-proximitat|ADR-0050 Interruptors per tipus d'avís sense proximitat]]
 - [[0051-avisos-socials-i-de-la-imatge-del-dia|ADR-0051 Avisos socials i de la imatge del dia]]
 - [[0052-traduccio-de-l-apod-amb-libretranslate|ADR-0052 Traducció de l'APOD amb LibreTranslate]]
+- [[0053-fotos-als-xats|ADR-0053 Fotos als xats]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 

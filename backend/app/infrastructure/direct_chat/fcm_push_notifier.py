@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 _FALLBACK_TITLE = "Perseida"
 _BODY_MAX_LENGTH = 100
+_PHOTO_BODY = "\U0001f4f7"
 
 
 class SenderNameLookup(Protocol):
@@ -58,7 +59,8 @@ class FcmPushNotifier:
                 return
             notification = PushNotification(
                 title=await self._title(message.sender_id),
-                body=_shorten(message.text),
+                # A photo with no text is announced by an icon (no language here).
+                body=_shorten(message.text) if message.text else _PHOTO_BODY,
                 data={"conversation_id": str(message.conversation_id)},
             )
             await self._push.send_to_user(recipient_id, notification)

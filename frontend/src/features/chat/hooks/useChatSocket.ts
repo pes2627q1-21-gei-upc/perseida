@@ -11,7 +11,10 @@ import {
 
 export type ChatMessage = components['schemas']['ChatMessageResponse'];
 /** What the server's ack of a sent message carries (ADR-0030, TG-64). */
-export type SentChatMessage = Pick<ChatMessage, 'id' | 'sent_at' | 'moderation_status'>;
+export type SentChatMessage = Pick<ChatMessage, 'id' | 'sent_at' | 'moderation_status'> & {
+  /** The address of the photo it carries, if any (TG-949). */
+  image_url?: string;
+};
 
 export interface ChatSocketHandlers {
   /**

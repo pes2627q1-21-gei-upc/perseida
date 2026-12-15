@@ -23,6 +23,7 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.images import INVALID_IMAGE, is_chat_image_path
 from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.domain.shared.text import clean_user_text, has_visible_text
 
@@ -147,7 +148,10 @@ class DirectMessage(BaseModel):
     id: uuid.UUID
     conversation_id: uuid.UUID
     sender_id: uuid.UUID
+    # Empty when the message is only a photo (TG-949).
     text: str
+    # Path of the photo (``chat/<uuid>.jpg|png``) uploaded before the message.
+    image_path: str | None = None
     sent_at: AwareDatetime
     # Idempotency key chosen by the sender: unique per sender, so a retry of the
     # same send never stores a second message.
@@ -174,6 +178,19 @@ class DirectMessage(BaseModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def _text_or_photo(self) -> Self:
+        if not self.text and self.image_path is None:
+            raise ValidationError(VALIDATION_ERROR, "Message must not be empty")
+        return self
+
+    @field_validator("image_path")
+    @classmethod
+    def _stored_photo(cls, value: str | None) -> str | None:
+        if value is not None and not is_chat_image_path(value):
+            raise ValidationError(INVALID_IMAGE, "The photo is not an uploaded one")
+        return value
+
     def apply_verdict(self, verdict: Verdict) -> Self:
         """Return a copy with the status resolved by ``verdict``."""
         status = self.moderation_status.after(verdict)
@@ -184,7 +201,8 @@ class DirectMessage(BaseModel):
     def _clean_text(cls, value: str) -> str:
         cleaned = clean_user_text(value)
         if not has_visible_text(cleaned):
-            raise ValidationError(VALIDATION_ERROR, "Message must not be empty")
+            # Only a photo may have no text: ``_text_or_photo`` checks it.
+            return ""
         if len(cleaned) > MESSAGE_MAX_LENGTH:
             raise ValidationError(
                 VALIDATION_ERROR,
@@ -202,6 +220,7 @@ class DirectMessage(BaseModel):
         client_message_id: uuid.UUID,
         kind: DirectMessageKind = DirectMessageKind.TEXT,
         minigame_challenge_id: uuid.UUID | None = None,
+        image_path: str | None = None,
     ) -> DirectMessage:
         """Build a new message; the server sets its id and ``sent_at``."""
         return cls(
@@ -209,6 +228,7 @@ class DirectMessage(BaseModel):
             conversation_id=conversation_id,
             sender_id=sender_id,
             text=text,
+            image_path=image_path,
             sent_at=datetime.now(UTC),
             client_message_id=client_message_id,
             kind=kind,

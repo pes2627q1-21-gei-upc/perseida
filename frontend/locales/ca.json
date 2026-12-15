@@ -384,13 +384,22 @@
       "failed": "No s'ha pogut enviar el missatge.",
       "retry": "Reintenta",
       "discard": "Descarta",
-      "hidden": "Missatge ocultat per moderació"
+      "hidden": "Missatge ocultat per moderació",
+      "photoOnly": "Foto",
+      "withPhoto": "{{text}} (amb foto)"
     },
     "composer": {
       "label": "Escriu un missatge",
       "send": "Envia",
       "counter": "{{count}} de {{max}} caràcters",
-      "tooLong": "El missatge pot tenir com a màxim {{max}} caràcters."
+      "tooLong": "El missatge pot tenir com a màxim {{max}} caràcters.",
+      "photo": {
+        "attach": "Adjunta una foto",
+        "preview": "Foto per enviar",
+        "remove": "Treu la foto",
+        "tooLarge": "La foto pot ocupar com a màxim 5 MB.",
+        "unsupported": "Només es poden enviar fotos JPEG, PNG o WebP."
+      }
     },
     "messages": {
       "label": "Missatges del xat",
@@ -429,6 +438,7 @@
     "list": {
       "title": "Converses",
       "unknownUser": "Usuari",
+      "photo": "Foto",
       "minigameChallenge": "Repte al minijoc d'astronomia",
       "minigameResult": "Resultat del minijoc d'astronomia"
     },
@@ -538,6 +548,7 @@
     "MINIGAME_NOT_STARTED": "La partida no ha començat. Torna a obrir el repte.",
     "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar.",
     "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
+    "CHAT_IMAGE_NOT_UPLOADED": "Aquesta foto no s'ha pujat des del teu compte o ha caducat. Torna a triar-la i envia-la un altre cop.",
     "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
     "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
     "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella.",

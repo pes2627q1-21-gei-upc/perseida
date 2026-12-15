@@ -6,6 +6,7 @@ import uuid
 
 from app.application.chat.errors import RateLimitedError
 from app.application.realtime.errors import PUBSUB_UNAVAILABLE, RATE_LIMITED
+from app.application.shared.chat_image_access import require_uploaded_by
 from app.application.shared.cursor import decode_cursor, encode_cursor
 from app.application.shared.errors import ExternalServiceError, ForbiddenError
 from app.domain.chat.errors import (
@@ -41,8 +42,14 @@ from app.domain.shared.errors import (
     ConflictError,
     ValidationError,
 )
+from app.domain.shared.images import media_url
 from app.domain.shared.moderation import ModerationStatus
-from app.domain.shared.ports import ActivityTracker, PubSub, SendRateLimiter
+from app.domain.shared.ports import (
+    ActivityTracker,
+    ChatImageUploads,
+    PubSub,
+    SendRateLimiter,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +73,7 @@ class ChatService:
         outing_participants: OutingParticipation,
         message_max_length: int = MESSAGE_MAX_LENGTH,
         tracker: ActivityTracker | None = None,
+        image_uploads: ChatImageUploads | None = None,
     ) -> None:
         if not 1 <= message_max_length <= MESSAGE_MAX_LENGTH:
             raise ValueError("message_max_length must be between 1 and 1000")
@@ -77,6 +85,7 @@ class ChatService:
         self._pubsub = pubsub
         self._republish_guard = republish_guard
         self._tracker = tracker
+        self._image_uploads = image_uploads
 
     async def get_or_create_room(
         self, user_id: uuid.UUID, target: RoomTarget
@@ -111,6 +120,7 @@ class ChatService:
         client_message_id: uuid.UUID,
         author_name: str | None,
         origin: str | None = None,
+        image_path: str | None = None,
     ) -> ChatMessage:
         """Store a pending message, queued for moderation, idempotently.
 
@@ -126,6 +136,11 @@ class ChatService:
 
         ``author_name`` is the sender's profile name (``None`` if it has none).
 
+        ``image_path`` is the photo uploaded before (TG-949); a message may be only a
+        photo, with an empty ``text``. A retry must carry the same photo. A new
+        message may only carry a photo that ``user_id`` uploaded
+        (CHAT_IMAGE_NOT_UPLOADED, ValidationError); a retry is not asked again.
+
         ``origin`` is the id of the sender's connection. It only goes in ``from``
         of the envelope when a retry republishes an approved message, so that the
         sender's own session does not echo it. A new message is fanned out by the
@@ -138,12 +153,13 @@ class ChatService:
             author=ChatAuthor(id=user_id, name=author_name),
             text=text,
             client_message_id=client_message_id,
+            image_path=image_path,
         )
         if len(message.text) > self._message_max_length:
             raise ValidationError(CHAT_MESSAGE_TOO_LONG)
         existing = await self._repository.find_by_client_id(user_id, client_message_id)
         if existing is not None:
-            if existing.room_id != room.id or existing.text != message.text:
+            if not _same_content(existing, message, room.id):
                 raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
             # Only an approved, visible message is fanned out again (TG-740, TG-81).
             if (
@@ -155,10 +171,12 @@ class ChatService:
             await self._publish(existing, target, origin)
             await self._mark_published(user_id, client_message_id)
             return existing
+        if image_path is not None:
+            await require_uploaded_by(self._image_uploads, user_id, image_path)
         if not await self._limiter.hit(user_id):
             raise RateLimitedError(RATE_LIMITED)
         stored = await self._repository.add_message(message)
-        if stored.room_id != message.room_id or stored.text != message.text:
+        if not _same_content(stored, message, message.room_id):
             # A concurrent send won the key with another room or text.
             raise ConflictError(CHAT_IDEMPOTENCY_CONFLICT)
         await self._tell(user_id, MESSAGE_SENT)
@@ -228,6 +246,15 @@ class ChatService:
         return await self._repository.list_rooms_of(user_id)
 
 
+def _same_content(stored: ChatMessage, sent: ChatMessage, room_id: uuid.UUID) -> bool:
+    """Whether a stored message is the one being sent again (same room, text, photo)."""
+    return (
+        stored.room_id == room_id
+        and stored.text == sent.text
+        and stored.image_path == sent.image_path
+    )
+
+
 async def publish_message(
     pubsub: PubSub, message: ChatMessage, target: RoomTarget, origin: str | None
 ) -> None:
@@ -240,7 +267,15 @@ async def publish_message(
         # A live message is never hidden (TG-740): the frame keeps its fields.
         # TG-81: only the approved is fanned out; the dump excludes the status
         payload={
-            **message.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+            **message.model_dump(
+                mode="json", exclude={"client_message_id", "hidden", "image_path"}
+            ),
+            # Only a photo carries it: a text message keeps the frame it always had.
+            **(
+                {}
+                if message.image_path is None
+                else {"image_url": media_url(message.image_path)}
+            ),
             "moderation_status": message.moderation_status.value,
         },
     )

@@ -11,7 +11,10 @@ from app.application.shared.error_codes import PUBSUB_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.direct_chat.models import DirectMessage
 from app.infrastructure.achievements.dependencies import get_achievement_service
-from app.infrastructure.chat.dependencies import ChatSettingsDep
+from app.infrastructure.chat.dependencies import (
+    ChatSettingsDep,
+    get_chat_image_uploads,
+)
 from app.infrastructure.chat.rate_limiter import RedisSendRateLimiter
 from app.infrastructure.direct_chat.fcm_push_notifier import build_push_notifier
 from app.infrastructure.direct_chat.repository import (
@@ -49,6 +52,7 @@ def get_direct_chat_service(
         _UnavailableBroadcaster(),
         build_push_notifier(state.push_service, factory),
         tracker=get_achievement_service(conn),
+        image_uploads=get_chat_image_uploads(conn, settings),
     )
 
 

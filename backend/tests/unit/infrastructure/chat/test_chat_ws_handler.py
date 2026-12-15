@@ -246,7 +246,9 @@ async def test_a_message_is_sent_with_the_connection_as_origin(
     envelope = json.loads(env.published[0])
     assert envelope["from"] == "conn-5"
     assert envelope["frame"]["payload"] == {
-        **stored.model_dump(mode="json", exclude={"client_message_id", "hidden"}),
+        **stored.model_dump(
+            mode="json", exclude={"client_message_id", "hidden", "image_path"}
+        ),
         "moderation_status": "approved",
     }
     assert "client_message_id" not in envelope["frame"]["payload"]

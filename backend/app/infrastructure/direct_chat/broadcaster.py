@@ -9,6 +9,7 @@ from app.application.shared.error_codes import PUBSUB_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
 from app.domain.direct_chat.models import DirectMessage, DirectMessageKind
 from app.domain.realtime.models import Frame, FrameType, direct_user_channel
+from app.domain.shared.images import media_url
 
 
 class CountedPublisher(Protocol):
@@ -28,7 +29,12 @@ class DirectMessagePubSubBroadcaster:
         self, message: DirectMessage, *, recipient_id: uuid.UUID, origin: str | None
     ) -> int:
         # A live message is never hidden (TG-740): the frame keeps its fields.
-        data = message.model_dump(mode="json", exclude={"client_message_id", "hidden"})
+        data = message.model_dump(
+            mode="json", exclude={"client_message_id", "hidden", "image_path"}
+        )
+        # Only a photo carries its address: a text message keeps its frame.
+        if message.image_path is not None:
+            data["image_url"] = media_url(message.image_path)
         # A text message keeps the frame it always had; only the minigame ones
         # (TG-97) carry their kind and challenge.
         if message.kind is DirectMessageKind.TEXT:

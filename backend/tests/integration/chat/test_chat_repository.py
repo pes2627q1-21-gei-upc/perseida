@@ -180,6 +180,7 @@ def _message(
     sent_at: datetime,
     body: str = "Hola",
     client_message_id: uuid.UUID | None = None,
+    image_path: str | None = None,
 ) -> ChatMessage:
     return ChatMessage(
         id=uuid.uuid7(),
@@ -187,6 +188,7 @@ def _message(
         author=ChatAuthor(id=author.id, name=author.display_name),
         client_message_id=client_message_id or uuid.uuid4(),
         text=body,
+        image_path=image_path,
         sent_at=sent_at,
     )
 
@@ -947,3 +949,35 @@ async def test_tg81_t5_a_room_with_only_unapproved_messages_of_others_has_none(
 
     assert summary.room == room
     assert summary.last_message is None
+
+
+async def test_tg949_a_photo_only_message_is_persisted_and_listed(
+    repo: ChatRepository, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    author = await _user(sessions)
+    event = await _event(sessions)
+    await _subscribe(sessions, author, event)
+    room = await repo.get_or_create_room(RoomTarget.event(event.id))
+    path = f"chat/{uuid.uuid7()}.jpg"
+    message = _message(room, author, NOW, "", image_path=path)
+
+    await repo.add_message(message)
+
+    page = await repo.page(room.id, None, 50, author.id)
+    assert page.messages == [message]
+    assert page.messages[0].image_path == path
+    [summary] = [s for s in await repo.list_rooms_of(author.id) if s.room.id == room.id]
+    assert summary.last_message is not None
+    assert summary.last_message.image_path == path
+
+
+async def test_tg949_the_database_rejects_no_text_and_no_photo(
+    sessions: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+    repo: ChatRepository,
+) -> None:
+    room = await _room_with(repo, sessions)
+    author = await _user(sessions)
+
+    with pytest.raises(IntegrityError, match="ck_chat_messages_text_length"):
+        await _insert_raw(engine, room, author, 0)

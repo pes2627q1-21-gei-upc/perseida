@@ -14,6 +14,7 @@ import {
   retry as retryEntry,
   subscribe as subscribeToOutbox,
 } from '../../../shared/offline/outbox';
+import type { ChatImage } from '../chatImage';
 import type { OutgoingMessage } from '../chatItems';
 import { outgoingOf } from '../queuedMessages';
 
@@ -88,16 +89,23 @@ export function useQueuedMessages(
   /**
    * Queues a message and drains the outbox, which sends it now if it can. Resolves as soon as the
    * message is queued, so the composer clears; the outcome lives in the bubble. Nothing is queued
-   * before knowing who is signed in.
+   * before knowing who is signed in. A photo (TG-949) goes in the entry: it is uploaded when the
+   * entry's turn comes, so a message with a photo also waits without connection.
    */
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, image?: ChatImage) => {
       if (!me) return;
       const clientMessageId = Crypto.randomUUID();
       await enqueue(me.id, {
         kind: outboxKind,
         resourceKey: transportTarget,
-        payload: { target: transportTarget, text, client_message_id: clientMessageId },
+        payload: {
+          target: transportTarget,
+          text,
+          // Only what is needed to read the photo again; the web File is not storable.
+          ...(image && { image: { uri: image.uri, name: image.name, type: image.type } }),
+          client_message_id: clientMessageId,
+        },
         idempotencyKey: clientMessageId,
       });
       void drain(me.id).catch(() => undefined);

@@ -384,13 +384,22 @@
       "failed": "No se ha podido enviar el mensaje.",
       "retry": "Reintentar",
       "discard": "Descartar",
-      "hidden": "Mensaje ocultado por moderación"
+      "hidden": "Mensaje ocultado por moderación",
+      "photoOnly": "Foto",
+      "withPhoto": "{{text}} (con foto)"
     },
     "composer": {
       "label": "Escribe un mensaje",
       "send": "Enviar",
       "counter": "{{count}} de {{max}} caracteres",
-      "tooLong": "El mensaje puede tener como máximo {{max}} caracteres."
+      "tooLong": "El mensaje puede tener como máximo {{max}} caracteres.",
+      "photo": {
+        "attach": "Adjunta una foto",
+        "preview": "Foto para enviar",
+        "remove": "Quita la foto",
+        "tooLarge": "La foto puede ocupar como máximo 5 MB.",
+        "unsupported": "Solo se pueden enviar fotos JPEG, PNG o WebP."
+      }
     },
     "messages": {
       "label": "Mensajes del chat",
@@ -429,6 +438,7 @@
     "list": {
       "title": "Conversaciones",
       "unknownUser": "Usuario",
+      "photo": "Foto",
       "minigameChallenge": "Reto en el minijuego de astronomía",
       "minigameResult": "Resultado del minijuego de astronomía"
     },
@@ -538,6 +548,7 @@
     "MINIGAME_NOT_STARTED": "La partida no ha empezado. Vuelve a abrir el reto.",
     "MINIGAME_ANSWERS_INVALID": "No se han podido enviar las respuestas. Inténtalo de nuevo.",
     "INVALID_IMAGE": "La imagen no es válida. Elige una foto JPEG, PNG o WebP.",
+    "CHAT_IMAGE_NOT_UPLOADED": "Esta foto no se ha subido desde tu cuenta o ha caducado. Vuelve a elegirla y envíala otra vez.",
     "IMAGE_TOO_LARGE": "La imagen puede ocupar como máximo 5 MB.",
     "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato.",
     "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa.",
