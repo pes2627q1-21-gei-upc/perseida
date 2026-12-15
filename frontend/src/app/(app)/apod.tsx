@@ -6,12 +6,8 @@ import { ApodStatus } from '../../features/apod/components/ApodStatus';
 import { ApodView } from '../../features/apod/components/ApodView';
 import { useApodToday } from '../../features/apod/hooks/useApodToday';
 import { useDailyActivity } from '../../features/apod/hooks/useDailyActivity';
-import { DEFAULT_LANGUAGE, type Language, SUPPORTED_LANGUAGES } from '../../shared/i18n';
+import { appLanguage } from '../../shared/i18n';
 import { SkyBackground, TopBar } from '../../shared/ui';
-
-function appLanguage(code: string): Language {
-  return SUPPORTED_LANGUAGES.find((language) => language === code) ?? DEFAULT_LANGUAGE;
-}
 
 /**
  * Today's APOD (TG-48). The page only orchestrates: data comes from the hook.

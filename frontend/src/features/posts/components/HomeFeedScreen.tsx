@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
-import { DEFAULT_LANGUAGE, type Language, SUPPORTED_LANGUAGES } from '../../../shared/i18n';
+import { appLanguage } from '../../../shared/i18n';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground, StatusPanel } from '../../../shared/ui';
 import { useApodToday } from '../../apod/hooks/useApodToday';
@@ -20,10 +20,6 @@ import { ApodFeedCard } from './ApodFeedCard';
 import { FeedPostCard } from './FeedPostCard';
 import { NewPostModal } from './NewPostModal';
 import { PostCommentsModal } from './PostCommentsModal';
-
-function appLanguage(code: string): Language {
-  return SUPPORTED_LANGUAGES.find((language) => language === code) ?? DEFAULT_LANGUAGE;
-}
 
 /**
  * Main home screen with the general astronomical feed, highlighted APOD card, like/comment
