@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { breakpoints, type Theme, useTheme } from '../../../shared/theme';
+import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import { GelButton, SkyBackground } from '../../../shared/ui';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { AchievementProgressSection } from './AchievementProgressSection';
@@ -57,7 +57,7 @@ export function AchievementsScreen() {
 function createStyles({ colors, spacing, typography }: Theme) {
   return StyleSheet.create({
     scroll: { alignItems: 'center', paddingHorizontal: spacing.md },
-    container: { width: '100%', maxWidth: breakpoints.phone, gap: spacing.md },
+    container: { width: '100%', maxWidth: readingMaxWidth, gap: spacing.md },
     screenTitle: { ...typography.headline, color: colors.text.primary, alignSelf: 'center' },
   });
 }

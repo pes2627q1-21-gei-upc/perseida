@@ -12,7 +12,7 @@ import {
 } from '../../../../__mocks__/profile';
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import i18n from '../../../shared/i18n';
-import { spacing } from '../../../shared/theme';
+import { readingMaxWidth, spacing } from '../../../shared/theme';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { followKeys } from '../../follows/hooks/followKeys';
@@ -121,6 +121,17 @@ describe('ProfileScreen actions (TG-863)', () => {
 });
 
 describe('ProfileScreen (TG-385 #517)', () => {
+  it('lets the content use the responsive reading width while keeping side gutters', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    expect(screen.getByRole('header', { name: 'El teu perfil' }).parent!).toHaveStyle({
+      width: '100%',
+      maxWidth: readingMaxWidth,
+    });
+  });
+
   it('shows loading indicator while fetching profile', async () => {
     let resolveFetch!: (res: Response) => void;
     jest.spyOn(globalThis, 'fetch').mockImplementation(
