@@ -12,6 +12,25 @@ export const storyKeys = {
   seen: (userId: string | undefined) => [...storyKeys.all, 'seen', userId] as const,
 };
 
+const MAX_CONCURRENT_FEED_STORY_REQUESTS = 4;
+let activeFeedStoryRequests = 0;
+const waitingFeedStoryRequests: Array<() => void> = [];
+
+/** Keep a busy sky from starting an unbounded burst of per-event requests. */
+async function withFeedStoryRequestLimit<T>(request: () => Promise<T>): Promise<T> {
+  if (activeFeedStoryRequests >= MAX_CONCURRENT_FEED_STORY_REQUESTS) {
+    await new Promise<void>((resume) => waitingFeedStoryRequests.push(resume));
+  }
+
+  activeFeedStoryRequests += 1;
+  try {
+    return await request();
+  } finally {
+    activeFeedStoryRequests -= 1;
+    waitingFeedStoryRequests.shift()?.();
+  }
+}
+
 /** The 24-hour photos of an event (TG-68). Online only. */
 export function useEventStories(eventId: string) {
   return useQuery<Story[], AppError>({
@@ -28,7 +47,7 @@ export function useFeedStories() {
   const queries = useQueries({
     queries: (events.data ?? []).map(({ id }) => ({
       queryKey: storyKeys.list(id),
-      queryFn: () => listEventStories(id),
+      queryFn: () => withFeedStoryRequestLimit(() => listEventStories(id)),
       retry: (failureCount: number, error: AppError) => failureCount < 1 && error.retryable,
     })),
   });
