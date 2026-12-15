@@ -16,6 +16,7 @@ import { useUserProfile } from '../../profile/hooks/useUserProfile';
 import type { Post } from '../api/posts';
 import { useFeedPosts, useToggleLike } from '../hooks/useFeed';
 import { useFeedModerationUpdates } from '../hooks/usePostModerationUpdates';
+import { FeedStories } from '../../stories/components/FeedStories';
 import { ApodFeedCard } from './ApodFeedCard';
 import { FeedPostCard } from './FeedPostCard';
 import { NewPostModal } from './NewPostModal';
@@ -58,12 +59,16 @@ export function HomeFeedScreen() {
   useAnnounceOnIos(nextPageError);
 
   const listHeader = useMemo(
-    () =>
-      apod.data ? (
-        <View style={styles.apodWrap}>
-          <ApodFeedCard testID="home-apod" apod={apod.data} onOpen={() => router.push('/apod')} />
-        </View>
-      ) : undefined,
+    () => (
+      <View>
+        <FeedStories />
+        {apod.data && (
+          <View style={styles.apodWrap}>
+            <ApodFeedCard testID="home-apod" apod={apod.data} onOpen={() => router.push('/apod')} />
+          </View>
+        )}
+      </View>
+    ),
     [apod.data, router, styles.apodWrap],
   );
 

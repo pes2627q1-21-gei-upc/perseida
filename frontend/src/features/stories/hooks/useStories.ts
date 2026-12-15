@@ -1,8 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { AppError } from '../../../shared/errors';
+import { useActiveEvents } from '../../events/hooks/useEvents';
 import type { PostImage } from '../../posts/api/posts';
 import { createStory, deleteStory, listEventStories, type Story } from '../api/stories';
+import { activeStories } from '../activeStories';
 
 export const storyKeys = {
   all: ['stories'] as const,
@@ -18,6 +20,27 @@ export function useEventStories(eventId: string) {
     // One retry, and only when the error is transient (network, 408, 429, 5xx).
     retry: (failureCount, error) => failureCount < 1 && error.retryable,
   });
+}
+
+/** Stories of currently active events for the top of the community feed (TG-948). */
+export function useFeedStories() {
+  const events = useActiveEvents();
+  const queries = useQueries({
+    queries: (events.data ?? []).map(({ id }) => ({
+      queryKey: storyKeys.list(id),
+      queryFn: () => listEventStories(id),
+      retry: (failureCount: number, error: AppError) => failureCount < 1 && error.retryable,
+    })),
+  });
+
+  return activeStories(
+    queries.flatMap((query, index) =>
+      (query.data ?? []).map((story) => ({
+        eventId: events.data![index]!.id,
+        story,
+      })),
+    ),
+  );
 }
 
 /** After a change the list of the event is fetched again: the server decides what is visible. */

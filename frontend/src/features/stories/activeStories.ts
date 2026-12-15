@@ -6,5 +6,9 @@ export interface ActiveStory {
 }
 
 export function activeStories(stories: ActiveStory[], now = Date.now()): ActiveStory[] {
-  return [];
+  return stories
+    .filter(({ story }) => Date.parse(story.expires_at) > now)
+    .sort(
+      (first, second) => Date.parse(second.story.expires_at) - Date.parse(first.story.expires_at),
+    );
 }
