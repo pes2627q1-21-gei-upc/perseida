@@ -310,6 +310,27 @@ describe('PostItem, the photo of a post (TG-96)', () => {
     expect(StyleSheet.flatten(photo().props.style).aspectRatio).toBe(4 / 3);
   });
 
+  it.each([
+    ['portrait', 900, 1600],
+    ['landscape', 1600, 900],
+    ['square', 1200, 1200],
+    ['very elongated portrait', 1, 2048],
+  ] as const)(
+    'TG-924 keeps a %s photo proportional, contained, and bounded in the feed card',
+    async (_shape, width, height) => {
+      await renderItem(makePost(1, { image_url: '/media/posts/a.jpg' }), false);
+      const photo = screen.getByLabelText('Foto de la publicació de Ana');
+
+      await fireEvent(photo, 'load', { nativeEvent: { source: { width, height } } });
+
+      const style = StyleSheet.flatten(photo.props.style);
+      expect(style.aspectRatio).toBe(width / height);
+      expect(style.width).toBe('100%');
+      expect(style.maxHeight).toBe(320);
+      expect(photo.props.resizeMode).toBe('contain');
+    },
+  );
+
   it('TG-96 a post without photo shows none', async () => {
     await renderItem(makePost(1), false);
 
