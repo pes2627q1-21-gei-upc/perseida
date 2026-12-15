@@ -10,14 +10,20 @@ import {
   type ViewProps,
 } from 'react-native';
 
-import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
+import { useIsWide } from '../../events/useIsWide';
+import { radii, readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
 
 export interface FeedModalShellProps {
   title: string;
   closeLabel: string;
   onClose: () => void;
-  /** Show the close button in the header (TG-940: the comments are closed by gesture). */
+  /**
+   * TG-940 layout: on a narrow screen a bottom sheet with a grab handle and no button; on a
+   * wide screen a centred card with the close button in its top-right corner.
+   */
+  adaptive?: boolean;
+  /** Show the close button in the header (the default layout). */
   closeButton?: boolean;
   /** Extra props for the sheet itself (gestures, accessibility actions). */
   sheetProps?: ViewProps;
@@ -25,41 +31,55 @@ export interface FeedModalShellProps {
 }
 
 /**
- * Shared modal frame for feed sheets (TG-860): dimmed scrim, centered solid GlassPanel,
- * accessible header with title and close button.
+ * Shared modal frame for feed sheets (TG-860): dimmed scrim, centred solid GlassPanel,
+ * accessible header with title and close button. With `adaptive` it follows the Instagram
+ * comments layout (TG-940).
  */
 export function FeedModalShell({
   title,
   closeLabel,
   onClose,
+  adaptive = false,
   closeButton = true,
   sheetProps,
   children,
 }: FeedModalShellProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
+  const wide = useIsWide();
+  const bottomSheet = adaptive && !wide;
+  const showClose = adaptive ? wide : closeButton;
+
+  const closeIcon = <X size={theme.iconSizes.sm} color={theme.colors.text.primary} />;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType={bottomSheet ? 'slide' : 'fade'}
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: platform keyboard layout
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
+        // The modal view is the whole backdrop, so every control of the sheet is reachable by
+        // screen readers, not hidden as a sibling of the sheet.
+        accessibilityViewIsModal
+        style={[styles.backdrop, bottomSheet && styles.backdropBottom]}
       >
-        <View accessibilityViewIsModal style={styles.sheet} {...sheetProps}>
+        <View style={[styles.sheet, bottomSheet && styles.sheetBottom]} {...sheetProps}>
           <GlassPanel solid>
             <View style={styles.container}>
+              {bottomSheet && <View testID="feed-sheet-handle" style={styles.handle} />}
               <View style={styles.header}>
-                <Text accessibilityRole="header" style={styles.title}>
+                {adaptive && wide && <View style={styles.headerSpacer} />}
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.title, adaptive && styles.titleCentred]}
+                >
                   {title}
                 </Text>
-                {closeButton && (
-                  <QuietButton
-                    label={closeLabel}
-                    icon={<X size={theme.iconSizes.sm} color={theme.colors.text.primary} />}
-                    onPress={onClose}
-                  />
-                )}
+                {showClose && <QuietButton label={closeLabel} icon={closeIcon} onPress={onClose} />}
               </View>
               {children}
             </View>
@@ -81,10 +101,29 @@ function createStyles({ colors, spacing, typography }: Theme) {
       alignItems: 'center',
       padding: spacing.md,
     },
+    backdropBottom: {
+      justifyContent: 'flex-end',
+      padding: 0,
+    },
     sheet: {
       width: '100%',
       maxWidth: readingMaxWidth,
       maxHeight: '90%',
+    },
+    sheetBottom: {
+      maxWidth: undefined,
+      maxHeight: '92%',
+      borderTopLeftRadius: radii.lg,
+      borderTopRightRadius: radii.lg,
+      overflow: 'hidden',
+    },
+    handle: {
+      alignSelf: 'center',
+      width: 40,
+      height: 4,
+      borderRadius: radii.pill,
+      backgroundColor: colors.text.secondary,
+      opacity: 0.6,
     },
     container: {
       gap: spacing.md,
@@ -95,9 +134,16 @@ function createStyles({ colors, spacing, typography }: Theme) {
       justifyContent: 'space-between',
       gap: spacing.sm,
     },
+    headerSpacer: {
+      width: touch.min,
+    },
     title: {
       ...typography.title,
       color: colors.text.primary,
+    },
+    titleCentred: {
+      flex: 1,
+      textAlign: 'center',
     },
   });
 }

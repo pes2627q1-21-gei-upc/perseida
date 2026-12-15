@@ -128,7 +128,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
       title={t('feed.comments.title')}
       closeLabel={t('feed.comments.close')}
       onClose={onClose}
-      closeButton={false}
+      adaptive
       sheetProps={{
         ...swipe.panHandlers,
         testID: 'feed-comments-sheet',
