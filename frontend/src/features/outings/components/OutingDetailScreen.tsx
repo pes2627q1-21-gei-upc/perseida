@@ -10,12 +10,13 @@ import { ConfirmDialog } from '../../../shared/ui';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { ContentMenu } from '../../reports/components/ContentMenu';
+import { useAddOutingToCalendar } from '../hooks/useAddOutingToCalendar';
 import { useDeleteOuting, useJoinOuting, useLeaveOuting, useOuting } from '../hooks/useOutings';
 import { OutingDetail } from './OutingDetail';
 import { OutingsFrame, ScrollColumn } from './OutingsFrame';
 import { OutingsStatus } from './OutingsStatus';
 
-/** What went wrong deleting: announced as an alert under the outing, which stays. */
+/** What went wrong with an action: announced as an alert under the outing, which stays. */
 interface Failure {
   code: string;
   retryable: boolean;
@@ -43,11 +44,14 @@ export function OutingDetailScreen({ id }: { id: string }) {
   const remove = useDeleteOuting();
   const join = useJoinOuting(id);
   const leave = useLeaveOuting(id);
+  const calendar = useAddOutingToCalendar();
   const [confirming, setConfirming] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [notice, setNotice] = useState<'joined' | 'left' | null>(null);
   const noticeText = notice ? t(`outings.detail.${notice}`) : undefined;
   useAnnounceOnIos(noticeText);
+  const failureText = failure ? errorMessage(t, failure.code, failure.retryable) : undefined;
+  useAnnounceOnIos(failureText);
   const isAuthor = Boolean(outing.data && me.data && me.data.id === outing.data.author.id);
 
   // Only once it is known who is looking: the author must never be offered to report their own.
@@ -65,6 +69,12 @@ export function OutingDetailScreen({ id }: { id: string }) {
       setConfirming(false);
       setFailure(toFailure(error));
     }
+  }
+
+  function addToCalendar() {
+    setFailure(null);
+    setNotice(null);
+    calendar.mutate(id, { onError: (error) => setFailure(toFailure(error)) });
   }
 
   // Two quick taps are one: the button only turns busy once the mutation has told it so.
@@ -115,6 +125,8 @@ export function OutingDetailScreen({ id }: { id: string }) {
                           onJoin: () => void changeMembership('joined'),
                           onLeave: () => void changeMembership('left'),
                           onOpenChat: () => router.push(`/chat/outing/${id}`),
+                          onAddToCalendar: addToCalendar,
+                          addingToCalendar: calendar.isPending,
                         }
                   }
                 />
@@ -129,12 +141,13 @@ export function OutingDetailScreen({ id }: { id: string }) {
                 {reportableId ? (
                   <ContentMenu contentType="outing" contentId={reportableId} />
                 ) : null}
-                {failure ? (
+                {failureText ? (
                   <Text
                     accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
                     style={[typography.body, { color: colors.state.danger }]}
                   >
-                    {errorMessage(t, failure.code, failure.retryable)}
+                    {failureText}
                   </Text>
                 ) : null}
               </View>

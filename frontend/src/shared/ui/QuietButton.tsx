@@ -22,6 +22,10 @@ interface Props {
   disabled?: boolean;
   /** Lets the caller give the focus back to the button after a dialog closes. */
   buttonRef?: Ref<ComponentRef<typeof Pressable>>;
+  /** An item of a bar of actions (TG-868): the icon above a small label, with no rim. */
+  stacked?: boolean;
+  /** An action that destroys: written in the danger colour, on a surface where it reads. */
+  danger?: boolean;
 }
 
 /**
@@ -40,9 +44,11 @@ export function QuietButton({
   emphasized = false,
   disabled = false,
   buttonRef,
+  stacked = false,
+  danger = false,
 }: Props) {
   const theme = useTheme();
-  const { surface, text, focusRing } = theme.colors;
+  const { surface, text, state, focusRing } = theme.colors;
   const [focused, setFocused] = useState(false);
   const isUnavailable = disabled || busy;
 
@@ -72,14 +78,14 @@ export function QuietButton({
           style={{
             minHeight: theme.touch.min,
             minWidth: iconOnly ? theme.touch.min : undefined,
-            flexDirection: 'row',
+            flexDirection: stacked ? 'column' : 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: theme.spacing.sm,
-            paddingHorizontal: iconOnly ? theme.spacing.sm : theme.spacing.lg,
+            gap: stacked ? theme.spacing.xs : theme.spacing.sm,
+            paddingHorizontal: iconOnly || stacked ? theme.spacing.sm : theme.spacing.lg,
             paddingVertical: theme.spacing.sm,
-            borderRadius: theme.radii.pill,
-            borderWidth: 1,
+            borderRadius: stacked ? theme.radii.md : theme.radii.pill,
+            borderWidth: stacked ? 0 : 1,
             borderColor: emphasized ? text.primary : surface.glassBorder,
             backgroundColor: pressed || emphasized ? surface.onGlass : 'transparent',
             opacity: isUnavailable ? 0.6 : pressed && emphasized ? 0.8 : 1,
@@ -89,7 +95,14 @@ export function QuietButton({
         >
           {icon}
           {!iconOnly && (
-            <Text style={[theme.typography.bodyStrong, { color: text.primary }]}>{label}</Text>
+            <Text
+              style={[
+                stacked ? theme.typography.caption : theme.typography.bodyStrong,
+                { color: danger ? state.danger : text.primary },
+              ]}
+            >
+              {label}
+            </Text>
           )}
         </View>
       )}
