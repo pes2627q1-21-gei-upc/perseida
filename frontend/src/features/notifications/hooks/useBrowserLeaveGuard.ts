@@ -46,6 +46,8 @@ export function useBrowserLeaveGuard(changed: boolean, onBack: () => void) {
       };
       window.addEventListener('popstate', onPopState);
       window.addEventListener('beforeunload', onClose);
+      // Coming back to the screen with changes still in the draft: the cleanup below disarmed it.
+      if (latest.current.changed && !armed.current) arm();
       return () => {
         window.removeEventListener('popstate', onPopState);
         window.removeEventListener('beforeunload', onClose);
