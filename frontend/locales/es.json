@@ -1016,7 +1016,6 @@
     },
     "strip": {
       "title": "Publicaciones del evento",
-      "empty": "Aún no hay fotos de este evento",
       "add": "Publica en este evento"
     },
     "vote": {

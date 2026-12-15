@@ -1016,7 +1016,6 @@
     },
     "strip": {
       "title": "Event posts",
-      "empty": "No photos for this event yet",
       "add": "Post to this event"
     },
     "vote": {
