@@ -17,7 +17,6 @@ import {
   meteorShowerEvent,
   solarEvent,
 } from '../../../../__mocks__/events';
-import { makePost } from '../../../../__mocks__/posts';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import i18n from '../../../shared/i18n';
 import {
@@ -42,15 +41,12 @@ jest.mock('../../auth/hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ data: mockCurrentUserId ? { id: mockCurrentUserId } : undefined }),
 }));
 const mockPush = jest.fn();
-// The best photo of the event, as the hook gives it: no real request (and no act() warnings).
-type MockBest = { data?: { post: ReturnType<typeof makePost> | null }; isError?: boolean };
-let mockBest: MockBest = { data: { post: null } };
-jest.mock('../../posts/hooks/usePhotoVotes', () => ({ useBestPhoto: () => mockBest }));
-// The row of photos has its own tests: here it only shows the event it is mounted with (TG-957).
-jest.mock('../../posts/components/EventPostsStrip', () => ({
-  EventPostsStrip: (props: { eventId: string }) => {
+// The carousel of photos has its own tests: here it only shows the event it is mounted with
+// (TG-957, TG-960).
+jest.mock('../../posts/components/EventPhotoCarousel', () => ({
+  EventPhotoCarousel: (props: { eventId: string }) => {
     const { Text: MockText } = jest.requireActual<typeof import('react-native')>('react-native');
-    return <MockText testID="event-posts-strip">{props.eventId}</MockText>;
+    return <MockText testID="event-photo-carousel">{props.eventId}</MockText>;
   },
 }));
 const mockOpenUserCard = jest.fn();
@@ -116,9 +112,7 @@ function directButtonSurface(button: ReturnType<typeof screen.getByRole>) {
     .at(0);
 }
 
-beforeEach(() => {
-  mockBest = { data: { post: null } };
-});
+beforeEach(() => {});
 
 afterEach(() => {
   // Linking.openURL is already a mock in jest-expo: clear its calls between tests.
@@ -173,16 +167,16 @@ describe('EventSheet', () => {
     expect(screen.queryByLabelText('La teva publicació')).toBeNull();
   });
 
-  it('mounts the row of photos with the id of the event (TG-957)', async () => {
+  it('mounts the carousel of photos with the id of the event (TG-957)', async () => {
     await renderSheet(launch);
 
-    expect(screen.getByTestId('event-posts-strip')).toHaveTextContent(launch.id);
+    expect(screen.getByTestId('event-photo-carousel')).toHaveTextContent(launch.id);
   });
 
-  it('has no row of photos for an outing (TG-957)', async () => {
+  it('has no carousel of photos for an outing (TG-957)', async () => {
     await renderWith({ outing: myOuting });
 
-    expect(screen.queryByTestId('event-posts-strip')).toBeNull();
+    expect(screen.queryByTestId('event-photo-carousel')).toBeNull();
   });
 
   it('adds the summary and where the event can be seen', async () => {
@@ -517,19 +511,17 @@ describe('EventSheet layout of the summary (TG-957)', () => {
     ['sheet', false],
     ['side panel', true],
   ])('puts the blocks in the order of the design on the %s', async (_, side) => {
-    mockBest = { data: { post: makePost(1, { image_url: '/media/posts/best.jpg' }) } };
     await renderWith({ event: eclipse, side, onShowOutings: jest.fn() });
 
     const tree = JSON.stringify(screen.toJSON());
     const at = (text: string) => tree.indexOf(JSON.stringify(text));
     const order = [
       at(eclipse.title),
-      at(i18n.t('posts.item.photo', { author: 'Ana' })),
+      tree.indexOf('"event-photo-carousel"'),
       at('Inici'),
       at(where()),
       at(eclipse.summary),
       at('Més informació'),
-      tree.indexOf('"event-posts-strip"'),
       tree.indexOf('"event-action-bar"'),
     ];
     expect(order.every((index) => index >= 0)).toBe(true);
@@ -553,8 +545,8 @@ describe('EventSheet layout of the summary (TG-957)', () => {
     const [scroll] = screen.root!.queryAll((node) => node.type === 'RCTScrollView');
     expect(screen.getByTestId('event-action-bar')).toBeTruthy();
     expect(within(scroll).queryByTestId('event-action-bar')).toBeNull();
-    // The row of photos does scroll with the content.
-    expect(within(scroll).getByTestId('event-posts-strip')).toBeTruthy();
+    // The carousel of photos does scroll with the content.
+    expect(within(scroll).getByTestId('event-photo-carousel')).toBeTruthy();
   });
 
   it('no longer has the old buttons nor the calendar button inside the summary', async () => {
@@ -569,84 +561,6 @@ describe('EventSheet layout of the summary (TG-957)', () => {
       expect(screen.queryByRole('button', { name: i18n.t(`events.sheet.${key}`) })).toBeNull();
     }
     expect(screen.queryByRole('button', { name: i18n.t('events.calendar.add') })).toBeNull();
-  });
-});
-
-// The main photo: the best one of the event, only the image (TG-957).
-describe('EventSheet main photo (TG-957)', () => {
-  const photoLabel = (author: string) => i18n.t('posts.item.photo', { author });
-  const withPhoto = (overrides: Record<string, unknown> = {}) => ({
-    data: {
-      post: makePost(1, { image_url: '/media/posts/best.jpg', votes_count: 3, ...overrides }),
-    },
-  });
-
-  it.each([
-    ['sheet', false],
-    ['side panel', true],
-  ])('shows the best photo as a big image with the author on the %s', async (_, side) => {
-    mockBest = withPhoto();
-    await renderWith({ event: launch, side });
-
-    const image = screen.getByLabelText(photoLabel('Ana'));
-    expect(image.props.source.uri).toMatch(/\/media\/posts\/best\.jpg$/);
-    expect(image.props.source.uri).toMatch(/^https?:\/\//);
-  });
-
-  it('has rounded corners', async () => {
-    mockBest = withPhoto();
-    await renderSheet(launch);
-
-    const style = StyleSheet.flatten(screen.getByLabelText(photoLabel('Ana')).props.style);
-    expect(style.borderRadius).toBeGreaterThan(0);
-  });
-
-  it('is only the image: no title, no caption and no card of the best photo', async () => {
-    mockBest = withPhoto();
-    await renderSheet(launch);
-
-    expect(screen.queryByText(i18n.t('posts.best.title'))).toBeNull();
-    expect(
-      screen.queryByText(i18n.t('posts.best.caption', { author: 'Ana', count: 3 })),
-    ).toBeNull();
-    expect(screen.queryByTestId('best-photo')).toBeNull();
-  });
-
-  it('names an author without a profile name with the generic name of the posts', async () => {
-    mockBest = withPhoto({ author: { id: '01a1bd9a-0000-7000-8000-0000000000aa', name: null } });
-    await renderSheet(launch);
-
-    const author = i18n.t('posts.item.anonymous', { tag: '0000aa' });
-    expect(screen.getByLabelText(photoLabel(author))).toBeTruthy();
-  });
-
-  it.each([
-    ['there is no best photo yet', { data: { post: null } }],
-    ['it is loading', {}],
-    ['the best post has no image', { data: { post: makePost(1, { image_url: null }) } }],
-    ['the image is not on our media path', withPhoto({ image_url: 'https://evil.test/a.jpg' })],
-  ] as [string, MockBest][])('shows nothing when %s', async (_, best) => {
-    mockBest = best;
-    await renderSheet(launch);
-
-    expect(screen.queryByLabelText(/^Foto de la publicació de/)).toBeNull();
-  });
-
-  it('says nothing when the best photo cannot be read: no notice and no retry', async () => {
-    mockBest = { isError: true };
-    await renderSheet(launch);
-
-    expect(screen.queryByLabelText(/^Foto de la publicació de/)).toBeNull();
-    expect(screen.queryByText(i18n.t('posts.best.error'))).toBeNull();
-    expect(screen.queryByRole('button', { name: i18n.t('posts.best.retry') })).toBeNull();
-    expect(screen.queryByTestId('best-photo-error')).toBeNull();
-  });
-
-  it('has no main photo for an outing', async () => {
-    mockBest = withPhoto();
-    await renderWith({ outing: myOuting });
-
-    expect(screen.queryByLabelText(photoLabel('Ana'))).toBeNull();
   });
 });
 

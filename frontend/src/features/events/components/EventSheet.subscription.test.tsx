@@ -37,8 +37,13 @@ jest.mock('expo-blur', () => {
     BlurView: (props: object) => createElement(View, { ...props, testID: 'blur-view' }),
   };
 });
-// The photos of the event are tested on their own; here they would only add requests.
-jest.mock('../../posts/components/EventPostsStrip', () => ({ EventPostsStrip: () => null }));
+// The photos of the event are tested on their own; here only where they go (TG-960).
+jest.mock('../../posts/components/EventPhotoCarousel', () => ({
+  EventPhotoCarousel: () => {
+    const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
+    return <MockView testID="event-photo-carousel" />;
+  },
+}));
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -214,6 +219,22 @@ describe('EventSheet: follow the event (issue #666)', () => {
     while (node && !(Number(StyleSheet.flatten(node.props.style)?.flex) > 0)) node = node.parent;
     expect(node).not.toBeNull();
     expect(within(node!).getByText(t('events.sheet.start'))).toBeTruthy();
+  });
+
+  it('puts the subscription notices after the header and before the carousel of photos and the start (TG-960)', async () => {
+    api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
+    await renderSheet(launch);
+    await screen.findByText(t('events.subscription.unavailable'));
+
+    const tree = JSON.stringify(screen.toJSON());
+    const order = [
+      tree.indexOf(JSON.stringify(launchEvent.title)),
+      tree.indexOf(JSON.stringify(t('events.subscription.unavailable'))),
+      tree.indexOf('"event-photo-carousel"'),
+      tree.indexOf(JSON.stringify(t('events.sheet.start'))),
+    ];
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
   });
 
   it('offers no retry when the failure of the subscriptions is not transient', async () => {
