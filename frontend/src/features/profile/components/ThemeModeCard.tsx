@@ -2,7 +2,13 @@ import { Desktop, Moon, Sun } from 'phosphor-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { setThemeMode, type ThemeMode, useTheme, useThemeMode } from '../../../shared/theme';
+import {
+  setThemeMode,
+  type Theme,
+  type ThemeMode,
+  useTheme,
+  useThemeMode,
+} from '../../../shared/theme';
 import { GelSegmented, GlassPanel, type SegmentOption } from '../../../shared/ui';
 
 /**
@@ -14,32 +20,34 @@ export function ThemeModeCard() {
   const { t } = useTranslation();
   const theme = useTheme();
   const mode = useThemeMode();
+  const styles = createStyles(theme);
   const iconSize = theme.iconSizes.md;
 
   const options: SegmentOption<ThemeMode>[] = [
     {
       value: 'light',
       label: t('profile.theme.light'),
+      // Stryker disable next-line ArrowFunction: decorative icon, the label carries the meaning.
       icon: (c) => <Sun size={iconSize} color={c} />,
     },
     {
       value: 'dark',
       label: t('profile.theme.dark'),
+      // Stryker disable next-line ArrowFunction: decorative icon, the label carries the meaning.
       icon: (c) => <Moon size={iconSize} color={c} />,
     },
     {
       value: 'system',
       label: t('profile.theme.system'),
+      // Stryker disable next-line ArrowFunction: decorative icon, the label carries the meaning.
       icon: (c) => <Desktop size={iconSize} color={c} />,
     },
   ];
 
   return (
     <GlassPanel>
-      <View style={[styles.card, { gap: theme.spacing.sm }]}>
-        <Text style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}>
-          {t('profile.theme.title')}
-        </Text>
+      <View style={styles.card}>
+        <Text style={styles.title}>{t('profile.theme.title')}</Text>
         <GelSegmented
           kind="choice"
           wrap
@@ -54,4 +62,12 @@ export function ThemeModeCard() {
   );
 }
 
-const styles = StyleSheet.create({ card: { width: '100%' } });
+// Purely visual styles from theme tokens, left out of mutation testing (convencions/testing.md).
+// Stryker disable all
+function createStyles({ colors, spacing, typography }: Theme) {
+  return StyleSheet.create({
+    card: { width: '100%', gap: spacing.sm },
+    title: { ...typography.bodyStrong, color: colors.text.primary },
+  });
+}
+// Stryker restore all
