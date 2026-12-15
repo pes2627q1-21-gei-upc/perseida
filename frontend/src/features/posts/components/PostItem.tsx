@@ -1,3 +1,4 @@
+import { NotePencil, Trash } from 'phosphor-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, View } from 'react-native';
@@ -5,7 +6,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { useTheme } from '../../../shared/theme';
-import { GelButton, QuietButton } from '../../../shared/ui';
+import { ActionIconButton, GelButton, QuietButton } from '../../../shared/ui';
 import { ModerationNote } from '../../../shared/moderation/ModerationNote';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
@@ -55,7 +56,7 @@ function loadedRatio(nativeEvent: {
  */
 export function PostItem({ eventId, post, own }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, radii, spacing, typography } = useTheme();
+  const { colors, iconSizes, radii, spacing, typography } = useTheme();
   const [mode, setMode] = useState<Mode>('view');
   const update = useUpdatePost(eventId);
   const remove = useDeletePost(eventId);
@@ -158,14 +159,17 @@ export function PostItem({ eventId, post, own }: Props) {
       {own && mode === 'view' && (
         <View style={[styles.actions, { gap: spacing.md }]}>
           {canEdit && (
-            <QuietButton
+            <ActionIconButton
               label={t('posts.item.edit')}
+              icon={<NotePencil size={iconSizes.sm} color={colors.text.primary} />}
               accessibilityHint={t('posts.item.editHint')}
               onPress={() => setMode('edit')}
             />
           )}
-          <QuietButton
+          <ActionIconButton
             label={t('posts.item.delete')}
+            tone="danger"
+            icon={<Trash size={iconSizes.sm} color={colors.state.danger} />}
             accessibilityHint={t('posts.item.deleteHint')}
             onPress={() => {
               remove.reset();
