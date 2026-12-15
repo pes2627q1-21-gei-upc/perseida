@@ -649,7 +649,8 @@
       "empty": "You don't follow any event yet. Tap the star of an event to follow it."
     },
     "details": {
-      "title": "Technical sheet",
+      "title": "Event details",
+      "subtitle": "What it is, when it can be seen and its technical data.",
       "loading": "Loading the technical sheet",
       "retry": "Try again",
       "retryHint": "Reload the technical sheet",

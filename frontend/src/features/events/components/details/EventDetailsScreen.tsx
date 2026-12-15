@@ -1,6 +1,6 @@
 import { type ComponentRef, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, type Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { readingMaxWidth, useTheme } from '../../../../shared/theme';
@@ -54,7 +54,7 @@ function Sheet({
   titleRef: RefObject<ComponentRef<typeof Text> | null>;
 }) {
   const { t, i18n } = useTranslation();
-  const { spacing } = useTheme();
+  const { spacing, colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const events = useMapEvents();
@@ -89,11 +89,13 @@ function Sheet({
         paddingRight: insets.right + spacing.md,
       },
     ],
+    subtitle: [typography.body, { color: colors.text.primary }],
   };
   // Stryker restore all
 
   return (
     <ScrollView testID="event-details" contentContainerStyle={look.column}>
+      <Text style={look.subtitle}>{t('events.details.subtitle')}</Text>
       {/* The head has the one blur of the page besides the bar: it does not fade in with the rest. */}
       <EventHero {...hero} category={details.category} titleRef={titleRef} />
       {details.category === 'solar' && (

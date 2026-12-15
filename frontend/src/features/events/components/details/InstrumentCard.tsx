@@ -83,11 +83,16 @@ export function InstrumentCard({
 // Purely visual styles from theme tokens, left out of mutation testing (convencions/testing.md).
 // Stryker disable all
 function createStyles({ colors, radii, spacing, typography, iconSizes }: Theme) {
-  const figure = { color: colors.text.primary, fontVariant: ['tabular-nums' as const] };
+  const figure = {
+    color: colors.text.primary,
+    fontVariant: ['tabular-nums' as const],
+    wordBreak: 'break-word' as const,
+  };
   return StyleSheet.create({
     fill: { flexGrow: 1 },
     content: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    body: { flex: 1, gap: spacing.sm },
+    // minWidth 0: a cell can shrink under its longest word, which then breaks instead of being cut.
+    body: { flex: 1, minWidth: 0, gap: spacing.sm },
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     tile: {
       alignItems: 'center',
