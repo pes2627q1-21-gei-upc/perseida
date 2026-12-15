@@ -2,9 +2,9 @@
 titol: "Estratègia de proves"
 tipus: convencio
 estat: vigent
-data: "2026-12-06"
-us: ["TG-85", "TG-35", "TG-353", "TG-360", "TG-359", "TG-628", "TG-450", "TG-652", "TG-385", "TG-362", "TG-383", "TG-384", "TG-657", "TG-59", "TG-101", "TG-361"]
-font: "TG-657 (retroalimentació de testing, 22/11/2026); memòria §2.5, §2.9.3; .github/workflows/ci.yml (PR #24, PR #80); ADR-0028 (TG-353); TG-359; decisió de la persona responsable a TG-628 (17/11/2026); review de la PR #109 (TG-64, tasca #450, 2026-11-18); TG-652; TG-385 (exclusió dels estils de Stryker, aprovada per la persona responsable el 18/11/2026); TG-362 (tasca TG-381: pytest-randomly i pytest-xdist; tasca TG-382: quarantena sense reintents, 20/11/2026; tasca TG-383: bandit i pip-audit, 21/11/2026; tasca TG-384: `pnpm audit`, 21/11/2026; `pnpm audit` bloquejant per decisió de l'equip al xat de l'equip, 21/11/2026); TG-101, tasca #513 (lliçons de dues causes repetides, aprovades el 04/12/2026; lliçó sobre els dobles d'infraestructura, aprovada el 04/12/2026); TG-101, tasca #514 (filtre de mutmut i dues lliçons de la review, 04/12/2026); TG-361 i les branques de treball de l'E2E (2026-12-06)"
+data: "2026-12-15"
+us: ["TG-85", "TG-35", "TG-353", "TG-360", "TG-359", "TG-628", "TG-450", "TG-652", "TG-385", "TG-362", "TG-383", "TG-384", "TG-657", "TG-59", "TG-101", "TG-361", "TG-916"]
+font: "TG-657 (retroalimentació de testing, 22/11/2026); memòria §2.5, §2.9.3; .github/workflows/ci.yml (PR #24, PR #80); ADR-0028 (TG-353); TG-359; decisió de la persona responsable a TG-628 (17/11/2026); review de la PR #109 (TG-64, tasca #450, 2026-11-18); TG-652; TG-385 (exclusió dels estils de Stryker, aprovada per la persona responsable el 18/11/2026); TG-362 (tasca TG-381: pytest-randomly i pytest-xdist; tasca TG-382: quarantena sense reintents, 20/11/2026; tasca TG-383: bandit i pip-audit, 21/11/2026; tasca TG-384: `pnpm audit`, 21/11/2026; `pnpm audit` bloquejant per decisió de l'equip al xat de l'equip, 21/11/2026); TG-101, tasca #513 (lliçons de dues causes repetides, aprovades el 04/12/2026; lliçó sobre els dobles d'infraestructura, aprovada el 04/12/2026); TG-101, tasca #514 (filtre de mutmut i dues lliçons de la review, 04/12/2026); TG-361 i les branques de treball de l'E2E (2026-12-06); acord de l'equip sobre Docker per a proves locals, confirmat a la review de Simona de la PR #330 (2026-12-14)"
 etiquetes: [convencio, testing, tdd, cobertura, mutation, nfr]
 ---
 
@@ -218,7 +218,7 @@ Els tests de temps prenen la mediana de diverses peticions consecutives.
 
 ## Execució
 
-En local: per comprovar el llindar global del 80 %, `uv run pytest --cov-fail-under=80` (backend) i `pnpm test --coverage` (frontend; el llindar de `coverageThreshold` només s'activa amb `--coverage`); per comprovar mutation testing sobre el diff local: l'ordre unificada de Docker per a `mutmut` (backend) o `pnpm test:mutation` (frontend). O amb Docker Compose.
+En local, les proves s'executen amb Docker. Segueix la invocació documentada al README o als scripts de cada servei; les ordres següents indiquen les eines i opcions de verificació. Per comprovar el llindar global del 80 %, `uv run pytest --cov-fail-under=80` (backend) i `pnpm test --coverage` (frontend; el llindar de `coverageThreshold` només s'activa amb `--coverage`); per comprovar mutation testing sobre el diff local: l'ordre unificada de Docker per a `mutmut` (backend) o `pnpm test:mutation` (frontend). També es pot fer servir Docker Compose segons les instruccions del servei.
 
 A la CI, GitHub Actions executa els tests a cada PR cap a `develop`, `main` o una branca `feature/**` (les capes d'un stack de PR apilades, que apunten a la capa anterior; vegeu [[pr-apilades-amb-gh-stack]]) i a cada push a `develop` o `main`, amb filtres per ruta i memòria cau de dependències:
 

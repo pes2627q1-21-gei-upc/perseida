@@ -1,4 +1,4 @@
-import { Bell, CaretRight, User } from 'phosphor-react-native';
+import { Bell, CaretRight, Compass, User } from 'phosphor-react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,7 @@ import { AppError, errorMessage } from '../../../shared/errors';
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, SkyBackground } from '../../../shared/ui';
+import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
 import { useMyFollowCounts } from '../../follows/hooks/useMyFollowCounts';
@@ -28,6 +28,7 @@ import { memberSinceDate } from '../memberSince';
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
@@ -177,6 +178,19 @@ export function ProfileScreen() {
               <NotificationsCard />
 
               <View style={styles.logout}>
+                <QuietButton
+                  label={t('feed.shortcuts.outingsTitle')}
+                  accessibilityHint={t('feed.shortcuts.outingsHint')}
+                  onPress={() => router.push('/outings')}
+                  icon={
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <Compass size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                    </View>
+                  }
+                />
                 <LogoutButton />
               </View>
             </>

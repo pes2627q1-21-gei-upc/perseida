@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type ReactElement, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -38,6 +38,8 @@ interface Props {
   onRetryMore?: () => void;
   /** Who is signed in: their own name is plain text, as there is no profile of their own to visit. */
   currentUserId?: string;
+  /** What goes above the outings and scrolls with them (TG-868). */
+  header?: ReactElement;
 }
 
 /** One outing: title, when it starts and who organises it. It goes on glass, as one button. */
@@ -108,6 +110,7 @@ export function OutingList({
   loadMoreError,
   onRetryMore,
   currentUserId,
+  header,
 }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
@@ -127,6 +130,7 @@ export function OutingList({
       accessibilityRole="list"
       accessibilityLabel={label}
       data={outings}
+      ListHeaderComponent={header}
       keyExtractor={(outing) => outing.id}
       renderItem={({ item }) => (
         <GlassPanel>

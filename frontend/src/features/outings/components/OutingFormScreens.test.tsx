@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -19,7 +19,15 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
 };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// The screen gains focus whenever the test calls the last callback given to useFocusEffect.
+let mockFocus: (() => void) | undefined;
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (callback: () => void) => {
+    mockFocus = callback;
+  },
+}));
+let mockFormMounts = 0;
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -42,9 +50,13 @@ let mockSubmitted: OutingFormValues | undefined;
 let mockSubmitResult: unknown;
 jest.mock('./OutingForm', () => {
   const { Pressable, Text } = jest.requireActual('react-native');
+  const { useEffect } = jest.requireActual('react');
   return {
     OutingForm: (props: typeof mockFormProps) => {
       mockFormProps = props;
+      useEffect(() => {
+        mockFormMounts += 1;
+      }, []);
       return (
         <Pressable
           accessibilityRole="button"
@@ -104,6 +116,7 @@ beforeEach(async () => {
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockRouter.canGoBack.mockReturnValue(true);
   mockSubmitted = undefined;
+  mockFormMounts = 0;
   mockSubmitResult = undefined;
   answer = () => jsonResponse(myOuting);
   fetchSpy = jest
@@ -285,5 +298,50 @@ describe('EditOutingScreen', () => {
 
     await waitFor(() => expect(mockSubmitResult).toMatchObject({ code: 'OUTING_FORBIDDEN' }));
     expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+});
+
+// The tab layout keeps these screens mounted: the form is kept until it is opened again (TG-868).
+describe('the outing forms of a screen kept mounted', () => {
+  async function mountedScreen(element: React.ReactElement) {
+    const view = await wrap(element);
+    await screen.findByRole('button', { name: 'send form' });
+    return (next: React.ReactElement) =>
+      view.rerender(
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <QueryClientProvider client={client}>{next}</QueryClientProvider>
+        </SafeAreaProvider>,
+      );
+  }
+
+  it.each([
+    ['new', <NewOutingScreen key="new" openedAt="1" />],
+    ['edit', <EditOutingScreen key="edit" id={myOuting.id} openedAt="1" />],
+  ])('keeps the %s form when coming back to it from another screen', async (_, element) => {
+    await mountedScreen(element);
+
+    await act(async () => mockFocus?.());
+
+    expect(mockFormMounts).toBe(1);
+  });
+
+  it('starts a new outing from an empty form when it is opened again', async () => {
+    const rerender = await mountedScreen(<NewOutingScreen openedAt="1" />);
+    const first = mockFormProps.initial;
+
+    await rerender(<NewOutingScreen openedAt="2" />);
+
+    expect(mockFormMounts).toBe(2);
+    expect(mockFormProps.initial).not.toBe(first);
+    expect(mockFormProps.initial.title).toBe('');
+  });
+
+  it('edits an outing from its saved values when it is opened again', async () => {
+    const rerender = await mountedScreen(<EditOutingScreen id={myOuting.id} openedAt="1" />);
+
+    await rerender(<EditOutingScreen id={myOuting.id} openedAt="2" />);
+
+    expect(mockFormMounts).toBe(2);
+    expect(mockFormProps.initial).toEqual(outingToValues(myOuting));
   });
 });

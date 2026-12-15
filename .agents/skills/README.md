@@ -32,6 +32,7 @@ node .agents/scripts/sync-skills.mjs --check  # verifica que les còpies coincid
 | `backend-adaptador` | Crear adaptadors a `infrastructure` (repositori SQLModel, client extern, router, WebSocket). |
 | `estetica-frutiger-cosmo` | Direcció visual «Frutiger Cosmo · Cel viu» (tokens, receptes, cel dia/posta/nit, so i moviment, checklist); orquestra `frontend-design` i `ui-ux-pro-max`. |
 | `implementar-us` | Porta una US de Taiga de cap a cap: llegeix (MCP de Taiga), pregunta, planifica en simple, espera aprovació, implementa i verifica criteris + DoD. |
+| `onboarding-enginyeria` | Guia l'onboarding a les pràctiques i fonts de veritat de Perseida amb qualsevol assistent. |
 | `revisar-pr` | Fa la review d'una PR d'una altra persona: CI, lint, tipus i tests, `reviewer-arquitectura` i troballes per severitat; no publica res sense confirmació. |
 | `rebre-review` | Atén els comentaris d'una review rebuda: verifica cadascun contra el codi, aplica o respon amb raons, i comprova CI, lint, tipus i tests. |
 | `testing-tdd` | Cicle TDD estricte (test `test:` en vermell abans del `feat:`), tests derivats dels criteris, regressió i cobertura 80 % / 90 %. |

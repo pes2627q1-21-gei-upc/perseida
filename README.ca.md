@@ -6,9 +6,9 @@
 
 [English](README.md) | **Català** | [Español](README.es.md)
 
-> 🚧 **En construcció.** El projecte és en fase d'incepció/primer sprint. L'estructura i el contingut següents descriuen l'estat **previst** segons la documentació del projecte i poden canviar.
-
 **Perseida** és una aplicació mòbil multiplataforma de divulgació, exploració i seguiment de fenòmens astronòmics, desenvolupada com a projecte de PES (UPC-FIB). Aquest monorepo conté l'app mòbil i el panell d'administració, el backend, la infraestructura i la documentació del projecte.
+
+Per començar a contribuir, consulta la [guia d'onboarding d'enginyeria](obsidian_vault/guies/onboarding-enginyeria.md), que enllaça les pràctiques vigents i les fonts de veritat del projecte.
 
 ## Què ofereix l'app
 

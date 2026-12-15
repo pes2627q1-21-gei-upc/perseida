@@ -239,6 +239,17 @@ describe('ProfileScreen (TG-385 #517)', () => {
     expect(await screen.findByText('Observador')).toBeOnTheScreen();
   });
 
+  it('offers an accessible shortcut to the outings list (/outings) (TG-860)', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    const outingsButton = await screen.findByRole('button', { name: 'Les meves sortides' });
+    await fireEvent.press(outingsButton);
+
+    expect(mockPush).toHaveBeenCalledWith('/outings');
+  });
+
   it('TG-92 Criteri 3: the identity card has the language dropdown instead of the old language chip', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
 
