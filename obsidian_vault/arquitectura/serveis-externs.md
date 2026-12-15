@@ -2,8 +2,8 @@
 titol: "Serveis externs"
 tipus: arquitectura
 estat: vigent
-data: "2026-12-02"
-us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54", "TG-75", "TG-55"]
+data: "2026-12-15"
+us: ["TG-85", "TG-44", "TG-46", "TG-328", "TG-50", "TG-352", "TG-73", "TG-69", "TG-54", "TG-75", "TG-55", "TG-869"]
 font: "README.md (arrel), backend/README.md, incepció 1 (NASA Open APIs), incepció 2 §6 i §3, memòria §3.4.1; Taiga: backlog (llistat de US, 2026-10-07); Taiga TG-46 i codi de backend/app/infrastructure/apod/ (2026-10-22); Taiga TG-328, crides a api.nasa.gov i al feed de science.nasa.gov (2026-10-25); Taiga TG-50, crides a ll.thespacedevs.com i aa.usno.navy.mil i codi de backend/app/infrastructure/events/ (2026-11-10); TG-73, backend/app/infrastructure/push/ i decisions de la persona responsable (2026-11-30); TG-55 i ADR-0043 (04/12/2026)"
 etiquetes: [arquitectura, integracions, nasa, google, fcm, esdeveniments]
 ---
@@ -22,6 +22,7 @@ Serveis de tercers que Perseida no reimplementa. L'API els consulta des del back
 | Launch Library 2 (The Space Devs) | Llançaments de coets (esdeveniments `launch`) | API |
 | USNO (US Naval Observatory) | Eclipsis solars (esdeveniments `solar`) i les seves circumstàncies locals (TG-55) | API |
 | Spotwise (grup 21B) | Punts de trobada: biblioteques i cafeteries de Barcelona (TG-352) | API |
+| LibreTranslate (contenidor propi, opcional, [[libretranslate]]) | Traducció del títol i l'explicació de l'APOD (TG-869) | API |
 
 ## NASA
 
@@ -37,6 +38,8 @@ Patró d'accés: primera petició a l'API externa, resultat a Redis, i les segü
 - **Ordre de consulta:** [[redis]] (`cache:apod:<data>`, 24 h) → [[postgres]] (taula `apod`) → feed → API JSON. El que respon la NASA es desa a totes dues.
 - **Respostes inservibles:** error HTTP, timeout, JSON invàlid, sense `url` o `media_type` diferent d'`image`/`video` es tracten igual que la NASA caiguda. Llavors es retorna la dada guardada; sense dada, 503 `APOD_UNAVAILABLE` ([[0018-errors-rfc-9457-amb-codis-estables]]).
 - **Sense crides repetides:** una crida fallida no es repeteix durant 15 min, i el resultat d'avui abans que la NASA el publiqui es guarda 15 min. Així, amb la NASA caiguda o encara sense APOD d'avui, hi ha com a màxim 4 crides per hora i clau ([[redis]]).
+
+- **En l'idioma de l'app** (TG-869, [[0052-traduccio-de-l-apod-amb-libretranslate]]): amb `lang=ca|es`, el títol i l'explicació es tradueixen amb LibreTranslate (`LibreTranslateClient`, `POST /translate`, `LIBRETRANSLATE_URL`) i l'APOD traduït es desa a [[redis]] (`cache:apod:<data>:<idioma>`, 30 dies). Si no es pot traduir, l'APOD arriba en anglès i no es desa res.
 
 > [!warning] Farciment de la NASA
 > Des que l'APOD es va traslladar a science.nasa.gov, l'API JSON respon amb el logotip de NASA Science i un text genèric en lloc de l'APOD, per a totes les dates (observat el 2026-10-21 i confirmat el 2026-10-25; sense data dona 500). L'URL de l'API no és la causa: segueix sent la documentada. Els dos clients el rebutgen (host `science.nasa.gov` i `nasa-logo` al camí) i no es desa mai. Si el farciment canvia de forma, s'ha d'actualitzar `_is_placeholder`.

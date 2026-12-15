@@ -277,6 +277,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Aixecar l'entorn efímer
         run: docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+      - name: Verificar el volum multimèdia i el gateway E2E
+        run: bash infra/scripts/test-e2e-media.sh
       - name: Exportar el panell
         working-directory: frontend
         env:

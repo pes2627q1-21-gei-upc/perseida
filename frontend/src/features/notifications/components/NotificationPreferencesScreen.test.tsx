@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import * as Location from 'expo-location';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
+import { BackHandler, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppError } from '../../../shared/errors';
@@ -12,17 +13,15 @@ import { NotificationPreferencesScreen } from './NotificationPreferencesScreen';
 // TG-74 (task TG-677): the screen of the notification preferences, on top of the hooks of TG-676.
 jest.mock('../hooks/useNotificationPreferences');
 jest.mock('../hooks/useSaveNotificationPreferences');
-jest.mock('expo-location', () => ({
-  requestForegroundPermissionsAsync: jest.fn(),
-  getCurrentPositionAsync: jest.fn(),
-  getForegroundPermissionsAsync: jest.fn(),
-}));
-
-const permission = jest.mocked(Location.requestForegroundPermissionsAsync);
-const position = jest.mocked(Location.getCurrentPositionAsync);
-const BARCELONA = { latitude: 41.3874, longitude: 2.1686 };
-const useLocation = () =>
-  screen.getByRole('button', { name: t('notifications.proximity.useLocation') });
+const mockRouter = { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn() };
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useRouter: () => mockRouter,
+    // The screen under test is always the focused one.
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  };
+});
 
 const mockLoad = jest.mocked(useNotificationPreferences);
 const mockSave = jest.mocked(useSaveNotificationPreferences);
@@ -35,6 +34,15 @@ const SAFE_AREA = {
 const t = (key: string) => i18n.t(key);
 const CATEGORIES = ['lunar', 'solar', 'meteor_shower', 'launch'] as const;
 const LEAD_TIMES = ['1h', '1d', '7d'] as const;
+const SWITCHES = ['events', 'newFollowers', 'photoVotes', 'dailyImage', 'directMessages'] as const;
+const mainSwitch = (name: (typeof SWITCHES)[number]) =>
+  screen.getByRole('switch', { name: t(`notifications.switches.${name}`) });
+const NOTICE_FIELDS = [
+  ['newFollowers', 'new_followers'],
+  ['photoVotes', 'photo_votes'],
+  ['dailyImage', 'daily_image'],
+  ['directMessages', 'direct_messages'],
+] as const;
 const category = (name: (typeof CATEGORIES)[number]) =>
   screen.getByRole('switch', { name: t(`notifications.categories.${name}`) });
 const leadTime = (name: (typeof LEAD_TIMES)[number]) =>
@@ -83,12 +91,18 @@ function renderScreen() {
 
 beforeEach(async () => {
   await i18n.changeLanguage('ca');
+  jest.clearAllMocks();
+  mockRouter.canGoBack.mockReturnValue(true);
   saveState = { isPending: false, isSuccess: false, isError: false, error: null };
   mockSaveHook();
   loaded();
 });
 
-afterEach(() => jest.clearAllMocks());
+afterEach(() => {
+  jest.clearAllMocks();
+  // The replaced platform and colour scheme do not reach the next test.
+  jest.restoreAllMocks();
+});
 
 describe('NotificationPreferencesScreen (TG-74)', () => {
   it('TG-74 shows the title as a heading', async () => {
@@ -106,11 +120,16 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(category('launch')).not.toBeChecked();
   });
 
-  it('TG-74 gives every switch a touch target of at least 48 pt', async () => {
+  it('TG-880 gives every switch a touch target of 48 pt without forcing its height', async () => {
     await renderScreen();
 
-    for (const name of CATEGORIES) {
-      expect(category(name)).toHaveStyle({ minHeight: 48 });
+    const switches = screen.getAllByRole('switch');
+    expect(switches).toHaveLength(SWITCHES.length + CATEGORIES.length);
+    for (const item of switches) {
+      // A forced height draws the switch of the browser square.
+      expect(item).not.toHaveStyle({ minHeight: 48 });
+      const { hitSlop } = item.props;
+      expect(31 + (hitSlop?.top ?? 0) + (hitSlop?.bottom ?? 0)).toBeGreaterThanOrEqual(48);
     }
   });
 
@@ -143,26 +162,172 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(category('lunar')).not.toBeChecked();
   });
 
-  it('TG-74 disables the lead times with an explanation when no category is on', async () => {
-    loaded({ ...stored, categories: [] });
-    await renderScreen();
+  describe('sections (TG-880)', () => {
+    const leadTimesHeader = () =>
+      screen.queryByRole('header', { name: t('notifications.leadTimesTitle') });
+    const categorySwitch = (name: (typeof CATEGORIES)[number]) =>
+      screen.queryByRole('switch', { name: t(`notifications.categories.${name}`) });
+    const sentDraft = () => mutate.mock.calls[0][0] as NotificationPreferences;
 
-    for (const name of LEAD_TIMES) {
-      expect(leadTime(name)).toBeDisabled();
-    }
-    expect(screen.getByText(t('notifications.noCategoriesHint'))).toBeOnTheScreen();
-  });
+    it('TG-880 has one switch for each kind of notice, on as saved', async () => {
+      loaded({ ...stored, photo_votes: false, direct_messages: false });
+      await renderScreen();
 
-  it('TG-74 disables the lead times as soon as the last category is turned off', async () => {
-    loaded({ ...stored, categories: ['lunar'] });
-    await renderScreen();
-    expect(leadTime('1d')).not.toBeDisabled();
-    expect(screen.queryByText(t('notifications.noCategoriesHint'))).toBeNull();
+      expect(mainSwitch('events')).toBeChecked();
+      expect(mainSwitch('newFollowers')).toBeChecked();
+      expect(mainSwitch('photoVotes')).not.toBeChecked();
+      expect(mainSwitch('dailyImage')).toBeChecked();
+      expect(mainSwitch('directMessages')).not.toBeChecked();
+    });
 
-    await fireEvent(category('lunar'), 'valueChange', false);
+    it('TG-880 hides the categories and the lead times while events are off', async () => {
+      loaded({ ...stored, categories: [] });
+      await renderScreen();
 
-    expect(leadTime('1d')).toBeDisabled();
-    expect(screen.getByText(t('notifications.noCategoriesHint'))).toBeOnTheScreen();
+      expect(mainSwitch('events')).not.toBeChecked();
+      for (const name of CATEGORIES) {
+        expect(categorySwitch(name)).toBeNull();
+      }
+      expect(leadTimesHeader()).toBeNull();
+      expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
+    it('TG-880 turns on the four categories and «1 dia abans» with the events', async () => {
+      loaded({ ...stored, categories: [], lead_times: [] });
+      await renderScreen();
+
+      await fireEvent(mainSwitch('events'), 'valueChange', true);
+
+      for (const name of CATEGORIES) {
+        expect(category(name)).toBeChecked();
+      }
+      expect(leadTime('1d')).toBeChecked();
+      await fireEvent.press(saveButton());
+      expect([...sentDraft().categories].sort()).toEqual([...CATEGORIES].sort());
+      expect(sentDraft().lead_times).toEqual(['1d']);
+    });
+
+    it('TG-880 keeps the lead times already chosen when the events are turned on', async () => {
+      loaded({ ...stored, categories: [], lead_times: ['7d'] });
+      await renderScreen();
+
+      await fireEvent(mainSwitch('events'), 'valueChange', true);
+
+      expect(leadTime('7d')).toBeChecked();
+      expect(leadTime('1d')).not.toBeChecked();
+    });
+
+    it('TG-880 sends no category after turning the events off', async () => {
+      await renderScreen();
+
+      await fireEvent(mainSwitch('events'), 'valueChange', false);
+      expect(leadTimesHeader()).toBeNull();
+      await fireEvent.press(saveButton());
+
+      expect(sentDraft().categories).toEqual([]);
+    });
+
+    it('TG-880 turns the events off with their last category', async () => {
+      loaded({ ...stored, categories: ['lunar'] });
+      await renderScreen();
+
+      await fireEvent(category('lunar'), 'valueChange', false);
+
+      expect(mainSwitch('events')).not.toBeChecked();
+      expect(categorySwitch('lunar')).toBeNull();
+      expect(leadTimesHeader()).toBeNull();
+    });
+
+    it('TG-880 gives the three lead times the same share of the width', async () => {
+      await renderScreen();
+
+      for (const name of LEAD_TIMES) {
+        expect(screen.getByTestId(`lead-time-${name}`)).toHaveStyle({ flex: 1 });
+      }
+    });
+
+    it('TG-880 sets the switches of the categories in from the others, as their names', async () => {
+      await renderScreen();
+
+      const nested = screen.getByTestId('event-categories');
+      const { paddingLeft, paddingRight } = StyleSheet.flatten(nested.props.style);
+
+      expect(paddingLeft).toBeGreaterThan(0);
+      expect(paddingRight).toBe(paddingLeft);
+    });
+
+    it.each(NOTICE_FIELDS)('TG-880 saves the switch of %s', async (name, field) => {
+      await renderScreen();
+
+      await fireEvent(mainSwitch(name), 'valueChange', false);
+      expect(mainSwitch(name)).not.toBeChecked();
+      await fireEvent.press(saveButton());
+
+      expect(sentDraft()).toEqual({ ...stored, [field]: false });
+    });
+
+    /** The row of a switch that the browser renders as its `<label>`, if it is one. */
+    const labelRow = (name: (typeof SWITCHES)[number]) => {
+      let node = mainSwitch(name).parent;
+      while (node && node.props.role !== 'label') node = node.parent;
+      return node;
+    };
+
+    it('TG-880 makes the whole row press the switch in the browser', async () => {
+      // hitSlop does nothing there and the switch is 20 px high: the row is its <label>.
+      jest.replaceProperty(ReactNative.Platform, 'OS', 'web');
+      await renderScreen();
+
+      for (const name of SWITCHES) {
+        const row = labelRow(name);
+        expect(row).toHaveStyle({ minHeight: 48 });
+        expect(row).toHaveTextContent(t(`notifications.switches.${name}`));
+      }
+    });
+
+    it('TG-880 leaves the row as it is on a phone, where hitSlop works', async () => {
+      await renderScreen();
+
+      expect(labelRow('events')).toBeNull();
+    });
+
+    it('TG-880 colours the thumb that is on also in the browser', async () => {
+      await renderScreen();
+
+      // react-native-web ignores thumbColor while the switch is on and paints its own teal.
+      const { activeThumbColor, thumbTintColor } = mainSwitch('events').props;
+      expect(activeThumbColor).toBe(thumbTintColor);
+    });
+
+    it('TG-880 paints a switch that is off in a light grey with a dark thumb', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+      loaded({ ...stored, photo_votes: false });
+      await renderScreen();
+
+      const off = mainSwitch('photoVotes').props;
+      expect(off.tintColor).toBe('#C3D0E2');
+      expect(off.thumbTintColor).toBe('#3A4F6E');
+      const on = mainSwitch('newFollowers').props;
+      expect(on.onTintColor).toBe('#096AA3');
+      expect(on.thumbTintColor).toBe('#FFFFFF');
+    });
+
+    it('TG-880 keeps the colours of a switch that is off on the dark theme', async () => {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+      loaded({ ...stored, photo_votes: false });
+      await renderScreen();
+
+      const off = mainSwitch('photoVotes').props;
+      expect(off.tintColor).toBe('#B4C6E6');
+      expect(off.thumbTintColor).toBe('#22305F');
+    });
+
+    it('TG-880 no longer offers «A prop meu»', async () => {
+      await renderScreen();
+
+      expect(screen.queryByText('Prop meu')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Fes servir la meva ubicació' })).toBeNull();
+    });
   });
 
   it('TG-74 disables «Desa» with an explanation when a category is on and no lead time is', async () => {
@@ -198,9 +363,7 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  it('TG-74 saves the draft, with the location the API gave, when «Desa» is pressed', async () => {
-    const place = { latitude: 41.3874, longitude: 2.1686, radius_km: 50 };
-    loaded({ ...stored, location: place });
+  it('TG-74 saves the draft when «Desa» is pressed', async () => {
     await renderScreen();
     await fireEvent(category('launch'), 'valueChange', true);
     await fireEvent.press(leadTime('7d'));
@@ -211,7 +374,6 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     const sent = mutate.mock.calls[0][0] as NotificationPreferences;
     expect([...sent.categories].sort()).toEqual(['launch', 'lunar', 'solar']);
     expect([...sent.lead_times].sort()).toEqual(['1d', '7d']);
-    expect(sent.location).toEqual(place);
   });
 
   it('TG-74 shows the saving state and does not allow a second save meanwhile', async () => {
@@ -224,41 +386,145 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     expect(screen.getByRole('button', { name: t('notifications.saving') })).toBeDisabled();
   });
 
-  it('TG-74 announces the saved state in a polite live region, with no timer', async () => {
-    jest.useFakeTimers();
-    try {
-      saveState = { ...saveState, isSuccess: true };
-      mockSaveHook();
+  describe('leaving the screen (TG-881)', () => {
+    const back = () => screen.getByRole('button', { name: t('common.back') });
+    const dialogTitle = () => screen.queryByText(t('notifications.leave.title'));
+    const answer = (name: 'keep' | 'discard') =>
+      screen.getByRole('button', { name: t(`notifications.leave.${name}`) });
+    const change = () => fireEvent(mainSwitch('photoVotes'), 'valueChange', false);
+    /** The handler the screen gave to the back button of Android. */
+    let androidBack: () => unknown;
+
+    beforeEach(() => {
+      jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_name, handler) => {
+        androidBack = handler as () => unknown;
+        return { remove: jest.fn() };
+      });
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each(['the arrow', 'the button of Android'])(
+      'TG-881 does not leave with %s while the changes are being saved',
+      async (way) => {
+        // The request is already sent: «leave without saving» could not stop it.
+        saveState = { ...saveState, isPending: true };
+        mockSaveHook();
+        await renderScreen();
+        await change();
+
+        if (way === 'the arrow') await fireEvent.press(back());
+        else
+          await act(() => {
+            expect(androidBack()).toBe(true);
+          });
+
+        expect(dialogTitle()).toBeNull();
+        expect(mockRouter.back).not.toHaveBeenCalled();
+        expect(mockRouter.replace).not.toHaveBeenCalled();
+      },
+    );
+
+    it('TG-881 goes back at once when nothing has changed', async () => {
       await renderScreen();
 
-      const saved = screen.getByText(t('notifications.saved'));
-      expect(saved).toBeOnTheScreen();
-      expect(saved.props.accessibilityLiveRegion).toBe('polite');
+      await fireEvent.press(back());
 
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+      expect(dialogTitle()).toBeNull();
+    });
+
+    it('TG-881 goes to the profile when there is nowhere to go back to', async () => {
+      mockRouter.canGoBack.mockReturnValue(false);
+      await renderScreen();
+
+      await fireEvent.press(back());
+
+      expect(mockRouter.replace).toHaveBeenCalledWith('/profile');
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 asks before leaving with changes not saved', async () => {
+      await renderScreen();
+      await change();
+
+      await fireEvent.press(back());
+
+      expect(dialogTitle()).toBeOnTheScreen();
+      expect(screen.getByText(t('notifications.leave.message'))).toBeOnTheScreen();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 stays with the changes on «Continua editant»', async () => {
+      await renderScreen();
+      await change();
+      await fireEvent.press(back());
+
+      await fireEvent.press(answer('keep'));
+
+      expect(dialogTitle()).toBeNull();
+      expect(mainSwitch('photoVotes')).not.toBeChecked();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 leaves and forgets the changes on «Surt sense desar»', async () => {
+      await renderScreen();
+      await change();
+      await fireEvent.press(back());
+
+      await fireEvent.press(answer('discard'));
+
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+      expect(dialogTitle()).toBeNull();
+      // The tabs keep the screen mounted: coming back shows what is saved.
+      expect(mainSwitch('photoVotes')).toBeChecked();
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it('TG-881 does the same with the back button of Android', async () => {
+      await renderScreen();
+      await change();
+
+      let handled: unknown;
       await act(async () => {
-        jest.advanceTimersByTime(60_000);
+        handled = androidBack();
       });
-      expect(screen.getByText(t('notifications.saved'))).toBeOnTheScreen();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
 
-  it('TG-74 hides the saved state when the person changes something again', async () => {
-    saveState = { ...saveState, isSuccess: true };
-    mockSaveHook();
-    const reset = jest.fn();
-    mockSave.mockReturnValue({
-      mutate,
-      reset,
-      ...saveState,
-    } as unknown as ReturnType<typeof useSaveNotificationPreferences>);
-    await renderScreen();
-    expect(screen.getByText(t('notifications.saved'))).toBeOnTheScreen();
+      expect(handled).toBe(true);
+      expect(dialogTitle()).toBeOnTheScreen();
+    });
 
-    await fireEvent(category('launch'), 'valueChange', true);
+    it('TG-881 goes back after saving, with no message', async () => {
+      await renderScreen();
+      await change();
+      await fireEvent.press(saveButton());
+      expect(mockRouter.back).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(reset).toHaveBeenCalled());
+      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
+      await act(async () => mutate.mock.calls[0][1].onSuccess(sent));
+
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+      expect(mainSwitch('photoVotes')).not.toBeChecked();
+      expect(dialogTitle()).toBeNull();
+    });
+
+    it.each(['loading', 'error'])('TG-881 can go back while %s', async (state) => {
+      mockLoad.mockReturnValue({
+        data: undefined,
+        isPending: state === 'loading',
+        isError: state === 'error',
+        error:
+          state === 'error'
+            ? new AppError({ kind: 'network', code: 'NETWORK_ERROR', retryable: true })
+            : null,
+        refetch,
+      } as unknown as ReturnType<typeof useNotificationPreferences>);
+      await renderScreen();
+
+      await fireEvent.press(back());
+
+      expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('TG-74 shows a translated alert when saving fails and keeps the draft', async () => {
@@ -323,72 +589,6 @@ describe('NotificationPreferencesScreen (TG-74)', () => {
     await fireEvent.press(screen.getByRole('button', { name: t('notifications.retry') }));
 
     expect(refetch).toHaveBeenCalledTimes(1);
-  });
-
-  describe('proximity (TG-678)', () => {
-    it('shows the proximity filter, not just a reserved slot', async () => {
-      await renderScreen();
-
-      expect(screen.getByText(t('notifications.proximity.title'))).toBeOnTheScreen();
-      expect(useLocation()).toBeOnTheScreen();
-    });
-
-    it('enables «Desa» when the location is granted and sends it with a radius of 100 km', async () => {
-      permission.mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
-      position.mockResolvedValue({ coords: BARCELONA, timestamp: 0 } as Location.LocationObject);
-      await renderScreen();
-      expect(saveButton()).toBeDisabled();
-
-      await fireEvent.press(useLocation());
-      await waitFor(() => expect(saveButton()).not.toBeDisabled());
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toEqual({ ...BARCELONA, radius_km: 100 });
-    });
-
-    it('sends the new radius of the saved place', async () => {
-      loaded({ ...stored, location: { ...BARCELONA, radius_km: 100 } });
-      await renderScreen();
-
-      await fireEvent.press(
-        screen.getByRole('radio', { name: t('notifications.proximity.radius.500') }),
-      );
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toEqual({ ...BARCELONA, radius_km: 500 });
-    });
-
-    it('sends «location: null» after «Treu el filtre»', async () => {
-      loaded({ ...stored, location: { ...BARCELONA, radius_km: 50 } });
-      await renderScreen();
-
-      await fireEvent.press(
-        screen.getByRole('button', { name: t('notifications.proximity.clear') }),
-      );
-      expect(saveButton()).not.toBeDisabled();
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toBeNull();
-    });
-
-    it('can still be saved without a filter when the permission is denied', async () => {
-      permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
-      await renderScreen();
-
-      await fireEvent.press(useLocation());
-      expect(await screen.findByText(t('notifications.proximity.denied'))).toBeOnTheScreen();
-      expect(saveButton()).toBeDisabled();
-
-      await fireEvent(category('launch'), 'valueChange', true);
-      await fireEvent.press(saveButton());
-
-      const sent = mutate.mock.calls[0][0] as NotificationPreferences;
-      expect(sent.location).toBeNull();
-      expect(sent.categories).toContain('launch');
-    });
   });
 
   it.each(['ca', 'es', 'en'])('TG-74 has no raw i18n key on the screen in %s', async (language) => {

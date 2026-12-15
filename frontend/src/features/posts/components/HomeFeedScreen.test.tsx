@@ -155,6 +155,16 @@ describe('HomeFeedScreen (TG-860)', () => {
     expect(mockPush).toHaveBeenCalledWith('/apod');
   });
 
+  it('TG-869 asks for the APOD card in the language of the app', async () => {
+    const calls = mockApi();
+
+    await renderHome();
+
+    expect(await screen.findByText(apodImage.title)).toBeOnTheScreen();
+    const apod = calls.find(({ url }) => url.pathname === '/api/apod');
+    expect(apod?.url.searchParams.get('lang')).toBe('ca');
+  });
+
   it('lets a tap on a post button work while the keyboard of its edit form is open', async () => {
     await renderHome();
 

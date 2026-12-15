@@ -86,6 +86,16 @@ class CheckTest(unittest.TestCase):
         self.assertIsNotNone(optional)
         self.assertIn("SPOTWISE_URL", optional.group(1).split())
 
+    def test_cd_workflow_makes_the_apod_translator_optional(self) -> None:
+        # TG-869: LibreTranslate is switched on with GitHub variables, never required.
+        import re
+
+        cd = (SCRIPT.parents[2] / ".github" / "workflows" / "cd.yml").read_text(encoding="utf-8")
+        optional = re.search(r"^\s*ENV_OPTIONAL:(.*)$", cd, re.MULTILINE)
+        self.assertIsNotNone(optional)
+        for name in ("COMPOSE_PROFILES", "LIBRETRANSLATE_URL", "LIBRETRANSLATE_TIMEOUT_SECONDS"):
+            self.assertIn(name, optional.group(1).split())
+
     def test_everything_defined_passes(self) -> None:
         code, _ = run_check({"DB_PASSWORD": "x"}, {"DB_PORT": "5432"}, "DB_PASSWORD")
         self.assertEqual(code, 0)

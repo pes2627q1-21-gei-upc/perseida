@@ -12,7 +12,7 @@ import {
 } from '../../../../__mocks__/profile';
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import i18n from '../../../shared/i18n';
-import { spacing } from '../../../shared/theme';
+import { readingMaxWidth, spacing } from '../../../shared/theme';
 import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import * as tokenStorage from '../../auth/tokenStorage';
 import { followKeys } from '../../follows/hooks/followKeys';
@@ -82,14 +82,29 @@ afterEach(() => {
   mockPush.mockClear();
 });
 
-describe('ProfileScreen notifications button (TG-74)', () => {
-  it('TG-74 opens the notification preferences from the «Notificacions» button', async () => {
+describe('ProfileScreen notifications card (TG-74, TG-882)', () => {
+  const card = () => screen.findByRole('button', { name: 'Notificacions' });
+
+  beforeEach(() => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+  });
+
+  it('TG-74 opens the notification preferences from the «Notificacions» card', async () => {
     await renderProfile();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Notificacions' }));
+    await fireEvent.press(await card());
 
     expect(mockPush).toHaveBeenCalledWith('/notification-preferences');
+  });
+
+  it('TG-882 is a card with only its title, all of it pressable', async () => {
+    await renderProfile();
+
+    const pressable = await card();
+
+    expect(within(pressable).getByText('Notificacions')).toBeOnTheScreen();
+    expect(screen.queryByText('Tria què vols rebre i quan')).toBeNull();
+    expect(pressable).toHaveStyle({ minHeight: 48 });
   });
 });
 
@@ -106,6 +121,17 @@ describe('ProfileScreen actions (TG-863)', () => {
 });
 
 describe('ProfileScreen (TG-385 #517)', () => {
+  it('lets the content use the responsive reading width while keeping side gutters', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    expect(screen.getByRole('header', { name: 'El teu perfil' }).parent!).toHaveStyle({
+      width: '100%',
+      maxWidth: readingMaxWidth,
+    });
+  });
+
   it('shows loading indicator while fetching profile', async () => {
     let resolveFetch!: (res: Response) => void;
     jest.spyOn(globalThis, 'fetch').mockImplementation(

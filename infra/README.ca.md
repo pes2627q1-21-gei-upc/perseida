@@ -360,6 +360,29 @@ docker compose logs -f api    # segueix els logs de l'API amb recàrrega en cale
 docker compose down           # atura els contenidors preservant els volums de dades
 ```
 
+### Servei de fotos E2E (TG-924)
+
+El Compose E2E fa servir el seu volum efímer `e2e_media`: un servei puntual `media-init` dona el volum buit a l'uid `1001` de l'API, que escriu a `/app/media`; el gateway munta el volum només en lectura a `/media` i serveix `/media/...`, com el proxy de producció. No fa servir mai el volum de producció `media_data`. Arrenca l'entorn a través del gateway:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+bash infra/scripts/test-e2e-media.sh
+docker compose -f infra/docker-compose.e2e.yml ps
+curl -i http://127.0.0.1:8000/api/health
+# Fes servir el camí image_url que retorna l'API:
+curl -i http://127.0.0.1:8000/media/posts/<uuid>.jpg
+```
+
+La prova d'integració escriu un fitxer de control amb l'API, comprova que Nginx el serveix i verifica que el muntatge del gateway és només de lectura. La CI l'executa amb els serveis E2E reals.
+
+Si l'API accepta una publicació però el gateway no serveix `/media/`, la publicació i la foto continuen a la base de dades i al volum E2E; quan es restaura la ruta, la mateixa foto torna a estar disponible sense republicar. Aturar tot el gateway també talla l'accés a l'API en aquest Compose; per a una prova negativa, desactiva només la ruta estàtica de media i deixa actiu el proxy de l'API. En acabar, elimina els contenidors i volums efímers E2E:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
+```
+
+Per a un Android connectat per USB, fes servir `adb reverse tcp:8000 tcp:8000` i compila l'app E2E amb `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000`; els passos complets per al Pixel són a la [guia E2E](../obsidian_vault/guies/proves-e2e.md).
+
 ## Limitacions conegudes (assumides en un projecte acadèmic)
 
 Sense escalat horitzontal; el servidor és un punt únic de fallada. Les úniques còpies són les que fa el CD abans de migrar o de desfer migracions ([ADR-0035](../obsidian_vault/decisions/0035-copies-de-seguretat-de-postgresql-al-cd.md)), a la mateixa VM: no hi ha còpies periòdiques ni fora del servidor.

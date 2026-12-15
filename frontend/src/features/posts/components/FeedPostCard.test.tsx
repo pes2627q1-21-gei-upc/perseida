@@ -293,13 +293,13 @@ describe('FeedPostCard actions on a post (TG-860, task #910)', () => {
 
     expect(button('Edita')).toBeOnTheScreen();
     expect(button('Esborra')).toBeOnTheScreen();
-    expect(button('Més accions')).toBeNull();
+    expect(button('Denunciar')).toBeNull();
   });
 
   it('offers only the report on a post of someone else', async () => {
     await renderCard(makePost(1), { own: false });
 
-    expect(button('Més accions')).toBeOnTheScreen();
+    expect(button('Denunciar')).toBeOnTheScreen();
     expect(button('Edita')).toBeNull();
     expect(button('Esborra')).toBeNull();
   });
@@ -307,7 +307,7 @@ describe('FeedPostCard actions on a post (TG-860, task #910)', () => {
   it('offers no action while the owner is not known', async () => {
     await renderCard(makePost(1), { own: undefined });
 
-    expect(button('Més accions')).toBeNull();
+    expect(button('Denunciar')).toBeNull();
     expect(button('Edita')).toBeNull();
     expect(button('Esborra')).toBeNull();
   });

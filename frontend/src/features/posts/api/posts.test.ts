@@ -1,6 +1,18 @@
 import { EVENT_ID, makePost } from '../../../../__mocks__/posts';
 import { saveTokens } from '../../auth/tokenStorage';
 import { createPost, listEventPosts, updatePost } from './posts';
+import { File as ExpoFile } from 'expo-file-system';
+
+jest.mock('expo-file-system', () => ({
+  File: class MockExpoFile extends Blob {
+    uri: string;
+
+    constructor(uri: string) {
+      super(['jpeg'], { type: 'image/jpeg' });
+      this.uri = uri;
+    }
+  },
+}));
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -89,7 +101,7 @@ describe('createPost with an image (TG-96)', () => {
     expect(form.get('client_id')).toBe('client-1');
   });
 
-  it('TG-96 on a phone sends the photo as the file part React Native uploads by its uri', async () => {
+  it('TG-924 sends a phone photo as an Expo File Blob so Expo fetch accepts the multipart part', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(created());
     const append = jest.spyOn(FormData.prototype, 'append');
 
@@ -100,11 +112,9 @@ describe('createPost with an image (TG-96)', () => {
     });
 
     expect(append).toHaveBeenCalledWith('text', 'Saturn');
-    expect(append).toHaveBeenCalledWith('image', {
-      uri: 'file:///photo.jpg',
-      name: 'photo.jpg',
-      type: 'image/jpeg',
-    });
+    const imagePart = append.mock.calls.find(([name]) => name === 'image')?.[1];
+    expect(imagePart).toBeInstanceOf(ExpoFile);
+    expect((imagePart as ExpoFile).uri).toBe('file:///photo.jpg');
   });
 
   it('TG-96 without a photo still sends the text as JSON', async () => {

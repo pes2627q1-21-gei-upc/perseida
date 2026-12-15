@@ -181,3 +181,34 @@ describe('useReminderNavigation (TG-75 criterion: tap opens the event)', () => {
     expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 });
+
+describe('useReminderNavigation (TG-892: the other notices)', () => {
+  it.each([
+    [
+      'new_follower',
+      { type: 'new_follower', user_id: 'u-1' },
+      { pathname: '/users/[id]', params: { id: 'u-1' } },
+    ],
+    [
+      'photo_vote',
+      { type: 'photo_vote', event_id: EVENT_ID },
+      { pathname: '/map', params: { eventId: EVENT_ID } },
+    ],
+    ['daily_image', { type: 'daily_image', date: '2026-12-14' }, { pathname: '/apod' }],
+  ])('opens the screen of a tapped %s', async (type, data, route) => {
+    await renderHook(() => useReminderNavigation(true));
+
+    await act(async () => N.__emitResponse(reminderResponse(data, type)));
+
+    expect(mockRouter.navigate).toHaveBeenCalledWith(route);
+    expect(N.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens it also when the tap started the app', async () => {
+    N.__setLastResponse(reminderResponse({ type: 'new_follower', user_id: 'u-1' }, 'cold'));
+
+    await renderHook(() => useReminderNavigation(true));
+
+    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledTimes(1));
+  });
+});

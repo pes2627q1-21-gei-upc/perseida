@@ -360,6 +360,29 @@ docker compose logs -f api    # sigue los logs de la API con recarga en caliente
 docker compose down           # detiene los contenedores preservando los volúmenes de datos
 ```
 
+### Servicio de fotos E2E (TG-924)
+
+El Compose E2E usa su propio volumen desechable `e2e_media`: un servicio puntual `media-init` asigna el volumen vacío al uid `1001` de la API, que escribe en `/app/media`; el gateway monta el volumen en solo lectura en `/media` y sirve `/media/...`, como el proxy de producción. Nunca usa el volumen de producción `media_data`. Arranca el entorno a través del gateway:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+bash infra/scripts/test-e2e-media.sh
+docker compose -f infra/docker-compose.e2e.yml ps
+curl -i http://127.0.0.1:8000/api/health
+# Usa la ruta image_url que devuelve la API:
+curl -i http://127.0.0.1:8000/media/posts/<uuid>.jpg
+```
+
+La prueba de integración escribe un archivo de control con la API, comprueba que Nginx lo sirve y verifica que el montaje del gateway es de solo lectura. CI la ejecuta con los servicios E2E reales.
+
+Si la API acepta una publicación pero el gateway no sirve `/media/`, la publicación y la foto siguen en la base de datos y el volumen E2E; al restaurar la ruta, la misma foto vuelve a estar disponible sin republicar. Si se detiene el gateway también se pierde el acceso a la API en este Compose, así que para una prueba negativa desactiva solo la ruta estática de media y deja activo el proxy de la API. Al terminar, elimina los contenedores y volúmenes desechables E2E:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
+```
+
+Para un Android conectado por USB, usa `adb reverse tcp:8000 tcp:8000` y compila la app E2E con `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000`; los pasos completos para el Pixel están en [la guía E2E](../obsidian_vault/guies/proves-e2e.md).
+
 ## Limitaciones conocidas (asumidas en un proyecto académico)
 
 Sin escalado horizontal; el servidor es un punto único de fallo. Las únicas copias son las que hace el CD antes de migrar o de deshacer migraciones ([ADR-0035](../obsidian_vault/decisions/0035-copies-de-seguretat-de-postgresql-al-cd.md)), en la misma VM: no hay copias periódicas ni fuera del servidor.

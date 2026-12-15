@@ -1,4 +1,4 @@
-import { Bell, Compass, User } from 'phosphor-react-native';
+import { Bell, CaretRight, Compass, User } from 'phosphor-react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppError, errorMessage } from '../../../shared/errors';
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
-import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
+import { fontFamilies, readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
@@ -28,9 +28,9 @@ import { memberSinceDate } from '../memberSince';
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const theme = useTheme();
   const styles = createStyles(theme);
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const { data, dataUpdatedAt, isLoading, isError, error, refetch } = useUserProfile();
@@ -175,6 +175,8 @@ export function ProfileScreen() {
               {/* Only the badges already unlocked: progress and locked ones are in «Fites» (TG-861). */}
               <AchievementsSection withViewMore={false} />
 
+              <NotificationsCard />
+
               <View style={styles.logout}>
                 <QuietButton
                   label={t('feed.shortcuts.outingsTitle')}
@@ -189,18 +191,6 @@ export function ProfileScreen() {
                     </View>
                   }
                 />
-                <QuietButton
-                  label={t('notifications.profileButton')}
-                  onPress={() => router.push('/notification-preferences')}
-                  icon={
-                    <View
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    >
-                      <Bell size={theme.iconSizes.md} color={theme.colors.text.primary} />
-                    </View>
-                  }
-                />
                 <LogoutButton />
               </View>
             </>
@@ -208,6 +198,35 @@ export function ProfileScreen() {
         </View>
       </ScrollView>
     </SkyBackground>
+  );
+}
+
+/** The way to the notification preferences (TG-74), as one more card of the profile (TG-882). */
+function NotificationsCard() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const styles = createStyles(theme);
+  const router = useRouter();
+  const title = t('notifications.profileButton');
+
+  return (
+    <GlassPanel>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={() => router.push('/notification-preferences')}
+        style={({ pressed }) => [styles.cardRow, pressed && styles.cardPressed]}
+      >
+        {/* Decorative: the name above says where it leads. */}
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Bell size={theme.iconSizes.md} color={theme.colors.brand} />
+        </View>
+        <Text style={[styles.cardTitle, styles.cardText]}>{title}</Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <CaretRight size={theme.iconSizes.md} color={theme.colors.text.secondary} />
+        </View>
+      </Pressable>
+    </GlassPanel>
   );
 }
 
@@ -262,7 +281,7 @@ function createStyles({ colors, radii, spacing, typography }: Theme) {
 
   return StyleSheet.create({
     scroll: { alignItems: 'center', paddingHorizontal: spacing.md },
-    container: { width: '100%', maxWidth: breakpoints.phone, gap: spacing.md },
+    container: { width: '100%', maxWidth: readingMaxWidth, gap: spacing.md },
     screenTitle: {
       ...typography.headline,
       color: colors.text.primary,
@@ -313,6 +332,16 @@ function createStyles({ colors, radii, spacing, typography }: Theme) {
       textDecorationLine: 'underline',
     },
     logout: { ...centered, gap: spacing.sm, marginTop: spacing.sm },
+    cardRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: touch.min,
+      borderRadius: radii.sm,
+    },
+    cardPressed: { backgroundColor: colors.surface.onGlass },
+    cardText: { flex: 1 },
+    cardTitle: { ...typography.bodyStrong, color: colors.text.primary },
   });
 }
 // Stryker restore all

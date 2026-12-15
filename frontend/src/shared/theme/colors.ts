@@ -31,6 +31,8 @@ export interface ThemeColors {
   meteors: { head: string; tail: string }[];
   state: { success: string; warning: string; danger: string };
   focusRing: string;
+  /** A switch that is off: clearly lighter than on in `dia`; the thumb tells its state (TG-864). */
+  switchOff: { track: string; thumb: string };
   /**
    * The lake of the "Cel viu" scene: water, light, meadow around it and wild flowers.
    * Decorative: no text of the app sits on it without a glass layer, except the title and
@@ -103,6 +105,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#2A7419', warning: '#8A5A00', danger: '#B3261E' },
     focusRing: '#0B78B5',
+    switchOff: { track: '#C3D0E2', thumb: '#3A4F6E' },
     map: { background: '#020510', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#096AA3', '#075F94'],
@@ -147,6 +150,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#6FD65A', warning: '#F2B33D', danger: '#FF9A92' },
     focusRing: '#2EE6D6',
+    switchOff: { track: '#B4C6E6', thumb: '#1B2350' },
     map: { background: '#020510', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#096AA3', '#075F94'],
@@ -191,6 +195,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#6FD65A', warning: '#F2B33D', danger: '#FF9A92' },
     focusRing: '#2EE6D6',
+    switchOff: { track: '#B4C6E6', thumb: '#22305F' },
     map: { background: '#020510', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#096AA3', '#075F94'],
@@ -235,6 +240,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#FFB3A7', warning: '#FFB3A7', danger: '#FFB3A7' },
     focusRing: '#FF8A7A',
+    switchOff: { track: '#E08A7E', thumb: '#3A141A' },
     map: { background: '#14060A', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#FF6B5E', '#FF6B5E'],

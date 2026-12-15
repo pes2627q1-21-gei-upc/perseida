@@ -79,7 +79,7 @@ describe('MessageBubble, material (TG-469)', () => {
     const item = messageItem(false);
     await render(<MessageBubble item={item} />);
 
-    // Only the bubble: the round button «Més accions» next to it (TG-80) has its own gel.
+    // Only the bubble: the button «Denunciar» next to it (TG-80, TG-929) has its own look.
     const inBubble = within(screen.getByTestId(`chat-message-${item.key}`))
       .queryAllByTestId('gradient', { includeHiddenElements: true })
       .map((gradient) => gradient.props.stops);

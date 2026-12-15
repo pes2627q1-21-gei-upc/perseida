@@ -468,8 +468,6 @@
     "NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED": "Has triat una categoria més d'un cop.",
     "NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED": "Has triat una antelació més d'un cop.",
     "NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED": "Tria almenys quan t'avisem.",
-    "NOTIFICATION_PREFERENCE_LOCATION_INCOMPLETE": "Cal la ubicació i el radi alhora.",
-    "NOTIFICATION_PREFERENCE_RADIUS_OUT_OF_RANGE": "El radi ha d'estar entre 1 i 20.000 km.",
     "WEATHER_UNAVAILABLE": "Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona.",
     "ASTEROID_NOT_FOUND": "No hem trobat aquest asteroide.",
     "ASTEROID_DATA_UNAVAILABLE": "Ara no podem consultar els asteroides. Torna-ho a provar d'aquí a una estona.",
@@ -1090,7 +1088,7 @@
       "meteor_shower": "Pluja de meteors",
       "launch": "Llançaments"
     },
-    "categoriesTitle": "Què vols rebre",
+    "categoriesTitle": "En què vols rebre avisos",
     "denied": "Les notificacions estan desactivades. Activa-les als ajustos per no perdre't cap esdeveniment.",
     "dismiss": "Tanca",
     "leadTimes": {
@@ -1098,26 +1096,11 @@
       "1d": "1 dia abans",
       "7d": "7 dies abans"
     },
-    "leadTimesTitle": "Quan t'avisem",
+    "leadTimesTitle": "Quan t'avisem dels esdeveniments",
     "loadingLabel": "Carregant les preferències de notificació",
-    "noCategoriesHint": "Activa almenys una categoria per triar quan t'avisem.",
     "noLeadTimesHint": "Tria almenys quan t'avisem per poder desar.",
     "openSettings": "Obre els ajustos",
     "profileButton": "Notificacions",
-    "proximity": {
-      "title": "Prop meu",
-      "useLocation": "Fes servir la meva ubicació",
-      "saved": "Ubicació desada",
-      "clear": "Treu el filtre",
-      "radiusLabel": "Radi de distància",
-      "radius": {
-        "50": "50 km",
-        "100": "100 km",
-        "500": "500 km"
-      },
-      "denied": "No tenim permís per veure on ets. Si vols aquest filtre, activa la ubicació als ajustos del dispositiu. Pots desar les preferències igualment.",
-      "unavailable": "Ara mateix no podem saber on ets. Comprova que la ubicació del dispositiu estigui activada i torna-ho a provar."
-    },
     "reminders": {
       "channel": "Recordatoris d'esdeveniments",
       "channelDescription": "Avisos abans dels esdeveniments astronòmics que segueixes o que t'interessen."
@@ -1125,10 +1108,22 @@
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les preferències",
     "save": "Desa",
-    "saved": "Preferències desades",
     "saving": "Desant…",
     "title": "Notificacions",
-    "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu."
+    "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu.",
+    "switches": {
+      "events": "Esdeveniments",
+      "newFollowers": "Nous seguidors",
+      "photoVotes": "Vots a les teves fotos",
+      "dailyImage": "Imatge del dia",
+      "directMessages": "Missatges privats"
+    },
+    "leave": {
+      "title": "Vols sortir sense desar?",
+      "message": "Els canvis que has fet es perdran.",
+      "keep": "Continua editant",
+      "discard": "Surt sense desar"
+    }
   },
   "reports": {
     "dialog": {
@@ -1140,9 +1135,7 @@
       "title": "Denuncia aquest contingut"
     },
     "menu": {
-      "close": "Tanca el menú",
-      "report": "Denunciar",
-      "trigger": "Més accions"
+      "report": "Denunciar"
     },
     "sent": "Denúncia enviada. Gràcies."
   },

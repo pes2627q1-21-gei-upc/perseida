@@ -13,7 +13,8 @@ from app.infrastructure.auth.dependencies import get_auth_service
 from app.infrastructure.streaks.dependencies import get_streak_service
 from app.infrastructure.users.dependencies import get_user_service
 from tests.factories.apod import make_apod
-from tests.fakes.apod import FakeApodProvider
+from tests.fakes.apod import FakeApodProvider, FakeApodTranslator
+from tests.fakes.cache import FakeCache
 
 TODAY = date(2026, 10, 14)
 PAST = date(2026, 10, 1)
@@ -89,7 +90,36 @@ async def test_get_apod_with_date_returns_that_day(
 def test_openapi_documents_the_optional_date_parameter(app: FastAPI) -> None:
     operation = app.openapi()["paths"]["/api/apod"]["get"]
 
-    (parameter,) = operation["parameters"]
-    assert parameter["name"] == "date"
+    (parameter,) = (p for p in operation["parameters"] if p["name"] == "date")
     assert parameter["in"] == "query"
     assert parameter["required"] is False
+
+
+def test_tg869_openapi_documents_the_optional_language(app: FastAPI) -> None:
+    operation = app.openapi()["paths"]["/api/apod"]["get"]
+
+    (parameter,) = (p for p in operation["parameters"] if p["name"] == "lang")
+    assert parameter["in"] == "query"
+    assert parameter["required"] is False
+
+
+async def test_tg869_the_apod_comes_in_the_language_asked(
+    app: FastAPI, client: AsyncClient, provider: FakeApodProvider
+) -> None:
+    app.dependency_overrides[get_apod_service] = lambda: ApodService(
+        provider,
+        today=lambda: TODAY,
+        translator=FakeApodTranslator(),
+        cache=FakeCache(),
+    )
+
+    response = await client.get("/api/apod", params={"lang": "es"})
+
+    assert response.status_code == 200
+    assert response.json()["title"] == f"[es] {make_apod(TODAY).title}"
+
+
+async def test_tg869_an_unknown_language_is_a_422(client: AsyncClient) -> None:
+    response = await client.get("/api/apod", params={"lang": "fr"})
+
+    assert response.status_code == 422

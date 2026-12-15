@@ -29,7 +29,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 
 **arquitectura/**: [[visio-general]], [[arquitectura-fisica]], [[backend-hexagonal]], [[frontend]], [[model-de-domini]], [[serveis-externs]], [[contracte-spotwise]], [[contracte-esdeveniments]], [[contracte-quiz]], [[contracte-zones-recomanades]]
 
-**arquitectura/components/**: [[api]], [[postgres]], [[redis]], [[nginx-proxy-manager]], [[moderation]], [[chat]]
+**arquitectura/components/**: [[api]], [[postgres]], [[redis]], [[nginx-proxy-manager]], [[moderation]], [[chat]], [[libretranslate]]
 
 **decisions/**
 - [[0001-monorepo-quatre-directoris|ADR-0001 Monorepo]]
@@ -83,6 +83,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0049-revisio-humana-de-moderacio-i-estat-rebutjat|ADR-0049 Revisió humana de moderació i estat rebutjat]]
 - [[0050-interruptors-per-tipus-d-avis-sense-proximitat|ADR-0050 Interruptors per tipus d'avís sense proximitat]]
 - [[0051-avisos-socials-i-de-la-imatge-del-dia|ADR-0051 Avisos socials i de la imatge del dia]]
+- [[0052-traduccio-de-l-apod-amb-libretranslate|ADR-0052 Traducció de l'APOD amb LibreTranslate]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 
