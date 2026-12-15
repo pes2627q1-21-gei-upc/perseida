@@ -5,7 +5,13 @@ import type { ReactNode } from 'react';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { makeStory, STORY_EVENT_ID } from '../../../../__mocks__/stories';
 import { saveTokens } from '../../auth/tokenStorage';
-import { storyKeys, useCreateStory, useDeleteStory, useEventStories } from './useStories';
+import {
+  storyKeys,
+  useCreateStory,
+  useDeleteStory,
+  useEventStories,
+  useFeedStories,
+} from './useStories';
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -87,6 +93,51 @@ describe('useEventStories (TG-68 criterion 10)', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(methods).toHaveLength(1);
+  });
+});
+
+describe('useFeedStories (TG-948)', () => {
+  it('loads stories for every active event, retries transient failures and filters expired items', async () => {
+    const secondEventId = '01a1bd9a-0000-7000-8000-0000000000e2';
+    const firstStory = makeStory(1, { expires_at: new Date(Date.now() + 60_000).toISOString() });
+    const calls: string[] = [];
+    let firstEventAttempts = 0;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const path = new URL(request.url).pathname;
+      calls.push(path);
+      if (path === '/api/events/active') {
+        return jsonResponse([{ id: STORY_EVENT_ID }, { id: secondEventId }]);
+      }
+      if (path === `/api/events/${STORY_EVENT_ID}/stories`) {
+        firstEventAttempts += 1;
+        return firstEventAttempts === 1
+          ? problemResponse(503, 'SESSION_UNAVAILABLE')
+          : jsonResponse({ stories: [firstStory] });
+      }
+      if (path === `/api/events/${secondEventId}/stories`) {
+        return jsonResponse({ stories: [makeStory(2)] });
+      }
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    const { result } = await renderHook(() => useFeedStories(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current).toEqual([{ eventId: STORY_EVENT_ID, story: firstStory }]),
+    );
+    expect(firstEventAttempts).toBe(2);
+    expect(calls).toContain(`/api/events/${secondEventId}/stories`);
+    expect(result.current.map(({ story }) => story.id)).not.toContain(makeStory(2).id);
+  });
+
+  it('does not request stories when there are no active events', async () => {
+    const calls = mockFetch(() => jsonResponse([]));
+
+    const { result } = await renderHook(() => useFeedStories(), { wrapper });
+
+    await waitFor(() => expect(result.current).toEqual([]));
+    expect(calls).toEqual(['GET']);
   });
 });
 
