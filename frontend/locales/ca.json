@@ -790,6 +790,7 @@
       "placeholder": "Comparteix què observes al cel...",
       "eventLabel": "Vincula a un esdeveniment (opcional)",
       "noEvent": "Cap esdeveniment",
+      "noEventSelected": "Cap esdeveniment seleccionat",
       "published": "Publicació enviada."
     },
     "shortcuts": {
