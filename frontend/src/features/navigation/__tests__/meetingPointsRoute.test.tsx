@@ -85,7 +85,7 @@ describe('Meeting points route (TG-352, criterion 4)', () => {
     const role = Platform.OS === 'ios' ? 'button' : 'tab';
     expect(screen.getAllByRole(role).map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Inici',
-      'Agenda, Esdeveniments',
+      'Esdeveniments',
       'Xat',
       'Fites, Gamificació',
       'Perfil',

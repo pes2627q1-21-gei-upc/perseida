@@ -79,7 +79,7 @@ describe('Agenda tab and event sheet routes (TG-55)', () => {
     const role = Platform.OS === 'ios' ? 'button' : 'tab';
     expect(screen.getAllByRole(role).map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Inici',
-      'Agenda, Esdeveniments',
+      'Esdeveniments',
       'Xat',
       'Fites, Gamificació',
       'Perfil',

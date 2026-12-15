@@ -88,7 +88,7 @@ describe('MapStatus', () => {
 
     expect(screen.getByText("Cap d'aquests esdeveniments té una ubicació al mapa.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: "Veure l'Agenda" }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Veure els esdeveniments' }));
     expect(onShowAgenda).toHaveBeenCalledTimes(1);
   });
 });

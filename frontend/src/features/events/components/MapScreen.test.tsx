@@ -936,7 +936,7 @@ describe('Events map screen', () => {
     mockEventsApi({ upcoming: () => jsonResponse([lunarEvent]) });
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('button', { name: "Veure l'Agenda" }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Veure els esdeveniments' }));
 
     expect(mockRouter.push).toHaveBeenCalledWith('/events');
     expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
@@ -1255,7 +1255,7 @@ describe('Events map screen with outings (TG-646)', () => {
       await renderScreen();
 
       expect(await screen.findByLabelText(i18n.t('events.loading'))).toBeTruthy();
-      expect(screen.queryByRole('button', { name: "Veure l'Agenda" })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Veure els esdeveniments' })).toBeNull();
     });
   });
 
