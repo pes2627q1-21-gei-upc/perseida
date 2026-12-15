@@ -594,10 +594,6 @@
       "moreInfo": "Más información",
       "openHint": "Abre la ficha del evento",
       "start": "Inicio",
-      "outings": "Salidas de este evento",
-      "meetingPoints": "Puntos de encuentro",
-      "zones": "Zonas para observar",
-      "details": "Ficha técnica",
       "actionChat": "Chat",
       "actionCalendar": "Calendario",
       "actionZones": "Zonas",
@@ -605,7 +601,6 @@
       "actionDetails": "Ficha"
     },
     "calendar": {
-      "add": "Añadir al calendario",
       "preparing": "Preparando...",
       "retry": "Inténtalo de nuevo"
     },

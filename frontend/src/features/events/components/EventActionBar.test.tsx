@@ -147,8 +147,10 @@ describe('EventActionBar (TG-955)', () => {
   it('has no meeting points action: Outings covers it', async () => {
     await renderBar();
 
-    expect(screen.queryByText(i18n.t('events.sheet.meetingPoints'))).toBeNull();
-    expect(screen.queryByRole('button', { name: i18n.t('events.sheet.meetingPoints') })).toBeNull();
+    for (const name of ['Punts de trobada', 'Puntos de encuentro', 'Meeting points']) {
+      expect(screen.queryByText(name)).toBeNull();
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 
   it('puts an icon on every action, the Chats one of the navigation for the chat', async () => {

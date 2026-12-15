@@ -557,10 +557,25 @@ describe('EventSheet layout of the summary (TG-957)', () => {
       onShowDetails: jest.fn(),
     });
 
-    for (const key of ['outings', 'zones', 'details', 'meetingPoints']) {
-      expect(screen.queryByRole('button', { name: i18n.t(`events.sheet.${key}`) })).toBeNull();
+    for (const name of [
+      "Sortides d'aquest esdeveniment",
+      'Salidas de este evento',
+      'Outings for this event',
+      'Punts de trobada',
+      'Puntos de encuentro',
+      'Meeting points',
+      'Zones per observar',
+      'Zonas para observar',
+      'Places to observe',
+      'Fitxa tècnica',
+      'Ficha técnica',
+      'Technical sheet',
+      'Afegeix al calendari',
+      'Añadir al calendario',
+      'Add to calendar',
+    ]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    expect(screen.queryByRole('button', { name: i18n.t('events.calendar.add') })).toBeNull();
   });
 });
 

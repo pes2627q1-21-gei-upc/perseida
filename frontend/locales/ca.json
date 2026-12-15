@@ -594,10 +594,6 @@
       "moreInfo": "Més informació",
       "openHint": "Obre la fitxa de l'esdeveniment",
       "start": "Inici",
-      "outings": "Sortides d'aquest esdeveniment",
-      "meetingPoints": "Punts de trobada",
-      "zones": "Zones per observar",
-      "details": "Fitxa tècnica",
       "actionChat": "Chat",
       "actionCalendar": "Calendari",
       "actionZones": "Zones",
@@ -605,7 +601,6 @@
       "actionDetails": "Fitxa"
     },
     "calendar": {
-      "add": "Afegeix al calendari",
       "preparing": "Preparant...",
       "retry": "Torna-ho a provar"
     },
