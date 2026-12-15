@@ -28,6 +28,14 @@ describe('useEventSheetActions', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/meeting-points/event-1');
   });
 
+  it('opens the chat of the event (TG-955)', async () => {
+    const { result } = await renderHook(() => useEventSheetActions());
+
+    result.current.onShowChat('event-1');
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/chat/event-1');
+  });
+
   it('opens the zones recommended for the event', async () => {
     const { result } = await renderHook(() => useEventSheetActions());
 
