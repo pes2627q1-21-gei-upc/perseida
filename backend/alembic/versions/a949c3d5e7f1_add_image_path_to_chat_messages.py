@@ -19,6 +19,11 @@ _TABLES = (
     ("chat_messages", "text_length"),
     ("direct_messages", "text_not_empty"),
 )
+# Literal statements: the SQL safety test forbids building SQL from strings.
+_DELETE_PHOTO_ONLY = {
+    "chat_messages": "DELETE FROM chat_messages WHERE length(text) < 1",
+    "direct_messages": "DELETE FROM direct_messages WHERE length(text) < 1",
+}
 
 
 def upgrade() -> None:
@@ -34,7 +39,7 @@ def downgrade() -> None:
     # The files stay on the media volume. A message that was only a photo has no
     # text to keep, so it is removed to restore the old CHECK.
     for table, check in _TABLES:
-        op.execute(f"DELETE FROM {table} WHERE length(text) < 1")  # noqa: S608
+        op.execute(_DELETE_PHOTO_ONLY[table])
         op.drop_constraint(op.f(f"ck_{table}_{check}"), table, type_="check")
         op.create_check_constraint(check, table, "length(text) >= 1")
         op.drop_column(table, "image_path")
