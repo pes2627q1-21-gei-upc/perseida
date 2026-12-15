@@ -31,8 +31,7 @@ import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 import { UserName } from '../../profile/components/UserName';
-import { EventPosts } from '../../posts/components/EventPosts';
-import { EventStories } from '../../stories/components/EventStories';
+import { EventPostsStrip } from '../../posts/components/EventPostsStrip';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
 import {
@@ -40,7 +39,8 @@ import {
   useSubscriptionErrors,
   useToggleSubscription,
 } from '../hooks/useSubscriptions';
-import { AddToCalendarButton } from './AddToCalendarButton';
+import { EventActionBar } from './EventActionBar';
+import { EventHeroPhoto } from './EventHeroPhoto';
 import { EventOrb } from './EventOrb';
 import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
@@ -58,8 +58,8 @@ interface Props {
   onOpenOuting?: (outingId: string) => void;
   /** Opens the outings of the event. Without it the sheet has no button for them. */
   onShowOutings?: (eventId: string) => void;
-  /** Opens the meeting points of the event (TG-352). Without it the sheet has no button for them. */
-  onShowMeetingPoints?: (eventId: string) => void;
+  /** Opens the chat of the event. Without it the sheet has no button for it. */
+  onShowChat?: (eventId: string) => void;
   /** Opens the zones recommended to observe the event (TG-72). Without it the sheet has no button for them. */
   onShowZones?: (eventId: string) => void;
   /** Opens the technical sheet of the event (TG-55). Without it the sheet has no button for it. */
@@ -76,7 +76,7 @@ interface BodyProps {
   onOpenOuting?: (outingId: string) => void;
   onClose: () => void;
   onShowOutings?: (eventId: string) => void;
-  onShowMeetingPoints?: (eventId: string) => void;
+  onShowChat?: (eventId: string) => void;
   onShowZones?: (eventId: string) => void;
   onShowDetails?: (eventId: string) => void;
   /** Side panel only: the title, which takes the focus when the panel opens. */
@@ -211,7 +211,7 @@ function SheetBody({
   event,
   onClose,
   onShowOutings,
-  onShowMeetingPoints,
+  onShowChat,
   onShowZones,
   onShowDetails,
   titleRef,
@@ -222,11 +222,10 @@ function SheetBody({
   const { height } = useWindowDimensions();
   const { colors, spacing, typography } = theme;
   const source = safeHttpsUrl(event.source_url);
-  const active = event.status === 'active';
   const follow = useFollow(event);
   const header = (
     <View style={[styles.header, { gap: spacing.md }]}>
-      <EventOrb category={event.category} active={active} />
+      <EventOrb category={event.category} active={event.status === 'active'} />
       <View style={[styles.headerText, { gap: spacing.xs }]}>
         <Text
           ref={titleRef}
@@ -235,14 +234,6 @@ function SheetBody({
         >
           {event.title}
         </Text>
-        <Text style={[typography.caption, { color: colors.text.secondary }]}>
-          {t(`events.category.${event.category}`)}
-        </Text>
-        {active && (
-          <Text style={[typography.caption, { color: colors.text.primary }]}>
-            {t('events.status.active')}
-          </Text>
-        )}
       </View>
       <SubscriptionStar
         title={event.title}
@@ -265,6 +256,7 @@ function SheetBody({
           {!side && header}
           <SubscriptionError message={follow.error} />
           {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
+          <EventHeroPhoto eventId={event.id} />
           <View style={{ gap: spacing.xs }}>
             <DateRow
               label={t('events.sheet.start')}
@@ -274,11 +266,11 @@ function SheetBody({
               label={t('events.sheet.end')}
               value={formatEventDateTime(event.ends_at, i18n.language)}
             />
+            <Text style={[typography.caption, { color: colors.text.secondary }]}>
+              {formatEventWhere(event.location, t, i18n.language)}
+            </Text>
           </View>
           <Text style={[typography.body, { color: colors.text.primary }]}>{event.summary}</Text>
-          <Text style={[typography.caption, { color: colors.text.secondary }]}>
-            {formatEventWhere(event.location, t, i18n.language)}
-          </Text>
           {source && (
             <Pressable
               accessibilityRole="link"
@@ -293,38 +285,15 @@ function SheetBody({
               </Text>
             </Pressable>
           )}
-          <AddToCalendarButton eventId={event.id} />
-          {onShowOutings && (
-            <QuietButton
-              emphasized
-              label={t('events.sheet.outings')}
-              onPress={() => onShowOutings(event.id)}
-            />
-          )}
-          {onShowMeetingPoints && (
-            <QuietButton
-              emphasized
-              label={t('events.sheet.meetingPoints')}
-              onPress={() => onShowMeetingPoints(event.id)}
-            />
-          )}
-          {onShowZones && (
-            <QuietButton
-              emphasized
-              label={t('events.sheet.zones')}
-              onPress={() => onShowZones(event.id)}
-            />
-          )}
-          {onShowDetails && (
-            <QuietButton
-              emphasized
-              label={t('events.sheet.details')}
-              onPress={() => onShowDetails(event.id)}
-            />
-          )}
-          <EventStories eventId={event.id} />
-          <EventPosts eventId={event.id} />
+          <EventPostsStrip eventId={event.id} />
         </ScrollView>
+        <EventActionBar
+          eventId={event.id}
+          onShowChat={onShowChat}
+          onShowZones={onShowZones}
+          onShowOutings={onShowOutings}
+          onShowDetails={onShowDetails}
+        />
       </View>
     </GlassPanel>
   );
@@ -339,7 +308,7 @@ function OutingSheetBody({
   side = false,
 }: Omit<
   BodyProps,
-  'event' | 'outing' | 'onShowOutings' | 'onShowMeetingPoints' | 'onShowZones' | 'onShowDetails'
+  'event' | 'outing' | 'onShowOutings' | 'onShowChat' | 'onShowZones' | 'onShowDetails'
 > & {
   outing: Outing;
 }) {
@@ -418,7 +387,7 @@ function Body({
   event,
   outing,
   onOpenOuting,
-  onShowMeetingPoints,
+  onShowChat,
   onShowZones,
   onShowDetails,
   ...rest
@@ -428,7 +397,7 @@ function Body({
     <SheetBody
       key={event.id}
       event={event}
-      onShowMeetingPoints={onShowMeetingPoints}
+      onShowChat={onShowChat}
       onShowZones={onShowZones}
       onShowDetails={onShowDetails}
       {...rest}
@@ -442,7 +411,7 @@ function BottomSheet({
   outing,
   onClose,
   onShowOutings,
-  onShowMeetingPoints,
+  onShowChat,
   onShowZones,
   onShowDetails,
   onOpenOuting,
@@ -493,7 +462,7 @@ function BottomSheet({
           outing={outing}
           onClose={onClose}
           onShowOutings={onShowOutings}
-          onShowMeetingPoints={onShowMeetingPoints}
+          onShowChat={onShowChat}
           onShowZones={onShowZones}
           onShowDetails={onShowDetails}
           onOpenOuting={onOpenOuting}
@@ -514,7 +483,7 @@ function SidePanel({
   outing,
   onClose,
   onShowOutings,
-  onShowMeetingPoints,
+  onShowChat,
   onShowZones,
   onShowDetails,
   onOpenOuting,
@@ -583,7 +552,7 @@ function SidePanel({
         outing={outing}
         onClose={onClose}
         onShowOutings={onShowOutings}
-        onShowMeetingPoints={onShowMeetingPoints}
+        onShowChat={onShowChat}
         onShowZones={onShowZones}
         onShowDetails={onShowDetails}
         onOpenOuting={onOpenOuting}
@@ -608,7 +577,7 @@ export function EventSheet({
   outing = null,
   onClose,
   onShowOutings,
-  onShowMeetingPoints,
+  onShowChat,
   onShowZones,
   onShowDetails,
   onOpenOuting,
@@ -621,7 +590,7 @@ export function EventSheet({
     outing,
     onClose,
     onShowOutings,
-    onShowMeetingPoints,
+    onShowChat,
     onShowZones,
     onShowDetails,
     onOpenOuting,
