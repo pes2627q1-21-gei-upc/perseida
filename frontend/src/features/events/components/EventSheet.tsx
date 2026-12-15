@@ -31,7 +31,7 @@ import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 import { UserName } from '../../profile/components/UserName';
-import { EventPostsStrip } from '../../posts/components/EventPostsStrip';
+import { EventPhotoCarousel } from '../../posts/components/EventPhotoCarousel';
 import type { ClassifiedEvent } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
 import {
@@ -40,7 +40,6 @@ import {
   useToggleSubscription,
 } from '../hooks/useSubscriptions';
 import { EventActionBar } from './EventActionBar';
-import { EventHeroPhoto } from './EventHeroPhoto';
 import { EventOrb } from './EventOrb';
 import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
@@ -256,7 +255,7 @@ function SheetBody({
           {!side && header}
           <SubscriptionError message={follow.error} />
           {follow.unavailable && <SubscriptionsUnavailable subscriptions={follow.unavailable} />}
-          <EventHeroPhoto eventId={event.id} />
+          <EventPhotoCarousel eventId={event.id} />
           <View style={{ gap: spacing.xs }}>
             <DateRow
               label={t('events.sheet.start')}
@@ -285,7 +284,6 @@ function SheetBody({
               </Text>
             </Pressable>
           )}
-          <EventPostsStrip eventId={event.id} />
         </ScrollView>
         <EventActionBar
           eventId={event.id}
