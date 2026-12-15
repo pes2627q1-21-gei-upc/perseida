@@ -30,6 +30,9 @@ jest.mock('react-leaflet', () => {
     },
   };
 });
+jest.mock('leaflet', () => ({
+  divIcon: (options: Record<string, unknown>) => options,
+}));
 jest.mock('leaflet/dist/leaflet.css', () => ({}), { virtual: true });
 
 const LABEL = 'Mapa per triar el lloc';
