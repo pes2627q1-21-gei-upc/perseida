@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Trash } from 'phosphor-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { z } from 'zod';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
@@ -13,6 +13,7 @@ import { ConfirmDialog, GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { authorName } from '../authorName';
 import { useCreateComment, useDeleteComment, usePostComments } from '../hooks/useFeed';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { FeedModalShell } from './FeedModalShell';
 
 export const COMMENT_MAX_LENGTH = 500;
@@ -110,16 +111,40 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
     }
   });
 
+  // TG-940: the sheet closes by swipe down, by the accessible escape action and, on the web,
+  // by Escape. The close button is gone, so these three are the only ways out.
+  const swipe = useSwipeToDismiss(onClose);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
     <FeedModalShell
       title={t('feed.comments.title')}
       closeLabel={t('feed.comments.close')}
       onClose={onClose}
+      closeButton={false}
+      sheetProps={{
+        ...swipe.panHandlers,
+        testID: 'feed-comments-sheet',
+        accessibilityActions: [{ name: 'escape', label: t('feed.comments.close') }],
+        onAccessibilityAction: (event) => {
+          if (event.nativeEvent.actionName === 'escape') onClose();
+        },
+      }}
     >
       <ScrollView
+        testID="feed-comments-list"
         style={styles.list}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
+        onScroll={swipe.onScroll}
+        scrollEventThrottle={16}
       >
         {commentsQuery.isPending && <Text style={styles.status}>{t('feed.comments.loading')}</Text>}
 
