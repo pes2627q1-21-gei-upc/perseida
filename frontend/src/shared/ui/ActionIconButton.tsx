@@ -67,7 +67,18 @@ export function ActionIconButton({
       backgroundColor: pressed ? surface.onGlass : surface.glassSolid,
       opacity: busy ? 0.6 : 1,
     }),
-    label: { ...theme.typography.caption, fontSize: LABEL_SIZE, lineHeight: 14, color },
+    // On solid glass: the label is drawn outside the circle, over scenes (the sky of the dusk
+    // theme gives 2.33:1 to the text colour) that a card or a panel do not always cover.
+    label: {
+      ...theme.typography.caption,
+      fontSize: LABEL_SIZE,
+      lineHeight: 14,
+      color,
+      backgroundColor: surface.glassSolid,
+      borderRadius: theme.radii.sm,
+      paddingHorizontal: theme.spacing.xs,
+      overflow: 'hidden' as const,
+    },
   };
   // Stryker restore all
 
