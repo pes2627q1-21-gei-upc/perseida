@@ -8,7 +8,8 @@ import { useRouter } from 'expo-router';
 export function useEventSheetActions() {
   const router = useRouter();
   return {
-    onShowChat: (eventId: string) => router.push(`/chat/${eventId}`),
+    // `from` lets the room come back here: the chat tab keeps its own history (TG-964).
+    onShowChat: (eventId: string) => router.push(`/chat/${eventId}?from=summary`),
     onShowOutings: (eventId: string) => router.push({ pathname: '/outings', params: { eventId } }),
     onShowZones: (eventId: string) => router.push(`/zones/${eventId}`),
     onShowDetails: (eventId: string) => router.push(`/events/${eventId}`),
