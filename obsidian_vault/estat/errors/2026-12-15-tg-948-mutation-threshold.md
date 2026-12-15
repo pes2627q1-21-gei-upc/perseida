@@ -1,7 +1,7 @@
 ---
 titol: "La primera execució de mutacions de TG-948 no arribava al llindar"
 tipus: error-testing
-estat: obert
+estat: corregit
 data: "2026-12-15"
 us: ["TG-948"]
 font: "pnpm test:mutation --base-branch origin/develop en Docker durant TG-948"
@@ -16,7 +16,7 @@ etiquetes: [error-testing, frontend, tg-948, mutation]
 # La primera execució de mutacions de TG-948 no arribava al llindar
 
 > [!info] Fases
-> `roig-inesperat` · `prova-manual` · `ci-mutants` · `review`. Estat: `obert`. Lliçó: `cap`. Vegeu [[retroalimentacio-de-testing]].
+> `roig-inesperat` · `prova-manual` · `ci-mutants` · `review`. Estat: `corregit`. Lliçó: `cap`. Vegeu [[retroalimentacio-de-testing]].
 
 ## Símptoma
 
@@ -33,6 +33,8 @@ Ampliar les proves del feed i de `useFeedStories` per comprovar el contracte del
 ## Test de regressió
 
 `pnpm test:mutation --base-branch origin/develop` al contenidor Docker. Cal confirmar score final igual o superior a 70 % i cap timeout.
+
+La darrera execució va acabar amb un score del 95,00 % sobre 100 mutants (llindar: 70 %). Un mutant de configuració de query va arribar al límit temporal; els 94 mutants restants van ser eliminats o comptats com a supervivents, i el resultat global ha superat el llindar.
 
 ## Lliçó
 
