@@ -55,6 +55,19 @@ describe('ContentMenu (TG-80 criteri 1, TG-929)', () => {
     expect(screen.queryByTestId('confirm-dialog')).toBeNull();
   });
 
+  it('draws a flag icon with a small label, not the dots of the old menu', async () => {
+    await renderMenu();
+
+    const flags = screen.root!.queryAll(
+      (node) =>
+        typeof node.props.className === 'string' && node.props.className.startsWith('flag-'),
+    );
+    expect(flags.length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('gel-icon-button-icon')).toBeNull();
+    const fontSize = StyleSheet.flatten(screen.getByText('Denunciar').props.style)?.fontSize;
+    expect(fontSize).toBeLessThanOrEqual(12);
+  });
+
   it('the button is a touch target of at least 44 pt (WCAG 2.5.8)', async () => {
     await renderMenu();
 
