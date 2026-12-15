@@ -128,4 +128,11 @@ describe('FeedModalShell adaptive layout (TG-940)', () => {
 
     expect(modalAnimation()).toBe('none');
   });
+
+  it('does not nest two headings on the web: only the header carries the heading role', async () => {
+    mockScreen.wide = false;
+    await renderShell();
+
+    expect(screen.getByText('Comentaris').props.accessibilityRole).toBeUndefined();
+  });
 });
