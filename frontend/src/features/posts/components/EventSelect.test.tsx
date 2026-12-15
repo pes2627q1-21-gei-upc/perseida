@@ -2,10 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
 import '../../../shared/i18n';
+import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { EventSelect } from './EventSelect';
 
+jest.mock('../../../shared/a11y/moveFocusTo', () => ({ moveFocusTo: jest.fn() }));
+
 // TG-943: the «Vincular a un evento» dropdown of the new post modal (ca is the test language).
-const NONE_SELECTED = 'Cap esdeveniment seleccionat';
+const NONE_SELECTED = `${'Vincula a un esdeveniment (opcional)'}: Cap esdeveniment seleccionat`;
 const NO_EVENT = 'Cap esdeveniment';
 const GROUP = 'Vincula a un esdeveniment (opcional)';
 
@@ -19,7 +22,6 @@ const EVENTS = [
 ];
 
 const globals = globalThis as unknown as Record<string, unknown>;
-let listeners: { type: string; handler: (event: unknown) => void }[];
 const originalAdd = (globals.window as { addEventListener?: unknown })?.addEventListener;
 const originalRemove = (globals.window as { removeEventListener?: unknown })?.removeEventListener;
 
@@ -45,10 +47,6 @@ function trigger(name = NONE_SELECTED) {
   return screen.getByRole('button', { name });
 }
 
-beforeEach(() => {
-  listeners = [];
-});
-
 afterEach(() => {
   jest.restoreAllMocks();
   const win = globals.window as Record<string, unknown> | undefined;
@@ -69,10 +67,19 @@ describe('EventSelect (TG-943)', () => {
     expect(screen.queryByText('Eclipsi lunar')).toBeNull();
   });
 
+  it('TG-943 review: the closed button is named «label: choice», so the visible text is in the name (WCAG 2.5.3)', async () => {
+    await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+    expect(trigger().props.accessibilityLabel).toBe(
+      'Vincula a un esdeveniment (opcional): Cap esdeveniment seleccionat',
+    );
+    await screen.rerender(<EventSelect value="ev-1" onChange={jest.fn()} events={EVENTS} />);
+    expect(screen.getByRole('button', { name: `${GROUP}: Eclipsi lunar` })).toBeOnTheScreen();
+  });
+
   it('shows the title of the chosen event on the closed button', async () => {
     await render(<EventSelect value="ev-2" onChange={jest.fn()} events={EVENTS} />);
 
-    expect(screen.getByRole('button', { name: 'Pluja de Perseides' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: `${GROUP}: Pluja de Perseides` })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: NONE_SELECTED })).toBeNull();
   });
 
@@ -92,7 +99,7 @@ describe('EventSelect (TG-943)', () => {
 
   it('marks only the current choice as checked', async () => {
     await render(<EventSelect value="ev-1" onChange={jest.fn()} events={EVENTS} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Eclipsi lunar' }));
+    await fireEvent.press(screen.getByRole('button', { name: `${GROUP}: Eclipsi lunar` }));
 
     expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(1);
     expect(screen.getByRole('radio', { name: 'Eclipsi lunar', checked: true })).toBeOnTheScreen();
@@ -123,7 +130,7 @@ describe('EventSelect (TG-943)', () => {
   it('calls onChange with undefined when «no event» is picked, and closes the list', async () => {
     const onChange = jest.fn();
     await render(<EventSelect value="ev-1" onChange={onChange} events={EVENTS} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Eclipsi lunar' }));
+    await fireEvent.press(screen.getByRole('button', { name: `${GROUP}: Eclipsi lunar` }));
 
     await fireEvent.press(screen.getByRole('radio', { name: NO_EVENT }));
 
@@ -169,58 +176,164 @@ describe('EventSelect (TG-943)', () => {
     expect(style.maxHeight as number).toBeGreaterThan(0);
   });
 
-  describe('on the web', () => {
+  describe('Escape on the web (TG-943 review)', () => {
+    // A window and a document that dispatch like a browser: capture on the window first, then the
+    // document in bubbling, unless a handler stops the propagation.
+    type Handler = (event: unknown) => void;
+    let win: { cap: Handler[]; bub: Handler[] };
+    let doc: Handler[];
+
     beforeEach(() => {
       jest.replaceProperty(Platform, 'OS', 'web');
-      const win = globals.window as Record<string, unknown>;
-      win.addEventListener = jest.fn((type: string, handler: (e: unknown) => void) => {
-        listeners.push({ type, handler });
+      win = { cap: [], bub: [] };
+      doc = [];
+      const w = globals.window as Record<string, unknown>;
+      const isCapture = (o: unknown) =>
+        o === true || (o as { capture?: boolean } | undefined)?.capture === true;
+      w.addEventListener = jest.fn((type: string, handler: Handler, o?: unknown) => {
+        if (type === 'keyup') (isCapture(o) ? win.cap : win.bub).push(handler);
       });
-      win.removeEventListener = jest.fn((type: string, handler: unknown) => {
-        listeners = listeners.filter((l) => !(l.type === type && l.handler === handler));
+      w.removeEventListener = jest.fn((type: string, handler: Handler, o?: unknown) => {
+        const list = isCapture(o) ? win.cap : win.bub;
+        if (type === 'keyup')
+          list.splice(list.indexOf(handler) >>> 0, list.includes(handler) ? 1 : 0);
+      });
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        value: {
+          addEventListener: (type: string, handler: Handler) =>
+            type === 'keyup' && doc.push(handler),
+          removeEventListener: (type: string, handler: Handler) => {
+            if (type === 'keyup') doc = doc.filter((h) => h !== handler);
+          },
+        },
       });
     });
 
-    const key = (name: string) => {
-      const event = { key: name, preventDefault: jest.fn() };
-      listeners.filter((l) => l.type === 'keydown').forEach((l) => l.handler(event));
-      return event;
-    };
+    afterEach(() => Reflect.deleteProperty(globalThis, 'document'));
 
-    it('closes the open list on Escape and does not choose anything', async () => {
+    function keyup(name: string) {
+      let stopped = false;
+      const event = { key: name, stopPropagation: () => (stopped = true) };
+      win.cap.forEach((h) => h(event));
+      if (!stopped) doc.forEach((h) => h(event));
+      return { reachedDocument: !stopped };
+    }
+
+    it('closes only the list on Escape (capture keyup), stops it reaching the modal and chooses nothing', async () => {
       const onChange = jest.fn();
       await render(<EventSelect value={undefined} onChange={onChange} events={EVENTS} />);
       await fireEvent.press(trigger());
-      expect(group().props.accessibilityRole).toBe('radiogroup');
+      expect(win.cap).toHaveLength(1);
 
+      let result = { reachedDocument: true };
       await act(async () => {
-        key('Escape');
+        result = keyup('Escape');
       });
 
+      expect(result.reachedDocument).toBe(false);
       expect(screen.queryByLabelText(GROUP)).toBeNull();
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it('ignores other keys', async () => {
+    it('does not use keydown, nor the bubbling phase', async () => {
       await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
       await fireEvent.press(trigger());
 
+      const w = globals.window as { addEventListener: jest.Mock };
+      expect(w.addEventListener).not.toHaveBeenCalledWith(
+        'keydown',
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(w.addEventListener).toHaveBeenCalledWith('keyup', expect.any(Function), true);
+      expect(win.bub).toHaveLength(0);
+    });
+
+    it('ignores other keys: the list stays open and the key goes on to the document', async () => {
+      await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+      await fireEvent.press(trigger());
+
+      let result = { reachedDocument: false };
       await act(async () => {
-        key('Enter');
+        result = keyup('Enter');
       });
 
+      expect(result.reachedDocument).toBe(true);
       expect(group().props.accessibilityRole).toBe('radiogroup');
     });
 
-    it('listens for keys only while the list is open', async () => {
+    it('listens only while the list is open and removes the same capture listener on closing', async () => {
       await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
-      expect(listeners.filter((l) => l.type === 'keydown')).toHaveLength(0);
+      expect(win.cap).toHaveLength(0);
 
       await fireEvent.press(trigger());
-      expect(listeners.filter((l) => l.type === 'keydown').length).toBeGreaterThan(0);
+      const handler = win.cap[0];
+      expect(win.cap).toHaveLength(1);
 
       await fireEvent.press(trigger());
-      expect(listeners.filter((l) => l.type === 'keydown')).toHaveLength(0);
+      expect(win.cap).toHaveLength(0);
+      const w = globals.window as { removeEventListener: jest.Mock };
+      expect(w.removeEventListener).toHaveBeenCalledWith('keyup', handler, true);
+    });
+
+    it('with the list closed Escape is not stopped: it reaches the document', async () => {
+      await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+
+      expect(keyup('Escape').reachedDocument).toBe(true);
+    });
+
+    it('does not listen on native platforms', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+      await fireEvent.press(trigger());
+
+      expect(win.cap).toHaveLength(0);
+      expect(win.bub).toHaveLength(0);
+    });
+  });
+
+  describe('focus back to the button (TG-943 review)', () => {
+    beforeEach(() => jest.mocked(moveFocusTo).mockClear());
+
+    it('does not move the focus on the first render nor when opening', async () => {
+      await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+      expect(moveFocusTo).not.toHaveBeenCalled();
+
+      await fireEvent.press(trigger());
+      expect(moveFocusTo).not.toHaveBeenCalled();
+    });
+
+    it('moves the focus to the button when an option is chosen', async () => {
+      await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+      await fireEvent.press(trigger());
+
+      await fireEvent.press(screen.getByRole('radio', { name: 'Eclipsi lunar' }));
+
+      expect(moveFocusTo).toHaveBeenCalledTimes(1);
+      expect(moveFocusTo).toHaveBeenCalledWith(expect.objectContaining({}));
+    });
+
+    it('moves the focus to the button when it is pressed again to close', async () => {
+      await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+      await fireEvent.press(trigger());
+
+      await fireEvent.press(trigger());
+
+      expect(moveFocusTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not move the focus on the web, where the focus trap does it', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web');
+      const w = globals.window as Record<string, unknown>;
+      w.addEventListener = jest.fn();
+      w.removeEventListener = jest.fn();
+      await render(<EventSelect value={undefined} onChange={jest.fn()} events={EVENTS} />);
+      await fireEvent.press(trigger());
+
+      await fireEvent.press(trigger());
+
+      expect(moveFocusTo).not.toHaveBeenCalled();
     });
   });
 });
