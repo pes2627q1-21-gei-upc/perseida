@@ -191,6 +191,7 @@ export function HomeFeedScreen() {
 
         <FlatList
           accessibilityLabel={t('feed.list.label')}
+          style={styles.list}
           data={posts}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={listHeader}
@@ -253,6 +254,9 @@ function createStyles({ colors, spacing, typography }: Theme) {
       flex: 1,
       alignItems: 'center',
       paddingHorizontal: spacing.md,
+    },
+    list: {
+      width: '100%',
     },
     header: {
       width: '100%',
