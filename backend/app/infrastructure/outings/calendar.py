@@ -1,11 +1,13 @@
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from icalendar import Calendar, Event, vGeo
 
 from app.domain.outings.models import Outing
 
 PRODID = "-//Perseida//Outings//EN"
+# RFC 5545 §3.6.1: DTEND must be later than DTSTART. The same rule as the events.
+INSTANT_OUTING_DURATION = timedelta(hours=1)
 
 
 def _utc_now() -> datetime:
@@ -24,11 +26,16 @@ class IcalOutingCalendarRenderer:
 
     def render(self, outing: Outing) -> str:
         """Return ``outing`` as an iCalendar document with one VEVENT."""
+        start = outing.starts_at.astimezone(UTC)
+        end = outing.ends_at.astimezone(UTC)
+        if end == start:
+            end = start + INSTANT_OUTING_DURATION
+
         vevent = Event()
         vevent.add("UID", f"{outing.id}@perseida")
         vevent.add("DTSTAMP", self._now().astimezone(UTC))
-        vevent.add("DTSTART", outing.starts_at.astimezone(UTC))
-        vevent.add("DTEND", outing.ends_at.astimezone(UTC))
+        vevent.add("DTSTART", start)
+        vevent.add("DTEND", end)
         vevent.add("SUMMARY", outing.title)
         if outing.place is not None:
             parts = (outing.place.name, outing.place.address)
