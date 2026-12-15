@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, isAppError } from '../../../shared/errors';
 import { type Theme, useTheme } from '../../../shared/theme';
-import { ConfirmDialog, GelButton, QuietButton } from '../../../shared/ui';
+import { ActionIconButton, ConfirmDialog, GelButton, QuietButton } from '../../../shared/ui';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { authorName } from '../authorName';
 import { useCreateComment, useDeleteComment, usePostComments } from '../hooks/useFeed';
@@ -156,9 +156,10 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
               </Text>
               {isOwn && (
                 <View style={styles.commentActions}>
-                  <QuietButton
+                  <ActionIconButton
                     label={t('feed.comments.delete')}
-                    icon={<Trash size={theme.iconSizes.sm} color={theme.colors.text.secondary} />}
+                    tone="danger"
+                    icon={<Trash size={theme.iconSizes.sm} color={theme.colors.state.danger} />}
                     disabled={deleteComment.isPending}
                     onPress={() => setPendingDeleteId(comment.id)}
                   />
