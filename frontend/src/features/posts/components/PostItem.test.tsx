@@ -239,6 +239,7 @@ describe('PostItem, the focus goes back to the action after a confirmation or an
   let sendFocus: jest.SpyInstance;
   beforeEach(() => {
     sendFocus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    sendFocus.mockClear();
   });
 
   function focusedElement() {
