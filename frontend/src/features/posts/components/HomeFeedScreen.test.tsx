@@ -1,0 +1,385 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { BottomTabBarHeightContext } from 'expo-router/tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { apodImage, jsonResponse, problemResponse } from '../../../../__mocks__/apod';
+import { commentPage, EVENT_ID, makePost } from '../../../../__mocks__/posts';
+import { mockUserProfile } from '../../../../__mocks__/profile';
+import type { ServerFrame } from '../../../shared/realtime';
+import { saveTokens } from '../../auth/tokenStorage';
+import { HomeFeedScreen } from './HomeFeedScreen';
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
+// SecureStore is native: an in-memory store stands in for the device keychain.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+jest.mock('../../events/hooks/useEvents', () => ({
+  useMapEvents: () => ({ data: { active: [], upcoming: [], all: [] }, isLoading: false }),
+}));
+
+let mockSocketStatus = 'connecting';
+const mockSocket = {
+  listeners: new Set<(frame: ServerFrame) => void>(),
+  subscribePrivate: (listener: (frame: ServerFrame) => void) => {
+    mockSocket.listeners.add(listener);
+    return () => mockSocket.listeners.delete(listener);
+  },
+};
+jest.mock('../../../shared/realtime', () => ({
+  useSocket: () => ({
+    status: mockSocketStatus,
+    error: null,
+    reconnect: jest.fn(),
+    send: jest.fn(),
+    sendEphemeral: jest.fn(),
+    subscribe: jest.fn(() => () => undefined),
+    subscribePrivate: mockSocket.subscribePrivate,
+  }),
+}));
+jest.mock('../../auth/socketAuth', () => ({ socketAuth: {} }));
+
+const INITIAL_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
+const POST_1 = makePost(1, {
+  text: 'Primera publicació del feed',
+  event: { id: EVENT_ID, title: 'Perseids 2026' },
+  likes_count: 2,
+  liked_by_me: false,
+  comments_count: 1,
+});
+const POST_2 = makePost(2, { text: 'Segona publicació del feed' });
+
+let client: QueryClient;
+
+interface Call {
+  method: string;
+  url: URL;
+}
+
+function mockApi(
+  overrides: Partial<{
+    apod: () => Response | Promise<Response>;
+    posts: (url: URL) => Response | Promise<Response>;
+    like: () => Response | Promise<Response>;
+  }> = {},
+) {
+  const calls: Call[] = [];
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const url = new URL(request.url);
+    calls.push({ method: request.method, url });
+
+    if (url.pathname === '/api/apod') {
+      return overrides.apod ? overrides.apod() : jsonResponse(apodImage);
+    }
+    if (url.pathname === '/api/users/me') {
+      return jsonResponse(mockUserProfile);
+    }
+    if (url.pathname === '/api/posts' && request.method === 'GET') {
+      return overrides.posts
+        ? overrides.posts(url)
+        : jsonResponse({ items: [POST_1], next_cursor: null });
+    }
+    if (url.pathname.endsWith('/like')) {
+      return overrides.like
+        ? overrides.like()
+        : jsonResponse({ likes_count: 3, liked_by_me: true });
+    }
+    if (url.pathname.endsWith('/comments')) {
+      return jsonResponse(commentPage([]));
+    }
+    return jsonResponse(POST_1, 201);
+  });
+  return calls;
+}
+
+async function renderHome() {
+  return render(
+    <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
+      <BottomTabBarHeightContext.Provider value={64}>
+        <QueryClientProvider client={client}>
+          <HomeFeedScreen />
+        </QueryClientProvider>
+      </BottomTabBarHeightContext.Provider>
+    </SafeAreaProvider>,
+  );
+}
+
+beforeEach(async () => {
+  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  mockPush.mockReset();
+  mockSocket.listeners.clear();
+  mockSocketStatus = 'connecting';
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+});
+
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
+
+describe('HomeFeedScreen (TG-860)', () => {
+  it('replaces temporary home buttons with the feed, APOD card and compose button', async () => {
+    mockApi();
+    await renderHome();
+
+    expect(screen.getByTestId('home-screen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Perseida' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Nova publicació' })).toBeOnTheScreen();
+
+    // Temporary home shortcuts are gone from the home screen.
+    expect(screen.queryByRole('button', { name: "Mapa d'esdeveniments" })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pregunta del dia' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Les meves sortides' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /tanca la sessió/i })).toBeNull();
+
+    // APOD card is shown at the top and navigates to /apod when pressed.
+    expect(await screen.findByText(apodImage.title)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(apodImage.title));
+    expect(mockPush).toHaveBeenCalledWith('/apod');
+  });
+
+  it('lets a tap on a post button work while the keyboard of its edit form is open', async () => {
+    await renderHome();
+
+    const list = await screen.findByLabelText('Publicacions de la comunitat');
+    expect(list.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
+  it('keeps showing feed posts when the APOD request fails', async () => {
+    mockApi({ apod: () => problemResponse(503, 'APOD_UNAVAILABLE') });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    expect(screen.queryByText(apodImage.title)).toBeNull();
+  });
+
+  it('navigates to the linked event, toggles like, and opens comments and compose modals', async () => {
+    const calls = mockApi();
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+
+    // Open event from tag.
+    await fireEvent.press(screen.getByRole('button', { name: /Perseids 2026/ }));
+    expect(mockPush).toHaveBeenCalledWith(`/events/${EVENT_ID}`);
+
+    // Like post.
+    await fireEvent.press(screen.getByRole('button', { name: /Fes m'agrada/ }));
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.method === 'POST' && c.url.pathname === `/api/posts/${POST_1.id}/like`),
+      ).toBe(true),
+    );
+
+    // Open comments modal.
+    await fireEvent.press(screen.getByRole('button', { name: /Comentaris/ }));
+    expect(await screen.findByText('Comentaris')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
+
+    // Open new post modal.
+    await fireEvent.press(screen.getByRole('button', { name: 'Nova publicació' }));
+    expect(await screen.findByLabelText('La teva publicació')).toBeOnTheScreen();
+  });
+
+  it('loads the next page on scroll end and keeps loaded items on footer retry (TG-644)', async () => {
+    let page2Attempts = 0;
+    mockApi({
+      posts: (url) => {
+        if (url.searchParams.get('cursor') === 'c1') {
+          page2Attempts += 1;
+          if (page2Attempts <= 2) return problemResponse(503, 'INTERNAL_ERROR');
+          return jsonResponse({ items: [POST_2], next_cursor: null });
+        }
+        return jsonResponse({ items: [POST_1], next_cursor: 'c1' });
+      },
+    });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+
+    const list = screen.getByLabelText('Publicacions de la comunitat');
+    await fireEvent(list, 'endReached');
+
+    // First page remains visible while the footer offers a retry button.
+    const retry = await screen.findByRole('button', { name: 'Torna-ho a provar' });
+    expect(screen.getByText('Primera publicació del feed')).toBeOnTheScreen();
+
+    await fireEvent.press(retry);
+    expect(await screen.findByText('Segona publicació del feed')).toBeOnTheScreen();
+  });
+
+  it('shows the initial loading state while the feed is loading', async () => {
+    mockApi({ posts: () => new Promise<Response>(() => {}) });
+    await renderHome();
+
+    expect(screen.getByText('Carregant les publicacions...')).toBeOnTheScreen();
+  });
+
+  it('shows the empty state when there are no posts', async () => {
+    mockApi({ posts: () => jsonResponse({ items: [], next_cursor: null }) });
+    await renderHome();
+
+    expect(
+      await screen.findByText('Encara no hi ha publicacions. Comparteix la primera!'),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows an error state with retry when the initial load fails and recovers on retry', async () => {
+    let attempts = 0;
+    mockApi({
+      posts: () => {
+        attempts += 1;
+        if (attempts <= 2) return problemResponse(503, 'INTERNAL_ERROR');
+        return jsonResponse({ items: [POST_1], next_cursor: null });
+      },
+    });
+    await renderHome();
+
+    const retry = await screen.findByRole('button', { name: 'Torna-ho a provar' });
+    await fireEvent.press(retry);
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+  });
+
+  it('announces a translated error alert and rolls back when toggling a like fails', async () => {
+    mockApi({ like: () => problemResponse(429, 'RATE_LIMITED') });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /Fes m'agrada/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Hi ha molta activitat ara mateix. Espera una mica i torna-ho a provar.',
+    );
+    const likeButton = screen.getByRole('button', { name: /Fes m'agrada/ });
+    expect(likeButton.props['aria-pressed']).toBe(false);
+    expect(likeButton).toHaveTextContent(/2/);
+  });
+
+  it('hides the footer retry button when a next-page error is not retryable', async () => {
+    mockApi({
+      posts: (url) =>
+        url.searchParams.get('cursor') === 'c1'
+          ? problemResponse(400, 'INVALID_CURSOR')
+          : jsonResponse({ items: [POST_1], next_cursor: 'c1' }),
+    });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+    await fireEvent(screen.getByLabelText('Publicacions de la comunitat'), 'endReached');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "No s'han pogut carregar més resultats. Torna-ho a provar.",
+    );
+    expect(screen.getByText('Primera publicació del feed')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
+  });
+
+  it('exposes testID="home-apod" on the APOD card to keep the Maestro E2E flow working', async () => {
+    mockApi();
+    await renderHome();
+
+    const apodCard = await screen.findByTestId('home-apod');
+    expect(apodCard).toBeOnTheScreen();
+    await fireEvent.press(apodCard);
+    expect(mockPush).toHaveBeenCalledWith('/apod');
+  });
+
+  it('configures pull-to-refresh with the translated feed.refresh label and refetches the feed', async () => {
+    let reads = 0;
+    const calls = mockApi({
+      posts: () => {
+        reads += 1;
+        return jsonResponse({ items: [reads === 1 ? POST_1 : POST_2], next_cursor: null });
+      },
+    });
+    await renderHome();
+
+    expect(await screen.findByText('Primera publicació del feed')).toBeOnTheScreen();
+
+    const list = screen.getByLabelText('Publicacions de la comunitat');
+    const { refreshControl } = list.props;
+    expect(refreshControl).toBeDefined();
+    expect(
+      refreshControl.props.accessibilityLabel === 'Actualitza el feed' ||
+        refreshControl.props.title === 'Actualitza el feed',
+    ).toBe(true);
+
+    const feedCallsBefore = calls.filter(
+      (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+    ).length;
+
+    await act(async () => {
+      refreshControl.props.onRefresh();
+    });
+
+    expect(await screen.findByText('Segona publicació del feed')).toBeOnTheScreen();
+    const feedCallsAfter = calls.filter(
+      (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+    ).length;
+    expect(feedCallsAfter).toBeGreaterThan(feedCallsBefore);
+  });
+
+  it('subscribes the feed to post moderation verdicts and refetches when a post verdict arrives', async () => {
+    const pendingPost = makePost(1, {
+      author: { id: mockUserProfile.id, name: mockUserProfile.display_name },
+      text: 'Publicació pendent de moderació',
+      moderation_status: 'pending',
+    });
+    const approvedPost = { ...pendingPost, moderation_status: 'approved' as const };
+    let reads = 0;
+    const calls = mockApi({
+      posts: () => {
+        reads += 1;
+        return jsonResponse({
+          items: [reads === 1 ? pendingPost : approvedPost],
+          next_cursor: null,
+        });
+      },
+    });
+    await renderHome();
+
+    expect(await screen.findByText('Publicació pendent de moderació')).toBeOnTheScreen();
+    await waitFor(() => expect(mockSocket.listeners.size).toBeGreaterThan(0));
+
+    const feedCallsBefore = calls.filter(
+      (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+    ).length;
+
+    await act(async () => {
+      mockSocket.listeners.forEach((listener) =>
+        listener({
+          type: 'moderation.status',
+          payload: {
+            content_type: 'post',
+            content_id: pendingPost.id,
+            moderation_status: 'approved',
+          },
+        }),
+      );
+    });
+
+    await waitFor(() => {
+      const feedCallsAfter = calls.filter(
+        (c) => c.method === 'GET' && c.url.pathname === '/api/posts',
+      ).length;
+      expect(feedCallsAfter).toBeGreaterThan(feedCallsBefore);
+    });
+  });
+});

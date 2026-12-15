@@ -93,6 +93,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
 
   const submit = handleSubmit(async ({ text }) => {
     setSubmitError(undefined);
+    deleteComment.reset();
     try {
       await createComment.mutateAsync(text);
       reset({ text: '' });
@@ -196,6 +197,7 @@ function PostCommentsModalContent({ postId, currentUserId, onClose }: ContentPro
                 onChange(next);
                 clearErrors('text');
                 setSubmitError(undefined);
+                deleteComment.reset();
               }}
               onFocus={() => setFocused(true)}
               onBlur={() => {

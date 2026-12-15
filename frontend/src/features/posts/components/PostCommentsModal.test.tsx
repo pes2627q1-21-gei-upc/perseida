@@ -338,7 +338,7 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
   });
 
-  it('shows a translated error alert when deleting a comment fails', async () => {
+  it('shows a translated error alert when deleting a comment fails and clears it when typing', async () => {
     const ownComment = makeComment(1, {
       post_id: POST_ID,
       author: { id: OWN_USER_ID, name: 'Ana' },
@@ -359,6 +359,9 @@ describe('PostCommentsModal (TG-860)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Només qui ha escrit aquest comentari el pot esborrar.',
     );
+
+    await fireEvent.changeText(screen.getByLabelText('El teu comentari'), 'Nou intent');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('calls onClose on close button press and Modal onRequestClose', async () => {

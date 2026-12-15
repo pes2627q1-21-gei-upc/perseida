@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
-import { type Theme, useTheme } from '../../../shared/theme';
+import { fontFamilies, type Theme, useTheme } from '../../../shared/theme';
 import type { Apod } from '../../apod/api/getApodToday';
 import { formatApodDate } from '../../apod/formatApodDate';
 
 export interface ApodFeedCardProps {
   apod: Apod;
   onOpen: () => void;
+  testID?: string;
 }
 
 // Stryker disable next-line ArithmeticOperator: aspect ratio is purely visual
@@ -19,7 +20,7 @@ const PREVIEW_RATIO = 16 / 9;
  * Highlighted «Picture of the day» card pinned at the top of the general feed (TG-860).
  * Flat glass surface with a subtle brand border so it stands out without adding a BlurView per item.
  */
-export function ApodFeedCard({ apod, onOpen }: ApodFeedCardProps) {
+export function ApodFeedCard({ apod, onOpen, testID }: ApodFeedCardProps) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -28,6 +29,7 @@ export function ApodFeedCard({ apod, onOpen }: ApodFeedCardProps) {
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityHint={t('feed.apod.openHint')}
       onPress={onOpen}
@@ -99,8 +101,8 @@ function createStyles({ colors, radii, spacing, touch, typography }: Theme) {
     },
     badgeText: {
       ...typography.caption,
+      fontFamily: fontFamilies.sansSemiBold,
       color: colors.brand,
-      fontWeight: '600',
     },
     date: {
       ...typography.caption,

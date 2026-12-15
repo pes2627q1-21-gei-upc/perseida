@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ModerationNote } from '../../../shared/moderation/ModerationNote';
-import { type Theme, useTheme } from '../../../shared/theme';
+import { fontFamilies, type Theme, useTheme } from '../../../shared/theme';
 import { formatEventDateTime } from '../../events/formatEvent';
 import { UserName } from '../../profile/components/UserName';
 import type { Post } from '../api/posts';
@@ -218,8 +218,8 @@ function createStyles({ colors, radii, spacing, touch, typography }: Theme) {
     },
     eventTagText: {
       ...typography.caption,
+      fontFamily: fontFamilies.sansSemiBold,
       color: colors.brand,
-      fontWeight: '600',
     },
     body: {
       ...typography.body,
@@ -257,8 +257,8 @@ function createStyles({ colors, radii, spacing, touch, typography }: Theme) {
       color: colors.text.secondary,
     },
     likedCount: {
+      fontFamily: fontFamilies.sansSemiBold,
       color: colors.state.danger,
-      fontWeight: '600',
     },
   });
 }

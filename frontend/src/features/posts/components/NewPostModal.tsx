@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 
-import { type Theme, useTheme } from '../../../shared/theme';
+import { fontFamilies, type Theme, useTheme } from '../../../shared/theme';
 import { useMapEvents } from '../../events/hooks/useEvents';
 import { newClientId } from '../../offline/sendOrQueue';
 import { useCreateFeedPost } from '../hooks/useFeed';
@@ -178,8 +178,8 @@ function createStyles({ colors, radii, spacing, touch, typography }: Theme) {
       color: colors.text.primary,
     },
     chipTextSelected: {
+      fontFamily: fontFamilies.sansSemiBold,
       color: colors.brand,
-      fontWeight: '600',
     },
   });
 }

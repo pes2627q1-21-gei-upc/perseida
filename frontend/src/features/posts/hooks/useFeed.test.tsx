@@ -407,6 +407,41 @@ describe('useToggleLike', () => {
     expect(error).toBeInstanceOf(AppError);
     expect(readFeedItems()[0]).toMatchObject({ likes_count: 4, liked_by_me: false });
   });
+
+  it('rolls back only the failed post without altering sibling posts', async () => {
+    seedFeedCache([
+      makePost(1, { likes_count: 1, liked_by_me: true }),
+      makePost(2, { likes_count: 4, liked_by_me: false }),
+    ]);
+    mockFetch(() => problemResponse(500, 'INTERNAL_ERROR'));
+
+    const { result } = await renderHook(() => useToggleLike(), { wrapper });
+    let error: unknown;
+    await act(async () => {
+      error = await result.current
+        .mutateAsync({ postId: POST_2.id, currentlyLiked: false })
+        .catch((e: unknown) => e);
+    });
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(readFeedItems()[0]).toMatchObject({ id: POST_1.id, likes_count: 1, liked_by_me: true });
+    expect(readFeedItems()[1]).toMatchObject({ id: POST_2.id, likes_count: 4, liked_by_me: false });
+  });
+
+  it('handles an empty/undefined feed cache without throwing on rollback', async () => {
+    mockFetch(() => problemResponse(500, 'INTERNAL_ERROR'));
+
+    const { result } = await renderHook(() => useToggleLike(), { wrapper });
+    let error: unknown;
+    await act(async () => {
+      error = await result.current
+        .mutateAsync({ postId: POST_1.id, currentlyLiked: false })
+        .catch((e: unknown) => e);
+    });
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(client.getQueryData(feedKeys.feed())).toBeUndefined();
+  });
 });
 
 describe('usePostComments', () => {
