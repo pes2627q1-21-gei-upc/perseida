@@ -2,6 +2,7 @@ import { useColorScheme } from 'react-native';
 
 import { type ThemeColors, type ThemeName, colors } from './colors';
 import { blur, breakpoints, duration, iconSizes, radii, spacing, touch } from './layout';
+import { useThemeMode } from './themeMode';
 import { typography } from './typography';
 
 export interface Theme {
@@ -33,11 +34,12 @@ export function buildTheme(name: ThemeName): Theme {
 }
 
 /**
- * Current theme. For now it follows the system: light = `dia`, dark = `nit`.
- * The four modes (Clar, Fosc, Seguir sistema, Seguir Sol) and the red switch
- * belong to the settings screen and are not implemented yet.
+ * Current theme (TG-947): «Clar» is `dia`, «Fosc» is `nit` and «Sistema» (the default) follows
+ * the device. «Seguir Sol» and the red mode belong to another story.
  */
 export function useTheme(): Theme {
   const scheme = useColorScheme();
-  return buildTheme(scheme === 'dark' ? 'nit' : 'dia');
+  const mode = useThemeMode();
+  const dark = mode === 'system' ? scheme === 'dark' : mode === 'dark';
+  return buildTheme(dark ? 'nit' : 'dia');
 }
