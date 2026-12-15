@@ -25,6 +25,7 @@ import { LanguageMenu } from '../../language';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { memberSinceDate } from '../memberSince';
+import { ThemeModeCard } from './ThemeModeCard';
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation();
@@ -176,6 +177,8 @@ export function ProfileScreen() {
               <AchievementsSection withViewMore={false} />
 
               <NotificationsCard />
+
+              <ThemeModeCard />
 
               <View style={styles.logout}>
                 <QuietButton

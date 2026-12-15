@@ -946,6 +946,12 @@
     }
   },
   "profile": {
+    "theme": {
+      "title": "Tema",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Sistema"
+    },
     "language": {
       "ca": "Català",
       "en": "English",

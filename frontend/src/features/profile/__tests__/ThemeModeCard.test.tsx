@@ -25,24 +25,24 @@ afterEach(async () => {
 });
 
 describe('ThemeModeCard (TG-947)', () => {
-  it('is a radio group named «Tema» with Clar, Fosc and Sistema', () => {
-    render(<ThemeModeCard />);
+  it('is a radio group named «Tema» with Clar, Fosc and Sistema', async () => {
+    await render(<ThemeModeCard />);
 
-    expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Tema').props.accessibilityRole).toBe('radiogroup');
     expect(screen.getByRole('radio', { name: 'Clar' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Fosc' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Sistema' })).toBeOnTheScreen();
   });
 
-  it('starts on «Sistema» and tells the selected option by state, not only by colour', () => {
-    render(<ThemeModeCard />);
+  it('starts on «Sistema» and tells the selected option by state, not only by colour', async () => {
+    await render(<ThemeModeCard />);
 
     expect(screen.getByRole('radio', { name: 'Sistema' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Fosc' })).not.toBeChecked();
   });
 
   it('changes the app theme when an option is chosen', async () => {
-    render(
+    await render(
       <>
         <ThemeModeCard />
         <Probe />
@@ -56,8 +56,8 @@ describe('ThemeModeCard (TG-947)', () => {
     expect(screen.getByTestId('mode')).toHaveTextContent('dark');
   });
 
-  it('has touch targets of at least 44 points', () => {
-    render(<ThemeModeCard />);
+  it('has touch targets of at least 44 points', async () => {
+    await render(<ThemeModeCard />);
 
     expect(screen.getByRole('radio', { name: 'Clar' })).toHaveStyle({ minHeight: 48 });
   });
@@ -67,9 +67,9 @@ describe('ThemeModeCard (TG-947)', () => {
     ['en', 'Theme', 'Light', 'Dark', 'System'],
   ])('is translated to %s', async (lng, title, light, dark, system) => {
     await i18n.changeLanguage(lng);
-    render(<ThemeModeCard />);
+    await render(<ThemeModeCard />);
 
-    expect(screen.getByRole('radiogroup', { name: title })).toBeOnTheScreen();
+    expect(screen.getByLabelText(title).props.accessibilityRole).toBe('radiogroup');
     for (const name of [light, dark, system]) {
       expect(screen.getByRole('radio', { name })).toBeOnTheScreen();
     }

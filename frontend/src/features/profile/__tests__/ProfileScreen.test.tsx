@@ -114,13 +114,11 @@ describe('ProfileScreen theme selector (TG-947)', () => {
 
     await renderProfile();
 
-    const notifications = await screen.findByRole('button', { name: 'Notificacions' });
-    const theme = screen.getByRole('radiogroup', { name: 'Tema' });
-    const order = screen.root.findAll(
-      (node) => node === notifications.instance || node === theme.instance,
-    );
-    expect(order[0]).toBe(notifications.instance);
-    expect(order[1]).toBe(theme.instance);
+    await screen.findByRole('button', { name: 'Notificacions' });
+    expect(screen.getByLabelText('Tema').props.accessibilityRole).toBe('radiogroup');
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"Notificacions"')).toBeLessThan(tree.indexOf('"theme-mode-light"'));
+    expect(tree.indexOf('"theme-mode-light"')).toBeLessThan(tree.indexOf('logout-button'));
   });
 });
 
