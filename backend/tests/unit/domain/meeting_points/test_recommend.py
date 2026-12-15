@@ -214,8 +214,8 @@ def test_tg352_empty_input_gives_empty_output() -> None:
     assert recommend([], WATCH_PARTY) == []
 
 
-def test_tg352_c4_watch_party_on_the_spotwise_example_keeps_only_space_12() -> None:
-    assert recommend(EXAMPLE_SPACES, WATCH_PARTY) == [LIBRARY_12]
+def test_tg944_watch_party_recommendation_keeps_complete_examples() -> None:
+    assert _ids(recommend(EXAMPLE_SPACES, WATCH_PARTY)) == [12, 32, 33]
 
 
 def test_tg352_c4_study_on_the_spotwise_example_keeps_nothing() -> None:

@@ -1,10 +1,12 @@
 import 'leaflet/dist/leaflet.css';
 
-import { useEffect, useRef } from 'react';
+import { divIcon } from 'leaflet';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AttributionControl,
   MapContainer,
+  Marker,
   TileLayer,
   useMap,
   useMapEvents,
@@ -18,8 +20,10 @@ import {
   MAP_ATTRIBUTION_PREFIX,
   type MapCamera,
 } from '../../../shared/map/mapTiles';
-import { useTheme } from '../../../shared/theme';
+import { touch, useTheme } from '../../../shared/theme';
+import { useCalmMotion } from '../../../shared/ui/useCalmMotion';
 import type { LocationMapProps } from './LocationMap';
+import { selectedLocationMarkerCss, selectedLocationMarkerHtml } from './selectedLocationMarker';
 
 /** Reports the camera after every move, and moves the map when `start` changes. */
 function CameraBridge({
@@ -50,9 +54,25 @@ function CameraBridge({
  * map. Keyboard: the arrows move the map and +/- zoom it; the place is the centre, under the
  * reticle of the screen.
  */
-export function LocationMap({ start, label, onCameraChange }: LocationMapProps) {
+export function LocationMap({
+  start,
+  label,
+  onCameraChange,
+  selectedLocation = null,
+}: LocationMapProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const reduceMotion = useCalmMotion();
+  const selectedLocationIcon = useMemo(() => {
+    if (!selectedLocation) return undefined;
+    const markerCss = selectedLocationMarkerCss(colors, { reduceMotion });
+    return divIcon({
+      className: 'pm-location-marker',
+      html: `<style>${markerCss}</style>${selectedLocationMarkerHtml}`,
+      iconSize: [touch.min, touch.min],
+      iconAnchor: [touch.min / 2, touch.min * 0.8],
+    });
+  }, [colors, reduceMotion, selectedLocation]);
 
   return (
     <div role="region" aria-label={label} style={{ flex: 1, height: '100%', width: '100%' }}>
@@ -69,6 +89,14 @@ export function LocationMap({ start, label, onCameraChange }: LocationMapProps) 
           attribution={BASE_MAP_ATTRIBUTION}
           maxZoom={BASE_MAP_MAX_ZOOM}
         />
+        {selectedLocation && selectedLocationIcon ? (
+          <Marker
+            position={[selectedLocation.latitude, selectedLocation.longitude]}
+            icon={selectedLocationIcon}
+            interactive={false}
+            keyboard={false}
+          />
+        ) : null}
         <AttributionControl position="bottomright" prefix={MAP_ATTRIBUTION_PREFIX} />
         <ZoomControl
           position="bottomright"
