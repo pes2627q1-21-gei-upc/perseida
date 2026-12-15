@@ -97,6 +97,42 @@ describe('useEventStories (TG-68 criterion 10)', () => {
 });
 
 describe('useFeedStories (TG-948)', () => {
+  it('retries one transient story-list failure at most once', async () => {
+    let attempts = 0;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === '/api/events/active') return jsonResponse([{ id: STORY_EVENT_ID }]);
+      attempts += 1;
+      return problemResponse(503, 'SESSION_UNAVAILABLE');
+    });
+
+    renderHook(() => useFeedStories(), { wrapper });
+
+    await waitFor(() =>
+      expect(client.getQueryState(storyKeys.list(STORY_EVENT_ID))?.status).toBe('error'),
+    );
+    expect(attempts).toBe(2);
+  });
+
+  it('does not retry a non-transient story-list failure', async () => {
+    let attempts = 0;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === '/api/events/active') return jsonResponse([{ id: STORY_EVENT_ID }]);
+      attempts += 1;
+      return problemResponse(404, 'EVENT_NOT_FOUND');
+    });
+
+    renderHook(() => useFeedStories(), { wrapper });
+
+    await waitFor(() =>
+      expect(client.getQueryState(storyKeys.list(STORY_EVENT_ID))?.status).toBe('error'),
+    );
+    expect(attempts).toBe(1);
+  });
+
   it('limits concurrent story requests while retaining stories from every active event', async () => {
     const eventIds = Array.from(
       { length: 6 },

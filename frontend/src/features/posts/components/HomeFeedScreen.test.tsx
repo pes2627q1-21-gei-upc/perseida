@@ -176,7 +176,9 @@ describe('HomeFeedScreen (TG-860)', () => {
 
     await renderHome();
 
-    const storyButton = await screen.findByRole('button', { name: /Foto de Laia/ });
+    const storyButton = await screen.findByRole('button', {
+      name: 'Foto de Laia de l’esdeveniment, sense veure',
+    });
     const scroll = screen.getByTestId('feed-stories-scroll');
     const tray = screen.getByRole('header', { name: 'Fotos de les últimes 24 h' });
     const ring = screen.getByTestId(`story-ring-${makeStory(1).id}`, {
@@ -186,6 +188,9 @@ describe('HomeFeedScreen (TG-860)', () => {
       includeHiddenElements: true,
     });
     expect(tray).toBeOnTheScreen();
+    expect(storyButton.props.accessibilityLabel).toBe(
+      'Foto de Laia de l’esdeveniment, sense veure',
+    );
     expect(StyleSheet.flatten(scroll.parent!.props.style)).toMatchObject({ width: '100%' });
     expect(scroll.props.horizontal).toBe(true);
     expect(scroll.props.showsHorizontalScrollIndicator).toBe(false);
