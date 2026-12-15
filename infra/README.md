@@ -360,6 +360,26 @@ docker compose logs -f api    # follow API logs with hot-reload
 docker compose down           # stop containers preserving data volumes
 ```
 
+### E2E photo serving (TG-924)
+
+The E2E Compose stack uses its own disposable `e2e_media` volume: a one-shot `media-init` gives the empty volume to API uid `1001`, the API writes to `/app/media`, and the gateway mounts it read-only at `/media` and serves `/media/...` like the production proxy. It never uses the production `media_data` volume. Start the stack through the gateway:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+docker compose -f infra/docker-compose.e2e.yml ps
+curl -i http://127.0.0.1:8000/api/health
+# Use the image_url path returned by the API:
+curl -i http://127.0.0.1:8000/media/posts/<uuid>.jpg
+```
+
+If the API accepts a post but the gateway does not serve `/media/`, the post and photo remain in the E2E database and volume; restoring the media route makes the same photo available without reposting. Stopping the gateway also removes access to the API in this Compose stack, so a negative test should disable only the static media route while leaving the API proxy active. Remove all E2E containers and disposable volumes after testing:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
+```
+
+For a USB-connected Android device, use `adb reverse tcp:8000 tcp:8000` and build the E2E app with `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000`; the full Pixel steps are in [the E2E guide](../obsidian_vault/guies/proves-e2e.md).
+
 ## Known limitations (accepted for an academic project)
 
 No horizontal scaling; the server is a single point of failure. The only backups are those the CD makes before migrating or undoing migrations ([ADR-0035](../obsidian_vault/decisions/0035-copies-de-seguretat-de-postgresql-al-cd.md)), on the same VM: there are no periodic backups and none outside the server.

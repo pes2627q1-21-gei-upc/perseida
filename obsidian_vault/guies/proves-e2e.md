@@ -2,9 +2,9 @@
 titol: "Executar les proves E2E"
 tipus: guia
 estat: esborrany
-data: "2026-12-06"
-us: ["TG-361"]
-font: "Branques de treball de TG-361"
+data: "2026-12-15"
+us: ["TG-361", "TG-924"]
+font: "Branques de treball de TG-361; TG-924 (Compose E2E amb media per a Android)"
 etiquetes: [guia, testing, e2e]
 ---
 
@@ -78,6 +78,53 @@ Calen Docker Compose, Node 24, pnpm, JDK 17, l'SDK d'Android (plataforma 37, *bu
 6. En acabar: `docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans`.
 
 Dos detalls dels fluxos: l'Agenda té una llista curta amb filtres alts i la barra de pestanyes tapa l'última fila, per això s'usen dos *swipes* explícits abans de tocar-la; després, per tornar a «Meves» cal fer *scroll* cap amunt fins a veure les pestanyes.
+
+### Fotos de publicacions al Pixel 10 Pro (TG-924)
+
+El Compose E2E desa les imatges en el volum efímer `e2e_media`. El servei d'un sol ús `media-init` dona el volum buit a l'uid `1001` de l'API abans d'arrencar-la. El gateway el munta en només lectura i serveix `/media/...`; no fa servir `media_data` de producció. Aixequeu l'entorn a través del gateway:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+```
+
+Per provar un Pixel físic, compila un APK release E2E per a ARM64 (a Windows, fes-ho des de WSL o un entorn Linux per evitar les rutes natives llargues):
+
+```bash
+cd frontend
+pnpm install --frozen-lockfile
+export EXPO_PUBLIC_E2E_BUILD=true EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+NODE_ENV=development pnpm exec expo prebuild --platform android --clean
+cd android
+NODE_ENV=development ./gradlew --no-daemon assembleRelease -x lint -PreactNativeArchitectures=arm64-v8a
+cd ../..
+adb devices -l
+adb reverse tcp:8000 tcp:8000
+adb install -r frontend/android/app/build/outputs/apk/release/app-release.apk
+```
+
+La URL `127.0.0.1` és per a `adb reverse`: dins del Pixel apunta al port 8000 de l'ordinador. Obre l'app E2E i inicia sessió amb l'usuari de prova. Publica imatges sintètiques vertical, horitzontal i quadrada des de la galeria; comprova que es veuen al feed i als esdeveniments, mantenen orientació i proporció, caben a la targeta i no es retallen ni desborden. Tanca i torna a obrir les pantalles: les fotos han de continuar carregant-se des de `/media/`.
+
+El límit vigent de l'API és 5 MiB per fitxer; recodifica la imatge a un costat màxim de 2.048 px i rebutja les imatges de més de 60 megapíxels abans de descodificar-les. No hi ha un límit independent de proporció. La targeta `PostItem` manté `resizeMode="contain"` i un màxim de 320 px d'alçada: inclou una foto sintètica molt vertical per comprovar que no desborda el feed.
+
+Per comprovar el contrast sense fer servir dades de producció, publica primer amb el gateway aixecat i desa la publicació. Després desactiva temporalment només la ruta estàtica `/media/` d'`infra/e2e-nginx.conf`, mantenint el proxy de l'API actiu, i recrea el gateway. La publicació continua disponible però la petició de la foto falla; restaura la ruta i recrea el gateway: la mateixa foto ha de tornar a carregar sense republicar. Aturar tot el gateway també talla l'accés de l'app a l'API en aquest Compose.
+
+Abans de tocar «No bloquejar-se amb càrrega», consulta i apunta el valor actual amb `adb shell settings get global stay_on_while_plugged_in`. Si cal activar-ho per la sessió, restaura aquest valor en un bloc `finally` encara que falli una comprovació. En PowerShell:
+
+```powershell
+$previousStayAwake = (adb shell settings get global stay_on_while_plugged_in).Trim()
+try {
+    adb shell settings put global stay_on_while_plugged_in 2
+    # Executa aquí les comprovacions manuals.
+} finally {
+    adb shell settings put global stay_on_while_plugged_in $previousStayAwake
+}
+```
+
+En acabar, elimina només els serveis i volums E2E:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
+```
 
 ## Workflow de GitHub E2E mobile
 

@@ -2,9 +2,9 @@
 titol: "Component: nginx-proxy-manager"
 tipus: component
 estat: vigent
-data: "2026-12-09"
-us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77", "TG-55", "TG-819", "TG-66"]
-font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026); TG-96 i ADR-0044 (client_max_body_size, 03/12/2026); issue TG-819 i ADR-0045 (configuració avançada desplegada pel CD, 05/12/2026); TG-66, tasques #787 i #788 i decisions de Raquel (04/12/2026)"
+data: "2026-12-15"
+us: ["TG-85", "TG-37", "TG-89", "TG-96", "TG-38", "TG-63", "TG-351", "TG-643", "TG-51", "TG-343", "TG-77", "TG-55", "TG-819", "TG-66", "TG-924"]
+font: "infra/README.md, memòria §3.4.1, incepció 2 §6; infra/docker-compose.yml (TG-37, TG-89); infra/nginx-proxy-manager/rate-limit.conf (TG-351, tasca #477); review de la PR #83 (16/11/2026); review de la PR #100 (17/11/2026); TG-51 (19/11/2026); review de la PR #129 (20/11/2026); TG-343 (22/11/2026); infra/nginx-proxy-manager/http_top.conf i rate-limit.conf (TG-55, 02/12/2026); TG-96 i ADR-0044 (client_max_body_size, 03/12/2026); issue TG-819 i ADR-0045 (configuració avançada desplegada pel CD, 05/12/2026); TG-66, tasques #787 i #788 i decisions de Raquel (04/12/2026); infra/docker-compose.e2e.yml i infra/e2e-nginx.conf (TG-924, 15/12/2026)"
 etiquetes: [component, nginx-proxy-manager, proxy, tls]
 ---
 
@@ -28,6 +28,10 @@ Nginx Proxy Manager amb la imatge oficial `jc21/nginx-proxy-manager:2.12.3` fixa
 > A Virtech no hi ha els ports 80 i 443 públics: es publiquen el `8080` i el `8081` (`40430` i `40431` des de fora) i el certificat s'obté amb el repte DNS-01 de DuckDNS ([[0026-produccio-per-ports-nat-amb-duckdns-i-certificat-dns-01]]).
 
 Un sol *proxy host* cap a `api:8000` amb aquestes rutes: `/api/...` (API), `/api/ws` (WebSocket del xat), `/api/events` i `/api/events/...`, i `/api/asteroids/...` (API amb límit de peticions), `/media/`, `/admin/` i les pàgines públiques `/`, `/privacy` i `/terms` (els serveix el mateix NPM). Des de TG-96, `security-headers.conf` també fixa `client_max_body_size 6m` per al host: NPM deixa passar cossos de fins a 2.000 MB (el seu `nginx.conf`), i la pujada més gran que accepta l'API és una publicació amb una imatge de 5 MB ([[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044]]); ho prova `infra/scripts/test-upload-size.sh` al job `proxy` de la CI. Les imatges es desen a `media_data/posts/` i es serveixen a `/media/posts/...`. La configuració avançada es versiona a `infra/nginx-proxy-manager/` (`static.conf`, `websocket.conf`, `security-headers.conf`, `rate-limit.conf`) i la desplega el CD a `/data/nginx/custom/server_proxy.conf`, que NPM inclou al final del `server` del *proxy host*; la pestanya «Advanced» queda buida ([[0045-configuracio-avancada-de-npm-desplegada-pel-cd|ADR-0045]], TG-819). Els passos per recrear el host són a la secció «nginx-proxy-manager» del README d'`infra/`, perquè NPM desa els *proxy hosts* a la seva base de dades.
+
+### Gateway de l'entorn E2E (TG-924)
+
+`infra/docker-compose.e2e.yml` munta el volum efímer i separat `e2e_media` a `/app/media` per a l'API i a `/media:ro` per al gateway. El servei d'un sol ús `media-init` assigna el directori buit a l'uid 1001 de l'API abans d'arrencar-la, perquè Docker crea els volums buits com a root. `infra/e2e-nginx.conf` serveix `/media/...` amb `alias /media/` i les capçaleres de seguretat de la ruta de producció. El volum pertany al projecte Compose E2E i desapareix amb `docker compose -f infra/docker-compose.e2e.yml down --volumes`; no toca `media_data`. Perquè l'app pugui provar `/media/`, l'entorn s'ha d'aixecar amb el servei `gateway`. Si la ruta estàtica no existeix, l'API encara pot desar la publicació però la URL de la foto no respon; quan la ruta torna, el fitxer existent torna a estar accessible sense tornar a publicar.
 
 ## Configuració avançada desplegada pel CD (TG-819)
 
