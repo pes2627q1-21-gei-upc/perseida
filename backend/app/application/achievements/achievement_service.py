@@ -117,18 +117,36 @@ class AchievementService:
         totals: dict[AchievementKind, int] = (
             {} if self._totals is None else await self._totals.of(user_id)
         )
+
+        def value_of(achievement: Achievement) -> int:
+            return {
+                AchievementKind.STREAK_DAYS: streak,
+                AchievementKind.FOLLOWERS: counts.followers,
+                AchievementKind.FOLLOWING: counts.following,
+            }.get(achievement.kind, totals.get(achievement.kind, 0))
+
+        # TG-930: a goal the totals already reach but that was never written down
+        # (the user got there before TG-862, or the notice failed) is awarded now, so
+        # it is not left locked at full progress. Idempotent: only what is still
+        # locked is requested.
+        reached = {
+            achievement.id
+            for achievement in catalog
+            if achievement.id not in unlocked_at
+            and value_of(achievement) >= achievement.threshold
+        }
+        if reached:
+            await self._achievements.unlock(user_id, reached)
+            unlocked_at = await self._achievements.list_unlocked_at(user_id)
         items: list[AchievementProgress] = []
         category_order = list(AchievementCategory)
         for achievement in sorted(
             catalog, key=lambda a: (category_order.index(a.category), a.position)
         ):
             unlocked = achievement.id in unlocked_at
-            current_value = {
-                AchievementKind.STREAK_DAYS: streak,
-                AchievementKind.FOLLOWERS: counts.followers,
-                AchievementKind.FOLLOWING: counts.following,
-            }.get(achievement.kind, totals.get(achievement.kind, 0))
-            current, goal = progress(achievement, current_value, unlocked=unlocked)
+            current, goal = progress(
+                achievement, value_of(achievement), unlocked=unlocked
+            )
             items.append(
                 AchievementProgress(
                     achievement,
