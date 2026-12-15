@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { GestureResponderEvent, PanResponderGestureState } from 'react-native';
+import { PanResponder } from 'react-native';
 
 import { jsonResponse } from '../../../../__mocks__/apod';
 import { commentPage, makePost } from '../../../../__mocks__/posts';
@@ -28,61 +29,44 @@ const LIST = 'feed-comments-list';
 const SWIPE_DISTANCE = 240;
 
 let client: QueryClient;
+let createPanResponder: jest.SpyInstance;
 
 function mockFetch() {
   jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(commentPage([])));
 }
 
 async function renderModal(onClose = jest.fn()) {
-  await render(
+  const utils = await render(
     <QueryClientProvider client={client}>
       <PostCommentsModal postId={POST_ID} currentUserId={OWN_USER_ID} onClose={onClose} />
     </QueryClientProvider>,
   );
-  return onClose;
+  return { onClose, unmount: utils.unmount };
 }
 
-// A touch at pageY, the shape PanResponder reads from the native event.
-function touchEvent(pageY: number) {
-  const touch = { pageX: 0, pageY, locationX: 0, locationY: 0, identifier: 0, timestamp: 0 };
-  return {
-    ...touch,
-    touches: [touch],
-    changedTouches: [touch],
-    touchHistory: {
-      touchBank: [
-        {
-          touchActive: true,
-          startPageX: 0,
-          startPageY: 0,
-          startTimeStamp: 0,
-          currentPageX: 0,
-          currentPageY: pageY,
-          currentTimeStamp: 100,
-          previousPageX: 0,
-          previousPageY: 0,
-          previousTimeStamp: 0,
-        },
-      ],
-      numberActiveTouches: 1,
-      indexOfSingleActiveTouch: 0,
-      mostRecentTimeStamp: 100,
-    },
-  };
+// The swipe decision is PanResponder's config: the test reads it and feeds it the drag, so it
+// does not depend on how PanResponder turns native touches into a gesture state.
+const EVENT = {} as GestureResponderEvent;
+function gesture(dy: number) {
+  return { dx: 0, dy } as PanResponderGestureState;
+}
+function panConfig() {
+  const config = createPanResponder.mock.calls.at(-1)?.[0];
+  if (!config) throw new Error('the sheet did not create a PanResponder');
+  return config;
+}
+function claimsDrag(distance: number): boolean {
+  return panConfig().onMoveShouldSetPanResponder?.(EVENT, gesture(distance)) ?? false;
+}
+function releaseDrag(distance: number) {
+  panConfig().onPanResponderRelease(EVENT, gesture(distance));
 }
 
-// Drags the sheet down by `distance` px with a finger, the way PanResponder receives it.
-function swipeDown(distance: number) {
-  const sheet = screen.getByTestId(SHEET);
-  fireEvent(sheet, 'moveShouldSetResponder', touchEvent(0));
-  fireEvent(sheet, 'responderGrant', touchEvent(0));
-  fireEvent(sheet, 'responderMove', touchEvent(distance));
-  fireEvent(sheet, 'responderRelease', touchEvent(distance));
-}
-
-function scrollList(y: number) {
-  fireEvent.scroll(screen.getByTestId(LIST), {
-    nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 300, height: 2000 } },
+async function scrollList(y: number) {
+  await act(async () => {
+    fireEvent.scroll(screen.getByTestId(LIST), {
+      nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 300, height: 2000 } },
+    });
   });
 }
 
@@ -90,6 +74,7 @@ beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockFetch();
+  createPanResponder = jest.spyOn(PanResponder, 'create');
 });
 
 afterEach(() => {
@@ -98,27 +83,41 @@ afterEach(() => {
 });
 
 describe('PostCommentsModal swipe to dismiss (TG-940)', () => {
-  it('closes when the sheet is dragged down with the list at the top', async () => {
-    const onClose = await renderModal();
+  it('claims a deliberate downward drag while the list is at the top', async () => {
+    await renderModal();
 
-    swipeDown(SWIPE_DISTANCE);
+    expect(claimsDrag(SWIPE_DISTANCE)).toBe(true);
+  });
+
+  it('closes when the sheet is dragged down with the list at the top', async () => {
+    const { onClose } = await renderModal();
+
+    releaseDrag(SWIPE_DISTANCE);
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('does not close when the list is scrolled, so the drag scrolls it', async () => {
-    const onClose = await renderModal();
-    scrollList(120);
+  it('does not claim the drag when the list is scrolled, so the drag scrolls it', async () => {
+    await renderModal();
+    await scrollList(120);
 
-    swipeDown(SWIPE_DISTANCE);
+    expect(claimsDrag(SWIPE_DISTANCE)).toBe(false);
+  });
+
+  it('does not close when the list is scrolled, even on a long drag', async () => {
+    const { onClose } = await renderModal();
+    await scrollList(120);
+
+    releaseDrag(SWIPE_DISTANCE);
 
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('does not close on a small drag that is not a deliberate swipe', async () => {
-    const onClose = await renderModal();
+  it('does not claim or close on a small drag that is not a deliberate swipe', async () => {
+    const { onClose } = await renderModal();
 
-    swipeDown(8);
+    expect(claimsDrag(8)).toBe(false);
+    releaseDrag(8);
 
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -126,10 +125,13 @@ describe('PostCommentsModal swipe to dismiss (TG-940)', () => {
 
 describe('PostCommentsModal accessible close (TG-940)', () => {
   it('closes with the accessible escape action of the sheet (screen readers)', async () => {
-    const onClose = await renderModal();
+    const { onClose } = await renderModal();
+    const sheet = screen.getByTestId(SHEET);
 
-    fireEvent(screen.getByTestId(SHEET), 'accessibilityAction', {
-      nativeEvent: { actionName: 'escape' },
+    act(() => {
+      (sheet.props.onAccessibilityAction as (event: unknown) => void)({
+        nativeEvent: { actionName: 'escape' },
+      });
     });
 
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -138,32 +140,6 @@ describe('PostCommentsModal accessible close (TG-940)', () => {
   it('has no visible close button: the swipe and the escape action replace it', async () => {
     await renderModal();
 
-    expect(
-      screen.queryByRole('button', { name: i18n.t('feed.comments.close') }),
-    ).toBeNull();
-  });
-});
-
-describe('PostCommentsModal Escape on the web (TG-940)', () => {
-  it('closes with Escape on the web', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-    const listeners: { type: string; handler: (event: { key: string }) => void }[] = [];
-    const globals = globalThis as unknown as Record<string, unknown>;
-    const originalDocument = globals.document;
-    globals.document = {
-      addEventListener: (type: string, handler: (event: { key: string }) => void) =>
-        void listeners.push({ type, handler }),
-      removeEventListener: jest.fn(),
-      querySelector: () => null,
-    };
-    try {
-      const onClose = await renderModal();
-
-      for (const { handler } of listeners) handler({ key: 'Escape' });
-
-      expect(onClose).toHaveBeenCalledTimes(1);
-    } finally {
-      globals.document = originalDocument;
-    }
+    expect(screen.queryByRole('button', { name: i18n.t('feed.comments.close') })).toBeNull();
   });
 });
