@@ -52,6 +52,7 @@ ME = User.create(google_sub="google-123", email="ana@example.com", display_name=
 TOKEN = "secret-spotwise-token-123"
 WATCH_PARTY = {"profile": "watch_party", "lat": "41.40449", "lon": "2.17123"}
 
+
 async def _client(
     search: FakeSpaceSearch, me: User = ME
 ) -> AsyncIterator[tuple[AsyncClient, dict[str, str]]]:
