@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
+  excludedByConfig,
+  readMutatePatterns,
   changedRanges,
   fetchPrBaseRef,
   mutateTargets,
@@ -261,4 +263,28 @@ test('it does not call the API without a repository or a PR number', async () =>
   assert.equal(await fetchPrBaseRef({ repository: '', prNumber: 1, fetchImpl }), null);
   assert.equal(await fetchPrBaseRef({ repository: 'org/repo', prNumber: null, fetchImpl }), null);
   assert.equal(fetchImpl.calls.length, 0);
+});
+
+test('a file that matches a `!` pattern of the Stryker config is not mutated (TG-947)', () => {
+  const patterns = [
+    'src/**/*.{ts,tsx}',
+    '!src/**/*.d.ts',
+    '!src/shared/ui/**',
+    '!src/shared/theme/useTheme.ts',
+  ];
+
+  assert.equal(excludedByConfig('src/shared/ui/GlassPanel.tsx', patterns), true);
+  assert.equal(excludedByConfig('src/shared/theme/useTheme.ts', patterns), true);
+  assert.equal(excludedByConfig('src/shared/theme/themeStorage.ts', patterns), false);
+  assert.equal(excludedByConfig('src/features/chat/outbox.ts', patterns), false);
+});
+
+test('the real config keeps the theme render path out and still mutates the theme storage', () => {
+  const frontend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const patterns = readMutatePatterns(path.join(frontend, 'stryker.config.json'));
+
+  assert.equal(excludedByConfig('src/shared/theme/useTheme.ts', patterns), true);
+  assert.equal(excludedByConfig('src/shared/theme/themeMode.ts', patterns), true);
+  assert.equal(excludedByConfig('src/shared/theme/themeStorage.ts', patterns), false);
+  assert.equal(excludedByConfig('src/features/profile/components/ThemeModeCard.tsx', patterns), false);
 });
