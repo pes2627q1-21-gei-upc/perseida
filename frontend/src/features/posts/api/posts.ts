@@ -1,3 +1,5 @@
+import { File } from 'expo-file-system';
+
 import { api } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/schema';
 import { AppError } from '../../../shared/errors';
@@ -40,8 +42,10 @@ function imageForm(text: string, image: PostImage, clientId?: string): FormData 
   const form = new FormData();
   form.append('text', text);
   if (clientId) form.append('client_id', clientId);
-  const part = image.file ?? { uri: image.uri, name: image.name, type: image.type };
-  form.append('image', part as Blob);
+  // Expo's fetch accepts Blob parts, so wrap the native URI with Expo File instead of the
+  // legacy React Native { uri, name, type } object. On web the picker already gives a File.
+  const part = image.file ?? new File(image.uri);
+  form.append('image', part);
   return form;
 }
 
