@@ -44,6 +44,16 @@ def test_tg869_the_url_must_be_http_with_a_host(url: str) -> None:
         settings(libretranslate_url=url)
 
 
+def test_tg869_the_translator_gives_up_well_before_the_app(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The app waits 10 s (frontend/src/shared/config): a slow LibreTranslate must
+    # still leave time to answer in English (review of #329).
+    monkeypatch.delenv("LIBRETRANSLATE_TIMEOUT_SECONDS", raising=False)
+
+    assert settings().libretranslate_timeout_seconds == 4.0
+
+
 def test_tg869_the_timeout_must_be_positive() -> None:
     with pytest.raises(ValidationError):
         settings(libretranslate_timeout_seconds=0)
