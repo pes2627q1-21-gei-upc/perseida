@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { useTheme } from '../../../shared/theme';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
-import { authorName } from '../../posts/authorName';
-import { mediaUrl } from '../../posts/postImage';
 import type { Story } from '../api/stories';
 import { useSeenStories } from '../hooks/useSeenStories';
 import { useFeedStories } from '../hooks/useStories';
-import { BUBBLE_SIZE, StoryBubble } from './StoryBubble';
+import { StoryPhotoBubble } from './StoryPhotoBubble';
 import { StoryViewer } from './StoryViewer';
 
 interface OpenStory {
@@ -28,7 +26,6 @@ export function FeedStories() {
 }
 
 function ActiveStoryTray({ stories, title }: { stories: OpenStory[]; title: string }) {
-  const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const me = useCurrentUser();
   const { seen, markSeen } = useSeenStories(me.data?.id);
@@ -47,34 +44,15 @@ function ActiveStoryTray({ stories, title }: { stories: OpenStory[]; title: stri
         style={{ width: '100%' }}
         contentContainerStyle={{ gap: spacing.sm, padding: spacing.xs }}
       >
-        {stories.map(({ eventId, story }) => {
-          const author = authorName(story.author, t);
-          const reviewing = story.status !== 'approved';
-          const unseen = seen !== undefined && !seen.has(story.id);
-          let label = t('stories.row.photo', { author });
-          if (reviewing) label = t('stories.row.photoInReview', { label });
-          if (unseen) label = t('stories.row.photoUnseen', { label });
-
-          return (
-            <StoryBubble
-              key={story.id}
-              caption={reviewing ? t('stories.row.inReview') : author}
-              accessibilityLabel={label}
-              ring={unseen}
-              ringTestID={`story-ring-${story.id}`}
-              onPress={() => {
-                setOpen({ eventId, story });
-                void markSeen(story.id);
-              }}
-            >
-              <Image
-                testID={`story-image-${story.id}`}
-                source={{ uri: mediaUrl(story.image_url) }}
-                style={{ width: BUBBLE_SIZE, height: BUBBLE_SIZE }}
-              />
-            </StoryBubble>
-          );
-        })}
+        {stories.map(({ eventId, story }) => (
+          <StoryPhotoBubble
+            key={story.id}
+            story={story}
+            seen={seen}
+            markSeen={markSeen}
+            onOpen={(opened) => setOpen({ eventId, story: opened })}
+          />
+        ))}
       </ScrollView>
 
       {open && (

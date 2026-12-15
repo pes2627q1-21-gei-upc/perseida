@@ -10,12 +10,7 @@ describe('StoryPhotoBubble', () => {
     const markSeen = jest.fn();
 
     await render(
-      <StoryPhotoBubble
-        story={story}
-        seen={new Set()}
-        markSeen={markSeen}
-        onOpen={onOpen}
-      />,
+      <StoryPhotoBubble story={story} seen={new Set()} markSeen={markSeen} onOpen={onOpen} />,
     );
 
     const bubble = screen.getByRole('button', {
@@ -44,7 +39,9 @@ describe('StoryPhotoBubble', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Foto de Laia de l’esdeveniment' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Foto de Laia de l’esdeveniment' }),
+    ).toBeOnTheScreen();
     expect(screen.getByText('Laia')).toBeOnTheScreen();
   });
 });
