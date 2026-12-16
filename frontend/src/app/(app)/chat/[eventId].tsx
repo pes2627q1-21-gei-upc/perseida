@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { ChatRoomScreen } from '../../../features/chat/components/ChatRoomScreen';
+import { useOwnStack } from '../../../features/chat/hooks/useOwnStack';
 import { useVisit } from '../../../features/chat/hooks/useVisit';
 
 /**
@@ -11,6 +12,7 @@ import { useVisit } from '../../../features/chat/hooks/useVisit';
 export default function ChatRoomRoute() {
   const { eventId, from } = useLocalSearchParams<{ eventId: string; from?: string }>();
   const visit = useVisit();
+  useOwnStack(from === 'summary');
   return (
     <ChatRoomScreen
       key={`${eventId}:${visit}`}
