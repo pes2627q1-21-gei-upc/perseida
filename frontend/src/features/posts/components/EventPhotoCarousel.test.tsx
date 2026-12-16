@@ -346,13 +346,13 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
     const listFlex = () =>
       StyleSheet.flatten(screen.getByTestId('event-photo-carousel').props.style as never).flex;
 
-    it('gives the list no room (flex 0) and keeps the add button alone on the left', async () => {
+    it('gives the list no room (no flex, see the story test) and keeps the add button alone on the left', async () => {
       mockApi(() => page([]));
       await renderCarousel();
       await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
 
       expect(photoNames()).toEqual([]);
-      expect(listFlex()).toBe(0);
+      expect(listFlex()).toBeUndefined();
       const add = screen.getByRole('button', { name: ADD });
       const row = hostParent(screen.getByTestId('event-photo-carousel'))!;
       expect(hostParent(add)).toBe(row);
