@@ -34,6 +34,7 @@ function reasonErrorOf(error: unknown): ReasonError | null {
 
 /** Catalan elides «de» before a vowel or an «h»: «d'Eva», «de Pol». */
 const STARTS_WITH_VOWEL = /^[aeiouhàèéíïòóúü]/i;
+const MAX_SUSPEND_ACCESSIBLE_NAME_LENGTH = 24;
 
 /**
  * What an administrator can do to one account (TG-78 criteris 13 i 14): «Suspèn» (reason, then
@@ -85,6 +86,10 @@ export function UserActions({
   }, [dialog, settled, user.status]);
 
   const name = user.display_name?.trim() || t('admin.users.noName');
+  const suspendAccessibleName =
+    name.length <= MAX_SUSPEND_ACCESSIBLE_NAME_LENGTH
+      ? `${t('admin.users.actions.suspend')} ${name}`
+      : t('admin.users.actions.suspendUser');
 
   // Until we know who we are, «Suspèn» stays off: it could be our own row.
   let disabledReason: string | undefined;
@@ -162,7 +167,7 @@ export function UserActions({
           <QuietButton
             buttonRef={suspendButton}
             label={t('admin.users.actions.suspend')}
-            accessibilityLabel={`${t('admin.users.actions.suspend')} ${name}`}
+            accessibilityLabel={suspendAccessibleName}
             accessibilityHint={disabledReason}
             disabled={suspendDisabled}
             onPress={() => open('suspend')}

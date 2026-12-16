@@ -277,6 +277,7 @@
       },
       "actions": {
         "suspend": "Suspend",
+        "suspendUser": "Suspend user",
         "reactivate": "Reactivate",
         "disabled": {
           "self": "You cannot suspend yourself.",
