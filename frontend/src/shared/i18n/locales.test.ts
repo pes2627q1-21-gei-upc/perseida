@@ -79,6 +79,8 @@ describe('locales', () => {
         'zones.lightPollution.low',
         'zones.lightPollution.medium',
         'zones.lightPollution.high',
+        // TG-969: the event happens too far away to be seen from the position.
+        'zones.outOfSight',
       ].filter((key) => !keys.includes(key));
 
       expect(missing).toEqual([]);

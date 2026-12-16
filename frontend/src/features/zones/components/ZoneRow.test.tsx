@@ -87,6 +87,18 @@ describe('ZoneRow (TG-72)', () => {
     expect(shown).toMatch(percent(darkValley.cloud_coverage));
   });
 
+  // TG-969: the score weighs the sky of the zone, not whether the event can be seen from it.
+  it('leaves the score out, on screen and in its name, when asked to', async () => {
+    await render(<ZoneRow zone={darkValley} showScore={false} />);
+
+    const score = t('zones.row.score', { score: darkValley.recommendation_score });
+    expect(screen.queryByText(score)).toBeNull();
+    expect(readName(darkValley.name)).not.toContain(score);
+    // The rest of the reading stays.
+    expect(screen.getByText(darkValley.name)).toBeTruthy();
+    expect(readName(darkValley.name)).toMatch(percent(darkValley.cloud_coverage));
+  });
+
   it.each([
     ['low', darkValley],
     ['medium', hillTop],

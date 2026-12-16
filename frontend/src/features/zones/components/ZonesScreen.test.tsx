@@ -417,6 +417,45 @@ describe('ZonesScreen back button (TG-72)', () => {
   });
 });
 
+describe('ZonesScreen with an event that cannot be seen from the position (TG-969)', () => {
+  const score = i18n.t('zones.row.score', { score: darkValley.recommendation_score });
+
+  it('warns that the event cannot be seen from here and leaves the scores out', async () => {
+    // launchEvent happens at Cape Canaveral, thousands of kilometres from the device.
+    await renderScreen(launchEvent.id);
+
+    await screen.findByText(darkValley.name);
+    const warning = t('zones.outOfSight');
+    expect(warning).not.toBe('zones.outOfSight');
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(screen.queryByText(score)).toBeNull();
+    // The zones are still listed: their sky is still worth knowing.
+    expect(screen.getByText(hillTop.name)).toBeTruthy();
+  });
+
+  it('neither warns nor hides the scores for an event seen from anywhere', async () => {
+    await renderScreen(meteorShowerEvent.id);
+
+    await screen.findByText(darkValley.name);
+    expect(screen.queryByText(t('zones.outOfSight'))).toBeNull();
+    expect(screen.getByText(score)).toBeTruthy();
+  });
+
+  it('neither warns nor hides the scores for an event that happens nearby', async () => {
+    const nearby = {
+      ...launchEvent,
+      id: 'nearby-launch',
+      location: { latitude: DEVICE.latitude + 0.5, longitude: DEVICE.longitude },
+    };
+    upcomingEvents = () => jsonResponse([nearby]);
+    await renderScreen(nearby.id);
+
+    await screen.findByText(darkValley.name);
+    expect(screen.queryByText(t('zones.outOfSight'))).toBeNull();
+    expect(screen.getByText(score)).toBeTruthy();
+  });
+});
+
 describe('ZonesScreen time of the forecast (TG-72)', () => {
   /** After launchEvent and meteorShowerEvent start, before lunarEvent starts, within 15 days. */
   const NOW = new Date('2026-11-10T12:00:00Z');
