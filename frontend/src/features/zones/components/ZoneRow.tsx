@@ -8,6 +8,8 @@ import type { RecommendedZone } from '../api/recommendedZones';
 
 interface Props {
   zone: RecommendedZone;
+  /** False leaves the score out (TG-969): it weighs the sky, not whether the event is seen. */
+  showScore?: boolean;
 }
 
 /**
@@ -15,7 +17,7 @@ interface Props {
  * text (the light pollution as a word, not only a colour). Read as a single item that says all
  * of it; it only informs, so it is not pressable. It goes on glass.
  */
-export function ZoneRow({ zone }: Props) {
+export function ZoneRow({ zone, showScore = true }: Props) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { colors, iconSizes } = theme;
@@ -25,7 +27,9 @@ export function ZoneRow({ zone }: Props) {
   const clouds = t('zones.row.cloudCoverage', { percent: zone.cloud_coverage });
   const pollutionTitle = t('zones.row.lightPollution');
   const pollution = t(`zones.lightPollution.${zone.light_pollution}`);
-  const label = [zone.name, distance, score, clouds, `${pollutionTitle}: ${pollution}`].join(', ');
+  const label = [zone.name, distance, showScore && score, clouds, `${pollutionTitle}: ${pollution}`]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <View accessible accessibilityLabel={label} style={styles.row}>
@@ -37,12 +41,14 @@ export function ZoneRow({ zone }: Props) {
         <Text style={styles.name}>{zone.name}</Text>
         <Text style={styles.detail}>{distance}</Text>
         <View style={styles.line}>
-          <View style={styles.item}>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Star size={iconSizes.sm} color={colors.text.secondary} />
+          {showScore && (
+            <View style={styles.item}>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Star size={iconSizes.sm} color={colors.text.secondary} />
+              </View>
+              <Text style={styles.detail}>{score}</Text>
             </View>
-            <Text style={styles.detail}>{score}</Text>
-          </View>
+          )}
           <View style={styles.item}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Cloud size={iconSizes.sm} color={colors.text.secondary} />

@@ -913,7 +913,8 @@
       "low": "Low",
       "medium": "Medium",
       "high": "High"
-    }
+    },
+    "outOfSight": "This event happens too far away to be seen from here. These are the skies of the nearby zones, without a score."
   },
   "meetingPoints": {
     "title": "Meeting points",

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
-import { AppState, type AppStateStatus, StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, type AppStateStatus, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -12,6 +12,7 @@ import { errorMessage } from '../../../shared/errors';
 import i18n from '../../../shared/i18n';
 import { buildTheme } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
+import { eventKeys } from '../../events/hooks/useEvents';
 import { ZonesScreen } from './ZonesScreen';
 
 const mockRouter = {
@@ -414,6 +415,90 @@ describe('ZonesScreen back button (TG-72)', () => {
 
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
     expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+});
+
+describe('ZonesScreen with an event that cannot be seen from the position (TG-969)', () => {
+  const score = i18n.t('zones.row.score', { score: darkValley.recommendation_score });
+
+  it('warns that the event cannot be seen from here and leaves the scores out', async () => {
+    // launchEvent happens at Cape Canaveral, thousands of kilometres from the device.
+    await renderScreen(launchEvent.id);
+
+    await screen.findByText(darkValley.name);
+    const warning = t('zones.outOfSight');
+    expect(warning).not.toBe('zones.outOfSight');
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(screen.queryByText(score)).toBeNull();
+    // The zones are still listed: their sky is still worth knowing.
+    expect(screen.getByText(hillTop.name)).toBeTruthy();
+  });
+
+  it('says the warning to screen readers once: a live region, and announced on iOS', async () => {
+    // jest-expo runs as iOS, where the message is announced explicitly.
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderScreen(launchEvent.id);
+
+    await screen.findByText(darkValley.name);
+    const warning = t('zones.outOfSight');
+    expect(screen.getByText(warning)).toHaveProp('accessibilityLiveRegion', 'polite');
+    expect(announce.mock.calls.filter(([message]) => message === warning)).toHaveLength(1);
+  });
+
+  // Review of the PR #356: an event beyond the 30 days of the map, opened from its summary.
+  describe('with an event that is only in the cache of its summary', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const later = {
+      ...launchEvent,
+      id: 'launch-in-45-days',
+      title: 'Launch in 45 days',
+      starts_at: new Date(Date.now() + 45 * DAY_MS).toISOString(),
+      ends_at: new Date(Date.now() + 45 * DAY_MS).toISOString(),
+      status: 'upcoming',
+    };
+
+    beforeEach(() => {
+      client.setQueryData(eventKeys.summary(later.id), later);
+    });
+
+    it('still warns and leaves the scores out', async () => {
+      await renderScreen(later.id);
+
+      await screen.findByText(darkValley.name);
+      expect(screen.getByText(t('zones.outOfSight'))).toBeTruthy();
+      expect(screen.queryByText(score)).toBeNull();
+    });
+
+    it('names the event and asks for the forecast at its start', async () => {
+      await renderScreen(later.id);
+
+      await screen.findByText(darkValley.name);
+      expect(screen.getByText(later.title)).toBeTruthy();
+      expect(zoneRequests()).toHaveLength(1);
+      expect(zoneRequests()[0].get('at')).toBe(later.starts_at);
+    });
+  });
+
+  it('neither warns nor hides the scores for an event seen from anywhere', async () => {
+    await renderScreen(meteorShowerEvent.id);
+
+    await screen.findByText(darkValley.name);
+    expect(screen.queryByText(t('zones.outOfSight'))).toBeNull();
+    expect(screen.getByText(score)).toBeTruthy();
+  });
+
+  it('neither warns nor hides the scores for an event that happens nearby', async () => {
+    const nearby = {
+      ...launchEvent,
+      id: 'nearby-launch',
+      location: { latitude: DEVICE.latitude + 0.5, longitude: DEVICE.longitude },
+    };
+    upcomingEvents = () => jsonResponse([nearby]);
+    await renderScreen(nearby.id);
+
+    await screen.findByText(darkValley.name);
+    expect(screen.queryByText(t('zones.outOfSight'))).toBeNull();
+    expect(screen.getByText(score)).toBeTruthy();
   });
 });
 
