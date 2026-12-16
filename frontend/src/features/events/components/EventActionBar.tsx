@@ -54,7 +54,9 @@ function Action({ label, busy, onPress, icon }: ActionProps) {
           }}
         >
           {icon(iconSizes.md, colors.text.primary)}
-          <Text style={[typography.caption, { color: colors.text.primary }]}>{label}</Text>
+          <Text style={[typography.caption, { color: colors.text.primary, textAlign: 'center' }]}>
+            {label}
+          </Text>
         </View>
       )}
     </Pressable>

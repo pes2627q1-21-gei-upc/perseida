@@ -416,3 +416,14 @@ describe('EventActionBar (TG-955)', () => {
     });
   });
 });
+
+// Regression (TG-968): a label that wraps stuck to the left of its button.
+describe('EventActionBar: wrapped label (TG-968)', () => {
+  it('centres its label', async () => {
+    await renderBar();
+
+    expect(StyleSheet.flatten(screen.getByText(label.calendar()).props.style).textAlign).toBe(
+      'center',
+    );
+  });
+});

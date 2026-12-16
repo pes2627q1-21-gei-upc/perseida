@@ -265,3 +265,14 @@ describe('QuietButton in a bar of actions (TG-868)', () => {
     expect(screen.getByText('Esborra')).toHaveStyle({ color: colors.dia.state.danger });
   });
 });
+
+// Regression (TG-968): a label that wraps stuck to the left of its button.
+describe('QuietButton: wrapped label (TG-968)', () => {
+  it('centres its label', async () => {
+    await render(<QuietButton label="Tanca la sessió" onPress={jest.fn()} />);
+
+    expect(StyleSheet.flatten(screen.getByText('Tanca la sessió').props.style).textAlign).toBe(
+      'center',
+    );
+  });
+});

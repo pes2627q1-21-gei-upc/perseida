@@ -90,7 +90,9 @@ export function GelButton({
             ]}
           >
             {icon}
-            <Text style={[theme.typography.bodyStrong, { color: gel.text }]}>{label}</Text>
+            <Text style={[theme.typography.bodyStrong, { color: gel.text, textAlign: 'center' }]}>
+              {label}
+            </Text>
           </View>
         </>
       )}

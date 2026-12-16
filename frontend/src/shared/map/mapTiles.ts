@@ -21,6 +21,17 @@ export const MAP_ATTRIBUTION_PREFIX = `<a href="https://leafletjs.com/" ${NEW_TA
 export const WORLD_CENTER: [number, number] = [20, 0];
 export const WORLD_ZOOM = 2;
 
+/**
+ * The world as the base map draws it (TG-966): Web Mercator stops at 85.0511° north and south,
+ * and the longitude is free because the world repeats sideways. The map never pans past it and
+ * never zooms out below the zoom where it fills the map's height, so no black band shows above
+ * or below the world.
+ */
+export const WORLD_BOUNDS: [[number, number], [number, number]] = [
+  [-85.0511287798, -1e6],
+  [85.0511287798, 1e6],
+];
+
 /** How the map fits the markers: room for the orbs at the edges, and never closer than a region. */
 export const FIT_BOUNDS_OPTIONS = { padding: [40, 40] as [number, number], maxZoom: 6 };
 
