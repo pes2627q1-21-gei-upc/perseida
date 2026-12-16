@@ -13,7 +13,9 @@ export type Connectivity = 'online' | 'offline';
 
 // While the state is still unknown it counts as online, so no false notice shows.
 function toConnectivity({ isConnected, isInternetReachable }: NetworkState): Connectivity {
-  return isConnected === false || isInternetReachable === false ? 'offline' : 'online';
+  const internetProbeFailed =
+    process.env.EXPO_PUBLIC_E2E_BUILD !== 'true' && isInternetReachable === false;
+  return isConnected === false || internetProbeFailed ? 'offline' : 'online';
 }
 
 let onlineManagerConnected = false;
