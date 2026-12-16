@@ -23,7 +23,7 @@ interface Props {
  */
 export function PendingNotice({ userId, children }: Props) {
   const { t } = useTranslation();
-  const { spacing } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const entries = useOutboxEntries(userId);
 
@@ -46,9 +46,18 @@ export function PendingNotice({ userId, children }: Props) {
   );
 
   const visible = entries.length > 0;
+  const statusTextStyle = [typography.body, { color: colors.text.primary }];
 
   return (
     <View style={children ? styles.root : undefined}>
+      <View
+        testID="pending-notice-status"
+        accessibilityLiveRegion="polite"
+        role="status"
+        style={styles.visuallyHidden}
+      >
+        {message ? <Text style={statusTextStyle}>{message}</Text> : null}
+      </View>
       {visible ? (
         <View
           style={{
@@ -59,8 +68,8 @@ export function PendingNotice({ userId, children }: Props) {
           }}
         >
           <GlassPanel>
-            <View testID="pending-notice-status" accessibilityLiveRegion="polite" role="status">
-              <Text>{message}</Text>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Text style={statusTextStyle}>{message}</Text>
             </View>
             <QuietButton
               label={t('offline.pending.open')}
@@ -68,14 +77,7 @@ export function PendingNotice({ userId, children }: Props) {
             />
           </GlassPanel>
         </View>
-      ) : (
-        <View
-          testID="pending-notice-status"
-          accessibilityLiveRegion="polite"
-          role="status"
-          style={styles.emptyStatus}
-        />
-      )}
+      ) : null}
       <SafeAreaInsetsContext.Provider value={visible ? { ...insets, top: 0 } : insets}>
         {children}
       </SafeAreaInsetsContext.Provider>
@@ -86,5 +88,12 @@ export function PendingNotice({ userId, children }: Props) {
 // Stryker disable next-line all: layout only
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  emptyStatus: { display: 'none' },
+  visuallyHidden: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+  },
 });
