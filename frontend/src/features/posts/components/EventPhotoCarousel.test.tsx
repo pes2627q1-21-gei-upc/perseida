@@ -233,7 +233,7 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
     const row = hostParent(list)!;
     expect(hostParent(add)).toBe(row);
     expect(StyleSheet.flatten(row.props.style as never).flexDirection).toBe('row');
-    expect(StyleSheet.flatten(list.props.style as never).flex).toBe(1);
+    expect(StyleSheet.flatten(list.props.style as never).flexGrow).toBe(0);
   });
 
   it('keeps the title row (header) above the row of photos and the add button', async () => {
@@ -343,16 +343,12 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
   });
 
   describe('without photos', () => {
-    const listFlex = () =>
-      StyleSheet.flatten(screen.getByTestId('event-photo-carousel').props.style as never).flex;
-
-    it('gives the list no room (no flex, see the story test) and keeps the add button alone on the left', async () => {
+    it('keeps the add button alone on the left', async () => {
       mockApi(() => page([]));
       await renderCarousel();
       await waitFor(() => expect(screen.queryByLabelText(LOADING)).toBeNull());
 
       expect(photoNames()).toEqual([]);
-      expect(listFlex()).toBeUndefined();
       const add = screen.getByRole('button', { name: ADD });
       const row = hostParent(screen.getByTestId('event-photo-carousel'))!;
       expect(hostParent(add)).toBe(row);
@@ -363,14 +359,6 @@ describe('EventPhotoCarousel (TG-950 T5)', () => {
         tree.indexOf(JSON.stringify(ADD)),
       );
       expect(StyleSheet.flatten(row.props.style as never).justifyContent).toBeUndefined();
-    });
-
-    it('gives the list the free space (flex 1) once there are photos', async () => {
-      mockApi(() => page([photo(1)]));
-      await renderCarousel();
-      await screen.findByRole('button', { name: PHOTO_ANA });
-
-      expect(listFlex()).toBe(1);
     });
   });
 

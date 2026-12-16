@@ -99,7 +99,7 @@ describe('EventPhotoCarousel, publish a story (TG-971)', () => {
 });
 
 describe('EventPhotoCarousel, add button without photos (TG-971)', () => {
-  it('TG-971 does not let the empty list grow (it pushed the add button to the right on the web)', async () => {
+  it('TG-971 keeps the add buttons next to the last photo: the list only takes its content, and shrinks to scroll', async () => {
     await renderCarousel();
     await waitFor(() => expect(screen.queryByLabelText('Carregant les publicacions')).toBeNull());
 
@@ -107,6 +107,6 @@ describe('EventPhotoCarousel, add button without photos (TG-971)', () => {
       screen.getByTestId('event-photo-carousel').props.style as never,
     );
     expect(style.flexGrow).toBe(0);
-    expect(style.flexShrink).toBe(0);
+    expect(style.flexShrink).toBe(1);
   });
 });
