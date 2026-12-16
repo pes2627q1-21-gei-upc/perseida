@@ -20,7 +20,11 @@ function Probe() {
 }
 
 const row = () => screen.getByRole('button', { name: 'Tema' });
-const group = () => screen.queryByRole('radiogroup', { name: 'Tema' });
+// By label, not by role: the group is not an accessible element itself, so VoiceOver keeps the radios.
+const groupNamed = (name: string) =>
+  screen.queryAllByLabelText(name).find((el) => el.props.accessibilityRole === 'radiogroup') ??
+  null;
+const group = () => groupNamed('Tema');
 
 beforeEach(async () => {
   await i18n.changeLanguage('ca');
@@ -122,7 +126,7 @@ describe('ThemeModeCard dropdown (TG-967)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: title }));
 
-    expect(screen.getByRole('radiogroup', { name: title })).toBeOnTheScreen();
+    expect(groupNamed(title)).toBeOnTheScreen();
     const names = screen.getAllByRole('radio').map((radio) => radio.props.accessibilityLabel);
     expect(names).toEqual(labels);
   });

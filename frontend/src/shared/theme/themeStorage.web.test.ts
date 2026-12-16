@@ -44,7 +44,7 @@ describe('themeStorage (web)', () => {
     const { getSavedThemeMode } = loadModule();
     expect(await getSavedThemeMode()).toBeNull();
 
-    local.data.set('perseida.themeMode', 'vermell');
+    local.data.set('perseida.themeMode', 'blau');
     expect(await getSavedThemeMode()).toBeNull();
   });
 
