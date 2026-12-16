@@ -73,7 +73,7 @@ describe('route /panel/users (TG-78 TG-691)', () => {
 
     await renderRoute();
 
-    expect(screen.getByRole('button', { name: 'Suspèn' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Suspèn Pol Vidal' })).toBeOnTheScreen();
   });
 
   it('shows «Sense accés» to a moderator who goes to the address by hand', async () => {
