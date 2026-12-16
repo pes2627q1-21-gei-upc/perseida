@@ -160,6 +160,7 @@
       "type": {
         "chat_message": "Chat de evento",
         "direct_message": "Mensaje directo",
+        "all": "Todos los tipos",
         "label": "Tipo de contenido",
         "outing": "Salida",
         "post": "Publicación"
@@ -172,6 +173,7 @@
         "allCategories": "Todas",
         "categoryLabel": "Categoría",
         "empty": "No hay ningún evento con estos filtros.",
+        "list": { "label": "Lista de eventos supervisados" },
         "loadMore": "Cargar más",
         "loading": "Cargando los eventos...",
         "outings_one": "{{count}} salida",
@@ -337,6 +339,7 @@
       "type": {
         "chat_message": "Chat de evento",
         "direct_message": "Mensaje directo",
+        "all": "Todos los tipos",
         "label": "Tipo de contenido",
         "post": "Publicación"
       }

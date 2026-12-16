@@ -162,6 +162,7 @@ export function UserActions({
           <QuietButton
             buttonRef={suspendButton}
             label={t('admin.users.actions.suspend')}
+            accessibilityLabel={`${t('admin.users.actions.suspend')} ${name}`}
             accessibilityHint={disabledReason}
             disabled={suspendDisabled}
             onPress={() => open('suspend')}
@@ -177,6 +178,7 @@ export function UserActions({
         <QuietButton
           buttonRef={reactivateButton}
           label={t('admin.users.actions.reactivate')}
+          accessibilityLabel={`${t('admin.users.actions.reactivate')} ${name}`}
           onPress={() => open('reactivate')}
         />
       ) : null}

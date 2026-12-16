@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { CaretLeft } from 'phosphor-react-native';
+import { House } from 'phosphor-react-native';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -13,8 +13,8 @@ import { LanguageMenu } from '../../language';
 
 /**
  * Frame of every page of the admin panel (TG-77 criteri 6): the sky scene, a glass top bar with
- * the name of the app, and the page under it. The home also has the language menu and, at the
- * bottom right, the sign-out button; the sections have a way back to the home instead (TG-905).
+ * the name of the app, and the page under it. Language, sign-out and a home destination are
+ * available throughout the admin panel (TG-937).
  * Made for a laptop: the content keeps to the desktop width and scrolls when the window is short.
  * For the keyboard and the screen reader (criteri 8): a link to skip the bar, and the bar and the
  * page as regions.
@@ -28,7 +28,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isHome = usePathname() === '/panel';
   const main = useRef<ComponentRef<typeof View>>(null);
   const [skipFocused, setSkipFocused] = useState(false);
-  const styles = shellStyles(theme, insets, isHome);
+  const styles = shellStyles(theme, insets);
 
   return (
     <SkyBackground>
@@ -77,14 +77,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
                       accessibilityElementsHidden
                       importantForAccessibility="no-hide-descendants"
                     >
-                      <CaretLeft size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                      <House size={theme.iconSizes.md} color={theme.colors.text.primary} />
                     </View>
                   }
                 />
               )}
               {/* The name of the app is not translated (US #93). */}
               <Text style={styles.appName}>Perseida</Text>
-              {isHome && <LanguageMenu placement="inline" />}
+              <LanguageMenu placement="inline" />
             </View>
           </GlassPanel>
         </View>
@@ -99,11 +99,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
             {children}
           </View>
         </ScrollView>
-        {isHome && (
-          <View testID="logout-corner" style={styles.logoutCorner}>
-            <LogoutButton iconOnly />
-          </View>
-        )}
+        <View testID="logout-corner" style={styles.logoutCorner}>
+          <LogoutButton iconOnly />
+        </View>
       </View>
     </SkyBackground>
   );
@@ -113,7 +111,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 // a changed padding, radius or font is not behaviour a unit test should pin down
 // (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
-function shellStyles(theme: Theme, insets: EdgeInsets, isHome: boolean) {
+function shellStyles(theme: Theme, insets: EdgeInsets) {
   const { spacing, colors, typography } = theme;
   return {
     root: {
@@ -152,10 +150,10 @@ function shellStyles(theme: Theme, insets: EdgeInsets, isHome: boolean) {
       gap: spacing.md,
     },
     appName: { ...typography.title, color: colors.text.primary, flexGrow: 1 },
-    // On the home, room under the content so the floating button never covers it.
+    // Leave room under every route's floating sign-out action.
     scroll: {
       paddingTop: spacing.lg,
-      paddingBottom: insets.bottom + spacing.lg + (isHome ? theme.touch.min + spacing.md : 0),
+      paddingBottom: insets.bottom + spacing.lg + theme.touch.min + spacing.md,
     },
     // Solid behind the button: it floats over whatever scrolls under it.
     logoutCorner: {

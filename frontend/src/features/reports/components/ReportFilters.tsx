@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { type Theme, useTheme } from '../../../shared/theme';
-import { GelChip, GelSegmented } from '../../../shared/ui';
+import { GelSegmented, type SegmentOption } from '../../../shared/ui';
 import type { ReportedContentType, ReportStatus } from '../api/reports';
 
 const STATUSES: readonly ReportStatus[] = ['pending', 'reviewed', 'dismissed'];
@@ -12,6 +12,7 @@ const CONTENT_TYPES: readonly ReportedContentType[] = [
   'outing',
   'post',
 ];
+type ContentTypeChoice = ReportedContentType | 'all';
 
 interface Props {
   status: ReportStatus;
@@ -22,14 +23,19 @@ interface Props {
 }
 
 /**
- * Filters of the queue (TG-80 criteri 5): the status as a choice of one (radio buttons) and the
- * type of content as chips (checkboxes) in a named group; pressing the chosen chip again leaves
- * no type, which is every type. The controls are quiet text and a thin rim, so the page puts
- * them on a solid surface.
+ * Filters of the queue (TG-80 criteri 5): both status and content type are single choices. The
+ * explicit «all» type option clears the type filter while preserving the selected status.
  */
 export function ReportFilters({ status, contentType, onStatusChange, onContentTypeChange }: Props) {
   const { t } = useTranslation();
   const styles = filterStyles(useTheme());
+  const typeOptions: SegmentOption<ContentTypeChoice>[] = [
+    { value: 'all', label: t('admin.reports.type.all') },
+    ...CONTENT_TYPES.map((value) => ({
+      value,
+      label: t(`admin.reports.type.${value}`),
+    })),
+  ];
 
   return (
     <View style={styles.filters}>
@@ -45,23 +51,19 @@ export function ReportFilters({ status, contentType, onStatusChange, onContentTy
           }))}
         />
       </View>
-      <View
-        accessibilityRole="group"
-        accessibilityLabel={t('admin.reports.type.label')}
-        style={styles.chips}
-      >
+      <View style={styles.typeFilter}>
         {/* The group already has this name for a screen reader: the text is only for the eyes. */}
         <Text aria-hidden style={styles.chipsLabel}>
           {t('admin.reports.type.label')}
         </Text>
-        {CONTENT_TYPES.map((value) => (
-          <GelChip
-            key={value}
-            label={t(`admin.reports.type.${value}`)}
-            selected={contentType === value}
-            onPress={() => onContentTypeChange(contentType === value ? undefined : value)}
-          />
-        ))}
+        <GelSegmented
+          kind="choice"
+          wrap
+          accessibilityLabel={t('admin.reports.type.label')}
+          options={typeOptions}
+          value={contentType ?? 'all'}
+          onChange={(value) => onContentTypeChange(value === 'all' ? undefined : value)}
+        />
       </View>
     </View>
   );
@@ -72,9 +74,9 @@ export function ReportFilters({ status, contentType, onStatusChange, onContentTy
 function filterStyles({ spacing, colors, typography }: Theme) {
   return {
     filters: { gap: spacing.md },
-    // Three segments would stretch across a whole desktop row: they keep a reasonable width.
+    // Keep the status choices from stretching across a whole desktop row.
     segmented: { maxWidth: spacing.xxl * 10 },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+    typeFilter: { gap: spacing.sm },
     chipsLabel: { ...typography.bodyStrong, color: colors.text.secondary },
   } as const;
 }

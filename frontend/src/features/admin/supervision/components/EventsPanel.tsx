@@ -35,6 +35,7 @@ function EventRow({ event }: { event: SupervisedEvent }) {
   return (
     <View
       accessible
+      accessibilityRole="listitem"
       accessibilityLabel={`${event.title}. ${category}. ${dates}. ${source}. ${counts}`}
       style={styles.row}
     >
@@ -98,7 +99,11 @@ export function EventsPanel() {
     );
   } else {
     content = (
-      <View style={styles.list}>
+      <View
+        accessibilityRole="list"
+        accessibilityLabel={t('admin.supervision.events.list.label')}
+        style={styles.list}
+      >
         {events.map((event) => (
           <EventRow key={event.id} event={event} />
         ))}
