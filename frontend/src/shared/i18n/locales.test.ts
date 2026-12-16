@@ -352,4 +352,17 @@ describe('locales', () => {
       });
     },
   );
+
+  // TG-967: the two new options of the theme dropdown. The parity test only compares languages.
+  it.each([
+    ['ca', ca, 'Posta', 'Vermell'],
+    ['es', es, 'Atardecer', 'Rojo'],
+    ['en', en, 'Sunset', 'Red'],
+  ])('%s has the texts of the new themes (TG-967)', (_language, locale, posta, vermell) => {
+    const theme = (locale as unknown as { profile: { theme: Record<string, string> } }).profile
+      .theme;
+
+    expect(theme.posta).toBe(posta);
+    expect(theme.vermell).toBe(vermell);
+  });
 });

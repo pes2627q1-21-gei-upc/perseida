@@ -25,12 +25,18 @@ describe('themeStorage', () => {
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith('perseida.themeMode', 'dark');
   });
 
+  it.each(['posta', 'vermell'] as const)('TG-967: stores and reads the mode «%s»', async (mode) => {
+    await saveThemeMode(mode);
+
+    expect(await getSavedThemeMode()).toBe(mode);
+  });
+
   it('returns null when nothing was saved', async () => {
     expect(await getSavedThemeMode()).toBeNull();
   });
 
   it('returns null for a stored value that is not a theme mode', async () => {
-    await SecureStore.setItemAsync('perseida.themeMode', 'vermell');
+    await SecureStore.setItemAsync('perseida.themeMode', 'blau');
 
     expect(await getSavedThemeMode()).toBeNull();
   });
