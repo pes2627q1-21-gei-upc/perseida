@@ -9,6 +9,7 @@ import MapScreen from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { eventKeys, MAP_UPCOMING_DAYS } from '../hooks/useEvents';
+import { EventSearchFiltersProvider } from '../EventSearchFiltersContext';
 
 const summaryPath = (id: string) => `/events/summary/${id}`;
 const CLOSE = 'Tanca la fitxa';
@@ -85,7 +86,9 @@ function tree() {
   return (
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <QueryClientProvider client={client}>
-        <MapScreen />
+        <EventSearchFiltersProvider>
+          <MapScreen />
+        </EventSearchFiltersProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

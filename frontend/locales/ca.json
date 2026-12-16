@@ -636,6 +636,7 @@
       "near": {
         "label": "A prop meu",
         "locating": "Buscant la teva ubicació…",
+        "useLocation": "Utilitza la meva ubicació",
         "denied": "Sense permís d'ubicació no es pot filtrar per proximitat. El pots activar a la configuració del dispositiu.",
         "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar."
       },
@@ -740,6 +741,7 @@
       "local": {
         "title": "Des de la teva ubicació",
         "locating": "Buscant la teva ubicació…",
+        "useLocation": "Utilitza la meva ubicació",
         "loading": "Calculant l'eclipsi des de la teva ubicació…",
         "denied": "Per calcular l'eclipsi des d'on ets necessitem la teva ubicació. Només s'usa per a això.",
         "browserSettingsHint": "Canvia el permís d'ubicació d'aquest lloc des de la configuració del navegador.",
@@ -887,7 +889,8 @@
       "locating": "Buscant la teva ubicació",
       "denied": "Sense permís d'ubicació no et podem recomanar zones. El pots activar a la configuració del dispositiu.",
       "unavailable": "No trobem la teva ubicació. Comprova que la ubicació del dispositiu està activada.",
-      "retry": "Torna a buscar la ubicació"
+      "retry": "Torna a buscar la ubicació",
+      "useLocation": "Utilitza la meva ubicació"
     },
     "loading": "Carregant zones",
     "retry": "Torna-ho a provar",
@@ -921,7 +924,8 @@
       "locating": "Buscant la teva ubicació",
       "denied": "Sense permís d'ubicació no et podem recomanar locals. El pots activar a la configuració del dispositiu.",
       "unavailable": "No trobem la teva ubicació. Comprova que la ubicació del dispositiu està activada.",
-      "retry": "Torna a buscar la ubicació"
+      "retry": "Torna a buscar la ubicació",
+      "useLocation": "Utilitza la meva ubicació"
     },
     "profile": {
       "label": "Per a què us trobeu",

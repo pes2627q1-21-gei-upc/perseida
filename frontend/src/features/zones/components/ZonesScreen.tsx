@@ -77,6 +77,7 @@ export function ZonesScreen({ eventId }: { eventId: string }) {
           unavailable: t('zones.location.unavailable'),
           locating: t('zones.location.locating'),
           retry: t('zones.location.retry'),
+          useLocation: t('zones.location.useLocation'),
         }}
         eventTitle={eventTitle}
         barBottom={barBottom}

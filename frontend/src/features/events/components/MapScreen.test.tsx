@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
@@ -17,6 +17,7 @@ import { buildLeafletHtml } from './leafletHtml';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { outingKeys } from '../../outings/hooks/useOutings';
 import { describeOuting } from '../../outings/formatOuting';
+import { EventSearchFiltersProvider, useEventSearchFilters } from '../EventSearchFiltersContext';
 
 const mockRouter = {
   back: jest.fn(),
@@ -160,9 +161,21 @@ function screenTree() {
   return (
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <QueryClientProvider client={client}>
-        <MapScreen />
+        <EventSearchFiltersProvider>
+          <MapScreen />
+          <SharedFiltersSnapshot />
+        </EventSearchFiltersProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
+  );
+}
+
+function SharedFiltersSnapshot() {
+  const filters = useEventSearchFilters();
+  return (
+    <Text testID="shared-map-filter-state">
+      {`${filters.categories.join(',')}|${filters.range}|${filters.nearOn}`}
+    </Text>
   );
 }
 
@@ -204,6 +217,20 @@ afterEach(async () => {
 });
 
 describe('Events map screen', () => {
+  it('uses shared category, date and nearby filter state', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.solar') }));
+    await fireEvent.press(screen.getByRole('radio', { name: i18n.t('events.search.range.days7') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+
+    expect(screen.getByTestId('shared-map-filter-state')).toHaveTextContent('solar|7|true');
+  });
+
   it('has a screen title', async () => {
     await renderScreen();
 
@@ -371,6 +398,9 @@ describe('Events map screen', () => {
       'valueChange',
       true,
     );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
 
     await waitFor(() => {
       const requests = searchUrls(spy);
@@ -473,6 +503,9 @@ describe('Events map screen', () => {
     const near = screen.getByRole('switch', { name: i18n.t('events.search.near.label') });
 
     await fireEvent(near, 'valueChange', true);
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
     await waitFor(() => {
       const requests = searchUrls(spy);
       expect(requests.length).toBeGreaterThan(0);
@@ -500,6 +533,9 @@ describe('Events map screen', () => {
       'valueChange',
       true,
     );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
 
     expect(await screen.findByText(i18n.t('events.search.near.locating'))).toBeTruthy();
     expect(
@@ -521,6 +557,9 @@ describe('Events map screen', () => {
       screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
       'valueChange',
       true,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
     );
 
     expect(await screen.findByText(i18n.t('events.search.near.denied'))).toBeTruthy();
@@ -545,11 +584,14 @@ describe('Events map screen', () => {
       'valueChange',
       true,
     );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
 
     expect(await screen.findByText(i18n.t('events.search.near.unavailable'))).toBeTruthy();
     expect(
       screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props,
-    ).toMatchObject({ disabled: false, value: false });
+    ).toMatchObject({ disabled: false, value: true });
     await waitFor(() =>
       expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.unavailable')),
     );

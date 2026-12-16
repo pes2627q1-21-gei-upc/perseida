@@ -636,6 +636,7 @@
       "near": {
         "label": "Cerca de mí",
         "locating": "Buscando tu ubicación…",
+        "useLocation": "Usar mi ubicación",
         "denied": "Sin permiso de ubicación no se puede filtrar por proximidad. Puedes activarlo en los ajustes del dispositivo.",
         "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo."
       },
@@ -740,6 +741,7 @@
       "local": {
         "title": "Desde tu ubicación",
         "locating": "Buscando tu ubicación…",
+        "useLocation": "Usar mi ubicación",
         "loading": "Calculando el eclipse desde tu ubicación…",
         "denied": "Para calcular el eclipse desde donde estás necesitamos tu ubicación. Solo se usa para eso.",
         "browserSettingsHint": "Cambia el permiso de ubicación de este sitio desde la configuración del navegador.",
@@ -887,7 +889,8 @@
       "locating": "Buscando tu ubicación",
       "denied": "Sin permiso de ubicación no podemos recomendarte zonas. Puedes activarlo en los ajustes del dispositivo.",
       "unavailable": "No encontramos tu ubicación. Comprueba que la ubicación del dispositivo está activada.",
-      "retry": "Vuelve a buscar la ubicación"
+      "retry": "Vuelve a buscar la ubicación",
+      "useLocation": "Usar mi ubicación"
     },
     "loading": "Cargando zonas",
     "retry": "Reintentar",
@@ -921,7 +924,8 @@
       "locating": "Buscando tu ubicación",
       "denied": "Sin permiso de ubicación no podemos recomendarte locales. Puedes activarlo en los ajustes del dispositivo.",
       "unavailable": "No encontramos tu ubicación. Comprueba que la ubicación del dispositivo está activada.",
-      "retry": "Vuelve a buscar la ubicación"
+      "retry": "Vuelve a buscar la ubicación",
+      "useLocation": "Usar mi ubicación"
     },
     "profile": {
       "label": "Para qué os encontráis",

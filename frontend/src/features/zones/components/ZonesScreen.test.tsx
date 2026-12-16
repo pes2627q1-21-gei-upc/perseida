@@ -84,8 +84,12 @@ function grant() {
   } as Location.LocationObject);
 }
 
-async function renderScreen(eventId: string = launchEvent.id, tabBarHeight?: number) {
-  return render(
+async function renderScreen(
+  eventId: string = launchEvent.id,
+  tabBarHeight?: number,
+  useLocation = true,
+) {
+  const view = await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <QueryClientProvider client={client}>
         <BottomTabBarHeightContext.Provider value={tabBarHeight}>
@@ -94,6 +98,12 @@ async function renderScreen(eventId: string = launchEvent.id, tabBarHeight?: num
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
+  if (useLocation) {
+    await fireEvent.press(
+      await screen.findByRole('button', { name: t('zones.location.useLocation') }),
+    );
+  }
+  return view;
 }
 
 beforeEach(async () => {
@@ -133,8 +143,12 @@ describe('ZonesScreen (TG-72)', () => {
     expect(await screen.findByText(launchEvent.title)).toBeTruthy();
   });
 
-  it('asks for the location of the person once, when it opens', async () => {
-    await renderScreen();
+  it('waits for the person to ask before requesting location', async () => {
+    await renderScreen(launchEvent.id, undefined, false);
+
+    expect(permission).not.toHaveBeenCalled();
+    expect(position).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: t('zones.location.useLocation') }));
 
     await waitFor(() => expect(position).toHaveBeenCalledTimes(1));
     expect(permission).toHaveBeenCalledTimes(1);
@@ -212,7 +226,7 @@ describe('ZonesScreen (TG-72)', () => {
       });
     });
 
-    it('asks for the position again by itself', async () => {
+    it('waits for an explicit location action after permission changes in settings', async () => {
       permission.mockResolvedValueOnce({
         status: 'denied',
       } as Location.LocationPermissionResponse);
@@ -227,6 +241,10 @@ describe('ZonesScreen (TG-72)', () => {
         for (const listener of appStateListeners) listener('active');
       });
 
+      expect(position).not.toHaveBeenCalled();
+      await fireEvent.press(
+        await screen.findByRole('button', { name: t('zones.location.useLocation') }),
+      );
       await waitFor(() => expect(position).toHaveBeenCalledTimes(1));
       expect(permission).toHaveBeenCalledTimes(2);
       await waitFor(() => expect(screen.queryByText(t('zones.location.denied'))).toBeNull());

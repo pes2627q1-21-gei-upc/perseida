@@ -28,6 +28,7 @@ import { SectionHeading } from './SectionHeading';
 export type LocalState = 'pending' | 'error' | 'empty' | 'data';
 
 export type PanelView =
+  | 'needsLocation'
   | 'locating'
   | 'denied'
   | 'deniedAgain'
@@ -45,8 +46,8 @@ const GRANTED_VIEW: Record<LocalState, PanelView> = {
 };
 
 /**
- * What the panel shows. First the position (idle and locating are the same wait); once it has
- * it, what the request of the local data says. After asking again for the permission and being
+ * What the panel shows. It waits for a deliberate location action; once it has the position, it
+ * shows what the request of the local data says. After asking again for the permission and being
  * refused the OS will not ask a second time: the only way left is the settings (`deniedAgain`).
  */
 export function panelView({
@@ -60,6 +61,7 @@ export function panelView({
 }): PanelView {
   switch (status) {
     case 'idle':
+      return 'needsLocation';
     case 'locating':
       return 'locating';
     case 'denied':
@@ -100,7 +102,8 @@ function PanelMessage({ message, children }: { message: string; children?: React
 
 /**
  * What a solar eclipse looks like from where the person is (TG-55): it asks for the location
- * when it opens (only on the page of a solar eclipse) and asks the API for the data from there.
+ * after the person asks to use their location (only on the page of a solar eclipse) and asks the
+ * API for the data from there.
  * It never blocks the page: the global data is shown whatever happens here. Without the
  * position it says why it is needed, and with it refused offers to ask again and then the
  * settings.
@@ -112,11 +115,6 @@ export function SolarLocalPanel({ eventId }: { eventId: string }) {
   const [askedAgain, setAskedAgain] = useState(false);
   // Nothing is asked of the API until the position is known.
   const details = useEventDetails(position ? eventId : undefined, position);
-
-  // On opening, and again when the permission was given in the settings (back to `idle`).
-  useEffect(() => {
-    if (status === 'idle') void request();
-  }, [status, request]);
 
   const cards =
     details.data?.category === 'solar' ? solarLocalSpecs(details.data, t, i18n.language) : [];
@@ -147,6 +145,9 @@ export function SolarLocalPanel({ eventId }: { eventId: string }) {
         <InstrumentGrid
           groups={[{ key: 'local', heading: null, cards: cards.map((spec) => cardOf(spec)) }]}
         />
+      )}
+      {view === 'needsLocation' && (
+        <GelButton label={t('events.details.local.useLocation')} onPress={() => void request()} />
       )}
       {(view === 'locating' || view === 'loading') && (
         <FlatGlass>
