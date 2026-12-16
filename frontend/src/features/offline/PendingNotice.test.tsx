@@ -90,10 +90,8 @@ describe('PendingNotice (TG-66 #794)', () => {
 
     await renderNotice();
 
-    const visualMessage = within(screen.getByTestId('glass-panel')).getByTestId(
-      'pending-notice-visual-copy',
-    );
-    const text = within(visualMessage).getByText(pendingText(1));
+    const status = screen.getByTestId('pending-notice-status');
+    const text = within(status).getByText(pendingText(1));
     const style = StyleSheet.flatten(text.props.style);
     expect(style?.fontFamily).toBeTruthy();
     expect(style?.fontSize).toBeGreaterThan(0);
