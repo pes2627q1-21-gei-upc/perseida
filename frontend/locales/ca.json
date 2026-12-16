@@ -974,7 +974,9 @@
       "title": "Tema",
       "light": "Clar",
       "dark": "Fosc",
-      "system": "Sistema"
+      "system": "Sistema",
+      "posta": "Posta",
+      "vermell": "Vermell"
     },
     "language": {
       "ca": "Català",

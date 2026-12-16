@@ -974,7 +974,9 @@
       "title": "Theme",
       "light": "Light",
       "dark": "Dark",
-      "system": "System"
+      "system": "System",
+      "posta": "Sunset",
+      "vermell": "Red"
     },
     "language": {
       "ca": "Català",

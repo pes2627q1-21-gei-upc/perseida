@@ -2,7 +2,7 @@ import { useColorScheme } from 'react-native';
 
 import { type ThemeColors, type ThemeName, colors } from './colors';
 import { blur, breakpoints, duration, iconSizes, radii, spacing, touch } from './layout';
-import { useThemeMode } from './themeMode';
+import { type ThemeMode, useThemeMode } from './themeMode';
 import { typography } from './typography';
 
 export interface Theme {
@@ -33,13 +33,21 @@ export function buildTheme(name: ThemeName): Theme {
   };
 }
 
+const FORCED_THEMES = {
+  light: 'dia',
+  posta: 'posta',
+  dark: 'nit',
+  vermell: 'vermell',
+} as const satisfies Record<Exclude<ThemeMode, 'system'>, ThemeName>;
+
 /**
- * Current theme (TG-947): «Clar» is `dia`, «Fosc» is `nit` and «Sistema» (the default) follows
- * the device. «Seguir Sol» and the red mode belong to another story.
+ * Current theme (TG-947, TG-967): «Clar» is `dia`, «Posta» is `posta`, «Fosc» is `nit`,
+ * «Vermell» is `vermell` and «Sistema» (the default) follows the device. Only «Seguir Sol»
+ * belongs to another story.
  */
 export function useTheme(): Theme {
   const scheme = useColorScheme();
   const mode = useThemeMode();
-  const dark = mode === 'system' ? scheme === 'dark' : mode === 'dark';
-  return buildTheme(dark ? 'nit' : 'dia');
+  if (mode === 'system') return buildTheme(scheme === 'dark' ? 'nit' : 'dia');
+  return buildTheme(FORCED_THEMES[mode]);
 }
