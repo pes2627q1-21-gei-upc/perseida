@@ -78,8 +78,9 @@ describe('PendingNotice (TG-66 #794)', () => {
 
     await renderNotice();
 
-    const button = await screen.findByRole('button');
-    expect(within(button).getByText(pendingText(2), { exact: false })).toBeOnTheScreen();
+    const button = await screen.findByRole('button', { name: 'Veure els pendents' });
+    expect(screen.getByTestId('pending-notice-status')).toHaveTextContent(pendingText(2));
+    expect(within(button).queryByText(pendingText(2), { exact: false })).toBeNull();
     expect(screen.queryByText(failedText(0), { exact: false })).toBeNull();
     expect(regions()).toHaveLength(1);
   });
@@ -89,8 +90,9 @@ describe('PendingNotice (TG-66 #794)', () => {
 
     await renderNotice();
 
-    const button = await screen.findByRole('button');
-    expect(within(button).getByText(failedText(1), { exact: false })).toBeOnTheScreen();
+    const button = await screen.findByRole('button', { name: 'Veure els pendents' });
+    expect(screen.getByTestId('pending-notice-status')).toHaveTextContent(failedText(1));
+    expect(within(button).queryByText(failedText(1), { exact: false })).toBeNull();
     expect(screen.queryByText(pendingText(0), { exact: false })).toBeNull();
   });
 
@@ -103,16 +105,18 @@ describe('PendingNotice (TG-66 #794)', () => {
 
     await renderNotice();
 
-    const button = await screen.findByRole('button');
-    expect(within(button).getByText(pendingText(1), { exact: false })).toBeOnTheScreen();
-    expect(within(button).getByText(failedText(2), { exact: false })).toBeOnTheScreen();
+    const button = await screen.findByRole('button', { name: 'Veure els pendents' });
+    const status = screen.getByTestId('pending-notice-status');
+    expect(status).toHaveTextContent(pendingText(1));
+    expect(status).toHaveTextContent(failedText(2));
+    expect(within(button).queryByText(pendingText(1), { exact: false })).toBeNull();
   });
 
   it('is a touch target of at least 48 dp that opens the screen of the pending operations', async () => {
     mockOutbox.entries = [makeEntry()];
     await renderNotice();
 
-    const button = await screen.findByRole('button');
+    const button = await screen.findByRole('button', { name: 'Veure els pendents' });
     expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
     expect(mockPush).not.toHaveBeenCalled();
     await fireEvent.press(button);
@@ -132,7 +136,7 @@ describe('PendingNotice (TG-66 #794)', () => {
   it('disappears when the outbox is emptied', async () => {
     mockOutbox.entries = [makeEntry()];
     await renderNotice();
-    await screen.findByRole('button');
+    await screen.findByRole('button', { name: 'Veure els pendents' });
 
     mockOutbox.entries = [];
     await act(async () => mockOutbox.emit());

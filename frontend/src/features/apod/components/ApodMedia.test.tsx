@@ -79,6 +79,9 @@ describe('ApodMedia: URLs that come from the API', () => {
     await render(<ApodMedia apod={apodImage} />);
 
     expect(screen.getByTestId('apod-image').props.source).toEqual({ uri: apodImage.url });
+    expect(screen.getByTestId('apod-image').props.accessibilityLabel).toBe(
+      `Imatge astronòmica del dia: ${apodImage.title}`,
+    );
   });
 
   it('opens the player with the hardened WebView settings', async () => {
