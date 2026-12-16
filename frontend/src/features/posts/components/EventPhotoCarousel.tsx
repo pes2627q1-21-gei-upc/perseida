@@ -85,7 +85,8 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <FlatList
           testID="event-photo-carousel"
-          style={photos.length > 0 ? { flex: 1 } : { flexGrow: 0, flexShrink: 0 }}
+          // Only as wide as its photos, so the buttons follow the last one; it shrinks to scroll.
+          style={{ flexGrow: 0, flexShrink: 1 }}
           horizontal
           data={photos}
           keyExtractor={(photo) => photo.id}
