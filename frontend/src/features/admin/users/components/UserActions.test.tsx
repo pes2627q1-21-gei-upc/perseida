@@ -63,7 +63,16 @@ const SUSPENDED = makeAdminUser(5, {
   },
 });
 const BANNED = makeAdminUser(6, { display_name: 'Joan Bloquejat', status: 'banned' });
-const ALL = [ME, OTHER_ADMIN, TARGET, MODERATOR, SUSPENDED, BANNED, TARGET_AT_LIMIT, TARGET_OVER_LIMIT];
+const ALL = [
+  ME,
+  OTHER_ADMIN,
+  TARGET,
+  MODERATOR,
+  SUSPENDED,
+  BANNED,
+  TARGET_AT_LIMIT,
+  TARGET_OVER_LIMIT,
+];
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 1280, height: 800 },
