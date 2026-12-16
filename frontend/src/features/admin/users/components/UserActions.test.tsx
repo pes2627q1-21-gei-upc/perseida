@@ -148,10 +148,12 @@ async function renderPage() {
 
 const rowOf = (user: AdminUser) =>
   screen.getByTestId(mockWidth >= 768 ? `user-row-${user.id}` : `user-card-${user.id}`);
+const actionName = (user: AdminUser, action: string) =>
+  `${action} ${user.display_name?.trim() || 'Sense nom'}`;
 const buttonIn = (user: AdminUser, name: string) =>
-  within(rowOf(user)).getByRole('button', { name });
+  within(rowOf(user)).getByRole('button', { name: actionName(user, name) });
 const queryButtonIn = (user: AdminUser, name: string) =>
-  within(rowOf(user)).queryByRole('button', { name });
+  within(rowOf(user)).queryByRole('button', { name: actionName(user, name) });
 
 async function press(element: Parameters<typeof fireEvent.press>[0]) {
   await fireEvent.press(element);
@@ -172,6 +174,13 @@ async function fillReasonAndContinue(reason: string) {
 }
 
 describe('UserActions: qui pot què (TG-78 criteri 13)', () => {
+  it('names the action together with the account holder', async () => {
+    await renderPage();
+
+    expect(buttonIn(TARGET, 'Suspèn')).toHaveAccessibleName('Suspèn Pol Vidal');
+    expect(buttonIn(SUSPENDED, 'Reactiva')).toHaveAccessibleName('Reactiva Eva Soler');
+  });
+
   it('offers «Suspèn» on an active account of a user and a moderator', async () => {
     await renderPage();
 

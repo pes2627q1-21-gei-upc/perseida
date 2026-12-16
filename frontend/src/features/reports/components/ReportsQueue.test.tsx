@@ -139,10 +139,9 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
     expect(screen.getByRole('radio', { name: 'Pendents', checked: true })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Revisades', checked: false })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Descartades', checked: false })).toBeTruthy();
-    // No type chosen is every type: no chip is selected and there is no «Totes» chip.
-    expect(screen.queryByRole('checkbox', { name: 'Totes' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Tots els tipus', checked: true })).toBeTruthy();
     for (const name of ["Xat d'esdeveniment", 'Missatge directe', 'Sortida', 'Publicació']) {
-      expect(screen.getByRole('checkbox', { name, checked: false })).toBeTruthy();
+      expect(screen.getByRole('radio', { name, checked: false })).toBeTruthy();
     }
   });
 
@@ -157,15 +156,15 @@ describe('ReportsQueue list (TG-80 criteri 5)', () => {
     expect(screen.getByLabelText('Llista de denúncies').props.accessibilityRole).toBe('list');
   });
 
-  it('groups the type chips under the name «Tipus de contingut» (WCAG 1.3.1)', async () => {
+  it('names the single-choice type filter «Tipus de contingut» (WCAG 1.3.1)', async () => {
     mockApi(() => jsonResponse(makeReportPage([makeReport(1)])));
     await renderQueue();
     await screen.findByText(/Contingut denunciat 1/);
 
     const group = screen.getByLabelText('Tipus de contingut');
 
-    expect(group.props.accessibilityRole).toBe('group');
-    expect(within(group).getAllByRole('checkbox')).toHaveLength(4);
+    expect(group.props.accessibilityRole).toBe('radiogroup');
+    expect(within(group).getAllByRole('radio')).toHaveLength(5);
   });
 
   it('shows in each row the type, the reason, the details, the excerpt and the date', async () => {
@@ -300,42 +299,42 @@ describe('ReportsQueue filters (TG-80 criteri 5)', () => {
     expect(screen.queryByRole('button', { name: DISMISSED })).toBeNull();
   });
 
-  it('selects one type at a time: choosing another chip moves the filter to it', async () => {
+  it('selects one type at a time: choosing another option moves the filter to it', async () => {
     const calls = mockApi(() => jsonResponse(makeReportPage([makeReport(1)])));
     await renderQueue();
     await screen.findByText(/Contingut denunciat 1/);
 
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Sortida' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sortida' }));
     await waitFor(() => expect(listCalls(calls)).toHaveLength(2));
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Publicació' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Publicació' }));
 
     await waitFor(() => expect(listCalls(calls)).toHaveLength(3));
     expect(listCalls(calls)[2]?.url.searchParams.get('content_type')).toBe('post');
-    expect(screen.getByRole('checkbox', { name: 'Publicació', checked: true })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Sortida', checked: false })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Publicació', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Sortida', checked: false })).toBeTruthy();
   });
 
-  it('filters by type, keeps the status and goes back to every type by pressing the chip again', async () => {
+  it('filters by type, keeps the status and returns to every type with «Tots els tipus»', async () => {
     const calls = mockApi(() => jsonResponse(makeReportPage([makeReport(1)])));
     await renderQueue();
     await screen.findByText(/Contingut denunciat 1/);
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Revisades' }));
     await waitFor(() => expect(listCalls(calls)).toHaveLength(2));
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Missatge directe' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Missatge directe' }));
 
     await waitFor(() => expect(listCalls(calls)).toHaveLength(3));
     const filtered = listCalls(calls)[2]?.url.searchParams;
     expect(filtered?.get('status')).toBe('reviewed');
     expect(filtered?.get('content_type')).toBe('direct_message');
-    expect(screen.getByRole('checkbox', { name: 'Missatge directe', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Missatge directe', checked: true })).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Missatge directe' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Tots els tipus' }));
 
     await waitFor(() => expect(listCalls(calls)).toHaveLength(4));
     expect(listCalls(calls)[3]?.url.searchParams.get('status')).toBe('reviewed');
     expect(listCalls(calls)[3]?.url.searchParams.has('content_type')).toBe(false);
-    expect(screen.getByRole('checkbox', { name: 'Missatge directe', checked: false })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Tots els tipus', checked: true })).toBeTruthy();
   });
 
   it.each([
@@ -348,7 +347,7 @@ describe('ReportsQueue filters (TG-80 criteri 5)', () => {
     await renderQueue();
     await screen.findByText(/Contingut denunciat 1/);
 
-    await fireEvent.press(screen.getByRole('checkbox', { name }));
+    await fireEvent.press(screen.getByRole('radio', { name }));
 
     await waitFor(() => expect(listCalls(calls)).toHaveLength(2));
     expect(listCalls(calls)[1]?.url.searchParams.get('content_type')).toBe(contentType);
@@ -522,7 +521,7 @@ describe('ReportsQueue resolve (TG-80 criteri 6)', () => {
 
   it.each([
     ['status', () => screen.getByRole('radio', { name: 'Revisades' })],
-    ['type', () => screen.getByRole('checkbox', { name: 'Sortida' })],
+    ['type', () => screen.getByRole('radio', { name: 'Sortida' })],
   ])('drops the announcement when the %s filter changes', async (_filter, control) => {
     queueThatResolves();
     await renderQueue();
@@ -631,9 +630,6 @@ describe('ReportsQueue accessibility (TG-80 criteri 8)', () => {
 
     for (const radio of screen.getAllByRole('radio')) {
       expect(StyleSheet.flatten(radio.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
-    }
-    for (const chip of screen.getAllByRole('checkbox')) {
-      expect(StyleSheet.flatten(chip.props.style).minHeight).toBeGreaterThanOrEqual(touch.min);
     }
   });
 });

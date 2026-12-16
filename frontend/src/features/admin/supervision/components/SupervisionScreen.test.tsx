@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { jsonResponse, problemResponse } from '../../../../../__mocks__/profile';
 import { mockMetrics, supervisedEvent } from '../../../../../__mocks__/supervision';
@@ -101,6 +101,15 @@ describe('SupervisionScreen (TG-79)', () => {
       screen.getByLabelText(/^Gemínides\. Pluja d'estels\. .+ – .+ UTC\. Catàleg propi\./),
     ).toBeOnTheScreen();
     expect(screen.getByText('4 subscripcions · 1 publicació · 0 sortides')).toBeOnTheScreen();
+  });
+
+  it('exposes the supervised events as a list of event rows', async () => {
+    serve();
+    await renderScreen();
+
+    const list = await screen.findByRole('list');
+    expect(within(list).getByRole('listitem', { name: /Gemínides/ })).toBeOnTheScreen();
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('criterion 2: the category and period filters ask the API again', async () => {
