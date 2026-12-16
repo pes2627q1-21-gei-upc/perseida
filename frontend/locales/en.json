@@ -347,6 +347,7 @@
     }
   },
   "apod": {
+    "imageLabel": "Astronomical image of the day",
     "loadingLabel": "Loading the APOD",
     "mediaError": "The image or video couldn't be loaded.",
     "openVideo": "Open the video in a new tab",
@@ -1087,6 +1088,7 @@
       "noticePending_other": "{{count}} changes waiting to be sent",
       "noticeFailed_one": "{{count}} change couldn't be sent",
       "noticeFailed_other": "{{count}} changes couldn't be sent",
+      "open": "View pending changes",
       "status": {
         "pending": "Waiting to be sent",
         "sending": "Sending…",
@@ -1207,6 +1209,12 @@
     "form": {
       "newTitle": "New outing",
       "editTitle": "Edit outing",
+      "leave": {
+        "title": "Discard changes?",
+        "message": "The changes to this outing haven't been saved.",
+        "keep": "Keep editing",
+        "discard": "Leave without saving"
+      },
       "title": "Title",
       "description": "Description (optional)",
       "startsAt": "Start",

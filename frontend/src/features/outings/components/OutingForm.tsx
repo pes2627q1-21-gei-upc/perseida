@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
@@ -34,6 +34,8 @@ interface Props {
   editing?: boolean;
   /** Sends the values. A rejection keeps what was typed and shows the error. */
   onSubmit: (values: OutingFormValues) => Promise<unknown>;
+  /** Lets the screen ask before leaving a changed draft. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -42,7 +44,7 @@ interface Props {
  * business codes land next to their field. Whatever is not about one field is announced as an
  * alert. The event the outing is linked to is chosen among the active and upcoming ones.
  */
-export function OutingForm({ initial, editing = false, onSubmit }: Props) {
+export function OutingForm({ initial, editing = false, onSubmit, onDirtyChange }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const [failure, setFailure] = useState<FormFailure | null>(null);
@@ -53,6 +55,8 @@ export function OutingForm({ initial, editing = false, onSubmit }: Props) {
   });
   const { errors } = formState;
   const message = (key?: string) => (key ? t(key) : undefined);
+
+  useEffect(() => onDirtyChange?.(formState.isDirty), [formState.isDirty, onDirtyChange]);
 
   const submit = handleSubmit(async (values) => {
     setFailure(null);

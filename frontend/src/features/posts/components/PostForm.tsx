@@ -181,9 +181,7 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel, children 
       )}
       {children}
       <View style={[styles.row, styles.actions, { gap: spacing.md }]}>
-        {mode === 'edit' && onCancel && (
-          <QuietButton label={t('posts.form.cancel')} onPress={onCancel} />
-        )}
+        {onCancel && <QuietButton label={t('posts.form.cancel')} onPress={onCancel} />}
         <GelButton
           label={t(mode === 'create' ? 'posts.form.publish' : 'posts.form.save')}
           onPress={() => void submit()}

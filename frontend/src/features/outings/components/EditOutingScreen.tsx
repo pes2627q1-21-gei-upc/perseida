@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ConfirmDialog } from '../../../shared/ui';
+import { useOutingLeaveGuard } from '../hooks/useOutingLeaveGuard';
 import { useOuting, useUpdateOuting } from '../hooks/useOutings';
 import { type OutingFormValues, outingToValues, toChanges } from '../outingForm';
 import { OutingForm } from './OutingForm';
@@ -17,6 +19,8 @@ export function EditOutingScreen({ id, openedAt }: { id: string; openedAt?: stri
   const router = useRouter();
   const outing = useOuting(id);
   const update = useUpdateOuting(id);
+  const [changed, setChanged] = useState(false);
+  const [formRevision, setFormRevision] = useState(0);
   const initial = useMemo(
     () => (outing.data ? outingToValues(outing.data) : undefined),
     [outing.data],
@@ -28,21 +32,32 @@ export function EditOutingScreen({ id, openedAt }: { id: string; openedAt?: stri
     else router.replace(`/outings/${id}`);
   }
 
+  const guard = useOutingLeaveGuard(changed, leave, () => {
+    setChanged(false);
+    setFormRevision((revision) => revision + 1);
+  });
+
   async function submit(values: OutingFormValues) {
     if (!initial) return;
     const changes = toChanges(values, initial);
     // Nothing changed: there is nothing to send, and the dates are not checked again.
     if (Object.keys(changes).length > 0) await update.mutateAsync(changes);
-    leave();
+    guard.leaveAfterSave();
   }
 
   return (
-    <OutingsFrame title={t('outings.form.editTitle')}>
+    <OutingsFrame title={t('outings.form.editTitle')} onBack={guard.askToLeave}>
       {(topInset) => (
         <>
           {initial && (
             <ScrollColumn topInset={topInset}>
-              <OutingForm key={`${id}-${openedAt}`} initial={initial} editing onSubmit={submit} />
+              <OutingForm
+                key={`${id}-${openedAt}-${formRevision}`}
+                initial={initial}
+                editing
+                onSubmit={submit}
+                onDirtyChange={setChanged}
+              />
             </ScrollColumn>
           )}
           {outing.isPending && <OutingsStatus state="loading" />}
@@ -53,6 +68,15 @@ export function EditOutingScreen({ id, openedAt }: { id: string; openedAt?: stri
               onRetry={outing.error.retryable ? () => void outing.refetch() : undefined}
             />
           )}
+          <ConfirmDialog
+            visible={guard.dialogVisible}
+            title={t('outings.form.leave.title')}
+            message={t('outings.form.leave.message')}
+            cancelLabel={t('outings.form.leave.keep')}
+            confirmLabel={t('outings.form.leave.discard')}
+            onCancel={guard.cancel}
+            onConfirm={guard.confirm}
+          />
         </>
       )}
     </OutingsFrame>

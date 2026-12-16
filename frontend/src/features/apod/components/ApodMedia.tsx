@@ -92,7 +92,7 @@ export function ApodMedia({ apod }: Props) {
       accessible
       accessibilityRole="image"
       source={isE2EImage ? e2eImage : { uri: mediaUrl }}
-      accessibilityLabel={apod.title}
+      accessibilityLabel={`${t('apod.imageLabel')}: ${apod.title}`}
       resizeMode="contain"
       onLoad={onLoad}
       onError={() => setFailed(true)}

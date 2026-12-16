@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BackHandler, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { errorMessage } from '../../../shared/errors';
+import { useBrowserLeaveGuard } from '../../../shared/navigation/useBrowserLeaveGuard';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import {
   ConfirmDialog,
@@ -15,7 +16,6 @@ import {
 } from '../../../shared/ui';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import type { NotificationPreferences } from '../api/notificationPreferences';
-import { useBrowserLeaveGuard } from '../hooks/useBrowserLeaveGuard';
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences';
 import { useSaveNotificationPreferences } from '../hooks/useSaveNotificationPreferences';
 import { hasUnsavedChanges } from '../preferenceDraft';
