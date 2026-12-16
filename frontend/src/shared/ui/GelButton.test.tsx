@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { type ComponentRef, createRef } from 'react';
-import type { Pressable } from 'react-native';
+import { type Pressable, StyleSheet } from 'react-native';
 
 import { GelButton } from './GelButton';
 
@@ -72,5 +72,16 @@ describe('GelButton', () => {
     await render(<GelButton label="Segueix" onPress={jest.fn()} buttonRef={ref} />);
 
     expect(ref.current).not.toBeNull();
+  });
+});
+
+// Regression (TG-968): a label that wraps stuck to the left of its button.
+describe('GelButton: wrapped label (TG-968)', () => {
+  it('centres its label', async () => {
+    await render(<GelButton label="Continua amb Google" onPress={jest.fn()} />);
+
+    expect(StyleSheet.flatten(screen.getByText('Continua amb Google').props.style).textAlign).toBe(
+      'center',
+    );
   });
 });

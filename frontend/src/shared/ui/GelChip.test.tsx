@@ -120,3 +120,14 @@ describe('GelChip (TG-51, criterion 9)', () => {
     );
   });
 });
+
+// Regression (TG-968): a label that wraps stuck to the left of its button.
+describe('GelChip: wrapped label (TG-968)', () => {
+  it('centres its label', async () => {
+    await render(<GelChip label="Lluvia de estrellas" selected={false} onPress={jest.fn()} />);
+
+    expect(StyleSheet.flatten(screen.getByText('Lluvia de estrellas').props.style).textAlign).toBe(
+      'center',
+    );
+  });
+});
