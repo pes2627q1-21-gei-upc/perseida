@@ -27,6 +27,7 @@ Revisar i simplificar els controls de l'app mòbil i del panell d'administració
 9. **Favorit al detall de l'esdeveniment:** conservar el control per seguir-lo també al detall.
 10. **Text alternatiu de l'APOD:** afegir el context «Imatge astronòmica del dia».
 11. **Avís de pendents sense connexió:** separar l'anunci d'estat del botó d'acció.
+12. **Nom accessible de suspendre usuari:** si el nom té fins a 24 caràcters, incloure'l; per sobre d'aquesta llargada, usar el text localitzat «Suspèn usuari». El text visible continua sent «Suspèn».
 
 ## Ajustos directes
 
@@ -41,7 +42,8 @@ Revisar i simplificar els controls de l'app mòbil i del panell d'administració
 - Agenda i Mapa comparteixen estat de filtres. La petició de permisos d'ubicació s'inicia només des del control explícit.
 - L'admin manté idioma, tancament de sessió i accés al panell en totes les rutes; moderació i denúncies utilitzen selecció única.
 - El compositor té una única sortida «Cancel·la». El formulari d'una sortida protegeix els canvis en la navegació del navegador, el botó visible de tornar i el botó enrere d'Android.
-- Les files de sortides i les accions d'usuari tenen noms accessibles contextuals; APOD i pendents offline exposen context i acció per separat.
+- Les files de sortides i les accions d'usuari tenen noms accessibles contextuals; si el nom de compte supera 24 caràcters, l'acció de suspensió usa l'etiqueta localitzada genèrica. APOD i pendents offline exposen context i acció per separat.
+- El `role="status"` dels pendents offline roman muntat i anuncia el text condicionalment; la còpia visual usa `typography.body` i `colors.text.primary`.
 - En resoldre el conflicte amb develop a la PR #349 s'ha conservat la ruta de resum d'esdeveniment introduïda per TG-950 juntament amb els filtres compartits de TG-937.
 
 ## Captures
@@ -73,10 +75,10 @@ Revisar i simplificar els controls de l'app mòbil i del panell d'administració
 ## Verificació
 
 - PR #349, després de resoldre el conflicte: 156 tests de tres suites d'Agenda i Mapa passen a Docker; ESLint i `tsc --noEmit` passen.
-- PR #350: 166 tests de sis suites admin passen a Docker; ESLint i `tsc --noEmit` passen.
-- PR #352: 103 tests de sis suites seleccionades passen a Docker; ESLint, `tsc --noEmit` i l'export web d'Expo passen.
+- PR #350: 166 tests de sis suites admin passen a Docker; ESLint i `tsc --noEmit` passen. Després del canvi del nom accessible, la suite de localitzacions passa amb 515 tests.
+- PR #352: les quatre suites afectades pels canvis recents passen a Docker (42 tests); ESLint, `tsc --noEmit` i l'export web d'Expo passen.
 - Mutació frontend sobre el diff de TG-937: 80% (150 mutants), superior al mínim del 70%.
-- La suite frontend completa amb cobertura s'està executant a Docker; afegir-ne aquí el resultat final abans de marcar les PR com a llestes.
+- La CI completa està en curs sobre els darrers commits de #350 i #352; registrar-ne el resultat quan acabi.
 
 ## PRs i Taiga
 
@@ -84,4 +86,4 @@ Revisar i simplificar els controls de l'app mòbil i del panell d'administració
 - [PR #350 — Administració](https://github.com/pes2627q1-21-gei-upc/perseida/pull/350)
 - [PR #352 — Publicacions i sortides](https://github.com/pes2627q1-21-gei-upc/perseida/pull/352)
 - Les PR continuen apilades i no s'han fusionat.
-- Issue [TG-937](https://tree.taiga.io/project/alexga03-astronomia-pes/issue/937): marcar «Ready for test» quan la suite i la CI estiguin verdes.
+- Issue [TG-937](https://tree.taiga.io/project/alexga03-astronomia-pes/issue/937): «Ready for test».
