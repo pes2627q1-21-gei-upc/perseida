@@ -588,7 +588,7 @@ describe('Events map screen', () => {
     expect(await screen.findByText(i18n.t('events.search.near.unavailable'))).toBeTruthy();
     expect(
       screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props,
-    ).toMatchObject({ disabled: false, value: false });
+    ).toMatchObject({ disabled: false, value: true });
     await waitFor(() =>
       expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.unavailable')),
     );

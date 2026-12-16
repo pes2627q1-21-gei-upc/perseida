@@ -709,7 +709,7 @@ describe('Events tab: review of TG-51', () => {
   });
 
   describe('location unavailable or permission changed (criterion 7)', () => {
-    it('turns off, but stays enabled, when the location is unavailable, and turning it on tries again', async () => {
+    it('keeps the nearby filter selected when location is unavailable, with an explicit retry', async () => {
       permission.mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
       position
         .mockRejectedValueOnce(new Error('Location services are disabled'))
@@ -722,7 +722,7 @@ describe('Events tab: review of TG-51', () => {
       expect(await screen.findByText(t('events.search.near.unavailable'))).toBeTruthy();
       expect(screen.queryByText(t('events.search.near.denied'))).toBeNull();
       const near = screen.getByRole('switch', { name: NEAR() });
-      expect(near.props.value).toBe(false);
+      expect(near.props.value).toBe(true);
       expect(near).not.toBeDisabled();
 
       await turnNearOn();

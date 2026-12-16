@@ -33,6 +33,8 @@ describe('MapControls on the web', () => {
           onRangeChange: jest.fn(),
           nearOn: false,
           onNearChange: jest.fn(),
+          onUseLocation: jest.fn(),
+          locationStatus: 'idle',
           nearDisabled: false,
           favoritesOnly: false,
           onFavoritesChange: jest.fn(),

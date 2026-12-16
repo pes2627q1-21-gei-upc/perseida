@@ -57,7 +57,7 @@ beforeEach(() => {
 describe('panelView', () => {
   const base = { askedAgain: false, local: 'pending' as const };
 
-  it('asks the position first: idle and locating are the same wait', () => {
+  it('waits for the explicit action before locating', () => {
     expect(panelView({ ...base, status: 'idle' })).toBe('needsLocation');
     expect(panelView({ ...base, status: 'locating' })).toBe('locating');
   });
