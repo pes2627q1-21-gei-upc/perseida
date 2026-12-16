@@ -68,15 +68,20 @@ describe('PendingNotice (TG-66 #794)', () => {
   it('keeps its status live region available before and after the notice appears', async () => {
     await renderNotice();
 
-    const initialStatus = screen.getByRole('status');
+    const initialStatus = screen.getByTestId('pending-notice-status');
+    expect(initialStatus.props.role).toBe('status');
+    expect(initialStatus.props.accessibilityLiveRegion).toBe('polite');
+    expect(initialStatus.parent?.props.testID).not.toBe('glass-panel');
     expect(initialStatus).toBeOnTheScreen();
     expect(initialStatus).not.toHaveTextContent(/\S/);
 
     mockOutbox.entries = [makeEntry()];
     await act(async () => mockOutbox.emit());
 
-    const statuses = screen.getAllByRole('status');
+    const statuses = screen.getAllByTestId('pending-notice-status');
     expect(statuses).toHaveLength(1);
+    expect(statuses[0].props.role).toBe('status');
+    expect(statuses[0].parent?.props.testID).not.toBe('glass-panel');
     expect(statuses[0]).toHaveTextContent(pendingText(1));
   });
 
@@ -85,8 +90,10 @@ describe('PendingNotice (TG-66 #794)', () => {
 
     await renderNotice();
 
-    const status = screen.getByRole('status');
-    const text = within(status).getByText(pendingText(1));
+    const visualMessage = within(screen.getByTestId('glass-panel')).getByTestId(
+      'pending-notice-visual-copy',
+    );
+    const text = within(visualMessage).getByText(pendingText(1));
     const style = StyleSheet.flatten(text.props.style);
     expect(style?.fontFamily).toBeTruthy();
     expect(style?.fontSize).toBeGreaterThan(0);
