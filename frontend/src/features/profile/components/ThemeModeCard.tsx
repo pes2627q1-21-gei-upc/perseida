@@ -87,13 +87,7 @@ export function ThemeModeCard() {
         </Pressable>
 
         {open && (
-          <View
-            // Named group, found by role (see the open question about iOS grouping, TG-967).
-            accessible
-            accessibilityRole="radiogroup"
-            accessibilityLabel={title}
-            style={rowStyles.list}
-          >
+          <View accessibilityRole="radiogroup" accessibilityLabel={title} style={rowStyles.list}>
             {OPTIONS.map((option) => {
               const selected = option.mode === mode;
               const label = t(`profile.theme.${option.mode}`);
