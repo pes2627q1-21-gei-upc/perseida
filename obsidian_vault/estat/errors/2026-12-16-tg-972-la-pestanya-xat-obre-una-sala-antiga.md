@@ -1,7 +1,7 @@
 ---
 titol: "TG-972: la pestanya Xat obria una sala antiga i l'error de la sala no marxava"
 tipus: error-testing
-estat: obert
+estat: corregit
 data: "2026-12-16"
 us: ["TG-972"]
 font: "Prova manual de Raquel, 16/12/2026"
@@ -33,7 +33,7 @@ La sala oberta des d'una altra pestanya quedava muntada a la pila de la pestanya
 
 ## Test de regressió
 
-`chatTabStale.test.tsx`, amb l'`AppLayout` real, per a la sala d'un esdeveniment i la d'una sortida. La correcció de la icona de Xat encara no s'ha verificat: la verifica la CI.
+`chatTabStale.test.tsx`, amb l'`AppLayout` real, per a la sala d'un esdeveniment i la d'una sortida. Verificat a la CI de la PR #360.
 
 ## Lliçó
 

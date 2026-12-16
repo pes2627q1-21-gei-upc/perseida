@@ -31,8 +31,6 @@ Cap ADR.
 
 ## Pendent / següents passos
 
-- [ ] Verificar a la CI el test `chatTabStale`.
-- [ ] Verificar a la CI els tests amb dates passades: els esdeveniments acabats ara es mostren com a «Finalitzat» i no es poden seguir.
 - [ ] Reproduir el pas «enrere des de la fitxa» de la issue TG-972.
 
 ## US de Taiga
