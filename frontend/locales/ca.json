@@ -415,7 +415,7 @@
       "loading": "Carregant missatges",
       "retryHint": "Torna a obrir la sala de xat",
       "empty": "Encara no hi ha missatges. Sigues la primera persona a escriure!",
-      "revoked": "Ja no formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.",
+      "revoked": "No formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.",
       "backToRooms": "Torna a les sales",
       "reconnecting": "Reconnectant…",
       "reconnect": "Reconnecta",
@@ -426,7 +426,7 @@
         "closed": "No hi ha connexió amb el xat."
       },
       "outingTitle": "Xat de la sortida",
-      "outingRevoked": "Ja no formes part d'aquesta sortida. Apunta-t'hi per tornar a escriure en aquest xat."
+      "outingRevoked": "No formes part d'aquesta sortida. Apunta-t'hi per tornar a escriure en aquest xat."
     }
   },
   "common": {
@@ -621,7 +621,8 @@
       "retry": "Torna-ho a provar"
     },
     "status": {
-      "active": "Actiu ara"
+      "active": "Actiu ara",
+      "ended": "Finalitzat"
     },
     "outings": {
       "kind": "Sortida",

@@ -7,7 +7,7 @@ import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { useTheme } from '../../../shared/theme';
 import { GelButton } from '../../../shared/ui';
 import { EventPhotoCarousel } from '../../posts/components/EventPhotoCarousel';
-import type { ClassifiedEvent } from '../classifyEvents';
+import { type ClassifiedEvent, hasEnded } from '../classifyEvents';
 import { formatEventDateTime, formatEventWhere } from '../formatEvent';
 import {
   useMySubscriptions,
@@ -107,10 +107,11 @@ export function EventSummaryContent({
   const { colors, spacing, typography } = theme;
   const source = safeHttpsUrl(event.source_url);
   const follow = useFollow(event);
+  const ended = hasEnded(event);
   return (
     <View style={styles.fill}>
       <View style={[styles.header, { gap: spacing.md, marginBottom: spacing.md }]}>
-        <EventOrb category={event.category} active={event.status === 'active'} />
+        <EventOrb category={event.category} active={!ended && event.status === 'active'} />
         <View style={[styles.headerText, { gap: spacing.xs }]}>
           <Text
             ref={titleRef}
@@ -119,11 +120,17 @@ export function EventSummaryContent({
           >
             {event.title}
           </Text>
+          {ended && (
+            <Text style={[typography.caption, { color: colors.text.secondary }]}>
+              {t('events.status.ended')}
+            </Text>
+          )}
         </View>
         <SubscriptionStar
           title={event.title}
           subscribed={follow.subscribed}
-          disabled={follow.disabled}
+          // An ended event cannot be followed, only unfollowed.
+          disabled={follow.disabled || (ended && !follow.subscribed)}
           onPress={follow.press}
         />
       </View>

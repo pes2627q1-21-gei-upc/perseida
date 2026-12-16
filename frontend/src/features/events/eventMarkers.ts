@@ -1,4 +1,4 @@
-import type { ClassifiedEvent } from './classifyEvents';
+import { type ClassifiedEvent, hasEnded } from './classifyEvents';
 import type { Outing } from '../outings/api/outings';
 import type { MapMarker } from '../../shared/map/mapTiles';
 
@@ -20,7 +20,7 @@ export function toMapMarkers(
             label: labelOf(event),
             kind: 'event' as const,
             category: event.category,
-            active: event.status === 'active',
+            active: event.status === 'active' && !hasEnded(event),
           },
         ]
       : [],

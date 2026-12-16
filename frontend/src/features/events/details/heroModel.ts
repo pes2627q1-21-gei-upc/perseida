@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 
 import type { EventCategory } from '../api/getEvents';
-import type { ClassifiedEvent } from '../classifyEvents';
+import { type ClassifiedEvent, hasEnded } from '../classifyEvents';
 import { formatEventWhen, formatEventWhere } from '../formatEvent';
 
 /** What the head of the sheet shows; the sheet itself only says the category. */
@@ -38,7 +38,11 @@ export function heroModel(
   return {
     title: event.title,
     categoryLabel,
-    activeLabel: event.status === 'active' ? t('events.status.active') : null,
+    activeLabel: hasEnded(event)
+      ? t('events.status.ended')
+      : event.status === 'active'
+        ? t('events.status.active')
+        : null,
     whenText: formatEventWhen(event, locale),
     whereText: formatEventWhere(event.location, t, locale),
   };

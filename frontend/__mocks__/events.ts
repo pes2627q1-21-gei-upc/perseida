@@ -44,3 +44,32 @@ export const solarEvent = {
   location: null,
   source_url: 'https://aa.usno.navy.mil/api/eclipses/solar/year?year=2027',
 } as const;
+
+/** A moment before the events above end: an ended one cannot be followed (TG-972). */
+export const BEFORE_THE_EVENTS = Date.parse('2026-11-01T00:00:00Z');
+
+/** After the launch and the full moon have ended, not yet the solar eclipse. */
+export const AFTER_THE_EVENTS = Date.parse('2026-12-01T00:00:00Z');
+
+/** Sets the date the app sees; timers, and so `waitFor`, stay real. */
+export function setToday(now: number = BEFORE_THE_EVENTS): void {
+  jest.useFakeTimers({
+    now,
+    doNotFake: [
+      'cancelAnimationFrame',
+      'cancelIdleCallback',
+      'clearImmediate',
+      'clearInterval',
+      'clearTimeout',
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'requestIdleCallback',
+      'setImmediate',
+      'setInterval',
+      'setTimeout',
+    ],
+  });
+}

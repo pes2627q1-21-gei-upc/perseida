@@ -26,6 +26,14 @@ export function statusOn(
   return active ? 'active' : 'upcoming';
 }
 
+/**
+ * Whether the event is over, like the API when it refuses to follow it: `ends_at < now`. It may
+ * still be `active`, which covers the whole UTC day (TG-972).
+ */
+export function hasEnded({ ends_at }: Pick<AstronomicalEvent, 'ends_at'>, now = new Date()) {
+  return Date.parse(ends_at) < now.getTime();
+}
+
 export interface ClassifiedEvents {
   active: ClassifiedEvent[];
   /** Upcoming events that are not active already. */

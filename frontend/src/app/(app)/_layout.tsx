@@ -1,5 +1,6 @@
 import { BlurView } from 'expo-blur';
 import { Tabs, useSegments } from 'expo-router';
+import { StackActions } from 'expo-router/react-navigation';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -138,6 +139,30 @@ export default function AppLayout() {
                     <Tabs.Screen
                       key={item.name}
                       name={item.name}
+                      // The chat icon always shows the list of chats (TG-972): a room opened from
+                      // another tab stays in the chat stack until it is popped to the list.
+                      listeners={
+                        item.name === 'chat'
+                          ? ({ navigation }) => ({
+                              tabPress: () => {
+                                const stack = navigation
+                                  .getState()
+                                  .routes.find(
+                                    (route: { name: string }) => route.name === 'chat',
+                                  )?.state;
+                                if (stack?.key) {
+                                  navigation.dispatch({
+                                    ...StackActions.popTo('index'),
+                                    target: stack.key,
+                                    // Without it the tab's key is sent as source, which the chat
+                                    // stack does not have, and the action is ignored.
+                                    source: undefined,
+                                  });
+                                }
+                              },
+                            })
+                          : undefined
+                      }
                       options={{
                         title: t(item.titleKey),
                         // The bar shows the short label where the title does not fit. The accessible name

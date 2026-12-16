@@ -12,7 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { launchEvent, lunarEvent, solarEvent } from '../../../../__mocks__/events';
+import { launchEvent, lunarEvent, solarEvent, setToday } from '../../../../__mocks__/events';
 import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
@@ -188,6 +188,9 @@ afterEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
 });
+
+beforeEach(() => setToday());
+afterEach(() => jest.useRealTimers());
 
 describe('Events tab: filterable list of events (TG-51)', () => {
   it('TG-361 exposes the personal-events tab to E2E', async () => {

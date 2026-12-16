@@ -1,10 +1,13 @@
 import i18n from '../../../shared/i18n';
-import { lunarEvent, launchEvent } from '../../../../__mocks__/events';
+import { lunarEvent, launchEvent, AFTER_THE_EVENTS, setToday } from '../../../../__mocks__/events';
 import { heroModel } from './heroModel';
 
 const t = i18n.t.bind(i18n);
 const active = { ...lunarEvent, status: 'active' as const };
 const upcoming = { ...launchEvent, status: 'upcoming' as const };
+
+beforeEach(() => setToday());
+afterEach(() => jest.useRealTimers());
 
 describe('heroModel', () => {
   it('takes the title, the time and the place of the event of the map', () => {
@@ -46,5 +49,13 @@ describe('heroModel', () => {
       whenText: null,
       whereText: null,
     });
+  });
+});
+
+describe('heroModel: an ended event (TG-972)', () => {
+  it('says it has ended', () => {
+    setToday(AFTER_THE_EVENTS);
+
+    expect(heroModel(active, 'lunar', t, 'ca').activeLabel).toBe(t('events.status.ended'));
   });
 });

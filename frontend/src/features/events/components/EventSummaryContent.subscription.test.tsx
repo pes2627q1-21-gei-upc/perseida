@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { launchEvent, lunarEvent } from '../../../../__mocks__/events';
+import { launchEvent, lunarEvent, AFTER_THE_EVENTS, setToday } from '../../../../__mocks__/events';
 import i18n from '../../../shared/i18n';
 import { saveTokens } from '../../auth/tokenStorage';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
@@ -115,6 +115,9 @@ afterEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
 });
+
+beforeEach(() => setToday());
+afterEach(() => jest.useRealTimers());
 
 describe('EventSummaryContent: follow the event (issue #666)', () => {
   it('has the star of the list, unmarked when the event is not followed', async () => {
@@ -347,5 +350,31 @@ describe('EventSummaryContent: follow the event (issue #666)', () => {
     await fireEvent.press(screen.getByRole('button', { name: follow(launchEvent.title) }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});
+
+describe('EventSummaryContent: an ended event (TG-972)', () => {
+  beforeEach(() => setToday(AFTER_THE_EVENTS));
+
+  it('says it has ended and cannot be followed', async () => {
+    await renderSheet(launch);
+
+    expect(screen.getByText(i18n.t('events.status.ended'))).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: follow(launchEvent.title), disabled: true }),
+    ).toBeTruthy();
+  });
+
+  it('can still be unfollowed', async () => {
+    api.mine = () => jsonResponse([launchEvent]);
+    await renderSheet(launch);
+
+    expect(
+      await screen.findByRole('button', {
+        name: follow(launchEvent.title),
+        selected: true,
+        disabled: false,
+      }),
+    ).toBeTruthy();
   });
 });

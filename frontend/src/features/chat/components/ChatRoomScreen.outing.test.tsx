@@ -132,7 +132,7 @@ describe('ChatRoomScreen, the room of an outing (TG-668)', () => {
 
     expect(
       screen.getByText(
-        "Ja no formes part d'aquesta sortida. Apunta-t'hi per tornar a escriure en aquest xat.",
+        "No formes part d'aquesta sortida. Apunta-t'hi per tornar a escriure en aquest xat.",
       ),
     ).toBeOnTheScreen();
     expect(screen.queryByLabelText('Escriu un missatge')).toBeNull();

@@ -273,7 +273,7 @@ describe('ChatRoomScreen: states (TG-469, US TG-64 criteris 14 i 17)', () => {
 
       expect(
         screen.getByText(
-          "Ja no formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.",
+          "No formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.",
         ),
       ).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Torna-ho a provar' })).toBeNull();
