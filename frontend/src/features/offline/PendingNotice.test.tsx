@@ -65,6 +65,34 @@ beforeEach(() => {
 });
 
 describe('PendingNotice (TG-66 #794)', () => {
+  it('keeps its status live region available before and after the notice appears', async () => {
+    await renderNotice();
+
+    const initialStatus = screen.getByRole('status');
+    expect(initialStatus).toBeOnTheScreen();
+    expect(initialStatus).not.toHaveTextContent(/\S/);
+
+    mockOutbox.entries = [makeEntry()];
+    await act(async () => mockOutbox.emit());
+
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent(pendingText(1));
+  });
+
+  it('styles the status message with body typography and an explicit text color', async () => {
+    mockOutbox.entries = [makeEntry()];
+
+    await renderNotice();
+
+    const status = screen.getByRole('status');
+    const text = within(status).getByText(pendingText(1));
+    const style = StyleSheet.flatten(text.props.style);
+    expect(style?.fontFamily).toBeTruthy();
+    expect(style?.fontSize).toBeGreaterThan(0);
+    expect(typeof style?.color).toBe('string');
+  });
+
   it('shows no button nor text without operations, but keeps its polite live region', async () => {
     await renderNotice();
 
