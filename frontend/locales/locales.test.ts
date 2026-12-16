@@ -437,6 +437,7 @@ describe('Locales of the users administration (TG-78 TG-691)', () => {
     'suspension.by',
     'suspension.byAdmin',
     'actions.suspend',
+    'actions.suspendUser',
     'actions.reactivate',
     'actions.disabled.self',
     'actions.disabled.admin',
