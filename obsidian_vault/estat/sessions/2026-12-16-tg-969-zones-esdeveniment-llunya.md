@@ -32,3 +32,10 @@ Detall a [[frontend#Zones d'observació recomanades (TG-72)]]: `zones/eventInSig
 
 - Jest de `zones`, `shared/i18n` i el resum de l'esdeveniment: 16 suites i 231 tests en verd. `tsc --noEmit` i ESLint de `zones`, nets.
 - Pendent: provar-ho a l'app (web i mòbil).
+
+## Review de la PR #356 (Raquel)
+
+- **[ALTA]** El lloc de l'esdeveniment només es buscava entre els del mapa (actius i propers 30 dies): un esdeveniment d'aquí a 45 dies obert des del resum no avisava. Ara el lloc surt de `useEventSummary` (la cache del resum primer). Per decisió de Manel, a la mateixa PR també el títol i l'hora de la previsió (`useObservationTime`), que tenien el mateix límit des de TG-72.
+- **[MITJANA]** L'avís no s'anunciava: ara és una regió viva `polite` i s'anuncia a iOS amb `useAnnounceOnIos`, fora del header.
+- **[MITJANA]** `data` de [[frontend]] actualitzada.
+- TDD: `test:` (53b9d6ec) abans del `fix:` (98104b23). Jest de `zones` i `useEventSummary`: 113 tests en verd; `tsc` i ESLint, nets.
