@@ -1,4 +1,10 @@
-import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../__mocks__/events';
+import {
+  launchEvent,
+  lunarEvent,
+  meteorShowerEvent,
+  AFTER_THE_EVENTS,
+  setToday,
+} from '../../../__mocks__/events';
 import i18n from '../../shared/i18n';
 import { classifyEvents } from './classifyEvents';
 import {
@@ -24,6 +30,9 @@ function time(iso: string, locale: string) {
     new Date(iso),
   );
 }
+
+beforeEach(() => setToday());
+afterEach(() => jest.useRealTimers());
 
 describe('formatEventWhen', () => {
   it('shows a single date and time for an instantaneous event', () => {
@@ -74,6 +83,16 @@ describe('describeEvent', () => {
   it('says when the event is happening now', () => {
     expect(describeEvent(active[0], t)).toBe(
       'Falcon 9 Block 5 | Starlink Group 10-12, Llançament, Actiu ara',
+    );
+  });
+});
+
+describe('describeEvent: an ended event (TG-972)', () => {
+  it('says it has ended, not that it is happening now', () => {
+    setToday(AFTER_THE_EVENTS);
+
+    expect(describeEvent({ ...lunarEvent, status: 'active' }, t)).toBe(
+      `Full Moon, Lluna, ${t('events.status.ended')}`,
     );
   });
 });

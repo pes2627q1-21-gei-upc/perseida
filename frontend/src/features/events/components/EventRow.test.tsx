@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { launchEvent, lunarEvent } from '../../../../__mocks__/events';
+import { launchEvent, lunarEvent, AFTER_THE_EVENTS, setToday } from '../../../../__mocks__/events';
 import i18n from '../../../shared/i18n';
 import { colors, focusRingShadow, spacing, touch, typography } from '../../../shared/theme';
 import type { ClassifiedEvent } from '../classifyEvents';
@@ -25,6 +25,9 @@ afterEach(async () => {
   jest.restoreAllMocks();
   await i18n.changeLanguage('ca');
 });
+
+beforeEach(() => setToday());
+afterEach(() => jest.useRealTimers());
 
 describe('EventRow distance (TG-51, criterion 6)', () => {
   it('shows no distance when it has none', async () => {
@@ -356,5 +359,31 @@ describe('EventRow layout (TG-671)', () => {
       color: colors.dia.state.danger,
       fontSize: typography.caption.fontSize,
     });
+  });
+});
+
+describe('EventRow: an ended event (TG-972)', () => {
+  beforeEach(() => setToday(AFTER_THE_EVENTS));
+
+  it('says it has ended, without the ring of light', async () => {
+    await render(<EventRow event={{ ...launch, status: 'active' }} />);
+
+    expect(screen.getByText(i18n.t('events.status.ended'))).toBeTruthy();
+    expect(screen.queryByText(i18n.t('events.status.active'))).toBeNull();
+    expect(screen.queryByTestId('event-orb-ring', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('cannot be followed', async () => {
+    await render(<EventRow event={launch} onToggleSubscription={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: follow(launch.title), disabled: true })).toBeTruthy();
+  });
+
+  it('can still be unfollowed', async () => {
+    await render(<EventRow event={launch} subscribed onToggleSubscription={jest.fn()} />);
+
+    expect(
+      screen.getByRole('button', { name: follow(launch.title), disabled: false }),
+    ).toBeTruthy();
   });
 });

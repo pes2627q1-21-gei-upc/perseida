@@ -1,5 +1,5 @@
 import { launchEvent, lunarEvent, meteorShowerEvent, solarEvent } from '../../../__mocks__/events';
-import { classifyEvents, filterEvents, statusOn, utcDay } from './classifyEvents';
+import { classifyEvents, filterEvents, statusOn, utcDay, hasEnded } from './classifyEvents';
 
 describe('classifyEvents', () => {
   it('marks the active events as active and the upcoming ones as upcoming', () => {
@@ -111,5 +111,15 @@ describe('statusOn (TG-51: «active now» as GET /api/events/active, today in UT
     expect(statusOn(event, new Date('2026-11-21T00:00:00Z'))).toBe('active');
     expect(statusOn(event, new Date('2026-11-21T23:59:59Z'))).toBe('active');
     expect(statusOn(event, new Date('2026-11-22T00:00:00Z'))).not.toBe('active');
+  });
+});
+
+describe('hasEnded (TG-972: like the API when it refuses to follow an event)', () => {
+  const event = { ends_at: '2026-11-21T05:26:00Z' };
+
+  it('is over only once its end is past', () => {
+    expect(hasEnded(event, new Date('2026-11-21T05:25:59Z'))).toBe(false);
+    expect(hasEnded(event, new Date('2026-11-21T05:26:00Z'))).toBe(false);
+    expect(hasEnded(event, new Date('2026-11-21T05:26:01Z'))).toBe(true);
   });
 });

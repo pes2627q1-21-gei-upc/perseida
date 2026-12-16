@@ -1,7 +1,16 @@
-import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../__mocks__/events';
+import {
+  launchEvent,
+  lunarEvent,
+  meteorShowerEvent,
+  AFTER_THE_EVENTS,
+  setToday,
+} from '../../../__mocks__/events';
 import { myOuting, otherOuting } from '../../../__mocks__/outings';
 import { classifyEvents } from './classifyEvents';
 import { toMapMarkers, toOutingMarkers } from './eventMarkers';
+
+beforeEach(() => setToday());
+afterEach(() => jest.useRealTimers());
 
 describe('toMapMarkers', () => {
   const { all } = classifyEvents([launchEvent, meteorShowerEvent], [lunarEvent]);
@@ -64,5 +73,15 @@ describe('toOutingMarkers', () => {
 
   it('gives nothing for no outings', () => {
     expect(toOutingMarkers([], (outing) => outing.title)).toEqual([]);
+  });
+});
+
+describe('toMapMarkers: an ended event (TG-972)', () => {
+  it('does not mark it as happening now', () => {
+    setToday(AFTER_THE_EVENTS);
+
+    const markers = toMapMarkers([{ ...launchEvent, status: 'active' }], (event) => event.title);
+
+    expect(markers[0]).toMatchObject({ active: false });
   });
 });
