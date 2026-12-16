@@ -66,7 +66,7 @@ describe('(app) layout and the pending operations (TG-66 #794)', () => {
     await act(async () => undefined);
 
     const text = i18n.t('offline.pending.noticePending', { count: 1 });
-    await fireEvent.press(await screen.findByText(text, { exact: false }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Veure els pendents' }));
 
     expect(await screen.findByText('pending-route')).toBeOnTheScreen();
   });

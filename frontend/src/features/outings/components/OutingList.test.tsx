@@ -60,7 +60,7 @@ describe('OutingList', () => {
     const when = formatDateTime(myOuting.starts_at, 'ca');
     expect(
       screen.getByRole('button', {
-        name: `${myOuting.title}, ${when}, Organitza: Raquel, Esdeveniment: ${meteorShowerEvent.title}`,
+        name: `${myOuting.title}, ${when}, Esdeveniment: ${meteorShowerEvent.title}`,
       }),
     ).toBeOnTheScreen();
   });

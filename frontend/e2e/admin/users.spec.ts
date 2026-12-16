@@ -50,6 +50,7 @@ test('suspension dialog contains focus and returns it to its opener', async ({ p
     .first();
   await expect(opener).toHaveText('Suspèn');
   await expect(opener).toBeEnabled();
+  await expect(opener).toHaveText('Suspèn');
   await opener.click();
   const dialog = page.getByTestId('suspend-dialog');
   await expect(dialog).toBeVisible();
