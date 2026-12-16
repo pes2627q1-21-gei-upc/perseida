@@ -35,6 +35,7 @@ const mockRefetch = jest.fn();
 const mockPublicUserCalls: string[] = [];
 let mockPublic: Record<string, unknown>;
 const mockFollowUsedWith: unknown[] = [];
+let mockFollowing = false;
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, navigate: mockNavigate }),
@@ -53,7 +54,7 @@ jest.mock('../../profile/hooks/usePublicUser', () => ({
 jest.mock('../hooks/useFollowState', () => ({
   useFollowState: (user: unknown) => {
     mockFollowUsedWith.push(user);
-    return { isFollowing: false, isPending: false, isBusy: false, toggle: jest.fn() };
+    return { isFollowing: mockFollowing, isPending: false, isBusy: false, toggle: jest.fn() };
   },
 }));
 jest.mock('../haptics', () => ({ hapticSuccess: jest.fn() }));
@@ -105,6 +106,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockPublicUserCalls.length = 0;
   mockFollowUsedWith.length = 0;
+  mockFollowing = false;
   mockPublic = loaded();
   await i18n.changeLanguage('ca');
 });
@@ -240,6 +242,14 @@ describe('UserQuickCard: the follow button (TG-62)', () => {
 
     expect(screen.getByRole('button', { name: 'Segueix Marta Vidal' })).toBeOnTheScreen();
     expect(mockFollowUsedWith[0]).toEqual({ id: MARTA.id, displayName: MARTA.name });
+  });
+
+  it('shows «Deixa de seguir» straight on the glass of the card, not on a second glass panel inside it', async () => {
+    mockFollowing = true;
+    await renderCard();
+
+    expect(screen.getByRole('button', { name: 'Deixa de seguir Marta Vidal' })).toBeOnTheScreen();
+    expect(screen.getAllByTestId('glass-panel')).toHaveLength(1);
   });
 
   it('is not offered on my own profile', async () => {
