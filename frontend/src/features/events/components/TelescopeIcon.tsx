@@ -15,7 +15,6 @@ export function TelescopeIcon({ size, color }: { size: number; color: string }) 
       strokeWidth={16}
       strokeLinecap="round"
       strokeLinejoin="round"
-      accessible={false}
     >
       <Rect x={44} y={72} width={140} height={52} rx={8} transform="rotate(-20 114 98)" />
       <Line x1={176} y1={52} x2={196} y2={106} />
