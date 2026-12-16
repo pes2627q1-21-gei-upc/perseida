@@ -817,8 +817,7 @@
     "shortcuts": {
       "quizTitle": "Question of the day",
       "quizHint": "Open the daily astronomy quiz",
-      "outingsTitle": "My outings",
-      "outingsHint": "Open your observation outings"
+      "outingsTitle": "My outings"
     }
   },
   "follows": {

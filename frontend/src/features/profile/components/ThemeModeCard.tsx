@@ -57,6 +57,7 @@ export function ThemeModeCard() {
   const mode = useThemeMode();
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [focusedMode, setFocusedMode] = useState<ThemeMode | null>(null);
   const rowStyles = createStyles(theme);
   const title = t('profile.theme.title');
   const current = OPTIONS.find((option) => option.mode === mode) ?? OPTIONS[0];
@@ -68,6 +69,8 @@ export function ThemeModeCard() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={title}
+          // The visible value is not read with a label, so it goes here: «Tema, Sistema».
+          accessibilityValue={{ text: t(`profile.theme.${current.mode}`) }}
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen((value) => !value)}
           onFocus={() => setFocused(true)}
@@ -101,7 +104,15 @@ export function ThemeModeCard() {
                     void setThemeMode(option.mode);
                     setOpen(false);
                   }}
-                  style={({ pressed }) => [rowStyles.row, pressed && rowStyles.pressed]}
+                  onFocus={() => setFocusedMode(option.mode)}
+                  onBlur={() => setFocusedMode(null)}
+                  style={({ pressed }) => [
+                    rowStyles.row,
+                    pressed && rowStyles.pressed,
+                    focusedMode === option.mode && {
+                      boxShadow: focusRingShadow(theme.colors.focusRing),
+                    },
+                  ]}
                 >
                   <Swatch
                     top={option.top}

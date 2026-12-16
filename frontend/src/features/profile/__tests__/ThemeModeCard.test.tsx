@@ -47,6 +47,25 @@ describe('ThemeModeCard dropdown (TG-967)', () => {
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
+  it('tells the current theme to a screen reader as the value of the button', async () => {
+    await render(<ThemeModeCard />);
+
+    expect(row().props.accessibilityValue).toMatchObject({ text: 'Sistema' });
+  });
+
+  it('shows the focus ring on the focused option only', async () => {
+    await render(<ThemeModeCard />);
+    await fireEvent.press(row());
+    const [first, second] = screen.getAllByRole('radio');
+
+    await fireEvent(second, 'focus');
+    expect(JSON.stringify(second.props.style)).toContain('boxShadow');
+    expect(JSON.stringify(first.props.style)).not.toContain('boxShadow');
+
+    await fireEvent(second, 'blur');
+    expect(JSON.stringify(second.props.style)).not.toContain('boxShadow');
+  });
+
   it('opens a radio group named «Tema» with the five options in order', async () => {
     await render(<ThemeModeCard />);
 
