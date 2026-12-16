@@ -54,7 +54,7 @@ const SAFE_AREA = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 const REVOKED_TEXT =
-  "Ja no formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.";
+  "No formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.";
 
 let client: QueryClient;
 
