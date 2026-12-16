@@ -1187,7 +1187,9 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     await view.rerender(
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
         <QueryClientProvider client={client}>
-          <EventsScreen />
+          <EventSearchFiltersProvider>
+            <EventsScreen />
+          </EventSearchFiltersProvider>
         </QueryClientProvider>
       </SafeAreaProvider>,
     );
@@ -1215,7 +1217,9 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     const tree = () => (
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
         <QueryClientProvider client={client}>
-          <EventsScreen />
+          <EventSearchFiltersProvider>
+            <EventsScreen />
+          </EventSearchFiltersProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     );
@@ -1322,7 +1326,9 @@ describe('Events tab: layout with the summary (TG-671)', () => {
       >
         <BottomTabBarHeightContext.Provider value={80}>
           <QueryClientProvider client={client}>
-            <EventsScreen />
+            <EventSearchFiltersProvider>
+              <EventsScreen />
+            </EventSearchFiltersProvider>
           </QueryClientProvider>
         </BottomTabBarHeightContext.Provider>
       </SafeAreaProvider>,

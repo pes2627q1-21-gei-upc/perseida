@@ -90,6 +90,7 @@ describe('LocationGate (TG-72)', () => {
   describe('with the position', () => {
     it('hands it to the children and shows nothing else', async () => {
       await renderGate({ eventTitle: 'Perseids' });
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
 
       expect(await screen.findByText(AT_DEVICE)).toBeTruthy();
       expect(children).toHaveBeenLastCalledWith(DEVICE);
@@ -173,6 +174,7 @@ describe('LocationGate (TG-72)', () => {
     it('lays out the reading column under the bar, clear of the sides', async () => {
       permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
       await renderGate({ tabBarHeight: TAB_BAR });
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
       await screen.findByText(TEXTS.denied);
 
       const { spacing } = buildTheme('dia');
