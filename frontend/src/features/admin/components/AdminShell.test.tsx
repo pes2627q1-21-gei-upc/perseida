@@ -110,13 +110,17 @@ describe('AdminShell (TG-77 criteri 6)', () => {
   );
 
   it.each(['/panel/users', '/panel/moderation', '/panel/reports', '/panel/supervision'])(
-    'TG-905: %s has neither the sign-out button nor the language menu',
+    'TG-937: %s keeps the sign-out button and language menu available',
     async (path) => {
       mockPathname = path;
       await renderShell();
 
-      expect(screen.queryByRole('button', { name: TEXT.logout })).not.toBeOnTheScreen();
-      expect(screen.queryByRole('button', { name: 'Idioma: CA, Català' })).not.toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: TEXT.logout })).toBeOnTheScreen();
+      expect(
+        within(screen.getByLabelText(TEXT.topBar)).getByRole('button', {
+          name: 'Idioma: CA, Català',
+        }),
+      ).toBeOnTheScreen();
     },
   );
 

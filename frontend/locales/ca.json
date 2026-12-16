@@ -160,6 +160,7 @@
       "type": {
         "chat_message": "Xat d'esdeveniment",
         "direct_message": "Missatge directe",
+        "all": "Tots els tipus",
         "label": "Tipus de contingut",
         "outing": "Sortida",
         "post": "Publicació"
@@ -172,6 +173,7 @@
         "allCategories": "Totes",
         "categoryLabel": "Categoria",
         "empty": "No hi ha cap esdeveniment amb aquests filtres.",
+        "list": { "label": "Llista d'esdeveniments" },
         "loadMore": "Carrega'n més",
         "loading": "Carregant els esdeveniments...",
         "outings_one": "{{count}} sortida",
@@ -275,6 +277,7 @@
       },
       "actions": {
         "suspend": "Suspèn",
+        "suspendUser": "Suspèn usuari",
         "reactivate": "Reactiva",
         "disabled": {
           "self": "No et pots suspendre a tu mateix.",
@@ -337,6 +340,7 @@
       "type": {
         "chat_message": "Xat d'esdeveniment",
         "direct_message": "Missatge directe",
+        "all": "Tots els tipus",
         "label": "Tipus de contingut",
         "post": "Publicació"
       }

@@ -145,14 +145,15 @@ describe('ModerationQueue (TG-812 criteris 2, 3, 4 i 8)', () => {
     expect(second.getByText('Anònim')).toBeTruthy();
   });
 
-  it('filters by content type and clears the filter when pressed again', async () => {
+  it('filters by one content type at a time and clears it with «Tots els tipus»', async () => {
     const calls = mockApi(() => jsonResponse(makeModerationReviewPage([makeModerationReview(1)])));
 
     await renderQueue();
     await screen.findByText('Contingut en revisió 1');
 
-    const chip = screen.getByRole('checkbox', { name: "Xat d'esdeveniment" });
-    await fireEvent.press(chip);
+    const all = screen.getByRole('radio', { name: 'Tots els tipus' });
+    expect(all).toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: "Xat d'esdeveniment" }));
 
     await waitFor(() =>
       expect(
@@ -164,7 +165,7 @@ describe('ModerationQueue (TG-812 criteris 2, 3, 4 i 8)', () => {
       ).toBe(true),
     );
 
-    await fireEvent.press(chip);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Tots els tipus' }));
     await waitFor(() =>
       expect(calls[calls.length - 1]?.url.searchParams.get('content_type')).toBeNull(),
     );
@@ -238,7 +239,7 @@ describe('ModerationQueue (TG-812 criteris 2, 3, 4 i 8)', () => {
       'Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista.';
     expect(await screen.findByText(notFoundText)).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Publicació' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Publicació' }));
     await waitFor(() => expect(screen.queryByText(notFoundText)).toBeNull());
   });
 

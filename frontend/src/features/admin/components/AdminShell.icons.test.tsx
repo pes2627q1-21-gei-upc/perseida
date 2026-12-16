@@ -29,9 +29,9 @@ const SAFE_AREA = {
 
 afterEach(() => jest.restoreAllMocks());
 
-// TG-938: the back arrow is the caret of the rest of the app's navigation.
-describe('AdminShell, back icon (TG-938)', () => {
-  it('draws the back button with a CaretLeft, not an ArrowLeft', async () => {
+// TG-937: the route back control is a home icon, which identifies the panel destination.
+describe('AdminShell, back icon (TG-937)', () => {
+  it('draws the back button with a House icon', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
     await render(
       <QueryClientProvider client={new QueryClient()}>
@@ -44,7 +44,6 @@ describe('AdminShell, back icon (TG-938)', () => {
     );
 
     expect(screen.getByRole('button', { name: "Torna a l'inici del panell" })).toBeOnTheScreen();
-    expect(screen.getByTestId('icon-CaretLeft', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByTestId('icon-ArrowLeft', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('icon-House', { includeHiddenElements: true })).toBeTruthy();
   });
 });

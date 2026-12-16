@@ -160,6 +160,7 @@
       "type": {
         "chat_message": "Event chat",
         "direct_message": "Direct message",
+        "all": "All types",
         "label": "Content type",
         "outing": "Outing",
         "post": "Post"
@@ -172,6 +173,7 @@
         "allCategories": "All",
         "categoryLabel": "Category",
         "empty": "No events match these filters.",
+        "list": { "label": "Supervised events list" },
         "loadMore": "Load more",
         "loading": "Loading events...",
         "outings_one": "{{count}} outing",
@@ -275,6 +277,7 @@
       },
       "actions": {
         "suspend": "Suspend",
+        "suspendUser": "Suspend user",
         "reactivate": "Reactivate",
         "disabled": {
           "self": "You cannot suspend yourself.",
@@ -337,6 +340,7 @@
       "type": {
         "chat_message": "Event chat",
         "direct_message": "Direct message",
+        "all": "All types",
         "label": "Content type",
         "post": "Post"
       }

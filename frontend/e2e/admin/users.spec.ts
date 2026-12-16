@@ -45,9 +45,10 @@ test('suspension dialog contains focus and returns it to its opener', async ({ p
   await page.goto('/admin/panel/users');
   await expect(page.getByTestId('users-count')).not.toBeEmpty();
   const opener = page
-    .getByRole('button', { name: 'Suspèn', exact: true })
+    .getByRole('button', { name: /^Suspèn / })
     .and(page.locator(':not([disabled]):not([aria-disabled="true"])'))
     .first();
+  await expect(opener).toHaveText('Suspèn');
   await expect(opener).toBeEnabled();
   await opener.click();
   const dialog = page.getByTestId('suspend-dialog');
@@ -68,9 +69,10 @@ test('focus follows both steps of the suspension dialog', async ({ page, request
   await page.goto('/admin/panel/users');
   await expect(page.getByTestId('users-count')).not.toBeEmpty();
   const opener = page
-    .getByRole('button', { name: 'Suspèn', exact: true })
+    .getByRole('button', { name: /^Suspèn / })
     .and(page.locator(':not([disabled]):not([aria-disabled="true"])'))
     .first();
+  await expect(opener).toHaveText('Suspèn');
   await opener.click();
   const dialog = page.getByTestId('suspend-dialog');
   const reason = dialog.getByLabel('Motiu de la suspensió');
