@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../../shared/theme';
 import { GlassPanel, SkyBackground, TopBar } from '../../../shared/ui';
 import type { Position } from '../../../shared/location/position';
 import { LocationGate } from '../../events/components/LocationGate';
+import { useMapEvents } from '../../events/hooks/useEvents';
 import { useGoBack } from '../../navigation/useGoBack';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
 import { useObservationTime } from '../hooks/useObservationTime';
 import { useRecommendedZones } from '../hooks/useRecommendedZones';
+import { isEventOutOfSight } from '../eventInSight';
 import { ZoneList } from './ZoneList';
 
 /** The zones around the position, with the title of the event on top (TG-72). */
@@ -24,8 +26,13 @@ function RecommendedZones({
   eventTitle: string | undefined;
   barBottom: number;
 }) {
-  const { colors, typography } = useTheme();
+  const { t } = useTranslation();
+  const { colors, spacing, typography } = useTheme();
   const { ready, at } = useObservationTime(eventId);
+  const { data: events } = useMapEvents();
+  // TG-969: the score weighs the sky of each zone, not whether the event can be seen from it.
+  const eventPlace = events?.all.find((event) => event.id === eventId)?.location;
+  const outOfSight = isEventOutOfSight(eventPlace, position);
   // Nothing is asked until we know if the forecast is for a time: meanwhile, the list loads.
   const zones = useRecommendedZones(ready ? position : null, at);
   const status = ready && zones.status !== 'pending' ? zones.status : 'loading';
@@ -34,12 +41,24 @@ function RecommendedZones({
   // Visual only, not mutated.
   // Stryker disable all
   const titleStyle = [typography.bodyStrong, styles.center, { color: colors.text.primary }];
+  const warningStyle = [typography.body, styles.center, { color: colors.text.primary }];
+  const headerStyle = { gap: spacing.md };
   // Stryker restore all
-  const header = eventTitle ? (
-    <GlassPanel>
-      <Text style={titleStyle}>{eventTitle}</Text>
-    </GlassPanel>
-  ) : undefined;
+  const header =
+    eventTitle || outOfSight ? (
+      <View style={headerStyle}>
+        {eventTitle && (
+          <GlassPanel>
+            <Text style={titleStyle}>{eventTitle}</Text>
+          </GlassPanel>
+        )}
+        {outOfSight && (
+          <GlassPanel>
+            <Text style={warningStyle}>{t('zones.outOfSight')}</Text>
+          </GlassPanel>
+        )}
+      </View>
+    ) : undefined;
 
   return (
     <ZoneList
@@ -49,6 +68,7 @@ function RecommendedZones({
       onRetry={() => void zones.refetch()}
       topInset={barBottom}
       header={header}
+      showScores={!outOfSight}
     />
   );
 }

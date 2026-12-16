@@ -913,7 +913,8 @@
       "low": "Baja",
       "medium": "Media",
       "high": "Alta"
-    }
+    },
+    "outOfSight": "Este evento ocurre demasiado lejos para verlo desde aquí. Te mostramos cómo está el cielo en las zonas cercanas, pero sin puntuación."
   },
   "meetingPoints": {
     "title": "Puntos de encuentro",

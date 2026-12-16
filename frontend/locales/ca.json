@@ -913,7 +913,8 @@
       "low": "Baixa",
       "medium": "Mitjana",
       "high": "Alta"
-    }
+    },
+    "outOfSight": "Aquest esdeveniment passa massa lluny per veure'l des d'aquí. Et mostrem com és el cel a les zones properes, però sense puntuació."
   },
   "meetingPoints": {
     "title": "Punts de trobada",

@@ -17,13 +17,23 @@ interface Props {
   topInset?: number;
   /** What goes above the zones and scrolls with them, in every state of the list. */
   header?: ReactElement;
+  /** False leaves the score of every zone out (TG-969). */
+  showScores?: boolean;
 }
 
 /**
  * The recommended zones (TG-72), in the order of the API, each on glass; or the loading, empty
  * or error state of the list. It leaves room for the floating tab bar under the zones.
  */
-export function ZoneList({ status, zones, error, onRetry, topInset, header }: Props) {
+export function ZoneList({
+  status,
+  zones,
+  error,
+  onRetry,
+  topInset,
+  header,
+  showScores = true,
+}: Props) {
   const { t } = useTranslation();
   const tabBarInset = useTabBarInset();
 
@@ -33,7 +43,7 @@ export function ZoneList({ status, zones, error, onRetry, topInset, header }: Pr
       items={zones}
       error={error}
       onRetry={onRetry}
-      renderItem={(zone) => <ZoneRow zone={zone} />}
+      renderItem={(zone) => <ZoneRow zone={zone} showScore={showScores} />}
       // Stryker disable next-line ArrowFunction: React keys, not seen by the person nor the tests.
       keyExtractor={(zone) => zone.id}
       texts={{
