@@ -1216,11 +1216,13 @@ describe('Events tab: summary of an event from the list (TG-671)', () => {
     mockWide = true;
     const tree = () => (
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <QueryClientProvider client={client}>
-          <EventSearchFiltersProvider>
-            <EventsScreen />
-          </EventSearchFiltersProvider>
-        </QueryClientProvider>
+        <BottomTabBarHeightContext.Provider value={0}>
+          <QueryClientProvider client={client}>
+            <EventSearchFiltersProvider>
+              <EventsScreen />
+            </EventSearchFiltersProvider>
+          </QueryClientProvider>
+        </BottomTabBarHeightContext.Provider>
       </SafeAreaProvider>
     );
     const view = await renderScreen();
