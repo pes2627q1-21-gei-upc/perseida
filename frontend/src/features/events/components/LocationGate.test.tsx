@@ -242,7 +242,9 @@ describe('LocationGate (TG-72)', () => {
         for (const listener of appStateListeners) listener('active');
       });
 
-      await waitFor(() => expect(screen.getByRole('button', { name: TEXTS.useLocation })).toBeTruthy());
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: TEXTS.useLocation })).toBeTruthy(),
+      );
       expect(position).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
       await waitFor(() => expect(position).toHaveBeenCalledTimes(1));

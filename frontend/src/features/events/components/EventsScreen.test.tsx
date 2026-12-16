@@ -155,7 +155,9 @@ async function renderScreen(
   tabBarHeight = 0,
 ) {
   return render(
-    <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width, height } }}>
+    <SafeAreaProvider
+      initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width, height } }}
+    >
       <BottomTabBarHeightContext.Provider value={tabBarHeight}>
         <QueryClientProvider client={client}>
           <EventSearchFiltersProvider>
@@ -254,9 +256,9 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       await renderScreen(EventsScreen, 320, 640, tabBarHeight);
 
       const list = screen.getByTestId('events-list');
-      expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(
-        tabBarHeight + spacing.lg,
-      );
+      expect(
+        StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom,
+      ).toBeGreaterThanOrEqual(tabBarHeight + spacing.lg);
     });
   });
 

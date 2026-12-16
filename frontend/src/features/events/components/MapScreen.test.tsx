@@ -17,10 +17,7 @@ import { buildLeafletHtml } from './leafletHtml';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { outingKeys } from '../../outings/hooks/useOutings';
 import { describeOuting } from '../../outings/formatOuting';
-import {
-  EventSearchFiltersProvider,
-  useEventSearchFilters,
-} from '../EventSearchFiltersContext';
+import { EventSearchFiltersProvider, useEventSearchFilters } from '../EventSearchFiltersContext';
 
 const mockRouter = {
   back: jest.fn(),

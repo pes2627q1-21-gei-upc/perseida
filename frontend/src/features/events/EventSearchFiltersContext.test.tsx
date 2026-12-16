@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Switch, View } from 'react-native';
 
-import { GelChip, GelSegmented } from '../../../shared/ui';
+import { GelChip, GelSegmented } from '../../shared/ui';
 import { EventSearchFiltersProvider, useEventSearchFilters } from './EventSearchFiltersContext';
 
 function FilterProbe({ name }: { name: string }) {
