@@ -1,6 +1,6 @@
-import { useNavigation } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import type { NavigationProp, ParamListBase } from 'expo-router/react-navigation';
-import { useEffect } from 'react';
+import { useCallback } from 'react';
 
 /**
  * A room opened from another tab does not pile up on what the chat stack already had: going back
@@ -10,16 +10,17 @@ import { useEffect } from 'react';
  */
 export function useOwnStack(alone: boolean): void {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  useEffect(() => {
-    const state = navigation.getState();
-    if (!state) return;
-    const current = state.routes[state.index];
-    const routes = state.routes.filter(
-      (route) => route.key === current.key || (!alone && route.name === 'index'),
-    );
-    if (routes.length === state.routes.length) return;
-    navigation.reset({ ...state, routes, index: routes.length - 1 });
-    // Only when the room is opened: what is pushed over it later is not its business.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // On focus, not on mount: when the room mounts, the stack does not have it yet.
+  useFocusEffect(
+    useCallback(() => {
+      const state = navigation.getState();
+      if (!state) return;
+      const current = state.routes[state.index];
+      const routes = state.routes.filter(
+        (route) => route.key === current.key || (!alone && route.name === 'index'),
+      );
+      if (routes.length === state.routes.length) return;
+      navigation.reset({ ...state, routes, index: routes.length - 1 });
+    }, [alone, navigation]),
+  );
 }

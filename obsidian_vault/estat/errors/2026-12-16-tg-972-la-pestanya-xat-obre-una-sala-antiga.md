@@ -35,6 +35,10 @@ La sala oberta des d'una altra pestanya quedava muntada a la pila de la pestanya
 
 `chatTabStale.test.tsx`, amb l'`AppLayout` real, per a la sala d'un esdeveniment i la d'una sortida. Verificat a la CI de la PR #360.
 
+## Enrere des de la fitxa
+
+Un primer intent retallava la pila en muntar la sala i fallava a la CI: en aquell moment la pila encara no té la sala nova. Es fa en rebre el focus (`useFocusEffect`).
+
 ## Lliçó
 
 Cap.
