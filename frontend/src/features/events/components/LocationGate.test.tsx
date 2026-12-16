@@ -31,6 +31,7 @@ const TEXTS = {
   denied: 'Allow the location in the settings',
   unavailable: 'We cannot find where you are',
   locating: 'Finding where you are',
+  useLocation: 'Use my location',
   retry: 'Try again',
 };
 
@@ -76,8 +77,11 @@ afterEach(() => {
 });
 
 describe('LocationGate (TG-72)', () => {
-  it('asks for the location of the person once, when it opens', async () => {
+  it('waits for the explicit “Use my location” action before asking', async () => {
     await renderGate();
+
+    expect(permission).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
 
     await waitFor(() => expect(position).toHaveBeenCalledTimes(1));
     expect(permission).toHaveBeenCalledTimes(1);
@@ -99,9 +103,10 @@ describe('LocationGate (TG-72)', () => {
   });
 
   describe('without the position', () => {
-    it('shows a labelled spinner while it is being located', async () => {
+    it('shows a labelled spinner after the person asks to use their location', async () => {
       position.mockReturnValue(new Promise(() => undefined));
       await renderGate();
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
       await waitFor(() => expect(permission).toHaveBeenCalledTimes(1));
 
       expect(screen.getByLabelText(TEXTS.locating)).toBeTruthy();
@@ -113,6 +118,7 @@ describe('LocationGate (TG-72)', () => {
     it('says so, with no button, when the permission is denied', async () => {
       permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
       await renderGate();
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
 
       expect(await screen.findByText(TEXTS.denied)).toBeTruthy();
       expect(position).not.toHaveBeenCalled();
@@ -125,6 +131,7 @@ describe('LocationGate (TG-72)', () => {
     it('says so, with a retry button, when the device cannot find the position', async () => {
       position.mockRejectedValueOnce(new Error('Location services are disabled'));
       await renderGate();
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
 
       expect(await screen.findByText(TEXTS.unavailable)).toBeTruthy();
       expect(screen.getByRole('button', { name: TEXTS.retry })).toBeTruthy();
@@ -135,6 +142,7 @@ describe('LocationGate (TG-72)', () => {
     it('asks for the position again with the retry button', async () => {
       position.mockRejectedValueOnce(new Error('Location services are disabled'));
       await renderGate();
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
       await screen.findByText(TEXTS.unavailable);
 
       await fireEvent.press(screen.getByRole('button', { name: TEXTS.retry }));
@@ -147,6 +155,7 @@ describe('LocationGate (TG-72)', () => {
     it('names the event above the message when it has a title', async () => {
       permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
       await renderGate({ eventTitle: 'Perseids' });
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
 
       expect(await screen.findByText('Perseids')).toBeTruthy();
       expect(screen.getByText(TEXTS.denied)).toBeTruthy();
@@ -155,6 +164,7 @@ describe('LocationGate (TG-72)', () => {
     it('names no event when it has no title', async () => {
       permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
       await renderGate();
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
 
       await screen.findByText(TEXTS.denied);
       expect(screen.queryByText('Perseids')).toBeNull();
@@ -179,6 +189,7 @@ describe('LocationGate (TG-72)', () => {
       it('when the permission is denied', async () => {
         permission.mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
         await renderGate({ tabBarHeight: TAB_BAR });
+        await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
         await screen.findByText(TEXTS.denied);
 
         expect(scrollStyle().paddingBottom).toBe(expected);
@@ -187,6 +198,7 @@ describe('LocationGate (TG-72)', () => {
       it('when the position is not available', async () => {
         position.mockRejectedValueOnce(new Error('Location services are disabled'));
         await renderGate({ tabBarHeight: TAB_BAR });
+        await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
         await screen.findByText(TEXTS.unavailable);
 
         expect(scrollStyle().paddingBottom).toBe(expected);
@@ -195,6 +207,7 @@ describe('LocationGate (TG-72)', () => {
       it('while the position is being located', async () => {
         position.mockReturnValue(new Promise(() => undefined));
         await renderGate({ tabBarHeight: TAB_BAR });
+        await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
         await screen.findByLabelText(TEXTS.locating);
 
         expect(scrollStyle().paddingBottom).toBe(expected);
@@ -213,11 +226,12 @@ describe('LocationGate (TG-72)', () => {
       });
     });
 
-    it('asks for the position again by itself', async () => {
+    it('waits for another explicit action after permission changes in settings', async () => {
       permission.mockResolvedValueOnce({
         status: 'denied',
       } as Location.LocationPermissionResponse);
       await renderGate();
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
       await screen.findByText(TEXTS.denied);
       expect(position).not.toHaveBeenCalled();
 
@@ -228,6 +242,9 @@ describe('LocationGate (TG-72)', () => {
         for (const listener of appStateListeners) listener('active');
       });
 
+      await waitFor(() => expect(screen.getByRole('button', { name: TEXTS.useLocation })).toBeTruthy());
+      expect(position).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByRole('button', { name: TEXTS.useLocation }));
       await waitFor(() => expect(position).toHaveBeenCalledTimes(1));
       expect(permission).toHaveBeenCalledTimes(2);
       expect(await screen.findByText(AT_DEVICE)).toBeTruthy();

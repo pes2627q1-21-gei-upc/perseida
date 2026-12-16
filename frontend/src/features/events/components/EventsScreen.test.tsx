@@ -18,6 +18,7 @@ import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
 import { buildTheme, spacing, touch } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
+import { EventSearchFiltersProvider } from '../EventSearchFiltersContext';
 import { formatEventWhen } from '../formatEvent';
 import { EventsScreen } from './EventsScreen';
 
@@ -150,12 +151,18 @@ function grantLocation() {
 async function renderScreen(
   Screen: () => React.JSX.Element = EventsScreen,
   width = SAFE_AREA.frame.width,
+  height = SAFE_AREA.frame.height,
+  tabBarHeight = 0,
 ) {
   return render(
-    <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width } }}>
-      <QueryClientProvider client={client}>
-        <Screen />
-      </QueryClientProvider>
+    <SafeAreaProvider initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width, height } }}>
+      <BottomTabBarHeightContext.Provider value={tabBarHeight}>
+        <QueryClientProvider client={client}>
+          <EventSearchFiltersProvider>
+            <Screen />
+          </EventSearchFiltersProvider>
+        </QueryClientProvider>
+      </BottomTabBarHeightContext.Provider>
     </SafeAreaProvider>,
   );
 }
@@ -240,6 +247,16 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       await fireEvent.press(screen.getByRole('button', { name: t('events.search.openMap') }));
 
       expect(mockRouter.push).toHaveBeenCalledWith('/map');
+    });
+
+    it('keeps the last event and filter controls above the floating bar at 320×640', async () => {
+      const tabBarHeight = 76;
+      await renderScreen(EventsScreen, 320, 640, tabBarHeight);
+
+      const list = screen.getByTestId('events-list');
+      expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(
+        tabBarHeight + spacing.lg,
+      );
     });
   });
 
@@ -352,13 +369,17 @@ describe('Events tab: filterable list of events (TG-51)', () => {
   });
 
   describe('«Near me» (criteria 6 and 7)', () => {
-    it('asks for the permission only when it is turned on', async () => {
+    it('waits for “Use my location” after the person turns the filter on', async () => {
       grantLocation();
       await renderScreen();
       await screen.findByText(lunarEvent.title);
       expect(permission).not.toHaveBeenCalled();
 
       await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      expect(permission).not.toHaveBeenCalled();
+      await fireEvent.press(
+        screen.getByRole('button', { name: t('events.search.near.useLocation') }),
+      );
 
       await waitFor(() => expect(permission).toHaveBeenCalledTimes(1));
     });
@@ -368,7 +389,7 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       position.mockReturnValue(new Promise(() => undefined));
       await renderScreen();
 
-      await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      await turnNearOn();
 
       expect(await screen.findByText(t('events.search.near.locating'))).toBeTruthy();
     });
@@ -378,7 +399,7 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       await renderScreen();
       await screen.findByText(lunarEvent.title);
 
-      await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      await turnNearOn();
 
       await waitFor(() => expect(lastQuery().get('lat')).toBe('41.3874'));
       expect(lastQuery().get('lon')).toBe('2.1686');
@@ -395,7 +416,7 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       await renderScreen();
       await screen.findByText(lunarEvent.title);
 
-      await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      await turnNearOn();
 
       expect(await screen.findByText(t('events.search.near.denied'))).toBeTruthy();
       const near = screen.getByRole('switch', { name: NEAR() });
@@ -514,6 +535,10 @@ function locationUnavailable() {
 
 async function turnNearOn() {
   await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+  const useLocation = screen.queryByRole('button', {
+    name: t('events.search.near.useLocation'),
+  });
+  if (useLocation) await fireEvent.press(useLocation);
 }
 
 const results = (count: number) => t('events.search.results', { count });
@@ -746,7 +771,7 @@ describe('Events tab: thumb of the «Near me» switch (WCAG 1.4.11)', () => {
     await renderScreen();
     await screen.findByText(lunarEvent.title);
 
-    await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+    await turnNearOn();
 
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: NEAR() }).props.value).toBe(true),

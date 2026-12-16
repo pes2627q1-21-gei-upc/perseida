@@ -58,7 +58,7 @@ describe('panelView', () => {
   const base = { askedAgain: false, local: 'pending' as const };
 
   it('asks the position first: idle and locating are the same wait', () => {
-    expect(panelView({ ...base, status: 'idle' })).toBe('locating');
+    expect(panelView({ ...base, status: 'idle' })).toBe('needsLocation');
     expect(panelView({ ...base, status: 'locating' })).toBe('locating');
   });
 
@@ -80,9 +80,13 @@ describe('panelView', () => {
 });
 
 describe('SolarLocalPanel', () => {
-  it('asks for the location when it opens, once', async () => {
+  it('waits for the explicit “Use my location” action before asking', async () => {
     await render(<SolarLocalPanel eventId={EVENT_ID} />);
 
+    expect(mockRequest).not.toHaveBeenCalled();
+    await fireEvent.press(
+      screen.getByRole('button', { name: t('events.details.local.useLocation') }),
+    );
     expect(mockRequest).toHaveBeenCalledTimes(1);
   });
 
