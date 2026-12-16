@@ -48,6 +48,10 @@ const ME = makeAdminUser(1, { role: 'admin', display_name: 'Ana Pérez' });
 const OTHER_ADMIN = makeAdminUser(2, { role: 'admin', display_name: 'Bruno Admin' });
 const TARGET = makeAdminUser(3, { display_name: 'Pol Vidal' });
 const MODERATOR = makeAdminUser(4, { role: 'moderator', display_name: 'Marta Mod' });
+const NAME_AT_LIMIT = '123456789012345678901234';
+const NAME_OVER_LIMIT = `${NAME_AT_LIMIT}5`;
+const TARGET_AT_LIMIT = makeAdminUser(7, { display_name: NAME_AT_LIMIT });
+const TARGET_OVER_LIMIT = makeAdminUser(8, { display_name: NAME_OVER_LIMIT });
 const SUSPENDED = makeAdminUser(5, {
   display_name: 'Eva Soler',
   status: 'suspended',
@@ -59,7 +63,7 @@ const SUSPENDED = makeAdminUser(5, {
   },
 });
 const BANNED = makeAdminUser(6, { display_name: 'Joan Bloquejat', status: 'banned' });
-const ALL = [ME, OTHER_ADMIN, TARGET, MODERATOR, SUSPENDED, BANNED];
+const ALL = [ME, OTHER_ADMIN, TARGET, MODERATOR, SUSPENDED, BANNED, TARGET_AT_LIMIT, TARGET_OVER_LIMIT];
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 1280, height: 800 },
@@ -179,6 +183,20 @@ describe('UserActions: qui pot què (TG-78 criteri 13)', () => {
 
     expect(buttonIn(TARGET, 'Suspèn')).toHaveAccessibleName('Suspèn Pol Vidal');
     expect(buttonIn(SUSPENDED, 'Reactiva')).toHaveAccessibleName('Reactiva Eva Soler');
+  });
+
+  it('keeps a 24-character account name in the accessible name', async () => {
+    await renderPage();
+
+    expect(buttonIn(TARGET_AT_LIMIT, 'Suspèn')).toHaveAccessibleName(`Suspèn ${NAME_AT_LIMIT}`);
+  });
+
+  it('uses a short accessible name when the account name exceeds 24 characters', async () => {
+    await renderPage();
+
+    const button = within(rowOf(TARGET_OVER_LIMIT)).getByRole('button', { name: 'Suspèn usuari' });
+    expect(button).toHaveAccessibleName('Suspèn usuari');
+    expect(button).toHaveTextContent('Suspèn');
   });
 
   it('offers «Suspèn» on an active account of a user and a moderator', async () => {

@@ -190,6 +190,7 @@ describe('locales', () => {
 
       for (const key of [
         'admin.users.actions.suspend',
+        'admin.users.actions.suspendUser',
         'admin.users.actions.reactivate',
         'admin.users.actions.disabled.self',
         'admin.users.actions.disabled.admin',
@@ -218,6 +219,12 @@ describe('locales', () => {
       }
     },
   );
+
+  it('has a localized generic suspend action for long account names (TG-937)', () => {
+    expect(ca.admin.users.actions.suspendUser).toBe('Suspèn usuari');
+    expect(es.admin.users.actions.suspendUser).toBe('Suspender usuario');
+    expect(en.admin.users.actions.suspendUser).toBe('Suspend user');
+  });
   it.each([
     ['ca', ca, "Desat. S'enviarà quan tornis a tenir connexió."],
     ['es', es, 'Guardado. Se enviará cuando vuelvas a tener conexión.'],
