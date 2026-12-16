@@ -147,7 +147,7 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('stories.row.addLabel')}
+          accessibilityLabel={t('posts.strip.addStory')}
           accessibilityState={{ busy: createStory.isPending }}
           disabled={createStory.isPending}
           onPress={() => void addStory()}
