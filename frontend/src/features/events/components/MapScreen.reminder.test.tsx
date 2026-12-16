@@ -11,7 +11,12 @@ import { clearTokens, saveTokens } from '../../auth/tokenStorage';
 import { eventKeys, MAP_UPCOMING_DAYS } from '../hooks/useEvents';
 import { EventSearchFiltersProvider } from '../EventSearchFiltersContext';
 
-// TG-75 (task TG-776): /map?eventId=<id>, the target of a reminder tap, opens that event's sheet.
+const summaryPath = (id: string) => `/events/summary/${id}`;
+const CLOSE = 'Tanca la fitxa';
+
+// TG-75 (task TG-776): /map?eventId=<id>, the target of a reminder tap, opens that event.
+// TG-964 (US TG-950): an event is a page now, not a sheet: the map goes to /events/summary/<id>
+// (leaving the event in the cache of the summary) and clears the param as before.
 let mockParams: Record<string, string | undefined> = {};
 let mockFocused = true;
 const mockRouter = {
@@ -95,6 +100,7 @@ beforeEach(async () => {
   mockParams = {};
   mockFocused = true;
   mockRouter.setParams.mockReset();
+  mockRouter.push.mockReset();
   mockNavigation.setParams.mockReset();
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
 });
@@ -106,42 +112,55 @@ afterEach(async () => {
 });
 
 describe('Map screen opened by a reminder (TG-75)', () => {
-  it('opens the sheet of the event of ?eventId once the events are loaded', async () => {
+  it('goes to the summary page of the event of ?eventId once the events are loaded', async () => {
     mockParams = { eventId: launchEvent.id };
     mockEventsApi();
 
     await render(tree());
 
-    expect(await screen.findByText(launchEvent.title)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    // The page reads the event from the cache of the summary.
+    expect(client.getQueryData(eventKeys.summary(launchEvent.id))).toMatchObject({
+      id: launchEvent.id,
+      title: launchEvent.title,
+    });
+    // No sheet of the event on the map.
+    expect(screen.queryByRole('button', { name: CLOSE })).toBeNull();
+    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
   });
 
-  it('opens an event that has no location (only in the list) too', async () => {
+  it('goes to the page of an event that has no location (only in the list) too', async () => {
     mockParams = { eventId: meteorShowerEvent.id };
     mockEventsApi();
 
     await render(tree());
 
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
-    expect(screen.getAllByText(meteorShowerEvent.title).length).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(meteorShowerEvent.id)),
+    );
+    expect(client.getQueryData(eventKeys.summary(meteorShowerEvent.id))).toMatchObject({
+      id: meteorShowerEvent.id,
+    });
   });
 
-  it('opens nothing while the events are loading, and opens it when they arrive', async () => {
+  it('goes nowhere while the events are loading, and goes to the page when they arrive', async () => {
     mockParams = { eventId: launchEvent.id };
     mockEventsApi({ held: true });
 
     await render(tree());
 
-    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockNavigation.setParams).not.toHaveBeenCalled();
     expect(mockRouter.setParams).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
 
     releaseEvents();
 
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
   });
 
-  it('clears the param once it opened the sheet, so back or refresh do not reopen it', async () => {
+  it('clears the param once it went to the page, so back or refresh do not reopen it', async () => {
     mockParams = { eventId: launchEvent.id };
     mockEventsApi();
 
@@ -154,33 +173,30 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     expect(mockRouter.setParams).not.toHaveBeenCalled();
   });
 
-  it('does not reopen the sheet after the person closes it, even if the param is still there', async () => {
+  it('does not go to the page again if the screen renders again with the param still there', async () => {
     mockParams = { eventId: launchEvent.id };
     mockEventsApi();
     const view = await render(tree());
-    await fireEvent.press(await screen.findByRole('button', { name: 'Tanca la fitxa' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull(),
-    );
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
 
     await view.rerender(tree());
 
-    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the sheet of a second reminder tapped while the map is already open', async () => {
+  it('goes to the page of a second reminder tapped while the map is already open', async () => {
     mockParams = { eventId: launchEvent.id };
     mockEventsApi();
     const view = await render(tree());
-    await fireEvent.press(await screen.findByRole('button', { name: 'Tanca la fitxa' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull(),
-    );
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
 
     mockParams = { eventId: meteorShowerEvent.id };
     await view.rerender(tree());
 
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    await waitFor(() =>
+      expect(mockRouter.push).toHaveBeenLastCalledWith(summaryPath(meteorShowerEvent.id)),
+    );
+    expect(mockRouter.push).toHaveBeenCalledTimes(2);
   });
 
   it('says, as an alert, that the event is no longer available when it is not among the loaded ones', async () => {
@@ -192,7 +208,8 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     const alert = await screen.findByRole('alert');
     // The map only holds the coming events, so the event may exist but be over: do not say it is gone.
     expect(alert).toHaveTextContent('Aquest esdeveniment ja no està disponible.');
-    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(client.getQueryData(eventKeys.summary(UNKNOWN_ID))).toBeUndefined();
   });
 
   it('lets the person dismiss the not-found error and clears the param', async () => {
@@ -207,7 +224,7 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     expect(mockNavigation.setParams).toHaveBeenCalledWith({ eventId: undefined });
   });
 
-  it('revalidates cached events and opens a reminder when the event is newly available', async () => {
+  it('revalidates cached events and goes to the page when the event is newly available', async () => {
     mockParams = { eventId: launchEvent.id };
     client.setQueryData(eventKeys.active(), [meteorShowerEvent]);
     client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [lunarEvent]);
@@ -215,23 +232,23 @@ describe('Map screen opened by a reminder (TG-75)', () => {
 
     await render(tree());
 
-    expect(await screen.findByText(launchEvent.title)).toBeTruthy();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
     expect(fetchSpy).toHaveBeenCalled();
   });
 
-  it('closes an existing event sheet when a refreshed reminder target is unavailable', async () => {
+  it('goes nowhere when a refreshed reminder target is unavailable, and says so', async () => {
     mockParams = { eventId: launchEvent.id };
     client.setQueryData(eventKeys.active(), [meteorShowerEvent]);
     client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [launchEvent, lunarEvent]);
     mockEventsApi();
     const view = await render(tree());
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
 
     mockParams = { eventId: UNKNOWN_ID };
     await view.rerender(tree());
 
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the reminder pending when revalidation fails and retries the lookup', async () => {
@@ -241,7 +258,6 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     let failing = true;
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const { pathname } = urlOf(input);
-      // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
       if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
@@ -258,20 +274,20 @@ describe('Map screen opened by a reminder (TG-75)', () => {
 
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(mockNavigation.setParams).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
 
     failing = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
 
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
     expect(mockNavigation.setParams).toHaveBeenCalledWith({ eventId: undefined });
   });
 
-  it('keeps the event pending while the events fail to load, and opens it when a retry succeeds', async () => {
+  it('keeps the event pending while the events fail to load, and goes to its page when a retry succeeds', async () => {
     mockParams = { eventId: launchEvent.id };
     let failing = true;
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const { pathname } = urlOf(input);
-      // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
       if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
@@ -286,23 +302,22 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Alguna cosa ha anat malament. Torna-ho a provar.');
     // The event is neither opened, nor reported as gone, nor was the param consumed.
-    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
     expect(mockRouter.setParams).not.toHaveBeenCalled();
 
     failing = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
 
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
     expect(screen.queryByText('Aquest esdeveniment ja no està disponible.')).toBeNull();
   });
 
-  it('opens the sheet when a failed revalidation is followed by the lists refreshing with the event', async () => {
+  it('goes to the page when a failed revalidation is followed by the lists refreshing with the event', async () => {
     mockParams = { eventId: launchEvent.id };
     client.setQueryData(eventKeys.active(), [meteorShowerEvent]);
     client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [lunarEvent]);
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const { pathname } = urlOf(input);
-      // The sheet loads the subscriptions of the user (issue #666): they work.
       if (pathname === '/api/me/subscriptions') return jsonResponse([]);
       if (pathname === '/api/outings') return jsonResponse(outingPage([]));
       if (pathname.endsWith('/stories')) return jsonResponse({ stories: [] });
@@ -318,12 +333,12 @@ describe('Map screen opened by a reminder (TG-75)', () => {
       client.setQueryData(eventKeys.upcoming(MAP_UPCOMING_DAYS), [launchEvent, lunarEvent]);
     });
 
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(mockNavigation.setParams).toHaveBeenCalledWith({ eventId: undefined });
   });
 
-  it('does not bring back an old unavailable notice when a later reminder opens from the cache', async () => {
+  it('does not bring back an old unavailable notice when a later reminder goes to its page from the cache', async () => {
     mockParams = { eventId: UNKNOWN_ID };
     mockEventsApi();
     const view = await render(tree());
@@ -331,9 +346,9 @@ describe('Map screen opened by a reminder (TG-75)', () => {
 
     mockParams = { eventId: launchEvent.id };
     await view.rerender(tree());
-    expect(await screen.findByRole('button', { name: 'Tanca la fitxa' })).toBeTruthy();
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(summaryPath(launchEvent.id)));
 
-    // The param is cleared once the sheet opened: the first reminder's notice must stay gone.
+    // The param is cleared once it went to the page: the first reminder's notice must stay gone.
     mockParams = {};
     await view.rerender(tree());
 
@@ -357,14 +372,14 @@ describe('Map screen opened by a reminder (TG-75)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows no error and opens nothing without ?eventId', async () => {
+  it('shows no error and goes nowhere without ?eventId', async () => {
     mockEventsApi();
 
     await render(tree());
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
 
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Tanca la fitxa' })).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
     expect(mockRouter.setParams).not.toHaveBeenCalled();
   });
 });

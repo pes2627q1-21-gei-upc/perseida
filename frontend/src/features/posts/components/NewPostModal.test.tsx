@@ -97,10 +97,11 @@ async function renderModal(
   visible: boolean,
   onClose = jest.fn(),
   onCreated: jest.Mock | undefined = jest.fn(),
+  eventId?: string,
 ) {
   await render(
     <QueryClientProvider client={client}>
-      <NewPostModal visible={visible} onClose={onClose} onCreated={onCreated} />
+      <NewPostModal visible={visible} onClose={onClose} onCreated={onCreated} eventId={eventId} />
     </QueryClientProvider>,
   );
   return { onClose, onCreated };
@@ -238,6 +239,39 @@ describe('NewPostModal (TG-860)', () => {
     });
     expect(onCreated).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-950 starts with the event of the eventId prop chosen and publishes linked to it', async () => {
+    const calls = mockFetch(() => jsonResponse(makePost(3), 201));
+    await renderModal(true, jest.fn(), jest.fn(), lunarEvent.id);
+
+    expect(screen.getByRole('button', { name: `${LABEL}: ${lunarEvent.title}` })).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByLabelText('La teva publicació'),
+      'Des de l’esdeveniment',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({
+      method: 'POST',
+      pathname: '/api/posts',
+      body: { text: 'Des de l’esdeveniment', event_id: lunarEvent.id },
+    });
+  });
+
+  it('TG-950 lets the person change the preselected event or remove it', async () => {
+    const calls = mockFetch(() => jsonResponse(makePost(3), 201));
+    await renderModal(true, jest.fn(), jest.fn(), lunarEvent.id);
+
+    await fireEvent.press(screen.getByRole('button', { name: `${LABEL}: ${lunarEvent.title}` }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cap esdeveniment' }));
+    expect(screen.getByRole('button', { name: NONE_SELECTED })).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('La teva publicació'), 'Sense vincle');
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect((calls[0]?.body as Record<string, unknown>).event_id).toBeUndefined();
   });
 
   it('handles missing events data gracefully offering only «Cap esdeveniment»', async () => {

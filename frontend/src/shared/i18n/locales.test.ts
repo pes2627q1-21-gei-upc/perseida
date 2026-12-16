@@ -79,7 +79,6 @@ describe('locales', () => {
         'zones.lightPollution.low',
         'zones.lightPollution.medium',
         'zones.lightPollution.high',
-        'events.sheet.zones',
       ].filter((key) => !keys.includes(key));
 
       expect(missing).toEqual([]);
@@ -177,21 +176,11 @@ describe('locales', () => {
     (_language, locale) => {
       const keys = keysOf(locale);
 
-      for (const key of [
-        'events.calendar.add',
-        'events.calendar.preparing',
-        'events.calendar.retry',
-      ]) {
+      for (const key of ['events.calendar.preparing', 'events.calendar.retry']) {
         expect(keys).toContain(key);
       }
     },
   );
-
-  it('says «Add to calendar» in the three languages (TG-76)', () => {
-    expect(ca.events.calendar.add).toBe('Afegeix al calendari');
-    expect(es.events.calendar.add).toBe('Añadir al calendario');
-    expect(en.events.calendar.add).toBe('Add to calendar');
-  });
 
   // TG-78 tasca 7 (criteris 13 i 14): texts per suspendre i reactivar comptes al panell.
   it.each(Object.entries(locales))(
@@ -248,7 +237,6 @@ describe('locales', () => {
   // TG-55: texts of the technical sheet of an event.
   const prefixed = (prefix: string, names: string[]) => names.map((name) => `${prefix}.${name}`);
   const detailsKeys = [
-    'events.sheet.details',
     'events.details.title',
     'events.details.loading',
     'events.details.notAvailable',

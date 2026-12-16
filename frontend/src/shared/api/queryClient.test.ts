@@ -45,6 +45,15 @@ describe('queryClient (TG-793)', () => {
     expect(queryClient.getQueryData(key)).toEqual([{ id: 'e1' }]);
   });
 
+  it('keeps the event of the summary page after a stay in the chat or the zones (TG-950)', () => {
+    const key = ['events', 'summary', 'e1'];
+    queryClient.setQueryData(key, { id: 'e1' });
+
+    jest.advanceTimersByTime(ONE_HOUR_MS);
+
+    expect(queryClient.getQueryData(key)).toEqual({ id: 'e1' });
+  });
+
   it('still drops an answer outside the whitelist', () => {
     queryClient.setQueryData(['profile', 'public', 'u2'], []);
 

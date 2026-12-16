@@ -30,15 +30,13 @@ import { type ClassifiedEvent, statusOn } from '../classifyEvents';
 import { distanceKm } from '../distance';
 import { useEventSearchFilters } from '../EventSearchFiltersContext';
 import { useEventSearch } from '../hooks/useEventSearch';
-import { useEventSheetActions } from '../hooks/useEventSheetActions';
+import { useOpenEvent } from '../hooks/useOpenEvent';
 import {
   useMySubscriptions,
   useSubscriptionErrors,
   useToggleSubscription,
 } from '../hooks/useSubscriptions';
-import { useIsWide } from '../useIsWide';
 import { EventRow } from './EventRow';
-import { EventSheet } from './EventSheet';
 import { useMyEvents } from './MyEvents';
 
 /** Order of the category chips; the chosen ones are sent in this order. */
@@ -50,8 +48,7 @@ const SWITCH_HEIGHT = 31;
 /**
  * Events tab (TG-51): the events of the chosen categories and date range, and near the device
  * when «Near me» is on, with the distance to the ones that have a place. A row opens the summary
- * of its event (TG-671): a modal sheet on phones, a panel beside the list on wide screens, as
- * on the map; the list stays mounted under it, so closing it keeps the filters and the scroll.
+ * of its event (TG-671): the full event page opens while the tab keeps its filters and scroll.
  * The star of each row follows the event, and «Mine» lists the ones followed (TG-53).
  */
 export function EventsScreen() {
@@ -61,13 +58,10 @@ export function EventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
+  const focused = useIsFocused();
   const { categories, toggleCategory, range, setRange, nearOn, setNearOn, location } =
     useEventSearchFilters();
-  const focused = useIsFocused();
-  const wide = useIsWide();
-  const sheetActions = useEventSheetActions();
-  const [selected, setSelected] = useState<ClassifiedEvent | null>(null);
-  const closeSheet = () => setSelected(null);
+  const openEvent = useOpenEvent();
 
   const [tab, setTab] = useState<'all' | 'mine'>('all');
   // Shared with the summary: the last failed follow of each event, by its id.
@@ -323,7 +317,7 @@ export function EventsScreen() {
         <EventRow
           event={item}
           distanceKm={distance}
-          onPress={() => setSelected(item)}
+          onPress={() => openEvent(item)}
           subscribed={followed.has(item.id)}
           onToggleSubscription={() => toggleFollow(item)}
           subscriptionError={subscriptionErrors.get(item.id)}
@@ -352,9 +346,8 @@ export function EventsScreen() {
 
   return (
     <SkyBackground>
-      {/* The list keeps its place in the tree when the side panel opens: it is never mounted
-          again, so the filters and the scroll stay (TG-671). */}
-      <View style={[styles.fill, wide && styles.wideRow]}>
+      {/* The tab remains under the event page so its filters and scroll are kept on return. */}
+      <View style={styles.fill}>
         <FlatList
           testID="events-list"
           style={styles.fill}
@@ -377,24 +370,7 @@ export function EventsScreen() {
           aria-busy={busy}
           showsVerticalScrollIndicator={false}
         />
-        {wide && (
-          // Above the floating tab bar, whose height already has the bottom safe area. Only while
-          // the tab is on top: the tab stays mounted under other screens, and the panel would
-          // take their Escape (web) and back button (Android).
-          <EventSheet
-            side
-            bottomInset={Math.max(0, tabBarInset - insets.bottom)}
-            event={focused ? selected : null}
-            onClose={closeSheet}
-            {...sheetActions}
-          />
-        )}
       </View>
-      {/* On phones the sheet is a Modal, over every screen: it hides while another screen is on
-          top and comes back, with the same event, on going back (as on the map, TG-352). */}
-      {!wide && (
-        <EventSheet event={focused ? selected : null} onClose={closeSheet} {...sheetActions} />
-      )}
     </SkyBackground>
   );
 }
@@ -402,7 +378,6 @@ export function EventsScreen() {
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
   fill: { flex: 1 },
-  wideRow: { flexDirection: 'row' },
   row: { borderWidth: 1 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   title: { flex: 1 },

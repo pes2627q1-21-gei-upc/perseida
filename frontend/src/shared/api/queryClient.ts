@@ -16,3 +16,8 @@ export const queryClient = new QueryClient({
 for (const queryKey of PERSISTED_PREFIXES) {
   queryClient.setQueryDefaults(queryKey, { gcTime: Infinity });
 }
+
+// The event of the summary page is only written to the cache (TG-950), with no screen watching it
+// while the person is in the chat or the zones: it must still be there on return. It is not
+// persisted to disk.
+queryClient.setQueryDefaults(['events', 'summary'], { gcTime: Infinity });

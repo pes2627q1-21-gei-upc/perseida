@@ -605,13 +605,13 @@
       "moreInfo": "Més informació",
       "openHint": "Obre la fitxa de l'esdeveniment",
       "start": "Inici",
-      "outings": "Sortides d'aquest esdeveniment",
-      "meetingPoints": "Punts de trobada",
-      "zones": "Zones per observar",
-      "details": "Fitxa tècnica"
+      "actionChat": "Chat",
+      "actionCalendar": "Calendari",
+      "actionZones": "Zones",
+      "actionOutings": "Sortides",
+      "actionDetails": "Fitxa"
     },
     "calendar": {
-      "add": "Afegeix al calendari",
       "preparing": "Preparant...",
       "retry": "Torna-ho a provar"
     },
@@ -750,6 +750,9 @@
         "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar.",
         "notVisible": "No hi ha dades d'aquest eclipsi des de la teva ubicació."
       }
+    },
+    "summary": {
+      "title": "Esdeveniments"
     }
   },
   "feed": {
@@ -1023,24 +1026,21 @@
       "photo": "Foto de la publicació de {{author}}"
     },
     "list": {
-      "empty": "Encara no hi ha publicacions. Comparteix la primera!",
       "loading": "Carregant les publicacions",
-      "more": "Carrega'n més",
       "retry": "Torna-ho a provar",
-      "retryHint": "Torna a carregar les publicacions",
-      "title": "Publicacions"
+      "retryHint": "Torna a carregar les publicacions"
+    },
+    "viewer": {
+      "close": "Tanca la foto"
+    },
+    "strip": {
+      "title": "Publicacions de l'esdeveniment",
+      "add": "Publica en aquest esdeveniment"
     },
     "vote": {
       "label": "Vota",
       "count_one": "{{count}} vot",
       "count_other": "{{count}} vots"
-    },
-    "best": {
-      "title": "Millor foto",
-      "caption_one": "De {{author}} · {{count}} vot",
-      "caption_other": "De {{author}} · {{count}} vots",
-      "error": "No s'ha pogut carregar la millor foto.",
-      "retry": "Torna a carregar la millor foto"
     }
   },
   "quiz": {

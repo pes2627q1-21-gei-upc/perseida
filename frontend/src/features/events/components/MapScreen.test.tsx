@@ -619,7 +619,7 @@ describe('Events map screen', () => {
     expect(searchCalls).toBe(3);
   });
 
-  it('TG-867 opens the summary of events returned by the extended date filter', async () => {
+  it('TG-867 opens the summary page of events returned by the extended date filter (TG-964)', async () => {
     jest.restoreAllMocks();
     mockEventsApi({
       active: () => jsonResponse([]),
@@ -639,7 +639,11 @@ describe('Events map screen', () => {
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: SECOND_LAUNCH.id }) } }),
     );
 
-    expect(screen.getByRole('header', { name: SECOND_LAUNCH.title })).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${SECOND_LAUNCH.id}`);
+    expect(client.getQueryData(eventKeys.summary(SECOND_LAUNCH.id))).toMatchObject({
+      id: SECOND_LAUNCH.id,
+      title: SECOND_LAUNCH.title,
+    });
   });
 
   it('TG-867 shows the filtered empty state when Favorites has no matching events', async () => {
@@ -739,7 +743,8 @@ describe('Events map screen', () => {
     await waitForMapHtml((page) => page.includes(launchEvent.id));
   });
 
-  it('opens the summary of the marker the user taps (criterion 3)', async () => {
+  // TG-964 (US TG-950): the summary of an event is a page (EventSummaryScreen), no longer a sheet.
+  it('opens the summary page of the marker the user taps (criterion 3, TG-964)', async () => {
     await renderScreen();
     await waitForMapHtml((page) => page.includes(launchEvent.id));
 
@@ -749,11 +754,51 @@ describe('Events map screen', () => {
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
     );
 
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-    expect(screen.getByText('Inici')).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    // No sheet, over or beside the map, and nothing of the summary on this screen.
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
   });
 
-  it('TG-867 does not rebuild the Leaflet page when a marker opens its summary', async () => {
+  it('leaves the tapped event in the cache of the summary, as the page reads it (TG-964)', async () => {
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
+    );
+
+    expect(client.getQueryData(eventKeys.summary(launchEvent.id))).toMatchObject({
+      id: launchEvent.id,
+      title: launchEvent.title,
+      status: 'upcoming',
+    });
+  });
+
+  it.each([
+    ['wide', true],
+    ['narrow', false],
+  ])('opens the page, not a panel beside the map, on %s screens too (TG-964)', async (_, wide) => {
+    mockWide = wide;
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
+    );
+
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
+  });
+
+  it('TG-867 does not rebuild the Leaflet page when a marker opens its summary page', async () => {
     await renderScreen();
     await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
     await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
@@ -767,25 +812,8 @@ describe('Events map screen', () => {
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
     );
 
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
     expect(buildHtml).not.toHaveBeenCalled();
-  });
-
-  it('TG-867 resolves the selected event from refreshed data by id', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-
-    await act(() => {
-      client.setQueryData(eventKeys.upcoming(30), [{ ...launchEvent, title: 'Updated launch' }]);
-    });
-
-    expect(await screen.findByRole('header', { name: 'Updated launch' })).toBeTruthy();
   });
 
   it('TG-867 resolves the selected outing from refreshed data by id', async () => {
@@ -808,113 +836,6 @@ describe('Events map screen', () => {
     });
 
     expect(await screen.findByRole('header', { name: 'Updated outing' })).toBeTruthy();
-  });
-
-  it('opens the outings of the event from its summary (TG-629)', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
-
-    await fireEvent.press(screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" }));
-
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/outings',
-      params: { eventId: launchEvent.id },
-    });
-  });
-
-  it('opens the meeting points of the event from its summary (TG-352, criterion 4)', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
-
-    await fireEvent.press(
-      screen.getByRole('button', { name: i18n.t('events.sheet.meetingPoints') }),
-    );
-
-    // The route is /meeting-points/<eventId>, given as a path or as a pathname with params.
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
-    const [target] = mockRouter.push.mock.calls[0] as [
-      string | { pathname: string; params: { eventId: string } },
-    ];
-    const path =
-      typeof target === 'string'
-        ? target
-        : target.pathname.replace('[eventId]', target.params.eventId);
-    expect(path).toBe(`/meeting-points/${launchEvent.id}`);
-  });
-
-  it('opens the zones of the event from its summary (TG-72)', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
-
-    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.sheet.zones') }));
-
-    // The route is /zones/<eventId>, given as a path or as a pathname with params.
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
-    const [target] = mockRouter.push.mock.calls[0] as [
-      string | { pathname: string; params: { eventId: string } },
-    ];
-    const path =
-      typeof target === 'string'
-        ? target
-        : target.pathname.replace('[eventId]', target.params.eventId);
-    expect(path).toBe(`/zones/${launchEvent.id}`);
-  });
-
-  // Found trying the app on a phone (TG-352): the sheet is a Modal, so it must not cover the
-  // screen just opened; changed requirement of the person: coming back, the sheet is there again.
-  it.each([
-    ['the outings', 'events.sheet.outings'],
-    ['the meeting points', 'events.sheet.meetingPoints'],
-    ['the zones', 'events.sheet.zones'],
-  ])(
-    'hides the summary while %s are shown, and shows it again coming back (TG-352)',
-    async (_, key) => {
-      const view = await renderScreen();
-      await waitForMapHtml((page) => page.includes(launchEvent.id));
-      await act(() =>
-        screen
-          .getByLabelText(MAP_LABEL)
-          .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-      );
-      await fireEvent.press(screen.getByRole('button', { name: i18n.t(key) }));
-      expect(mockRouter.push).toHaveBeenCalledTimes(1);
-
-      await setFocused(view, false);
-      // A hidden Modal renders nothing: the summary does not cover the new screen.
-      expect(screen.queryByTestId('event-sheet', { includeHiddenElements: true })).toBeNull();
-
-      await setFocused(view, true);
-      expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-    },
-  );
-
-  it('closes the summary with its button', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
-    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
   });
 
   it('shows that the events are loading (criterion 5)', async () => {
@@ -984,68 +905,65 @@ describe('Events map screen', () => {
     expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
   });
 
-  it('on wide screens opens the summary beside the map (responsive)', async () => {
-    mockWide = true;
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
+  // The side panel and the bottom sheet are left for the outings (TG-646); their layout is tested
+  // with an outing marker.
+  describe('layout of the summary of an outing beside the map (TG-647)', () => {
+    async function selectOuting() {
+      jest.restoreAllMocks();
+      mockEventsApi({ outings: () => jsonResponse(outingPage([myOuting])) });
+      await renderScreen();
+      await waitForMapHtml((page) => page.includes(myOuting.id));
+      await act(() =>
+        screen
+          .getByLabelText(MAP_LABEL)
+          .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: myOuting.id }) } }),
+      );
+    }
 
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
+    it('on wide screens opens the summary of an outing beside the map (responsive)', async () => {
+      mockWide = true;
+      await selectOuting();
 
-    expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
-    expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-  });
+      expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
+      expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
+      expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
+    });
 
-  it('on wide screens puts the summary in a row, beside the column of bar, map and controls (TG-647)', async () => {
-    mockWide = true;
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
+    it('on wide screens puts the summary in a row, beside the column of bar, map and controls (TG-647)', async () => {
+      mockWide = true;
+      await selectOuting();
 
-    const side = screen.getByTestId('event-sheet-side');
-    const row = side.parent!;
-    expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
-    const column = columnOf(screen.getByTestId('map-top-bar'));
-    expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
-    expect(within(column.parent!).getByTestId('event-sheet-side')).toBeTruthy();
-    expect(column).not.toBe(side);
-    expect(within(column).getByTestId('map-area')).toBeTruthy();
-    expect(within(column).getByTestId('map-controls')).toBeTruthy();
-    expect(within(column).queryByTestId('event-sheet-side')).toBeNull();
-  });
+      const side = screen.getByTestId('event-sheet-side');
+      const row = side.parent!;
+      expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
+      const column = columnOf(screen.getByTestId('map-top-bar'));
+      expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
+      expect(within(column.parent!).getByTestId('event-sheet-side')).toBeTruthy();
+      expect(column).not.toBe(side);
+      expect(within(column).getByTestId('map-area')).toBeTruthy();
+      expect(within(column).getByTestId('map-controls')).toBeTruthy();
+      expect(within(column).queryByTestId('event-sheet-side')).toBeNull();
+    });
 
-  it('on wide screens the column takes the whole width while no event is selected (TG-647)', async () => {
-    mockWide = true;
-    await renderScreen();
+    it('on wide screens the column takes the whole width while nothing is selected (TG-647)', async () => {
+      mockWide = true;
+      await renderScreen();
 
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-    const column = columnOf(screen.getByTestId('map-top-bar'));
-    expect(StyleSheet.flatten(column.props.style).flex).toBe(1);
-    expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
-    expect(within(column).getByTestId('map-controls')).toBeTruthy();
-  });
+      expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+      const column = columnOf(screen.getByTestId('map-top-bar'));
+      expect(StyleSheet.flatten(column.props.style).flex).toBe(1);
+      expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
+      expect(within(column).getByTestId('map-controls')).toBeTruthy();
+    });
 
-  it('on narrow screens the summary is a bottom modal sheet, not a side panel (TG-647)', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
+    it('on narrow screens the summary of an outing is a bottom modal sheet, not a side panel (TG-647)', async () => {
+      await selectOuting();
 
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-    const modal = screen.getByTestId('event-sheet');
-    expect(modal.props.visible).toBe(true);
-    expect(modal.props.transparent).toBe(true);
+      expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+      const modal = screen.getByTestId('event-sheet');
+      expect(modal.props.visible).toBe(true);
+      expect(modal.props.transparent).toBe(true);
+    });
   });
 
   it('goes back to where the user came from', async () => {
@@ -1161,21 +1079,22 @@ describe('Events map screen with outings (TG-646)', () => {
     );
   });
 
-  it('TG-867 switches the summary between event and outing markers and closes the outing', async () => {
-    mockApi();
+  it('TG-867 switches the summary between outing markers and closes it; an event marker leaves it for its page (TG-964)', async () => {
+    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 
-    await tapMarker(launchEvent.id);
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-
     await tapMarker(myOuting.id);
     expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
-    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
 
-    await tapMarker(launchEvent.id);
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    await tapMarker(otherOuting.id);
+    expect(screen.getByRole('header', { name: otherOuting.title })).toBeTruthy();
     expect(screen.queryByRole('header', { name: myOuting.title })).toBeNull();
+
+    // An event has no sheet: its page opens, and the summary of the outing is closed.
+    await tapMarker(launchEvent.id);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    expect(screen.queryByRole('header', { name: otherOuting.title })).toBeNull();
 
     await tapMarker(myOuting.id);
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
@@ -1368,14 +1287,15 @@ describe('Events map screen with outings (TG-646)', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/outings/${myOuting.id}`);
   });
 
-  it('still opens the summary of an event when the user taps its marker', async () => {
+  it('still opens the page of the summary of an event when the user taps its marker (TG-964)', async () => {
     mockApi();
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 
     await tapMarker(launchEvent.id);
 
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
     expect(screen.queryByRole('button', { name: i18n.t('events.outings.open') })).toBeNull();
   });
 

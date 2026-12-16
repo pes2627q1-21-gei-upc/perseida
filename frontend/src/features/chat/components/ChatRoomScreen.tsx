@@ -257,7 +257,9 @@ function RoomCard({
  * through stays in its bubble, with its reason, to retry or discard it there.
  * Taken out of the room (or refused), it explains why and offers the way back, with no composer.
  */
-export function ChatRoomScreen(props: { eventId: string } | { outingId: string }) {
+export function ChatRoomScreen(
+  props: { eventId: string; from?: 'summary' } | { outingId: string },
+) {
   const outingId = 'outingId' in props ? props.outingId : undefined;
   const eventId = 'eventId' in props ? props.eventId : undefined;
   const roomId = outingId ?? (eventId as string);
@@ -296,6 +298,13 @@ export function ChatRoomScreen(props: { eventId: string } | { outingId: string }
   };
 
   function goBack() {
+    // Opened from the summary of the event: back to it. The chat tab keeps its own history, so a
+    // plain back would land on the list of rooms (TG-964).
+    if ('from' in props && props.from === 'summary' && eventId) {
+      router.back();
+      router.navigate(`/events/summary/${eventId}`);
+      return;
+    }
     // Opened from a link there is nowhere to go back to: open the list of rooms instead.
     if (router.canGoBack()) router.back();
     else router.replace('/chat');

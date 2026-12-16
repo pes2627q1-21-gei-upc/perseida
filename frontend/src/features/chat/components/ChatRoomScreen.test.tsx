@@ -30,6 +30,7 @@ const mockRouter = {
   canGoBack: jest.fn(() => true),
   push: jest.fn(),
   replace: jest.fn(),
+  navigate: jest.fn(),
 };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
@@ -99,12 +100,12 @@ async function setLive(overrides: Partial<RoomLive>) {
   });
 }
 
-async function renderScreen(overrides: Partial<RoomLive> = {}) {
+async function renderScreen(overrides: Partial<RoomLive> = {}, from?: 'summary') {
   mockStore.live = live(overrides);
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <QueryClientProvider client={client}>
-        <ChatRoomScreen eventId={EVENT_ID} />
+        <ChatRoomScreen eventId={EVENT_ID} from={from} />
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
@@ -176,6 +177,28 @@ describe('ChatRoomScreen: bar (TG-469, US TG-64 criteri 14)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  // TG-964: opened from the summary of an event, the room goes back to it, not to the list of
+  // rooms that the chat tab kept from before (each tab has its own history).
+  it('goes back to the summary of the event when it was opened from there', async () => {
+    await renderScreen({}, 'summary');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
+
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.navigate).toHaveBeenCalledWith(`/events/summary/${EVENT_ID}`);
+    expect(mockRouter.back.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRouter.navigate.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not go to the summary when it was not opened from there', async () => {
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
+
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
   it('opens the room list when there is nothing to go back to (e.g. a link)', async () => {

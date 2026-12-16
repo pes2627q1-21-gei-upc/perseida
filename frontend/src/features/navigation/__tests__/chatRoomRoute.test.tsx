@@ -20,9 +20,18 @@ jest.mock('../../chat/components/ChatRoomsScreen', () => {
 jest.mock('../../chat/components/ChatRoomScreen', () => {
   const { Text: MockText } = jest.requireActual('react-native');
   return {
-    ChatRoomScreen: ({ eventId, outingId }: { eventId?: string; outingId?: string }) => (
+    ChatRoomScreen: ({
+      eventId,
+      outingId,
+      from,
+    }: {
+      eventId?: string;
+      outingId?: string;
+      from?: string;
+    }) => (
       <MockText>
         {outingId ? `outing-room-screen:${outingId}` : `chat-room-screen:${eventId}`}
+        {from ? `:from-${from}` : ''}
       </MockText>
     ),
   };
@@ -97,6 +106,28 @@ describe('Chat room route (TG-469, US TG-64 criteri 14)', () => {
       router.back();
     });
     expect(await screen.findByText('chat-rooms-screen')).toBeVisible();
+  });
+
+  it('tells the room that it was opened from the summary of the event (TG-964)', async () => {
+    await renderApp('/chat');
+    await screen.findByText('chat-rooms-screen');
+
+    await act(async () => {
+      router.push(`/chat/${EVENT_ID}?from=summary`);
+    });
+
+    expect(await screen.findByText(`chat-room-screen:${EVENT_ID}:from-summary`)).toBeOnTheScreen();
+  });
+
+  it('ignores any other origin in the link', async () => {
+    await renderApp('/chat');
+    await screen.findByText('chat-rooms-screen');
+
+    await act(async () => {
+      router.push(`/chat/${EVENT_ID}?from=https://example.com`);
+    });
+
+    expect(await screen.findByText(`chat-room-screen:${EVENT_ID}`)).toBeOnTheScreen();
   });
 
   it('hides the tab bar in the room, to leave the composer more space', async () => {

@@ -605,13 +605,13 @@
       "moreInfo": "Más información",
       "openHint": "Abre la ficha del evento",
       "start": "Inicio",
-      "outings": "Salidas de este evento",
-      "meetingPoints": "Puntos de encuentro",
-      "zones": "Zonas para observar",
-      "details": "Ficha técnica"
+      "actionChat": "Chat",
+      "actionCalendar": "Calendario",
+      "actionZones": "Zonas",
+      "actionOutings": "Salidas",
+      "actionDetails": "Ficha"
     },
     "calendar": {
-      "add": "Añadir al calendario",
       "preparing": "Preparando...",
       "retry": "Inténtalo de nuevo"
     },
@@ -750,6 +750,9 @@
         "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo.",
         "notVisible": "No hay datos de este eclipse desde tu ubicación."
       }
+    },
+    "summary": {
+      "title": "Eventos"
     }
   },
   "feed": {
@@ -1023,24 +1026,21 @@
       "photo": "Foto de la publicación de {{author}}"
     },
     "list": {
-      "empty": "Todavía no hay publicaciones. ¡Comparte la primera!",
       "loading": "Cargando las publicaciones",
-      "more": "Cargar más",
       "retry": "Reintentar",
-      "retryHint": "Vuelve a cargar las publicaciones",
-      "title": "Publicaciones"
+      "retryHint": "Vuelve a cargar las publicaciones"
+    },
+    "viewer": {
+      "close": "Cerrar la foto"
+    },
+    "strip": {
+      "title": "Publicaciones del evento",
+      "add": "Publica en este evento"
     },
     "vote": {
       "label": "Vota",
       "count_one": "{{count}} voto",
       "count_other": "{{count}} votos"
-    },
-    "best": {
-      "title": "Mejor foto",
-      "caption_one": "De {{author}} · {{count}} voto",
-      "caption_other": "De {{author}} · {{count}} votos",
-      "error": "No se ha podido cargar la mejor foto.",
-      "retry": "Vuelve a cargar la mejor foto"
     }
   },
   "quiz": {
