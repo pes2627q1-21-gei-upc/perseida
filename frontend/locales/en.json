@@ -636,6 +636,7 @@
       "near": {
         "label": "Near me",
         "locating": "Finding your location…",
+        "useLocation": "Use my location",
         "denied": "Without location permission, events can't be filtered by distance. You can turn it on in your device settings.",
         "unavailable": "Your location could not be found. Check that location services are on and try again."
       },
@@ -740,6 +741,7 @@
       "local": {
         "title": "From your location",
         "locating": "Finding your location…",
+        "useLocation": "Use my location",
         "loading": "Working out the eclipse from your location…",
         "denied": "To work out the eclipse from where you are we need your location. It is only used for that.",
         "browserSettingsHint": "Change this site's location permission in your browser settings.",
@@ -884,7 +886,8 @@
       "locating": "Finding your location",
       "denied": "Without location permission we can't recommend places to observe. You can turn it on in your device settings.",
       "unavailable": "We can't find your location. Check that location is turned on in your device.",
-      "retry": "Find my location again"
+      "retry": "Find my location again",
+      "useLocation": "Use my location"
     },
     "loading": "Loading places to observe",
     "retry": "Try again",
@@ -918,7 +921,8 @@
       "locating": "Finding your location",
       "denied": "Without location permission we can't recommend places. You can turn it on in your device settings.",
       "unavailable": "We can't find your location. Check that location is turned on in your device.",
-      "retry": "Find my location again"
+      "retry": "Find my location again",
+      "useLocation": "Use my location"
     },
     "profile": {
       "label": "What you are meeting for",

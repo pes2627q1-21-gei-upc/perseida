@@ -68,6 +68,7 @@ export function MeetingPointsScreen({ eventId }: { eventId: string }) {
           unavailable: t('meetingPoints.location.unavailable'),
           locating: t('meetingPoints.location.locating'),
           retry: t('meetingPoints.location.retry'),
+          useLocation: t('meetingPoints.location.useLocation'),
         }}
         eventTitle={eventTitle}
         barBottom={barBottom}

@@ -1,9 +1,9 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
-import { GlassPanel } from '../../../shared/ui';
+import { GelButton, GlassPanel } from '../../../shared/ui';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import type { Position } from '../../../shared/location/position';
 import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
@@ -14,12 +14,13 @@ export interface LocationGateTexts {
   unavailable: string;
   locating: string;
   retry: string;
+  useLocation: string;
 }
 
 /**
- * Asks for the location of the person when it opens (TG-352, TG-72) and, until it has the
- * position, says what is missing (with the event title on top when there is one). With the
- * position it hands it to `children`, which own the whole screen under the bar.
+ * Waits for the person to ask before requesting location (TG-937), then says what is missing
+ * until it has the position (with the event title on top when there is one). With the position it
+ * hands it to `children`, which own the whole screen under the bar.
  */
 export function LocationGate({
   texts,
@@ -36,11 +37,6 @@ export function LocationGate({
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const { status, position, request } = useDeviceLocation();
-
-  // On opening, and again when the permission was given in the settings (back to `idle`).
-  useEffect(() => {
-    if (status === 'idle') void request();
-  }, [status, request]);
 
   // Visual only: the reading column under the bar, clear of the safe areas and the tab bar.
   // Not mutated.
@@ -83,7 +79,12 @@ export function LocationGate({
               onRetry={() => void request()}
             />
           )}
-          {(status === 'idle' || status === 'locating') && (
+          {status === 'idle' && (
+            <GlassPanel>
+              <GelButton label={texts.useLocation} onPress={() => void request()} />
+            </GlassPanel>
+          )}
+          {status === 'locating' && (
             <GlassPanel>
               <ActivityIndicator
                 size="large"

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, type AppError } from '../../../shared/errors';
+import type { LocationStatus } from '../../../shared/location/useDeviceLocation';
 import { focusRingShadow, useTheme } from '../../../shared/theme';
 import {
   GelChip,
@@ -42,6 +43,8 @@ interface Props {
   onRangeChange: (range: SearchRange) => void;
   nearOn: boolean;
   onNearChange: (enabled: boolean) => void;
+  onUseLocation: () => void;
+  locationStatus: LocationStatus;
   nearDisabled: boolean;
   locationMessage?: string;
   favoritesOnly: boolean;
@@ -66,6 +69,8 @@ export function MapControls({
   onRangeChange,
   nearOn,
   onNearChange,
+  onUseLocation,
+  locationStatus,
   nearDisabled,
   locationMessage,
   favoritesOnly,
@@ -287,6 +292,12 @@ export function MapControls({
                         }
                       />
                     </View>
+                    {nearOn && (locationStatus === 'idle' || locationStatus === 'unavailable') ? (
+                      <QuietButton
+                        label={t('events.search.near.useLocation')}
+                        onPress={onUseLocation}
+                      />
+                    ) : null}
                     {locationMessage ? (
                       <Text
                         accessibilityLiveRegion="polite"

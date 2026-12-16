@@ -28,7 +28,7 @@ import { useTabBarInset } from '../../navigation/useTabBarInset';
 import type { EventCategory, EventSearchFilters, SearchRange } from '../api/getEvents';
 import { type ClassifiedEvent, statusOn } from '../classifyEvents';
 import { distanceKm } from '../distance';
-import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
+import { useEventSearchFilters } from '../EventSearchFiltersContext';
 import { useEventSearch } from '../hooks/useEventSearch';
 import { useEventSheetActions } from '../hooks/useEventSheetActions';
 import {
@@ -44,7 +44,6 @@ import { useMyEvents } from './MyEvents';
 /** Order of the category chips; the chosen ones are sent in this order. */
 const CATEGORIES: readonly EventCategory[] = ['lunar', 'solar', 'meteor_shower', 'launch'];
 const RANGES: readonly SearchRange[] = [7, 30, 90];
-const DEFAULT_RANGE: SearchRange = 30;
 /** Height of the native iOS switch (51×31 pt); its hitSlop makes up the rest up to touch.min. */
 const SWITCH_HEIGHT = 31;
 
@@ -62,16 +61,14 @@ export function EventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
-  const location = useDeviceLocation();
+  const { categories, toggleCategory, range, setRange, nearOn, setNearOn, location } =
+    useEventSearchFilters();
   const focused = useIsFocused();
   const wide = useIsWide();
   const sheetActions = useEventSheetActions();
   const [selected, setSelected] = useState<ClassifiedEvent | null>(null);
   const closeSheet = () => setSelected(null);
 
-  const [categories, setCategories] = useState<EventCategory[]>([]);
-  const [range, setRange] = useState<SearchRange>(DEFAULT_RANGE);
-  const [nearOn, setNearOn] = useState(false);
   const [tab, setTab] = useState<'all' | 'mine'>('all');
   // Shared with the summary: the last failed follow of each event, by its id.
   const subscriptionErrors = useSubscriptionErrors();
@@ -82,8 +79,8 @@ export function EventsScreen() {
 
   const denied = location.status === 'denied';
   // Off again when the location fails, but it can be turned on to try again unless denied.
-  const nearShown = nearOn && (location.status === 'locating' || location.status === 'granted');
-  const near = nearShown ? location.position : null;
+  const nearShown = nearOn && location.status !== 'denied';
+  const near = nearOn && location.status === 'granted' ? location.position : null;
   const locationMessage = {
     idle: undefined,
     granted: undefined,
@@ -111,23 +108,15 @@ export function EventsScreen() {
     }
   }, [resultsMessage]);
   useEffect(() => {
-    if (locationMessage && Platform.OS === 'ios') {
+    if (focused && locationMessage && Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibility(locationMessage);
     }
-  }, [locationMessage]);
+  }, [focused, locationMessage]);
 
   const now = new Date();
   const events = isError
     ? []
     : (data ?? []).map((event) => ({ ...event, status: statusOn(event, now) }));
-
-  function toggleCategory(category: EventCategory) {
-    setCategories((chosen) =>
-      CATEGORIES.filter((item) =>
-        item === category ? !chosen.includes(item) : chosen.includes(item),
-      ),
-    );
-  }
 
   function toggleFollow(event: ClassifiedEvent) {
     // A new try clears the error of the last one, here and in the summary.
@@ -136,7 +125,6 @@ export function EventsScreen() {
 
   function toggleNear(on: boolean) {
     setNearOn(on);
-    if (on) void location.request();
   }
 
   const secondary = [typography.caption, { color: colors.text.secondary }];
@@ -262,6 +250,12 @@ export function EventsScreen() {
                 {locationMessage}
               </Text>
             )}
+            {nearOn && (location.status === 'idle' || location.status === 'unavailable') && (
+              <QuietButton
+                label={t('events.search.near.useLocation')}
+                onPress={() => void location.request()}
+              />
+            )}
           </View>
         </View>
       </GlassPanel>
@@ -362,6 +356,7 @@ export function EventsScreen() {
           again, so the filters and the scroll stay (TG-671). */}
       <View style={[styles.fill, wide && styles.wideRow]}>
         <FlatList
+          testID="events-list"
           style={styles.fill}
           data={onAll ? events : mine.events}
           keyExtractor={(event) => event.id}

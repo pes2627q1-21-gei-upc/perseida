@@ -9,11 +9,10 @@ import {
   filterEvents,
   statusOn,
 } from '../../features/events/classifyEvents';
-import type { EventCategory, SearchRange } from '../../features/events/api/getEvents';
 import { EventMap } from '../../features/events/components/EventMap';
 import { EventSheet } from '../../features/events/components/EventSheet';
 import { MapStatus } from '../../features/events/components/MapStatus';
-import { MAP_EVENT_CATEGORIES, MapControls } from '../../features/events/components/MapControls';
+import { MapControls } from '../../features/events/components/MapControls';
 import { MapTopBar } from '../../features/events/components/MapTopBar';
 import { toMapMarkers, toOutingMarkers } from '../../features/events/eventMarkers';
 import { describeEvent } from '../../features/events/formatEvent';
@@ -22,11 +21,11 @@ import { useEventSheetActions } from '../../features/events/hooks/useEventSheetA
 import { useMapEvents } from '../../features/events/hooks/useEvents';
 import { useReminderEvent } from '../../features/events/hooks/useReminderEvent';
 import { useMySubscriptions } from '../../features/events/hooks/useSubscriptions';
+import { useEventSearchFilters } from '../../features/events/EventSearchFiltersContext';
 import { useIsWide } from '../../features/events/useIsWide';
 import type { Outing } from '../../features/outings/api/outings';
 import { describeOuting } from '../../features/outings/formatOuting';
 import { useLoadAllPages, useOutings } from '../../features/outings/hooks/useOutings';
-import { useDeviceLocation } from '../../shared/location/useDeviceLocation';
 import { errorMessage } from '../../shared/errors';
 import { UpdatedAt } from '../../shared/offline/UpdatedAt';
 import { SkyBackground } from '../../shared/ui';
@@ -53,13 +52,11 @@ export default function MapScreen() {
   const [filter, setFilter] = useState<EventFilter>('all');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedOutingId, setSelectedOutingId] = useState<string | null>(null);
-  const [categories, setCategories] = useState<EventCategory[]>([]);
-  const [range, setRange] = useState<SearchRange>(30);
-  const [nearOn, setNearOn] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { categories, toggleCategory, range, setRange, nearOn, setNearOn, location } =
+    useEventSearchFilters();
   const { data, dataUpdatedAt, error: eventsError, isFetching, refetch } = useMapEvents();
   const outingsQuery = useOutings(ALL_OUTINGS);
-  const location = useDeviceLocation();
   const subscriptions = useMySubscriptions();
   useLoadAllPages(outingsQuery);
   const wide = useIsWide();
@@ -68,8 +65,8 @@ export default function MapScreen() {
     () => outingsQuery.data?.pages.flatMap((page) => page.outings) ?? NO_OUTINGS,
     [outingsQuery.data],
   );
-  const nearShown = nearOn && (location.status === 'locating' || location.status === 'granted');
-  const near = nearShown ? location.position : null;
+  const nearShown = nearOn && location.status !== 'denied';
+  const near = nearOn && location.status === 'granted' ? location.position : null;
   const locationMessage = {
     idle: undefined,
     granted: undefined,
@@ -177,10 +174,10 @@ export default function MapScreen() {
     : undefined;
 
   useEffect(() => {
-    if (locationMessage && Platform.OS === 'ios') {
+    if (focused && locationMessage && Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibility(locationMessage);
     }
-  }, [locationMessage]);
+  }, [focused, locationMessage]);
 
   // The Outings filter does not need the events: it waits for, and fails with, the outings.
   const source = onlyOutings
@@ -243,17 +240,8 @@ export default function MapScreen() {
     else router.replace('/');
   }
 
-  function toggleCategory(category: EventCategory) {
-    setCategories((chosen) =>
-      MAP_EVENT_CATEGORIES.filter((item) =>
-        item === category ? !chosen.includes(item) : chosen.includes(item),
-      ),
-    );
-  }
-
   function toggleNear(enabled: boolean) {
     setNearOn(enabled);
-    if (enabled) void location.request();
   }
 
   return (
@@ -287,6 +275,8 @@ export default function MapScreen() {
             onRangeChange={setRange}
             nearOn={nearShown}
             onNearChange={toggleNear}
+            onUseLocation={() => void location.request()}
+            locationStatus={location.status}
             nearDisabled={location.status === 'denied'}
             locationMessage={locationMessage}
             favoritesOnly={favoritesOnly}
