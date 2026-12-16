@@ -270,6 +270,15 @@ describe('EventMap (web)', () => {
     expect(mockSetMinZoom.mock.calls).toEqual([[0], [3]]);
   });
 
+  // Regression (TG-966): fitted first, the zoom was still animating when the minimum was set, so
+  // Leaflet did not correct it and the map ended below the minimum, with black bands.
+  it('sets the lowest zoom before fitting the markers that are already there', async () => {
+    await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
+
+    const lastMinZoom = Math.max(...mockSetMinZoom.mock.invocationCallOrder);
+    expect(lastMinZoom).toBeLessThan(mockFitBounds.mock.invocationCallOrder[0]);
+  });
+
   it('fills the map with the world again when the map changes size', async () => {
     await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
     const [event, fill] = mockOn.mock.calls.find(([name]) => name === 'resize')!;
