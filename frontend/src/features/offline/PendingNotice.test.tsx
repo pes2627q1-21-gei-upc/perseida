@@ -3,7 +3,7 @@
  * screen, and the toast of a conflict.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { createFakeOutbox, makeEntry } from '../../../__mocks__/outboxEntries';
@@ -36,9 +36,9 @@ const SAFE_AREA = {
 const pendingText = (count: number) => i18n.t('offline.pending.noticePending', { count });
 const failedText = (count: number) => i18n.t('offline.pending.noticeFailed', { count });
 
-async function renderNotice() {
+async function renderNotice(initialMetrics = SAFE_AREA) {
   const view = await render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={initialMetrics}>
       <PendingNotice userId="u1" />
     </SafeAreaProvider>,
   );
@@ -47,6 +47,29 @@ async function renderNotice() {
 }
 
 type Json = { props: Record<string, unknown>; children: (Json | string)[] | null };
+
+function findStyle(
+  node: Json | Json[] | string | null,
+  matches: (style: ViewStyle) => boolean,
+): ViewStyle | undefined {
+  if (node === null || typeof node === 'string') return undefined;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const style = findStyle(child, matches);
+      if (style) return style;
+    }
+    return undefined;
+  }
+
+  const style = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+  if (style && matches(style)) return style;
+
+  for (const child of node.children ?? []) {
+    const childStyle = findStyle(child, matches);
+    if (childStyle) return childStyle;
+  }
+  return undefined;
+}
 
 /** The polite live regions of the tree. */
 function politeRegions(node: Json | Json[] | string | null): Json[] {
@@ -96,6 +119,57 @@ describe('PendingNotice (TG-66 #794)', () => {
     expect(style?.fontFamily).toBeTruthy();
     expect(style?.fontSize).toBeGreaterThan(0);
     expect(typeof style?.color).toBe('string');
+  });
+
+  it('keeps the live status visually hidden without removing it from the accessibility tree', async () => {
+    await renderNotice();
+
+    const style = StyleSheet.flatten(screen.getByTestId('pending-notice-status').props.style);
+    expect(style).toMatchObject({
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: 1,
+      height: 1,
+      overflow: 'hidden',
+    });
+  });
+
+  it('places the visible notice inside the safe area with spacing around it', async () => {
+    mockOutbox.entries = [makeEntry()];
+    await renderNotice({
+      ...SAFE_AREA,
+      insets: { top: 12, left: 7, right: 9, bottom: 0 },
+    });
+
+    const panelStyle = findStyle(
+      screen.toJSON() as unknown as Json,
+      (style) =>
+        style.paddingTop !== undefined &&
+        style.paddingLeft !== undefined &&
+        style.paddingRight !== undefined &&
+        style.paddingBottom !== undefined,
+    );
+
+    expect(panelStyle).toBeDefined();
+    expect(panelStyle?.paddingTop).toBeGreaterThan(12);
+    expect(panelStyle?.paddingLeft).toBeGreaterThan(7);
+    expect(panelStyle?.paddingRight).toBeGreaterThan(9);
+    expect(panelStyle?.paddingBottom).toBeGreaterThan(0);
+  });
+
+  it('lets wrapped content use the remaining layout space', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <PendingNotice userId="u1">
+          <View testID="pending-notice-child" />
+        </PendingNotice>
+      </SafeAreaProvider>,
+    );
+
+    const child = screen.getByTestId('pending-notice-child');
+    const rootStyle = StyleSheet.flatten(child.parent?.props.style);
+    expect(rootStyle?.flex).toBe(1);
   });
 
   it('shows no button nor text without operations, but keeps its polite live region', async () => {
