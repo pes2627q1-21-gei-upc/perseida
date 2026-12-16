@@ -52,6 +52,38 @@ describe('useConnectivity (TG-66 #789, criteri 1)', () => {
     expect(result.current).toBe(expected);
   });
 
+  it('keeps API-only access online in an E2E build when the internet probe is blocked (TG-361)', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+
+    try {
+      await setNetwork({ isConnected: true, isInternetReachable: false });
+
+      const { result } = await renderHook(() => useConnectivity());
+
+      expect(result.current).toBe('online');
+    } finally {
+      if (previous === undefined) delete process.env.EXPO_PUBLIC_E2E_BUILD;
+      else process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
+  it('still reports offline in an E2E build when the device has no connection', async () => {
+    const previous = process.env.EXPO_PUBLIC_E2E_BUILD;
+    process.env.EXPO_PUBLIC_E2E_BUILD = 'true';
+
+    try {
+      await setNetwork({ isConnected: false, isInternetReachable: false });
+
+      const { result } = await renderHook(() => useConnectivity());
+
+      expect(result.current).toBe('offline');
+    } finally {
+      if (previous === undefined) delete process.env.EXPO_PUBLIC_E2E_BUILD;
+      else process.env.EXPO_PUBLIC_E2E_BUILD = previous;
+    }
+  });
+
   it('follows the network when it drops and when it comes back', async () => {
     await setNetwork({ isConnected: true, isInternetReachable: true });
     const { result, unmount } = await renderHook(() => useConnectivity());
