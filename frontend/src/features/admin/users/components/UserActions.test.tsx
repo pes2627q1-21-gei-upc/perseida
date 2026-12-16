@@ -159,6 +159,17 @@ async function renderPage() {
   return view;
 }
 
+async function renderActions(user: AdminUser) {
+  const { UserActions } = loadActions();
+  await render(
+    <QueryClientProvider client={client}>
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <UserActions user={user} announce={jest.fn()} alert={jest.fn()} focusTitle={jest.fn()} />
+      </SafeAreaProvider>
+    </QueryClientProvider>,
+  );
+}
+
 const rowOf = (user: AdminUser) =>
   screen.getByTestId(mockWidth >= 768 ? `user-row-${user.id}` : `user-card-${user.id}`);
 const actionName = (user: AdminUser, action: string) =>
@@ -195,15 +206,15 @@ describe('UserActions: qui pot què (TG-78 criteri 13)', () => {
   });
 
   it('keeps a 24-character account name in the accessible name', async () => {
-    await renderPage();
+    await renderActions(TARGET_AT_LIMIT);
 
-    expect(buttonIn(TARGET_AT_LIMIT, 'Suspèn')).toHaveAccessibleName(`Suspèn ${NAME_AT_LIMIT}`);
+    expect(screen.getByRole('button', { name: `Suspèn ${NAME_AT_LIMIT}` })).toBeOnTheScreen();
   });
 
   it('uses a short accessible name when the account name exceeds 24 characters', async () => {
-    await renderPage();
+    await renderActions(TARGET_OVER_LIMIT);
 
-    const button = within(rowOf(TARGET_OVER_LIMIT)).getByRole('button', { name: 'Suspèn usuari' });
+    const button = screen.getByRole('button', { name: 'Suspèn usuari' });
     expect(button).toHaveAccessibleName('Suspèn usuari');
     expect(button).toHaveTextContent('Suspèn');
   });
