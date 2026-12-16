@@ -107,3 +107,41 @@ describe.each([
     expect(await screen.findByText(`room:${ID}#2`)).toBeVisible();
   });
 });
+
+describe('Going back from the summary of an event after its chat (TG-972)', () => {
+  const OTHER_ID = '01a19288-0000-7000-8000-000000000002';
+
+  /** Opens the room from the summary and leaves it as its back arrow does (`from=summary`). */
+  async function visitRoom(id: string) {
+    await go(() => router.push(`/events/summary/${id}`));
+    await go(() => router.push(`/chat/${id}?from=summary`));
+    await go(() => {
+      router.back();
+      router.navigate(`/events/summary/${id}`);
+    });
+  }
+
+  it('returns to the events, not to the room of an event seen before', async () => {
+    const app = await renderApp();
+    await visitRoom(ID);
+    await go(() => router.back());
+
+    await visitRoom(OTHER_ID);
+    expect(app.getPathname()).toBe(`/events/summary/${OTHER_ID}`);
+    await go(() => router.back());
+
+    expect(app.getPathname()).toBe('/events');
+  });
+
+  it('returns to the events when the list of chats was visited before', async () => {
+    const app = await renderApp();
+    await go(() => router.navigate('/chat'));
+    await go(() => router.navigate('/events'));
+
+    await visitRoom(ID);
+    expect(app.getPathname()).toBe(`/events/summary/${ID}`);
+    await go(() => router.back());
+
+    expect(app.getPathname()).toBe('/events');
+  });
+});
