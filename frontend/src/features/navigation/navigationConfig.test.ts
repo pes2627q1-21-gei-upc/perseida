@@ -117,6 +117,11 @@ describe('navigationConfig (TG-385 #388)', () => {
       expect(HIDDEN_NESTED_ROUTES).toContain('events/[id]');
     });
 
+    it('declares the page of the summary of an event (TG-964), hidden from the tab bar', () => {
+      expect(HIDDEN_NESTED_ROUTES).toContain('events/summary/[id]');
+      expect(existsSync(resolve(group, 'events/summary/[id].tsx'))).toBe(true);
+    });
+
     it('keeps the Agenda tab in events/index, a file of the (app) group', () => {
       expect(nestedTabs).toEqual(['events/index']);
       expect(existsSync(resolve(group, 'events/index.tsx'))).toBe(true);

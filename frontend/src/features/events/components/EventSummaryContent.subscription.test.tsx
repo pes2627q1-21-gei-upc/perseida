@@ -6,14 +6,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent } from '../../../../__mocks__/events';
-import { myOuting } from '../../../../__mocks__/outings';
 import i18n from '../../../shared/i18n';
 import { saveTokens } from '../../auth/tokenStorage';
 import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
-import { EventSheet } from './EventSheet';
+import { EventSummaryContent } from './EventSummaryContent';
 
-// Issue #666 (Taiga): from the map there was no way to follow an event. The summary of the map
-// and of the Agenda now has the same star as the list, with the same state.
+// Issue #666 (Taiga): from the map there was no way to follow an event. The summary has the same
+// star as the list, with the same state. TG-964: moved here from EventSheet.subscription.test.tsx
+// when the summary became a page (EventSummaryContent, without sheet nor close button).
 
 // SecureStore is native: an in-memory store, since the subscriptions need the session.
 jest.mock('expo-secure-store', () => {
@@ -37,8 +37,13 @@ jest.mock('expo-blur', () => {
     BlurView: (props: object) => createElement(View, { ...props, testID: 'blur-view' }),
   };
 });
-// The posts of the event are tested on their own; here they would only add requests.
-jest.mock('../../posts/components/EventPosts', () => ({ EventPosts: () => null }));
+// The photos of the event are tested on their own; here only where they go (TG-960).
+jest.mock('../../posts/components/EventPhotoCarousel', () => ({
+  EventPhotoCarousel: () => {
+    const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
+    return <MockView testID="event-photo-carousel" />;
+  },
+}));
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -73,18 +78,11 @@ function requests(method: 'PUT' | 'DELETE'): string[] {
     .map(([input]) => urlOf(input).pathname);
 }
 
-async function renderSheet(
-  event: ClassifiedEvent | null,
-  {
-    side = false,
-    outing = null,
-    onClose = jest.fn(),
-  }: { side?: boolean; outing?: typeof myOuting | null; onClose?: () => void } = {},
-) {
+async function renderSheet(event: ClassifiedEvent) {
   return render(
     <QueryClientProvider client={client}>
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <EventSheet event={event} outing={outing} onClose={onClose} side={side} />
+        <EventSummaryContent event={event} />
       </SafeAreaProvider>
     </QueryClientProvider>,
   );
@@ -118,7 +116,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('EventSheet: follow the event (issue #666)', () => {
+describe('EventSummaryContent: follow the event (issue #666)', () => {
   it('has the star of the list, unmarked when the event is not followed', async () => {
     await renderSheet(launch);
 
@@ -202,18 +200,35 @@ describe('EventSheet: follow the event (issue #666)', () => {
   });
 
   // Review of the PR #218: a StatusPanel here was glass inside the glass of the sheet, and its
-  // `flex: 1` took half of the height of the side panel from the content.
-  it('says it inside the side panel, without a glass of its own or taking the height of the content', async () => {
+  // `flex: 1` took half of the height of the side panel from the content. On the page it has no
+  // glass of its own either, and never grows over the content.
+  it('says it inline, without a glass of its own or taking the height of the content', async () => {
     api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
-    await renderSheet(launch, { side: true });
+    await renderSheet(launch);
 
     const alert = await screen.findByRole('alert');
-    expect(screen.getAllByTestId('glass-panel')).toHaveLength(1);
-    // The first ancestor of the notice that grows is the column of the sheet, with the content.
+    expect(screen.queryAllByTestId('glass-panel')).toHaveLength(0);
+    // The first ancestor of the notice that grows is the column of the page, with the content.
     let node = alert.parent;
     while (node && !(Number(StyleSheet.flatten(node.props.style)?.flex) > 0)) node = node.parent;
     expect(node).not.toBeNull();
     expect(within(node!).getByText(t('events.sheet.start'))).toBeTruthy();
+  });
+
+  it('puts the subscription notices after the header and before the start and the section of photos, which closes the scroll (TG-962)', async () => {
+    api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
+    await renderSheet(launch);
+    await screen.findByText(t('events.subscription.unavailable'));
+
+    const tree = JSON.stringify(screen.toJSON());
+    const order = [
+      tree.indexOf(JSON.stringify(launchEvent.title)),
+      tree.indexOf(JSON.stringify(t('events.subscription.unavailable'))),
+      tree.indexOf(JSON.stringify(t('events.sheet.start'))),
+      tree.indexOf('"event-photo-carousel"'),
+    ];
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
   });
 
   it('offers no retry when the failure of the subscriptions is not transient', async () => {
@@ -224,10 +239,7 @@ describe('EventSheet: follow the event (issue #666)', () => {
     expect(screen.queryByRole('button', { name: t('events.retry') })).toBeNull();
   });
 
-  it('TG-866 keeps the header fixed while the warning and details scroll on a short wide panel', async () => {
-    const sendAccessibilityEvent = jest
-      .spyOn(ReactNative.AccessibilityInfo, 'sendAccessibilityEvent')
-      .mockImplementation();
+  it('TG-866 keeps the header fixed while the warning and details scroll on a short screen', async () => {
     jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({
       width: 1100,
       height: 280,
@@ -235,8 +247,7 @@ describe('EventSheet: follow the event (issue #666)', () => {
       fontScale: 2,
     });
     api.mine = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
-    const onClose = jest.fn();
-    await renderSheet(launch, { side: true, onClose });
+    await renderSheet(launch);
 
     const unavailable = t('events.subscription.unavailable');
     await screen.findByText(unavailable);
@@ -252,20 +263,12 @@ describe('EventSheet: follow the event (issue #666)', () => {
       });
 
     expect(scroll).toBeDefined();
-    expect(sendAccessibilityEvent).toHaveBeenCalledWith(expect.anything(), 'focus');
+    // The title and the star do not scroll away; there is no close button on the page.
     expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
     expect(within(scroll!).queryByRole('header', { name: launchEvent.title })).toBeNull();
-    const closeLabel = t('events.sheet.close');
-    const close = screen.getByRole('button', { name: closeLabel });
-    expect(within(scroll!).queryByRole('button', { name: closeLabel })).toBeNull();
-    const buttonLabels = screen
-      .getAllByRole('button')
-      .map((button) => button.props.accessibilityLabel);
-    const followIndex = buttonLabels.indexOf(follow(launchEvent.title));
-    expect(followIndex).toBeGreaterThanOrEqual(0);
-    expect(buttonLabels.indexOf(closeLabel)).toBe(followIndex + 1);
-    await fireEvent.press(close);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(within(scroll!).queryByRole('button', { name: follow(launchEvent.title) })).toBeNull();
+    expect(screen.getByRole('button', { name: follow(launchEvent.title) })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('events.sheet.close') })).toBeNull();
   });
 
   it('says nothing about the subscriptions while they load or once they are here', async () => {
@@ -313,7 +316,7 @@ describe('EventSheet: follow the event (issue #666)', () => {
     );
   });
 
-  it('unmarks the star and says why in the sheet when the event has already ended (409)', async () => {
+  it('unmarks the star and says why in the page when the event has already ended (409)', async () => {
     api.subscribe = () => problemResponse(409, 'EVENT_ALREADY_ENDED');
     await renderSheet(launch);
 
@@ -344,18 +347,5 @@ describe('EventSheet: follow the event (issue #666)', () => {
     await fireEvent.press(screen.getByRole('button', { name: follow(launchEvent.title) }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-  });
-
-  it('has the star on wide screens too', async () => {
-    await renderSheet(launch, { side: true });
-
-    expect(await screen.findByRole('button', { name: follow(launchEvent.title) })).toBeTruthy();
-  });
-
-  it('has no star for an outing, which is not an event to follow', async () => {
-    await renderSheet(null, { outing: myOuting });
-
-    await screen.findByRole('header', { name: myOuting.title });
-    expect(screen.queryByRole('button', { name: /^Segueix/ })).toBeNull();
   });
 });

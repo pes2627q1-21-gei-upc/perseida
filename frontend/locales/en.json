@@ -605,13 +605,13 @@
       "moreInfo": "More information",
       "openHint": "Opens the event details",
       "start": "Starts",
-      "outings": "Outings for this event",
-      "meetingPoints": "Meeting points",
-      "zones": "Places to observe",
-      "details": "Technical sheet"
+      "actionChat": "Chat",
+      "actionCalendar": "Calendar",
+      "actionZones": "Zones",
+      "actionOutings": "Outings",
+      "actionDetails": "Details"
     },
     "calendar": {
-      "add": "Add to calendar",
       "preparing": "Preparing...",
       "retry": "Try again"
     },
@@ -748,6 +748,9 @@
         "unavailable": "We couldn't get your location. Check that location is turned on and try again.",
         "notVisible": "There is no data for this eclipse from your location."
       }
+    },
+    "summary": {
+      "title": "Events"
     }
   },
   "feed": {
@@ -1019,24 +1022,21 @@
       "photo": "Photo of the post by {{author}}"
     },
     "list": {
-      "empty": "No posts yet. Share the first one!",
       "loading": "Loading posts",
-      "more": "Load more",
       "retry": "Try again",
-      "retryHint": "Loads the posts again",
-      "title": "Posts"
+      "retryHint": "Loads the posts again"
+    },
+    "viewer": {
+      "close": "Close photo"
+    },
+    "strip": {
+      "title": "Event posts",
+      "add": "Post to this event"
     },
     "vote": {
       "label": "Vote",
       "count_one": "{{count}} vote",
       "count_other": "{{count}} votes"
-    },
-    "best": {
-      "title": "Best photo",
-      "caption_one": "By {{author}} · {{count}} vote",
-      "caption_other": "By {{author}} · {{count}} votes",
-      "error": "The best photo could not be loaded.",
-      "retry": "Load the best photo again"
     }
   },
   "quiz": {

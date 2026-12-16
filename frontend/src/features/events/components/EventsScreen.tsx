@@ -1,4 +1,4 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { MapTrifold } from 'phosphor-react-native';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,15 +30,13 @@ import { type ClassifiedEvent, statusOn } from '../classifyEvents';
 import { distanceKm } from '../distance';
 import { useDeviceLocation } from '../../../shared/location/useDeviceLocation';
 import { useEventSearch } from '../hooks/useEventSearch';
-import { useEventSheetActions } from '../hooks/useEventSheetActions';
+import { useOpenEvent } from '../hooks/useOpenEvent';
 import {
   useMySubscriptions,
   useSubscriptionErrors,
   useToggleSubscription,
 } from '../hooks/useSubscriptions';
-import { useIsWide } from '../useIsWide';
 import { EventRow } from './EventRow';
-import { EventSheet } from './EventSheet';
 import { useMyEvents } from './MyEvents';
 
 /** Order of the category chips; the chosen ones are sent in this order. */
@@ -63,11 +61,7 @@ export function EventsScreen() {
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const location = useDeviceLocation();
-  const focused = useIsFocused();
-  const wide = useIsWide();
-  const sheetActions = useEventSheetActions();
-  const [selected, setSelected] = useState<ClassifiedEvent | null>(null);
-  const closeSheet = () => setSelected(null);
+  const openEvent = useOpenEvent();
 
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [range, setRange] = useState<SearchRange>(DEFAULT_RANGE);
@@ -329,7 +323,7 @@ export function EventsScreen() {
         <EventRow
           event={item}
           distanceKm={distance}
-          onPress={() => setSelected(item)}
+          onPress={() => openEvent(item)}
           subscribed={followed.has(item.id)}
           onToggleSubscription={() => toggleFollow(item)}
           subscriptionError={subscriptionErrors.get(item.id)}
@@ -360,7 +354,7 @@ export function EventsScreen() {
     <SkyBackground>
       {/* The list keeps its place in the tree when the side panel opens: it is never mounted
           again, so the filters and the scroll stay (TG-671). */}
-      <View style={[styles.fill, wide && styles.wideRow]}>
+      <View style={styles.fill}>
         <FlatList
           style={styles.fill}
           data={onAll ? events : mine.events}
@@ -382,24 +376,7 @@ export function EventsScreen() {
           aria-busy={busy}
           showsVerticalScrollIndicator={false}
         />
-        {wide && (
-          // Above the floating tab bar, whose height already has the bottom safe area. Only while
-          // the tab is on top: the tab stays mounted under other screens, and the panel would
-          // take their Escape (web) and back button (Android).
-          <EventSheet
-            side
-            bottomInset={Math.max(0, tabBarInset - insets.bottom)}
-            event={focused ? selected : null}
-            onClose={closeSheet}
-            {...sheetActions}
-          />
-        )}
       </View>
-      {/* On phones the sheet is a Modal, over every screen: it hides while another screen is on
-          top and comes back, with the same event, on going back (as on the map, TG-352). */}
-      {!wide && (
-        <EventSheet event={focused ? selected : null} onClose={closeSheet} {...sheetActions} />
-      )}
     </SkyBackground>
   );
 }
@@ -407,7 +384,6 @@ export function EventsScreen() {
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
   fill: { flex: 1 },
-  wideRow: { flexDirection: 'row' },
   row: { borderWidth: 1 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   title: { flex: 1 },

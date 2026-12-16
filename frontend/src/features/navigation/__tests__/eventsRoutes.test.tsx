@@ -21,6 +21,10 @@ function SheetStub() {
   return <Text>event-sheet-route</Text>;
 }
 
+function SummaryStub() {
+  return <Text>event-summary-route</Text>;
+}
+
 async function renderApp(initialUrl: string) {
   jest.spyOn(tokenStorage, 'getTokens').mockResolvedValue({
     accessToken: 'valid-acc',
@@ -39,6 +43,7 @@ async function renderApp(initialUrl: string) {
       '(app)/index': stub('home-route'),
       '(app)/events/index': stub('events-route'),
       '(app)/events/[id]': SheetStub,
+      '(app)/events/summary/[id]': SummaryStub,
       '(app)/chat': stub('chat-route'),
       '(app)/gamification': stub('gamification-route'),
       '(app)/profile': stub('profile-route'),
@@ -70,6 +75,34 @@ describe('Agenda tab and event sheet routes (TG-55)', () => {
 
     expect(app.getPathname()).toBe(`/events/${EVENT_ID}`);
     expect(await screen.findByText('event-sheet-route')).toBeOnTheScreen();
+  });
+
+  // TG-964 (US TG-950): the summary of an event is a page. Undeclared in HIDDEN_NESTED_ROUTES the
+  // tab layout cannot open it and push sends the person back home (TG-629).
+  it('opens /events/summary/<id> with router.push, as its own page and not the technical sheet', async () => {
+    const app = await renderApp('/');
+    await screen.findByText('home-route');
+
+    await act(async () => {
+      router.push(`/events/summary/${EVENT_ID}`);
+    });
+
+    expect(app.getPathname()).toBe(`/events/summary/${EVENT_ID}`);
+    expect(await screen.findByText('event-summary-route')).toBeOnTheScreen();
+    expect(screen.queryByText('event-sheet-route')).toBeNull();
+  });
+
+  it('keeps /events/<id> as the technical sheet, next to the summary page', async () => {
+    const app = await renderApp('/');
+    await screen.findByText('home-route');
+
+    await act(async () => {
+      router.push(`/events/${EVENT_ID}`);
+    });
+
+    expect(app.getPathname()).toBe(`/events/${EVENT_ID}`);
+    expect(await screen.findByText('event-sheet-route')).toBeOnTheScreen();
+    expect(screen.queryByText('event-summary-route')).toBeNull();
   });
 
   it('keeps the bar to the five main tabs, with Agenda once', async () => {
