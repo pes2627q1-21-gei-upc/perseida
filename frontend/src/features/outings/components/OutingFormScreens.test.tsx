@@ -20,10 +20,7 @@ const mockRouter = {
   replace: jest.fn(),
 };
 const mockFocusCallbacks: (() => void)[] = [];
-const mockNavigationListeners = new Map<
-  string,
-  (event: { preventDefault: () => void }) => void
->();
+const mockNavigationListeners = new Map<string, (event: { preventDefault: () => void }) => void>();
 const mockNavigation = {
   addListener: jest.fn(
     (type: string, listener: (event: { preventDefault: () => void }) => void) => {
@@ -244,21 +241,24 @@ describe('NewOutingScreen', () => {
   });
 
   it.each([
-    ['new', <NewOutingScreen />],
-    ['edited', <EditOutingScreen id={myOuting.id} />],
-  ])('asks before leaving a changed %s outing and lets the person keep editing', async (_, element) => {
-    await wrap(element);
-    await screen.findByRole('button', { name: 'send form' });
-    await act(async () => mockFormProps.onDirtyChange(true));
+    ['new', <NewOutingScreen key="new" />],
+    ['edited', <EditOutingScreen key="edited" id={myOuting.id} />],
+  ])(
+    'asks before leaving a changed %s outing and lets the person keep editing',
+    async (_, element) => {
+      await wrap(element);
+      await screen.findByRole('button', { name: 'send form' });
+      await act(async () => mockFormProps.onDirtyChange(true));
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
 
-    expect(screen.getByRole('header', { name: 'Descartar canvis?' })).toBeOnTheScreen();
-    expect(mockRouter.back).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Continua editant' }));
-    expect(screen.queryByRole('header', { name: 'Descartar canvis?' })).toBeNull();
-    expect(mockRouter.back).not.toHaveBeenCalled();
-  });
+      expect(screen.getByRole('header', { name: 'Descartar canvis?' })).toBeOnTheScreen();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByRole('button', { name: 'Continua editant' }));
+      expect(screen.queryByRole('header', { name: 'Descartar canvis?' })).toBeNull();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    },
+  );
 
   it('discards the changed new outing only after confirmation', async () => {
     await wrap(<NewOutingScreen />);
