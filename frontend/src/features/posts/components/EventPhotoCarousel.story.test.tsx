@@ -24,7 +24,7 @@ jest.mock('../../stories/api/stories', () => ({
 const pick = jest.mocked(pickPostImage);
 const create = jest.mocked(createStory);
 const PHOTO: PostImage = { uri: 'file:///saturn.jpg', name: 'saturn.jpg', type: 'image/jpeg' };
-const ADD_STORY = 'Afegeix una foto';
+const ADD_STORY = 'Publica una història';
 const SENT = 'Foto enviada. S’està revisant.';
 const TOO_LARGE = 'La imatge pot ocupar com a màxim 5 MB.';
 
